@@ -1,0 +1,91 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { ToastProvider } from '@/src/components/ui';
+
+const h = vi.hoisted(() => ({
+  th: { pct1: null, pct2: null } as { pct1: number | null; pct2: number | null },
+  tz: 'Asia/Jakarta',
+  src: 'none' as string,
+  canPlan: true,
+  warehouses: [{ id: 'wh1', code: 'S1', name: 'Site one', kind: 'site', archived_at: null, project_id: 'p1' }] as unknown[],
+  warehouseQuery: { isPending: false, isError: false, refetch: vi.fn() },
+  saveDraft: { mutateAsync: vi.fn().mockResolvedValue('r1'), isPending: false },
+  submit: { mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false },
+}));
+vi.mock('@/src/hooks/useMaterialRequests', () => ({
+  useMaterialRequest: (id?: string) => ({
+    data: id ? { projectId: 'p1', workOrderId: 'w1', neededBy: '2026-11-25', note: null, lines: [{ id: 'l1', itemId: 'i1', quantity: 2, overPlanReason: null }] } : undefined,
+    isPending: false, isError: false,
+  }),
+  useMaterialRequestMutations: () => ({ saveDraft: h.saveDraft, submit: h.submit }),
+  usePriorRequests: () => ({ data: undefined, isPending: false, isError: false }),
+  useLinePlans: () => ({ data: [{ itemId: 'i1', planQty: 0, priorQty: 0, planSource: h.src }], isPending: false, isError: false }),
+}));
+vi.mock('@/src/hooks/useWorkOrderSectionMaterials', () => ({
+  useLiveSections: () => ({ data: [], isPending: false, isError: false }),
+  useSectionLinePlans: () => ({ data: [], isPending: false, isError: false }),
+}));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Site Alpha', short_name: null }] }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [{ id: 'w1', title: 'Slab', wo_number: 'WO-1', status: 'Issued' }], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useStock', () => ({
+  useStockItems: () => ({ data: [{ id: 'i1', code: 'CEM', name: 'Cement', unit_id: 'u1', archived_at: null }, { id: 'i2', code: 'BRK', name: 'Brick', unit_id: 'u2', archived_at: null }], isPending: false, isError: false, refetch: vi.fn() }),
+  useStockWarehouses: () => ({ data: h.warehouses, ...h.warehouseQuery }),
+  useStockUnits: () => ({ data: [{ id: 'u1', code: 'BAG', whole_only: false }, { id: 'u2', code: 'PCS', whole_only: true }] }),
+}));
+vi.mock('@/src/hooks/useOrgFxContext', () => ({ useOrgFxContext: () => ({ data: { currency: 'IDR', timezone: h.tz }, isPending: false }) }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => entity === 'consumablePlan' && action === 'generate' && h.canPlan }));
+vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
+vi.mock('@/src/components/shell', () => ({ BackBar: () => null }));
+
+vi.mock('@/src/hooks/useUsageThresholds', () => ({ useUsageThresholds: () => ({ thresholds: h.th, reload: vi.fn() }) }));
+
+import MaterialRequestNewPage from './MaterialRequestNew';
+import en from '@/public/locales/en/materialRequests.json';
+import id from '@/public/locales/id/materialRequests.json';
+
+const pick = async (label: RegExp, option: string) => {
+  await userEvent.click(screen.getByRole('combobox', { name: label }));
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+};
+const fill = async () => {
+  render(<MemoryRouter><ToastProvider><MaterialRequestNewPage /></ToastProvider></MemoryRouter>);
+  await pick(/^project/i, 'Site Alpha');
+  await pick(/^work order/i, 'WO-1 · Slab');
+  await userEvent.selectOptions(screen.getByLabelText(/^item/i), 'i1');
+  await userEvent.type(screen.getByLabelText(/^quantity/i), '3');
+};
+
+describe('#3098 a work order with no plan yet is not over plan', () => {
+  it('an Engineer raising a request sees "No plan yet" and the way to plan, never "Over plan"', async () => {
+    h.src = 'none'; h.canPlan = true;
+    await fill();
+    expect(await screen.findByTestId('mrq-no-plan')).toHaveTextContent('No plan yet');
+    expect(screen.queryByText('Over plan')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Plan from the usage standard' })).toHaveAttribute('href', '/work-orders/w1');
+    expect(screen.queryByText('Why do you need more than the plan?')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/why do you need this without a plan/i)).toBeRequired();
+  });
+  it('someone who may not plan is told to ask an Engineer, with no link', async () => {
+    h.src = 'none'; h.canPlan = false;
+    await fill();
+    expect(await screen.findByTestId('mrq-no-plan')).toHaveTextContent('No plan yet');
+    expect(screen.queryByRole('link', { name: 'Plan from the usage standard' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('mrq-no-plan-hint')).toHaveTextContent('Ask an Engineer');
+  });
+  it('a real plan that is passed still says over plan', async () => {
+    h.src = 'standard'; h.canPlan = true;
+    await fill();
+    expect(await screen.findByText('Over plan')).toBeInTheDocument();
+    expect(screen.queryByTestId('mrq-no-plan')).not.toBeInTheDocument();
+  });
+  it.each([['English', en, 'No plan yet', 'Plan from the usage standard'], ['Bahasa Indonesia', id, 'Belum ada rencana', 'Susun rencana dari standar pemakaian']])('%s text exists', (_n, loc, label, link) => {
+    expect((loc as any).form.noPlan.label).toBe(label);
+    expect((loc as any).form.noPlan.link).toBe(link);
+    expect((loc as any).form.noPlan.ask).toBeTruthy();
+    expect((loc as any).form.noPlan.reason).toBeTruthy();
+    expect((loc as any).refusal.noPlanReason).toBeTruthy();
+    expect((loc as any).detail.noPlanReason).toContain('{{reason}}');
+  });
+});
