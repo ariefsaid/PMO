@@ -269,7 +269,6 @@ create or replace function public.stock_transfer_actor_ok(p_t public.stock_trans
                            where w.id = p_t.to_warehouse_id and w.org_id = p_t.org_id)
               and public.holds_job_role(auth.uid(), 'storekeeper')))), false) $$;
 revoke all on function public.stock_transfer_actor_ok(public.stock_transfers, text) from public, anon, authenticated, service_role;
-grant execute on function public.stock_transfer_actor_ok(public.stock_transfers, text) to service_role;
 
 
 -- ── §3 the crew field-controller fallback: a crew naming no controller is looked after by a site supervisor ────
