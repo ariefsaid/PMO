@@ -14,7 +14,7 @@ import { useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/us
 import { useLinePlans, useMaterialRequest, useMaterialRequestMutations } from '@/src/hooks/useMaterialRequests';
 import { useLiveSections, useSectionLinePlans } from '@/src/hooks/useWorkOrderSectionMaterials';
 import { useTerms } from '@/src/lib/i18n/terms';
-import { draftLineErrors, linePlanStatus } from '@/src/lib/repositories/materialRequests';
+import { draftLineErrors, hasNoPlan, linePlanStatus } from '@/src/lib/repositories/materialRequests';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useRefusalText } from './materialRequests/useMaterialRequestText';
@@ -191,6 +191,8 @@ const MaterialRequestNewPage: React.FC = () => {
             const sp = sectionPlanOf(l.itemId);
             const st = p ? linePlanStatus({ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity), sectionPlanQty: sp?.sectionPlanQty, sectionPriorQty: sp?.sectionPriorQty }) : null;
             const err = touched ? errors[i] : undefined;
+            const noPlan = Boolean(p) && hasNoPlan(p?.planSource);
+            const overPlan = Boolean(st?.overPlan) && !noPlan;
             const item = items?.find((x) => x.id === l.itemId);
             return (
               <div key={l.key} className="space-y-2 rounded-md border border-border p-3" data-testid="mrq-line">
@@ -204,14 +206,14 @@ const MaterialRequestNewPage: React.FC = () => {
                     : err === 'quantityRequired' ? t('form.quantityRequired', 'Enter a quantity above zero.') : undefined} />
                 {l.itemId && (plans.isPending ? <p className="text-control text-muted-foreground">…</p> : p
                   ? <PlanFigures workOrderId={workOrderId} itemId={l.itemId} excludeRequestId={requestId} unit={item ? unitName(item.unit_id) : ''}
-                    plan={p.planQty} prior={p.priorQty} newTotal={st?.newTotal} overPlan={Boolean(st?.overPlan)}
+                    plan={p.planQty} prior={p.priorQty} newTotal={st?.newTotal} overPlan={overPlan} noPlan={noPlan ? { project: projects?.find((x) => x.id === projectId) ?? null } : null}
                     source={p.planSource ? t(`form.planSource.${p.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[p.planSource]) : undefined}
                     section={sp && sp.sectionPlanQty !== null ? { label: terms.section, plan: sp.sectionPlanQty, prior: sp.sectionPriorQty ?? 0 } : null} />
                   : <p className="text-control text-muted-foreground" data-testid="mrq-plan">{t('form.planUnknown', 'Plan figures unavailable')}</p>)}
                 {l.itemId && p && !plans.isPending && <UsageWarning line={{ planQty: p.planQty, priorQty: p.priorQty, quantity: quantityOf(l.quantity) }} thresholds={usage.thresholds} />}
                 {/* A reason already typed stays visible (and editable) even before the plan figures load, so a returned request never looks like it lost it. */}
-                {(st?.overPlan || l.reason.trim() !== '') && (
-                  <TextArea label={st?.overPlan ? t('form.reason', 'Why do you need more than the plan?') : t('form.savedReason', 'Saved reason')} required={Boolean(st?.overPlan)} maxLength={500} rows={2}
+                {(overPlan || noPlan || l.reason.trim() !== '') && (
+                  <TextArea label={noPlan ? t('form.noPlan.reason', 'Why do you need this without a plan?') : overPlan ? t('form.reason', 'Why do you need more than the plan?') : t('form.savedReason', 'Saved reason')} required={overPlan || noPlan} maxLength={500} rows={2}
                     value={l.reason} onChange={(v) => patch(l.key, { reason: v })}
                     error={err === 'reasonRequired' ? t('form.reasonRequired', 'Give a reason (up to 500 characters).') : err === 'reasonTooLong' ? t('form.reasonTooLong', 'Keep the reason under 500 characters.') : undefined} />
                 )}

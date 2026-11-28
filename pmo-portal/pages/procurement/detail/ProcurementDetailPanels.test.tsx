@@ -68,6 +68,45 @@ describe('procurement record panels', () => {
     expect(tracker).not.toHaveTextContent(/1 of 1 orders received/);
   });
 
+  it('a later Complete receipt after a Partial one reads as received, not partly received', () => {
+    const done = {
+      ...procurement, status: 'Received',
+      purchase_orders: [{ amount: 100 }],
+      receipts: [
+        { status: 'Partial', receipt_date: '2026-09-05', created_at: '2026-09-05T08:00:00Z' },
+        { status: 'Complete', receipt_date: '2026-09-09', created_at: '2026-09-09T08:00:00Z' },
+      ],
+    } as unknown as ProcurementDetail;
+    render(<ProcurementStageTracker procurement={done} linkedDocuments={[]} />);
+    expect(screen.getByTestId('procurement-stage-tracker')).not.toHaveTextContent('Partly received');
+  });
+
+  it('an order still owed stays partly received when another order on the same purchase arrives later in full', () => {
+    const two = {
+      ...procurement, status: 'Ordered',
+      purchase_orders: [{ amount: 100 }, { amount: 100 }],
+      receipts: [
+        { po_id: 'po-a', status: 'Partial', receipt_date: '2026-09-07', created_at: '2026-09-07T08:00:00Z' },
+        { po_id: 'po-b', status: 'Complete', receipt_date: '2026-09-08', created_at: '2026-09-08T08:00:00Z' },
+      ],
+    } as unknown as ProcurementDetail;
+    render(<ProcurementStageTracker procurement={two} linkedDocuments={[]} />);
+    expect(screen.getByTestId('procurement-stage-tracker')).toHaveTextContent('Partly received');
+  });
+
+  it('a receipt cancelled in the ERP does not decide the receive stage', () => {
+    const cancelledLatest = {
+      ...procurement, status: 'Ordered',
+      purchase_orders: [{ amount: 100 }],
+      receipts: [
+        { po_id: 'po-a', status: 'Partial', receipt_date: '2026-09-05', created_at: '2026-09-05T08:00:00Z' },
+        { po_id: 'po-a', status: 'Complete', receipt_date: '2026-09-09', created_at: '2026-09-09T08:00:00Z', erp_docstatus: 2, erp_cancelled_at: '2026-09-10T00:00:00Z' },
+      ],
+    } as unknown as ProcurementDetail;
+    render(<ProcurementStageTracker procurement={cancelledLatest} linkedDocuments={[]} />);
+    expect(screen.getByTestId('procurement-stage-tracker')).toHaveTextContent('Partly received');
+  });
+
   it('L6 + C6: overdue is said once, and record figures show their currency', () => {
     render(
       <>
