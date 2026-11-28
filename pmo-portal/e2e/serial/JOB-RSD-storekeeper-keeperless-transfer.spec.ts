@@ -24,6 +24,7 @@ test('JOB-RSD a storekeeper sends, a second storekeeper receives for a keeperles
   let warehouseB = '';
   let receiptId = '';
   let transferId = '';
+  let transitId = '';
   let priorMode: string | undefined;
   try {
     const item = await makeItem(admin, sfx, 'RD');
@@ -78,34 +79,33 @@ test('JOB-RSD a storekeeper sends, a second storekeeper receives for a keeperles
     await page.getByPlaceholder('Search items').fill(item.code);
     await expect(page.getByRole('row').filter({ hasText: to.name }).locator('span.tabular-nums').first()).toHaveText(/^4(?:[.,]0+)?(?:\s|$)/, { timeout: 20_000 });
   } finally {
-    const docIds = [receiptId].filter(Boolean);
-    let transitId = '';
-    if (transferId) {
-      const t = await svc.from('stock_transfers').select('transit_warehouse_id').eq('id', transferId).single();
-      transitId = (t.data?.transit_warehouse_id as string | undefined) ?? '';
-      const legs = await svc.from('stock_documents').select('id').eq('two_step_id', transferId);
-      for (const l of (legs.data ?? [])) docIds.push(l.id as string);
-      ok('transfer lines cleanup', await svc.from('stock_transfer_lines').delete().eq('transfer_id', transferId));
-      ok('transfer cleanup', await svc.from('stock_transfers').delete().eq('id', transferId));
-    }
-    if (docIds.length) {
-      const list = docIds.map((id) => `'${id}'`).join(',');
-      sqlAsOwner(`delete from stock_ledger where document_id in (${list}); delete from stock_document_lines where document_id in (${list}); delete from stock_documents where id in (${list});`);
-    }
+    // Nothing in this block may throw past it: the org-wide transfer mode is restored first (every later spec
+    // reads it), and each cleanup step is contained.
     if (priorMode && priorMode !== 'two_step') {
-      ok('mode restore', await admin.rpc('set_stock_transfer_mode', { p_mode: priorMode }));
+      try { ok('mode restore', await admin.rpc('set_stock_transfer_mode', { p_mode: priorMode })); }
+      catch (err) { console.error('JOB-RSD mode restore failed:', err); }
     }
-    for (const warehouseId of [warehouseA, warehouseB].filter(Boolean)) {
-      sqlAsOwner(`delete from stock_balances where warehouse_id = '${warehouseId}'; delete from stock_warehouse_keepers where warehouse_id = '${warehouseId}';`);
-      ok('warehouse cleanup', await svc.from('stock_warehouses').delete().eq('id', warehouseId));
-    }
-    if (transitId) {
-      sqlAsOwner(`delete from stock_balances where warehouse_id = '${transitId}';`);
-      ok('transit cleanup', await svc.from('stock_warehouses').delete().eq('id', transitId));
-    }
-    if (itemId) ok('item cleanup', await svc.from('stock_items').delete().eq('id', itemId));
-    if (unitId) ok('unit cleanup', await svc.from('stock_units').delete().eq('id', unitId));
-    await sender.cleanup();
-    await receiver.cleanup();
+    try {
+      const docIds = [receiptId].filter(Boolean);
+      if (transferId) {
+        sqlAsOwner(`delete from stock_handover_confirmations where transfer_id = '${transferId}'; delete from stock_transfer_lines where transfer_id = '${transferId}'; delete from stock_transfers where id = '${transferId}';`);
+        const legs = await svc.from('stock_documents').select('id').eq('two_step_id', transferId);
+        for (const l of (legs.data ?? [])) docIds.push(l.id as string);
+        const t = await svc.from('stock_transfers').select('transit_warehouse_id').eq('id', transferId).single();
+        transitId = (t.data?.transit_warehouse_id as string | undefined) ?? '';
+      }
+      if (docIds.length) {
+        const list = docIds.map((id) => `'${id}'`).join(',');
+        sqlAsOwner(`delete from stock_ledger where document_id in (${list}); delete from stock_document_lines where document_id in (${list}); delete from stock_documents where id in (${list});`);
+      }
+    } catch (err) { console.error('JOB-RSD transfer cleanup failed:', err); }
+    try {
+      const whIds = [warehouseA, warehouseB, transitId].filter(Boolean);
+      for (const warehouseId of whIds) {
+        sqlAsOwner(`delete from stock_balances where warehouse_id = '${warehouseId}'; delete from stock_warehouse_keepers where warehouse_id = '${warehouseId}'; delete from stock_warehouses where id = '${warehouseId}';`);
+      }
+      if (itemId) sqlAsOwner(`delete from public.stock_items where id = '${itemId}'; delete from public.stock_units where id = '${unitId}';`);
+    } catch (err) { console.error('JOB-RSD stock fixture cleanup failed:', err); }
+    try { await sender.cleanup(); } catch (err) { console.error('JOB-RSD sender cleanup failed:', err); }
+    try { await receiver.cleanup(); } catch (err) { console.error('JOB-RSD receiver cleanup failed:', err); }
   }
-});
