@@ -191,7 +191,6 @@ create or replace function public.stock_transfer_actor_ok(p_t public.stock_trans
       or (p_side in ('receive', 'any') and (coalesce(p_t.to_user_id = auth.uid(), false) or exists (select 1 from public.stock_warehouse_keepers k
             where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.to_warehouse_id))), false) $$;
 revoke all on function public.stock_transfer_actor_ok(public.stock_transfers, text) from public, anon, authenticated, service_role;
-grant execute on function public.stock_transfer_actor_ok(public.stock_transfers, text) to service_role;
 
 
 -- ── §3 the crew tool gates: report_crew_tool, is_reporter and can_report back to 2041; close_crew_tool_report
