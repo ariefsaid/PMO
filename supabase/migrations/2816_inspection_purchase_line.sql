@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION public.tpi_raise_purchase(p_id uuid, p_procurement_id
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
+ set search_path = public, pg_temp
 AS $function$
 declare
   v public.third_party_inspections; v_uid uuid := auth.uid(); v_org uuid := public.auth_org_id();
