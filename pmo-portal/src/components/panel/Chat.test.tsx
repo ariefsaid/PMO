@@ -245,6 +245,33 @@ describe('Chat — tool chips and streaming caret', () => {
     expect(screen.getByText(/Looked up invoices/)).toBeInTheDocument();
   });
 
+  it('opens an assistant turn with the preceding tool count and elapsed time', () => {
+    const entries: TranscriptEntry[] = [
+      {
+        key: 'user',
+        event: { id: 'user', runId: 'r', type: 'user', text: 'Summarize the schedule.', createdAt: '2026-11-28T11:59:59.000Z' },
+      },
+      {
+        key: 'tool-1',
+        event: { id: 'tool-1', runId: 'r', type: 'tool', payload: { entity: 'projects' }, createdAt: '2026-11-28T12:00:00.000Z' },
+      },
+      {
+        key: 'tool-2',
+        event: { id: 'tool-2', runId: 'r', type: 'tool', payload: { entity: 'tasks' }, createdAt: '2026-11-28T12:00:01.000Z' },
+      },
+      {
+        key: 'answer',
+        event: { id: 'answer', runId: 'r', type: 'assistant', text: 'The schedule is on track.', createdAt: '2026-11-28T12:00:03.000Z' },
+      },
+    ];
+    render(<Chat transcript={entries} />);
+    const summary = screen.getByTestId('turn-summary');
+    expect(summary).toHaveTextContent('2 tool calls');
+    expect(summary).toHaveTextContent('projects');
+    expect(summary).toHaveTextContent('4s');
+    expect(summary.compareDocumentPosition(screen.getByText('The schedule is on track.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows the caret only on the newest answer while the run is live, hidden from assistive tech', () => {
     const { rerender, container } = render(<Chat transcript={[answer('partial')]} phase="running" />);
     const caret = container.querySelector('.stream-caret');

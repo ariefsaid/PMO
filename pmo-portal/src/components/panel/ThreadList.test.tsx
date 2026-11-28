@@ -1,8 +1,8 @@
 /**
  * ThreadList component tests.
  * AC-AGP-019: pinned threads surface above unpinned ones, unpinned ordered by recency.
- * NFR-AGP-A11Y-003: semantic list, accessible name per thread, pinned/recency conveyed by
- * text (not color alone).
+ * NFR-AGP-A11Y-003: semantic tablist, accessible name per thread, pinned/recency conveyed by
+ * text (not color alone); tab-strip keyboard focus follows arrow keys.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -52,10 +52,10 @@ describe('ThreadList', () => {
     render(<ThreadList threads={threads} onOpen={vi.fn()} />);
 
     // Semantic list with an accessible name.
-    const list = screen.getByRole('list', { name: /recent conversations/i });
-    expect(list).toBeInTheDocument();
+    const tablist = screen.getByRole('tablist', { name: /recent conversations/i });
+    expect(tablist).toBeInTheDocument();
 
-    const items = screen.getAllByRole('listitem');
+    const items = tablist.querySelectorAll('li');
     expect(items).toHaveLength(3);
     // Rendered order matches the given (pinned-first, then recency) order.
     expect(items[0]).toHaveTextContent('Pinned conversation');
@@ -68,8 +68,8 @@ describe('ThreadList', () => {
 
   it('renders an empty state when there are no threads', () => {
     render(<ThreadList threads={[]} onOpen={vi.fn()} />);
-    expect(screen.getByRole('list', { name: /recent conversations/i })).toBeInTheDocument();
-    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.getByRole('tablist', { name: /recent conversations/i })).toBeInTheDocument();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
     expect(screen.getByText(/no conversations yet/i)).toBeInTheDocument();
   });
 
@@ -79,9 +79,18 @@ describe('ThreadList', () => {
     const thread = makeThread({ id: 'thread-x', title: 'Talk about project X', latestRunId: 'run-x' });
     render(<ThreadList threads={[thread]} onOpen={onOpen} />);
 
-    const btn = screen.getByRole('button', { name: /talk about project x/i });
+    const btn = screen.getByRole('tab', { name: /talk about project x/i });
     await user.click(btn);
     expect(onOpen).toHaveBeenCalledWith('thread-x', 'run-x');
+  });
+
+  it('marks the open conversation in the tab strip without relying on color alone', () => {
+    const active = makeThread({ id: 'thread-active', title: 'Current conversation' });
+    const inactive = makeThread({ id: 'thread-other', title: 'Other conversation' });
+    render(<ThreadList threads={[active, inactive]} activeThreadId="thread-active" onOpen={vi.fn()} />);
+
+    expect(screen.getByRole('tab', { name: /current conversation/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /other conversation/i })).toHaveAttribute('aria-selected', 'false');
   });
 
   it('each item is reachable via Tab and activatable via Enter', async () => {
@@ -91,9 +100,25 @@ describe('ThreadList', () => {
     render(<ThreadList threads={[thread]} onOpen={onOpen} />);
 
     await user.tab();
-    expect(screen.getByRole('button', { name: /keyboard reachable thread/i })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: /keyboard reachable thread/i })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(onOpen).toHaveBeenCalledWith('thread-y', 'run-y');
+  });
+
+  it('moves tab focus with the right arrow without changing the selected thread', async () => {
+    const user = userEvent.setup();
+    const threads = [
+      makeThread({ id: 'thread-a', title: 'Conversation A' }),
+      makeThread({ id: 'thread-b', title: 'Conversation B' }),
+    ];
+    render(<ThreadList threads={threads} activeThreadId="thread-a" onOpen={vi.fn()} />);
+
+    const selected = screen.getByRole('tab', { name: /conversation a/i });
+    selected.focus();
+    await user.keyboard('{ArrowRight}');
+
+    expect(screen.getByRole('tab', { name: /conversation b/i })).toHaveFocus();
+    expect(selected).toHaveAttribute('aria-selected', 'true');
   });
 
   it('calls onOpen with a null run id for a thread with no runs yet', async () => {
@@ -102,7 +127,7 @@ describe('ThreadList', () => {
     const thread = makeThread({ id: 'thread-z', title: 'No runs yet', latestRunId: null });
     render(<ThreadList threads={[thread]} onOpen={onOpen} />);
 
-    await user.click(screen.getByRole('button', { name: /no runs yet/i }));
+    await user.click(screen.getByRole('tab', { name: /no runs yet/i }));
     expect(onOpen).toHaveBeenCalledWith('thread-z', null);
   });
 
@@ -130,11 +155,11 @@ describe('ThreadList', () => {
 
     // It is part of the scoped row's accessible name (button), so a screen reader
     // announces the scope alongside the title.
-    const scopedButton = screen.getByRole('button', { name: /which of my projects is over budget.*project falcon/i });
+    const scopedButton = screen.getByRole('tab', { name: /which of my projects is over budget.*project falcon/i });
     expect(scopedButton).toBeInTheDocument();
 
     // The unscoped row's accessible name has no scope text.
-    const unscopedButton = screen.getByRole('button', { name: /^general question$/i });
+    const unscopedButton = screen.getByRole('tab', { name: /^general question$/i });
     expect(unscopedButton).toBeInTheDocument();
   });
 
@@ -150,7 +175,7 @@ describe('ThreadList', () => {
     // concatenated directly onto the title with no separator. getByRole computes the
     // accessible name the same way assistive tech does, so this assertion is a real a11y check.
     expect(
-      screen.getByRole('button', { name: /Pinned[.,\s]which of my projects/i }),
+      screen.getByRole('tab', { name: /Pinned[.,\s]which of my projects/i }),
     ).toBeInTheDocument();
   });
 });

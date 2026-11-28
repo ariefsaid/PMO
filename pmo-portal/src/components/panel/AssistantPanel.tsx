@@ -254,6 +254,8 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
   // Lazily fetched: listAgentThreads() only fires once the region is expanded,
   // so the DAL never runs while the panel is merely open/idle.
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [threads, setThreads] = useState<AgentThreadListItem[]>([]);
   const [threadsLoading, setThreadsLoading] = useState(false);
   const [threadsError, setThreadsError] = useState(false);
@@ -265,16 +267,20 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
         setThreadsLoading(true);
         setThreadsError(false);
         void repositories.agentRun.listThreads()
-          .then((rows) => setThreads(rows))
+          .then((rows) => {
+            setThreads(rows);
+            setActiveThreadId(runId ? rows.find((thread) => thread.latestRunId === runId)?.id ?? null : null);
+          })
           .catch(() => setThreadsError(true))
           .finally(() => setThreadsLoading(false));
       }
       return next;
     });
-  }, []);
+  }, [runId]);
 
   const handleOpenThread = useCallback(
     (threadId: string, latestRunId: string | null) => {
+      setActiveThreadId(threadId);
       // ADR-0043 (FR-AGP-021): resume-on-open. listAgentThreads() now returns each
       // thread's latestRunId (a PostgREST embed on agent_runs, agentThreads.ts) so we
       // can resume its most recent run directly. A thread with no runs yet
@@ -440,6 +446,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
 
   const handleNewConversation = useCallback(() => {
     newConversation();
+    setActiveThreadId(null);
     setComposerValue('');
     setPendingAttachmentIds([]);
     attachments.clearError();
@@ -585,21 +592,6 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
             {t('panelTitle', "Assistant")}
           </h2>
           <div className="flex items-center gap-1">
-            {/* Dock/overlay toggle (Task D4, FR-AXP-025/026) — desktop-only.
-                No dedicated dock/overlay glyph exists in the icon set (DESIGN.md
-                iconPaths.tsx) — a text label keeps this token-pure rather than
-                inventing a new icon. */}
-            {isDesktop && (
-              <button
-                type="button"
-                onClick={handleToggleMode}
-                aria-label={mode === 'overlay' ? t('dockLabel', 'Dock assistant panel') : t('overlayLabel', 'Switch to overlay')}
-                aria-pressed={mode === 'docked'}
-                className="touch-target grid h-8 place-items-center rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {mode === 'overlay' ? t('dock', 'Dock') : t('overlay', 'Overlay')}
-              </button>
-            )}
             {/* ADR-0043 (FR-AGP-020): History toggle — expands the ThreadList region. */}
             <button
               type="button"
@@ -621,15 +613,49 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
             >
               <Icon name="plus" />
             </button>
-            {/* Close */}
-            <button
-              type="button"
-              onClick={closePanel}
-              aria-label={t('close', 'Close assistant')}
-              className="touch-target grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-[17px]"
+            <div
+              className="relative"
+              onBlurCapture={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOptionsOpen(false);
+              }}
             >
-              <Icon name="x" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setOptionsOpen((value) => !value)}
+                aria-label={t('options', 'Options')}
+                aria-expanded={optionsOpen}
+                aria-controls="assistant-panel-options"
+                className="touch-target grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-[17px]"
+              >
+                <Icon name="menu" aria-hidden="true" />
+              </button>
+              {optionsOpen && (
+                <div
+                  id="assistant-panel-options"
+                  role="group"
+                  aria-label={t('panelOptions', 'Assistant options')}
+                  className="absolute right-0 top-full z-20 mt-1 min-w-44 rounded-md border border-border bg-card p-1 shadow-sm"
+                >
+                  {isDesktop && (
+                    <button
+                      type="button"
+                      onClick={() => { handleToggleMode(); setOptionsOpen(false); }}
+                      aria-pressed={mode === 'docked'}
+                      className="flex min-h-10 w-full items-center rounded px-2 text-left text-sm text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {mode === 'overlay' ? t('dock', 'Dock') : t('overlay', 'Overlay')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => { setOptionsOpen(false); closePanel(); }}
+                    className="flex min-h-10 w-full items-center rounded px-2 text-left text-sm text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {t('close', 'Close assistant')}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -647,7 +673,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
               </p>
             )}
             {!threadsLoading && !threadsError && (
-              <ThreadList threads={threads} onOpen={handleOpenThread} />
+              <ThreadList threads={threads} activeThreadId={activeThreadId} onOpen={handleOpenThread} />
             )}
           </>
         )}

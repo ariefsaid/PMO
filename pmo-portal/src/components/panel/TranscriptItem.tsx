@@ -24,6 +24,10 @@ const NO_ANSWERS: AnsweredMap = {};
 
 interface TranscriptItemProps {
   entry: TranscriptEntry;
+  /** Summary for a tool run immediately before this assistant turn. */
+  toolCount?: number;
+  toolLabel?: string;
+  durationSeconds?: number;
   /** True for the assistant row whose answer is still arriving (shows the caret). */
   streaming?: boolean;
   /**
@@ -62,6 +66,9 @@ interface TranscriptItemProps {
 /** Memoised (#2047 performance audit): a streamed frame re-renders only the row that changed. */
 export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
   entry,
+  toolCount,
+  toolLabel,
+  durationSeconds,
   streaming = false,
   chipStateMap = NO_CHIPS,
   answeredMap = NO_ANSWERS,
@@ -73,6 +80,13 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
 }) => {
   const { t } = useTranslation('assistantPanel');
   const { event } = entry;
+  const summarySourceKey = toolLabel === 'query_entity' || toolLabel === 'read'
+    ? 'record'
+    : toolLabel === 'find'
+      ? 'catalog'
+      : toolLabel === 'act'
+        ? 'change'
+        : toolLabel ?? '';
 
   switch (event.type) {
     case 'user':
@@ -90,6 +104,17 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
     case 'assistant':
       return (
         <div data-transcript-item className="max-w-[90%]">
+          {toolCount !== undefined && (
+            <p data-testid="turn-summary" className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              <span>{t('turnSummary.toolCalls', { count: toolCount, defaultValue: '{{count}} tool calls' })}</span>
+              {toolLabel && (
+                <span>{t(`entities.${summarySourceKey}`, { defaultValue: summarySourceKey })}</span>
+              )}
+              {durationSeconds !== undefined && (
+                <span className="tabular-nums">{t('turnSummary.duration', { count: durationSeconds, defaultValue: '{{count}}s' })}</span>
+              )}
+            </p>
+          )}
           <div data-testid="assistant-bubble" className="text-sm text-foreground">
             <span className="sr-only">{t('assistantSaid', 'Assistant: ')}</span>
             <StreamingText text={event.text ?? ''} streaming={streaming} />

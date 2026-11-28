@@ -8,7 +8,7 @@
  * No live agent-chat call.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
@@ -885,6 +885,25 @@ describe('AssistantPanel', () => {
     expect(screen.getByText(/ask your agent/i)).toBeInTheDocument();
   });
 
+  it('offers panel display options from the conversation header', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+
+    const options = screen.getByRole('button', { name: 'Options' });
+    expect(options).toHaveAttribute('aria-expanded', 'false');
+    await user.click(options);
+
+    const menu = screen.getByRole('group', { name: 'Assistant options' });
+    expect(menu).toBeInTheDocument();
+    const panel = document.querySelector('[data-testid="assistant-panel"]');
+    const previousMode = panel?.getAttribute('data-panel-mode');
+    const nextModeLabel = previousMode === 'overlay' ? 'Dock' : 'Overlay';
+    await user.click(within(menu).getByRole('button', { name: nextModeLabel }));
+
+    expect(panel).toHaveAttribute('data-panel-mode', previousMode === 'overlay' ? 'docked' : 'overlay');
+    expect(screen.queryByRole('group', { name: 'Assistant options' })).not.toBeInTheDocument();
+  });
+
   // ── A3 Approve/Deny chip (Tasks 23) — AC-AW-013..017 ─────────────────────
 
   it('AC-AW-013 needs-approval event → chip renders with humanSummary; composer Send disabled', async () => {
@@ -1344,7 +1363,7 @@ describe('AssistantPanel', () => {
     await waitFor(() => {
       expect(listAgentThreadsMock).toHaveBeenCalled();
     });
-    expect(await screen.findByRole('list', { name: /recent conversations/i })).toBeInTheDocument();
+    expect(await screen.findByRole('tablist', { name: /recent conversations/i })).toBeInTheDocument();
     expect(await screen.findByText('Earlier conversation')).toBeInTheDocument();
   });
 
@@ -1372,12 +1391,12 @@ describe('AssistantPanel', () => {
     renderPanel();
 
     await user.click(screen.getByRole('button', { name: /history/i }));
-    const threadBtn = await screen.findByRole('button', { name: /resume me/i });
+    const threadBtn = await screen.findByRole('tab', { name: /resume me/i });
     await user.click(threadBtn);
 
     // Region collapses after selecting a thread.
     await waitFor(() => {
-      expect(screen.queryByRole('list', { name: /recent conversations/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tablist', { name: /recent conversations/i })).not.toBeInTheDocument();
     });
   });
 
@@ -1434,7 +1453,7 @@ describe('AssistantPanel', () => {
     renderPanel();
 
     await user.click(screen.getByRole('button', { name: /history/i }));
-    const threadBtn = await screen.findByRole('button', { name: /resume me/i });
+    const threadBtn = await screen.findByRole('tab', { name: /resume me/i });
     await user.click(threadBtn);
 
     await waitFor(() => {
@@ -1463,13 +1482,13 @@ describe('AssistantPanel', () => {
     renderPanel();
 
     await user.click(screen.getByRole('button', { name: /history/i }));
-    const threadBtn = await screen.findByRole('button', { name: /never sent/i });
+    const threadBtn = await screen.findByRole('tab', { name: /never sent/i });
     await user.click(threadBtn);
 
     // No crash; listRunEvents is never called for a thread with no runs; the
     // History region still closes and the empty-transcript state renders.
     await waitFor(() => {
-      expect(screen.queryByRole('list', { name: /recent conversations/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tablist', { name: /recent conversations/i })).not.toBeInTheDocument();
     });
     expect(listRunEventsMock).not.toHaveBeenCalled();
   });
