@@ -46,6 +46,11 @@ export interface AgentEvent {
 
 export interface RunContext {
   route?: string;
+  /**
+   * FR-ACG-054: the app language the user reads (`'id'` for Bahasa Indonesia). The server validates
+   * it and treats a missing or unknown value as English; `find` ranks this language first.
+   */
+  language?: 'en' | 'id';
   /** @deprecated use entity.id — retained dormant (no caller populates it, DEC-4). */
   entityId?: string;
   /** ADR-0045 §2/§3 — the entity currently in view; a grounding hint, never an authorization signal. */
@@ -105,6 +110,12 @@ export interface DeputyContext {
    * write path remain it). Only an explicit `false` is off.
    */
   featureSwitches?: Readonly<Record<string, boolean>> | null;
+  /**
+   * FR-ACG-054 / AC-ACG-033: the user's app language, validated by the handler (`'en'` or `'id'`;
+   * anything else becomes `'en'`). `find` ranks this language first and the prompt tells the model
+   * to answer in it. Absent means English, so an older client keeps working.
+   */
+  language?: 'en' | 'id';
 }
 
 /** ADR-0079 §2: what an async `prepare` returns. `value` becomes the chip's structuredArgs; `summary` its text. */
