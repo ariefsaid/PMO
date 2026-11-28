@@ -45,6 +45,7 @@ const FIGURES: Record<string, (text: string) => Record<string, string>> = {
   WPVA_SPLIT_SUM: (s) => ({ sum: first(/add up to ([\d.]+)/, s)[0] ?? '' }),
   MRQ_CUTOFF: (s) => { const [time = '', date = ''] = first(/close at (\S+); .*? is (\S+)$/, s); return { time, date: day(date) }; },
   MRQ_OVER_PLAN_REASON: (s) => ({ line: first(/line (\d+)/, s)[0] ?? '' }),
+  MRQ_NO_PLAN_REASON: (s) => ({ line: first(/line (\d+)/, s)[0] ?? '' }),
   MRQ_OUT_OF_ORDER: (s) => ({ step: first(/step (\d+)/, s)[0] ?? '' }),
   CSR_OVER_REQUESTED: (s) => ({ n: qty(first(/by ([\d.]+)$/, s)[0]) }),
   CSR_OVER_COLLECT: (s) => ({ n: qty(first(/only ([\d.]+) is still/, s)[0]) }),
