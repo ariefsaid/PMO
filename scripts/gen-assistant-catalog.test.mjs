@@ -1,0 +1,39 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { normaliseFacts } from './gen-assistant-catalog.mjs';
+
+test('database facts are public and independent of input order', () => {
+  const a = { tables: [{ schema: 'public', name: 'b', columns: [{ name: 'z', ordinal: 2 }, { name: 'a', ordinal: 1 }] }, { schema: 'private', name: 'x', columns: [] }, { schema: 'public', name: 'a', columns: [] }], functions: [{ schema: 'public', name: 'z' }, { schema: 'other', name: 'x' }, { schema: 'public', name: 'a' }] };
+  const b = { tables: [...a.tables].reverse().map(t => ({ ...t, columns: [...t.columns].reverse() })), functions: [...a.functions].reverse() };
+  assert.deepEqual(normaliseFacts(a), normaliseFacts(b));
+  assert.deepEqual(normaliseFacts(a).tables.map(t => t.name), ['a', 'b']);
+});
+
+import { buildCatalog, renderCatalog } from './lib/assistant-catalog.mjs';
+const facts = { tables: [{ name: 'contacts', columns: [{name:'id',udt_name:'uuid',select:true},{name:'email',udt_name:'text',select:true},{name:'org_id',udt_name:'uuid',select:true}] }, {name:'other',columns:[{name:'email',udt_name:'text',select:true}]}], functions: [] };
+const contact = { key:'contacts', table:'contacts', description:{en:'Contacts',id:'Kontak'}, aliases:[], include:['id','email','org_id'], sum:[], group:[], money:false, wave:1, allowEmail:true };
+test('AC-ACG-001/005/006 deterministic, bilingual, denied columns with legacy exception', () => {
+  const catalog = buildCatalog(facts, {entities:[contact], actions:[]});
+  assert.equal(renderCatalog(catalog), renderCatalog(buildCatalog(facts, {entities:[contact], actions:[]})));
+  assert.deepEqual(catalog.entities[0].columns.map(c=>c.name), ['id','email']);
+  assert.throws(() => buildCatalog(facts, {entities:[{...contact,description:{en:'Contacts'}}],actions:[]}), /description/);
+  assert.throws(() => buildCatalog(facts, {entities:[{...contact,key:'other',table:'other'}],actions:[]}), /exception/);
+  assert.deepEqual(buildCatalog(facts, {entities:[{...contact,key:'other',table:'other',allowEmail:false}],actions:[]}).entities[0].columns, []);
+  assert.doesNotMatch(renderCatalog(catalog), /^import (?!type )/m);
+});
+test('AC-ACG-003 action arguments must exist in executable function', () => {
+  const action = {name:'create',kind:'rpc',target:'create_thing',fixed:{},args:[{name:'missing',type:'string',description:{en:'a',id:'b'}}],description:{en:'a',id:'b'}};
+  assert.throws(() => buildCatalog({tables:[],functions:[{name:'create_thing',arguments:'p_name text',execute:true}]},{entities:[],actions:[action]}), /argument/);
+});
+
+import { checkClassifications, checkOutput } from './gen-assistant-catalog.mjs';
+test('AC-ACG-002 reports unclassified selectable DAL tables and exact fragment line', () => {
+  const errors = checkClassifications(['other','contacts'], facts, {entities:[contact],skips:[],recipeSources:[]});
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /other/);
+  assert.match(errors[0], /"reason"/);
+});
+test('stale generated output is rejected', () => {
+  assert.match(checkOutput('old','new'), /stale/);
+  assert.equal(checkOutput('new','new'), undefined);
+});
