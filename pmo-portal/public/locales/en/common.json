@@ -855,6 +855,10 @@
       "sub": "The company directory is shared master data for managers and finance. Your work lives on your dashboard, projects, and tasks.",
       "title": "You don't have access to Companies"
     },
+    "inUse": {
+      "toast": "{{name}} is referenced by other records and can't be deleted. Archive it instead to keep the audit trail.",
+      "gate": "is referenced by other records and can't be deleted. Archive it instead to remove it from new records while keeping the audit trail."
+    },
     "actions": {
       "archive": "Archive",
       "delete": "Delete",
@@ -1523,6 +1527,7 @@
     },
     "tabsLabel": "Procurement sections",
     "quotes": {
+      "totalInvalid": "Quoted total must be greater than 0 with no more than 2 decimal places.",
       "emptyTitle": "No quotes recorded. Add a supplier quote to compare bids."
     },
     "toast": {
@@ -1565,6 +1570,7 @@
       "withheld": "Tax withheld (PPh)"
     },
     "vendorTax": {
+      "requiredHint": "State the tax treatment and the tax amount to record this invoice — enter 0 if there is no tax. Whether the amount already includes tax cannot be worked out afterwards.",
       "erpRequiredHint": "Enter the VAT amount from the supplier's invoice (0 if none) and, if tax is withheld, its type and amount.",
       "itemsNet": "Items total, before tax: {{amount}}",
       "none": "None",

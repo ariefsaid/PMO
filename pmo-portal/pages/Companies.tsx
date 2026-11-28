@@ -234,12 +234,8 @@ const Companies: React.FC = () => {
       const isInUse = (err as { code?: string })?.code === '23503';
       toast(
         headline,
-        // ⚑ NOT EXTRACTED — this sentence embeds a value. `t()` interpolation is unsafe in this
-        // repo today: the unit suite mounts no i18next instance, so react-i18next's notReady `t`
-        // returns the default string and SILENTLY DROPS the options bag — the screen would read
-        // "{{name}} is referenced by…". See the report; the fix belongs in test/setup.ts, not here.
         isInUse
-          ? `${target.name} is referenced by other records and can't be deleted. Archive it instead to keep the audit trail.`
+          ? t('companies.inUse.toast', '{{name}} is referenced by other records and can\'t be deleted. Archive it instead to keep the audit trail.', { name: target.name })
           : detail,
         'warning',
       );
@@ -269,13 +265,9 @@ const Companies: React.FC = () => {
       banner={
         blockedCompany && (
           <GateNotice variant="blocked" className="mb-3.5" data-testid="company-delete-gate">
-            {/* ⚑ The sentence body is NOT extracted: it wraps the company name in <b>, so it needs
-                <Trans> (or interpolation), and both are unsafe here — see the note on the in-use
-                toast above. The two buttons around it ARE extracted. */}
             <div>
-              <b className="font-semibold">{blockedCompany.name}</b> is referenced by other
-              records and can&rsquo;t be deleted. Archive it instead to remove it from new records
-              while keeping the audit trail.
+              <b className="font-semibold">{blockedCompany.name}</b>{' '}
+              {t('companies.inUse.gate', 'is referenced by other records and can\'t be deleted. Archive it instead to remove it from new records while keeping the audit trail.')}
               <div className="mt-2.5 flex gap-2">
                 <Button
                   variant="outline"

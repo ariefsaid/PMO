@@ -92,7 +92,10 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
     receive: null,
     pay: totalAmount(invoices.length > 0 ? invoices : payments),
   };
-  const partialReceive = procurement.receipts.some((receipt) => receipt.status === 'Partial');
+  // The latest receipt decides: a Complete receipt after a Partial one means the order has arrived.
+  const latestReceipt = [...procurement.receipts].sort((a, b) =>
+    `${a.receipt_date ?? ''}|${a.created_at ?? ''}`.localeCompare(`${b.receipt_date ?? ''}|${b.created_at ?? ''}`)).at(-1);
+  const partialReceive = latestReceipt?.status === 'Partial';
 
   return (
     // Header band content: it sits on the header panel's inset, so it has no frame of its own.

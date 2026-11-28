@@ -855,6 +855,10 @@
       "sub": "Direktori perusahaan adalah master data bersama untuk manajer dan keuangan. Pekerjaan Anda ada di dashboard, proyek, dan tugas Anda.",
       "title": "Anda tidak memiliki akses ke Perusahaan"
     },
+    "inUse": {
+      "toast": "{{name}} dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja agar jejak audit tetap terjaga.",
+      "gate": "dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja untuk menyembunyikannya dari data baru dan tetap menjaga jejak audit."
+    },
     "actions": {
       "archive": "Arsipkan",
       "delete": "Hapus",
@@ -1518,6 +1522,7 @@
     },
     "tabsLabel": "Bagian pengadaan",
     "quotes": {
+      "totalInvalid": "Total penawaran harus lebih dari 0 dengan maksimal 2 angka desimal.",
       "emptyTitle": "Belum ada penawaran tercatat. Tambahkan penawaran supplier untuk membandingkannya."
     },
     "toast": {
@@ -1565,6 +1570,7 @@
       "withheld": "Pajak dipotong (PPh)"
     },
     "vendorTax": {
+      "requiredHint": "Tentukan perlakuan pajak dan jumlah pajak untuk mencatat invoice ini — isi 0 jika tidak ada pajak. Apakah jumlah sudah termasuk pajak tidak dapat ditentukan kemudian.",
       "erpRequiredHint": "Masukkan jumlah PPN dari invoice supplier (0 jika tidak ada) dan, jika ada pajak dipotong, jenis dan jumlahnya.",
       "itemsNet": "Total item, sebelum pajak: {{amount}}",
       "none": "Tidak ada",

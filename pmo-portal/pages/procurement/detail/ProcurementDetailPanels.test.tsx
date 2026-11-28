@@ -68,6 +68,19 @@ describe('procurement record panels', () => {
     expect(tracker).not.toHaveTextContent(/1 of 1 orders received/);
   });
 
+  it('a later Complete receipt after a Partial one reads as received, not partly received', () => {
+    const done = {
+      ...procurement, status: 'Received',
+      purchase_orders: [{ amount: 100 }],
+      receipts: [
+        { status: 'Partial', receipt_date: '2026-09-05', created_at: '2026-09-05T08:00:00Z' },
+        { status: 'Complete', receipt_date: '2026-09-09', created_at: '2026-09-09T08:00:00Z' },
+      ],
+    } as unknown as ProcurementDetail;
+    render(<ProcurementStageTracker procurement={done} linkedDocuments={[]} />);
+    expect(screen.getByTestId('procurement-stage-tracker')).not.toHaveTextContent('Partly received');
+  });
+
   it('L6 + C6: overdue is said once, and record figures show their currency', () => {
     render(
       <>

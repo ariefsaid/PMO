@@ -8,6 +8,8 @@ import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/ui';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { AppError } from '@/src/lib/appError';
+import i18next from 'i18next';
+import idCommon from '@/public/locales/id/common.json';
 
 // ── Repository-seam-backed hooks are mocked; the page is the unit under test. ──
 // #1989: the page reads ONE SERVER page and no longer filters in the browser, so the
@@ -481,6 +483,23 @@ describe('Companies delete (AC-CO-006)', () => {
     // Confirming the archive runs the archive mutation for that company.
     await userEvent.click(screen.getByRole('button', { name: /Archive company/i }));
     await waitFor(() => expect(mutations.archive.mutateAsync).toHaveBeenCalledWith('c1'));
+  });
+
+  it('AC-CO-006: an Admin on a Bahasa screen reads the in-use delete message in Bahasa, not English', async () => {
+    i18next.addResourceBundle('id', 'common', idCommon, true, true);
+    await i18next.changeLanguage('id');
+    try {
+      mutations.remove.mutateAsync.mockRejectedValue(new AppError('foreign key violation', '23503'));
+      renderPage('Admin');
+      await userEvent.click(within(screen.getByText('Cascade Port Authority').closest('tr')!).getByRole('button', { name: /Row actions|Aksi/i }));
+      await userEvent.click(screen.getByRole('menuitem', { name: /Hapus/i }));
+      await userEvent.click(screen.getByRole('button', { name: /Hapus perusahaan|Hapus/i }));
+      const gate = await screen.findByTestId('company-delete-gate');
+      expect(gate).toHaveTextContent(/Cascade Port Authority\s+dirujuk oleh data lain/);
+      expect(gate).not.toHaveTextContent(/referenced/i);
+    } finally {
+      await i18next.changeLanguage('en');
+    }
   });
 });
 

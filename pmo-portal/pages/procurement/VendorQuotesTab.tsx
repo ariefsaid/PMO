@@ -163,7 +163,7 @@ export const VendorQuotesTab: React.FC<VendorQuotesTabProps> = ({
     // both validates and produces the persisted number, so excess precision is refused, not rounded.
     const parsed = parseMoneyInputAtScale(total, 2);
     if (parsed === null || parsed <= 0) {
-      setTotalError('Quoted total must be greater than 0 with no more than 2 decimal places.');
+      setTotalError(t('procurementDetail.quotes.totalInvalid', 'Quoted total must be greater than 0 with no more than 2 decimal places.'));
       return;
     }
     setTotalError(undefined);
