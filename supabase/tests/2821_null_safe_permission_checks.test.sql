@@ -7,7 +7,7 @@
 --   tpi_cancel .................... 'NS-07 an Engineer cannot cancel an inspection that names no creator'
 begin;
 create extension if not exists pgtap;
-select plan(14);
+select plan(12);
 
 insert into organizations (id, name, default_currency) values
   ('28210000-0000-0000-0000-00000000000a', 'NS Org', 'IDR');
