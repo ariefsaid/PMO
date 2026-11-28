@@ -240,7 +240,7 @@ export async function* handleDecision(
   const reAuthOrg = reAuth.orgId;
 
   // Step 3: can() preflight (AC-AW-008, FR-AW-010)
-  const permCheck = getPermissionCheck(toolName);
+  const permCheck = getPermissionCheck(toolName, validation.value);
   if (permCheck) {
     const allowed = canFn(permCheck.action, permCheck.entity, { realRole: reAuthRole });
     if (!allowed) {
@@ -315,7 +315,7 @@ export async function* handleDecision(
     writeResult = journaled.payload;
   } else {
     try {
-      writeResult = await timedSpan(deps, action.name, validation.value, () => dispatchActionForced(action, validation.value, deputyCtx));
+      writeResult = await timedSpan(deps, action.name, validation.value, () => dispatchActionForced(action, validation.value, { ...deputyCtx, role: reAuthRole, approvalId: pendingId }));
     } catch {
       // DB error during write
       messages.push({

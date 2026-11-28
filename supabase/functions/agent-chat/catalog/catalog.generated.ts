@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "86fac5919af1",
+  "version": "0c8c24ae5c8e",
   "entities": [
     {
       "key": "budget_line_items",
@@ -1832,6 +1832,336 @@ export const CATALOG: Catalog = {
       "wave": 1
     }
   ],
-  "actions": [],
+  "actions": [
+    {
+      "name": "create_automation",
+      "kind": "custom",
+      "target": "create_automation",
+      "fixed": {},
+      "args": [
+        {
+          "name": "kind",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "kind",
+            "id": "kind"
+          },
+          "enum": [
+            "schedule",
+            "trigger"
+          ]
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "prompt",
+            "id": "prompt"
+          },
+          "maxLength": 2000
+        },
+        {
+          "name": "schedule",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "schedule",
+            "id": "schedule"
+          }
+        },
+        {
+          "name": "trigger_on",
+          "type": "object",
+          "required": false,
+          "description": {
+            "en": "trigger_on",
+            "id": "trigger_on"
+          },
+          "items": [
+            {
+              "name": "source",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "source",
+                "id": "source"
+              }
+            },
+            {
+              "name": "event",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "event",
+                "id": "event"
+              }
+            }
+          ]
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "condition",
+            "id": "condition"
+          },
+          "maxLength": 500
+        },
+        {
+          "name": "timeout_s",
+          "type": "integer",
+          "required": false,
+          "description": {
+            "en": "timeout_s",
+            "id": "timeout_s"
+          },
+          "minimum": 1,
+          "maximum": 3600
+        }
+      ],
+      "description": {
+        "en": "create automation",
+        "id": "create automation"
+      },
+      "aliases": [],
+      "summary": {
+        "en": "create automation",
+        "id": "create automation"
+      },
+      "job": "automation",
+      "group": "office",
+      "planKey": "agent_assistant"
+    },
+    {
+      "name": "draft_invoice",
+      "kind": "custom",
+      "target": "draft_invoice",
+      "fixed": {},
+      "args": [
+        {
+          "name": "workOrder",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "workOrder",
+            "id": "workOrder"
+          },
+          "maxLength": 100
+        },
+        {
+          "name": "milestone",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "milestone",
+            "id": "milestone"
+          },
+          "maxLength": 100
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "project",
+            "id": "project"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "required": false,
+          "description": {
+            "en": "amount",
+            "id": "amount"
+          }
+        },
+        {
+          "name": "itemCode",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "itemCode",
+            "id": "itemCode"
+          },
+          "maxLength": 140
+        }
+      ],
+      "description": {
+        "en": "draft invoice",
+        "id": "draft invoice"
+      },
+      "aliases": [],
+      "summary": {
+        "en": "draft invoice",
+        "id": "draft invoice"
+      },
+      "job": "AR-1",
+      "group": "finance",
+      "planKey": "sales_invoices",
+      "can": {
+        "action": "create",
+        "entity": "salesInvoice"
+      }
+    },
+    {
+      "name": "log_crm_activity",
+      "kind": "custom",
+      "target": "create_activity",
+      "fixed": {},
+      "args": [
+        {
+          "name": "contactId",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "contactId",
+            "id": "contactId"
+          }
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "kind",
+            "id": "kind"
+          },
+          "enum": [
+            "call",
+            "email",
+            "meeting",
+            "note"
+          ]
+        },
+        {
+          "name": "subject",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "subject",
+            "id": "subject"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "body",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "body",
+            "id": "body"
+          },
+          "maxLength": 2000
+        },
+        {
+          "name": "occurredAt",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "occurredAt",
+            "id": "occurredAt"
+          }
+        }
+      ],
+      "description": {
+        "en": "log crm activity",
+        "id": "log crm activity"
+      },
+      "aliases": [],
+      "summary": {
+        "en": "log crm activity",
+        "id": "log crm activity"
+      },
+      "job": "PM-11",
+      "group": "office",
+      "planKey": "crm",
+      "can": {
+        "action": "create",
+        "entity": "contactActivity"
+      }
+    },
+    {
+      "name": "remind_overdue",
+      "kind": "custom",
+      "target": "remind_overdue",
+      "fixed": {},
+      "args": [
+        {
+          "name": "task",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "task",
+            "id": "task"
+          },
+          "maxLength": 200
+        }
+      ],
+      "description": {
+        "en": "remind overdue",
+        "id": "remind overdue"
+      },
+      "aliases": [],
+      "summary": {
+        "en": "remind overdue",
+        "id": "remind overdue"
+      },
+      "job": "PM-2",
+      "group": "office"
+    },
+    {
+      "name": "update_task_status",
+      "kind": "custom",
+      "target": "update_task_status",
+      "fixed": {},
+      "args": [
+        {
+          "name": "taskId",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "taskId",
+            "id": "taskId"
+          }
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "status",
+            "id": "status"
+          },
+          "enum": [
+            "To Do",
+            "In Progress",
+            "Done",
+            "Blocked"
+          ]
+        }
+      ],
+      "description": {
+        "en": "update task status",
+        "id": "update task status"
+      },
+      "aliases": [],
+      "summary": {
+        "en": "update task status",
+        "id": "update task status"
+      },
+      "job": "ENG-11",
+      "group": "everyone",
+      "autoApprove": true,
+      "can": {
+        "action": "edit",
+        "entity": "taskStatus"
+      }
+    }
+  ],
   "terms": []
 } as const;
