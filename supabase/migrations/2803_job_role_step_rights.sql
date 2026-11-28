@@ -17,9 +17,7 @@
 -- drops: set_scheduled_report_enabled(uuid,boolean) | "v_is_pcm := public.actor_holds_job_role('project_control_manager')" | the project administrator may also manage schedules; the Project Control Manager test is kept inside the new line
 -- drops: set_scheduled_report_enabled(uuid,boolean) | "and coalesce((select o.pcm_scheduled_reports_enabled from public.organizations o where o.id = v_org), false);" | kept, re-wrapped inside the new line
 -- drops: set_work_order_area_group(uuid,uuid,uuid,boolean,boolean) | "or public.auth_role() not in ('Admin','Executive','Project Manager','Finance') then" | the role list gains the engineer job role
--- drops: set_work_order_area_group(uuid,uuid,uuid,boolean,boolean) | "raise exception 'only an Admin, Executive, Project Manager or Finance member can set a work order''s area or group' using errcode = '42501';" | message names the engineer too
 -- drops: set_work_order_check_in_area(uuid,double precision,double precision,double precision) | "if v_org is null or public.auth_role() not in ('Admin', 'Executive', 'Project Manager', 'Finance') then" | the role list gains the engineer job role
--- drops: set_work_order_check_in_area(uuid,double precision,double precision,double precision) | "raise exception 'only an Admin, Executive, Project Manager or Finance member can set a work order''s check-in area' using errcode = '42501';" | message names the engineer too
 -- drops: set_work_order_plan(uuid,uuid,jsonb) | "or public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') then" | the role list gains the engineer job role
 
 -- ── hr_officer reads crew attendance, project_administrator reads equipment hours ──────────────────────────────────────────
@@ -221,7 +219,7 @@ begin
   if public.auth_org_id() is null or not public.is_active_member()
      or not (public.auth_role() in ('Admin','Executive','Project Manager','Finance')
              or public.actor_holds_job_role('engineer')) then                                            -- mut:rr_eng_area
-    raise exception 'only an Admin, Executive, Project Manager or Finance member, or the engineer, can set a work order''s area or group' using errcode = '42501';
+    raise exception 'only an Admin, Executive, Project Manager or Finance member can set a work order''s area or group' using errcode = '42501';
   end if;
   update public.work_orders w
      set area_id  = case when p_set_area  then p_area  else w.area_id  end,
@@ -241,7 +239,7 @@ begin
   perform public.assert_not_light();
   if v_org is null or not (public.auth_role() in ('Admin', 'Executive', 'Project Manager', 'Finance')
                            or public.actor_holds_job_role('engineer')) then                              -- mut:area_role
-    raise exception 'only an Admin, Executive, Project Manager or Finance member, or the engineer, can set a work order''s check-in area' using errcode = '42501';
+    raise exception 'only an Admin, Executive, Project Manager or Finance member can set a work order''s check-in area' using errcode = '42501';
   end if;
   if not ((p_lat is null and p_lng is null and p_radius_m is null)
           or coalesce(p_lat between -90 and 90 and p_lng between -180 and 180 and p_radius_m > 0 and p_radius_m <= 50000, false)) then
@@ -476,12 +474,12 @@ begin
   return new;
 end; $$;
 
-create policy task_dependencies_planner_write on public.task_dependencies for all to authenticated
-  using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
+-- Two policies, not one ALL policy: the ALL-policy allowlist (0825) stays as it is. A dependency is only added or removed.
+create policy task_dependencies_planner_insert on public.task_dependencies for insert to authenticated
+  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member())
     and (select public.actor_holds_job_role('planner'))                                                   -- mut:rr_planner_deps
     and exists (select 1 from public.tasks t where t.id = task_dependencies.task_id and t.org_id = (select public.auth_org_id()))
-    and exists (select 1 from public.tasks t where t.id = task_dependencies.depends_on_id and t.org_id = (select public.auth_org_id())))
-  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-    and (select public.actor_holds_job_role('planner'))
-    and exists (select 1 from public.tasks t where t.id = task_dependencies.task_id and t.org_id = (select public.auth_org_id()))
     and exists (select 1 from public.tasks t where t.id = task_dependencies.depends_on_id and t.org_id = (select public.auth_org_id())));
+create policy task_dependencies_planner_delete on public.task_dependencies for delete to authenticated
+  using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
+    and (select public.actor_holds_job_role('planner')));

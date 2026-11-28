@@ -7,7 +7,8 @@ drop policy work_order_plan_lines_engineer_insert on public.work_order_plan_line
 drop policy work_order_plan_lines_engineer_update on public.work_order_plan_lines;
 drop policy work_order_plan_lines_engineer_delete on public.work_order_plan_lines;
 drop policy tasks_planner_update on public.tasks;
-drop policy task_dependencies_planner_write on public.task_dependencies;
+drop policy task_dependencies_planner_insert on public.task_dependencies;
+drop policy task_dependencies_planner_delete on public.task_dependencies;
 drop policy equipment_usage_entries_project_administrator_read on public.equipment_usage_entries;
 drop policy attendance_hr_officer_read on public.attendance_days;
 drop policy scheduled_reports_project_administrator_read on public.scheduled_reports;

@@ -23,5 +23,10 @@ select set_config('request.jwt.claims', '{"sub":"28030000-0000-0000-0000-0000000
 select throws_ok($$insert into tasks (project_id, name, status, work_order_id) values ('28030000-0000-0000-0000-0000000000e1', 'Unrelated link', 'To Do', '28030000-0000-0000-0000-0000000000e2')$$, '42501', null, 'unrelated role cannot create a linked task');
 select throws_ok($$update tasks set work_order_id = '28030000-0000-0000-0000-0000000000e2' where id = '28030000-0000-0000-0000-0000000000f2'$$, '42501', null, 'unrelated role cannot link a task');
 select throws_ok($$insert into task_dependencies (task_id, depends_on_id) values ('28030000-0000-0000-0000-0000000000f2', '28030000-0000-0000-0000-0000000000f1')$$, '42501', null, 'unrelated role cannot add dependency');
+delete from task_dependencies where task_id = '28030000-0000-0000-0000-0000000000f1';
+select is((select count(*)::int from task_dependencies), 1, 'unrelated role cannot remove a dependency');
+select set_config('request.jwt.claims', '{"sub":"28030000-0000-0000-0000-0000000000d1","role":"authenticated"}', true);
+delete from task_dependencies where task_id = '28030000-0000-0000-0000-0000000000f1';
+select is((select count(*)::int from task_dependencies), 0, 'AC-RR-006 planner removes a dependency');
 select * from finish();
 rollback;

@@ -150,8 +150,8 @@ select is(
   (select count(*)::int from pg_policies
     where schemaname = 'public' and tablename = 'tasks' and cmd in ('UPDATE','DELETE','INSERT')
       and coalesce(qual, with_check) like '%is_active_member()%'),
-  4,
-  'AC-TASK-FIN-001 every task write policy still carries is_active_member()');
+  5,
+  'AC-TASK-FIN-001 every task write policy still carries is_active_member() (the planner link policy of 2803 is the fifth)');
 
 select * from finish();
 rollback;

@@ -136,7 +136,7 @@ select is(array(select proname from cat_functions where prosrc ~* $re$(wo_revenu
  array[]::text[],'AC-SRCAT-READS no other function inherits either newly admitted read');
 select is(array(select tablename||':'||policyname from cat_policies
  where coalesce(qual,'')||coalesce(with_check,'') ~* $re$actor_holds_job_role[[:space:]]*\([[:space:]]*'planner'$re$ order by tablename,policyname),
- array['task_dependencies:task_dependencies_planner_write','tasks:tasks_planner_update',
+ array['task_dependencies:task_dependencies_planner_delete','task_dependencies:task_dependencies_planner_insert','tasks:tasks_planner_update',
  'work_order_crews:work_order_crews_insert','work_order_crews:work_order_crews_update',
  'work_order_sections:work_order_sections_insert','work_order_sections:work_order_sections_update'],
  'AC-SRCAT-PLANNER no financial table policy admits Planner (task links and dependencies are scheduling, not money)');
