@@ -231,7 +231,18 @@ begin
      where sa.org_id = p_org_id and sa.project_id is null;
     -- No project approver → flat. A project approver but no senior set → the project's approvers alone (the
     -- senior outcome falls to them, never wider); nobody eligible → an Admin. Both configured → both sets together.
-    if v_p_rows = 0 then
+    if v_p_rows = 0 and p_procurement is not null and p_project_id is not null then
+      -- 2819: figures are hidden from this viewer, so the budget fit is unknown: everyone who could decide is the default
+      -- approvers plus the senior set (this is also who a submission notifies); nobody eligible → an Admin.
+      v_def := public.purchase_default_approver_ids(p_org_id, p_project_id, p_procurement, p_requester_id);
+      select coalesce(array_agg(distinct x order by x), '{}') into v_eligible from unnest(v_def || v_eligible) x;
+      if cardinality(v_eligible) > 0 then
+        return query select 'org'::text, v_reason, v_eligible, null::numeric, null::numeric;               -- mut:default_hidden
+      else
+        return query select 'admin'::text, v_reason, '{}'::uuid[], null::numeric, null::numeric;
+      end if;
+      return;
+    elsif v_p_rows = 0 then
       return query select 'flat'::text, v_reason, null::uuid[], null::numeric, null::numeric;
       return;
     elsif v_rows = 0 then

@@ -6,7 +6,7 @@
 --   purchase_default_approver_ids: (is_service or is_rental) -> is_rental .... 'AC-004 service'
 --   spend_approval_route_from_figures: mut:default_fallback -> false ......... 'I3'
 begin;
-select plan(22);
+select plan(24);
 insert into organizations (id,name,default_currency,built_in_roles_enabled) values ('fa040000-0000-0000-0000-000000000001','Default purchase routing','USD',true);
 insert into auth.users(id,email) values
 ('fa040000-0000-0000-0000-000000000011','rr4-admin@example.test'),
@@ -118,5 +118,19 @@ set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-0000000000113","
 select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000141','Approved')$$,'I3 the deputy approves an over-budget purchase when no senior set exists');
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-0000000000114","role":"authenticated"}';
 select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000141','Rejected')$$,'approval routing: % requires a named approver','I3 another Project Manager is refused on the over-budget purchase');
+-- Q1: the submission notice goes to the default approvers (the notice runs the same route as the decision)
+reset role;
+insert into procurements(id,org_id,title,status,total_value,project_id,currency,budget_category,requested_by_id,purchase_type_id)
+select x.id::uuid,'fa040000-0000-0000-0000-00000000001',x.title,'Draft',100,'fa040000-0000-0000-0000-000000000021','USD','Materials',x.requester::uuid,t.id
+from (values ('fa040000-0000-0000-0000-000000000051','Notify engineer submission','fa040000-0000-0000-0000-000000000012'),('fa040000-0000-0000-0000-000000000052','Notify manager submission','fa040000-0000-0000-0000-000000000016')) x(id,title,requester)
+join purchase_types t on t.org_id='fa040000-0000-0000-0000-00000000001' and t.name='Goods';
+select set_config('request.jwt.claims','{"sub":"fa040000-0000-0000-0000-000000000012","role":"authenticated"}',true);
+update procurements set status='Requested' where id='fa040000-0000-0000-0000-000000000051';
+select set_config('request.jwt.claims','{"sub":"fa040000-0000-0000-0000-000000000016","role":"authenticated"}',true);
+update procurements set status='Requested' where id='fa040000-0000-0000-0000-000000000052';
+select is((select array_agg(owner_id order by owner_id) from notifications where body='Notify engineer submission' and title='Procurement awaiting your approval'),
+  array['fa040000-0000-0000-0000-000000000013','fa040000-0000-0000-0000-000000000015']::uuid[],'Q1 a submission whose figures are hidden notifies the default approvers and the senior set, no other Project Manager');
+select is((select array_agg(owner_id order by owner_id) from notifications where body='Notify manager submission' and title='Procurement awaiting your approval'),
+  array['fa040000-0000-0000-0000-000000000013']::uuid[],'Q1 a within-budget submission notifies the deputy only');
 select * from finish();
 rollback;
