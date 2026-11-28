@@ -100,8 +100,13 @@ Deno.test('bad input is clamped, not fatal: an over-long query is cut to 200 cha
   assert(reply.results.length <= 8);
 });
 
-Deno.test('slice boundary: `find` is not registered in any tool set (S5 does that)', () => {
-  const names = buildTools(true, null).map((t) => t.function.name);
-  assertEquals(names.includes('find'), false, 'S2 must not offer find yet');
-  assertEquals(names.includes('query_entity'), true, 'the legacy registry is unchanged');
+Deno.test('S5 registration: `find` is offered by the both and new modes only; legacy is unchanged', () => {
+  const names = (mode?: 'legacy' | 'both' | 'new') => buildTools(true, null, mode).map((t) => t.function.name);
+  assertEquals(names().includes('find'), false, 'the default mode is legacy');
+  assertEquals(names('legacy').includes('find'), false);
+  assertEquals(names('both').includes('find'), true);
+  assertEquals(names('new').includes('find'), true);
+  assertEquals(names('legacy').includes('query_entity'), true, 'the legacy registry is unchanged');
+  assertEquals(names('both').includes('query_entity'), true);
+  assertEquals(names('new').includes('query_entity'), false);
 });
