@@ -16,6 +16,17 @@ export function isOutsideAction(name: string, entries: readonly { name: string }
   return outsideActions.has(name) && entries.some(action => action.name === name);
 }
 
+export async function createProposal(client: SupabaseClient, value: unknown): Promise<string> {
+  const { data: thread, error: threadError } = await client.from("agent_threads").insert({ title: "External assistant proposal" }).select("id").single();
+  if (threadError || !thread?.id) throw new Error("Unable to record proposal");
+  const id = crypto.randomUUID();
+  const { error: runError } = await client.from("agent_runs").insert({ id, thread_id: thread.id, title: "External assistant proposal", status: "needs-approval" });
+  if (runError) throw new Error("Unable to record proposal");
+  const { error } = await client.from("agent_events").insert({ run_id: id, seq: 0, type: "status", payload: value });
+  if (error) throw new Error("Unable to record proposal");
+  return id;
+}
+
 export async function claimProposal(client: SupabaseClient, proposalId: string, userId: string): Promise<unknown | null> {
   const { data, error } = await client.from("agent_events").select("owner_id,created_at,payload").eq("run_id", proposalId).eq("seq", 0).single();
   if (error || !data || data.owner_id !== userId) return null;

@@ -1,4 +1,4 @@
-import { handleMcpCatalogRequest, isOutsideAction, claimProposal } from "./index.ts";
+import { handleMcpCatalogRequest, isOutsideAction, claimProposal, createProposal } from "./index.ts";
 
 Deno.test("missing bearer is refused", async () => {
   const response = await handleMcpCatalogRequest(new Request("http://localhost/mcp", { method: "POST" }));
@@ -69,5 +69,22 @@ Deno.test("proposal claims are owner-bound and single-use", async () => {
     if (await claimProposal(db, "proposal", "other")) throw new Error("wrong owner accepted");
     if (!(await claimProposal(db, "proposal", "owner"))) throw new Error("owner refused");
     if (await claimProposal(db, "proposal", "owner")) throw new Error("replay accepted");
+  } finally { globalThis.fetch = original; }
+});
+
+Deno.test("preparing records a proposal without a business write", async () => {
+  const original = globalThis.fetch;
+  const writes: string[] = [];
+  globalThis.fetch = (input, init) => {
+    const req = new Request(input, init);
+    writes.push(new URL(req.url).pathname);
+    if (req.url.includes("agent_threads")) return Promise.resolve(Response.json({ id: "thread" }));
+    return Promise.resolve(new Response(null, { status: 201 }));
+  };
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const db = createClient("http://localhost", "test-key", { auth: { autoRefreshToken: false, persistSession: false } });
+    const id = await createProposal(db, { name: "create_task", args: {} });
+    if (!id || writes.join(",") !== "/rest/v1/agent_threads,/rest/v1/agent_runs,/rest/v1/agent_events") throw new Error("proposal must be recorded before confirmation");
   } finally { globalThis.fetch = original; }
 });
