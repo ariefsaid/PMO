@@ -14,6 +14,7 @@ import { HELP_URL } from '@/src/lib/legalConfig';
 import { useTheme } from '@/src/hooks/useTheme';
 import { useTextSize, type TextSize } from '@/src/hooks/useTextSize';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
+import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useOverlayPortalContainer } from '@/src/components/ui/useOverlayPortalContainer';
 
 const SHOW_LEGAL_SUPPORT = false;
@@ -65,6 +66,9 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
     Admin: t('admin.roles.admin', 'Admin'),
   };
   const roleName = (role: string | null | undefined) => (role ? roleNames[role] ?? role : role);
+  const jobRoleName = useBuiltInRoleName();
+  // The person's own title is their job role when one is set; the access level is only the fallback (#3094).
+  const chipRole = currentUser?.built_in_role ? jobRoleName(currentUser.built_in_role) : roleName(realRole ?? effectiveRole);
   const { theme, setTheme } = useTheme();
   const { textSize, setTextSize } = useTextSize();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -149,7 +153,7 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
           <Avatar name={currentUser?.full_name} decorative fallback="U" />
           <span className={cn('min-w-0 flex-col items-start leading-tight', showIdentity ? 'flex flex-1' : 'hidden max-w-[160px] sm:flex')}>
             <span className="block max-w-full break-words text-control font-semibold">{currentUser?.full_name}</span>
-            <span className="break-words text-control leading-tight text-muted-foreground">{roleName(realRole ?? effectiveRole)}</span>
+            <span className="break-words text-control leading-tight text-muted-foreground">{chipRole}</span>
           </span>
           <Icon name="chev" className={cn('rotate-90 text-muted-foreground [&_svg]:size-3.5', showIdentity ? 'block' : 'hidden sm:block')} />
         </Menu.Trigger>
@@ -170,7 +174,7 @@ export const AccountMenu: React.FC<{ showIdentity?: boolean }> = ({ showIdentity
                 <Avatar name={currentUser?.full_name} size="md" decorative />
                 <span className="min-w-0">
                   <span className="block break-words text-control font-semibold leading-tight">{currentUser?.full_name}</span>
-                  <span className="block break-words text-control leading-tight text-muted-foreground">{roleName(realRole ?? effectiveRole)}</span>
+                  <span className="block break-words text-control leading-tight text-muted-foreground">{chipRole}</span>
                 </span>
               </div>
 
