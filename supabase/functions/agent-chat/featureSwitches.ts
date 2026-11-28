@@ -14,6 +14,7 @@
  * the tests all read the same data.
  */
 import { AGENT_READ_ENTITIES } from './readEntities.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
 
 /** The caller org's resolved switches: key → enabled. `null` = not resolved (nothing known is off). */
 export type FeatureSwitches = Readonly<Record<string, boolean>>;
@@ -110,8 +111,13 @@ const LABEL_ORDER: readonly string[] = Object.freeze([
 ]);
 
 /** The switch key for an entity, or `undefined` when the entity is core. */
+const CATALOG_PLAN_KEYS: ReadonlyMap<string, string> = new Map(
+  CATALOG.entities.flatMap((e) => (e.planKey ? [[e.key, e.planKey] as [string, string]] : [])),
+);
+
 export function keyForEntity(entity: string): string | undefined {
-  return ENTITY_FEATURE_KEYS[entity];
+  // #3084: catalog entries carry their own plan key; the fixed map covers the legacy keys.
+  return ENTITY_FEATURE_KEYS[entity] ?? CATALOG_PLAN_KEYS.get(entity);
 }
 
 /** The switch key for a tool, or `undefined` when the tool is core. */

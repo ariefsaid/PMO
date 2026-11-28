@@ -180,3 +180,8 @@ Deno.test('#1783 D17 — the Full label names the match/line-level capability, n
   assertEquals(label.includes('goods receipts'), false, 'a Basic org must not be told its receipts are unlicensed');
   assertEquals(/\bmatch\b/.test(label), true, 'the match is the Full capability the label names');
 });
+
+Deno.test('#3084 a catalog entity outside the fixed map follows its catalog plan key', () => {
+  assertEquals(keyForEntity('stock_transfers'), 'stock');
+  assertEquals(isEntityAllowed('stock_transfers', { stock: false } as never), false);
+});
