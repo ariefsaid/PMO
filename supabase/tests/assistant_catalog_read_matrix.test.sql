@@ -25,7 +25,7 @@ insert into crm_activities (org_id,contact_id,kind) values ('ac000000-0000-0000-
 insert into incident_reports (org_id,incident_date,type,severity) values ('ac000000-0000-0000-0000-000000000002',current_date,'Matrix','Low');
 insert into project_milestones (org_id,project_id,name) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000201','Matrix milestone');
 insert into notifications (org_id,owner_id,title) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000106','Matrix notice');
-insert into procurements (id,org_id,title,requested_by_id,project_id) values ('ac000000-0000-0000-0000-000000000203','ac000000-0000-0000-0000-000000000002','Matrix request','ac000000-0000-0000-0000-000000000106','ac000000-0000-0000-0000-000000000201');
+insert into procurements (id,org_id,title,requested_by_id,project_id,currency) values ('ac000000-0000-0000-0000-000000000203','ac000000-0000-0000-0000-000000000002','Matrix request','ac000000-0000-0000-0000-000000000106','ac000000-0000-0000-0000-000000000201','USD');
 insert into procurement_items (org_id,procurement_id,name) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Matrix item');
 insert into procurement_quotations (org_id,procurement_id,vendor_id) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','ac000000-0000-0000-0000-000000000202');
 insert into procurement_documents (org_id,procurement_id,type) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Matrix');
@@ -48,7 +48,7 @@ insert into stock_documents (id,org_id,number,kind,warehouse_id,occurred_on,crea
 insert into stock_document_lines (org_id,document_id,line_no,item_id,quantity) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000207',1,'ac000000-0000-0000-0000-000000000205',1);
 insert into stock_reorder_levels (org_id,item_id,warehouse_id,reorder_level,set_by) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000205','ac000000-0000-0000-0000-000000000206',1,'ac000000-0000-0000-0000-000000000106');
 -- Same-tenant money rows make the Engineer refusal test non-vacuous.
-insert into procurements (id,org_id,title,requested_by_id) values ('ac000000-0000-0000-0000-000000000301','ac000000-0000-0000-0000-000000000001','Matrix local request','ac000000-0000-0000-0000-000000000100');
+insert into procurements (id,org_id,title,requested_by_id,currency) values ('ac000000-0000-0000-0000-000000000301','ac000000-0000-0000-0000-000000000001','Matrix local request','ac000000-0000-0000-0000-000000000100','USD');
 insert into procurement_invoices (org_id,procurement_id,status) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301','Received');
 insert into payments (org_id,procurement_id) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301');
 -- ── Every catalog table entity: a same-org and an other-org fixture row (AC-ACG-017) ─────────────────────────────────────────

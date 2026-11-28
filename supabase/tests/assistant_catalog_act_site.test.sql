@@ -38,6 +38,10 @@ insert into stock_warehouses (id, org_id, code, name, kind, project_id)
 values ('30840000-0000-0000-0000-000000000009', '30840000-0000-0000-0000-000000000001', 'SITE', 'Site', 'site', '30840000-0000-0000-0000-000000000003');
 insert into stock_warehouse_keepers (org_id, warehouse_id, user_id)
 values ('30840000-0000-0000-0000-000000000001', '30840000-0000-0000-0000-000000000009', '30840000-0000-0000-0000-000000000002');
+-- An Admin has set up the material-request approval chain and the issue-type list.
+insert into approval_chain_steps (org_id, position, role, label)
+values ('30840000-0000-0000-0000-000000000001', 1, 'Project Manager', 'Manager');
+insert into incident_types (org_id, label) values ('30840000-0000-0000-0000-000000000001', 'Near miss');
 create temp table site_ids (id uuid) on commit drop;
 create temp table usage_ids (id uuid) on commit drop;
 create temp table request_ids (id uuid) on commit drop;
