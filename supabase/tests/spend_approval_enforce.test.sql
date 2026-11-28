@@ -201,8 +201,8 @@ select lives_ok($$ select transition_procurement('02343000-0000-0000-0000-000000
   'AC-APR-008: with no named approver the project''s own manager approves (default approver)');
 set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000c3","role":"authenticated"}';
 select throws_ok($$ select transition_procurement('02343000-0000-0000-0000-000000000408','Approved') $$,
-  '42501', 'not authorized for transition Requested -> Approved',
-  'AC-APR-008: the role matrix still refuses an Engineer');
+  '42501', null,
+  'AC-APR-008: an Engineer is still refused (by the route, which names the project manager, or by the role matrix)');
 
 -- Org D (DD-APR-4): a senior set is configured but one member is disabled and the other demoted → Admin only.
 set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000d1","role":"authenticated"}';

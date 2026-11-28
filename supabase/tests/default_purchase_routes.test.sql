@@ -98,7 +98,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000011","role":"authenticated"}';
 select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000048']::uuid[])),'fa040000-0000-0000-0000-000000000016','M2 a deputy who is no longer active: the project manager decides');
 select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000049']::uuid[])),'fa040000-0000-0000-0000-000000000016','M2 a deputy who is the requester: the project manager decides');
-set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-0000000000111","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000111","role":"authenticated"}';
 select is((select route||'/'||(approvers->0->>'id') from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000141']::uuid[])),'project/fa040000-0000-0000-0000-000000000113','I3 over budget with no senior set: the deputy, not everyone');
 -- ── enforcement: transition_procurement itself, not the displayed route ──
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000016","role":"authenticated"}';
@@ -114,9 +114,9 @@ set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000013","r
 select throws_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000043','Approved')$$,'42501','separation of duties: requester cannot approve/reject own procurement','I1d a deputy who is the requester cannot approve');
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000016","role":"authenticated"}';
 select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000048','Approved')$$,'M2 the project manager approves when the deputy is inactive');
-set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-0000000000113","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000113","role":"authenticated"}';
 select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000141','Approved')$$,'I3 the deputy approves an over-budget purchase when no senior set exists');
-set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-0000000000114","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000114","role":"authenticated"}';
 select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000141','Rejected')$$,'approval routing: % requires a named approver','I3 another Project Manager is refused on the over-budget purchase');
 -- Q1: the submission notice goes to the default approvers (the notice runs the same route as the decision)
 reset role;

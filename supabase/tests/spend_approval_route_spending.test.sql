@@ -448,10 +448,10 @@ insert into procurements (id, org_id, title, status, total_value, project_id, cu
 set local role authenticated;
 select pg_temp.act_as('a0923000-0000-0000-0000-0000000000f2');
 select is((select string_agg(g.route || '/' || g.reason, ',' order by g.route || '/' || g.reason) from get_procurement_approval_routes(array(select id from procurements where title like 'eq D %')) g),
-  'flat/exceeds_line,project/exceeds_line,project/spending_unknown', 'AC-APR-055: the list read returns the same routes');
+  'project/exceeds_line,project/exceeds_line,project/spending_unknown', 'AC-APR-055: the list read returns the same routes (a purchase with no named approver goes to its project manager)');
 select is((select count(*)::int from get_procurement_approval_routes(array(select id from procurements where title like 'eq D %')) g
-            where g.route = 'project' and g.approvers = '[{"id":"a0923000-0000-0000-0000-0000000000f2","full_name":"SRS PM D"}]'::jsonb), 2,
-  'AC-APR-055: and names the named approver');
+            where g.route = 'project' and g.approvers = '[{"id":"a0923000-0000-0000-0000-0000000000f2","full_name":"SRS PM D"}]'::jsonb), 3,
+  'AC-APR-055: and names the named approver, or the project manager when none is named');
 
 -- ── Structure: the figure readers and the logic are reached only from the route and the two list RPCs.
 reset role;

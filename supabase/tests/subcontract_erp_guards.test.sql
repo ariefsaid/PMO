@@ -36,6 +36,8 @@ insert into projects (id, org_id, name, status, project_manager_id) values
   ('15130000-0000-0000-0000-0000000000d1', '15130000-0000-0000-0000-00000000000a', 'SCA Site',  'Ongoing Project', '15130000-0000-0000-0000-0000000000a4'),
   ('15130000-0000-0000-0000-0000000000d2', '15130000-0000-0000-0000-00000000000a', 'SCA Site Two', 'Ongoing Project', '15130000-0000-0000-0000-0000000000a4'),
   ('15130000-0000-0000-0000-0000000000d9', '15130000-0000-0000-0000-00000000000c', 'SCA Solo Site', 'Ongoing Project', null);
+-- Default approvers (a purchase's variation follows its project's deputy, else its manager): Fin2 is named deputy where Fin2 decides.
+update projects set deputy_manager_id = '15130000-0000-0000-0000-0000000000a3' where id in ('15130000-0000-0000-0000-0000000000d1', '15130000-0000-0000-0000-0000000000d2');
 -- Client BoQ items: L1 (100 m3), L2 (50 m) on project d1; L9 on the solo project.
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate) values
   ('15130000-0000-0000-0000-0000000000e1', '15130000-0000-0000-0000-00000000000a', '15130000-0000-0000-0000-0000000000d1', 'L1', 'Excavation', 'm3', 100, 150000),

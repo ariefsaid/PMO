@@ -92,9 +92,9 @@ select is((select count(*)::int from notifications where owner_id = '02346000-00
 select is(pg_temp.who('02346000-0000-0000-0000-000000000402'), array['a3'],
   'FR-APR-040: an overhead request notifies only the senior set');
 
--- Unconfigured org → 0237's flat list (approver roles, never the requester).
-select is(pg_temp.who('02346000-0000-0000-0000-000000000403'), array['c0','c1'],
-  'FR-APR-040: with no routing configured the flat approver-role list is notified');
+-- Unconfigured org → the default approvers; none named on the project → the Admin.
+select is(pg_temp.who('02346000-0000-0000-0000-000000000403'), array['c0'],
+  'FR-APR-040: with no routing configured and no project manager or deputy named, only the Admin is told');
 
 -- A configured senior set nobody can act on → the Admins, who alone may decide it (DD-APR-4).
 select is(pg_temp.who('02346000-0000-0000-0000-000000000404'), array['d0'],

@@ -14,7 +14,7 @@ select plan(12);
 
 insert into organizations (id, name, built_in_roles_enabled) values
   ('18420000-0000-0000-0000-00000000000a', 'RTD Buy Org', true),
-  ('18420000-0000-0000-0000-00000000000b', 'RTD Buy Off Org', false);
+  ('18420000-0000-0000-0000-00000000000b', 'RTD Buy Off Org', true);
 insert into auth.users (id, email) values
   ('18420000-0000-0000-0000-0000000000a1', 'rtdb-admin@example.com'),
   ('18420000-0000-0000-0000-0000000000a2', 'rtdb-buyer@example.com'),
@@ -31,6 +31,8 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
   ('18420000-0000-0000-0000-0000000000a5', '18420000-0000-0000-0000-00000000000a', 'RTDB PM',    'rtdb-pm@example.com',    'Project Manager', 'active', null),
   ('18420000-0000-0000-0000-0000000000b1', '18420000-0000-0000-0000-00000000000b', 'RTDB Off',   'rtdb-off-admin@example.com', 'Admin', 'active', null),
   ('18420000-0000-0000-0000-0000000000b2', '18420000-0000-0000-0000-00000000000b', 'RTDB Off Buyer', 'rtdb-off-buyer@example.com', 'Engineer', 'active', 'buyer');
+-- a profile cannot be given a built-in role while the organisation has them off, so the organisation is switched off afterwards
+update organizations set built_in_roles_enabled = false where id = '18420000-0000-0000-0000-00000000000b';
 insert into companies (id, org_id, name, type) values
   ('18420000-0000-0000-0000-0000000000d1', '18420000-0000-0000-0000-00000000000a', 'RTD Supplier', 'Vendor');
 -- an order names its supplier (1580's gate), so every purchase here has one
