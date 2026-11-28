@@ -55,6 +55,7 @@ Deno.test('AC-ACG-025 prepares without writing and fails closed on plan changes'
     assertEquals(writes, 0);
     assertEquals(await actAction.run(prepared.value, { ...ctx, featureSwitches: null }), { error: PLAN_UNVERIFIED_ERROR, code: 'PLAN_UNVERIFIED' });
     assertEquals((await actAction.run(prepared.value, { ...ctx, featureSwitches: { stock: false } }) as { code?: string }).code, 'FEATURE_OFF');
+    assertEquals(await actAction.run(prepared.value, { ...ctx, role: 'Finance' }), { error: 'Action unavailable.' });
     assertEquals(writes, 0);
     assertEquals(actAction.validatePrepared!({ name: action.name, args: { title: 'Test', other: true } }).ok, false);
   } finally { CATALOG.actions.pop(); }
@@ -69,4 +70,46 @@ Deno.test('AC-ACG-024 summary resolves project label in the requested language',
     assert(prepared.ok);
     assertEquals(prepared.summary, 'Simpan untuk Example project');
   } finally { CATALOG.actions.pop(); }
+});
+
+Deno.test('AC-ACG-026 approval rechecks permission against the current role', async () => {
+  const action = { name: 'draft_test', args: [{ name: 'title', type: 'string', required: true }], fixed: {}, kind: 'rpc', target: 'save_test', can: { action: 'edit', entity: 'taskStatus' }, summary: { en: 'Save {title}', id: 'Simpan {title}' } } as unknown as CatalogAction;
+  CATALOG.actions.push(action);
+  BASE_ACTION_BY_NAME.set('act', actAction);
+  let writes = 0;
+  const client = {
+    from: (table: string) => table === 'profiles' ? { select: () => ({ eq: () => ({ single: async () => ({ data: { org_id: 'org-1', role: 'Finance' }, error: null }) }) }) } : { select: () => ({ limit: async () => ({ data: [], error: null }) }), insert: async () => ({ error: null }) },
+    rpc: async (fn: string) => { if (fn === 'save_test') writes++; return { data: [], error: null }; },
+  };
+  const input = { name: 'draft_test', args: { title: 'Test' } };
+  const req = { runId: 'run-1', decision: { pendingId: 'pending-1', verdict: 'approve' as const }, messages: [{ role: 'user' as const, content: 'Save' }, { role: 'assistant' as const, content: [{ type: 'tool_use' as const, id: 'pending-1', name: 'act', input }] }] };
+  const events = [];
+  try {
+    for await (const event of agentChatHandler(req, { modelClient: { create: async () => ({}) } as never, model: 'test', supabase: client as never, userId: 'user-1', verifyAnswer: false, can: () => false })) events.push(event);
+    assert(events.some((event) => (event.payload as { error?: string } | undefined)?.error === 'PERMISSION_DENIED'));
+    assertEquals(writes, 0);
+  } finally { BASE_ACTION_BY_NAME.delete('act'); CATALOG.actions.pop(); }
+});
+
+Deno.test('AC-ACG-021 migrated task status runs without an approval chip', async () => {
+  BASE_ACTION_BY_NAME.set('act', actAction);
+  let writes = 0;
+  let round = 0;
+  const client = {
+    from: (table: string) => {
+      if (table === 'profiles') return { select: () => ({ eq: () => ({ single: async () => ({ data: { org_id: 'org-1', role: 'Engineer' }, error: null }) }) }) };
+      if (table === 'tasks') return { update: () => ({ eq: () => ({ select: async () => { writes++; return { data: [{ id: 'task', status: 'Done' }], error: null }; } }) }) };
+      return { select: () => ({ limit: async () => ({ data: [], error: null }) }) };
+    },
+    rpc: async () => ({ data: [], error: null }),
+  };
+  const create = async () => round++ === 0
+    ? { finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'tc-1', type: 'function', function: { name: 'act', arguments: JSON.stringify({ name: 'update_task_status', args: { taskId: 'task', status: 'Done' } }) } }] }, usage: {}, model: 'test' }
+    : { finish_reason: 'stop', message: { role: 'assistant', content: 'Done.' }, usage: {}, model: 'test' };
+  const events = [];
+  try {
+    for await (const event of agentChatHandler({ messages: [{ role: 'user', content: 'Update the task' }] }, { modelClient: { create } as never, model: 'test', supabase: client as never, userId: 'user-1', verifyAnswer: false, can: () => true })) events.push(event);
+    assertEquals(events.some((event) => (event.payload as { status?: string } | undefined)?.status === 'needs-approval'), false);
+    assertEquals(writes, 1);
+  } finally { BASE_ACTION_BY_NAME.delete('act'); }
 });

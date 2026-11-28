@@ -1,12 +1,27 @@
 import type { CatalogAction } from './types.ts';
 import type { DeputyContext, SupabaseLikeWithWrites } from '../../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import { asRpc } from '../looseClient.ts';
+import { buildSitePayload } from './sitePayload.ts';
 
 export function buildPayload(a: CatalogAction, args: Record<string, unknown>, clientRequestId: string): Record<string, unknown> {
+  const mappings = a.payload ?? [];
+  const grouped = new Set(mappings.flatMap((mapping) => mapping.from));
+  const names = new Set(a.args.map((arg) => arg.name));
+  const safeArgs = Object.fromEntries(Object.entries(args).filter(([key]) => names.has(key)));
+  const site = mappings.length ? buildSitePayload(a.name, safeArgs, clientRequestId) : undefined;
+  if (site && mappings.every((mapping) => mapping.param in site && mapping.from.every((key) => names.has(key)))) return { ...site, ...a.fixed };
   const out: Record<string, unknown> = {};
   for (const arg of a.args) {
     const value = args[arg.name];
-    if (value !== undefined) out[arg.param ?? arg.name] = value;
+    if (!grouped.has(arg.name) && value !== undefined) out[arg.param ?? arg.name] = value;
+  }
+  for (const mapping of mappings) {
+    const fields = a.args.filter((arg) => mapping.from.includes(arg.name));
+    if (fields.length === 1 && (fields[0].type === 'array' || fields[0].type === 'object')) {
+      if (args[fields[0].name] !== undefined) out[mapping.param] = args[fields[0].name];
+    } else {
+      out[mapping.param] = Object.fromEntries(fields.filter((arg) => args[arg.name] !== undefined).map((arg) => [arg.param ?? arg.name, args[arg.name]]));
+    }
   }
   if (a.clientRequestParam) out[a.clientRequestParam] = clientRequestId;
   return { ...out, ...a.fixed };

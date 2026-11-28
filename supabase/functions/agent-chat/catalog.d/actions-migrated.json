@@ -61,13 +61,13 @@
         }
       ],
       "description": {
-        "en": "log crm activity",
-        "id": "log crm activity"
+        "en": "Log a CRM activity",
+        "id": "Catat aktivitas CRM"
       },
       "aliases": [],
       "summary": {
-        "en": "log crm activity",
-        "id": "log crm activity"
+        "en": "Log a CRM activity",
+        "id": "Catat aktivitas CRM"
       },
       "job": "PM-11",
       "group": "office",
@@ -109,13 +109,13 @@
         }
       ],
       "description": {
-        "en": "update task status",
-        "id": "update task status"
+        "en": "Update task status",
+        "id": "Perbarui status tugas"
       },
       "aliases": [],
       "summary": {
-        "en": "update task status",
-        "id": "update task status"
+        "en": "Update task status",
+        "id": "Perbarui status tugas"
       },
       "job": "ENG-11",
       "group": "everyone",
@@ -182,13 +182,13 @@
         }
       ],
       "description": {
-        "en": "draft invoice",
-        "id": "draft invoice"
+        "en": "Prepare an invoice draft",
+        "id": "Siapkan draf faktur"
       },
       "aliases": [],
       "summary": {
-        "en": "draft invoice",
-        "id": "draft invoice"
+        "en": "Prepare an invoice draft",
+        "id": "Siapkan draf faktur"
       },
       "job": "AR-1",
       "group": "finance",
@@ -216,13 +216,13 @@
         }
       ],
       "description": {
-        "en": "remind overdue",
-        "id": "remind overdue"
+        "en": "Remind people about overdue tasks",
+        "id": "Ingatkan tugas yang terlambat"
       },
       "aliases": [],
       "summary": {
-        "en": "remind overdue",
-        "id": "remind overdue"
+        "en": "Remind people about overdue tasks",
+        "id": "Ingatkan tugas yang terlambat"
       },
       "job": "PM-2",
       "group": "office"
@@ -317,13 +317,13 @@
         }
       ],
       "description": {
-        "en": "create automation",
-        "id": "create automation"
+        "en": "Create an automation",
+        "id": "Buat otomatisasi"
       },
       "aliases": [],
       "summary": {
-        "en": "create automation",
-        "id": "create automation"
+        "en": "Create an automation",
+        "id": "Buat otomatisasi"
       },
       "job": "automation",
       "group": "office",

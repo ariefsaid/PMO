@@ -37,6 +37,7 @@ export interface CatalogAction {
   kind: 'rpc' | 'insert' | 'custom';
   target: string;                    // rpc name | table | existing AgentAction name for 'custom'
   fixed: Record<string, string | number | boolean | null>;  // applied AFTER model args; the model cannot override
+  payload?: readonly { readonly param: string; readonly from: readonly string[] }[];
   args: ActionArg[];
   clientRequestParam?: string;       // e.g. 'p_client_request_id', filled from the approval id
   description: Localised;
