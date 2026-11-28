@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DateTime24Field } from './DateTime24Field';
 
@@ -20,6 +20,14 @@ describe('DateTime24Field (AC-EQM-009 vendor response time on the 24-hour clock)
     expect(onChange).toHaveBeenLastCalledWith('2026-09-10T07:30');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Minute' }), '05');
     expect(onChange).toHaveBeenLastCalledWith('2026-09-10T14:05');
+  });
+
+  it('#3091 choosing only a day from an empty field gives a complete date-time at 00:00', () => {
+    const onChange = vi.fn();
+    render(<DateTime24Field label="Vendor responded" value="" onChange={onChange} />);
+    fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: '5 Mar 2024' } });
+    fireEvent.blur(screen.getAllByRole('textbox')[0]);
+    expect(onChange).toHaveBeenLastCalledWith('2024-03-05T00:00');
   });
 
   it('is empty until a day is chosen', () => {
