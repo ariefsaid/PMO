@@ -1,77 +1,8 @@
-/**
- * readEntities.ts — the agent read-tool whitelist + row cap. A dependency-free LEAF module.
- *
- * These live here, not in actions.ts, to break a circular import: schema.ts builds QUERY_ENTITY_SCHEMA
- * from AGENT_READ_ENTITIES at module scope, and actions.ts imports the schema objects from schema.ts —
- * so actions.ts ↔ schema.ts is a cycle. When the deployed edge worker bundled + evaluated schema.ts
- * before actions.ts finished initializing, `AGENT_READ_ENTITIES` was read in its temporal dead zone and
- * the worker crashed at boot (WORKER_ERROR, prod deploy 2026-07-04). A leaf module (no imports) can
- * never participate in a cycle, so it is always initialized first. Keep this file dependency-free.
- *
- * Defect 2 (read-scope broadening): the agent exposes every RLS-readable business entity the user can
- * ask about — not just projects/companies. RLS is STILL the enforcement authority: every read goes
- * through the caller-JWT client, so RLS caps every row (the agent adds no privilege). The catalogue
- * below is split in two:
- *   - The 5 entities reused verbatim from the compose-view ENTITY_WHITELIST (projects, companies,
- *     tasks, incidents, contacts) — those keep their audited column sets; ENTITY_WHITELIST stays the
- *     source of truth for them (resolved in entityCatalog.ts, which CAN import ENTITY_WHITELIST;
- *     this leaf cannot).
- *   - The 3 agent-curated entities below (procurements, milestones, timesheets) — not in
- *     ENTITY_WHITELIST, so their conservative column allowlists live right here (pure data, no imports).
- *     Columns are curated to expose ONLY business-read fields — NEVER the org_id tenancy seam, NEVER
- *     internal/audit/PII-risk columns (approval rationale, etc.).
- *
- * Entities deliberately NOT exposed (see the Defect-2 report): user_views (meta, not business data),
- * budget_versions/budget_line_items (budget amounts are already readable via projects.budget/spent),
- * timesheet_entries (granular hours; the `timesheets` summary covers the common ask),
- * crm_activities (a write target, not a v1 read need), and the procurement sub-tables (the `procurements`
- * case summary covers the common ask). Each newly-exposed table was confirmed to have RLS enabled +
- * an org/owner-scoped SELECT policy before being added (grep the migrations).
- */
+import { CATALOG } from './catalog/catalog.generated.ts';
 
-/** Whitelisted entity keys available to the agent read tool. */
-export const AGENT_READ_ENTITIES = [
-  // Reused from ENTITY_WHITELIST (audited column sets; resolved in entityCatalog.ts):
-  'projects',
-  'companies',
-  'tasks',
-  'incidents',
-  'contacts',
-  // Agent-curated (column allowlists in AGENT_ENTITY_TABLES below):
-  'procurements',
-  'milestones',
-  'timesheets',
-  'crm_activities',
-  // Procure-to-pay lifecycle records (each RLS-scoped; columns curated below):
-  'purchase_requests',
-  'rfqs',
-  'procurement_quotations',
-  'purchase_orders',
-  'procurement_receipts',
-  'procurement_invoices',
-  'payments',
-  'procurement_items',
-  'procurement_status_events',
-  // Warehouse + stock (#1721; screens #1512). SELECT-granted tables with org+member RLS (0412/0413/0418).
-  // stock_balances / stock_ledger are deliberately NOT client-readable (0413 revokes SELECT; cost is
-  // rank-gated inside the read RPCs) — they are answered by the query_stock tool (stockRead.ts), not here.
-  'stock_items',
-  'stock_warehouses',
-  'stock_documents',
-  'stock_document_lines',
-  'stock_reorder_levels',
-  // Planning / spend / team / docs / alerts:
-  'budget_line_items',
-  'project_documents',
-  'procurement_documents',
-  'profiles',
-  'notifications',
-] as const;
-export type AgentReadEntity = (typeof AGENT_READ_ENTITIES)[number];
-
-/** Money records (vendor bills, payments) read only by the roles in AGENT_MONEY_READ_ROLES (migration 0350). For any
- *  other role query_entity answers "not available for your role" instead of an empty list that reads as "none". */
-export const AGENT_MONEY_READ_ENTITIES: ReadonlySet<string> = new Set<AgentReadEntity>(['procurement_invoices', 'payments']);
+export const AGENT_READ_ENTITIES = CATALOG.entities.filter((entity) => entity.kind === 'table').map((entity) => entity.key);
+export type AgentReadEntity = string;
+export const AGENT_MONEY_READ_ENTITIES: ReadonlySet<string> = new Set(CATALOG.entities.filter((entity) => entity.kind === 'table' && entity.money).map((entity) => entity.key));
 
 /** Hard row cap — the effective limit is min(input.limit ?? CAP, CAP). */
 export const AGENT_READ_ROW_CAP = 50;

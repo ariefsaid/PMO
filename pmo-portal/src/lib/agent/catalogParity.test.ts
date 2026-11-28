@@ -29,3 +29,16 @@ describe('AC-ACG-014 legacy catalog parity', () => {
     }
   });
 });
+
+it('AC-ACG-019 resolves current catalog entries at runtime', async () => {
+  const { resolveAgentEntity } = await import('../../../../supabase/functions/agent-chat/entityCatalog');
+  const { AGENT_READ_ENTITIES } = await import('../../../../supabase/functions/agent-chat/readEntities');
+  const extra = { ...CATALOG.entities[0], key: 'catalog_runtime_probe' };
+  CATALOG.entities.push(extra);
+  try {
+    expect(resolveAgentEntity(extra.key)?.table).toBe(extra.table);
+    expect(AGENT_READ_ENTITIES).toEqual(expect.arrayContaining(golden.map((entity) => entity.key)));
+  } finally {
+    CATALOG.entities.pop();
+  }
+});
