@@ -1,7 +1,7 @@
 {
   "title": "Tanya asisten Anda",
   "visibility": "Saya hanya dapat melihat data yang dapat Anda lihat.",
-  "readOnly": "Untuk saat ini, jawaban hanya dapat dibaca.",
+  "capability": "Saya dapat mencari dan membaca data, menyiapkan draf permintaan, dan mengirimkannya setelah Anda menyetujui.",
   "examples": {
     "projectSchedule": "Proyek saya mana yang terlambat dari jadwal?",
     "openOpportunities": "Berapa peluang terbuka yang saya miliki pada kuartal ini?",
@@ -31,7 +31,7 @@
   "working": "Sedang menyiapkan jawaban",
   "errorTitle": "Terjadi kesalahan",
   "errorBody": "Tidak dapat memperoleh jawaban. Coba lagi akan mengirim ulang pertanyaan Anda.",
-  "sendLabel": "Kirim pesan",
+  "sendLabel": "Kirim",
   "stopLabel": "Berhenti membuat jawaban",
   "askLabel": "Ajukan pertanyaan",
   "dock": "Sematkan",

@@ -410,12 +410,12 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
   }, [open, isDesktop]);
 
   // ── Callbacks ─────────────────────────────────────────────────────────────
-  const handleSend = useCallback(() => {
+  const handleSend = useCallback((message?: string) => {
     // Block send while running, awaiting an approval decision (A3), or out of credits
     // (FR-AUC-016) — the PromptBar's disabled prop already hard-blocks the UI, this guard
     // is defense-in-depth against a programmatic/Enter-key send bypassing the disabled DOM.
-    if (attachments.isUploading || !composerValue.trim() || phase === 'running' || phase === 'needs-approval' || phase === 'out-of-credits') return;
-    const text = composerValue;
+    const text = message ?? composerValue;
+    if (attachments.isUploading || !text.trim() || phase === 'running' || phase === 'needs-approval' || phase === 'out-of-credits') return;
     const attachmentIds = pendingAttachmentIds;
     setComposerValue('');
     clearPrefill();
@@ -435,8 +435,8 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
   }, [retry]);
 
   const handleChipPick = useCallback((question: string) => {
-    setComposerValue(question);
-  }, []);
+    handleSend(question);
+  }, [handleSend]);
 
   const handleNewConversation = useCallback(() => {
     newConversation();

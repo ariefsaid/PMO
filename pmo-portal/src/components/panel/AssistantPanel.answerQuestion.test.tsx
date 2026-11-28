@@ -147,7 +147,7 @@ describe('AssistantPanel — ask-user question flow (ADR-0045 §2)', () => {
     expect(table).toBeVisible();
     expect(question).toBeVisible();
     expect(runtime.createRunSpy).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.getByRole('button', { name: /send message/i })).toBeVisible());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^send$/i })).toBeVisible());
     expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
   });
 

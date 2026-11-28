@@ -15,6 +15,7 @@ import { MemoryRouter } from 'react-router';
 import { AgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeContext';
 import type { AgentEvent, AgentRuntime, AgentRun } from '@/src/lib/agent/runtime/port';
 import { AssistantPanel } from './AssistantPanel';
+import { EXAMPLE_QUESTIONS } from './emptyState.constants';
 import { useAssistantHotkey } from '@/src/hooks/useAssistantHotkey';
 import { axeViolations } from '../__tests__/axe';
 import * as features from '@/src/lib/features';
@@ -39,7 +40,10 @@ vi.mock('@/src/lib/db/agentEvents', () => ({
 // getRunHeartbeat on its 5s tick while a run is active — mocked here so these component tests
 // never touch the real supabase client. Defaults to a fresh (non-stale) heartbeat; the
 // StuckRunBanner test below overrides this per-case to simulate a genuinely wedged run.
-const getRunHeartbeatMock = vi.fn().mockResolvedValue({ last_progress_at: new Date().toISOString(), status: 'running' });
+const getRunHeartbeatMock = vi.fn().mockImplementation(async () => ({
+  last_progress_at: new Date().toISOString(),
+  status: 'running',
+}));
 vi.mock('@/src/lib/db/agentRuns', () => ({
   getRunHeartbeat: (...args: unknown[]) => getRunHeartbeatMock(...args),
 }));
@@ -336,7 +340,7 @@ describe('AssistantPanel', () => {
     await user.type(live, 'next question{Enter}');
     expect(live).toHaveValue('next question');
     expect(runtime.createRunSpy).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /send message/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^send$/i })).not.toBeInTheDocument();
     // #2047: the working cue is the chat's last row, directly under the question
     expect(screen.getByTestId('chat-scroll')).toContainElement(screen.getByText('Working on your answer'));
   });
@@ -358,7 +362,7 @@ describe('AssistantPanel', () => {
     // After completion, Send should be enabled and Stop absent
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
-      const sendBtn = screen.queryByRole('button', { name: /send message/i });
+      const sendBtn = screen.queryByRole('button', { name: /^send$/i });
       expect(sendBtn).toBeInTheDocument();
     });
   });
@@ -366,7 +370,7 @@ describe('AssistantPanel', () => {
   it('AC-AP-011 empty textarea → Send disabled', () => {
     renderPanel();
 
-    const sendBtn = screen.getByRole('button', { name: /send message/i });
+    const sendBtn = screen.getByRole('button', { name: /^send$/i });
     expect(sendBtn).toBeDisabled();
   });
 
@@ -467,7 +471,7 @@ describe('AssistantPanel', () => {
     // Composer should be re-enabled (Send button present, not Stop)
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /send message/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^send$/i })).toBeInTheDocument();
     });
   });
 
@@ -562,24 +566,21 @@ describe('AssistantPanel', () => {
     expect(screen.queryByTestId('assistant-bubble')).not.toBeInTheDocument();
   });
 
-  it('AC-AP-018 click a chip → fills composer; createRun NOT called', async () => {
+  it('AC-ACG-039 clicking a suggestion sends it through the composer path', async () => {
     const user = userEvent.setup();
     const runtime = makeFakeRuntime([]);
     renderPanel({ runtime });
 
-    // Find the first example chip
-    const chip = screen.getAllByRole('button').find((b) =>
-      b.textContent?.includes('projects'),
-    );
-    expect(chip).toBeDefined();
+    const question = EXAMPLE_QUESTIONS[0];
+    const chip = screen.getByRole('button', { name: question });
 
     await user.click(chip!);
 
-    const textarea = screen.getByRole('textbox', { name: /ask a question/i });
-    // Composer should be filled with the chip text
-    expect(textarea).toHaveValue(chip!.textContent ?? '');
-    // createRun should NOT be called
-    expect(runtime.createRunSpy).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(runtime.createRunSpy).toHaveBeenCalledTimes(1);
+      expect(runtime.createRunSpy).toHaveBeenCalledWith({ goal: question });
+    });
+    expect(await screen.findByText(question)).toBeInTheDocument();
   });
 
   it('AC-AP-019 Stop → control(runId, cancel); Stopped notice; composer re-enabled', async () => {
@@ -632,7 +633,7 @@ describe('AssistantPanel', () => {
     // Composer re-enabled (Send present, not Stop)
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /send message/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^send$/i })).toBeInTheDocument();
     });
   });
 
@@ -777,7 +778,7 @@ describe('AssistantPanel', () => {
     } finally { release(); }
     expect(await screen.findByText(/looked up projects/i)).toBeVisible();
     expect(await screen.findByText(/5 active projects/i)).toBeVisible();
-    await waitFor(() => expect(screen.getByRole('button', { name: /send message/i })).toBeVisible());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^send$/i })).toBeVisible());
     expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
     act(toggle);
     expect(panel).toHaveAttribute('inert');
@@ -919,7 +920,7 @@ describe('AssistantPanel', () => {
     // Composer is disabled while in needs-approval phase:
     // either no Send button (replaced by Stop) OR Send button is disabled.
     await waitFor(() => {
-      const sendBtn = screen.queryByRole('button', { name: /send message/i });
+      const sendBtn = screen.queryByRole('button', { name: /^send$/i });
       const stopBtn = screen.queryByRole('button', { name: /stop generating/i });
       // One of: Send absent (running=true → Stop shown) OR Send present+disabled
       const composerDisabled = !sendBtn || stopBtn !== null;
@@ -1040,7 +1041,7 @@ describe('AssistantPanel', () => {
     // Composer re-enables after completed
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
-      const sendBtn = screen.queryByRole('button', { name: /send message/i });
+      const sendBtn = screen.queryByRole('button', { name: /^send$/i });
       expect(sendBtn).toBeInTheDocument();
     });
   });

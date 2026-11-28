@@ -264,20 +264,20 @@ export const PromptBar: React.FC<PromptBarProps> = ({
             type="button"
             onClick={onSend}
             disabled={value.trim().length === 0 || disabled || uploading}
-            aria-label={t('sendLabel', "Send message")}
+            aria-label={t('sendLabel', "Send")}
             // F1 (Discover finding): the disabled Send button must NOT remain brand-blue at
             // opacity-50 (`disabled` here is the FR-AUC-016 out-of-credits hard-disable — the
             // repo's `cn` is clsx-only, no tailwind-merge, so `bg-primary` is conditionally
             // OMITTED rather than relying on later-cascade `disabled:*` classes to win).
             className={cn(
-              'col-start-3 row-start-1 shrink-0 self-end rounded-md px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed sm:row-start-2',
+              'touch-target col-start-3 row-start-1 grid size-10 shrink-0 place-items-center self-end rounded-full disabled:cursor-not-allowed sm:row-start-2 [&_svg]:size-4',
               focusRing,
               disabled
                 ? 'bg-secondary text-muted-foreground'
                 : 'bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50',
             )}
           >
-            {t('send', "Send")}
+            <Icon name="arrow-up" aria-hidden="true" />
           </button>
         )}
       </div>

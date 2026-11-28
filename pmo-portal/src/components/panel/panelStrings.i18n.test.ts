@@ -13,13 +13,13 @@ const id = JSON.parse(read('../../../public/locales/id/assistantPanel.json'));
 
 const KEYS = [
   'panelTitle', 'send', 'stop', 'retry', 'placeholder', 'working', 'errorTitle', 'errorBody',
-  'sendLabel', 'stopLabel', 'askLabel',
+  'sendLabel', 'stopLabel', 'askLabel', 'capability',
 ];
-const SOURCES = ['AssistantPanel.tsx', 'PromptBar.tsx', 'Thinking.tsx'];
+const SOURCES = ['AssistantPanel.tsx', 'EmptyState.tsx', 'PromptBar.tsx', 'Thinking.tsx'];
 const ENGLISH_LITERALS = [
   />\s*Assistant\s*</, />\s*Send\s*</, />\s*Stop\s*</, />\s*Retry\s*</,
   /Something went wrong/, /Couldn't get an answer/, /Working on your answer['…]/,
-  /'Ask a question…'/, /aria-label="(Retry|Send message|Stop generating|Ask a question)"/,
+  /'Ask a question…'/, /aria-label="(Retry|Send|Stop generating|Ask a question)"/,
   /^\s*(Assistant|Send|Stop|Retry)\s*$/m,
 ];
 

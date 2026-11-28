@@ -162,7 +162,7 @@ describe('AssistantPanel — out-of-credits', () => {
     });
 
     // Send button also disabled/absent
-    const sendButton = screen.queryByRole('button', { name: /send message/i });
+    const sendButton = screen.queryByRole('button', { name: /^send$/i });
     expect(sendButton).toBeDisabled();
 
     // F1 (Discover finding): disabled Send must NOT remain brand-blue at opacity-50 — a neutral

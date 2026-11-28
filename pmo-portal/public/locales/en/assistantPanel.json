@@ -1,7 +1,7 @@
 {
   "title": "Ask your agent",
   "visibility": "I only see what you can see.",
-  "readOnly": "Answers are read-only for now.",
+  "capability": "I can find and read your data, draft requests, and submit them after you confirm.",
   "examples": {
     "projectSchedule": "Which of my projects are behind schedule?",
     "openOpportunities": "How many open opportunities do I have this quarter?",
@@ -31,7 +31,7 @@
   "working": "Working on your answer",
   "errorTitle": "Something went wrong",
   "errorBody": "Couldn't get an answer. Retry sends your question again.",
-  "sendLabel": "Send message",
+  "sendLabel": "Send",
   "stopLabel": "Stop generating",
   "askLabel": "Ask a question",
   "dock": "Dock",
