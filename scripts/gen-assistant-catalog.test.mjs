@@ -26,6 +26,11 @@ test('AC-ACG-003 action arguments must exist in executable function', () => {
   assert.throws(() => buildCatalog({tables:[],functions:[{name:'create_thing',arguments:'p_name text',execute:true}]},{entities:[],actions:[action]}), /argument/);
 });
 
+test('AC-ACG-004 rejects action names outside the allowed draft and submit scope', () => {
+  const action = { name:'approve_x', kind:'custom', target:'safe', fixed:{}, args:[], description:{en:'Draft',id:'Draf'} };
+  assert.throws(() => buildCatalog({tables:[],functions:[]},{entities:[],actions:[action]}), /closed/);
+});
+
 test('AC-ACG-030 checks declared JSON payload mappings and remaining arguments', () => {
   const action = { name:'save_draft', kind:'rpc', target:'save_draft', fixed:{}, description:{en:'Save',id:'Simpan'}, args:[
     { name:'workOrder',type:'uuid',description:{en:'Work order',id:'Pekerjaan'} },
