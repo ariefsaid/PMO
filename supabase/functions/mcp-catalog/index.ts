@@ -1,3 +1,7 @@
+import { createClient } from "@supabase/supabase-js";
+import { readAction } from "../agent-chat/readAction.ts";
+import { loadOrgFeatureSwitches } from "../agent-chat/featureResolution.ts";
+import type { DeputyContext } from "../../../pmo-portal/src/lib/agent/runtime/port.ts";
 import { CATALOG } from "../agent-chat/catalog/catalog.generated.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -16,10 +20,20 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
   const token = bearerToken(req.headers.get("Authorization"));
   if (!token) return unauthorized();
   const url = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
+  let userId: string;
   try {
     jwks ??= jwksFromUrl(`${url}/auth/v1/.well-known/jwks.json`);
-    await verifyCallerJwt(token, jwks, { issuer: Deno.env.get("EDGE_JWT_ISSUER") ?? `${url}/auth/v1`, audience: "authenticated", algorithms: ["ES256"] });
+    userId = (await verifyCallerJwt(token, jwks, { issuer: Deno.env.get("EDGE_JWT_ISSUER") ?? `${url}/auth/v1`, audience: "authenticated", algorithms: ["ES256"] })).sub;
   } catch { return unauthorized(); }
+  const client = createClient(url, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  async function context(): Promise<DeputyContext> {
+    const { data, error } = await client.from("profiles").select("org_id, role").eq("id", userId).single();
+    if (error || !data || typeof data.org_id !== "string") throw new Error("Unable to resolve caller profile");
+    return { jwt: token!, userId, orgId: data.org_id, role: data.role, supabase: client as unknown as DeputyContext["supabase"], featureSwitches: await loadOrgFeatureSwitches(client) };
+  }
   const server = new McpServer({ name: "pmo-catalog", version: "1.0.0" });
   const unavailable = () => Promise.resolve({ content: [{ type: "text" as const, text: "Catalog is not available yet." }], isError: true });
   server.registerTool("find", { inputSchema: { query: z.string().min(1).max(200), kind: z.enum(["record", "action", "guide"]).optional(), limit: z.number().int().min(1).max(8).optional() } }, unavailable);
@@ -28,7 +42,12 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
     filter: z.array(z.object({ column: z.string(), op: z.enum(["eq", "in", "neq", "lt", "lte", "gt", "gte"]), value: z.unknown() }).strict()).min(1).max(3).optional(),
     order_by: z.object({ column: z.string(), direction: z.enum(["asc", "desc"]) }).strict().optional(),
     group_by: z.string().optional(), sum: z.string().optional(), limit: z.number().int().min(1).max(50).optional(), as: z.literal("table").optional(),
-  } }, unavailable);
+  } }, async (input: unknown) => {
+    try {
+      const result = await readAction.run(input, await context());
+      return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+    } catch { return { content: [{ type: "text" as const, text: "Unable to read records." }], isError: true }; }
+  });
   server.registerTool("act", { inputSchema: { name: z.string(), args: z.record(z.string(), z.unknown()) } }, ({ name }: { name: string }) => {
     if (!isOutsideAction(name, CATALOG.actions)) {
       return Promise.resolve({ content: [{ type: "text" as const, text: "Use the app for this action." }], isError: true });

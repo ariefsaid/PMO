@@ -11,6 +11,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 
 Deno.test("authenticated client discovers catalog tools", async () => {
   Deno.env.set("SUPABASE_URL", "http://localhost");
+  Deno.env.set("SUPABASE_ANON_KEY", "test-key");
   const { publicKey, privateKey } = await generateKeyPair("ES256", { extractable: true });
   const key = { ...(await exportJWK(publicKey)), kid: "test", alg: "ES256" };
   const token = await new SignJWT({}).setProtectedHeader({ alg: "ES256", kid: "test" }).setSubject("user").setIssuer("http://localhost/auth/v1").setAudience("authenticated").setExpirationTime("5m").sign(privateKey);
@@ -18,6 +19,13 @@ Deno.test("authenticated client discovers catalog tools", async () => {
   globalThis.fetch = async (input, init) => {
     const req = new Request(input, init);
     if (req.url.endsWith("/.well-known/jwks.json")) return Response.json({ keys: [key] });
+    if (req.url.includes("/rest/v1/")) {
+      if (req.headers.get("authorization") !== `Bearer ${token}`) throw new Error("caller token not forwarded");
+      if (req.url.includes("/profiles")) return Response.json({ org_id: "org", role: "Admin" });
+      if (req.url.includes("/rpc/")) return Response.json([]);
+      if (req.url.includes("/projects")) return Response.json([{ id: "visible" }]);
+      throw new Error(`unexpected database request: ${req.url}`);
+    }
     return await handleMcpCatalogRequest(req);
   };
   const rejected = await handleMcpCatalogRequest(new Request("http://localhost/mcp", { method: "POST", headers: { Authorization: `Bearer ${token}invalid` } }));
@@ -32,6 +40,8 @@ Deno.test("authenticated client discovers catalog tools", async () => {
     }
     const names = tools.map((t: { name: string }) => t.name).sort();
     if (names.join(",") !== "act,confirm_act,find,read") throw new Error(`unexpected tools: ${names}`);
+    const result = await client.callTool({ name: "read", arguments: { entity: "projects", columns: ["id"] } });
+    if (result.isError || !JSON.stringify(result.content).includes("visible")) throw new Error("read did not return caller-visible rows");
     const closed = await client.callTool({ name: "act", arguments: { name: "draft_invoice", args: {} } });
     if (!closed.isError || !JSON.stringify(closed.content).includes("app")) throw new Error("closed action must direct the caller to the app");
   } finally { await client.close(); globalThis.fetch = original; }
