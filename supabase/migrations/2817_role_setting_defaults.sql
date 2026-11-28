@@ -271,8 +271,8 @@ create or replace function public.crew_tool_can_report(p_line uuid) returns bool
   select coalesce(public.is_active_member() and exists (
     select 1 from public.crew_tool_lines l join public.crews c on c.id = l.crew_id
      where l.id = p_line and l.org_id = public.auth_org_id()
-       and (public.crew_tool_may_manage(c.id) or c.field_controller_id = auth.uid()
-            or (c.field_controller_id is null and public.holds_job_role(auth.uid(), 'site_supervisor')))), false)  -- mut:rsd_tool_default, mut:rsd_tool_named
+       and coalesce((public.crew_tool_may_manage(c.id) or c.field_controller_id = auth.uid()
+            or (c.field_controller_id is null and public.holds_job_role(auth.uid(), 'site_supervisor'))), false)))  -- mut:rsd_tool_default, mut:rsd_tool_named
 $$;
 create or replace function public.report_crew_tool(p_id uuid, p_line uuid, p_kind text, p_qty integer, p_note text, p_photos jsonb)
  returns uuid
@@ -305,8 +305,10 @@ begin
   select * into v_crew from public.crews c where c.id = v_line.crew_id;
   -- 2803 RR-3: a crew that names no field controller is looked after by a site supervisor — any member filling
   -- site_supervisor (held key, or no key and the Engineer level, 1840) reports for it.
-  if not (public.crew_tool_may_manage(v_crew.id) or v_crew.field_controller_id = v_uid
-          or (v_crew.field_controller_id is null and public.holds_job_role(v_uid, 'site_supervisor'))) then  -- mut:rsd_tool_default, mut:rsd_tool_named
+  -- coalesce: a crew with no controller makes the identity comparison NULL, and not(NULL) would skip the refusal
+  -- (the shipped guard's hole this round's test caught); the refusal must be a plain false.
+  if not coalesce((public.crew_tool_may_manage(v_crew.id) or v_crew.field_controller_id = v_uid
+          or (v_crew.field_controller_id is null and public.holds_job_role(v_uid, 'site_supervisor'))), false) then  -- mut:rsd_tool_default, mut:rsd_tool_named
     raise exception 'CTR_NOT_ALLOWED: only the crew''s field controller or site supervisor, a crew manager or the keeper of its site store reports a tool' using errcode = '42501';
   end if;
   if v_line.archived_at is not null then
