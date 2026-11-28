@@ -1,0 +1,121 @@
+{
+  "entities": [
+    {
+      "key": "equipment_assets",
+      "table": "equipment_assets",
+      "description": {
+        "en": "Equipment assets: code, name, unit, ownership and in-service date",
+        "id": "Aset peralatan: kode, nama, satuan, kepemilikan, dan tanggal mulai pakai"
+      },
+      "include": [
+        "id",
+        "code",
+        "name",
+        "default_unit",
+        "ownership",
+        "in_service_on",
+        "created_at",
+        "archived_at"
+      ],
+      "sum": [],
+      "group": [
+        "ownership",
+        "default_unit"
+      ],
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "equipment_plans",
+      "table": "equipment_plans",
+      "description": {
+        "en": "Monthly equipment and service plans: project, month, status and approval",
+        "id": "Rencana peralatan dan jasa bulanan: proyek, bulan, status, dan persetujuan"
+      },
+      "include": [
+        "id",
+        "project_id",
+        "plan_month",
+        "status",
+        "created_by",
+        "created_at",
+        "submitted_at",
+        "approved_at",
+        "rejected_at",
+        "reject_reason"
+      ],
+      "sum": [],
+      "group": [
+        "status",
+        "project_id",
+        "plan_month"
+      ],
+      "wave": 2,
+      "aliases": []
+    },
+    {
+      "key": "equipment_status_days",
+      "table": "equipment_status_days",
+      "description": {
+        "en": "Daily equipment status history: asset, date and status",
+        "id": "Riwayat status peralatan harian: aset, tanggal, dan status"
+      },
+      "include": [
+        "id",
+        "asset_id",
+        "status_date",
+        "status",
+        "note",
+        "set_by",
+        "set_at"
+      ],
+      "sum": [],
+      "group": [
+        "status",
+        "asset_id"
+      ],
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "equipment_usage_entries",
+      "table": "equipment_usage_entries",
+      "description": {
+        "en": "Equipment usage: asset, work date, quantity, fuel, trips and status",
+        "id": "Pemakaian peralatan: aset, tanggal kerja, jumlah, bahan bakar, trip, dan status"
+      },
+      "include": [
+        "id",
+        "asset_id",
+        "project_id",
+        "work_order_id",
+        "work_date",
+        "quantity",
+        "unit",
+        "kind",
+        "fuel_litres",
+        "trips",
+        "status",
+        "author_id",
+        "approved_at",
+        "created_at",
+        "archived_at"
+      ],
+      "sum": [
+        "quantity",
+        "fuel_litres",
+        "trips"
+      ],
+      "group": [
+        "status",
+        "kind",
+        "project_id",
+        "asset_id",
+        "work_order_id",
+        "work_date"
+      ],
+      "wave": 1,
+      "aliases": []
+    }
+  ]
+}

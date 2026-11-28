@@ -2,8 +2,298 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "1eb2ca5506f7",
+  "version": "3da1a2eacf63",
   "entities": [
+    {
+      "key": "absence_reports",
+      "kind": "table",
+      "table": "absence_reports",
+      "description": {
+        "en": "Absence reports: person, work date and reason",
+        "id": "Laporan ketidakhadiran: orang, tanggal kerja, dan alasan"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "work_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "reported_by",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "approval_chain_steps",
+      "kind": "table",
+      "table": "approval_chain_steps",
+      "description": {
+        "en": "Approval chain steps: position, role, label and job role that decides",
+        "id": "Langkah rantai persetujuan: urutan, peran, label, dan peran kerja penentu"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "position",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "only_over_plan",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "job_role",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "attendance_days",
+      "kind": "table",
+      "table": "attendance_days",
+      "description": {
+        "en": "Attendance per person, day and work order: status, hours and overtime",
+        "id": "Kehadiran per orang, hari, dan perintah kerja: status, jam, dan lembur"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "worker_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "work_order_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "crew_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "work_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "hours",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "overtime_hours",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "needs_review",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "boq_items",
+      "kind": "table",
+      "table": "boq_items",
+      "description": {
+        "en": "Bill of quantities: contract lines with quantity, unit and rate per project",
+        "id": "Daftar kuantitas: baris kontrak dengan jumlah, satuan, dan harga per proyek"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "item_code",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "rate",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "earning_basis",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "line_no",
+          "type": "number",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "discipline_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        }
+      ],
+      "money": true,
+      "wave": 2
+    },
     {
       "key": "budget_line_items",
       "kind": "table",
@@ -54,6 +344,369 @@ export const CATALOG: Catalog = {
       "groupUnrestricted": true,
       "money": false,
       "wave": 1
+    },
+    {
+      "key": "budget_versions",
+      "kind": "table",
+      "table": "budget_versions",
+      "description": {
+        "en": "Project budget versions: version, name, status, currency and mode",
+        "id": "Versi anggaran proyek: versi, nama, status, mata uang, dan mode"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "activated_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "activation_basis",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "budget_mode",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "returned_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "return_reason",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": true,
+      "wave": 1
+    },
+    {
+      "key": "claim_billing_stages",
+      "kind": "table",
+      "table": "claim_billing_stages",
+      "description": {
+        "en": "Billing stages of a progress claim: name, dates, owner role and completion",
+        "id": "Tahap penagihan klaim progres: nama, tanggal, peran penanggung jawab, dan penyelesaian"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "position",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "client_side",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "started_on",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "completed_on",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "client_reference",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "target_days",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "optional",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "skipped_on",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "skipped_reason",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "owner_role",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "target_on",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "invoice_step",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": true
+        }
+      ],
+      "readRoles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "claim_retention",
+      "kind": "table",
+      "table": "claim_retention",
+      "description": {
+        "en": "Retention per progress claim: percent, amount, scheduled, released and held",
+        "id": "Retensi per klaim progres: persen, nilai, terjadwal, dilepas, dan ditahan"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "work_order_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "retention_pct",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "retention_amount",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "scheduled",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "released",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "held",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        }
+      ],
+      "planKey": "sales_invoices",
+      "readRoles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ],
+      "money": true,
+      "wave": 2
+    },
+    {
+      "key": "client_requisitions",
+      "kind": "table",
+      "table": "client_requisitions",
+      "description": {
+        "en": "Client material requisitions per work order: number, status and sent date",
+        "id": "Permintaan material dari klien per perintah kerja: nomor, status, dan tanggal kirim"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "number",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "work_order_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "client_reference",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "sent_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 2
     },
     {
       "key": "companies",
@@ -146,6 +799,180 @@ export const CATALOG: Catalog = {
       "wave": 1
     },
     {
+      "key": "cost_disciplines",
+      "kind": "table",
+      "table": "cost_disciplines",
+      "description": {
+        "en": "Cost disciplines: code and name, archived when retired",
+        "id": "Disiplin biaya: kode dan nama, diarsipkan saat tidak dipakai"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "crew_members",
+      "kind": "table",
+      "table": "crew_members",
+      "description": {
+        "en": "Crew membership: which worker holds which role in a crew, from and to",
+        "id": "Keanggotaan regu: pekerja dan perannya di regu, berlaku dari sampai"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "crew_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "worker_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "standard_role_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "valid_from",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "crews",
+      "kind": "table",
+      "table": "crews",
+      "description": {
+        "en": "Crews: code, name, discipline and kind",
+        "id": "Regu: kode, nama, disiplin, dan jenis"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "discipline_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "field_controller_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "vendor_company_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
       "key": "crm_activities",
       "kind": "table",
       "table": "crm_activities",
@@ -222,6 +1049,921 @@ export const CATALOG: Catalog = {
       "wave": 1
     },
     {
+      "key": "daily_site_reports",
+      "kind": "table",
+      "table": "daily_site_reports",
+      "description": {
+        "en": "Daily site reports per work order: date, status, hours, weather and notes",
+        "id": "Laporan harian lokasi per perintah kerja: tanggal, status, jam, cuaca, dan catatan"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "work_order_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "work_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "validated_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "returned_reason",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "total_minutes",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "weather_note",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "crew_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "area_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "document_categories",
+      "kind": "table",
+      "table": "document_categories",
+      "description": {
+        "en": "Document categories: name, order and system flag",
+        "id": "Kategori dokumen: nama, urutan, dan penanda sistem"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "sort_order",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "is_system",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "equipment_assets",
+      "kind": "table",
+      "table": "equipment_assets",
+      "description": {
+        "en": "Equipment assets: code, name, unit, ownership and in-service date",
+        "id": "Aset peralatan: kode, nama, satuan, kepemilikan, dan tanggal mulai pakai"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "default_unit",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "ownership",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "in_service_on",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "equipment_plans",
+      "kind": "table",
+      "table": "equipment_plans",
+      "description": {
+        "en": "Monthly equipment and service plans: project, month, status and approval",
+        "id": "Rencana peralatan dan jasa bulanan: proyek, bulan, status, dan persetujuan"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "plan_month",
+          "type": "date",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "rejected_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "reject_reason",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "equipment_status_days",
+      "kind": "table",
+      "table": "equipment_status_days",
+      "description": {
+        "en": "Daily equipment status history: asset, date and status",
+        "id": "Riwayat status peralatan harian: aset, tanggal, dan status"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "status_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "set_by",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "set_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "equipment_usage_entries",
+      "kind": "table",
+      "table": "equipment_usage_entries",
+      "description": {
+        "en": "Equipment usage: asset, work date, quantity, fuel, trips and status",
+        "id": "Pemakaian peralatan: aset, tanggal kerja, jumlah, bahan bakar, trip, dan status"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "work_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "fuel_litres",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "trips",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "work_order_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "expense_claim_lines",
+      "kind": "table",
+      "table": "expense_claim_lines",
+      "description": {
+        "en": "Expense claim lines: date, type, description and amount",
+        "id": "Baris klaim biaya: tanggal, jenis, keterangan, dan nilai"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "expense_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "expense_type",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        }
+      ],
+      "money": true,
+      "wave": 1
+    },
+    {
+      "key": "expense_claims",
+      "kind": "table",
+      "table": "expense_claims",
+      "description": {
+        "en": "Expense claims and cash advances: number, claimant, amount and status",
+        "id": "Klaim biaya dan uang muka: nomor, pengaju, nilai, dan status"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "claim_number",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "claimant_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "budget_category",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "advance_applied",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "returned_amount",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "paid_on",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "imprest_float_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "work_order_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "discipline_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        }
+      ],
+      "money": true,
+      "wave": 1
+    },
+    {
+      "key": "fx_rates",
+      "kind": "table",
+      "table": "fx_rates",
+      "description": {
+        "en": "Exchange rates: date, currency pair and rate",
+        "id": "Kurs valuta: tanggal, pasangan mata uang, dan kurs"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "rate_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "base_currency",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "quote_currency",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "rate",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "planKey": "multi_currency",
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "headcount_days",
+      "kind": "table",
+      "table": "headcount_days",
+      "description": {
+        "en": "Head count per work order and crew per day, with approval",
+        "id": "Jumlah pekerja per perintah kerja dan regu per hari, dengan persetujuan"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "work_order_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "crew_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "work_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "head_count",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "imprest_floats",
+      "kind": "table",
+      "table": "imprest_floats",
+      "description": {
+        "en": "Site imprest floats: project, custodian, float amount and currency",
+        "id": "Kas kecil lokasi: proyek, pemegang kas, jumlah kas, dan mata uang"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "custodian_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "float_amount",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "planKey": "imprest",
+      "money": true,
+      "wave": 2
+    },
+    {
+      "key": "imprest_plans",
+      "kind": "table",
+      "table": "imprest_plans",
+      "description": {
+        "en": "Monthly imprest plans: float, month, number, total and status",
+        "id": "Rencana kas kecil bulanan: kas, bulan, nomor, total, dan status"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "float_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "month",
+          "type": "date",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "number",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "total",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "is_late",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "planKey": "imprest",
+      "money": true,
+      "wave": 2
+    },
+    {
       "key": "incidents",
       "kind": "table",
       "table": "incident_reports",
@@ -281,6 +2023,546 @@ export const CATALOG: Catalog = {
         }
       ],
       "planKey": "incidents",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "incoming_payments",
+      "kind": "table",
+      "table": "incoming_payments",
+      "description": {
+        "en": "Incoming customer payments: number, date, amount, received and withheld",
+        "id": "Pembayaran masuk dari pelanggan: nomor, tanggal, nilai, diterima, dan dipotong"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "sales_invoice_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "ip_number",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "reference_number",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "date",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "received_amount",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "withheld_amount",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "pmo_native",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "pmo_number",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "planKey": "revenue",
+      "readRoles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ],
+      "money": true,
+      "wave": 1
+    },
+    {
+      "key": "journal_entries",
+      "kind": "table",
+      "table": "journal_entries",
+      "description": {
+        "en": "Manual journal entries: kind, date, memo, status and approver",
+        "id": "Jurnal manual: jenis, tanggal, memo, status, dan penyetuju"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "entry_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "memo",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "maker_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "approver_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "reverses_journal_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "posted_date",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "readRoles": [
+        "Admin",
+        "Executive",
+        "Finance"
+      ],
+      "money": true,
+      "wave": 2
+    },
+    {
+      "key": "manpower_needs",
+      "kind": "table",
+      "table": "manpower_needs",
+      "description": {
+        "en": "Manpower needs: discipline, head count and needed-by date per project",
+        "id": "Kebutuhan tenaga kerja: disiplin, jumlah orang, dan tanggal dibutuhkan per proyek"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "discipline_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "headcount",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "needed_by",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "work_order_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "crew_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "material_request_lines",
+      "kind": "table",
+      "table": "material_request_lines",
+      "description": {
+        "en": "Material request lines: item, quantity and plan quantities for each request",
+        "id": "Baris permintaan material: barang, jumlah, dan jumlah rencana tiap permintaan"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "line_no",
+          "type": "number",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "item_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "plan_qty",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "prior_qty",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "over_plan_reason",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "plan_source",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "section_plan_qty",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "section_prior_qty",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "material_requests",
+      "kind": "table",
+      "table": "material_requests",
+      "description": {
+        "en": "Material requests to a warehouse: work order, needed date, status and round",
+        "id": "Permintaan material ke gudang: perintah kerja, tanggal dibutuhkan, status, dan putaran"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "number",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "work_order_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "to_warehouse_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "needed_by",
+          "type": "date",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "round",
+          "type": "number",
+          "numeric": true,
+          "groupable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "transfer_cancelled",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "section_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "borrowing",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "meetings",
+      "kind": "table",
+      "table": "meetings",
+      "description": {
+        "en": "Project meetings: title, date, location and minutes text",
+        "id": "Rapat proyek: judul, tanggal, lokasi, dan teks notulen"
+      },
+      "aliases": [],
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "location",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "notes_text",
+          "type": "text",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "is_template",
+          "type": "boolean",
+          "numeric": false,
+          "groupable": true
+        },
+        {
+          "name": "created_by_id",
+          "type": "uuid",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        },
+        {
+          "name": "archived_at",
+          "type": "timestamp",
+          "numeric": false,
+          "groupable": false
+        }
+      ],
       "money": false,
       "wave": 1
     },

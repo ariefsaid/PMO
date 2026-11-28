@@ -1,0 +1,101 @@
+{
+  "entities": [
+    {
+      "key": "budget_versions",
+      "table": "budget_versions",
+      "description": {
+        "en": "Project budget versions: version, name, status, currency and mode",
+        "id": "Versi anggaran proyek: versi, nama, status, mata uang, dan mode"
+      },
+      "include": [
+        "id",
+        "project_id",
+        "version",
+        "name",
+        "status",
+        "currency",
+        "created_at",
+        "activated_at",
+        "created_by",
+        "activation_basis",
+        "budget_mode",
+        "returned_at",
+        "return_reason"
+      ],
+      "sum": [
+        "version"
+      ],
+      "group": [
+        "status",
+        "project_id",
+        "budget_mode",
+        "currency"
+      ],
+      "money": true,
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "fx_rates",
+      "table": "fx_rates",
+      "description": {
+        "en": "Exchange rates: date, currency pair and rate",
+        "id": "Kurs valuta: tanggal, pasangan mata uang, dan kurs"
+      },
+      "include": [
+        "id",
+        "rate_date",
+        "base_currency",
+        "quote_currency",
+        "rate",
+        "source",
+        "created_at"
+      ],
+      "sum": [
+        "rate"
+      ],
+      "group": [
+        "base_currency",
+        "quote_currency",
+        "source"
+      ],
+      "planKey": "multi_currency",
+      "wave": 2,
+      "aliases": []
+    },
+    {
+      "key": "journal_entries",
+      "table": "journal_entries",
+      "description": {
+        "en": "Manual journal entries: kind, date, memo, status and approver",
+        "id": "Jurnal manual: jenis, tanggal, memo, status, dan penyetuju"
+      },
+      "include": [
+        "id",
+        "kind",
+        "entry_date",
+        "memo",
+        "status",
+        "maker_id",
+        "approver_id",
+        "approved_at",
+        "posted_date",
+        "reverses_journal_id",
+        "created_at"
+      ],
+      "sum": [],
+      "group": [
+        "status",
+        "kind"
+      ],
+      "money": true,
+      "readRoles": [
+        "Admin",
+        "Executive",
+        "Finance"
+      ],
+      "wave": 2,
+      "aliases": []
+    }
+  ]
+}

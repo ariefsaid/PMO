@@ -1,5 +1,72 @@
 [
   {
+    "key": "absence_reports",
+    "table": "absence_reports",
+    "columns": [
+      "id",
+      "person_id",
+      "work_date",
+      "reason",
+      "note",
+      "reported_by",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "approval_chain_steps",
+    "table": "approval_chain_steps",
+    "columns": [
+      "id",
+      "position",
+      "role",
+      "label",
+      "only_over_plan",
+      "created_at",
+      "job_role"
+    ],
+    "money": false
+  },
+  {
+    "key": "attendance_days",
+    "table": "attendance_days",
+    "columns": [
+      "id",
+      "worker_id",
+      "work_order_id",
+      "project_id",
+      "crew_id",
+      "work_date",
+      "status",
+      "hours",
+      "overtime_hours",
+      "source",
+      "needs_review",
+      "recorded_at",
+      "submitted_at",
+      "approved_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "boq_items",
+    "table": "boq_items",
+    "columns": [
+      "id",
+      "project_id",
+      "item_code",
+      "description",
+      "unit",
+      "quantity",
+      "rate",
+      "created_at",
+      "earning_basis",
+      "line_no",
+      "discipline_id"
+    ],
+    "money": true
+  },
+  {
     "key": "budget_line_items",
     "table": "budget_line_items",
     "columns": [
@@ -9,6 +76,83 @@
       "description",
       "budgeted_amount",
       "actual_amount"
+    ],
+    "money": false
+  },
+  {
+    "key": "budget_versions",
+    "table": "budget_versions",
+    "columns": [
+      "id",
+      "project_id",
+      "version",
+      "name",
+      "status",
+      "created_at",
+      "activated_at",
+      "currency",
+      "created_by",
+      "activation_basis",
+      "budget_mode",
+      "returned_at",
+      "return_reason"
+    ],
+    "money": true
+  },
+  {
+    "key": "claim_billing_stages",
+    "table": "claim_billing_stages",
+    "columns": [
+      "id",
+      "claim_id",
+      "project_id",
+      "position",
+      "name",
+      "client_side",
+      "started_on",
+      "completed_on",
+      "client_reference",
+      "note",
+      "completed_at",
+      "target_days",
+      "optional",
+      "skipped_on",
+      "skipped_reason",
+      "owner_role",
+      "target_on",
+      "invoice_step"
+    ],
+    "money": false
+  },
+  {
+    "key": "claim_retention",
+    "table": "claim_retention",
+    "columns": [
+      "claim_id",
+      "project_id",
+      "work_order_id",
+      "retention_pct",
+      "retention_amount",
+      "scheduled",
+      "released",
+      "held"
+    ],
+    "money": true
+  },
+  {
+    "key": "client_requisitions",
+    "table": "client_requisitions",
+    "columns": [
+      "id",
+      "number",
+      "work_order_id",
+      "project_id",
+      "client_reference",
+      "status",
+      "created_by",
+      "created_at",
+      "sent_at",
+      "cancelled_at"
     ],
     "money": false
   },
@@ -37,6 +181,49 @@
     "money": false
   },
   {
+    "key": "cost_disciplines",
+    "table": "cost_disciplines",
+    "columns": [
+      "id",
+      "code",
+      "name",
+      "created_at",
+      "archived_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "crew_members",
+    "table": "crew_members",
+    "columns": [
+      "id",
+      "crew_id",
+      "worker_id",
+      "standard_role_id",
+      "valid_from",
+      "valid_to",
+      "version",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "crews",
+    "table": "crews",
+    "columns": [
+      "id",
+      "code",
+      "name",
+      "discipline_id",
+      "field_controller_id",
+      "kind",
+      "vendor_company_id",
+      "created_at",
+      "archived_at"
+    ],
+    "money": false
+  },
+  {
     "key": "crm_activities",
     "table": "crm_activities",
     "columns": [
@@ -54,6 +241,214 @@
     "money": false
   },
   {
+    "key": "daily_site_reports",
+    "table": "daily_site_reports",
+    "columns": [
+      "id",
+      "project_id",
+      "work_order_id",
+      "work_date",
+      "status",
+      "version",
+      "author_id",
+      "submitted_at",
+      "validated_at",
+      "returned_reason",
+      "total_minutes",
+      "weather_note",
+      "note",
+      "created_at",
+      "archived_at",
+      "crew_id",
+      "area_id"
+    ],
+    "money": false
+  },
+  {
+    "key": "document_categories",
+    "table": "document_categories",
+    "columns": [
+      "id",
+      "name",
+      "sort_order",
+      "is_system",
+      "archived_at",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "equipment_assets",
+    "table": "equipment_assets",
+    "columns": [
+      "id",
+      "code",
+      "name",
+      "default_unit",
+      "created_at",
+      "archived_at",
+      "ownership",
+      "in_service_on"
+    ],
+    "money": false
+  },
+  {
+    "key": "equipment_plans",
+    "table": "equipment_plans",
+    "columns": [
+      "id",
+      "project_id",
+      "plan_month",
+      "status",
+      "created_by",
+      "created_at",
+      "submitted_at",
+      "approved_at",
+      "rejected_at",
+      "reject_reason"
+    ],
+    "money": false
+  },
+  {
+    "key": "equipment_status_days",
+    "table": "equipment_status_days",
+    "columns": [
+      "id",
+      "asset_id",
+      "status_date",
+      "status",
+      "note",
+      "set_by",
+      "set_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "equipment_usage_entries",
+    "table": "equipment_usage_entries",
+    "columns": [
+      "id",
+      "asset_id",
+      "project_id",
+      "work_date",
+      "quantity",
+      "unit",
+      "kind",
+      "fuel_litres",
+      "trips",
+      "status",
+      "author_id",
+      "approved_at",
+      "created_at",
+      "archived_at",
+      "work_order_id"
+    ],
+    "money": false
+  },
+  {
+    "key": "expense_claim_lines",
+    "table": "expense_claim_lines",
+    "columns": [
+      "id",
+      "claim_id",
+      "expense_date",
+      "expense_type",
+      "description",
+      "amount"
+    ],
+    "money": true
+  },
+  {
+    "key": "expense_claims",
+    "table": "expense_claims",
+    "columns": [
+      "id",
+      "kind",
+      "claim_number",
+      "claimant_id",
+      "project_id",
+      "budget_category",
+      "title",
+      "purpose",
+      "currency",
+      "amount",
+      "advance_applied",
+      "returned_amount",
+      "status",
+      "submitted_at",
+      "approved_at",
+      "paid_on",
+      "cancelled_at",
+      "created_at",
+      "imprest_float_id",
+      "work_order_id",
+      "discipline_id"
+    ],
+    "money": true
+  },
+  {
+    "key": "fx_rates",
+    "table": "fx_rates",
+    "columns": [
+      "id",
+      "rate_date",
+      "base_currency",
+      "quote_currency",
+      "rate",
+      "source",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "headcount_days",
+    "table": "headcount_days",
+    "columns": [
+      "id",
+      "work_order_id",
+      "crew_id",
+      "class_id",
+      "work_date",
+      "head_count",
+      "recorded_at",
+      "approved_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "imprest_floats",
+    "table": "imprest_floats",
+    "columns": [
+      "id",
+      "project_id",
+      "custodian_id",
+      "float_amount",
+      "currency",
+      "created_by",
+      "created_at",
+      "archived_at"
+    ],
+    "money": true
+  },
+  {
+    "key": "imprest_plans",
+    "table": "imprest_plans",
+    "columns": [
+      "id",
+      "float_id",
+      "month",
+      "number",
+      "status",
+      "total",
+      "author_id",
+      "submitted_at",
+      "approved_at",
+      "is_late",
+      "created_at"
+    ],
+    "money": true
+  },
+  {
     "key": "incidents",
     "table": "incident_reports",
     "columns": [
@@ -65,6 +460,122 @@
       "status",
       "created_at",
       "project_id"
+    ],
+    "money": false
+  },
+  {
+    "key": "incoming_payments",
+    "table": "incoming_payments",
+    "columns": [
+      "id",
+      "customer_id",
+      "sales_invoice_id",
+      "ip_number",
+      "reference_number",
+      "date",
+      "amount",
+      "status",
+      "created_at",
+      "currency",
+      "received_amount",
+      "withheld_amount",
+      "pmo_native",
+      "pmo_number",
+      "cancelled_at"
+    ],
+    "money": true
+  },
+  {
+    "key": "journal_entries",
+    "table": "journal_entries",
+    "columns": [
+      "id",
+      "kind",
+      "entry_date",
+      "memo",
+      "status",
+      "maker_id",
+      "approver_id",
+      "approved_at",
+      "reverses_journal_id",
+      "posted_date",
+      "created_at"
+    ],
+    "money": true
+  },
+  {
+    "key": "manpower_needs",
+    "table": "manpower_needs",
+    "columns": [
+      "id",
+      "project_id",
+      "discipline_id",
+      "headcount",
+      "needed_by",
+      "work_order_id",
+      "crew_id",
+      "note",
+      "status",
+      "created_by",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "material_request_lines",
+    "table": "material_request_lines",
+    "columns": [
+      "id",
+      "request_id",
+      "line_no",
+      "item_id",
+      "quantity",
+      "plan_qty",
+      "prior_qty",
+      "over_plan_reason",
+      "plan_source",
+      "section_plan_qty",
+      "section_prior_qty"
+    ],
+    "money": false
+  },
+  {
+    "key": "material_requests",
+    "table": "material_requests",
+    "columns": [
+      "id",
+      "number",
+      "work_order_id",
+      "project_id",
+      "to_warehouse_id",
+      "needed_by",
+      "note",
+      "status",
+      "round",
+      "created_by",
+      "created_at",
+      "submitted_at",
+      "decided_at",
+      "transfer_cancelled",
+      "section_id",
+      "borrowing"
+    ],
+    "money": false
+  },
+  {
+    "key": "meetings",
+    "table": "meetings",
+    "columns": [
+      "id",
+      "project_id",
+      "title",
+      "occurred_at",
+      "location",
+      "notes_text",
+      "is_template",
+      "created_by_id",
+      "created_at",
+      "archived_at"
     ],
     "money": false
   },
