@@ -8,9 +8,10 @@
 --   purchase_default_approver_ids: drop `pf.id is distinct from p_requester` ........... 'AC-005 the requester is the only candidate'
 --   purchase_default_approver_ids: coalesce(deputy, manager) -> deputy only ............ 'M2' and 'AC-003 no deputy'
 --   purchase_default_approver_ids: (is_service or is_rental) -> is_rental .............. 'AC-004 service'
+--   spend_approval_route_from_figures: mut:default_senior_guard -> `and false` ........ 'R1' (the senior set's Admin-only route is filled by the default)
 --   spend_approval_route_from_figures: flat -> project for flat results ................ 'E1', 'E3' (dev's approvers no longer admitted)
 begin;
-select plan(26);
+select plan(30);
 insert into organizations (id,name,default_currency,built_in_roles_enabled) values ('fa040000-0000-0000-0000-000000000001','Default purchase routing','USD',true);
 insert into auth.users(id,email) values
 ('fa040000-0000-0000-0000-000000000011','rr4-admin@example.test'),
@@ -41,7 +42,8 @@ from (values
 ('fa040000-0000-0000-0000-000000000042','Service',100::numeric,'fa040000-0000-0000-0000-000000000012','Service'),
 ('fa040000-0000-0000-0000-000000000043','Own request',100::numeric,'fa040000-0000-0000-0000-000000000013','Goods'),
 ('fa040000-0000-0000-0000-000000000044','Over budget',2000::numeric,'fa040000-0000-0000-0000-000000000012','Goods'),
-('fa040000-0000-0000-0000-000000000053','Deputy decides',100::numeric,'fa040000-0000-0000-0000-000000000012','Goods')) x(id,title,amount,requester,type_name)
+('fa040000-0000-0000-0000-000000000053','Deputy decides',100::numeric,'fa040000-0000-0000-0000-000000000012','Goods'),
+('fa040000-0000-0000-0000-000000000061','Senior is the requester',2000::numeric,'fa040000-0000-0000-0000-000000000015','Goods')) x(id,title,amount,requester,type_name)
 join purchase_types t on t.org_id='fa040000-0000-0000-0000-000000000001' and t.name=x.type_name;
 insert into projects(id,org_id,name,status,currency,project_manager_id,deputy_manager_id) values
 ('fa040000-0000-0000-0000-000000000022','fa040000-0000-0000-0000-000000000001','No deputy','Ongoing Project','USD','fa040000-0000-0000-0000-000000000016',null),
@@ -139,6 +141,15 @@ set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000114","r
 select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000142','Approved')$$,'approval routing: % requires a named approver','A1 a Project Manager who is not the default stays refused where dev said Admin-only');
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000113","role":"authenticated"}';
 select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000142','Approved')$$,'A1 the default approver decides where dev said Admin-only');
+-- R1: the organisation configured a senior set and nobody in it can decide (the only senior is the requester): its Admin-only route stands, the default does not override it.
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000011","role":"authenticated"}';
+select is((select route||'/'||coalesce(approvers->0->>'id','none') from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000061']::uuid[])),'admin/none','R1 senior set configured, none eligible: the route stays Admin-only');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-00000000013","role":"authenticated"}';
+select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000061','Approved')$$,'approval routing: % requires an Admin%','R1 the deputy is refused');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-00000000016","role":"authenticated"}';
+select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000061','Approved')$$,'approval routing: % requires an Admin%','R1 the project manager is refused');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-00000000011","role":"authenticated"}';
+select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000061','Approved')$$,'R1 an Admin decides');
 -- Q1: the submission notice reaches the default approvers: on a flat route (everyone dev admits, which includes the deputy), and where dev said Admin-only.
 reset role;
 insert into procurements(id,org_id,title,status,total_value,project_id,currency,budget_category,requested_by_id,purchase_type_id)

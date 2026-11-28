@@ -19,7 +19,7 @@ empty (who orders, who reviews a quantity change), so the feature worked only af
    inactive, below the deciding level or the requester gives way to the project manager.
 2. **The default adds an approver; it never takes a decision away.** Where the route on dev is open to everyone
    (flat) it stays open, so Finance, an Executive and any Project Manager still decide, and the default approver is
-   named and notified on it. Where the route on dev would be Admin-only, the default approver decides. Named
+   named and notified on it. Where the route on dev would be Admin-only, the default approver decides, unless the organisation has configured a senior set: nobody in it can decide, and its own setting is never overridden by a default, so the route stays Admin-only. Named
    approvers and the senior set are untouched, and senior-first stays. The same holds for what follows a purchase (a
    billed-amount top-up, a variation) and for who is notified. Narrowing a route to the default approver alone is
    out of scope: a future "only the named approver decides" setting, not a default.

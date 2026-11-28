@@ -117,7 +117,8 @@ grant execute on function public.purchase_default_approver_ids(uuid, uuid, uuid,
 
 -- The purchase default sits on top of dev's route, never in place of it (default-approvers.spec.md): where dev's route admits
 -- anyone ('flat') it stays flat, so everyone dev admits still decides, and the default approvers are named on it; where dev's route
--- would be Admin-only, the default approvers decide. A named or senior route is untouched. Claims and imprest call the 9-argument
+-- would be Admin-only, the default approvers decide, unless the organisation has configured a senior set (its own setting stands).
+-- A named or senior route is untouched. Claims and imprest call the 9-argument
 -- function below, which is dev's, unchanged.
 create function public.spend_approval_route_from_figures(
   p_org_id       uuid,
@@ -137,6 +138,12 @@ begin
   select * into r from public.spend_approval_route_from_figures(p_org_id, p_project_id, p_category, p_amount, p_currency,
          p_requester_id, p_decider_id, p_submitted_at, p_figures);
   if p_procurement is null or p_project_id is null or r.route not in ('flat', 'admin') then
+    return query select r.route, r.reason, r.approver_ids, r.line_budget, r.line_used;
+    return;
+  end if;
+  -- An organisation's own senior set is never overridden: where one is configured and nobody in it can decide, the route stays Admin-only as on dev.
+  if r.route = 'admin' and exists (select 1 from public.spend_approvers_for_amount(p_org_id, null::uuid, p_amount, p_currency) sa
+                                    where sa.org_id = p_org_id and sa.project_id is null) then   -- mut:default_senior_guard
     return query select r.route, r.reason, r.approver_ids, r.line_budget, r.line_used;
     return;
   end if;
