@@ -1,0 +1,172 @@
+{
+  "entities": [
+    {
+      "key": "boq_items",
+      "table": "boq_items",
+      "description": {
+        "en": "Bill of quantities: contract lines with quantity, unit and rate per project",
+        "id": "Daftar kuantitas: baris kontrak dengan jumlah, satuan, dan harga per proyek"
+      },
+      "include": [
+        "id",
+        "project_id",
+        "item_code",
+        "description",
+        "unit",
+        "quantity",
+        "rate",
+        "line_no",
+        "earning_basis",
+        "discipline_id",
+        "created_at"
+      ],
+      "sum": [
+        "quantity",
+        "rate"
+      ],
+      "group": [
+        "project_id",
+        "unit",
+        "earning_basis",
+        "discipline_id"
+      ],
+      "money": true,
+      "wave": 2
+    },
+    {
+      "key": "daily_site_reports",
+      "table": "daily_site_reports",
+      "description": {
+        "en": "Daily site reports per work order: date, status, hours, weather and notes",
+        "id": "Laporan harian lokasi per perintah kerja: tanggal, status, jam, cuaca, dan catatan"
+      },
+      "include": [
+        "id",
+        "project_id",
+        "work_order_id",
+        "work_date",
+        "status",
+        "version",
+        "author_id",
+        "submitted_at",
+        "validated_at",
+        "returned_reason",
+        "total_minutes",
+        "weather_note",
+        "note",
+        "created_at",
+        "archived_at",
+        "crew_id",
+        "area_id"
+      ],
+      "sum": [
+        "total_minutes",
+        "version"
+      ],
+      "group": [
+        "status",
+        "project_id",
+        "work_order_id",
+        "crew_id",
+        "area_id"
+      ],
+      "wave": 1
+    },
+    {
+      "key": "material_request_lines",
+      "table": "material_request_lines",
+      "description": {
+        "en": "Material request lines: item, quantity and plan quantities for each request",
+        "id": "Baris permintaan material: barang, jumlah, dan jumlah rencana tiap permintaan"
+      },
+      "include": [
+        "id",
+        "request_id",
+        "line_no",
+        "item_id",
+        "quantity",
+        "plan_qty",
+        "prior_qty",
+        "over_plan_reason",
+        "plan_source",
+        "section_plan_qty",
+        "section_prior_qty"
+      ],
+      "sum": [
+        "quantity",
+        "plan_qty",
+        "prior_qty",
+        "section_plan_qty",
+        "section_prior_qty"
+      ],
+      "group": [
+        "request_id",
+        "item_id",
+        "plan_source"
+      ],
+      "wave": 1
+    },
+    {
+      "key": "material_requests",
+      "table": "material_requests",
+      "description": {
+        "en": "Material requests to a warehouse: work order, needed date, status and round",
+        "id": "Permintaan material ke gudang: perintah kerja, tanggal dibutuhkan, status, dan putaran"
+      },
+      "include": [
+        "id",
+        "number",
+        "work_order_id",
+        "project_id",
+        "to_warehouse_id",
+        "needed_by",
+        "note",
+        "status",
+        "round",
+        "created_by",
+        "created_at",
+        "submitted_at",
+        "decided_at",
+        "transfer_cancelled",
+        "section_id",
+        "borrowing"
+      ],
+      "sum": [
+        "round"
+      ],
+      "group": [
+        "status",
+        "project_id",
+        "work_order_id",
+        "to_warehouse_id"
+      ],
+      "wave": 1
+    },
+    {
+      "key": "meetings",
+      "table": "meetings",
+      "description": {
+        "en": "Project meetings: title, date, location and minutes text",
+        "id": "Rapat proyek: judul, tanggal, lokasi, dan teks notulen"
+      },
+      "include": [
+        "id",
+        "project_id",
+        "title",
+        "occurred_at",
+        "location",
+        "notes_text",
+        "is_template",
+        "created_by_id",
+        "created_at",
+        "archived_at"
+      ],
+      "sum": [],
+      "group": [
+        "project_id",
+        "is_template"
+      ],
+      "wave": 1
+    }
+  ]
+}

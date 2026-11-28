@@ -1,0 +1,356 @@
+{
+  "skips": [
+    {
+      "table": "agent_attachments",
+      "reason": "internal"
+    },
+    {
+      "table": "agent_events",
+      "reason": "internal"
+    },
+    {
+      "table": "agent_runs",
+      "reason": "internal"
+    },
+    {
+      "table": "agent_threads",
+      "reason": "internal"
+    },
+    {
+      "table": "approval_stand_ins",
+      "reason": "settings"
+    },
+    {
+      "table": "approval_step_pins",
+      "reason": "settings"
+    },
+    {
+      "table": "attendance_photos",
+      "reason": "files"
+    },
+    {
+      "table": "billing_plan_month_targets",
+      "reason": "settings"
+    },
+    {
+      "table": "billing_stage_templates",
+      "reason": "config"
+    },
+    {
+      "table": "billing_step_templates",
+      "reason": "config"
+    },
+    {
+      "table": "boq_item_area_rates",
+      "reason": "internal"
+    },
+    {
+      "table": "boq_material_allowances",
+      "reason": "internal"
+    },
+    {
+      "table": "boq_quantity_versions",
+      "reason": "internal"
+    },
+    {
+      "table": "budget_category_account_map",
+      "reason": "erp"
+    },
+    {
+      "table": "budget_projections",
+      "reason": "erp"
+    },
+    {
+      "table": "budget_push_mirror_rows",
+      "reason": "erp"
+    },
+    {
+      "table": "budget_version_account_erp_mirror",
+      "reason": "erp"
+    },
+    {
+      "table": "budget_version_document_links",
+      "reason": "files"
+    },
+    {
+      "table": "budget_version_editors",
+      "reason": "internal"
+    },
+    {
+      "table": "budget_version_erp_mirror",
+      "reason": "erp"
+    },
+    {
+      "table": "clearance_items",
+      "reason": "config"
+    },
+    {
+      "table": "client_requisition_events",
+      "reason": "internal"
+    },
+    {
+      "table": "client_requisition_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "client_requisition_pickups",
+      "reason": "internal"
+    },
+    {
+      "table": "closeout_checklist_templates",
+      "reason": "config"
+    },
+    {
+      "table": "comments",
+      "reason": "internal"
+    },
+    {
+      "table": "company_tax_numbers",
+      "reason": "pii"
+    },
+    {
+      "table": "consumable_usage_standards",
+      "reason": "config"
+    },
+    {
+      "table": "contract_rate_assignees",
+      "reason": "config"
+    },
+    {
+      "table": "contract_rate_lines",
+      "reason": "config"
+    },
+    {
+      "table": "crew_loans",
+      "reason": "internal"
+    },
+    {
+      "table": "crew_standard_roles",
+      "reason": "config"
+    },
+    {
+      "table": "crew_tool_line_summary",
+      "reason": "internal"
+    },
+    {
+      "table": "crew_tool_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "crew_tool_report_files",
+      "reason": "files"
+    },
+    {
+      "table": "crew_tool_reports",
+      "reason": "internal"
+    },
+    {
+      "table": "document_category_roles",
+      "reason": "settings"
+    },
+    {
+      "table": "dsr_consumables",
+      "reason": "internal"
+    },
+    {
+      "table": "dsr_events",
+      "reason": "internal"
+    },
+    {
+      "table": "dsr_idle_periods",
+      "reason": "internal"
+    },
+    {
+      "table": "dsr_photos",
+      "reason": "files"
+    },
+    {
+      "table": "dsr_progress_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "dsr_stock_postings",
+      "reason": "internal"
+    },
+    {
+      "table": "email_event_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "email_org_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "email_user_prefs",
+      "reason": "settings"
+    },
+    {
+      "table": "equipment_plan_categories",
+      "reason": "config"
+    },
+    {
+      "table": "equipment_rental_terms",
+      "reason": "internal"
+    },
+    {
+      "table": "erp_employees",
+      "reason": "erp"
+    },
+    {
+      "table": "erp_purchase_documents_linked",
+      "reason": "erp"
+    },
+    {
+      "table": "erp_purchase_orphans",
+      "reason": "erp"
+    },
+    {
+      "table": "expense_account_map",
+      "reason": "erp"
+    },
+    {
+      "table": "expense_claim_files",
+      "reason": "files"
+    },
+    {
+      "table": "expense_posting_erp_mirror",
+      "reason": "erp"
+    },
+    {
+      "table": "external_command_outbox",
+      "reason": "sync"
+    },
+    {
+      "table": "external_domain_ownership",
+      "reason": "sync"
+    },
+    {
+      "table": "external_master_records",
+      "reason": "sync"
+    },
+    {
+      "table": "external_org_bindings",
+      "reason": "sync"
+    },
+    {
+      "table": "external_project_bindings",
+      "reason": "sync"
+    },
+    {
+      "table": "external_refs",
+      "reason": "sync"
+    },
+    {
+      "table": "external_sync_watermarks",
+      "reason": "sync"
+    },
+    {
+      "table": "headcount_day_documents",
+      "reason": "files"
+    },
+    {
+      "table": "idle_cost_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "imprest_cash_counts",
+      "reason": "internal"
+    },
+    {
+      "table": "imprest_float_changes",
+      "reason": "internal"
+    },
+    {
+      "table": "imprest_plan_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "imprest_posting_erp_mirror",
+      "reason": "erp"
+    },
+    {
+      "table": "imprest_replenishments",
+      "reason": "internal"
+    },
+    {
+      "table": "incident_files",
+      "reason": "files"
+    },
+    {
+      "table": "incident_tasks",
+      "reason": "internal"
+    },
+    {
+      "table": "incident_types",
+      "reason": "config"
+    },
+    {
+      "table": "incoming_payment_allocations",
+      "reason": "internal"
+    },
+    {
+      "table": "issue_closing_report_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "issue_department_groups",
+      "reason": "config"
+    },
+    {
+      "table": "journal_entry_authors",
+      "reason": "internal"
+    },
+    {
+      "table": "journal_entry_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "labour_class_assignments",
+      "reason": "config"
+    },
+    {
+      "table": "labour_cost_classes",
+      "reason": "config"
+    },
+    {
+      "table": "labour_cost_rates",
+      "reason": "pii"
+    },
+    {
+      "table": "labour_cost_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "leave_types",
+      "reason": "config"
+    },
+    {
+      "table": "manpower_need_people",
+      "reason": "internal"
+    },
+    {
+      "table": "material_installed_usage_alerts",
+      "reason": "internal"
+    },
+    {
+      "table": "material_request_events",
+      "reason": "internal"
+    },
+    {
+      "table": "material_request_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "material_request_steps",
+      "reason": "internal"
+    },
+    {
+      "table": "meeting_access_grants",
+      "reason": "internal"
+    },
+    {
+      "table": "meeting_attendees",
+      "reason": "internal"
+    }
+  ]
+}
