@@ -514,16 +514,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
     (phase === 'running' && !hasPendingQuestion) || phase === 'error' ? (
       <>
         {phase === 'running' && !hasPendingQuestion && (
-          <>
-            {/* The trail is the per-step checklist (done ✓ + the current ⟳ row). */}
-            {activityTrail.length > 0 && <ActivityTrail items={activityTrail} />}
-            {/* The working cue fills the QUIET gaps — before the first step and between tool
-                rounds — and is shown only when NO step is actively spinning (so it never
-                duplicates the trail's current row). */}
-            {!activityTrail.some((s) => !s.done) && (
-              <Thinking label={activityTrail.length === 0 ? currentStep : null} />
-            )}
-          </>
+          <Thinking label={currentStep} items={activityTrail} />
         )}
         {phase === 'error' && <ErrorCard onRetry={handleRetry} />}
       </>

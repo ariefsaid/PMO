@@ -99,6 +99,16 @@
     "slower": "This is taking a little longer than usual — you can keep waiting, or stop and try again."
   },
   "toolChips": {
+    "callCount_one": "{{count}} tool call",
+    "callCount_other": "{{count}} tool calls",
+    "listLabel": "Tool calls",
+    "more": "+{{count}} more",
+    "searching": "Searching",
+    "reading": "Reading",
+    "lookingUp": "Looking up",
+    "preparing": "Preparing",
+    "rowCount_one": "{{count}} row",
+    "rowCount_other": "{{count}} rows",
     "lookedUp": "Looked up {{entity}}",
     "lookedUpRows": "Looked up {{entity}} · {{count}} rows",
     "checking": "Checking your data…"
@@ -112,6 +122,9 @@
     "too_slow": "Too slow"
   },
   "activity": {
+    "searchCatalog": "Searching the catalog",
+    "readingWorkOrders": "Reading work orders",
+    "preparingMaterialRequest": "Preparing a material request",
     "doubleChecking": "Double-checking the answer",
     "lookingUp": "Looking up {{entity}}",
     "projects": "Checking your projects",
@@ -128,6 +141,18 @@
     "generic": "{{label}}"
   },
   "entities": {
+    "catalog": "catalog",
+    "change": "change",
+    "work_orders": "work orders",
+    "material_requests": "material requests",
+    "daily_site_reports": "daily site reports",
+    "expense_claims": "expense claims",
+    "timesheets": "timesheets",
+    "stock_items": "stock items",
+    "overdue_work": "overdue work",
+    "stock_on_hand": "stock on hand",
+    "stock_movements": "stock movements",
+    "record": "records",
     "projects": "projects",
     "tasks": "tasks",
     "companies": "companies",
@@ -158,5 +183,16 @@
   "loadFailed": "The assistant could not load.",
   "widgetFallback": "This result couldn't be displayed.",
   "widgetNoun": "items",
-  "elapsedSeconds": "{{count}}s"
+  "elapsedSeconds": "{{count}}s",
+  "thinking": {
+    "thoughtFor_one": "Thought for {{count}} second",
+    "thoughtFor_other": "Thought for {{count}} seconds"
+  },
+  "activityRow": {
+    "done": "Done",
+    "inProgress": "In progress",
+    "failed": "Failed",
+    "found_one": "{{count}} result",
+    "found_other": "{{count}} results"
+  }
 }

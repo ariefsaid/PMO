@@ -434,9 +434,8 @@ describe('AssistantPanel', () => {
     await user.type(textarea, 'show projects');
     await user.keyboard('{Enter}');
 
-    await waitFor(() => {
-      expect(screen.getByText(/Looked up projects/i)).toBeInTheDocument();
-    });
+    await user.click((await screen.findAllByText('1 tool call'))[0]);
+    expect(within(screen.getByRole('list', { name: 'Tool calls' })).getByText('projects')).toBeInTheDocument();
 
     // Should not be an assistant bubble
     expect(screen.queryByTestId('assistant-bubble')).not.toBeInTheDocument();
@@ -776,7 +775,8 @@ describe('AssistantPanel', () => {
     try {
       expect(await screen.findByRole('button', { name: /stop generating/i })).toBeVisible();
     } finally { release(); }
-    expect(await screen.findByText(/looked up projects/i)).toBeVisible();
+    await user.click((await screen.findAllByText('1 tool call'))[0]);
+    expect(within(screen.getByRole('list', { name: 'Tool calls' })).getByText('projects')).toBeVisible();
     expect(await screen.findByText(/5 active projects/i)).toBeVisible();
     await waitFor(() => expect(screen.getByRole('button', { name: /^send$/i })).toBeVisible());
     expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();

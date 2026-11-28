@@ -98,6 +98,16 @@
     "biggerLast_one": "Ini pertanyaan yang lebih besar — {{count}} langkah selesai sejauh ini (terakhir: {{last}}). Anda dapat menunggu atau berhenti."
   },
   "toolChips": {
+    "callCount_one": "{{count}} panggilan alat",
+    "callCount_other": "{{count}} panggilan alat",
+    "listLabel": "Panggilan alat",
+    "more": "+{{count}} lainnya",
+    "searching": "Mencari",
+    "reading": "Membaca",
+    "lookingUp": "Memeriksa",
+    "preparing": "Menyiapkan",
+    "rowCount_one": "{{count}} baris",
+    "rowCount_other": "{{count}} baris",
     "lookedUp": "Memeriksa {{entity}}",
     "lookedUpRows": "Memeriksa {{entity}} · {{count}} baris",
     "checking": "Memeriksa data Anda…"
@@ -111,6 +121,9 @@
     "too_slow": "Terlalu lambat"
   },
   "activity": {
+    "searchCatalog": "Mencari di katalog",
+    "readingWorkOrders": "Membaca perintah kerja",
+    "preparingMaterialRequest": "Menyiapkan permintaan material",
     "doubleChecking": "Memeriksa ulang jawaban",
     "lookingUp": "Memeriksa {{entity}}",
     "projects": "Memeriksa proyek Anda",
@@ -127,6 +140,18 @@
     "generic": "Sedang bekerja"
   },
   "entities": {
+    "catalog": "katalog",
+    "change": "perubahan",
+    "work_orders": "perintah kerja",
+    "material_requests": "permintaan material",
+    "daily_site_reports": "laporan harian lokasi",
+    "expense_claims": "klaim biaya",
+    "timesheets": "lembar waktu",
+    "stock_items": "barang stok",
+    "overdue_work": "pekerjaan terlambat",
+    "stock_on_hand": "stok tersedia",
+    "stock_movements": "pergerakan stok",
+    "record": "catatan",
     "projects": "proyek",
     "tasks": "tugas",
     "companies": "perusahaan",
@@ -158,5 +183,16 @@
   "widgetFallback": "Hasil ini tidak dapat ditampilkan.",
   "widgetNoun": "butir",
   "attachmentsReady_one": "{{count}} lampiran siap",
-  "elapsedSeconds": "{{count}} dtk"
+  "elapsedSeconds": "{{count}} dtk",
+  "thinking": {
+    "thoughtFor_one": "Berpikir selama {{count}} detik",
+    "thoughtFor_other": "Berpikir selama {{count}} detik"
+  },
+  "activityRow": {
+    "done": "Selesai",
+    "inProgress": "Sedang berlangsung",
+    "failed": "Gagal",
+    "found_one": "{{count}} hasil",
+    "found_other": "{{count}} hasil"
+  }
 }

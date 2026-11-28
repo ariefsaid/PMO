@@ -45,6 +45,7 @@ export interface TrailStep {
   id: string;
   label: string;
   done: boolean;
+  failed?: boolean;
   detail?: string;
 }
 
