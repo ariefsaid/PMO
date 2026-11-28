@@ -123,7 +123,7 @@ create or replace function public.get_dsr_validation_route(p_report_id uuid)
   language plpgsql
   stable
   security invoker
-  set search_path = pg_catalog, public
+  set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_uid            uuid := auth.uid();

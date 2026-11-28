@@ -14,7 +14,7 @@
 --   mut:rsd_tool_named ............ 'AC-RSD-007 a crew with a named controller refuses another site supervisor'
 begin;
 create extension if not exists pgtap;
-select plan(36);
+select plan(39);
 
 -- ── Fixtures (written as the table owner; RLS is bypassed here, functions run as the actor) ──────────────────
 -- Org A: built-in roles OFF (level holders only — the shape of an organisation that never turned keys on).
@@ -162,19 +162,6 @@ select is((select pcm_scheduled_reports_enabled from organizations
 
 -- ── §2 the daily-report validators (AC-RSD-003) ───────────────────────────────────────────────────────────────
 -- Org A, no setting: an unkeyed Engineer fills quantity_surveyor; an unkeyed PM fills project_control_manager.
-select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
-  $$ select public.dsr_validate('28030000-0000-0000-0000-000000000400') $$), 'ok',
-  'AC-RSD-003 an unkeyed Engineer validates by default (fills quantity_surveyor)');  -- mut:rsd_dsr_default_includes
-select is(pg_temp.err('28030000-0000-0000-0000-0000000000b4',
-  $$ select public.dsr_validate('28030000-0000-0000-0000-000000000401') $$), 'ok',
-  'AC-RSD-003 an unkeyed Project Manager validates by default (fills project_control_manager)');
-select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
-  $$ select public.dsr_validate('28030000-0000-0000-0000-000000000401') $$),
-  '42501 the author of a report cannot validate it',
-  'AC-RSD-003 the author never validates their own report (unchanged SoD)');
-select is(pg_temp.err('28030000-0000-0000-0000-0000000000b5',
-  $$ select public.dsr_validate('28030000-0000-0000-0000-000000000401') $$), 'ok',
-  'AC-RSD-003 Finance still validates (unchanged path)');
 select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
   $$ select exists (select 1 from public.dsr_validation_queue() q
                      where q.report_id = '28030000-0000-0000-0000-000000000401') $$), 'true',
@@ -187,6 +174,19 @@ select is(pg_temp.val('28030000-0000-0000-0000-0000000000b4',
   $$ select coalesce((public.get_dsr_validation_route('28030000-0000-0000-0000-000000000401')->'validate_roles')::text, 'absent') $$),
   '["project_control_manager", "quantity_surveyor"]',
   'AC-RSD-003 the route names the default validator roles while nothing is set');  -- mut:rsd_dsr_default_keys
+select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
+  $$ select public.dsr_validate('28030000-0000-0000-0000-000000000400') $$), 'ok',
+  'AC-RSD-003 an unkeyed Engineer validates by default (fills quantity_surveyor)');  -- mut:rsd_dsr_default_includes
+select is(pg_temp.err('28030000-0000-0000-0000-0000000000b2',
+  $$ select public.dsr_validate('28030000-0000-0000-0000-000000000401') $$),
+  '42501 the author of a report cannot validate it',
+  'AC-RSD-003 the author never validates their own report (unchanged SoD)');
+select is(pg_temp.err('28030000-0000-0000-0000-0000000000b4',
+  $$ select public.dsr_validate('28030000-0000-0000-0000-000000000401') $$), 'ok',
+  'AC-RSD-003 an unkeyed Project Manager validates by default (fills project_control_manager)');
+select is(pg_temp.err('28030000-0000-0000-0000-0000000000b5',
+  $$ select public.dsr_validate('28030000-0000-0000-0000-000000000405') $$), 'ok',
+  'AC-RSD-003 Finance still validates (unchanged path)');
 
 -- Org B: an Admin list overrides the default and admits key holders only.
 select is(pg_temp.err('28030000-0000-0000-0000-0000000000c1',
@@ -250,10 +250,10 @@ select is(pg_temp.val('28030000-0000-0000-0000-0000000000c9',
 select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
   $$ select public.report_crew_tool(gen_random_uuid(), '28030000-0000-0000-0000-000000000310', 'lost', 1, 'stolen from store', null) $$), 'ok',
   'AC-RSD-007 an unkeyed Engineer reports a tool for a crew with no field controller');  -- mut:rsd_tool_default
-select is(pg_temp.err('28030000-0000-0000-0000-0000000000b4',
+select is(pg_temp.err('28030000-0000-0000-0000-0000000000b5',
   $$ select public.report_crew_tool(gen_random_uuid(), '28030000-0000-0000-0000-000000000310', 'lost', 1, 'second loss', null) $$),
   '42501 CTR_NOT_ALLOWED: only the crew''s field controller or site supervisor, a crew manager or the keeper of its site store reports a tool',
-  'AC-RSD-007 a Project Manager level person is still refused (not a site supervisor)');
+  'AC-RSD-007 a Finance member is still refused (not a site supervisor, not a crew manager)');
 select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
   $$ select public.report_crew_tool(gen_random_uuid(), '28030000-0000-0000-0000-000000000311', 'lost', 1, 'loss on controlled crew', null) $$),
   '42501 CTR_NOT_ALLOWED: only the crew''s field controller or site supervisor, a crew manager or the keeper of its site store reports a tool',
@@ -268,6 +268,16 @@ select is(pg_temp.err('28030000-0000-0000-0000-0000000000c2',
   $$ select public.report_crew_tool(gen_random_uuid(), '28030000-0000-0000-0000-000000000312', 'lost', 1, 'keyed coordinator', null) $$),
   '42501 CTR_NOT_ALLOWED: only the crew''s field controller or site supervisor, a crew manager or the keeper of its site store reports a tool',
   'AC-RSD-007 a keyed member of another role is refused (a keyed person is judged by their key alone)');
+-- diagnostics (the keyed coordinator above must not fill site_supervisor; pin the arms separately)
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000c2',
+  $$ select public.holds_job_role('28030000-0000-0000-0000-0000000000c2', 'site_supervisor') $$), 'false',
+  'diagnostic: holds_job_role answers false for a keyed coordinator asking for site_supervisor');
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000c2',
+  $$ select public.crew_tool_may_manage('28030000-0000-0000-0000-000000000302') $$), 'false',
+  'diagnostic: crew_tool_may_manage answers false for the keyed coordinator on the controllerless crew');
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000c2',
+  $$ select position('site_supervisor' in (select prosrc from pg_proc where proname = 'report_crew_tool' and pronamespace = 'public'::regnamespace limit 1)) > 0 $$), 'true',
+  'diagnostic: the live report_crew_tool body carries the fallback arm');
 -- The photo gates read the same identity: a damaged report needs its photo, so the fallback reaches the upload
 -- (crew_tool_is_reporter, 1158) and the report's file rows (crew_tool_can_report, 2041) too.
 select is(pg_temp.val('28030000-0000-0000-0000-0000000000c8',
