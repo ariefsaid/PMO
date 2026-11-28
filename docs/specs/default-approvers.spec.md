@@ -21,4 +21,8 @@
 ## Notes
 
 - A purchase type counts as a service when `purchase_types.is_service` is set (seeded for the starter Service type, backfilled for existing ones); rentals use `is_rental`. Anything else is goods. An Admin control for `is_service` is a follow-up.
-- The default applies only inside the within-budget project route. Over-budget and unknown-figure purchases keep senior-first routing; claims, imprest and projectless purchases keep today's routing.
+- The default fills the place the project's named approvers would have held: the within-budget route and the fallback used when no senior set exists. Senior-first stays for over-budget and unknown-figure purchases when a senior set is named. Claims, imprest and projectless purchases keep today's routing.
+- A deputy who is inactive, below the deciding level or the requester gives way to the project manager, then to Admin.
+- FR-006: the same default approvers decide a billed-amount top-up, a PO variation and their eligibility and shown route, and are the ones a submission notifies. For a viewer who cannot see figures, the shown route and the notice name the default approvers together with the senior set.
+- The Buyer and Procurement Manager defaults apply only while built-in roles are on.
+- Decision record: `docs/adr/0128-default-approver-job-roles.md`.
