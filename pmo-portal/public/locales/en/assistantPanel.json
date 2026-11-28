@@ -228,5 +228,16 @@
     "skipAnswer": "Skip",
     "continue": "Continue",
     "somethingElse": "Something else…"
+  },
+  "contextCards": {
+    "label": "Context cards",
+    "allChunks": "All chunks {{count}}",
+    "characterCount_one": "{{count}} character",
+    "characterCount_other": "{{count}} characters"
+  },
+  "recordsTable": {
+    "label": "Records table",
+    "rowNumber": "#",
+    "value": "Record"
   }
 }

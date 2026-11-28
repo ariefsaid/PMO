@@ -41,6 +41,6 @@ describe('WidgetSlot (FR-ATC-004/005/006, NFR-ATC-SEC-002)', () => {
       rows: [{ name: 'Alpha' }],
     });
 
-    expect(screen.getByRole('cell', { name: 'Alpha' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Alpha' })).toBeInTheDocument();
   });
 });

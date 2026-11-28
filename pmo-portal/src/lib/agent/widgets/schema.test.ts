@@ -53,6 +53,21 @@ describe('WIDGET_PAYLOAD_SCHEMA (FR-ATC-001)', () => {
     expect(offPalette.success).toBe(false);
   });
 
+  it('accepts closed Context Cards and Records Table payloads and rejects malformed variants', () => {
+    expect(WIDGET_PAYLOAD_SCHEMA.safeParse({
+      kind: 'context_cards',
+      totalChunks: 3,
+      cards: [{ title: 'Guide', characterCount: 12, excerpt: 'Short excerpt', sourceType: 'Guide', sourceName: 'Setup' }],
+    }).success).toBe(true);
+    expect(WIDGET_PAYLOAD_SCHEMA.safeParse({
+      kind: 'records_table',
+      columns: [{ key: 'name', label: 'Name' }],
+      rows: [{ name: 'Alpha', href: '/projects/1' }],
+    }).success).toBe(true);
+    expect(WIDGET_PAYLOAD_SCHEMA.safeParse({ kind: 'context_cards', cards: [{ title: 'Missing source' }] }).success).toBe(false);
+    expect(WIDGET_PAYLOAD_SCHEMA.safeParse({ kind: 'records_table', columns: [], rows: [] }).success).toBe(false);
+  });
+
   it('AC-ATC-002-support rejects a malformed data_table (rows not an array)', () => {
     const result = WIDGET_PAYLOAD_SCHEMA.safeParse({
       kind: 'data_table',

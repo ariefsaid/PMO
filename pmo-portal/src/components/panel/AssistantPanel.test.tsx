@@ -406,7 +406,7 @@ describe('AssistantPanel', () => {
       makeEvent('artifact', { runId, payload: { kind: 'widget', widget: {
         kind: 'data_table',
         columns: [{ key: 'name', label: 'Project' }, { key: 'variance', label: 'Variance' }],
-        rows: [{ id: 'p-alpha', name: 'Refinery Expansion Alpha', variance: '$42,000' }, { id: 'p-beta', name: 'Pipeline Retrofit Beta', variance: '$8,500' }],
+        rows: [{ id: 'p-alpha', name: 'Sample project one', variance: '$42,000' }, { id: 'p-beta', name: 'Sample project two', variance: '$8,500' }],
         caption: 'Over-budget projects',
       } } }),
       makeEvent('status', { runId, payload: { status: 'completed' } }),
@@ -414,8 +414,8 @@ describe('AssistantPanel', () => {
     const { container } = renderPanel({ runtime });
     await user.type(screen.getByRole('textbox', { name: /ask a question/i }), 'show me over-budget projects{Enter}');
     expect(await screen.findByRole('columnheader', { name: 'Project' })).toBeVisible();
-    expect(screen.getByRole('cell', { name: 'Refinery Expansion Alpha' })).toBeVisible();
-    expect(screen.getByRole('cell', { name: 'Pipeline Retrofit Beta' })).toBeVisible();
+    expect(screen.getByRole('rowheader', { name: /Sample project one/ })).toBeVisible();
+    expect(screen.getByRole('rowheader', { name: /Sample project two/ })).toBeVisible();
     expect(screen.queryByText(/\| Project \|/)).not.toBeInTheDocument();
     expect(container.querySelector('pre')).toBeNull();
   });

@@ -228,5 +228,16 @@
     "skipAnswer": "Lewati",
     "continue": "Lanjutkan",
     "somethingElse": "Lainnya…"
+  },
+  "contextCards": {
+    "label": "Kartu konteks",
+    "allChunks": "Semua potongan {{count}}",
+    "characterCount_one": "{{count}} karakter",
+    "characterCount_other": "{{count}} karakter"
+  },
+  "recordsTable": {
+    "label": "Tabel catatan",
+    "rowNumber": "#",
+    "value": "Catatan"
   }
 }
