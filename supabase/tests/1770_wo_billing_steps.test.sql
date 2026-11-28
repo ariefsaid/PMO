@@ -1,7 +1,7 @@
 -- 1770_wo_billing_steps.test.sql — a work order's billing step list: copy at issue, hidden-from, rights, acting rules, notices, waiting read.
 -- Migrations under test: 1770-1774 (docs/specs/billing-steps.spec.md). AC-WBS-001..005, 007..010. Ids: 17700000-… (synthetic).
 -- Org a1: b1 admin, b2 finance (finance_officer), b3 PM of c1 (project_manager), b4 survey (quantity_surveyor), b5 quality manager,
--- b6 storekeeper (a job role without the see right; the engineer gained it in 2803), b7 foreman (light), b8 legacy Finance (no key), b9 legacy Engineer (no key), b11 other PM, b12 project control manager.
+-- b6 storekeeper (a job role without the see right; the engineer gained it in 2816), b7 foreman (light), b8 legacy Finance (no key), b9 legacy Engineer (no key), b11 other PM, b12 project control manager.
 -- Org a2 (foreign): b0 admin. Step names are generic on purpose: the list is organisation data.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   actor_may_see_billing_steps returns true ................ 'AC-WBS-004 a role without the see right ...' and the engineer/legacy-engineer reads

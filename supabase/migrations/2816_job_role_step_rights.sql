@@ -1,4 +1,4 @@
--- 2803_job_role_step_rights.sql: job roles gain the rights their steps need; access levels are unchanged.
+-- 2816_job_role_step_rights.sql: job roles gain the rights their steps need; access levels are unchanged.
 -- engineer: capture and edit a Draft work order, read the rate catalogue, set a work order's area and check-in point, write its plan,
 --   read progress claims and billing steps. planner: link tasks to a work order, write task dependencies. hr_officer: read crew
 --   attendance. project_administrator: read work-order equipment hours, manage the scheduled reports that role created.
@@ -6,7 +6,7 @@
 -- transition_work_order; the engineer never writes claims, steps or the catalogue. Organisation isolation and active membership hold.
 -- Restated from the latest bodies, every line kept: set_work_order_area_group (1384), set_work_order_check_in_area (1550), set_work_order_plan (1170),
 -- check_task_work_order, enforce_assignee_status_only (1152), and the five claim read-scope policies as 2044 left them.
--- Rollback: rollback/2803_job_role_step_rights_down.sql
+-- Rollback: rollback/2816_job_role_step_rights_down.sql
 -- drops: check_task_work_order() | "and (new.work_order_id is not null or new.proof_required)" | the planner may name a work order on a new task, so the test also asks who holds the planner key
 -- drops: archive_scheduled_report(uuid) | "v_is_pcm := public.actor_holds_job_role('project_control_manager')" | the project administrator may also manage schedules; the Project Control Manager test is kept inside the new line
 -- drops: archive_scheduled_report(uuid) | "and coalesce((select o.pcm_scheduled_reports_enabled from public.organizations o where o.id = v_org), false);" | kept, re-wrapped inside the new line

@@ -19,7 +19,7 @@ const seedCaps = [...sql.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m
 // Migration 1771 adds the two billing-step rights after the seed.
 const billing = readFileSync(resolve(__dirname, '../../../supabase/migrations/1771_billing_steps_capabilities.sql'), 'utf8');
 const billingCaps = [...billing.matchAll(/^\('([a-z_]+)','(billing_steps_[a-z]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
-const jobRights = readFileSync(resolve(__dirname, '../../../supabase/migrations/2803_job_role_step_rights.sql'), 'utf8');
+const jobRights = readFileSync(resolve(__dirname, '../../../supabase/migrations/2816_job_role_step_rights.sql'), 'utf8');
 const jobCaps = [...jobRights.matchAll(/^\('([a-z_]+)','(billing_steps_[a-z]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
 const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps];
 
