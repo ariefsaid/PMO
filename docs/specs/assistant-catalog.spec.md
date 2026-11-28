@@ -301,7 +301,7 @@ each function's latest definition in `pg_proc` for argument names and role gate 
 **Count: 25** (20 new, 5 migrated). No role-specific action is exclusive: the catalog's role hint says who is
 offered the action, and the RPC decides who may run it.
 
-**Held for an owner ruling (not built; each is one fragment away).** `submit_purchase_request` (RPC
+**Held until after 15 Dec (owner ruling D-10; not built; each is one fragment away; purchase request submit first).** `submit_purchase_request` (RPC
 `transition_procurement`; procurement transitions sit on the money path — `docs/money-path-primer.md`),
 `save_journal_draft` and `submit_journal` (accounting entries), `request_imprest_replenishment` (a cash request),
 `send_client_requisition` (`csr_send`: it sends outward to the client), billing claim drafts
@@ -448,6 +448,8 @@ runners are transport-free modules.
 - **D-8 External task tool (was OP-9).** `create_task` on a project whose tasks live in an external tool is refused in the first release with a pointer to the app.
 - **D-9 Deployed-model fallback (was OP-10).** If RG-1/RG-2 miss on the deployed model, name more common keys in the one-line list first, before considering a different model (OD-REEL-1 allows it on eval evidence).
 
+- **D-10 Held actions (was OP-6).** The owner ruled that all eight held actions stay out until after 15 Dec. Order after 15 Dec: `submit_purchase_request` first, then `save_journal_draft` and `submit_journal`, `request_imprest_replenishment`, `send_client_requisition`, billing claim drafts, `resubmit_budget_version`, `record_project_progress`, RFQ and quotation records. Each is one fragment away; the §8 list of 25 actions is final for 15 Dec.
+
 ### Open points
 
-- **OP-6 Held actions (§8).** The eight held items — `submit_purchase_request`, `save_journal_draft` and `submit_journal`, `request_imprest_replenishment`, `send_client_requisition`, billing claim drafts, `resubmit_budget_version`, `record_project_progress`, RFQ and quotation records — need an owner ruling each. The Director has asked the owner; each is one fragment away.
+None.

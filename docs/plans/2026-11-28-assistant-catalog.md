@@ -460,4 +460,4 @@ Every FR maps to at least one AC above or to a rollout gate: FR-001..010 → AC-
 2. RG-1..RG-4 recorded in `docs/evidence/assistant-catalog-gate.md` with the model id, N, date and head SHA.
 3. Role-job walks (`friction-walk`) done for Engineer (site), Project Manager, Finance, Admin and Executive in English and Bahasa on phone and desktop; each blocked job is a ticket.
 4. `helpCorpus.ts` and the per-feature tools are gone (or each kept tool is named with its reason); no unclassified table in `check:guards`.
-5. RA-1 (panel against the demo) judged by the Director; T8.4a role walk recorded; spec OP-6 answered by the owner (or the held actions stay held); #3084, #1571 and #3085 updated.
+5. RA-1 (panel against the demo) judged by the Director; T8.4a role walk recorded; the eight held actions stay out until after 15 Dec, purchase request submit first (decided D-10); #3084, #1571 and #3085 updated.
