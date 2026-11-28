@@ -2,6 +2,10 @@
 -- permission checks give a definite yes or no when the record carries no person (no assignee, requester or creator).
 -- Restated from their latest bodies (close_crew_tool_report 2048, request_po_variation 0474, create_procurement_receipt,
 -- tpi_cancel): each changes only the one comparison that could be unknown, by wrapping it in coalesce(..., false).
+-- drops: close_crew_tool_report(uuid,text) | "if not (public.crew_can_manage() or v_assignee = v_uid) then" | the assignee comparison is wrapped so an unset assignee reads as no
+-- drops: request_po_variation(uuid,text,jsonb,text) | "if not (public.auth_role() in ('Admin','Executive','Project Manager','Finance') or v_proc.requested_by_id = auth.uid()) then" | the requester comparison is wrapped so an unset requester reads as no
+-- drops: create_procurement_receipt(uuid,procurement_receipt_status,date,text,text,uuid,timestamptz) | "or (auth.uid() is not null and auth.uid() = v_requester))" | the requester comparison is wrapped so an unset requester reads as no
+-- drops: tpi_cancel(uuid,text) | "or (v.created_by = v_uid and v.status = 'requested' and v_role = 'Engineer')) then" | the creator comparison is wrapped so an unset creator reads as no
 -- Proven by supabase/tests/2821_null_safe_permission_checks.test.sql. Rollback: rollback/2821_null_safe_permission_checks_down.sql
 
 create or replace function public.close_crew_tool_report(p_report uuid, p_resolution text)
