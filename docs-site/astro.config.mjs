@@ -13,7 +13,17 @@ export default defineConfig({
 			favicon: '/favicon.svg',
 			sidebar: [
 				{ label: 'Start here', link: '/' },
-				group('Getting started', 'getting-started'),
+				{
+					// ponytail: fixed reading order here only; other groups sort by title.
+					label: 'Getting started',
+					items: [
+						'getting-started/sign-in',
+						'getting-started/home-screen',
+						'getting-started/roles-and-access',
+						'getting-started/profile-and-preferences',
+						'getting-started/pmo-on-your-phone',
+					],
+				},
 				{
 					label: 'Everyday work',
 					items: [
