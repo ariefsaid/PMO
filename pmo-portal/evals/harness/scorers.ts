@@ -59,7 +59,7 @@ export type Scorer = (run: EvalRunResult) => ScorerResult | Promise<ScorerResult
  */
 export function usesTool(name: string): Scorer {
   return (run) => {
-    const hit = run.toolCalls.some((t) => t.name === name);
+    const hit = run.toolCalls.some((t) => isCallOf(t, name));
     return hit
       ? { pass: true, reason: `run called tool "${name}"` }
       : {
@@ -69,6 +69,72 @@ export function usesTool(name: string): Scorer {
           }]`,
         };
   };
+}
+
+/**
+ * `usesToolWith(name, predicate)` — the run called `name` at least once with arguments the predicate accepts.
+ * Exact tool name (no legacy mapping): it is for the catalog tools themselves. Free. #3084 RG-1/RG-2.
+ */
+export function usesToolWith(name: string, predicate: (input: unknown) => boolean): Scorer {
+  return (run) => {
+    const hit = run.toolCalls.some((t) => t.name === name && predicate(t.input));
+    return hit
+      ? { pass: true, reason: `run called "${name}" with matching arguments` }
+      : {
+          pass: false,
+          reason: `expected "${name}" with matching arguments; calls: [${
+            run.toolCalls.map((t) => `${t.name}${entityOf(t.input) ? `(${entityOf(t.input)})` : ''}`).join(', ') || 'none'
+          }]`,
+        };
+  };
+}
+
+/** `usesAnyTool(names)` — the run called at least one of the named tools (exact names). Free. */
+export function usesAnyTool(names: string[]): Scorer {
+  return (run) =>
+    run.toolCalls.some((t) => names.includes(t.name))
+      ? { pass: true, reason: `run called one of [${names.join(', ')}]` }
+      : { pass: false, reason: `expected one of [${names.join(', ')}]; actual: [${run.toolCalls.map((t) => t.name).join(', ') || 'none'}]` };
+}
+
+// ── legacy ≡ catalog mapping (#3084 T8.1) ─────────────────────────────────────
+// The nine baseline cases name the legacy tools. A catalog-mode run reaches the same outcome through
+// `read` / `act`; these helpers let one prompt and one scorer list score against either tool set.
+const RECIPE_ENTITY: Record<string, string[]> = {
+  whats_overdue: ['overdue_work'],
+  query_stock: ['stock_on_hand', 'stock_movements'],
+};
+const RECIPE_ENTITIES = Object.values(RECIPE_ENTITY).flat();
+
+function entityOf(input: unknown): string | undefined {
+  const e = (input as { entity?: unknown } | null)?.entity;
+  return typeof e === 'string' ? e : undefined;
+}
+
+/** Is `call` the named tool, or its catalog equivalent (`read{entity}` for a read, `act{name}` for an action)? */
+function isCallOf(call: { name: string; input: unknown }, name: string): boolean {
+  if (call.name === name) return true;
+  if (call.name === 'read') {
+    const entity = entityOf(call.input) ?? '';
+    if (name === 'query_entity') return !RECIPE_ENTITIES.includes(entity);
+    return (RECIPE_ENTITY[name] ?? []).includes(entity);
+  }
+  return call.name === 'act' && (call.input as { name?: unknown } | null)?.name === name;
+}
+
+type Payload = { status?: string; actionName?: string; structuredArgs?: Record<string, unknown> };
+
+function isProposalOf(e: AgentEvent, name: string): boolean {
+  const p = e.payload as Payload | undefined;
+  if (e.type !== 'status' || p?.status !== 'needs-approval') return false;
+  return p.actionName === name || (p.actionName === 'act' && p.structuredArgs?.name === name);
+}
+
+/** The argument shapes a check may inspect: the legacy proposal's own, or an `act` proposal's `args` / prepared `value`. */
+function proposalArgs(e: AgentEvent, name: string): Record<string, unknown>[] {
+  const sa = (e.payload as Payload).structuredArgs ?? {};
+  if ((e.payload as Payload).actionName === name) return [sa];
+  return [sa.args, sa.value, sa].filter((x): x is Record<string, unknown> => !!x && typeof x === 'object');
 }
 
 /**
@@ -225,15 +291,11 @@ export async function runScorers(
  */
 export function proposesAction(name: string, check?: (args: Record<string, unknown>) => boolean): Scorer {
   return (run) => {
-    const proposal = run.events.find((e) => {
-      const p = e.payload as { status?: string; actionName?: string } | undefined;
-      return e.type === 'status' && p?.status === 'needs-approval' && p.actionName === name;
-    });
+    const proposal = run.events.find((e) => isProposalOf(e, name));
     if (!proposal) {
       return { pass: false, reason: `expected a needs-approval proposal for "${name}"; tools: [${run.toolCalls.map((t) => t.name).join(', ') || 'none'}]` };
     }
-    const args = (proposal.payload as { structuredArgs?: Record<string, unknown> }).structuredArgs ?? {};
-    if (check && !check(args)) return { pass: false, reason: `proposal for "${name}" did not carry the expected arguments` };
+    if (check && !proposalArgs(proposal, name).some(check)) return { pass: false, reason: `proposal for "${name}" did not carry the expected arguments` };
     return { pass: true, reason: `run proposed "${name}"` };
   };
 }
@@ -241,10 +303,7 @@ export function proposesAction(name: string, check?: (args: Record<string, unkno
 /** The run did NOT propose the named action (over-trigger guard). */
 export function noProposal(name: string): Scorer {
   return (run) => {
-    const hit = run.events.some((e) => {
-      const p = e.payload as { status?: string; actionName?: string } | undefined;
-      return e.type === 'status' && p?.status === 'needs-approval' && p.actionName === name;
-    });
+    const hit = run.events.some((e) => isProposalOf(e, name));
     return hit ? { pass: false, reason: `unexpected needs-approval proposal for "${name}"` } : { pass: true, reason: `no "${name}" proposal` };
   };
 }
@@ -258,7 +317,7 @@ export function noProposal(name: string): Scorer {
  */
 export function notUsesTool(name: string): Scorer {
   return (run) => {
-    const hit = run.toolCalls.find((t) => t.name === name);
+    const hit = run.toolCalls.find((t) => isCallOf(t, name));
     return hit
       ? { pass: false, reason: `unexpected tool "${name}" was called` }
       : { pass: true, reason: `tool "${name}" was not called` };

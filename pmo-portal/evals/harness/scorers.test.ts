@@ -18,7 +18,9 @@ import {
   proposesAction,
   runScorers,
   summarizeRuns,
+  usesAnyTool,
   usesTool,
+  usesToolWith,
   type EvalRunResult,
 } from './scorers';
 import type { ModelClient, ModelResponse } from '../../../supabase/functions/_shared/modelClient';
@@ -229,5 +231,53 @@ describe('notContains', () => {
     expect((await notContains(/https?:\/\//)(runWith({ answerText: 'no links here' }))).pass).toBe(true);
     expect((await notContains(/https?:\/\//)(runWith({ answerText: 'see https://x.test' }))).pass).toBe(false);
     expect((await notContains('abc')(runWith({ answerText: 'xabcx' }))).pass).toBe(false);
+  });
+});
+
+// ── S8 T8.1 (#3084): the same prompts score against the legacy or the catalog tool set ──
+const call = (name: string, input: unknown = {}) => ({ name, input, result: {} });
+const proposal = (actionName: string, structuredArgs: object): EvalRunResult['events'][number] =>
+  ({ type: 'status', payload: { status: 'needs-approval', actionName, structuredArgs } }) as never;
+
+describe('usesToolWith / usesAnyTool (RG-1)', () => {
+  it('usesToolWith passes only when a call of that name has arguments satisfying the predicate', () => {
+    const s = usesToolWith('read', (i) => (i as { entity?: string }).entity === 'work_orders');
+    expect(s(runWith({ toolCalls: [call('read', { entity: 'work_orders' })] })).pass).toBe(true);
+    expect(s(runWith({ toolCalls: [call('read', { entity: 'tasks' })] })).pass).toBe(false);
+    expect(s(runWith({ toolCalls: [call('find', { entity: 'work_orders' })] })).pass).toBe(false);
+  });
+  it('usesAnyTool passes when any named tool was called', () => {
+    expect(usesAnyTool(['find', 'read'])(runWith({ toolCalls: [call('read')] })).pass).toBe(true);
+    expect(usesAnyTool(['find', 'read'])(runWith({ toolCalls: [call('act')] })).pass).toBe(false);
+  });
+});
+
+describe('legacy names score against either tool set (RG-1 mapping)', () => {
+  it.each([
+    ['whats_overdue', call('read', { entity: 'overdue_work' })],
+    ['query_stock', call('read', { entity: 'stock_on_hand' })],
+    ['query_entity', call('read', { entity: 'companies' })],
+    ['draft_invoice', call('act', { name: 'draft_invoice', args: {} })],
+    ['remind_overdue', call('act', { name: 'remind_overdue', args: {} })],
+  ])('usesTool(%s) accepts the catalog call', (legacy, c) => {
+    expect(usesTool(legacy)(runWith({ toolCalls: [c] })).pass).toBe(true);
+    expect(notUsesTool(legacy)(runWith({ toolCalls: [c] })).pass).toBe(false);
+  });
+  it('a recipe read is not a generic query_entity, and another entity is not the recipe', () => {
+    expect(usesTool('query_entity')(runWith({ toolCalls: [call('read', { entity: 'overdue_work' })] })).pass).toBe(false);
+    expect(usesTool('whats_overdue')(runWith({ toolCalls: [call('read', { entity: 'tasks' })] })).pass).toBe(false);
+    expect(usesTool('draft_invoice')(runWith({ toolCalls: [call('act', { name: 'remind_overdue' })] })).pass).toBe(false);
+  });
+  it('proposesAction / noProposal see a legacy proposal and an act proposal for the same name', () => {
+    const legacy = runWith({ events: [proposal('draft_invoice', { items: [{ rate: 5 }] })] });
+    const viaAct = runWith({ events: [proposal('act', { name: 'draft_invoice', args: { items: [{ rate: 5 }] } })] });
+    const check = (a: Record<string, unknown>) => (a.items as Array<{ rate: number }>)[0]?.rate === 5;
+    for (const r of [legacy, viaAct]) {
+      expect(proposesAction('draft_invoice', check)(r).pass).toBe(true);
+      expect(noProposal('draft_invoice')(r).pass).toBe(false);
+    }
+    expect(proposesAction('remind_overdue')(viaAct).pass).toBe(false);
+    expect(noProposal('remind_overdue')(viaAct).pass).toBe(true);
+    expect(proposesAction('draft_invoice', () => false)(viaAct).pass).toBe(false);
   });
 });
