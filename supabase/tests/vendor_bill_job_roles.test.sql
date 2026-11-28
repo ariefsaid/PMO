@@ -143,7 +143,7 @@ select is((select count(*) from procurements where id='25250000-0000-0000-0000-0
 select pg_temp.act_as('25250000-0000-0000-0000-0000000000a5');
 select throws_ok($$select get_bill_match(pg_temp.id('existing'))$$, '42501', null, 'AC-VBJR-005 unrelated engineer cannot read match');
 
--- 2818 money-visibility change: the equipment officer holds sees_prices. With the organisation hiding prices, the officer sees them
+-- 2823 money-visibility change: the equipment officer holds sees_prices. With the organisation hiding prices, the officer sees them
 -- like a buyer, can still read the match, enter a rental bill and run the rental invoice check; a site supervisor and a storekeeper still do not.
 reset role;
 update organizations set hide_prices_from_requesters = true where id = '25250000-0000-0000-0000-00000000000a';

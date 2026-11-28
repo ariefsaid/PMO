@@ -2,7 +2,7 @@
 -- MONEY-VISIBILITY CHANGE FOR EVERY ORGANISATION (owner ruling 2026-11-28): the equipment officer's step is checking the rental
 -- vendor's invoice, which needs its amount, so equipment_officer now holds sees_prices (the buyer already does). In an organisation
 -- that hides prices from requesters, an equipment officer now sees prices like a buyer; with hide-prices off nothing changes.
--- Rollback: rollback/2818_vendor_bill_job_roles_down.sql.
+-- Rollback: rollback/2823_vendor_bill_job_roles_down.sql.
 -- drops: create_procurement_invoice(uuid,procurement_invoice_status,date,text,numeric,text,uuid,timestamptz,text,numeric,numeric,text,integer,integer,text,numeric,text) | "or auth_role() not in ('Admin','Executive','Project Manager','Finance')" | Add the scoped equipment officer grant.
 -- drops: get_bill_match(uuid) | "if public.auth_role() not in ('Admin','Executive','Project Manager','Finance') then" | Add scoped job role reads.
 -- The bill job role of the signed-in person, answered once per query: 'buyer' only while the organisation's ordering-role setting

@@ -39,7 +39,7 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
   ('27000000-0000-0000-0000-0000000000b3','27000000-0000-0000-0000-000000000001','HPG PM elsewhere','hpg-b3@example.com','Project Manager','active',null),
   ('27000000-0000-0000-0000-0000000000e3','27000000-0000-0000-0000-000000000001','HPG Engineer elsewhere','hpg-e3@example.com','Engineer','active',null),
   ('27000000-0000-0000-0000-0000000000a6','27000000-0000-0000-0000-000000000001','HPG Field','hpg-a6@example.com','Engineer','active','field_user');
--- 2818 shows the equipment officer prices (owner ruling: the officer checks the rental vendor's invoice). These assertions pin the
+-- 2823 shows the equipment officer prices (owner ruling: the officer checks the rental vendor's invoice). These assertions pin the
 -- price gate on the rental check and the rental terms, which needs an equipment officer who may not see prices, so the shipped grant is
 -- withdrawn inside this rolled-back test (the same way 2784 withdraws Construction Manager's). The grant itself is proved in vendor_bill_job_roles.test.sql.
 delete from built_in_role_capabilities where role_key = 'equipment_officer' and capability = 'sees_prices';

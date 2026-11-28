@@ -19,8 +19,8 @@ const seedCaps = [...sql.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m
 // Migration 1771 adds the two billing-step rights after the seed.
 const billing = readFileSync(resolve(__dirname, '../../../supabase/migrations/1771_billing_steps_capabilities.sql'), 'utf8');
 const billingCaps = [...billing.matchAll(/^\('([a-z_]+)','(billing_steps_[a-z]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
-// Migration 2818 gives the equipment officer the price right (money-visibility change, owner ruling 2026-11-28).
-const vendorBill = readFileSync(resolve(__dirname, '../../../supabase/migrations/2818_vendor_bill_job_roles.sql'), 'utf8');
+// Migration 2823 gives the equipment officer the price right (money-visibility change, owner ruling 2026-11-28).
+const vendorBill = readFileSync(resolve(__dirname, '../../../supabase/migrations/2823_vendor_bill_job_roles.sql'), 'utf8');
 const vendorBillCaps = [...vendorBill.matchAll(/^\('([a-z_]+)','(sees_prices)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
 const sqlCaps = [...seedCaps, ...billingCaps, ...vendorBillCaps];
 

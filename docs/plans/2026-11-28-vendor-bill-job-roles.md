@@ -1,4 +1,4 @@
-# Plan: vendor bill job roles (migration 2818)
+# Plan: vendor bill job roles (migration 2823)
 
 Spec: `docs/specs/vendor-bill-job-roles.spec.md`. Branch `feat/1128-vendor-bill-roles`. Money path, ships alone.
 
