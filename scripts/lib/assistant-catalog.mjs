@@ -27,7 +27,7 @@ export function checkActionAgainstFacts(action, facts) {
   const candidates = facts.functions.filter(f => f.name === action.target && f.execute);
   if (!candidates.length) throw new Error(`missing or inaccessible function ${action.target}`);
   const matches = candidates.some(f => {
-    const args = f.arguments.split(/,\s*(?![^()]*\))/).map(s => s.trim().match(/^(?:IN\s+)?(\w+)\s+([\w\[\]]+)/i)).filter(Boolean);
+    const args = f.arguments.split(/,\s*(?![^()]*\))/).map(s => s.trim().match(/^(?:IN\s+)?(\w+)\s+([\w[\]]+)/i)).filter(Boolean);
     return [...action.args.filter(a => !payloadArgs.has(a.name)).map(a => [a.param ?? a.name, a.type]), ...payloads.map(p => [p.param, 'object']), ...Object.keys(action.fixed ?? {}).map(k => [k, null])].every(([name, type]) => {
       const item = args.find(a => a[1] === name);
       if (!item) return false;
@@ -38,7 +38,7 @@ export function checkActionAgainstFacts(action, facts) {
   });
   if (!matches) throw new Error(`function ${action.target}: argument name or type mismatch`);
 }
-export function buildCatalog(facts, fragments, guide = []) {
+export function buildCatalog(facts, fragments) {
   const entities = (fragments.entities ?? []).map(entity => {
     checkDescription(entity.description, entity.key);
     if (typeof entity.key !== 'string' || !entity.key || typeof entity.table !== 'string') throw new Error('entity key and table required');
