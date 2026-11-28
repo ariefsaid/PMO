@@ -19,6 +19,13 @@ import { draftInvoiceAction } from './draftInvoice.ts';
 import { remindOverdueAction } from './remindOverdue.ts';
 import { queryStockAction } from './stockRead.ts';
 import { buildAgentSystemPrompt } from './prompt.ts';
+import { buildCatalogSystemPrompt, buildCatalogAddendum } from './promptCatalog.ts';
+import { findAction } from './catalog/findAction.ts';
+import { readAction } from './readAction.ts';
+import { actAction } from './actAction.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
+import { visibleEntities } from './catalog/visible.ts';
+import type { AssistantMode } from './assistantMode.ts';
 import {
   isToolAllowed,
   offerableEntities,
@@ -71,6 +78,27 @@ export const BASE_ACTIONS: AgentAction[] = [
 ];
 export const BASE_ACTION_BY_NAME = new Map<string, AgentAction>(BASE_ACTIONS.map((a) => [a.name, a]));
 
+/**
+ * The three catalog tools (FR-ACG-001). Registered by mode only: `legacy` never offers or dispatches them.
+ * `act` is the one confirm action; its validate/prepare/run live in actAction.ts and the loop treats it
+ * like any other confirm tool.
+ */
+// A function, not a constant: actAction.ts and catalog/visible.ts import this module back, so reading the
+// three bindings at load time would hit them before they are initialised.
+const catalogActions = (): AgentAction[] => [findAction, readAction, actAction];
+
+/**
+ * The dispatch registry for one mode: the SAME set `buildTools` offers, so a tool the model was not
+ * offered resolves to "unknown action" (FR-ACG-080). `legacy` is the shipped map itself, unchanged.
+ */
+export function actionsForMode(mode: AssistantMode): ReadonlyMap<string, AgentAction> {
+  if (mode === 'legacy') return BASE_ACTION_BY_NAME;
+  const map = new Map<string, AgentAction>();
+  for (const [name, action] of BASE_ACTION_BY_NAME) if (mode === 'both' || name === 'notify') map.set(name, action);
+  for (const action of catalogActions()) map.set(action.name, action);
+  return map;
+}
+
 /** ask_user (ADR-0045 §2) — always registered, dispatched specially by runToolLoop. */
 const ASK_USER_TOOL: ModelTool = {
   type: 'function',
@@ -95,11 +123,19 @@ const ASK_USER_TOOL: ModelTool = {
  * Exported so the prompt's tool index is built from the SAME catalog the loop offers (the prompt must
  * never advertise a tool that was not registered for this request).
  */
-export function buildTools(composeEnabled: boolean | undefined, switches: FeatureSwitches | null | undefined): ModelTool[] {
-  const tools: ModelTool[] = offerableTools(BASE_ACTIONS.map((a) => ({
+export function buildTools(
+  composeEnabled: boolean | undefined,
+  switches: FeatureSwitches | null | undefined,
+  mode: AssistantMode = 'legacy',
+): ModelTool[] {
+  const toolOf = (a: AgentAction): ModelTool => ({
     type: 'function' as const,
     function: { name: a.name, description: a.description, parameters: a.inputSchema },
-  })), switches);
+  });
+  // `new` drops the per-feature tools; `notify` stays while automations are on (it is not a catalog action).
+  const base = mode === 'new' ? BASE_ACTIONS.filter((a) => a.name === 'notify') : BASE_ACTIONS;
+  const tools: ModelTool[] = offerableTools(base.map(toolOf), switches);
+  if (mode !== 'legacy') tools.push(...catalogActions().map(toolOf));
   tools.push(ASK_USER_TOOL);
   if (composeEnabled && isToolAllowed(composeViewAction.name, switches)) {
     tools.push({
@@ -145,17 +181,33 @@ export function buildPlanAwarePrompt(
     remindersEnabled: boolean;
   },
   allowCompose: boolean,
+  mode: AssistantMode = 'legacy',
 ): string {
   const switches = deputyCtx.featureSwitches ?? null;
-  const offered = buildTools(allowCompose ? gates.composeEnabled : false, switches);
+  const offered = buildTools(allowCompose ? gates.composeEnabled : false, switches, mode);
+  const offeredNames = new Set(offered.map((t) => t.function.name));
+  if (mode === 'new') {
+    const visible = visibleEntities(CATALOG, { role, switches });
+    return buildCatalogSystemPrompt({
+      role,
+      lang: deputyCtx.language === 'id' ? 'id' : 'en',
+      offered: offeredNames,
+      unavailableFeatures: unavailableFeatureLabels(switches),
+      rowCap,
+      visibleKeys: new Set(visible.map((e) => e.key)),
+      mode,
+    });
+  }
   const entities = offerableEntities(switches, AGENT_READ_ENTITIES);
-  return buildAgentSystemPrompt(entities, rowCap, role, {
+  const legacyPrompt = buildAgentSystemPrompt(entities, rowCap, role, {
     composeEnabled: gates.composeEnabled,
     automationsEnabled: gates.automationsEnabled,
     invoiceDraftsEnabled: gates.invoiceDraftsEnabled,
     remindersEnabled: gates.remindersEnabled,
-    offeredTools: new Set(offered.map((t) => t.function.name)),
+    offeredTools: offeredNames,
     offeredEntities: new Set<string>(entities),
     unavailableFeatures: unavailableFeatureLabels(switches),
   });
+  // `both`: today's prompt plus the catalog tools and the preference for them (FR-ACG-080).
+  return mode === 'both' ? legacyPrompt + buildCatalogAddendum(offeredNames) : legacyPrompt;
 }
