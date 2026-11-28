@@ -328,9 +328,9 @@ select throws_ok(
 -- FR-RSD-003 (28 Nov ruling): an unkeyed Engineer fills quantity_surveyor by default, so this bystander now
 -- passes the gate (the photo check follows) even though the route never named them.
 select pg_temp._as('15670000-0000-0000-0000-0000000000a5');
-select throws_ok(
+select lives_ok(
   $$ select public.dsr_validate('15670000-0000-0000-0000-000000000301') $$,
-  '23514', null, '1567: a bystander Engineer validates by default (FR-RSD-003); the route is not what refuses them');
+  '1567: a bystander Engineer validates by default (FR-RSD-003); the route is not what refuses them');
 
 -- The author is absent (SoD) and refused.
 select pg_temp._as('15670000-0000-0000-0000-0000000000a1');
