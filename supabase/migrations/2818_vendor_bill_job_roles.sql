@@ -1,5 +1,5 @@
 -- Vendor bill access for purchasing and equipment job roles.
--- Rollback: rollback/2803_vendor_bill_job_roles_down.sql.
+-- Rollback: rollback/2818_vendor_bill_job_roles_down.sql.
 -- drops: create_procurement_invoice(uuid,procurement_invoice_status,date,text,numeric,text,uuid,timestamptz,text,numeric,numeric,text,integer,integer,text,numeric,text) | "or auth_role() not in ('Admin','Executive','Project Manager','Finance')" | Add the scoped equipment officer grant.
 -- drops: get_bill_match(uuid) | "if public.auth_role() not in ('Admin','Executive','Project Manager','Finance') then" | Add scoped job role reads.
 create function public.actor_bill_purchase_scope(p_id uuid) returns boolean
