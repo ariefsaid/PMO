@@ -37,7 +37,7 @@ select lives_ok($$select set_work_order_plan('28030000-0000-0000-0000-0000000000
 select is((select value from work_order_plan_lines where work_order_id = '28030000-0000-0000-0000-000000000091' and kind = 'direct_budget'), 100::numeric, 'AC-RR-004 plan figure is on the order');
 select is((select count(*)::int from work_order_plan_lines where work_order_id = '28030000-0000-0000-0000-000000000092'), 0, 'AC-RR-004 the engineer reads no plan figure of a work order they do not work on');
 select throws_ok($$select set_work_order_plan('28030000-0000-0000-0000-000000000081', '28030000-0000-0000-0000-000000000092', '[{"kind":"direct_budget","value":"1"}]')$$, '42501', 'not authorized', 'AC-RR-004 the engineer cannot set the plan of a work order they do not work on');
-select throws_ok($$insert into work_order_plan_lines (org_id, project_id, work_order_id, kind, value) values ('28030000-0000-0000-0000-000000000003', '28030000-0000-0000-0000-000000000081', '28030000-0000-0000-0000-000000000092', 'indirect_budget', 1)$$, '42501', null, 'AC-RR-004 a direct insert on another work order is refused');
+select throws_ok($$insert into work_order_plan_lines (project_id, work_order_id, kind, value) values ('28030000-0000-0000-0000-000000000081', '28030000-0000-0000-0000-000000000092', 'indirect_budget', 1)$$, '42501', 'new row violates row-level security policy for table "work_order_plan_lines"', 'AC-RR-004 a direct insert on another work order is refused');
 update work_order_plan_lines set value = 1 where work_order_id = '28030000-0000-0000-0000-000000000092';
 delete from work_order_plan_lines where work_order_id = '28030000-0000-0000-0000-000000000092';
 reset role;
