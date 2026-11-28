@@ -10,6 +10,21 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.47.1](https://github.com/ariefsaid/PMO/compare/v0.47.0...v0.47.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* a start-up answer without may_see_prices drops the cached one; report ([e59440d](https://github.com/ariefsaid/PMO/commit/e59440d5e4e87c11689e9e754c316aab151e4e39))
+
+
+### Performance
+
+* **home:** supplier and collected figures summed on the server ([0b63b27](https://github.com/ariefsaid/PMO/commit/0b63b2742c4055544dac9f8fa5279e9e295747ac))
+* second speed round (overview read, needs-you list, language split, procurement paging) ([9f16436](https://github.com/ariefsaid/PMO/commit/9f16436dedec39fd71c7906c5603b9c7b4f52daf))
+* the signed-in shell gets its start-up facts in one read ([e879385](https://github.com/ariefsaid/PMO/commit/e879385d38d4769c861856236c5a4eec8b8ac788))
+* **work-order:** load each tab's reads when the tab is shown ([6f41b70](https://github.com/ariefsaid/PMO/commit/6f41b70c0510cc2b0220b4c0ea538e5f0f86c6db))
+
 ## [0.47.0](https://github.com/ariefsaid/PMO/compare/v0.46.0...v0.47.0) (2026-11-28)
 
 
