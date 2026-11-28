@@ -1,31 +1,25 @@
--- 2803_role_setting_defaults.sql — working defaults for the role settings (RR-3, owner ruling 28 Nov 2026).
--- Spec docs/specs/role-setting-defaults.spec.md (FR-RSD-001..008). Proven by
+-- 2803_role_setting_defaults.sql — working defaults for WHO ACTS (RR-3, owner ruling 28 Nov 2026).
+-- Spec docs/specs/role-setting-defaults.spec.md (FR-RSD-003, 006, 007, 008). Proven by
 -- supabase/tests/2803_role_setting_defaults.test.sql. Rollback: rollback/2803_role_setting_defaults_down.sql
 --
--- Owner ruling: an organisation's role settings work out of the box. While an Admin has set nothing the app uses a
--- working default keyed on built-in job-role keys; an explicit Admin value still wins. Defaults ship for every
--- organisation — existing (a backfill through the same seeder) and new (seed_org_defaults, 0213's seam).
---
--- Where the value lives:
---   FR-RSD-001 standard checks        rows of work_order_checklist_items (2680; Admin: set_work_order_check_template)
---   FR-RSD-002 request chain          rows of approval_chain_steps (1001/1841; Admin: mrq_set_chain)
+-- Owner ruling (revised): only WHO-ACTS defaults ship for every organisation. A process's CONTENT — which checks,
+-- which close-out items, which request-chain steps, which billing template — is organisation data, never seeded:
+-- it reaches an organisation explicitly through docs/private/build-1215/RR-3-apply-org.sql (sample org) or its own
+-- Admin. Existing organisations' behaviour changes only where a who-acts default fills an empty setting:
 --   FR-RSD-003 report validators      a default branch beside organizations.daily_report_validate_roles (2290)
---   FR-RSD-004 billing QC step        a default billing_step_templates row + org_billing_step_settings (1365/1770/1773)
---   FR-RSD-005 close-out owners       rows of closeout_checklist_templates.owner_job_role (1400/2040/2383)
 --   FR-RSD-006 keeper fallback        a branch in stock_assert_keeper (0413/1322) — per warehouse, no override audit
---   FR-RSD-007 crew fallback          a branch in report_crew_tool's guard (1159/2041) — only crews naming no controller
+--   FR-RSD-007 crew fallback          a branch in report_crew_tool's guard and the two photo gates (1159/2041)
 --   FR-RSD-008 PCM scheduled reports  already shipped default-on (2580); re-verified, nothing to change.
+--   FR-RSD-001/002/004/005            content — NOT in this migration (apply-org script; owner-role keys on an
+--                                     existing step/item keep their shipped who-acts fallbacks when unset).
 --
 -- Job-role semantics: holds_job_role (1840) fills a role by held key, or by the role's base access level for a person
 -- holding no key — so the defaults are live in organisations that never turned built-in roles on, and exact once keys
--- are assigned. Surfaces that deliberately read the held key only (close-out owners via actor_holds_job_role, 2040;
--- standard-check assignment, 2680) keep their own shipped semantics; their defaults activate when keys are assigned.
+-- are assigned.
 --
--- Restated bodies, each from its latest definition at head: seed_org_defaults (2740, extended),
--- actor_has_role_capability (2290), dsr_validation_queue (2441), get_dsr_validation_route (2290),
--- stock_assert_keeper (1322), report_crew_tool (2041) — each guard line it carried stays.
--- drops: nothing; every rule each restated body carried stays.
-
+-- Restated bodies, each from its latest definition at head: actor_has_role_capability (2290), dsr_validation_queue
+-- (2441), get_dsr_validation_route (2290), stock_assert_keeper (1322), report_crew_tool (2041),
+-- crew_tool_is_reporter (2041), crew_tool_can_report (2041) — each guard line it carried stays.
 -- drops: actor_has_role_capability(text) | "and public.org_built_in_roles_enabled(public.auth_org_id())" | the enabled gate moves into dsr_fills_validate_role: an Admin-set list implies it (the column guard), and the working default must not require it
 -- drops: actor_has_role_capability(text) | "and public.actor_built_in_role() = any (o.daily_report_validate_roles)" | replaced by dsr_fills_validate_role(o.id, auth.uid()), which keeps the key-only rule for an Admin list and adds the working default
 -- drops: crew_tool_can_report(uuid) | "and (public.crew_tool_may_manage(c.id) or c.field_controller_id = auth.uid())), false)" | split to add the 2803 default arm: a crew naming no field controller is reported on by a member filling site_supervisor
@@ -43,79 +37,7 @@
 -- drops: report_crew_tool(uuid,uuid,text,integer,text,jsonb) | "if not (public.crew_tool_may_manage(v_crew.id) or v_crew.field_controller_id = v_uid) then" | split to add the 2803 default arm (site supervisor for a crew naming no controller); every shipped arm stays first
 -- drops: report_crew_tool(uuid,uuid,text,integer,text,jsonb) | "raise exception 'CTR_NOT_ALLOWED: only the crew''s field controller, a crew manager or the keeper of its site store reports a tool' using errcode = '42501';" | the refusal now names the site supervisor too (2041's precedent of naming the new holders)
 
--- ── §1 the seeder: one function, the new-org path AND the backfill ───────────────────────────────────────────
-create or replace function public.seed_org_defaults(p_org_id uuid) returns void
-language plpgsql security definer set search_path = public, pg_temp as $$
-declare
-  v_template uuid;
-begin
-  -- OD-SP-2 default win-probabilities (2740's list, verbatim). Idempotent: an org that tuned a stage keeps it.
-  insert into public.pipeline_stage_config (org_id, status, win_probability) values
-    (p_org_id, 'Leads',               0.100),
-    (p_org_id, 'Quotation Submitted', 0.200),
-    (p_org_id, 'PQ Submitted',        0.400),
-    (p_org_id, 'Tender Submitted',    0.800),
-    (p_org_id, 'Negotiation',         0.900),
-    (p_org_id, 'Won, Pending KoM',    null),
-    (p_org_id, 'Ongoing Project',     null),
-    (p_org_id, 'On Hold',             null),
-    (p_org_id, 'Close Out',           null),
-    (p_org_id, 'Loss Tender',         null),
-    (p_org_id, 'Declined',            null),
-    (p_org_id, 'Internal Project',    null)
-  on conflict (org_id, status) do nothing;
-
-  -- FR-RSD-001: the four standard checks (engineer, storekeeper, control manager, HR officer — one day each).
-  -- Only an org that keeps no list at all gets them: an emptied list (set_work_order_check_template archives every
-  -- line) stays empty, and an Admin's list is never touched.
-  insert into public.work_order_checklist_items (org_id, label, position, required, owner_job_role, target_days)
-  select p_org_id, v.label, v.position, false, v.owner_job_role, v.target_days
-    from (values (1, 'Engineering check on the work order (scope, drawings and unit rates)', 'engineer',                1),
-                 (2, 'Material availability check',                                           'storekeeper',             1),
-                 (3, 'Resources check (crews and equipment)',                                 'project_control_manager', 1),
-                 (4, 'Social and land-status check',                                          'hr_officer',              1)
-         ) as v(position, label, owner_job_role, target_days)
-   where not exists (select 1 from public.work_order_checklist_items w where w.org_id = p_org_id);  -- mut:rsd_seed_checks_guard
-
-  -- FR-RSD-002: the default approval chain — coordinator, control manager, then the construction manager for
-  -- requests above plan. Steps keep the shipped decision rules: order, never-the-author, one person one step (1841).
-  insert into public.approval_chain_steps (org_id, position, role, job_role, label, only_over_plan)
-  select p_org_id, v.position, v.role::public.user_role, v.job_role, v.label, v.only_over_plan
-    from (values (1, 'Engineer',        'material_coordinator',    'Material coordinator check', false),
-                 (2, 'Project Manager', 'project_control_manager', 'Plan and quantity check',    false),
-                 (3, 'Project Manager', 'construction_manager',    'Extra material approval',    true)
-         ) as v(position, role, job_role, label, only_over_plan)   -- mut:rsd_chain_over_plan (step 3's only_over_plan)
-   where not exists (select 1 from public.approval_chain_steps a where a.org_id = p_org_id);  -- mut:rsd_chain_admin_wins
-
-  -- FR-RSD-005: the default close-out checklist — the certificates to the control manager, the material completion
-  -- report to the storekeeper. The owner key is read by the held key only (actor_holds_job_role, 2040), as shipped.
-  insert into public.closeout_checklist_templates (org_id, position, name, required, target_days, owner_job_role)
-  select p_org_id, v.position, v.name, true, null::smallint, v.owner_job_role
-    from (values (1, 'Quality acceptance letter',           'project_control_manager'),
-                 (2, 'Mechanical acceptance certificate',   'project_control_manager'),
-                 (3, 'Material completion report',          'storekeeper'),
-                 (4, 'Certificate of completion',           'project_control_manager'),
-                 (5, 'Close-out document',                  'project_control_manager')
-         ) as v(position, name, owner_job_role)   -- mut:rsd_closeout_seed_owner
-   where not exists (select 1 from public.closeout_checklist_templates t where t.org_id = p_org_id);
-
-  -- FR-RSD-004: the default billing checklist — a QC report step owned by quality_inspector. Only an org with no
-  -- template of its own and no default picked gets it; instantiate_work_order_billing_steps (1773) copies it at issue.
-  if not exists (select 1 from public.billing_step_templates t where t.org_id = p_org_id)
-     and not exists (select 1 from public.org_billing_step_settings s where s.org_id = p_org_id) then
-    insert into public.billing_step_templates (org_id, name) values (p_org_id, 'Standard billing checklist')
-      returning id into v_template;
-    insert into public.billing_step_template_steps (org_id, template_id, position, name, owner_role, owner_role_key, target_days)
-    values (p_org_id, v_template, 1, 'QC report', 'Engineer', 'quality_inspector', 1);
-    insert into public.org_billing_step_settings (org_id, default_template_id) values (p_org_id, v_template);
-  end if;
-end $$;
-revoke all on function public.seed_org_defaults(uuid) from public, anon, authenticated;
-
--- The backfill: every organisation that exists today gets the defaults; the guards skip orgs that keep their own.
-select public.seed_org_defaults(o.id) from public.organizations o;
-
--- ── §2 daily-report validators: the working default beside the Admin's list (FR-RSD-003) ─────────────────────
+-- ── §1 daily-report validators: the working default beside the Admin's list (FR-RSD-003) ─────────────────────
 -- The effective validator role keys: what the Admin set, else the default — the control manager and the quantity
 -- surveyor. While nothing is set the default is judged by holds_job_role (held key, or no key and the base level);
 -- an Admin-set list keeps 2290's key-only rule (its column guard guarantees it implies built-in roles on).
@@ -304,7 +226,7 @@ end $$;
 revoke all on function public.get_dsr_validation_route(uuid) from public, anon;
 grant execute on function public.get_dsr_validation_route(uuid) to authenticated;
 
--- ── §3 the keeper fallback: a warehouse that names no keeper is kept by its storekeepers (FR-RSD-006) ─────────
+-- ── §2 the keeper fallback: a warehouse that names no keeper is kept by its storekeepers (FR-RSD-006) ─────────
 create or replace function public.stock_assert_keeper(p_org uuid, p_warehouse uuid, p_uid uuid) returns boolean
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_keeper boolean; v_admin boolean;
@@ -327,7 +249,7 @@ begin
   raise exception 'STK_NOT_KEEPER: you do not keep this warehouse' using errcode = 'P0001';
 end $$;
 
--- ── §4 the crew field-controller fallback: a crew naming no controller is looked after by a site supervisor ────
+-- ── §3 the crew field-controller fallback: a crew naming no controller is looked after by a site supervisor ────
 -- (FR-RSD-007; the chart's tool-damage report. The report RPC is restated from 2041 and the two photo gates from
 -- their latest bodies — a damaged report cannot be made without them. Every later rule in each body is unchanged.)
 

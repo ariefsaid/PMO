@@ -1,9 +1,8 @@
--- 2803_role_setting_defaults_down.sql — reverse of 2803_role_setting_defaults.sql (RR-3 working defaults).
+-- 2803_role_setting_defaults_down.sql — reverse of 2803_role_setting_defaults.sql (RR-3 who-acts defaults).
 -- Restates each body from the migration 2803 replaced it with (the pre-2803 latest definitions) and drops the two
--- helpers. Seeded default rows are data: an org that adopted them keeps them; re-running 2803 re-seeds orgs that
--- keep none.
+-- helpers. No data was seeded, so nothing else is removed.
 
--- ── §2 daily-report validators: back to the Admin-list-only rules ──────────────────────────────────────────────
+-- ── §1 daily-report validators: back to the Admin-list-only rules ──────────────────────────────────────────────
 drop function public.dsr_fills_validate_role(uuid, uuid);
 drop function public.dsr_validate_role_keys(uuid);
 
@@ -162,7 +161,7 @@ begin
    limit 500;
 end $$;
 
--- ── §3 the keeper guard: back to named keepers and the Admin override ───────────────────────────────────────────
+-- ── §2 the keeper guard: back to named keepers and the Admin override ───────────────────────────────────────────
 create or replace function public.stock_assert_keeper(p_org uuid, p_warehouse uuid, p_uid uuid) returns boolean
   language plpgsql stable security definer set search_path = public as $$
 declare v_keeper boolean; v_admin boolean;
@@ -198,27 +197,7 @@ AS $function$
 $function$
 ;
 
--- ── §1 the seeder: back to 2740's pipeline-only body ─────────────────────────────────────────────────────────────
-create or replace function public.seed_org_defaults(p_org_id uuid) returns void
-language sql security definer set search_path = public, pg_temp as $$
-  insert into public.pipeline_stage_config (org_id, status, win_probability) values
-    (p_org_id, 'Leads',               0.100),
-    (p_org_id, 'Quotation Submitted', 0.200),
-    (p_org_id, 'PQ Submitted',        0.400),
-    (p_org_id, 'Tender Submitted',    0.800),
-    (p_org_id, 'Negotiation',         0.900),
-    (p_org_id, 'Won, Pending KoM',    null),
-    (p_org_id, 'Ongoing Project',     null),
-    (p_org_id, 'On Hold',             null),
-    (p_org_id, 'Close Out',           null),
-    (p_org_id, 'Loss Tender',         null),
-    (p_org_id, 'Declined',            null),
-    (p_org_id, 'Internal Project',    null)
-  on conflict (org_id, status) do nothing;
-$$;
-revoke all on function public.seed_org_defaults(uuid) from public, anon, authenticated;
-
--- ── §4 the report RPC: back to 2041's named-controller guard ─────────────────────────────────────────────────────
+-- ── §3 the report RPC: back to 2041's named-controller guard ─────────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.report_crew_tool(p_id uuid, p_line uuid, p_kind text, p_qty integer, p_note text, p_photos jsonb)
  RETURNS uuid
  LANGUAGE plpgsql

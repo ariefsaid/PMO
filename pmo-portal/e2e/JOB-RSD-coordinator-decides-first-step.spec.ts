@@ -1,19 +1,19 @@
-// @e2e-isolation: self-isolated — creates its own disposable material coordinator login, an issued work order and a stock item per run, and deletes all owned rows in finally.
+// @e2e-isolation: self-isolated — creates its own disposable material coordinator login, an issued work order and a stock item per run, sets and restores the request chain, and deletes all owned rows in finally.
 /**
- * JOB-RSD — the material-request chain default (RR-3, FR-RSD-002).
- * No Admin sets an approval chain: the organisation runs on the shipped default (material coordinator, then the
- * control manager, then the construction manager above plan). An engineer raises and submits a request above plan,
- * and the material coordinator opens it and decides the chain's first step.
+ * JOB-RSD — a material coordinator decides the chain's first step (RR-3, FR-RSD-002).
+ * Which steps a request takes is organisation content (the 28 Nov ruling: never seeded), so the journey sets the
+ * chain AS AN ADMIN WOULD (mrq_set_chain, coordinator first) and restores the organisation's prior chain in finally.
+ * An engineer raises and submits a request, and the material coordinator opens it and decides the first step.
  */
 import { test, expect } from '@playwright/test';
 import { inDays } from './support/jobJourney';
-import { ORG_ID, ok, serviceClient } from './support/jobFixtures';
+import { ORG_ID, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { makeItem, runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
 
 test.setTimeout(180_000);
 
-test('JOB-RSD the material coordinator decides the default chain on a submitted request', async ({ page }) => {
+test('JOB-RSD the material coordinator decides the first chain step on a submitted request', async ({ page }) => {
   const svc = serviceClient('JOB-RSD');
   const sfx = runSuffix();
   const admin = await userClient('admin@acme.test');
@@ -24,13 +24,13 @@ test('JOB-RSD the material coordinator decides the default chain on a submitted 
   let workOrderId = '';
   let requestId = '';
   try {
-    // The organisation's chain stays at its shipped default for the whole journey (no mrq_set_chain call here).
-    const chain = await admin.from('approval_chain_steps').select('position, job_role, label').eq('org_id', ORG_ID).order('position');
-    if (chain.error) throw new Error('chain read: ' + chain.error.message);
-    const first = (chain.data ?? [])[0];
-    if (!first || first.job_role !== 'material_coordinator') {
-      throw new Error('precondition: the first chain step is not the default material_coordinator step');
-    }
+    // Fixture: the chain as an Admin would set it — the coordinator role decides first. Restored in finally.
+    const prior = await admin.from('approval_chain_steps').select('role, job_role, label, only_over_plan').eq('org_id', ORG_ID).order('position');
+    if (prior.error) throw new Error('chain read: ' + prior.error.message);
+    const setChain = await admin.rpc('mrq_set_chain', { p_steps: [
+      { job_role: 'material_coordinator', label: 'Material coordinator check', only_over_plan: false },
+    ] });
+    if (setChain.error) throw new Error('chain set: ' + setChain.error.message);
 
     const item = await makeItem(admin, sfx, 'RD');
     itemId = item.id;
@@ -56,7 +56,7 @@ test('JOB-RSD the material coordinator decides the default chain on a submitted 
     if (sent.error) throw new Error('submit: ' + sent.error.message);
     const number = (await engineer.from('material_requests').select('number').eq('id', requestId).single()).data?.number as string;
 
-    // 1. Goal: the material coordinator — the default chain's first step, no Admin setup — opens and decides it.
+    // 1. Goal: the material coordinator — the chain's first step — opens and decides it.
     await coordinator.signIn(page);
     await page.goto(`/material-requests/${requestId}`);
     await expect(page.getByTestId('mrq-chain')).toBeVisible({ timeout: 20_000 });
@@ -66,13 +66,12 @@ test('JOB-RSD the material coordinator decides the default chain on a submitted 
     await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
-    // 2. The step reads back decided by the coordinator, and the next step (the control manager's) opens.
+    // 2. The step reads back decided by the coordinator.
     const step = await svc.from('material_request_steps')
       .select('status, decided_by').eq('request_id', requestId).eq('position', 1).single();
     if (step.error) throw new Error('step read: ' + step.error.message);
     expect(step.data.status).toBe('approved');
     expect(step.data.decided_by).toBe(coordinator.id);
-    await expect(page.getByTestId('mrq-chain')).toContainText('Plan and quantity check', { timeout: 15_000 });
     await page.goto('/material-requests');
     await expect(page.getByText(number).first()).toBeVisible({ timeout: 15_000 });
   } finally {
@@ -85,6 +84,9 @@ test('JOB-RSD the material coordinator decides the default chain on a submitted 
     if (workOrderId) ok('work order cleanup', await svc.from('work_orders').delete().eq('id', workOrderId));
     if (itemId) ok('item cleanup', await svc.from('stock_items').delete().eq('id', itemId));
     if (unitId) ok('unit cleanup', await svc.from('stock_units').delete().eq('id', unitId));
+    if (prior.data && prior.data.length > 0) {
+      ok('restore approval chain', await admin.rpc('mrq_set_chain', { p_steps: prior.data }));
+    }
     await coordinator.cleanup();
   }
 });
