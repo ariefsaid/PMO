@@ -51,6 +51,190 @@ insert into stock_reorder_levels (org_id,item_id,warehouse_id,reorder_level,set_
 insert into procurements (id,org_id,title,requested_by_id) values ('ac000000-0000-0000-0000-000000000301','ac000000-0000-0000-0000-000000000001','Matrix local request','ac000000-0000-0000-0000-000000000100');
 insert into procurement_invoices (org_id,procurement_id,status) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301','Received');
 insert into payments (org_id,procurement_id) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301');
+-- ── Every catalog table entity: a same-org and an other-org fixture row (AC-ACG-017) ─────────────────────────────────────────
+-- The entity list below is the generated read matrix (supabase/functions/agent-chat/catalog/read-matrix.generated.json);
+-- scripts/gen-assistant-catalog.test.mjs fails when this list and the matrix differ.
+insert into projects (id,org_id,name,status,project_manager_id) values
+  ('ac000000-0000-0000-0000-000000000401','ac000000-0000-0000-0000-000000000001','Matrix own project','Ongoing Project','ac000000-0000-0000-0000-000000000102'),
+  ('ac000000-0000-0000-0000-000000000402','ac000000-0000-0000-0000-000000000001','Matrix other project','Ongoing Project','ac000000-0000-0000-0000-000000000100');
+create temporary table matrix_entities (entity text primary key, tbl text not null, base text not null, kind text not null);
+insert into matrix_entities values
+  ('absence_reports','absence_reports','absence_reports','table'),
+  ('approval_chain_steps','approval_chain_steps','approval_chain_steps','table'),
+  ('attendance_days','attendance_days','attendance_days','table'),
+  ('boq_items','boq_items','boq_items','table'),
+  ('budget_line_items','budget_line_items','budget_line_items','table'),
+  ('budget_versions','budget_versions','budget_versions','table'),
+  ('claim_billing_stages','claim_billing_stages','claim_billing_stages','table'),
+  ('claim_retention','claim_retention','claim_retention','derived'),
+  ('client_requisitions','client_requisitions','client_requisitions','table'),
+  ('companies','companies','companies','table'),
+  ('contacts','contacts','contacts','table'),
+  ('cost_disciplines','cost_disciplines','cost_disciplines','table'),
+  ('crew_members','crew_members','crew_members','table'),
+  ('crews','crews','crews','table'),
+  ('crm_activities','crm_activities','crm_activities','table'),
+  ('daily_site_reports','daily_site_reports','daily_site_reports','table'),
+  ('document_categories','document_categories','document_categories','table'),
+  ('equipment_assets','equipment_assets','equipment_assets','table'),
+  ('equipment_plans','equipment_plans','equipment_plans','table'),
+  ('equipment_status_days','equipment_status_days','equipment_status_days','table'),
+  ('equipment_usage_entries','equipment_usage_entries','equipment_usage_entries','table'),
+  ('expense_claim_lines','expense_claim_lines','expense_claim_lines','table'),
+  ('expense_claims','expense_claims','expense_claims','table'),
+  ('fx_rates','fx_rates','fx_rates','table'),
+  ('headcount_days','headcount_days','headcount_days','table'),
+  ('imprest_floats','imprest_floats','imprest_floats','table'),
+  ('imprest_plans','imprest_plans','imprest_plans','table'),
+  ('incidents','incident_reports','incident_reports','table'),
+  ('incoming_payments','incoming_payments','incoming_payments','table'),
+  ('journal_entries','journal_entries','journal_entries','table'),
+  ('manpower_needs','manpower_needs','manpower_needs','table'),
+  ('material_request_lines','material_request_lines','material_request_lines','table'),
+  ('material_requests','material_requests','material_requests','table'),
+  ('meetings','meetings','meetings','table'),
+  ('milestones','project_milestones','project_milestones','table'),
+  ('notifications','notifications','notifications','table'),
+  ('organizations','organizations','organizations','orgs'),
+  ('payments','payments','payments','table'),
+  ('person_clearances','person_clearances','person_clearances','table'),
+  ('po_variations','po_variations','po_variations','table'),
+  ('procurement_documents','procurement_documents','procurement_documents','table'),
+  ('procurement_invoices','procurement_invoices','procurement_invoices','table'),
+  ('procurement_items','procurement_items_masked','procurement_items','table'),
+  ('procurement_quotations','procurement_quotations','procurement_quotations','table'),
+  ('procurement_receipts','procurement_receipts','procurement_receipts','table'),
+  ('procurement_status_events','procurement_status_events','procurement_status_events','table'),
+  ('procurements','procurements_masked','procurements','table'),
+  ('profiles','profiles','profiles','table'),
+  ('progress_claims','progress_claims','progress_claims','table'),
+  ('project_documents','project_documents','project_documents','table'),
+  ('project_stage_entries','project_stage_entries','project_stage_entries','table'),
+  ('projects','projects','projects','table'),
+  ('purchase_orders','purchase_orders_masked','purchase_orders','table'),
+  ('purchase_requests','purchase_requests_masked','purchase_requests','table'),
+  ('quantity_change_requests','quantity_change_requests','quantity_change_requests','table'),
+  ('retention_releases','retention_releases','retention_releases','table'),
+  ('rfqs','rfqs','rfqs','table'),
+  ('safety_days','safety_days','safety_days','table'),
+  ('safety_fitness_checks','safety_fitness_checks','safety_fitness_checks','table'),
+  ('safety_permits','safety_permits','safety_permits','table'),
+  ('safety_toolbox_talks','safety_toolbox_talks','safety_toolbox_talks','table'),
+  ('sales_invoices','sales_invoices','sales_invoices','table'),
+  ('site_checkpoints','site_checkpoints','site_checkpoints','table'),
+  ('spend_approvers','spend_approvers','spend_approvers','table'),
+  ('stock_document_lines','stock_document_lines','stock_document_lines','table'),
+  ('stock_documents','stock_documents','stock_documents','table'),
+  ('stock_items','stock_items','stock_items','table'),
+  ('stock_reorder_levels','stock_reorder_levels','stock_reorder_levels','table'),
+  ('stock_reservations','stock_reservations','stock_reservations','table'),
+  ('stock_transfers','stock_transfers','stock_transfers','table'),
+  ('stock_warehouses','stock_warehouses','stock_warehouses','table'),
+  ('subcontract_certificates','subcontract_certificates','subcontract_certificates','table'),
+  ('survey_records','survey_records','survey_records','table'),
+  ('tasks','tasks','tasks','table'),
+  ('third_party_inspections','third_party_inspections','third_party_inspections','table'),
+  ('timesheets','timesheets','timesheets','table'),
+  ('tm_claims','tm_claims','tm_claims','table'),
+  ('vendor_withholding_slip_bills','vendor_withholding_slip_bills','vendor_withholding_slip_bills','table'),
+  ('work_order_acceptances','work_order_acceptances','work_order_acceptances','table'),
+  ('work_order_billing_steps','work_order_billing_steps','work_order_billing_steps','table'),
+  ('work_order_lines','work_order_lines','work_order_lines','table'),
+  ('work_orders','work_orders','work_orders','table');
+create temporary table matrix_seed_log (entity text not null, org uuid not null, outcome text not null);
+set local session_replication_role = replica;
+-- Returns the want_col value of a row of p_org in p_base: the existing one, else a newly inserted one.
+-- Required columns are filled by type; a parent row is created when a required reference has none (depth-limited).
+create function pg_temp.matrix_seed_row(p_base text, p_org uuid, p_ovr jsonb, p_depth int, p_want text) returns text
+language plpgsql as $f$
+declare
+  rel regclass := ('public.' || quote_ident(p_base))::regclass;
+  has_org boolean := exists (select 1 from pg_attribute where attrelid = rel and attname = 'org_id' and not attisdropped);
+  a record; cols text := ''; vals text := ''; v text; lit text; fk record; got text; owner_id uuid;
+begin
+  owner_id := case p_org when 'ac000000-0000-0000-0000-000000000001'::uuid then 'ac000000-0000-0000-0000-000000000100'::uuid else 'ac000000-0000-0000-0000-000000000106'::uuid end;
+  if p_ovr = '{}'::jsonb and has_org then
+    execute format('select %I::text from public.%I where org_id = %L limit 1', p_want, p_base, p_org) into got;
+    if got is not null then return got; end if;
+  end if;
+  for a in
+    select att.attname, att.attnum, att.atttypid, format_type(att.atttypid, att.atttypmod) as typ, t.typcategory, t.typname, t.typtype
+      from pg_attribute att join pg_type t on t.oid = att.atttypid
+     where att.attrelid = rel and att.attnum > 0 and not att.attisdropped and att.attgenerated = '' and att.attidentity = ''
+       and (att.attname = 'org_id' or p_ovr ? att.attname or (att.attnotnull and not att.atthasdef))
+  loop
+    v := null;
+    if p_ovr ? a.attname then
+      v := quote_literal(p_ovr ->> a.attname);
+    elsif a.attname = 'org_id' then
+      v := quote_literal(p_org::text);
+    elsif a.typname = 'uuid' then
+      select c.confrelid as refrel, (select attname from pg_attribute where attrelid = c.confrelid and attnum = c.confkey[1]) as refcol
+        into fk from pg_constraint c where c.conrelid = rel and c.contype = 'f' and c.conkey = array[a.attnum]::smallint[] limit 1;
+      if fk.refrel is not null and p_depth < 4 and fk.refrel <> rel then
+        if fk.refrel::regclass::text = 'organizations' then
+          v := quote_literal(p_org::text);
+        else
+          begin
+            v := quote_literal(pg_temp.matrix_seed_row(replace(fk.refrel::regclass::text, 'public.', ''), p_org, '{}'::jsonb, p_depth + 1, fk.refcol));
+          exception when others then v := null;
+          end;
+        end if;
+      end if;
+      if v is null then
+        v := quote_literal(case when a.attname in ('owner_id','user_id','claimant_id','author_id','created_by','requested_by_id','logged_by_id','set_by','actor_id','reported_by','recorded_by')
+                                then owner_id::text else gen_random_uuid()::text end);
+      end if;
+    elsif a.typtype = 'e' then
+      select quote_literal(enumlabel) into v from pg_enum where enumtypid = a.atttypid order by enumsortorder limit 1;
+    elsif a.typcategory = 'S' then
+      select (regexp_match(pg_get_constraintdef(c.oid), '''([^'']+)''::text'))[1] into lit
+        from pg_constraint c where c.conrelid = rel and c.contype = 'c' and a.attnum = any (c.conkey) limit 1;
+      v := quote_literal(coalesce(lit, 'matrix'));
+    elsif a.typcategory = 'N' then v := '1';
+    elsif a.typname = 'bool' then v := 'false';
+    elsif a.typname = 'date' then v := quote_literal(current_date::text);
+    elsif a.typcategory = 'D' then v := quote_literal(now()::text);
+    elsif a.typname in ('json', 'jsonb') then v := quote_literal('{}');
+    elsif a.typcategory = 'A' then v := quote_literal('{}');
+    elsif a.typcategory = 'T' then v := quote_literal('0');
+    else v := quote_literal('');
+    end if;
+    cols := cols || case when cols = '' then '' else ', ' end || quote_ident(a.attname);
+    vals := vals || case when vals = '' then '' else ', ' end || v || '::' || a.typ;
+  end loop;
+  execute format('insert into public.%I (%s) values (%s) returning %I::text', p_base, cols, vals, p_want) into got;
+  return got;
+end $f$;
+-- Money entities whose rows are bound to a project carry one row in the Project Manager's own project and one in another.
+select pg_temp.matrix_seed_row('progress_claims', 'ac000000-0000-0000-0000-000000000001', '{"project_id":"ac000000-0000-0000-0000-000000000401"}'::jsonb, 0, 'id');
+select pg_temp.matrix_seed_row('progress_claims', 'ac000000-0000-0000-0000-000000000001', '{"project_id":"ac000000-0000-0000-0000-000000000402"}'::jsonb, 0, 'id');
+select pg_temp.matrix_seed_row('tm_claims', 'ac000000-0000-0000-0000-000000000001', '{"project_id":"ac000000-0000-0000-0000-000000000401"}'::jsonb, 0, 'id');
+select pg_temp.matrix_seed_row('tm_claims', 'ac000000-0000-0000-0000-000000000001', '{"project_id":"ac000000-0000-0000-0000-000000000402"}'::jsonb, 0, 'id');
+do $seed$
+declare e record; o uuid; err text; pass int;
+begin
+  insert into matrix_seed_log select entity, org, 'existing' from matrix_entities, (values ('ac000000-0000-0000-0000-000000000001'::uuid), ('ac000000-0000-0000-0000-000000000002'::uuid)) orgs(org) where kind in ('orgs', 'derived');
+  for pass in 1..2 loop
+    for e in select * from matrix_entities where kind = 'table' order by entity loop
+      foreach o in array array['ac000000-0000-0000-0000-000000000001'::uuid, 'ac000000-0000-0000-0000-000000000002'::uuid] loop
+        continue when exists (select 1 from matrix_seed_log l where l.entity = e.entity and l.org = o and l.outcome = 'ok');
+        begin
+          perform pg_temp.matrix_seed_row(e.base, o, '{}'::jsonb, 0,
+            coalesce((select a.attname from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
+                       where i.indrelid = ('public.' || quote_ident(e.base))::regclass and i.indisprimary), 'org_id'));
+          delete from matrix_seed_log where entity = e.entity and org = o;
+          insert into matrix_seed_log values (e.entity, o, 'ok');
+        exception when others then
+          get stacked diagnostics err = message_text;
+          delete from matrix_seed_log where entity = e.entity and org = o;
+          insert into matrix_seed_log values (e.entity, o, 'FAILED: ' || err);
+        end;
+      end loop;
+    end loop;
+  end loop;
+end $seed$;
+-- Two passes let a parent row exist before the child that needs it is retried; what is still failing is reported below.
 set local session_replication_role = origin;
 set local request.jwt.claims = '{"sub":"ac000000-0000-0000-0000-000000000106","role":"authenticated"}';
 create temporary table matrix_foreign (entity text, row_data jsonb);
@@ -82,7 +266,9 @@ insert into matrix_foreign select 'stock_reorder_levels', to_jsonb(r) from (sele
 insert into matrix_foreign select 'stock_warehouses', to_jsonb(r) from (select "id", "code", "name", "kind", "project_id", "archived_at", "created_at" from public."stock_warehouses" where org_id = 'ac000000-0000-0000-0000-000000000002') r;
 insert into matrix_foreign select 'tasks', to_jsonb(r) from (select "id", "project_id", "name", "start_date", "end_date", "assignee_id", "status", "created_at" from public."tasks" where org_id = 'ac000000-0000-0000-0000-000000000002') r;
 insert into matrix_foreign select 'timesheets', to_jsonb(r) from (select "id", "user_id", "week_start_date", "status", "submitted_at", "approved_at" from public."timesheets" where org_id = 'ac000000-0000-0000-0000-000000000002') r;
-select is((select count(*)::int from (values ('budget_line_items'), ('companies'), ('contacts'), ('crm_activities'), ('incidents'), ('milestones'), ('notifications'), ('payments'), ('procurement_documents'), ('procurement_invoices'), ('procurement_items'), ('procurement_quotations'), ('procurement_receipts'), ('procurement_status_events'), ('procurements'), ('profiles'), ('project_documents'), ('projects'), ('purchase_orders'), ('purchase_requests'), ('rfqs'), ('stock_document_lines'), ('stock_documents'), ('stock_items'), ('stock_reorder_levels'), ('stock_warehouses'), ('tasks'), ('timesheets')) expected(entity) where exists (select 1 from matrix_foreign f where f.entity = expected.entity)), 28, 'AC-ACG-017 every catalog entity has a foreign fixture');
+select is((select count(*)::int from matrix_entities), 82, 'AC-ACG-017 the matrix covers every catalog table entity (count read from the generated read matrix)');
+select is((select coalesce(string_agg(entity || ' ' || outcome, '; '), '') from matrix_seed_log where outcome like 'FAILED%'), '', 'AC-ACG-017 every entity has a fixture row in both organizations');
+select is((select count(*)::int from matrix_entities e where (select count(distinct l.org) from matrix_seed_log l where l.entity = e.entity and l.outcome in ('ok', 'existing')) = 2), 82, 'AC-ACG-017 every catalog entity has a same-org and an other-org fixture');
 grant select on matrix_foreign to authenticated;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"ac000000-0000-0000-0000-000000000100","role":"authenticated"}';
@@ -405,6 +591,195 @@ select lives_ok('select "item_id", "warehouse_id", "reorder_level", "reorder_qua
 select lives_ok('select "id", "code", "name", "kind", "project_id", "archived_at", "created_at" from public."stock_warehouses" limit 1', 'AC-ACG-007 Engineer stock_warehouses columns');
 select lives_ok('select "id", "project_id", "name", "start_date", "end_date", "assignee_id", "status", "created_at" from public."tasks" limit 1', 'AC-ACG-007 Engineer tasks columns');
 select lives_ok('select "id", "user_id", "week_start_date", "status", "submitted_at", "approved_at" from public."timesheets" limit 1', 'AC-ACG-007 Engineer timesheets columns');
+-- ── Per-entity matrix (AC-ACG-017): every catalog table entity, same-org and other-org rows ──────────────────────────────────
+-- Admin sees the same-org row and never the other-org row. Money entities: Engineer is refused where the database refuses
+-- (restrictive/role policies); a Project Manager limited to own projects sees only own-project rows (progress_claims,
+-- tm_claims). The remaining money entities (boq_items, budget_versions, expense_claim_lines, po_variations, subcontract_certificates, work_order_acceptances, work_order_lines) are
+-- refused to Engineer by the assistant itself before any query (supabase/functions/agent-chat/readCatalog.moneyRoles.test.ts).
+set local request.jwt.claims = '{"sub":"ac000000-0000-0000-0000-000000000100","role":"authenticated"}';
+select is((select count(*)::int from public."absence_reports" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin absence_reports shows no other-org row');
+select cmp_ok((select count(*)::int from public."absence_reports" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin absence_reports shows the same-org row');
+select is((select count(*)::int from public."approval_chain_steps" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin approval_chain_steps shows no other-org row');
+select cmp_ok((select count(*)::int from public."approval_chain_steps" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin approval_chain_steps shows the same-org row');
+select is((select count(*)::int from public."attendance_days" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin attendance_days shows no other-org row');
+select cmp_ok((select count(*)::int from public."attendance_days" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin attendance_days shows the same-org row');
+select is((select count(*)::int from public."boq_items" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin boq_items shows no other-org row');
+select cmp_ok((select count(*)::int from public."boq_items" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin boq_items shows the same-org row');
+select is((select count(*)::int from public."budget_line_items" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin budget_line_items shows no other-org row');
+select cmp_ok((select count(*)::int from public."budget_line_items" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin budget_line_items shows the same-org row');
+select is((select count(*)::int from public."budget_versions" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin budget_versions shows no other-org row');
+select cmp_ok((select count(*)::int from public."budget_versions" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin budget_versions shows the same-org row');
+select is((select count(*)::int from public."claim_billing_stages" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin claim_billing_stages shows no other-org row');
+select cmp_ok((select count(*)::int from public."claim_billing_stages" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin claim_billing_stages shows the same-org row');
+select is((select count(*)::int from public."claim_retention" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin claim_retention shows no other-org row');
+select cmp_ok((select count(*)::int from public."claim_retention" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin claim_retention shows the same-org row');
+select is((select count(*)::int from public."client_requisitions" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin client_requisitions shows no other-org row');
+select cmp_ok((select count(*)::int from public."client_requisitions" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin client_requisitions shows the same-org row');
+select is((select count(*)::int from public."companies" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin companies shows no other-org row');
+select cmp_ok((select count(*)::int from public."companies" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin companies shows the same-org row');
+select is((select count(*)::int from public."contacts" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin contacts shows no other-org row');
+select cmp_ok((select count(*)::int from public."contacts" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin contacts shows the same-org row');
+select is((select count(*)::int from public."cost_disciplines" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin cost_disciplines shows no other-org row');
+select cmp_ok((select count(*)::int from public."cost_disciplines" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin cost_disciplines shows the same-org row');
+select is((select count(*)::int from public."crew_members" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin crew_members shows no other-org row');
+select cmp_ok((select count(*)::int from public."crew_members" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin crew_members shows the same-org row');
+select is((select count(*)::int from public."crews" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin crews shows no other-org row');
+select cmp_ok((select count(*)::int from public."crews" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin crews shows the same-org row');
+select is((select count(*)::int from public."crm_activities" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin crm_activities shows no other-org row');
+select cmp_ok((select count(*)::int from public."crm_activities" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin crm_activities shows the same-org row');
+select is((select count(*)::int from public."daily_site_reports" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin daily_site_reports shows no other-org row');
+select cmp_ok((select count(*)::int from public."daily_site_reports" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin daily_site_reports shows the same-org row');
+select is((select count(*)::int from public."document_categories" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin document_categories shows no other-org row');
+select cmp_ok((select count(*)::int from public."document_categories" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin document_categories shows the same-org row');
+select is((select count(*)::int from public."equipment_assets" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin equipment_assets shows no other-org row');
+select cmp_ok((select count(*)::int from public."equipment_assets" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin equipment_assets shows the same-org row');
+select is((select count(*)::int from public."equipment_plans" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin equipment_plans shows no other-org row');
+select cmp_ok((select count(*)::int from public."equipment_plans" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin equipment_plans shows the same-org row');
+select is((select count(*)::int from public."equipment_status_days" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin equipment_status_days shows no other-org row');
+select cmp_ok((select count(*)::int from public."equipment_status_days" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin equipment_status_days shows the same-org row');
+select is((select count(*)::int from public."equipment_usage_entries" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin equipment_usage_entries shows no other-org row');
+select cmp_ok((select count(*)::int from public."equipment_usage_entries" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin equipment_usage_entries shows the same-org row');
+select is((select count(*)::int from public."expense_claim_lines" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin expense_claim_lines shows no other-org row');
+select cmp_ok((select count(*)::int from public."expense_claim_lines" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin expense_claim_lines shows the same-org row');
+select is((select count(*)::int from public."expense_claims" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin expense_claims shows no other-org row');
+select cmp_ok((select count(*)::int from public."expense_claims" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin expense_claims shows the same-org row');
+select is((select count(*)::int from public."fx_rates" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin fx_rates shows no other-org row');
+select cmp_ok((select count(*)::int from public."fx_rates" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin fx_rates shows the same-org row');
+select is((select count(*)::int from public."headcount_days" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin headcount_days shows no other-org row');
+select cmp_ok((select count(*)::int from public."headcount_days" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin headcount_days shows the same-org row');
+select is((select count(*)::int from public."imprest_floats" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin imprest_floats shows no other-org row');
+select cmp_ok((select count(*)::int from public."imprest_floats" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin imprest_floats shows the same-org row');
+select is((select count(*)::int from public."imprest_plans" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin imprest_plans shows no other-org row');
+select cmp_ok((select count(*)::int from public."imprest_plans" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin imprest_plans shows the same-org row');
+select is((select count(*)::int from public."incident_reports" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin incidents shows no other-org row');
+select cmp_ok((select count(*)::int from public."incident_reports" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin incidents shows the same-org row');
+select is((select count(*)::int from public."incoming_payments" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin incoming_payments shows no other-org row');
+select cmp_ok((select count(*)::int from public."incoming_payments" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin incoming_payments shows the same-org row');
+select is((select count(*)::int from public."journal_entries" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin journal_entries shows no other-org row');
+select cmp_ok((select count(*)::int from public."journal_entries" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin journal_entries shows the same-org row');
+select is((select count(*)::int from public."manpower_needs" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin manpower_needs shows no other-org row');
+select cmp_ok((select count(*)::int from public."manpower_needs" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin manpower_needs shows the same-org row');
+select is((select count(*)::int from public."material_request_lines" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin material_request_lines shows no other-org row');
+select cmp_ok((select count(*)::int from public."material_request_lines" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin material_request_lines shows the same-org row');
+select is((select count(*)::int from public."material_requests" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin material_requests shows no other-org row');
+select cmp_ok((select count(*)::int from public."material_requests" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin material_requests shows the same-org row');
+select is((select count(*)::int from public."meetings" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin meetings shows no other-org row');
+select cmp_ok((select count(*)::int from public."meetings" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin meetings shows the same-org row');
+select is((select count(*)::int from public."project_milestones" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin milestones shows no other-org row');
+select cmp_ok((select count(*)::int from public."project_milestones" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin milestones shows the same-org row');
+select is((select count(*)::int from public."notifications" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin notifications shows no other-org row');
+select cmp_ok((select count(*)::int from public."notifications" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin notifications shows the same-org row');
+select is((select count(*)::int from public."organizations" where id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin organizations shows no other-org row');
+select cmp_ok((select count(*)::int from public."organizations" where id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin organizations shows the same-org row');
+select is((select count(*)::int from public."payments" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin payments shows no other-org row');
+select cmp_ok((select count(*)::int from public."payments" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin payments shows the same-org row');
+select is((select count(*)::int from public."person_clearances" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin person_clearances shows no other-org row');
+select cmp_ok((select count(*)::int from public."person_clearances" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin person_clearances shows the same-org row');
+select is((select count(*)::int from public."po_variations" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin po_variations shows no other-org row');
+select cmp_ok((select count(*)::int from public."po_variations" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin po_variations shows the same-org row');
+select is((select count(*)::int from public."procurement_documents" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin procurement_documents shows no other-org row');
+select cmp_ok((select count(*)::int from public."procurement_documents" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin procurement_documents shows the same-org row');
+select is((select count(*)::int from public."procurement_invoices" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin procurement_invoices shows no other-org row');
+select cmp_ok((select count(*)::int from public."procurement_invoices" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin procurement_invoices shows the same-org row');
+select is((select count(*)::int from public."procurement_items_masked" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin procurement_items shows no other-org row');
+select cmp_ok((select count(*)::int from public."procurement_items_masked" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin procurement_items shows the same-org row');
+select is((select count(*)::int from public."procurement_quotations" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin procurement_quotations shows no other-org row');
+select cmp_ok((select count(*)::int from public."procurement_quotations" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin procurement_quotations shows the same-org row');
+select is((select count(*)::int from public."procurement_receipts" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin procurement_receipts shows no other-org row');
+select cmp_ok((select count(*)::int from public."procurement_receipts" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin procurement_receipts shows the same-org row');
+select is((select count(*)::int from public."procurement_status_events" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin procurement_status_events shows no other-org row');
+select cmp_ok((select count(*)::int from public."procurement_status_events" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin procurement_status_events shows the same-org row');
+select is((select count(*)::int from public."procurements_masked" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin procurements shows no other-org row');
+select cmp_ok((select count(*)::int from public."procurements_masked" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin procurements shows the same-org row');
+select is((select count(*)::int from public."profiles" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin profiles shows no other-org row');
+select cmp_ok((select count(*)::int from public."profiles" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin profiles shows the same-org row');
+select is((select count(*)::int from public."progress_claims" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin progress_claims shows no other-org row');
+select cmp_ok((select count(*)::int from public."progress_claims" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin progress_claims shows the same-org row');
+select is((select count(*)::int from public."project_documents" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin project_documents shows no other-org row');
+select cmp_ok((select count(*)::int from public."project_documents" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin project_documents shows the same-org row');
+select is((select count(*)::int from public."project_stage_entries" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin project_stage_entries shows no other-org row');
+select cmp_ok((select count(*)::int from public."project_stage_entries" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin project_stage_entries shows the same-org row');
+select is((select count(*)::int from public."projects" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin projects shows no other-org row');
+select cmp_ok((select count(*)::int from public."projects" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin projects shows the same-org row');
+select is((select count(*)::int from public."purchase_orders_masked" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin purchase_orders shows no other-org row');
+select cmp_ok((select count(*)::int from public."purchase_orders_masked" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin purchase_orders shows the same-org row');
+select is((select count(*)::int from public."purchase_requests_masked" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin purchase_requests shows no other-org row');
+select cmp_ok((select count(*)::int from public."purchase_requests_masked" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin purchase_requests shows the same-org row');
+select is((select count(*)::int from public."quantity_change_requests" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin quantity_change_requests shows no other-org row');
+select cmp_ok((select count(*)::int from public."quantity_change_requests" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin quantity_change_requests shows the same-org row');
+select is((select count(*)::int from public."retention_releases" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin retention_releases shows no other-org row');
+select cmp_ok((select count(*)::int from public."retention_releases" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin retention_releases shows the same-org row');
+select is((select count(*)::int from public."rfqs" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin rfqs shows no other-org row');
+select cmp_ok((select count(*)::int from public."rfqs" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin rfqs shows the same-org row');
+select is((select count(*)::int from public."safety_days" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin safety_days shows no other-org row');
+select cmp_ok((select count(*)::int from public."safety_days" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin safety_days shows the same-org row');
+select is((select count(*)::int from public."safety_fitness_checks" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin safety_fitness_checks shows no other-org row');
+select cmp_ok((select count(*)::int from public."safety_fitness_checks" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin safety_fitness_checks shows the same-org row');
+select is((select count(*)::int from public."safety_permits" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin safety_permits shows no other-org row');
+select cmp_ok((select count(*)::int from public."safety_permits" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin safety_permits shows the same-org row');
+select is((select count(*)::int from public."safety_toolbox_talks" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin safety_toolbox_talks shows no other-org row');
+select cmp_ok((select count(*)::int from public."safety_toolbox_talks" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin safety_toolbox_talks shows the same-org row');
+select is((select count(*)::int from public."sales_invoices" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin sales_invoices shows no other-org row');
+select cmp_ok((select count(*)::int from public."sales_invoices" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin sales_invoices shows the same-org row');
+select is((select count(*)::int from public."site_checkpoints" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin site_checkpoints shows no other-org row');
+select cmp_ok((select count(*)::int from public."site_checkpoints" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin site_checkpoints shows the same-org row');
+select is((select count(*)::int from public."spend_approvers" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin spend_approvers shows no other-org row');
+select cmp_ok((select count(*)::int from public."spend_approvers" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin spend_approvers shows the same-org row');
+select is((select count(*)::int from public."stock_document_lines" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin stock_document_lines shows no other-org row');
+select cmp_ok((select count(*)::int from public."stock_document_lines" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin stock_document_lines shows the same-org row');
+select is((select count(*)::int from public."stock_documents" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin stock_documents shows no other-org row');
+select cmp_ok((select count(*)::int from public."stock_documents" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin stock_documents shows the same-org row');
+select is((select count(*)::int from public."stock_items" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin stock_items shows no other-org row');
+select cmp_ok((select count(*)::int from public."stock_items" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin stock_items shows the same-org row');
+select is((select count(*)::int from public."stock_reorder_levels" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin stock_reorder_levels shows no other-org row');
+select cmp_ok((select count(*)::int from public."stock_reorder_levels" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin stock_reorder_levels shows the same-org row');
+select is((select count(*)::int from public."stock_reservations" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin stock_reservations shows no other-org row');
+select cmp_ok((select count(*)::int from public."stock_reservations" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin stock_reservations shows the same-org row');
+select is((select count(*)::int from public."stock_transfers" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin stock_transfers shows no other-org row');
+select cmp_ok((select count(*)::int from public."stock_transfers" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin stock_transfers shows the same-org row');
+select is((select count(*)::int from public."stock_warehouses" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin stock_warehouses shows no other-org row');
+select cmp_ok((select count(*)::int from public."stock_warehouses" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin stock_warehouses shows the same-org row');
+select is((select count(*)::int from public."subcontract_certificates" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin subcontract_certificates shows no other-org row');
+select cmp_ok((select count(*)::int from public."subcontract_certificates" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin subcontract_certificates shows the same-org row');
+select is((select count(*)::int from public."survey_records" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin survey_records shows no other-org row');
+select cmp_ok((select count(*)::int from public."survey_records" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin survey_records shows the same-org row');
+select is((select count(*)::int from public."tasks" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin tasks shows no other-org row');
+select cmp_ok((select count(*)::int from public."tasks" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin tasks shows the same-org row');
+select is((select count(*)::int from public."third_party_inspections" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin third_party_inspections shows no other-org row');
+select cmp_ok((select count(*)::int from public."third_party_inspections" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin third_party_inspections shows the same-org row');
+select is((select count(*)::int from public."timesheets" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin timesheets shows no other-org row');
+select cmp_ok((select count(*)::int from public."timesheets" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin timesheets shows the same-org row');
+select is((select count(*)::int from public."tm_claims" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin tm_claims shows no other-org row');
+select cmp_ok((select count(*)::int from public."tm_claims" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin tm_claims shows the same-org row');
+select is((select count(*)::int from public."vendor_withholding_slip_bills" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin vendor_withholding_slip_bills shows no other-org row');
+select cmp_ok((select count(*)::int from public."vendor_withholding_slip_bills" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin vendor_withholding_slip_bills shows the same-org row');
+select is((select count(*)::int from public."work_order_acceptances" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin work_order_acceptances shows no other-org row');
+select cmp_ok((select count(*)::int from public."work_order_acceptances" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin work_order_acceptances shows the same-org row');
+select is((select count(*)::int from public."work_order_billing_steps" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin work_order_billing_steps shows no other-org row');
+select cmp_ok((select count(*)::int from public."work_order_billing_steps" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin work_order_billing_steps shows the same-org row');
+select is((select count(*)::int from public."work_order_lines" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin work_order_lines shows no other-org row');
+select cmp_ok((select count(*)::int from public."work_order_lines" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin work_order_lines shows the same-org row');
+select is((select count(*)::int from public."work_orders" where org_id = 'ac000000-0000-0000-0000-000000000002'), 0, 'AC-ACG-017 Admin work_orders shows no other-org row');
+select cmp_ok((select count(*)::int from public."work_orders" where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 Admin work_orders shows the same-org row');
+set local request.jwt.claims = '{"sub":"ac000000-0000-0000-0000-000000000104","role":"authenticated"}';
+select is((select count(*)::int from public."claim_retention" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer claim_retention money refused');
+select is((select count(*)::int from public."expense_claims" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer expense_claims money refused');
+select is((select count(*)::int from public."imprest_floats" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer imprest_floats money refused');
+select is((select count(*)::int from public."imprest_plans" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer imprest_plans money refused');
+select is((select count(*)::int from public."incoming_payments" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer incoming_payments money refused');
+select is((select count(*)::int from public."journal_entries" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer journal_entries money refused');
+select is((select count(*)::int from public."payments" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer payments money refused');
+select is((select count(*)::int from public."procurement_invoices" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer procurement_invoices money refused');
+select is((select count(*)::int from public."progress_claims" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer progress_claims money refused');
+select is((select count(*)::int from public."retention_releases" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer retention_releases money refused');
+select is((select count(*)::int from public."sales_invoices" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer sales_invoices money refused');
+select is((select count(*)::int from public."tm_claims" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer tm_claims money refused');
+select is((select count(*)::int from public."vendor_withholding_slip_bills" where org_id = 'ac000000-0000-0000-0000-000000000001'), 0, 'AC-ACG-017 Engineer vendor_withholding_slip_bills money refused');
+set local request.jwt.claims = '{"sub":"ac000000-0000-0000-0000-000000000102","role":"authenticated"}';
+select is((select count(*)::int from public."progress_claims" where project_id = 'ac000000-0000-0000-0000-000000000401'), 1, 'AC-ACG-017 Project Manager progress_claims shows the own-project row');
+select is((select count(*)::int from public."progress_claims" where project_id = 'ac000000-0000-0000-0000-000000000402'), 0, 'AC-ACG-017 Project Manager progress_claims hides another project row');
+select is((select count(*)::int from public."tm_claims" where project_id = 'ac000000-0000-0000-0000-000000000401'), 1, 'AC-ACG-017 Project Manager tm_claims shows the own-project row');
+select is((select count(*)::int from public."tm_claims" where project_id = 'ac000000-0000-0000-0000-000000000402'), 0, 'AC-ACG-017 Project Manager tm_claims hides another project row');
 reset role;
 select * from finish();
 rollback;
