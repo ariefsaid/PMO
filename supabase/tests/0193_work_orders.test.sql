@@ -178,8 +178,8 @@ select is(
   (select count(*)::int from pg_policies
     where schemaname = 'public' and tablename = 'work_orders'
       and coalesce(qual,'') || coalesce(with_check,'') like '%is_active_member%'),
-  3,
-  'AC-WO-014 all three work_orders policies carry is_active_member() — 0063''s conjunction pass read pg_policies AT APPLY TIME, so a policy created after it carries the conjunct only if its own migration writes it');
+  5,
+  'AC-WO-014 every work_orders policy (the three originals and the two engineer Draft policies of 2803) carries is_active_member() — 0063''s conjunction pass read pg_policies AT APPLY TIME, so a policy created after it carries the conjunct only if its own migration writes it');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"01930000-0000-0000-0000-0000000000a2","role":"authenticated"}';

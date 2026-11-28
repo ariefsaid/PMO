@@ -10,7 +10,7 @@ insert into auth.users (id, email) values
   ('26600000-0000-0000-0000-0000000000b0', 'sr-foreign@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
   ('26600000-0000-0000-0000-0000000000b1', '26600000-0000-0000-0000-0000000000a1', 'SR Finance', 'sr-fin@example.com', 'Finance', 'active', 'finance_officer'),
-  ('26600000-0000-0000-0000-0000000000b2', '26600000-0000-0000-0000-0000000000a1', 'SR Engineer', 'sr-eng@example.com', 'Engineer', 'active', 'engineer'),
+  ('26600000-0000-0000-0000-0000000000b2', '26600000-0000-0000-0000-0000000000a1', 'SR Storekeeper', 'sr-eng@example.com', 'Engineer', 'active', 'storekeeper'),
   ('26600000-0000-0000-0000-0000000000b0', '26600000-0000-0000-0000-0000000000a2', 'SR Foreign', 'sr-foreign@example.com', 'Finance', 'active', 'finance_officer');
 insert into projects (id, org_id, name, status, currency, contract_value, tax_treatment, tax_amount) values
   ('26600000-0000-0000-0000-0000000000c1', '26600000-0000-0000-0000-0000000000a1', 'SR project', 'Ongoing Project', 'IDR', 90000000, 'exclusive', 0);

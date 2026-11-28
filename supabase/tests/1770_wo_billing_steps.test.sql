@@ -1,7 +1,7 @@
 -- 1770_wo_billing_steps.test.sql — a work order's billing step list: copy at issue, hidden-from, rights, acting rules, notices, waiting read.
 -- Migrations under test: 1770-1774 (docs/specs/billing-steps.spec.md). AC-WBS-001..005, 007..010. Ids: 17700000-… (synthetic).
 -- Org a1: b1 admin, b2 finance (finance_officer), b3 PM of c1 (project_manager), b4 survey (quantity_surveyor), b5 quality manager,
--- b6 engineer, b7 foreman (light), b8 legacy Finance (no key), b9 legacy Engineer (no key), b11 other PM, b12 project control manager.
+-- b6 storekeeper (a job role without the see right; the engineer gained it in 2803), b7 foreman (light), b8 legacy Finance (no key), b9 legacy Engineer (no key), b11 other PM, b12 project control manager.
 -- Org a2 (foreign): b0 admin. Step names are generic on purpose: the list is organisation data.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   actor_may_see_billing_steps returns true ................ 'AC-WBS-004 a role without the see right ...' and the engineer/legacy-engineer reads
@@ -38,7 +38,7 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
   ('17700000-0000-0000-0000-0000000000b3', '17700000-0000-0000-0000-0000000000a1', 'WBS PM', 'wbs-pm@example.com', 'Project Manager', 'active', 'project_manager'),
   ('17700000-0000-0000-0000-0000000000b4', '17700000-0000-0000-0000-0000000000a1', 'WBS Survey', 'wbs-survey@example.com', 'Engineer', 'active', 'quantity_surveyor'),
   ('17700000-0000-0000-0000-0000000000b5', '17700000-0000-0000-0000-0000000000a1', 'WBS Quality', 'wbs-quality@example.com', 'Project Manager', 'active', 'quality_manager'),
-  ('17700000-0000-0000-0000-0000000000b6', '17700000-0000-0000-0000-0000000000a1', 'WBS Engineer', 'wbs-eng@example.com', 'Engineer', 'active', 'engineer'),
+  ('17700000-0000-0000-0000-0000000000b6', '17700000-0000-0000-0000-0000000000a1', 'WBS Storekeeper', 'wbs-eng@example.com', 'Engineer', 'active', 'storekeeper'),
   ('17700000-0000-0000-0000-0000000000b7', '17700000-0000-0000-0000-0000000000a1', 'WBS Foreman', 'wbs-foreman@example.com', 'Engineer', 'active', 'foreman'),
   ('17700000-0000-0000-0000-0000000000b8', '17700000-0000-0000-0000-0000000000a1', 'WBS Legacy Finance', 'wbs-legacy-fin@example.com', 'Finance', 'active', null),
   ('17700000-0000-0000-0000-0000000000b9', '17700000-0000-0000-0000-0000000000a1', 'WBS Legacy Engineer', 'wbs-legacy-eng@example.com', 'Engineer', 'active', null),

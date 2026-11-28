@@ -4,7 +4,7 @@
 --   attendance. project_administrator: read work-order equipment hours, manage the scheduled reports that role created.
 -- Every grant is held-only (actor_holds_job_role): a person with no job role gains nothing. Issuing a work order stays with
 -- transition_work_order; the engineer never writes claims, steps or the catalogue. Organisation isolation and active membership hold.
--- Restated from the live bodies: set_work_order_area_group (1384), set_work_order_check_in_area (1550), set_work_order_plan (1170),
+-- Restated from the latest bodies, every line kept: set_work_order_area_group (1384), set_work_order_check_in_area (1550), set_work_order_plan (1170),
 -- check_task_work_order, enforce_assignee_status_only (1152), and the five claim read-scope policies as 2044 left them.
 -- Rollback: rollback/2803_job_role_step_rights_down.sql
 -- drops: check_task_work_order() | "and (new.work_order_id is not null or new.proof_required)" | the planner may name a work order on a new task, so the test also asks who holds the planner key
@@ -16,9 +16,6 @@
 -- drops: scheduled_report_pcm_may_change(uuid,uuid) | "select sr.managed_by = 'project_control_manager'" | a manager changes the schedules their own job role created
 -- drops: set_scheduled_report_enabled(uuid,boolean) | "v_is_pcm := public.actor_holds_job_role('project_control_manager')" | the project administrator may also manage schedules; the Project Control Manager test is kept inside the new line
 -- drops: set_scheduled_report_enabled(uuid,boolean) | "and coalesce((select o.pcm_scheduled_reports_enabled from public.organizations o where o.id = v_org), false);" | kept, re-wrapped inside the new line
--- drops: set_work_order_area_group(uuid,uuid,uuid,boolean,boolean) | "or public.auth_role() not in ('Admin','Executive','Project Manager','Finance') then" | the role list gains the engineer job role
--- drops: set_work_order_check_in_area(uuid,double precision,double precision,double precision) | "if v_org is null or public.auth_role() not in ('Admin', 'Executive', 'Project Manager', 'Finance') then" | the role list gains the engineer job role
--- drops: set_work_order_plan(uuid,uuid,jsonb) | "or public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') then" | the role list gains the engineer job role
 
 -- ── hr_officer reads crew attendance, project_administrator reads equipment hours ──────────────────────────────────────────
 create policy attendance_hr_officer_read on public.attendance_days for select to authenticated
@@ -217,9 +214,11 @@ create or replace function public.set_work_order_area_group(p_work_order uuid, p
 begin
   perform public.assert_not_light();
   if public.auth_org_id() is null or not public.is_active_member()
-     or not (public.auth_role() in ('Admin','Executive','Project Manager','Finance')
-             or public.actor_holds_job_role('engineer')) then                                            -- mut:rr_eng_area
-    raise exception 'only an Admin, Executive, Project Manager or Finance member can set a work order''s area or group' using errcode = '42501';
+     or public.auth_role() not in ('Admin','Executive','Project Manager','Finance') then
+    if not (public.auth_org_id() is not null and public.is_active_member()
+            and public.actor_holds_job_role('engineer')) then                                            -- mut:rr_eng_area
+      raise exception 'only an Admin, Executive, Project Manager or Finance member can set a work order''s area or group' using errcode = '42501';
+    end if;
   end if;
   update public.work_orders w
      set area_id  = case when p_set_area  then p_area  else w.area_id  end,
@@ -237,9 +236,10 @@ declare v_org uuid := public.auth_org_id();
 begin
   perform public.assert_is_active_member();
   perform public.assert_not_light();
-  if v_org is null or not (public.auth_role() in ('Admin', 'Executive', 'Project Manager', 'Finance')
-                           or public.actor_holds_job_role('engineer')) then                              -- mut:area_role
-    raise exception 'only an Admin, Executive, Project Manager or Finance member can set a work order''s check-in area' using errcode = '42501';
+  if v_org is null or public.auth_role() not in ('Admin', 'Executive', 'Project Manager', 'Finance') then      -- mut:area_role
+    if not (v_org is not null and public.actor_holds_job_role('engineer')) then                         -- mut:rr_eng_checkin
+      raise exception 'only an Admin, Executive, Project Manager or Finance member can set a work order''s check-in area' using errcode = '42501';
+    end if;
   end if;
   if not ((p_lat is null and p_lng is null and p_radius_m is null)
           or coalesce(p_lat between -90 and 90 and p_lng between -180 and 180 and p_radius_m > 0 and p_radius_m <= 50000, false)) then
@@ -269,9 +269,10 @@ declare
   v_count integer := 0;
 begin
   if not public.is_active_member() or public.auth_role() is null
-     or not (public.auth_role() in ('Admin', 'Executive', 'Finance', 'Project Manager')
-             or public.actor_holds_job_role('engineer')) then                                            -- mut:rr_eng_plan
-    raise exception 'not authorized' using errcode = '42501';
+     or public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') then
+    if not (public.is_active_member() and public.actor_holds_job_role('engineer')) then                 -- mut:rr_eng_plan
+      raise exception 'not authorized' using errcode = '42501';
+    end if;
   end if;
   if not exists (select 1 from public.work_orders w where w.id = p_work_order_id and w.project_id = p_project_id
                   and w.org_id = public.auth_org_id()) then
