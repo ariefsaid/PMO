@@ -1,0 +1,181 @@
+{
+  "entities": [
+    {
+      "key": "absence_reports",
+      "table": "absence_reports",
+      "description": {
+        "en": "Absence reports: person, work date and reason",
+        "id": "Laporan ketidakhadiran: orang, tanggal kerja, dan alasan"
+      },
+      "include": [
+        "id",
+        "person_id",
+        "work_date",
+        "reason",
+        "note",
+        "reported_by",
+        "created_at"
+      ],
+      "sum": [],
+      "group": [
+        "reason",
+        "person_id",
+        "work_date"
+      ],
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "attendance_days",
+      "table": "attendance_days",
+      "description": {
+        "en": "Attendance per person, day and work order: status, hours and overtime",
+        "id": "Kehadiran per orang, hari, dan perintah kerja: status, jam, dan lembur"
+      },
+      "include": [
+        "id",
+        "worker_id",
+        "work_order_id",
+        "project_id",
+        "crew_id",
+        "work_date",
+        "status",
+        "hours",
+        "overtime_hours",
+        "source",
+        "needs_review",
+        "recorded_at",
+        "submitted_at",
+        "approved_at"
+      ],
+      "sum": [
+        "hours",
+        "overtime_hours"
+      ],
+      "group": [
+        "status",
+        "source",
+        "project_id",
+        "work_order_id",
+        "crew_id",
+        "work_date"
+      ],
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "crew_members",
+      "table": "crew_members",
+      "description": {
+        "en": "Crew membership: which worker holds which role in a crew, from and to",
+        "id": "Keanggotaan regu: pekerja dan perannya di regu, berlaku dari sampai"
+      },
+      "include": [
+        "id",
+        "crew_id",
+        "worker_id",
+        "standard_role_id",
+        "valid_from",
+        "valid_to",
+        "version",
+        "created_at"
+      ],
+      "sum": [],
+      "group": [
+        "crew_id",
+        "standard_role_id",
+        "worker_id"
+      ],
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "crews",
+      "table": "crews",
+      "description": {
+        "en": "Crews: code, name, discipline and kind",
+        "id": "Regu: kode, nama, disiplin, dan jenis"
+      },
+      "include": [
+        "id",
+        "code",
+        "name",
+        "discipline_id",
+        "field_controller_id",
+        "kind",
+        "vendor_company_id",
+        "created_at",
+        "archived_at"
+      ],
+      "sum": [],
+      "group": [
+        "kind",
+        "discipline_id",
+        "vendor_company_id"
+      ],
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "headcount_days",
+      "table": "headcount_days",
+      "description": {
+        "en": "Head count per work order and crew per day, with approval",
+        "id": "Jumlah pekerja per perintah kerja dan regu per hari, dengan persetujuan"
+      },
+      "include": [
+        "id",
+        "work_order_id",
+        "crew_id",
+        "class_id",
+        "work_date",
+        "head_count",
+        "recorded_at",
+        "approved_at"
+      ],
+      "sum": [
+        "head_count"
+      ],
+      "group": [
+        "work_order_id",
+        "crew_id",
+        "class_id",
+        "work_date"
+      ],
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "manpower_needs",
+      "table": "manpower_needs",
+      "description": {
+        "en": "Manpower needs: discipline, head count and needed-by date per project",
+        "id": "Kebutuhan tenaga kerja: disiplin, jumlah orang, dan tanggal dibutuhkan per proyek"
+      },
+      "include": [
+        "id",
+        "project_id",
+        "discipline_id",
+        "headcount",
+        "needed_by",
+        "work_order_id",
+        "crew_id",
+        "note",
+        "status",
+        "created_by",
+        "created_at"
+      ],
+      "sum": [
+        "headcount"
+      ],
+      "group": [
+        "status",
+        "project_id",
+        "discipline_id",
+        "work_order_id"
+      ],
+      "wave": 2,
+      "aliases": []
+    }
+  ]
+}

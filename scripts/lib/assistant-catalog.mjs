@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { GLOBAL_DENY_COLUMN, MAX_DESC, checkActionTarget } from '../../supabase/functions/agent-chat/catalog/rules.ts';
+import { CLOSED_ACTION_PATTERNS, GLOBAL_DENY_COLUMN, MAX_DESC, checkActionTarget } from '../../supabase/functions/agent-chat/catalog/rules.ts';
 import { ADMIN_RPCS, LOAD_RPCS, OPERATOR_ORG_RPCS } from '../pmo.mjs';
 
 // AC-ACG-014: retain the legacy business contact column, and no other email exception.
@@ -11,11 +11,24 @@ export function checkDescription(description, label) {
 }
 export function checkActionAgainstFacts(action, facts) {
   if (action.kind !== 'rpc') return;
+  if (action.payload != null && !Array.isArray(action.payload)) throw new Error(`${action.name}: invalid payload`);
+  const payloads = action.payload ?? [];
+  const declared = new Set(action.args.map(arg => arg.name));
+  const payloadArgs = new Set();
+  const payloadParams = new Set();
+  for (const payload of payloads) {
+    if (!payload || typeof payload.param !== 'string' || !Array.isArray(payload.from) || !payload.from.length || payloadParams.has(payload.param)) throw new Error(`${action.name}: invalid payload`);
+    payloadParams.add(payload.param);
+    for (const name of payload.from) {
+      if (!declared.has(name) || payloadArgs.has(name)) throw new Error(`${action.name}: invalid payload argument ${name}`);
+      payloadArgs.add(name);
+    }
+  }
   const candidates = facts.functions.filter(f => f.name === action.target && f.execute);
   if (!candidates.length) throw new Error(`missing or inaccessible function ${action.target}`);
   const matches = candidates.some(f => {
     const args = f.arguments.split(/,\s*(?![^()]*\))/).map(s => s.trim().match(/^(?:IN\s+)?(\w+)\s+([\w[\]]+)/i)).filter(Boolean);
-    return [...action.args.map(a => [a.param ?? a.name, a.type]), ...Object.keys(action.fixed ?? {}).map(k => [k, null])].every(([name, type]) => {
+    return [...action.args.filter(a => !payloadArgs.has(a.name)).map(a => [a.param ?? a.name, a.type]), ...payloads.map(p => [p.param, 'object']), ...Object.keys(action.fixed ?? {}).map(k => [k, null])].every(([name, type]) => {
       const item = args.find(a => a[1] === name);
       if (!item) return false;
       if (!type) return true;
@@ -41,6 +54,7 @@ export function buildCatalog(facts, fragments) {
   }).sort((a,b) => a.key.localeCompare(b.key));
   const actions = (fragments.actions ?? []).map(action => {
     checkDescription(action.description, action.name);
+    if (typeof action.name !== 'string' || CLOSED_ACTION_PATTERNS.some(pattern => pattern.test(action.name))) throw new Error(`closed action name: ${action.name}`);
     for (const arg of action.args ?? []) checkDescription(arg.description, `${action.name}.${arg.name}`);
     const error = checkActionTarget(action, [...ADMIN_RPCS, ...LOAD_RPCS, ...OPERATOR_ORG_RPCS]);
     if (error) throw new Error(error);

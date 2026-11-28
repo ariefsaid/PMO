@@ -1,0 +1,20 @@
+{
+  "entities": [
+    {
+      "key": "vendor_withholding_slip_bills",
+      "table": "vendor_withholding_slip_bills",
+      "description": {
+        "en": "Vendor withholding slip lines: the withheld amount and currency per bill.",
+        "id": "Baris bukti potong vendor: nilai yang dipotong dan mata uang tiap tagihan."
+      },
+      "aliases": ["withholding", "withholding slip", "pph", "bukti potong", "pemotongan pajak vendor"],
+      "include": ["id", "slip_id", "invoice_id", "procurement_id", "withheld_at_record", "pph_type_at_record", "currency", "created_at", "released_at"],
+      "sum": ["withheld_at_record"],
+      "group": ["currency", "pph_type_at_record"],
+      "readRoles": ["Admin", "Executive", "Finance"],
+      "planKey": "procurement",
+      "money": true,
+      "wave": 2
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "entities": [
+    {
+      "key": "expense_claim_lines",
+      "table": "expense_claim_lines",
+      "description": {
+        "en": "Expense claim lines: date, type, description and amount",
+        "id": "Baris klaim biaya: tanggal, jenis, keterangan, dan nilai"
+      },
+      "include": [
+        "id",
+        "claim_id",
+        "expense_date",
+        "expense_type",
+        "description",
+        "amount"
+      ],
+      "sum": [
+        "amount"
+      ],
+      "group": [
+        "expense_type",
+        "claim_id"
+      ],
+      "money": true,
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "expense_claims",
+      "table": "expense_claims",
+      "description": {
+        "en": "Expense claims and cash advances: number, claimant, amount and status",
+        "id": "Klaim biaya dan uang muka: nomor, pengaju, nilai, dan status"
+      },
+      "include": [
+        "id",
+        "kind",
+        "claim_number",
+        "claimant_id",
+        "project_id",
+        "budget_category",
+        "title",
+        "purpose",
+        "currency",
+        "amount",
+        "advance_applied",
+        "returned_amount",
+        "status",
+        "submitted_at",
+        "approved_at",
+        "paid_on",
+        "work_order_id",
+        "discipline_id",
+        "imprest_float_id",
+        "created_at",
+        "cancelled_at"
+      ],
+      "sum": [
+        "amount",
+        "advance_applied",
+        "returned_amount"
+      ],
+      "group": [
+        "status",
+        "kind",
+        "budget_category",
+        "project_id",
+        "claimant_id",
+        "discipline_id"
+      ],
+      "money": true,
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "imprest_floats",
+      "table": "imprest_floats",
+      "description": {
+        "en": "Site imprest floats: project, custodian, float amount and currency",
+        "id": "Kas kecil lokasi: proyek, pemegang kas, jumlah kas, dan mata uang"
+      },
+      "include": [
+        "id",
+        "project_id",
+        "custodian_id",
+        "float_amount",
+        "currency",
+        "created_by",
+        "created_at",
+        "archived_at"
+      ],
+      "sum": [
+        "float_amount"
+      ],
+      "group": [
+        "project_id",
+        "currency",
+        "custodian_id"
+      ],
+      "money": true,
+      "planKey": "imprest",
+      "wave": 2,
+      "aliases": []
+    },
+    {
+      "key": "imprest_plans",
+      "table": "imprest_plans",
+      "description": {
+        "en": "Monthly imprest plans: float, month, number, total and status",
+        "id": "Rencana kas kecil bulanan: kas, bulan, nomor, total, dan status"
+      },
+      "include": [
+        "id",
+        "float_id",
+        "month",
+        "number",
+        "status",
+        "total",
+        "author_id",
+        "submitted_at",
+        "approved_at",
+        "is_late",
+        "created_at"
+      ],
+      "sum": [
+        "total"
+      ],
+      "group": [
+        "status",
+        "float_id",
+        "month"
+      ],
+      "money": true,
+      "planKey": "imprest",
+      "wave": 2,
+      "aliases": []
+    }
+  ]
+}

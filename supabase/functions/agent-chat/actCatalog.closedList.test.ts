@@ -1,4 +1,4 @@
-import { assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { CATALOG } from './catalog/catalog.generated.ts';
 import { CLOSED_ACTION_PATTERNS } from './catalog/rules.ts';
 
@@ -8,4 +8,5 @@ Deno.test('AC-ACG-028 catalog action names are from the closed scope', () => {
     assert(allowed.has(action.name), `Unexpected action ${action.name}`);
     assert(!CLOSED_ACTION_PATTERNS.some((pattern) => pattern.test(action.name)), `Closed action ${action.name}`);
   }
+  assertEquals(CATALOG.actions.map((a) => a.name).sort(), [...allowed].sort(), 'catalog holds exactly the 25 actions of spec section 8');
 });
