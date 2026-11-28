@@ -67,6 +67,7 @@ select is((select approvers->0->>'id' from get_procurement_approval_routes(array
 select is((select count(*)::int from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000047']::uuid[]) where route='project'),1,'AC-003 named approver keeps the project route');
 -- M2 (deputy named but cannot decide) and I3 (no senior set) fixtures; org 2 has no senior set at all.
 reset role;
+select set_config('request.jwt.claims','',true);
 insert into projects(id,org_id,name,status,currency,project_manager_id,deputy_manager_id) values
 ('fa040000-0000-0000-0000-000000000024','fa040000-0000-0000-0000-000000000001','Deputy disabled','Ongoing Project','USD','fa040000-0000-0000-0000-000000000016','fa040000-0000-0000-0000-000000000017'),
 ('fa040000-0000-0000-0000-000000000026','fa040000-0000-0000-0000-000000000001','Deputy requests','Ongoing Project','USD','fa040000-0000-0000-0000-000000000016','fa040000-0000-0000-0000-000000000013');
@@ -96,7 +97,6 @@ from purchase_types t where t.org_id='fa040000-0000-0000-0000-000000000101' and 
 set local role authenticated;
 
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000011","role":"authenticated"}';
-select diag((select route||'/'||reason||'/'||approvers::text from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000048']::uuid[]))); -- DIAG
 select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000048']::uuid[])),'fa040000-0000-0000-0000-000000000016','M2 a deputy who is no longer active: the project manager decides');
 select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000049']::uuid[])),'fa040000-0000-0000-0000-000000000016','M2 a deputy who is the requester: the project manager decides');
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000111","role":"authenticated"}';
@@ -115,16 +115,16 @@ set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000013","r
 select throws_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000043','Approved')$$,'42501','separation of duties: requester cannot approve/reject own procurement','I1d a deputy who is the requester cannot approve');
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000016","role":"authenticated"}';
 select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000048','Approved')$$,'M2 the project manager approves when the deputy is inactive');
-set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000113","role":"authenticated"}';
-select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000141','Approved')$$,'I3 the deputy approves an over-budget purchase when no senior set exists');
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000114","role":"authenticated"}';
 select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000141','Rejected')$$,'approval routing: % requires a named approver','I3 another Project Manager is refused on the over-budget purchase');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000113","role":"authenticated"}';
+select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000141','Approved')$$,'I3 the deputy approves an over-budget purchase when no senior set exists');
 -- Q1: the submission notice goes to the default approvers (the notice runs the same route as the decision)
 reset role;
 insert into procurements(id,org_id,title,status,total_value,project_id,currency,budget_category,requested_by_id,purchase_type_id)
 select x.id::uuid,'fa040000-0000-0000-0000-00000000001',x.title,'Draft',100,'fa040000-0000-0000-0000-000000000021','USD','Materials',x.requester::uuid,t.id
 from (values ('fa040000-0000-0000-0000-000000000051','Notify engineer submission','fa040000-0000-0000-0000-000000000012'),('fa040000-0000-0000-0000-000000000052','Notify manager submission','fa040000-0000-0000-0000-000000000016')) x(id,title,requester)
-join purchase_types t on t.org_id='fa040000-0000-0000-0000-00000000001' and t.name='Goods';
+join purchase_types t on t.org_id='fa040000-0000-0000-0000-000000000001' and t.name='Goods';
 select set_config('request.jwt.claims','{"sub":"fa040000-0000-0000-0000-000000000012","role":"authenticated"}',true);
 update procurements set status='Requested' where id='fa040000-0000-0000-0000-000000000051';
 select set_config('request.jwt.claims','{"sub":"fa040000-0000-0000-0000-000000000016","role":"authenticated"}',true);
