@@ -219,6 +219,9 @@
     "found_one": "{{count}} hasil",
     "found_other": "{{count}} hasil"
   },
+  "error": {
+    "showSteps": "Tampilkan langkah"
+  },
   "question": {
     "step": "{{current}}/{{total}}",
     "skip": "Lewati",

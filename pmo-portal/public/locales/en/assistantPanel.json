@@ -219,6 +219,9 @@
     "found_one": "{{count}} result",
     "found_other": "{{count}} results"
   },
+  "error": {
+    "showSteps": "Show steps"
+  },
   "question": {
     "step": "{{current}}/{{total}}",
     "skip": "Skip",

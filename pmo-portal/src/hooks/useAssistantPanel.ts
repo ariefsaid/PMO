@@ -369,6 +369,7 @@ export function useAssistantPanel(): UseAssistantPanel {
                 // as the generic error path below) so out-of-credits runs aren't invisible
                 // to the PostHog funnel, and clean up runStartedAt to avoid a leak.
                 setPhase('out-of-credits');
+                setActivityTrail([]);
                 const startedAt = runStartedAt.get(drainRunId);
                 runStartedAt.delete(drainRunId);
                 safeTrack(() =>
@@ -387,6 +388,16 @@ export function useAssistantPanel(): UseAssistantPanel {
               } else {
                 // Other errors → error state (FR-AP-018 / AC-AP-015).
                 setTranscript((prev) => [...prev, { key: makeKey(), event: ev }]);
+                setActivityTrail((prev) => {
+                  const next = [...prev];
+                  for (let i = next.length - 1; i >= 0; i -= 1) {
+                    if (!next[i].done) {
+                      next[i] = { ...next[i], failed: true };
+                      break;
+                    }
+                  }
+                  return next;
+                });
                 setPhase('error');
                 const startedAt = runStartedAt.get(drainRunId);
                 runStartedAt.delete(drainRunId);
@@ -477,12 +488,12 @@ export function useAssistantPanel(): UseAssistantPanel {
         createdAt: new Date().toISOString(),
       };
       setTranscript((prev) => [...prev, { key: makeKey(), event: userEvent }]);
+      setLastGoal(text);
 
       let activeRunId: string;
 
       if (!runIdRef.current) {
         // First message in this conversation: create a new run.
-        setLastGoal(text);
         // Persistent activity trail: a fresh turn starts clean — drop any trail left over
         // from a prior run (a terminal status / newConversation already cleared it, but a
         // createRun after a non-terminal reset, e.g. a follow-up that became a new run, must

@@ -18,7 +18,7 @@ import React, { useEffect, useRef, useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/ui/icons';
 import { useFocusTrap } from '@/src/hooks/useFocusTrap';
-import { useAssistantPanel } from '@/src/hooks/useAssistantPanel';
+import { useAssistantPanel, type TranscriptEntry, type TrailStep } from '@/src/hooks/useAssistantPanel';
 import { useAgentAttachments } from '@/src/hooks/useAgentAttachments';
 import type { AgentThreadListItem } from '@/src/lib/db/agentThreads';
 import type { DownvoteReason } from '@/src/lib/db/agentEvents';
@@ -30,8 +30,8 @@ import { LoadingState } from './LoadingState';
 import { EmptyState } from './EmptyState';
 import { ThreadList } from './ThreadList';
 import { StuckRunBanner } from './StuckRunBanner';
-import { ActivityTrail } from './ActivityTrail';
 import { Thinking } from './Thinking';
+import { ActivityTrail } from './ActivityTrail';
 import { friendlyActivity } from '@/src/lib/agent/activityLabel';
 import {
   clampPanelWidth,
@@ -72,29 +72,41 @@ function useIsDesktop(): boolean {
 // ── Error card ────────────────────────────────────────────────────────────────
 interface ErrorCardProps {
   onRetry: () => void;
+  reason?: string;
+  activityTrail?: TrailStep[];
 }
 
-const ErrorCard: React.FC<ErrorCardProps> = ({ onRetry }) => {
+const ErrorCard: React.FC<ErrorCardProps> = ({ onRetry, reason, activityTrail = [] }) => {
   const { t } = useTranslation('assistantPanel');
   return (
-  <div
-    role="alert"
-    aria-live="assertive"
-    className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm"
-  >
-    <p className="font-medium text-destructive-text">{t('errorTitle', "Something went wrong")}</p>
-    <p className="mt-0.5 text-sm text-muted-foreground">
-      {t('errorBody', "Couldn't get an answer. Retry sends your question again.")}
-    </p>
-    <button
-      type="button"
-      onClick={onRetry}
-      aria-label={t('retry', "Retry")}
-      className="mt-2 rounded-md border border-border px-3 py-1 text-sm font-medium text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {t('retry', "Retry")}
-    </button>
-  </div>
+    <div role="alert" aria-live="assertive" className="mx-4 my-2 rounded-xl border border-border bg-card px-3 py-3 text-sm shadow-sm">
+      <div className="flex items-start gap-2.5">
+        <Icon name="alert" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive-text" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-foreground">{t('errorTitle', "Something went wrong")}</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {reason || t('errorBody', "Couldn't get an answer. Retry sends your question again.")}
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            aria-label={t('retry', "Retry")}
+            className="mt-2 min-h-9 rounded-md border border-border px-3 py-1 text-sm font-medium text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {t('retry', "Retry")}
+          </button>
+        </div>
+      </div>
+      {activityTrail.length > 0 && (
+        <details className="group mt-2 border-t border-border pt-2">
+          <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <Icon name="chev" aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+            {t('error.showSteps', 'Show steps')}
+          </summary>
+          <ActivityTrail items={activityTrail} />
+        </details>
+      )}
+    </div>
   );
 };
 
@@ -114,6 +126,18 @@ function attachmentErrorText(
   if (error.type === 'type') return m === 'File type not allowed' ? t('attachError.type', { defaultValue: m }) : m;
   const key = ['network', 'timeout', 'cancel'].includes(error.type) ? error.type : 'server';
   return t(`attachError.${key}`, { defaultValue: m });
+}
+
+function lastErrorMessage(entries: TranscriptEntry[]): string | undefined {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const event = entries[index].event;
+    if (event.type !== 'status') continue;
+    const payload = event.payload as { status?: string; message?: unknown } | undefined;
+    if (payload?.status === 'errored' && typeof payload.message === 'string' && payload.message.trim()) {
+      return payload.message;
+    }
+  }
+  return undefined;
 }
 
 // ── Out-of-credits card (FR-AUC-016, NFR-AUC-A11Y-001/002) ─────────────────────
@@ -532,7 +556,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
         {phase === 'running' && !hasPendingQuestion && (
           <Thinking label={currentStep} items={activityTrail} />
         )}
-        {phase === 'error' && <ErrorCard onRetry={handleRetry} />}
+        {phase === 'error' && <ErrorCard onRetry={handleRetry} reason={lastErrorMessage(transcript)} activityTrail={activityTrail} />}
       </>
     ) : null;
 
