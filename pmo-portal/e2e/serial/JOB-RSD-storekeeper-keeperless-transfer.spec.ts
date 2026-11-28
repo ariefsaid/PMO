@@ -109,3 +109,4 @@ test('JOB-RSD a storekeeper sends, a second storekeeper receives for a keeperles
     try { await sender.cleanup(); } catch (err) { console.error('JOB-RSD sender cleanup failed:', err); }
     try { await receiver.cleanup(); } catch (err) { console.error('JOB-RSD receiver cleanup failed:', err); }
   }
+});
