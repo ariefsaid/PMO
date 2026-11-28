@@ -36,7 +36,8 @@ insert into projects (id, org_id, name, status) values
 insert into org_purchase_type_settings (org_id,enabled) values
  ('25250000-0000-0000-0000-00000000000a',true) on conflict(org_id) do update set enabled=true;
 insert into purchase_types (id,org_id,name,is_rental) values
- ('25250000-0000-0000-0000-0000000000e1','25250000-0000-0000-0000-00000000000a','Rental for test',true);
+ ('25250000-0000-0000-0000-0000000000e1','25250000-0000-0000-0000-00000000000a','Rental for test',true),
+ ('25250000-0000-0000-0000-0000000000e2','25250000-0000-0000-0000-00000000000a','Purchase for test',false);
 -- p1: the goods purchase under test. p2: a subcontract purchase (its own cap applies). p3: a purchase whose bill has
 -- no recorded author. pb: org B's purchase. pn: org N's purchase.
 insert into procurements (id, org_id, title, project_id, requested_by_id, status, total_value, approved_total_value,
@@ -47,6 +48,8 @@ insert into procurements (id, org_id, title, project_id, requested_by_id, status
    '25250000-0000-0000-0000-0000000000a4', 'Vendor Invoiced', 100000, 100000, '25250000-0000-0000-0000-0000000000a6', 'Subcontractors', 'IDR', true, null, null, null),
   ('25250000-0000-0000-0000-0000000000f3', '25250000-0000-0000-0000-00000000000a', 'TWM unknown author', '25250000-0000-0000-0000-0000000000d1',
    '25250000-0000-0000-0000-0000000000a4', 'Vendor Invoiced', 100000, 100000, '25250000-0000-0000-0000-0000000000a6', 'Materials', 'IDR', false, null, null, null),
+  ('25250000-0000-0000-0000-0000000000f4', '25250000-0000-0000-0000-00000000000a', 'TWM typed non-rental', '25250000-0000-0000-0000-0000000000d1',
+   '25250000-0000-0000-0000-0000000000a4', 'Vendor Invoiced', 100000, 100000, '25250000-0000-0000-0000-0000000000a6', 'Materials', 'IDR', false, '25250000-0000-0000-0000-0000000000e2', null, null),
   ('25250000-0000-0000-0000-0000000000fb', '25250000-0000-0000-0000-00000000000b', 'TWM ERP buy', '25250000-0000-0000-0000-0000000000d2',
    '25250000-0000-0000-0000-0000000000b1', 'Vendor Invoiced', 100000, 100000, '25250000-0000-0000-0000-0000000000b1', 'Materials', 'IDR', false, null, null, null),
   ('25250000-0000-0000-0000-0000000000fc', '25250000-0000-0000-0000-00000000000c', 'TWM plain buy', '25250000-0000-0000-0000-0000000000d3',
@@ -94,14 +97,14 @@ set local role authenticated;
 select pg_temp.act_as('25250000-0000-0000-0000-0000000000a1');
 select set_three_way_match_settings(true, 5, 2);
 select set_config('twm.existing', pg_temp.bill(80000)::text, true);
-select set_config('twm.plain', (create_procurement_invoice(p_procurement_id => '25250000-0000-0000-0000-0000000000f3', p_status => 'Received', p_invoice_date => current_date,
+select set_config('twm.plain', (create_procurement_invoice(p_procurement_id => '25250000-0000-0000-0000-0000000000f4', p_status => 'Received', p_invoice_date => current_date,
   p_amount => 5000, p_tax_treatment => 'exclusive', p_tax_amount => 0)).id::text, true);
 select pg_temp.act_as('25250000-0000-0000-0000-0000000000a7');
 select lives_ok($$select get_bill_match(pg_temp.id('existing'))$$, 'AC-VBJR-001 equipment officer reads the match');
 select lives_ok($$select set_config('twm.own', pg_temp.bill(2000)::text, true)$$, 'AC-VBJR-002 equipment officer records a vendor bill');
 select is((select count(*) from procurements where id = '25250000-0000-0000-0000-0000000000f1'), 1::bigint, 'AC-VBJR-002 equipment officer reads the rental purchase');
 select throws_ok($$select create_procurement_invoice('25250000-0000-0000-0000-0000000000f2','Received',current_date,p_amount=>100,p_tax_treatment=>'exclusive',p_tax_amount=>0)$$, '42501', null, 'AC-VBJR-005 equipment officer cannot record a non-rental bill');
-select is((select count(*) from procurements where id = '25250000-0000-0000-0000-0000000000f3'), 0::bigint, 'AC-VBJR-005 equipment officer reads no non-rental purchase');
+select is((select count(*) from procurements where id = '25250000-0000-0000-0000-0000000000f4'), 0::bigint, 'AC-VBJR-005 equipment officer reads no non-rental purchase');
 select is((select count(*) from procurement_invoices where id = pg_temp.id('plain')), 0::bigint, 'AC-VBJR-005 equipment officer reads no bill of a non-rental purchase');
 select throws_ok($$select get_bill_match(pg_temp.id('plain'))$$, '42501', null, 'AC-VBJR-005 equipment officer cannot read the match of a non-rental purchase');
 -- Speed: the read rules test the job role once per query (an InitPlan) and call no definer per row; only the rental lookup runs per row.
