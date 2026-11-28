@@ -122,7 +122,7 @@ select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-0000000
 -- Q1: the submission notice goes to the default approvers (the notice runs the same route as the decision)
 reset role;
 insert into procurements(id,org_id,title,status,total_value,project_id,currency,budget_category,requested_by_id,purchase_type_id)
-select x.id::uuid,'fa040000-0000-0000-0000-00000000001',x.title,'Draft',100,'fa040000-0000-0000-0000-000000000021','USD','Materials',x.requester::uuid,t.id
+select x.id::uuid,'fa040000-0000-0000-0000-000000000001',x.title,'Draft',100,'fa040000-0000-0000-0000-000000000021','USD','Materials',x.requester::uuid,t.id
 from (values ('fa040000-0000-0000-0000-000000000051','Notify engineer submission','fa040000-0000-0000-0000-000000000012'),('fa040000-0000-0000-0000-000000000052','Notify manager submission','fa040000-0000-0000-0000-000000000016')) x(id,title,requester)
 join purchase_types t on t.org_id='fa040000-0000-0000-0000-000000000001' and t.name='Goods';
 select set_config('request.jwt.claims','{"sub":"fa040000-0000-0000-0000-000000000012","role":"authenticated"}',true);
