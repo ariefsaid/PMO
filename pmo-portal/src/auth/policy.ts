@@ -358,12 +358,17 @@ const DSR_VALIDATE: Role[] = ['Admin', 'Finance'];
  *  (fillsRole — held key, or no key and the base level). An Admin list admits key holders only. */
 const dsrDefaultFills = (ctx: PolicyContext): boolean =>
   !ctx.dailyReportValidateRoles?.length && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager'));
-const dsrValidator = (role: Role | null, ctx: PolicyContext): boolean =>
-  has(DSR_VALIDATE, role)
-  || isOwnProjectPm(role, ctx)
-  || roleHasCapability(ctx.builtInRoleKey, 'daily_report_validate')
+/** The shipped correct audience: Admin, Finance and the project's own manager — their correction right (1041's
+ *  dsr_correct admits them, their own reports included) predates this round and is untouched by it. */
+const dsrShippedValidator = (role: Role | null, ctx: PolicyContext): boolean =>
+  has(DSR_VALIDATE, role) || isOwnProjectPm(role, ctx);
+/** The widened audience: the capability and validator-role routes of 2043/2290 plus the working default (FR-RSD-003). */
+const dsrWidenedValidator = (role: Role | null, ctx: PolicyContext): boolean =>
+  roleHasCapability(ctx.builtInRoleKey, 'daily_report_validate')
   || Boolean(ctx.builtInRoleKey && ctx.dailyReportValidateRoles?.includes(ctx.builtInRoleKey))
   || dsrDefaultFills(ctx);
+const dsrValidator = (role: Role | null, ctx: PolicyContext): boolean =>
+  dsrShippedValidator(role, ctx) || dsrWidenedValidator(role, ctx);
 const DSR_REVENUE: Role[] = ['Admin', 'Finance', 'Executive'];
 
 // #2578 quantity change requests (1127/1128, OD-QCR-2): author roles raise, edit and record; approver roles approve, never
@@ -581,11 +586,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     approve: (role, ctx) =>
       ctx.record?.viewOnly !== true && !!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId &&
       dsrValidator(role, ctx),
-    // The default validator is never the report's own author (dsr_validate's SoD; the correction becomes a new
-    // version the same rule guards, so the author of a validated report does not correct it either).
+    // A widened validator is never the report's own author: the default must not hand someone their own report
+    // to correct. The shipped audience (Admin, Finance, the project's own manager) keeps 1041's correction right,
+    // their own reports included.
     revise: (role, ctx) =>
-      ctx.record?.viewOnly !== true && !!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId &&
-      dsrValidator(role, ctx),
+      ctx.record?.viewOnly !== true
+      && (dsrShippedValidator(role, ctx)
+          || (!!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId && dsrWidenedValidator(role, ctx))),
   },
   // 2046: the Project Control Manager reads revenue on every project of its organisation (dsr_may_see_revenue); it writes none.
   dailySiteReportRevenue: { view: (role, ctx) => has(DSR_REVENUE, role) || isOwnProjectPm(role, ctx) || holds(ctx, 'project_control_manager') || (holds(ctx, 'quantity_surveyor') && ctx.record?.status === 'validated' && ctx.record?.qs_report_revenue_enabled === true) },

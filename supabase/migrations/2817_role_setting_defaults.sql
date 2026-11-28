@@ -35,7 +35,7 @@
 -- drops: get_dsr_validation_route(uuid) | "and pr.built_in_role = any (o.daily_report_validate_roles)" | same replacement as above
 -- drops: get_dsr_validation_route(uuid) | "and o.built_in_roles_enabled is true;" | the enabled gate moves into the effective-keys helper: an Admin-set list implies it, and the working default must not require it
 -- drops: report_crew_tool(uuid,uuid,text,integer,text,jsonb) | "if not (public.crew_tool_may_manage(v_crew.id) or v_crew.field_controller_id = v_uid) then" | split to add the 2803 default arm (site supervisor for a crew naming no controller); every shipped arm stays first
--- drops: stock_transfer_actor_ok(stock_transfers,text) | "where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.to_warehouse_id))), false) $$;" | split to add the 2803 receive arm: a destination that names no keeper is received by a member filling storekeeper (the sender still hits stock_assert_not_self_receive)
+-- drops: stock_transfer_actor_ok(public.stock_transfers,text) | "where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.to_warehouse_id))), false)" | split to add the 2817 receive arm: a destination that names no keeper is received by a member filling storekeeper (the sender still hits stock_assert_not_self_receive)
 -- drops: report_crew_tool(uuid,uuid,text,integer,text,jsonb) | "raise exception 'CTR_NOT_ALLOWED: only the crew''s field controller, a crew manager or the keeper of its site store reports a tool' using errcode = '42501';" | the refusal now names the site supervisor too (2041's precedent of naming the new holders)
 
 -- ── §1 daily-report validators: the working default beside the Admin's list (FR-RSD-003) ─────────────────────

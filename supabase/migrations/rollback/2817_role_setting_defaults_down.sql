@@ -1,8 +1,12 @@
 -- 2817_role_setting_defaults_down.sql — reverse of 2817_role_setting_defaults.sql (RR-3 who-acts defaults).
--- Restates each body from the migration 2803 replaced it with (the pre-2803 latest definitions) and drops the two
--- helpers. No data was seeded, so nothing else is removed.
+-- Every restated body is the latest dev body BEFORE 2817, verbatim: actor_has_role_capability and
+-- get_dsr_validation_route (2290), dsr_validation_queue (2441), stock_assert_keeper (1322),
+-- stock_transfer_actor_ok (1308, internal), crew_tool_is_reporter / crew_tool_can_report / report_crew_tool
+-- (2041), close_crew_tool_report (2048 — re-cut from 2821's coalesced body once 2821 is on dev). The two
+-- helpers 2817 created are dropped; 2690's search-path hardening is carried. ACLs are restored to the
+-- pre-2817 state: the internal receive gate stays internal.
 
--- ── §1 daily-report validators: back to the Admin-list-only rules ──────────────────────────────────────────────
+-- ── §1 daily-report validators: back to the Admin-list-only rules ──
 drop function public.dsr_fills_validate_role(uuid, uuid);
 drop function public.dsr_validate_role_keys(uuid);
 
@@ -19,6 +23,7 @@ create or replace function public.actor_has_role_capability(p_capability text) r
     )
   ) or coalesce(public.role_has_capability(public.actor_built_in_role(), p_capability), false)
 $$;
+
 create or replace function public.get_dsr_validation_route(p_report_id uuid)
   returns jsonb
   language plpgsql
@@ -118,7 +123,6 @@ begin
             then jsonb_build_object('validate_roles', to_jsonb(v_validate_roles))
             else '{}'::jsonb end;
 end $$;
-
 revoke all on function public.get_dsr_validation_route(uuid) from public, anon;
 grant execute on function public.get_dsr_validation_route(uuid) to authenticated;
 
@@ -161,7 +165,9 @@ begin
    limit 500;
 end $$;
 
--- ── §2 the keeper guard: back to named keepers and the Admin override ───────────────────────────────────────────
+
+
+-- ── §2 the keeper guard and the transfer receive gate: back to named keepers and the Admin override ──
 create or replace function public.stock_assert_keeper(p_org uuid, p_warehouse uuid, p_uid uuid) returns boolean
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_keeper boolean; v_admin boolean;
@@ -175,31 +181,48 @@ begin
   raise exception 'STK_NOT_KEEPER: you do not keep this warehouse' using errcode = 'P0001';
 end $$;
 
--- ── §4 the crew tool gates: back to the named-controller identity ───────────────────────────────────────────────
-create or replace function public.crew_tool_is_reporter() returns boolean
+
+create or replace function public.stock_transfer_actor_ok(p_t public.stock_transfers, p_side text) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(public.is_active_member() and (public.crew_can_manage() or exists (
+  select coalesce(
+         coalesce(public.role_rank(public.auth_role()) >= 50, false)
+      or (p_side in ('send', 'any') and (p_t.sent_by = auth.uid() or exists (select 1 from public.stock_warehouse_keepers k
+            where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.from_warehouse_id)))
+      or (p_side in ('receive', 'any') and (coalesce(p_t.to_user_id = auth.uid(), false) or exists (select 1 from public.stock_warehouse_keepers k
+            where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.to_warehouse_id))), false) $$;
+revoke all on function public.stock_transfer_actor_ok(public.stock_transfers, text) from public, anon, authenticated, service_role;
+grant execute on function public.stock_transfer_actor_ok(public.stock_transfers, text) to service_role;
+
+
+-- ── §3 the crew tool gates: report_crew_tool, is_reporter and can_report back to 2041; close_crew_tool_report
+--    to 2048 (its latest dev body) ──
+CREATE OR REPLACE FUNCTION public.crew_tool_is_reporter()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(public.is_active_member() and (public.crew_can_manage()
+    or exists (select 1 from public.crews s where s.org_id = public.auth_org_id() and public.crew_tool_may_manage(s.id))
+    or exists (
     select 1 from public.crews c where c.org_id = public.auth_org_id() and c.field_controller_id = auth.uid())), false)
-$$;
+$function$;
 revoke all on function public.crew_tool_is_reporter() from public, anon;
 grant execute on function public.crew_tool_is_reporter() to authenticated;
+
 CREATE OR REPLACE FUNCTION public.crew_tool_can_report(p_line uuid)
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-AS $function$
   select coalesce(public.is_active_member() and exists (
     select 1 from public.crew_tool_lines l join public.crews c on c.id = l.crew_id
      where l.id = p_line and l.org_id = public.auth_org_id()
        and (public.crew_tool_may_manage(c.id) or c.field_controller_id = auth.uid())), false)
-$function$
-;
+$function$;
 
--- ── §3 the report RPC: report_crew_tool back to 2041's named-controller guard, close_crew_tool_report to its
---    latest dev body (2048, own-write-off refusal included); correct_crew_tool_report is not restated (2817 never
---    touches it) ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
 CREATE OR REPLACE FUNCTION public.report_crew_tool(p_id uuid, p_line uuid, p_kind text, p_qty integer, p_note text, p_photos jsonb)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -308,8 +331,7 @@ begin
     jsonb_build_object('line_id', v_line.id, 'kind', p_kind, 'qty', p_qty, 'task_id', v_task));
   perform set_config('pmo.crew_tool_rpc', 'off', true);
   return p_id;
-end $function$
-;
+end $function$;
 
 
 CREATE OR REPLACE FUNCTION public.close_crew_tool_report(p_report uuid, p_resolution text)
@@ -362,66 +384,5 @@ begin
   perform public.log_audit('crew_tool.close', v_org, v_uid, v_rep.id,
     jsonb_build_object('resolution', p_resolution, 'qty', v_rep.qty, 'kind', v_rep.kind));
   perform set_config('pmo.crew_tool_rpc', 'off', true);
-end $function$
-;
-
--- ── §2 tasks from an issue ───────────────────────────────────────────────────────────────────────────────────────────────────────
-create or replace function public.actor_may_task_issue(p_work_order uuid) returns boolean
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(public.is_active_member() and (
-      public.auth_role() in ('Admin','Executive','Project Manager','Finance')
-      or (public.actor_holds_job_role('site_supervisor')                                                   -- mut:rr_ss_task
-          and exists (select 1 from public.work_orders w
-                       where w.id = p_work_order and w.org_id = public.auth_org_id()
-                         and (w.responsible_person_id = auth.uid()
-                              or exists (select 1 from public.work_order_crews r join public.crews c on c.id = r.crew_id
-                                          where r.work_order_id = w.id and c.field_controller_id = auth.uid()
-                                            and public.native_org_today(r.org_id) between r.valid_from                -- mut:rr_ss_task_current
-                                                and coalesce(r.valid_to, 'infinity'::date)))))), false)
-$$;
-
--- ── §3 the cleared-for-site checklist ────────────────────────────────────────────────────────────────────────────────────────────
-create or replace function public.actor_may_tick_clearances(p_person uuid) returns boolean
-  language sql stable security definer set search_path = public, pg_temp as $$
-  -- An Admin is exempt from the own-record test: an organisation with one Admin must still be able to clear that Admin.
-  select coalesce(public.is_active_member() and (public.auth_role() = 'Admin'                                     -- mut:rr_clear_own_all
-                  or ((public.auth_role() = 'Project Manager' or public.actor_holds_job_role('hr_officer'))     -- mut:rr_hr_clear
-                      and not exists (select 1 from public.people w where w.id = p_person and w.profile_id = auth.uid()))), false)  -- mut:rr_hr_clear_own
-$$;
-
--- ── §4 the identity link ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-create function public.people_identity_link_guard() returns trigger
-  language plpgsql set search_path = public, pg_temp as $$
-begin
-  -- Definers and the service role write as their owner, not as a signed-in caller.
-  if current_user <> 'authenticated' then return new; end if;
-  if new.profile_id is not distinct from old.profile_id then return new; end if;
-  if coalesce(public.auth_role() = 'Admin', false) then return new; end if;
-  if new.profile_id = auth.uid() or old.profile_id = auth.uid() then                                         -- mut:rr_identity_self
-    raise exception 'PPL_PROFILE_SELF: only an Admin can link or unlink their own person record' using errcode = '42501';
-  end if;
-  return new;
-end $$;
-revoke all on function public.people_identity_link_guard() from public, anon, authenticated;
-
-create trigger people_identity_link_guard before update of profile_id on public.people
-  for each row execute function public.people_identity_link_guard();
-
--- ── §5 the people-team policies state active membership in the policy itself (as every permissive policy on these tables does) ──
-alter policy people_insert on public.people
-  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and (select public.actor_may_write_people()));
-alter policy person_clearances_insert on public.person_clearances
-  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_tick_clearances(person_id));
-alter policy person_clearances_update on public.person_clearances
-  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_tick_clearances(person_id))
-  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_tick_clearances(person_id));
-alter policy person_clearances_delete on public.person_clearances
-  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_tick_clearances(person_id));
-alter policy document_types_insert on public.document_types
-  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_manage_document_types(applies_to, is_medical));
-alter policy document_types_update on public.document_types
-  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_manage_document_types(applies_to, is_medical))
-  with check (org_id = (select public.auth_org_id()));
-
-;
+end $function$;
 
