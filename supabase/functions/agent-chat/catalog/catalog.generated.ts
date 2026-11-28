@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "541b1476a2c0",
+  "version": "86fac5919af1",
   "entities": [
     {
       "key": "budget_line_items",
@@ -389,6 +389,20 @@ export const CATALOG: Catalog = {
         }
       ],
       "groupUnrestricted": true,
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "overdue_work",
+      "kind": "recipe",
+      "table": "",
+      "recipe": "overdue_work",
+      "description": {
+        "en": "Overdue work",
+        "id": "Pekerjaan terlambat"
+      },
+      "aliases": [],
+      "columns": [],
       "money": false,
       "wave": 1
     },
@@ -1551,6 +1565,34 @@ export const CATALOG: Catalog = {
       ],
       "groupUnrestricted": true,
       "planKey": "stock",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "stock_movements",
+      "kind": "recipe",
+      "table": "",
+      "recipe": "stock_movements",
+      "description": {
+        "en": "Stock movements",
+        "id": "Pergerakan stok"
+      },
+      "aliases": [],
+      "columns": [],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "stock_on_hand",
+      "kind": "recipe",
+      "table": "",
+      "recipe": "stock_on_hand",
+      "description": {
+        "en": "Stock on hand",
+        "id": "Stok tersedia"
+      },
+      "aliases": [],
+      "columns": [],
       "money": false,
       "wave": 1
     },
