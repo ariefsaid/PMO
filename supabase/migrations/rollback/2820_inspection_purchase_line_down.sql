@@ -1,4 +1,4 @@
--- Reverses 2816: tpi_raise_purchase as in 2045 (the Draft is created with no line).
+-- Reverses 2820: tpi_raise_purchase as in 2045 (the Draft is created with no line).
 
 CREATE OR REPLACE FUNCTION public.tpi_raise_purchase(p_id uuid, p_procurement_id uuid DEFAULT NULL::uuid, p_title text DEFAULT NULL::text)
  RETURNS uuid
