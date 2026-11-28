@@ -14,6 +14,8 @@
 // No @-alias (Deno has no Vite alias).
 import type { AgentAction, DeputyContext, ReadQueryBuilder, SupabaseLikeWithWrites } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import { resolveAgentEntity } from './entityCatalog.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
+import { entityVisible } from './catalog/entityVisible.ts';
 import { isEntityAllowed, keyForEntity, notOnPlanError, writeRefusal } from './featureSwitches.ts';
 import {
   QUERY_ENTITY_SCHEMA,
@@ -87,6 +89,11 @@ export async function runRead(input: unknown, ctx: DeputyContext): Promise<
   // anyway (or a stale snapshot from a continuation pass). Typed so the model says "not on your plan".
   if (!isEntityAllowed(entityKey, ctx.featureSwitches)) {
     return { ...notOnPlanError(keyForEntity(entityKey) ?? 'unknown') };
+  }
+  // One visibility rule for both read paths: the catalog entry's plan switch and role hint (catalog/visible.ts).
+  const catalogEntity = CATALOG.entities.find((e) => e.key === entityKey);
+  if (catalogEntity && !entityVisible(catalogEntity, { role: ctx.role ?? null, switches: ctx.featureSwitches })) {
+    return { error: `${entityKey} is not available for your role`, code: 'NOT_AVAILABLE_FOR_ROLE' };
   }
   // Migration 0350: only the four money roles read bills and payments. Say so rather than return RLS's empty list,
   // which the model would report as "there are none". An unknown role is refused too (allow-list).

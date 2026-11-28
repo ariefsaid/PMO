@@ -1,4 +1,5 @@
 import { runRead } from './actions.ts';
+import { entityVisible } from './catalog/entityVisible.ts';
 import { CATALOG } from './catalog/catalog.generated.ts';
 import type { DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 
@@ -9,7 +10,8 @@ for (const entity of CATALOG.entities.filter((item) => item.kind === 'table' && 
       const supabase = { from() { calls++; return { select() { return { limit() { return Promise.resolve({ data: [], error: null }); } }; } }; } };
       const ctx = { role, featureSwitches: null, supabase } as unknown as DeputyContext;
       const result = await runRead({ entity: entity.key }, ctx);
-      if (role === 'Engineer') {
+      // The entity's own role hint decides (the same rule `read` applies): a role outside it is refused before the DB.
+      if (role === 'Engineer' || !entityVisible(entity, { role, switches: null })) {
         if (!('code' in result) || result.code !== 'NOT_AVAILABLE_FOR_ROLE' || calls !== 0) throw new Error(`expected refusal before DB: ${JSON.stringify(result)}, calls=${calls}`);
       } else if (calls !== 1 || !('rows' in result)) throw new Error(`expected allowed read: ${JSON.stringify(result)}, calls=${calls}`);
     });
