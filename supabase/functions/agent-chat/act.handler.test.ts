@@ -55,6 +55,7 @@ Deno.test('AC-ACG-025 prepares without writing and fails closed on plan changes'
     assertEquals(writes, 0);
     assertEquals(await actAction.run(prepared.value, { ...ctx, featureSwitches: null }), { error: PLAN_UNVERIFIED_ERROR, code: 'PLAN_UNVERIFIED' });
     assertEquals((await actAction.run(prepared.value, { ...ctx, featureSwitches: { stock: false } }) as { code?: string }).code, 'FEATURE_OFF');
+    assertEquals(await actAction.run(prepared.value, { ...ctx, role: 'Finance' }), { error: 'Action unavailable.' });
     assertEquals(writes, 0);
     assertEquals(actAction.validatePrepared!({ name: action.name, args: { title: 'Test', other: true } }).ok, false);
   } finally { CATALOG.actions.pop(); }

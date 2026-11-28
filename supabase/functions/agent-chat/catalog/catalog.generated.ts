@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "8645b17cd4aa",
+  "version": "c09ecf2c633a",
   "entities": [
     {
       "key": "budget_line_items",
@@ -1881,17 +1881,202 @@ export const CATALOG: Catalog = {
         }
       ],
       "description": {
-        "en": "create automation",
-        "id": "create automation"
+        "en": "Create an automation",
+        "id": "Buat otomatisasi"
       },
       "aliases": [],
       "summary": {
-        "en": "create automation",
-        "id": "create automation"
+        "en": "Create an automation",
+        "id": "Buat otomatisasi"
       },
       "job": "automation",
       "group": "office",
       "planKey": "agent_assistant"
+    },
+    {
+      "name": "create_expense_claim_draft",
+      "kind": "custom",
+      "target": "expenseClaim",
+      "fixed": {},
+      "args": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "title",
+            "id": "title"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "purpose",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "purpose",
+            "id": "purpose"
+          }
+        },
+        {
+          "name": "project",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "project",
+            "id": "project"
+          }
+        },
+        {
+          "name": "budgetCategory",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "budgetCategory",
+            "id": "budgetCategory"
+          }
+        },
+        {
+          "name": "lines",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "lines",
+            "id": "lines"
+          },
+          "items": [
+            {
+              "name": "date",
+              "type": "date",
+              "required": true,
+              "description": {
+                "en": "date",
+                "id": "date"
+              }
+            },
+            {
+              "name": "type",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "type",
+                "id": "type"
+              }
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "description",
+                "id": "description"
+              }
+            },
+            {
+              "name": "amount",
+              "type": "number",
+              "required": true,
+              "description": {
+                "en": "amount",
+                "id": "amount"
+              },
+              "minimum": 0
+            }
+          ]
+        }
+      ],
+      "description": {
+        "en": "Save expense claim {title}; add receipts in the app",
+        "id": "Simpan klaim biaya {title}; tambahkan bukti di aplikasi"
+      },
+      "summary": {
+        "en": "Save expense claim {title}; add receipts in the app",
+        "id": "Simpan klaim biaya {title}; tambahkan bukti di aplikasi"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "ENG-8",
+      "link": "/expenses/:id"
+    },
+    {
+      "name": "create_incident",
+      "kind": "insert",
+      "target": "incident_reports",
+      "fixed": {},
+      "args": [
+        {
+          "name": "incident_date",
+          "type": "date",
+          "required": true,
+          "description": {
+            "en": "incident_date",
+            "id": "incident_date"
+          }
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "type",
+            "id": "type"
+          }
+        },
+        {
+          "name": "severity",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "severity",
+            "id": "severity"
+          },
+          "enum": [
+            "Low",
+            "Medium",
+            "High",
+            "Critical"
+          ]
+        },
+        {
+          "name": "location",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "location",
+            "id": "location"
+          }
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "description",
+            "id": "description"
+          }
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "project_id",
+            "id": "project_id"
+          }
+        }
+      ],
+      "description": {
+        "en": "Create incident on {incident_date}",
+        "id": "Buat insiden pada {incident_date}"
+      },
+      "summary": {
+        "en": "Create incident on {incident_date}",
+        "id": "Buat insiden pada {incident_date}"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "ENG-9",
+      "link": "/incidents/:id"
     },
     {
       "name": "draft_invoice",
@@ -1950,13 +2135,13 @@ export const CATALOG: Catalog = {
         }
       ],
       "description": {
-        "en": "draft invoice",
-        "id": "draft invoice"
+        "en": "Prepare an invoice draft",
+        "id": "Siapkan draf faktur"
       },
       "aliases": [],
       "summary": {
-        "en": "draft invoice",
-        "id": "draft invoice"
+        "en": "Prepare an invoice draft",
+        "id": "Siapkan draf faktur"
       },
       "job": "AR-1",
       "group": "finance",
@@ -2027,13 +2212,13 @@ export const CATALOG: Catalog = {
         }
       ],
       "description": {
-        "en": "log crm activity",
-        "id": "log crm activity"
+        "en": "Log a CRM activity",
+        "id": "Catat aktivitas CRM"
       },
       "aliases": [],
       "summary": {
-        "en": "log crm activity",
-        "id": "log crm activity"
+        "en": "Log a CRM activity",
+        "id": "Catat aktivitas CRM"
       },
       "job": "PM-11",
       "group": "office",
@@ -2042,6 +2227,93 @@ export const CATALOG: Catalog = {
         "action": "create",
         "entity": "contactActivity"
       }
+    },
+    {
+      "name": "raise_quantity_change",
+      "kind": "rpc",
+      "target": "qcr_raise",
+      "fixed": {},
+      "args": [
+        {
+          "name": "workOrder",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "workOrder",
+            "id": "workOrder"
+          },
+          "param": "p_work_order_id"
+        },
+        {
+          "name": "lines",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "lines",
+            "id": "lines"
+          },
+          "items": [
+            {
+              "name": "boqItemId",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "boqItemId",
+                "id": "boqItemId"
+              }
+            },
+            {
+              "name": "requestedQuantity",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "requestedQuantity",
+                "id": "requestedQuantity"
+              }
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "reason",
+                "id": "reason"
+              }
+            }
+          ]
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "note",
+            "id": "note"
+          },
+          "param": "p_note"
+        }
+      ],
+      "description": {
+        "en": "Raise quantity change for {workOrder}",
+        "id": "Ajukan perubahan kuantitas untuk {workOrder}"
+      },
+      "summary": {
+        "en": "Raise quantity change for {workOrder}",
+        "id": "Ajukan perubahan kuantitas untuk {workOrder}"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "quantity changes",
+      "payload": [
+        {
+          "param": "p_lines",
+          "from": [
+            "lines"
+          ]
+        }
+      ],
+      "clientRequestParam": "p_client_request_id",
+      "link": "/quantity-changes/:id"
     },
     {
       "name": "remind_overdue",
@@ -2061,16 +2333,936 @@ export const CATALOG: Catalog = {
         }
       ],
       "description": {
-        "en": "remind overdue",
-        "id": "remind overdue"
+        "en": "Remind people about overdue tasks",
+        "id": "Ingatkan tugas yang terlambat"
       },
       "aliases": [],
       "summary": {
-        "en": "remind overdue",
-        "id": "remind overdue"
+        "en": "Remind people about overdue tasks",
+        "id": "Ingatkan tugas yang terlambat"
       },
       "job": "PM-2",
       "group": "office"
+    },
+    {
+      "name": "save_equipment_usage",
+      "kind": "rpc",
+      "target": "save_equipment_usage",
+      "fixed": {},
+      "args": [
+        {
+          "name": "entry",
+          "type": "object",
+          "required": true,
+          "description": {
+            "en": "entry",
+            "id": "entry"
+          },
+          "param": "p_entry",
+          "items": [
+            {
+              "name": "work_order_id",
+              "type": "uuid",
+              "required": false,
+              "description": {
+                "en": "work_order_id",
+                "id": "work_order_id"
+              }
+            },
+            {
+              "name": "discipline_id",
+              "type": "uuid",
+              "required": false,
+              "description": {
+                "en": "discipline_id",
+                "id": "discipline_id"
+              }
+            },
+            {
+              "name": "id",
+              "type": "uuid",
+              "required": false,
+              "description": {
+                "en": "id",
+                "id": "id"
+              }
+            },
+            {
+              "name": "asset_id",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "asset_id",
+                "id": "asset_id"
+              }
+            },
+            {
+              "name": "project_id",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "project_id",
+                "id": "project_id"
+              }
+            },
+            {
+              "name": "work_date",
+              "type": "date",
+              "required": true,
+              "description": {
+                "en": "work_date",
+                "id": "work_date"
+              }
+            },
+            {
+              "name": "quantity",
+              "type": "number",
+              "required": true,
+              "description": {
+                "en": "quantity",
+                "id": "quantity"
+              },
+              "minimum": 0
+            },
+            {
+              "name": "unit",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "unit",
+                "id": "unit"
+              },
+              "enum": [
+                "hours",
+                "days"
+              ]
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "kind",
+                "id": "kind"
+              },
+              "enum": [
+                "work",
+                "standby"
+              ]
+            },
+            {
+              "name": "fuel_litres",
+              "type": "number",
+              "required": false,
+              "description": {
+                "en": "fuel_litres",
+                "id": "fuel_litres"
+              }
+            },
+            {
+              "name": "trips",
+              "type": "number",
+              "required": false,
+              "description": {
+                "en": "trips",
+                "id": "trips"
+              }
+            },
+            {
+              "name": "note",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "note",
+                "id": "note"
+              }
+            }
+          ]
+        }
+      ],
+      "description": {
+        "en": "Save equipment usage draft",
+        "id": "Simpan draf penggunaan alat"
+      },
+      "summary": {
+        "en": "Save equipment usage draft",
+        "id": "Simpan draf penggunaan alat"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "ENG-10",
+      "link": "/equipment"
+    },
+    {
+      "name": "save_material_request_draft",
+      "kind": "rpc",
+      "target": "mrq_save_draft",
+      "fixed": {},
+      "args": [
+        {
+          "name": "request",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "request",
+            "id": "request"
+          },
+          "param": "p_request_id"
+        },
+        {
+          "name": "workOrder",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "workOrder",
+            "id": "workOrder"
+          }
+        },
+        {
+          "name": "neededBy",
+          "type": "date",
+          "required": false,
+          "description": {
+            "en": "neededBy",
+            "id": "neededBy"
+          }
+        },
+        {
+          "name": "toWarehouse",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "toWarehouse",
+            "id": "toWarehouse"
+          }
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "note",
+            "id": "note"
+          }
+        },
+        {
+          "name": "section",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "section",
+            "id": "section"
+          }
+        },
+        {
+          "name": "lines",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "lines",
+            "id": "lines"
+          },
+          "items": [
+            {
+              "name": "item",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "item",
+                "id": "item"
+              }
+            },
+            {
+              "name": "quantity",
+              "type": "number",
+              "required": true,
+              "description": {
+                "en": "quantity",
+                "id": "quantity"
+              },
+              "minimum": 0
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "reason",
+                "id": "reason"
+              }
+            }
+          ]
+        }
+      ],
+      "description": {
+        "en": "Save material request draft for {workOrder}",
+        "id": "Simpan draf permintaan material untuk {workOrder}"
+      },
+      "summary": {
+        "en": "Save material request draft for {workOrder}",
+        "id": "Simpan draf permintaan material untuk {workOrder}"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "ENG-6",
+      "payload": [
+        {
+          "param": "p_header",
+          "from": [
+            "workOrder",
+            "neededBy",
+            "toWarehouse",
+            "note",
+            "section"
+          ]
+        },
+        {
+          "param": "p_lines",
+          "from": [
+            "lines"
+          ]
+        }
+      ],
+      "clientRequestParam": "p_client_request_id",
+      "link": "/material-requests/:id",
+      "planKey": "stock"
+    },
+    {
+      "name": "save_site_report_draft",
+      "kind": "rpc",
+      "target": "dsr_save_draft",
+      "fixed": {},
+      "args": [
+        {
+          "name": "report",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "report",
+            "id": "report"
+          }
+        },
+        {
+          "name": "workOrder",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "workOrder",
+            "id": "workOrder"
+          }
+        },
+        {
+          "name": "workDate",
+          "type": "date",
+          "required": true,
+          "description": {
+            "en": "workDate",
+            "id": "workDate"
+          }
+        },
+        {
+          "name": "variant",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "variant",
+            "id": "variant"
+          }
+        },
+        {
+          "name": "startTime",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "startTime",
+            "id": "startTime"
+          }
+        },
+        {
+          "name": "endTime",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "endTime",
+            "id": "endTime"
+          }
+        },
+        {
+          "name": "weather",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "weather",
+            "id": "weather"
+          }
+        },
+        {
+          "name": "weatherNote",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "weatherNote",
+            "id": "weatherNote"
+          }
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "note",
+            "id": "note"
+          }
+        },
+        {
+          "name": "crew",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "crew",
+            "id": "crew"
+          }
+        },
+        {
+          "name": "person",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "person",
+            "id": "person"
+          }
+        },
+        {
+          "name": "area",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "area",
+            "id": "area"
+          }
+        },
+        {
+          "name": "progress",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "progress",
+            "id": "progress"
+          },
+          "items": [
+            {
+              "name": "workOrderLineId",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "workOrderLineId",
+                "id": "workOrderLineId"
+              }
+            },
+            {
+              "name": "subStage",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "subStage",
+                "id": "subStage"
+              }
+            },
+            {
+              "name": "quantity",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "quantity",
+                "id": "quantity"
+              }
+            },
+            {
+              "name": "sectionId",
+              "type": "uuid",
+              "required": false,
+              "description": {
+                "en": "sectionId",
+                "id": "sectionId"
+              }
+            }
+          ]
+        },
+        {
+          "name": "idle",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "idle",
+            "id": "idle"
+          },
+          "items": [
+            {
+              "name": "minutes",
+              "type": "integer",
+              "required": true,
+              "description": {
+                "en": "minutes",
+                "id": "minutes"
+              },
+              "minimum": 0
+            },
+            {
+              "name": "reasonId",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "reasonId",
+                "id": "reasonId"
+              }
+            }
+          ]
+        },
+        {
+          "name": "consumables",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "consumables",
+            "id": "consumables"
+          },
+          "items": [
+            {
+              "name": "stockItemId",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "stockItemId",
+                "id": "stockItemId"
+              }
+            },
+            {
+              "name": "quantity",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "quantity",
+                "id": "quantity"
+              }
+            },
+            {
+              "name": "workOrderLineId",
+              "type": "uuid",
+              "required": false,
+              "description": {
+                "en": "workOrderLineId",
+                "id": "workOrderLineId"
+              }
+            }
+          ]
+        }
+      ],
+      "description": {
+        "en": "Save site report for {workOrder} on {workDate}",
+        "id": "Simpan laporan lapangan {workOrder} tanggal {workDate}"
+      },
+      "summary": {
+        "en": "Save site report for {workOrder} on {workDate}",
+        "id": "Simpan laporan lapangan {workOrder} tanggal {workDate}"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "CF-FC-1",
+      "payload": [
+        {
+          "param": "p",
+          "from": [
+            "report",
+            "workOrder",
+            "workDate",
+            "variant",
+            "startTime",
+            "endTime",
+            "weather",
+            "weatherNote",
+            "note",
+            "crew",
+            "person",
+            "area",
+            "progress",
+            "idle",
+            "consumables"
+          ]
+        }
+      ],
+      "link": "/site-reports/:id"
+    },
+    {
+      "name": "save_stock_draft",
+      "kind": "custom",
+      "target": "stockDraft",
+      "fixed": {},
+      "args": [
+        {
+          "name": "document",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "document",
+            "id": "document"
+          }
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "kind",
+            "id": "kind"
+          },
+          "enum": [
+            "receive",
+            "transfer",
+            "issue",
+            "return",
+            "adjustment",
+            "count",
+            "opening"
+          ]
+        },
+        {
+          "name": "warehouseId",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "warehouseId",
+            "id": "warehouseId"
+          }
+        },
+        {
+          "name": "toWarehouseId",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "toWarehouseId",
+            "id": "toWarehouseId"
+          }
+        },
+        {
+          "name": "projectId",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "projectId",
+            "id": "projectId"
+          }
+        },
+        {
+          "name": "workOrderId",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "workOrderId",
+            "id": "workOrderId"
+          }
+        },
+        {
+          "name": "procurementId",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "procurementId",
+            "id": "procurementId"
+          }
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "reason",
+            "id": "reason"
+          }
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "note",
+            "id": "note"
+          }
+        },
+        {
+          "name": "occurredOn",
+          "type": "date",
+          "required": false,
+          "description": {
+            "en": "occurredOn",
+            "id": "occurredOn"
+          }
+        },
+        {
+          "name": "lines",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "lines",
+            "id": "lines"
+          },
+          "items": [
+            {
+              "name": "itemId",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "itemId",
+                "id": "itemId"
+              }
+            },
+            {
+              "name": "quantity",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "quantity",
+                "id": "quantity"
+              }
+            },
+            {
+              "name": "unitCost",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "unitCost",
+                "id": "unitCost"
+              }
+            },
+            {
+              "name": "boqItemId",
+              "type": "uuid",
+              "required": false,
+              "description": {
+                "en": "boqItemId",
+                "id": "boqItemId"
+              }
+            },
+            {
+              "name": "sourceLineId",
+              "type": "uuid",
+              "required": false,
+              "description": {
+                "en": "sourceLineId",
+                "id": "sourceLineId"
+              }
+            },
+            {
+              "name": "countedQuantity",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "countedQuantity",
+                "id": "countedQuantity"
+              }
+            },
+            {
+              "name": "direction",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "direction",
+                "id": "direction"
+              },
+              "enum": [
+                "in",
+                "out"
+              ]
+            },
+            {
+              "name": "rejected",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "rejected",
+                "id": "rejected"
+              }
+            },
+            {
+              "name": "rejectNote",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "rejectNote",
+                "id": "rejectNote"
+              }
+            }
+          ]
+        }
+      ],
+      "description": {
+        "en": "Save stock document draft",
+        "id": "Simpan draf dokumen stok"
+      },
+      "summary": {
+        "en": "Save stock document draft",
+        "id": "Simpan draf dokumen stok"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "ENG-7",
+      "planKey": "stock",
+      "link": "/stock/:id"
+    },
+    {
+      "name": "submit_equipment_usage",
+      "kind": "rpc",
+      "target": "transition_equipment_usage",
+      "fixed": {
+        "p_to": "Submitted"
+      },
+      "args": [
+        {
+          "name": "usage",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "usage",
+            "id": "usage"
+          },
+          "param": "p_id"
+        }
+      ],
+      "description": {
+        "en": "Submit equipment usage {usage}",
+        "id": "Kirim penggunaan alat {usage}"
+      },
+      "summary": {
+        "en": "Submit equipment usage {usage}",
+        "id": "Kirim penggunaan alat {usage}"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "ENG-10",
+      "link": "/equipment"
+    },
+    {
+      "name": "submit_expense_claim",
+      "kind": "rpc",
+      "target": "transition_expense_claim",
+      "fixed": {
+        "p_to": "Submitted"
+      },
+      "args": [
+        {
+          "name": "claim",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "claim",
+            "id": "claim"
+          },
+          "param": "p_id"
+        }
+      ],
+      "description": {
+        "en": "Submit expense claim {claim}",
+        "id": "Kirim klaim biaya {claim}"
+      },
+      "summary": {
+        "en": "Submit expense claim {claim}",
+        "id": "Kirim klaim biaya {claim}"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "ENG-8",
+      "link": "/expenses/:id"
+    },
+    {
+      "name": "submit_material_request",
+      "kind": "rpc",
+      "target": "mrq_submit",
+      "fixed": {},
+      "args": [
+        {
+          "name": "request",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "request",
+            "id": "request"
+          },
+          "param": "p_request_id"
+        }
+      ],
+      "description": {
+        "en": "Submit material request {request}",
+        "id": "Kirim permintaan material {request}"
+      },
+      "summary": {
+        "en": "Submit material request {request}",
+        "id": "Kirim permintaan material {request}"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "ENG-6",
+      "clientRequestParam": "p_client_request_id",
+      "link": "/material-requests/:id",
+      "planKey": "stock"
+    },
+    {
+      "name": "submit_quantity_change",
+      "kind": "rpc",
+      "target": "qcr_submit",
+      "fixed": {},
+      "args": [
+        {
+          "name": "request",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "request",
+            "id": "request"
+          },
+          "param": "p_request_id"
+        }
+      ],
+      "description": {
+        "en": "Submit quantity change {request}",
+        "id": "Kirim perubahan kuantitas {request}"
+      },
+      "summary": {
+        "en": "Submit quantity change {request}",
+        "id": "Kirim perubahan kuantitas {request}"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "quantity changes",
+      "link": "/quantity-changes/:id"
+    },
+    {
+      "name": "submit_site_report",
+      "kind": "rpc",
+      "target": "dsr_submit",
+      "fixed": {},
+      "args": [
+        {
+          "name": "report",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "report",
+            "id": "report"
+          },
+          "param": "p_report"
+        }
+      ],
+      "description": {
+        "en": "Submit site report {report}",
+        "id": "Kirim laporan lapangan {report}"
+      },
+      "summary": {
+        "en": "Submit site report {report}",
+        "id": "Kirim laporan lapangan {report}"
+      },
+      "aliases": [],
+      "group": "site",
+      "job": "CF-FC-1",
+      "link": "/site-reports/:id"
     },
     {
       "name": "update_task_status",
@@ -2104,13 +3296,13 @@ export const CATALOG: Catalog = {
         }
       ],
       "description": {
-        "en": "update task status",
-        "id": "update task status"
+        "en": "Update task status",
+        "id": "Perbarui status tugas"
       },
       "aliases": [],
       "summary": {
-        "en": "update task status",
-        "id": "update task status"
+        "en": "Update task status",
+        "id": "Perbarui status tugas"
       },
       "job": "ENG-11",
       "group": "everyone",

@@ -1,10 +1,15 @@
 import type { CatalogAction } from './types.ts';
 import type { DeputyContext, SupabaseLikeWithWrites } from '../../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import { asRpc } from '../looseClient.ts';
+import { buildSitePayload } from './sitePayload.ts';
 
 export function buildPayload(a: CatalogAction, args: Record<string, unknown>, clientRequestId: string): Record<string, unknown> {
   const mappings = a.payload ?? [];
   const grouped = new Set(mappings.flatMap((mapping) => mapping.from));
+  const names = new Set(a.args.map((arg) => arg.name));
+  const safeArgs = Object.fromEntries(Object.entries(args).filter(([key]) => names.has(key)));
+  const site = mappings.length ? buildSitePayload(a.name, safeArgs, clientRequestId) : undefined;
+  if (site && mappings.every((mapping) => mapping.param in site && mapping.from.every((key) => names.has(key)))) return { ...site, ...a.fixed };
   const out: Record<string, unknown> = {};
   for (const arg of a.args) {
     const value = args[arg.name];

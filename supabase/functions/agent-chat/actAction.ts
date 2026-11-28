@@ -7,11 +7,14 @@ import { writeRefusal } from './featureSwitches.ts';
 import { asLoose, readOne } from './looseClient.ts';
 import { BASE_ACTION_BY_NAME } from './actionCatalog.ts';
 import { dispatchActionForced } from './confirmedAction.ts';
+import { runStockDraft } from './catalog/customs/stockDraft.ts';
+import { runExpenseClaim } from './catalog/customs/expenseClaim.ts';
 
 type ActInput = { name: string; args: Record<string, unknown> };
 const lookup = (name: string) => CATALOG.actions.find((action) => action.name === name);
 type ExistingAction = AgentAction & { validate: (input: unknown) => { ok: true; value: unknown } | { ok: false; error: string }; summarize?: (input: never) => string };
 const existing = (target: string) => BASE_ACTION_BY_NAME.get(target) as ExistingAction | undefined;
+const legacyTarget = (target: string) => ['create_activity', 'update_task_status', 'draft_invoice', 'remind_overdue', 'create_automation'].includes(target);
 function validate(input: unknown): { ok: true; value: ActInput } | { ok: false; error: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'Invalid action request.' };
   const record = input as Record<string, unknown>;
@@ -20,7 +23,7 @@ function validate(input: unknown): { ok: true; value: ActInput } | { ok: false; 
   if (!action) return { ok: false, error: 'Unknown action.' };
   const result = validateArgs(action.args, record.args);
   if (!result.ok) return { ok: false, error: result.problems.join('; ') };
-  if (action.kind === 'custom') {
+  if (action.kind === 'custom' && legacyTarget(action.target)) {
     const target = existing(action.target);
     if (!target) return { ok: false, error: 'Action unavailable.' };
     const checked = target.validate(result.value);
@@ -35,7 +38,7 @@ function validatePrepared(input: unknown): { ok: true; value: ActInput } | { ok:
   const record = input as Record<string, unknown>;
   if (Object.keys(record).some((key) => key !== 'name' && key !== 'args') || typeof record.name !== 'string') return { ok: false, error: 'Invalid action request.' };
   const action = lookup(record.name);
-  if (!action || action.kind !== 'custom') return validate(input);
+  if (!action || action.kind !== 'custom' || !legacyTarget(action.target)) return validate(input);
   const target = existing(action.target);
   if (!target) return { ok: false, error: 'Action unavailable.' };
   const checked = target.validatePrepared ? target.validatePrepared(record.args) : target.validate(record.args);
@@ -57,7 +60,7 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
     if (!result.ok) return { ok: false, error: { error: result.error } };
     const action = lookup(result.value.name)!;
     if (!actionVisible(action, { role: ctx.role ?? null, switches: ctx.featureSwitches })) return { ok: false, error: { error: 'Action unavailable.' } };
-    if (action.kind === 'custom') {
+    if (action.kind === 'custom' && legacyTarget(action.target)) {
       const target = existing(action.target);
       if (!target) return { ok: false, error: { error: 'Action unavailable.' } };
       if (target.prepare) {
@@ -90,11 +93,13 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
       if (refusal) return refusal;
     }
     if (!actionVisible(action, { role: ctx.role ?? null, switches: ctx.featureSwitches })) return { error: 'Action unavailable.' };
-    if (action.kind === 'custom') {
+    if (action.kind === 'custom' && legacyTarget(action.target)) {
       const target = existing(action.target);
       return target ? await dispatchActionForced(target, result.value.args, ctx) : { error: 'Action unavailable.' };
     }
-    if (action.clientRequestParam && !ctx.approvalId) return { error: 'Approval reference is required.' };
+    if ((action.clientRequestParam || ['stockDraft', 'dsr_save_draft'].includes(action.target)) && !ctx.approvalId) return { error: 'Approval reference is required.' };
+    if (action.target === 'stockDraft') return await runStockDraft(result.value.args, ctx, ctx.approvalId!);
+    if (action.target === 'expenseClaim') return await runExpenseClaim(result.value.args, ctx);
     return await runCatalogAction(action, result.value.args, ctx, ctx.approvalId ?? '');
   },
 };
