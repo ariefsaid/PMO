@@ -12,6 +12,7 @@ export interface CatalogEntity {
   description: Localised;            // <= 160 chars each
   aliases: string[];                 // search words, en and id mixed
   columns: CatalogColumn[];          // never includes the tenancy column
+  groupUnrestricted?: boolean;        // legacy entries without a group-by whitelist
   requiredFilter?: string;
   internalFilters?: { column: string; value: null }[];
   planKey?: string;                  // undefined = core

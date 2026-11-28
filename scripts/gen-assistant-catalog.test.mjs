@@ -8,3 +8,20 @@ test('database facts are public and independent of input order', () => {
   assert.deepEqual(normaliseFacts(a), normaliseFacts(b));
   assert.deepEqual(normaliseFacts(a).tables.map(t => t.name), ['a', 'b']);
 });
+
+import { buildCatalog, renderCatalog } from './lib/assistant-catalog.mjs';
+const facts = { tables: [{ name: 'contacts', columns: [{name:'id',udt_name:'uuid',select:true},{name:'email',udt_name:'text',select:true},{name:'org_id',udt_name:'uuid',select:true}] }, {name:'other',columns:[{name:'email',udt_name:'text',select:true}]}], functions: [] };
+const contact = { key:'contacts', table:'contacts', description:{en:'Contacts',id:'Kontak'}, aliases:[], include:['id','email','org_id'], sum:[], group:[], money:false, wave:1, allowEmail:true };
+test('AC-ACG-001/005/006 deterministic, bilingual, denied columns with legacy exception', () => {
+  const catalog = buildCatalog(facts, {entities:[contact], actions:[]});
+  assert.equal(renderCatalog(catalog), renderCatalog(buildCatalog(facts, {entities:[contact], actions:[]})));
+  assert.deepEqual(catalog.entities[0].columns.map(c=>c.name), ['id','email']);
+  assert.throws(() => buildCatalog(facts, {entities:[{...contact,description:{en:'Contacts'}}],actions:[]}), /description/);
+  assert.throws(() => buildCatalog(facts, {entities:[{...contact,key:'other',table:'other'}],actions:[]}), /exception/);
+  assert.deepEqual(buildCatalog(facts, {entities:[{...contact,key:'other',table:'other',allowEmail:false}],actions:[]}).entities[0].columns, []);
+  assert.doesNotMatch(renderCatalog(catalog), /^import (?!type )/m);
+});
+test('AC-ACG-003 action arguments must exist in executable function', () => {
+  const action = {name:'create',kind:'rpc',target:'create_thing',fixed:{},args:[{name:'missing',type:'string',description:{en:'a',id:'b'}}],description:{en:'a',id:'b'}};
+  assert.throws(() => buildCatalog({tables:[],functions:[{name:'create_thing',arguments:'p_name text',execute:true}]},{entities:[],actions:[action]}), /argument/);
+});

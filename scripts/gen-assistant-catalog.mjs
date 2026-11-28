@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+import { buildCatalog, renderCatalog } from './lib/assistant-catalog.mjs';
 import { fileURLToPath } from 'node:url';
 
 const compare = (a, b) => a.name.localeCompare(b.name) || JSON.stringify(a).localeCompare(JSON.stringify(b));
@@ -22,6 +23,19 @@ export function readDbFacts() {
   const result = execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-XqAt', '-v', 'ON_ERROR_STOP=1'], { input: `begin read only;\n${sql}\nrollback;\n`, encoding: 'utf8' });
   return normaliseFacts(JSON.parse(result.trim()));
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  writeFileSync(new URL('../supabase/functions/agent-chat/catalog/db-facts.generated.json', import.meta.url), JSON.stringify(readDbFacts(), null, 2) + '\n');
+const root = new URL('../supabase/functions/agent-chat/', import.meta.url);
+export function readFragments() {
+  const dir = new URL('catalog.d/', root);
+  const result = {entities:[], actions:[], terms:[], skips:[], recipeSources:[]};
+  if (!existsSync(dir)) return result;
+  for (const file of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
+    const part = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
+    for (const key of Object.keys(result)) result[key].push(...(part[key] ?? []));
+  }
+  return result;
 }
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const facts = JSON.parse(readFileSync(new URL('catalog/db-facts.generated.json', root), 'utf8'));
+  writeFileSync(new URL('catalog/catalog.generated.ts', root), renderCatalog(buildCatalog(facts, readFragments())));
+}
+
