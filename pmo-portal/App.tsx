@@ -938,7 +938,10 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     // unioned in here or its crumb resolves to "Projects > Not found".
     const recordLabel = recordLabelForPath(pathname, cachedLists);
     const orderId = /^\/work-orders\/([^/]+)$/.exec(pathname)?.[1];
-    const order = orderId ? cachedLists.workOrders?.find((item) => item.id === orderId) : undefined;
+    const safetyDay = /^\/safety-days\/([^/]+)$/.test(pathname) ? cachedLists.safetyDays?.[0] : undefined;
+    const order = orderId
+      ? cachedLists.workOrders?.find((item) => item.id === orderId)
+      : safetyDay ? cachedLists.workOrders?.find((item) => item.id === safetyDay.work_order_id) : undefined;
     const parentProject = order?.project_id ? cachedLists.projects?.find((item) => item.id === order.project_id) : undefined;
     const parts = breadcrumbForPath(
       pathname,
@@ -951,6 +954,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       // render-level fallback for direct mounts without the router location.
       location.search,
       parentProject ? { id: parentProject.id, name: projectDisplayName(parentProject) } : undefined,
+      safetyDay ? { id: safetyDay.work_order_id, label: order?.wo_number ?? order?.title } : undefined,
     );
     const contractualName = recordContractualNameForPath(pathname, cachedLists);
     const stageGroup = recordStatusGroupForPath(pathname, { projects, opportunities });
