@@ -15,6 +15,7 @@ Every grant is held-only (`actor_holds_job_role`): a person with no job role gai
 | AC-RR-007 | hr_officer | `attendance_hr_officer_read` | none needed (read) | pgTAP `2816_job_role_attendance_read`; e2e `JOB-RR-attendance-review` |
 | AC-RR-008 | project_administrator | `equipment_usage_entries_project_administrator_read` | `equipmentUsage` view; amounts follow `equipmentCosting` | pgTAP `2816_job_role_equipment_read`; unit ProjectEquipmentPanel |
 | AC-RR-009 | project_administrator | `scheduled_reports` managed-by value, read policy, save/enable/archive RPCs | `scheduledReport` manage/edit | pgTAP `2816_job_role_scheduled_reports`; e2e `JOB-RR-scheduled-reports` |
+| AC-RR-010 | equipment_officer | `expiry_documents_select` / `_update` (equipment only), `expiry_documents_guard` (no archive), `expiry_document_object_writable` (equipment files) | `expiryDocument` edit (equipment) | pgTAP `2816_job_role_equipment_documents`; e2e `JOB-RR-equipment-document-renewal` |
 
 Mutation checks: each rule carries a `-- mut:rr_*` marker; breaking it turns its pgTAP file red (results in the slice report).
 Rollback: `rollback/2816_job_role_step_rights_down.sql` (applied and re-applied on the spare server).

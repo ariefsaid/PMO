@@ -436,6 +436,9 @@ const expiryDocumentWrite: Predicate = (role, ctx) => {
   if (kind === 'person' && ctx.record?.medical === true) return holds(ctx, 'hr_officer') || holds(ctx, 'hr_manager');
   return kind === 'person' && ctx.record?.medical !== true && roleHasCapability(ctx.builtInRoleKey, 'people_documents_view');
 };
+/** The equipment officer renews an equipment document (2816); adding and archiving stay with Admin and Project Manager. */
+const expiryDocumentRenew: Predicate = (role, ctx) =>
+  expiryDocumentWrite(role, ctx) || (ctx.record?.viewOnly !== true && ctx.record?.kind === 'equipment' && holds(ctx, 'equipment_officer'));
 const allowUnlessViewOnly = (set: Role[]): Predicate => (role, ctx) => has(set, role) && ctx.record?.viewOnly !== true;
 
 /** Stock master data (#1512, 0412): mirrors the RLS - rank >= 20 writes, Admin deletes. UX only; RLS is the authority. */
@@ -1503,7 +1506,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   expiryDocument: {
     view: allow(ALL),
     create: expiryDocumentWrite,
-    edit: expiryDocumentWrite,
+    edit: expiryDocumentRenew,
     archive: expiryDocumentWrite,
   },
   /** Document types and warning days (#2614). UX ONLY: document_types RLS and column grants (0970) and set_document_warning_days (0972) are Admin-only. View-as is view-only. */

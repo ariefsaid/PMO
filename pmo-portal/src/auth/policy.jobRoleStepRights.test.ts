@@ -45,4 +45,14 @@ describe('job role step rights', () => {
     expect(can('linkWorkOrder', 'task', planner)).toBe(true);
     expect(can('linkWorkOrder', 'task', other)).toBe(false);
   });
+
+  it('AC-RR-010 lets the equipment officer renew equipment documents, never add, archive or touch a person document', () => {
+    const officer = { realRole: 'Engineer' as const, builtInRoleKey: 'equipment_officer' };
+    expect(can('edit', 'expiryDocument', { ...officer, record: { kind: 'equipment' } })).toBe(true);
+    expect(can('create', 'expiryDocument', { ...officer, record: { kind: 'equipment' } })).toBe(false);
+    expect(can('archive', 'expiryDocument', { ...officer, record: { kind: 'equipment' } })).toBe(false);
+    expect(can('edit', 'expiryDocument', { ...officer, record: { kind: 'person' } })).toBe(false);
+    expect(can('edit', 'expiryDocument', { ...officer, record: { kind: 'equipment', viewOnly: true } })).toBe(false);
+    expect(can('edit', 'expiryDocument', { ...other, record: { kind: 'equipment' } })).toBe(false);
+  });
 });

@@ -397,3 +397,50 @@ begin
   end if;
   return new;
 end; $$;
+
+-- equipment_officer: back to the policies of 1536 / 2360, the guard of 0970 and the file rule of 1844
+alter policy expiry_documents_select on public.expiry_documents using (
+  org_id = (select public.auth_org_id()) and (select public.is_active_member())
+  and ((select public.auth_role()) = 'Admin'
+       or (subject_kind = 'equipment' and (select public.auth_role()) = 'Project Manager')
+       or (not is_medical and person_id is not null and exists
+           (select 1 from public.people p where p.id = person_id and p.manager_id = (select auth.uid())))
+       or (not is_medical and subject_kind = 'person' and (select public.actor_has_person_documents_access()))
+       or (is_medical and (select public.actor_may_see_medical_documents()))));
+alter policy expiry_documents_update on public.expiry_documents using (
+  org_id = (select public.auth_org_id()) and (select public.is_active_member())
+  and ((select public.auth_role()) = 'Admin'
+       or ((select public.auth_role()) = 'Project Manager' and subject_kind = 'equipment')
+       or (subject_kind = 'person' and ((not is_medical and (select public.actor_has_person_documents_access()))
+         or (is_medical and ((select public.actor_holds_job_role('hr_officer')) or (select public.actor_holds_job_role('hr_manager'))))) /* mut:hr_medical_write */)));
+create or replace function public.expiry_documents_guard() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+declare t record;
+begin
+  select * into t from public.document_types where id = new.type_id;
+  if not found or t.org_id <> new.org_id or t.applies_to <> new.subject_kind then
+    raise exception 'document type does not match this subject' using errcode = '22023';
+  end if;
+  if new.person_id is not null and not exists (select 1 from public.people p where p.id = new.person_id and p.org_id = new.org_id) then
+    raise exception 'person not found' using errcode = '22023';
+  end if;
+  if new.asset_id is not null and not exists (select 1 from public.equipment_assets a where a.id = new.asset_id and a.org_id = new.org_id) then
+    raise exception 'equipment asset not found' using errcode = '22023';
+  end if;
+  new.is_medical := t.is_medical;
+  return new;
+end $$;
+create or replace function public.expiry_document_object_writable(p_name text) returns boolean
+  language sql stable set search_path = public, pg_temp as $$
+  select split_part(p_name, '/', 1) = public.auth_org_id()::text
+     and array_length(string_to_array(p_name, '/'), 1) = 5
+     and public.is_active_member()
+     and case split_part(p_name, '/', 2)
+           when 'equipment' then public.auth_role() in ('Admin', 'Project Manager')
+             and exists (select 1 from public.equipment_assets a where a.id::text = split_part(p_name, '/', 3) and a.org_id = public.auth_org_id())
+           when 'person' then (public.auth_role() = 'Admin'
+                               or (public.actor_has_person_documents_access()
+                                   and not public.expiry_document_object_is_medical(p_name)))          -- mut:medical_object
+             and exists (select 1 from public.people p where p.id::text = split_part(p_name, '/', 3) and p.org_id = public.auth_org_id())
+           else false end;
+$$;

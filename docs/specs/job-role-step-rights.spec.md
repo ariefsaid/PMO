@@ -13,6 +13,7 @@ The job roles performing work order preparation, scheduling, reporting and atten
 - FR-007: When an HR officer reviews attendance, the system shall permit reading crew attendance without granting recording or approval.
 - FR-008: When a project administrator reviews equipment hours, the system shall permit reading work-order usage.
 - FR-009: When a project administrator schedules progress or summary emails, the system shall permit managing schedules created by that role, subject to recipient eligibility.
+- FR-010: When an equipment officer reviews expiring equipment documents, the system shall permit reading them and renewing them (new date, number, place, file) without permitting adding, archiving or any person's document.
 - NFR-001: The system shall retain active membership, organisation isolation, field-account restrictions and existing separation of duties.
 
 ## Acceptance criteria
@@ -26,3 +27,4 @@ The job roles performing work order preparation, scheduling, reporting and atten
 - AC-RR-007: Given an HR officer, when they open crew attendance, then recorded attendance is visible and approvals remain restricted.
 - AC-RR-008: Given a project administrator, when they open work-order equipment usage, then recorded hours are visible.
 - AC-RR-009: Given a project administrator, when they schedule progress and summary emails, then their schedules can be managed with eligible recipients.
+- AC-RR-010: Given an equipment officer, when they open the expiring documents list, then expired equipment documents are listed and one can be renewed and leaves the list; adding, archiving and person documents stay refused.

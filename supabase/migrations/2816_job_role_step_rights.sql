@@ -2,11 +2,13 @@
 -- engineer: capture and edit a Draft work order, read the rate catalogue, set a work order's area and check-in point, write its plan,
 --   read progress claims and billing steps. planner: link tasks to a work order, write task dependencies. hr_officer: read crew
 --   attendance. project_administrator: read work-order equipment hours, manage the scheduled reports that role created.
+--   equipment_officer: read and renew equipment documents (never archive, never a person's document).
 -- Every grant is held-only (actor_holds_job_role): a person with no job role gains nothing. Issuing a work order stays with
 -- transition_work_order; the engineer never writes claims, steps or the catalogue. Organisation isolation and active membership hold.
 -- Restated from the latest bodies, every line kept: set_work_order_area_group (1384), set_work_order_check_in_area (1550), set_work_order_plan (1170),
 -- check_task_work_order, enforce_assignee_status_only (1152), and the five claim read-scope policies as 2044 left them.
 -- Rollback: rollback/2816_job_role_step_rights_down.sql
+-- drops: expiry_document_object_writable(text) | "when 'equipment' then public.auth_role() in ('Admin', 'Project Manager')" | the equipment officer may write equipment attachments too, so the test also asks who holds that key
 -- drops: check_task_work_order() | "and (new.work_order_id is not null or new.proof_required)" | the planner may name a work order on a new task, so the test also asks who holds the planner key
 -- drops: archive_scheduled_report(uuid) | "v_is_pcm := public.actor_holds_job_role('project_control_manager')" | the project administrator may also manage schedules; the Project Control Manager test is kept inside the new line
 -- drops: archive_scheduled_report(uuid) | "and coalesce((select o.pcm_scheduled_reports_enabled from public.organizations o where o.id = v_org), false);" | kept, re-wrapped inside the new line
@@ -484,3 +486,63 @@ create policy task_dependencies_planner_insert on public.task_dependencies for i
 create policy task_dependencies_planner_delete on public.task_dependencies for delete to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
     and (select public.actor_holds_job_role('planner')));
+
+-- ── equipment_officer reads and renews equipment documents ─────────────────────────────────────────────────────────────────────
+-- Policies restated as 1536 (select) and 2360 (update) left them, plus one equipment-only term. No insert and no delete term: the officer
+-- renews what exists (new expiry date, number, place, attachment) and never adds, archives or touches a person's document.
+alter policy expiry_documents_select on public.expiry_documents using (
+  org_id = (select public.auth_org_id()) and (select public.is_active_member())
+  and ((select public.auth_role()) = 'Admin'
+       or (subject_kind = 'equipment' and (select public.auth_role()) = 'Project Manager')
+       or (subject_kind = 'equipment' and (select public.actor_holds_job_role('equipment_officer')))        -- mut:rr_eo_doc_read
+       or (not is_medical and person_id is not null and exists
+           (select 1 from public.people p where p.id = person_id and p.manager_id = (select auth.uid())))
+       or (not is_medical and subject_kind = 'person' and (select public.actor_has_person_documents_access()))
+       or (is_medical and (select public.actor_may_see_medical_documents()))));
+alter policy expiry_documents_update on public.expiry_documents using (
+  org_id = (select public.auth_org_id()) and (select public.is_active_member())
+  and ((select public.auth_role()) = 'Admin'
+       or ((select public.auth_role()) = 'Project Manager' and subject_kind = 'equipment')
+       or (subject_kind = 'equipment' and (select public.actor_holds_job_role('equipment_officer')))        -- mut:rr_eo_doc_renew
+       or (subject_kind = 'person' and ((not is_medical and (select public.actor_has_person_documents_access()))
+         or (is_medical and ((select public.actor_holds_job_role('hr_officer')) or (select public.actor_holds_job_role('hr_manager'))))) /* mut:hr_medical_write */)));
+
+-- The officer's update may not archive: the guard keeps the document in the list. (0970 body, every line kept.)
+create or replace function public.expiry_documents_guard() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+declare t record;
+begin
+  select * into t from public.document_types where id = new.type_id;
+  if not found or t.org_id <> new.org_id or t.applies_to <> new.subject_kind then
+    raise exception 'document type does not match this subject' using errcode = '22023';
+  end if;
+  if new.person_id is not null and not exists (select 1 from public.people p where p.id = new.person_id and p.org_id = new.org_id) then
+    raise exception 'person not found' using errcode = '22023';
+  end if;
+  if new.asset_id is not null and not exists (select 1 from public.equipment_assets a where a.id = new.asset_id and a.org_id = new.org_id) then
+    raise exception 'equipment asset not found' using errcode = '22023';
+  end if;
+  if tg_op = 'UPDATE' and new.archived_at is distinct from old.archived_at and auth.uid() is not null
+     and public.auth_role() not in ('Admin', 'Project Manager') and public.actor_holds_job_role('equipment_officer') then   -- mut:rr_eo_doc_archive
+    raise exception 'EXPD_RENEW_ONLY: the equipment officer renews a document; an Admin or Project Manager archives it' using errcode = '42501';
+  end if;
+  new.is_medical := t.is_medical;
+  return new;
+end $$;
+
+-- Attachments: the officer writes (and so reads) equipment files, the new version of a renewal. A person's files are unchanged.
+create or replace function public.expiry_document_object_writable(p_name text) returns boolean
+  language sql stable set search_path = public, pg_temp as $$
+  select split_part(p_name, '/', 1) = public.auth_org_id()::text
+     and array_length(string_to_array(p_name, '/'), 1) = 5
+     and public.is_active_member()
+     and case split_part(p_name, '/', 2)
+           when 'equipment' then (public.auth_role() in ('Admin', 'Project Manager')
+                                  or public.actor_holds_job_role('equipment_officer'))                  -- mut:rr_eo_doc_file
+             and exists (select 1 from public.equipment_assets a where a.id::text = split_part(p_name, '/', 3) and a.org_id = public.auth_org_id())
+           when 'person' then (public.auth_role() = 'Admin'
+                               or (public.actor_has_person_documents_access()
+                                   and not public.expiry_document_object_is_medical(p_name)))          -- mut:medical_object
+             and exists (select 1 from public.people p where p.id::text = split_part(p_name, '/', 3) and p.org_id = public.auth_org_id())
+           else false end;
+$$;
