@@ -1,4 +1,4 @@
--- Default ordering and quantity reviewers. Rollback: rollback/2803_default_approvers_down.sql.
+-- Default ordering and quantity reviewers. Rollback: rollback/2819_default_approvers_down.sql.
 -- drops: actor_may_order_purchases() | "select coalesce((" | Resolve an absent setting to the Buyer default.
 -- drops: actor_may_order_purchases() | "select bool_or(public.holds_job_role(auth.uid(), k)" | Preserve the held-role check while resolving the default.
 -- drops: actor_may_order_purchases() | "from public.purchase_order_settings s cross join lateral unnest(s.order_job_roles) k" | Unnest the effective default even when no setting row exists.
@@ -252,7 +252,7 @@ begin
       join public.profiles pf on pf.id = sa.profile_id
      where sa.org_id = p_org_id and sa.project_id = p_project_id;
     if v_rows = 0 and p_procurement is not null then
-      -- 2803: a purchase with no named project approver goes to its default approvers; none eligible → an Admin.
+      -- 2819: a purchase with no named project approver goes to its default approvers; none eligible → an Admin.
       v_def := public.purchase_default_approver_ids(p_org_id, p_project_id, p_procurement, p_requester_id);
       if cardinality(v_def) > 0 then
         return query select 'project'::text, v_reason, v_def, v_budget, v_used;                      -- mut:default_route
