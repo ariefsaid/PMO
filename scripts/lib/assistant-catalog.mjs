@@ -11,7 +11,8 @@ export function checkDescription(description, label) {
 }
 export function checkActionAgainstFacts(action, facts) {
   if (action.kind !== 'rpc') return;
-  const payloads = action.payload == null ? [] : Array.isArray(action.payload) ? action.payload : [action.payload];
+  if (action.payload != null && !Array.isArray(action.payload)) throw new Error(`${action.name}: invalid payload`);
+  const payloads = action.payload ?? [];
   const declared = new Set(action.args.map(arg => arg.name));
   const payloadArgs = new Set();
   const payloadParams = new Set();

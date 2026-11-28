@@ -37,6 +37,7 @@ test('AC-ACG-030 checks declared JSON payload mappings and remaining arguments',
   assert.throws(() => buildCatalog(db,{entities:[],actions:[{...action,payload:[{param:'p_header',from:['missing']},{param:'p_lines',from:['lines']}]}]}), /payload|argument/);
   assert.throws(() => buildCatalog({...db,functions:[{...db.functions[0],arguments:'p_header text, p_lines jsonb, p_request uuid'}]},{entities:[],actions:[action]}), /payload|argument/);
   assert.throws(() => buildCatalog({...db,functions:[{...db.functions[0],arguments:'p_header jsonb, p_lines jsonb, p_request text'}]},{entities:[],actions:[action]}), /payload|argument/);
+  assert.throws(() => buildCatalog(db,{entities:[],actions:[{...action,payload:{param:'p_header',from:['workOrder']}}]}), /payload/);
 });
 
 import { checkClassifications, checkOutput } from './gen-assistant-catalog.mjs';
