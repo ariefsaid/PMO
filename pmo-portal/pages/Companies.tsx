@@ -235,7 +235,7 @@ const Companies: React.FC = () => {
       toast(
         headline,
         isInUse
-          ? t('companies.inUse.toast', '{{name}} is referenced by other records and can\'t be deleted. Archive it instead to keep the audit trail.', { name: target.name })
+          ? t('crm:companyInUseToast', '{{name}} is referenced by other records and can\'t be deleted. Archive it instead to keep the audit trail.', { name: target.name })
           : detail,
         'warning',
       );
@@ -267,7 +267,7 @@ const Companies: React.FC = () => {
           <GateNotice variant="blocked" className="mb-3.5" data-testid="company-delete-gate">
             <div>
               <b className="font-semibold">{blockedCompany.name}</b>{' '}
-              {t('companies.inUse.gate', 'is referenced by other records and can\'t be deleted. Archive it instead to remove it from new records while keeping the audit trail.')}
+              {t('crm:companyInUseGate', 'is referenced by other records and can\'t be deleted. Archive it instead to remove it from new records while keeping the audit trail.')}
               <div className="mt-2.5 flex gap-2">
                 <Button
                   variant="outline"

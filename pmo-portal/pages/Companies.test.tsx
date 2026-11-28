@@ -10,6 +10,7 @@ import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQu
 import { AppError } from '@/src/lib/appError';
 import i18next from 'i18next';
 import idCommon from '@/public/locales/id/common.json';
+import idCrm from '@/public/locales/id/crm.json';
 
 // ── Repository-seam-backed hooks are mocked; the page is the unit under test. ──
 // #1989: the page reads ONE SERVER page and no longer filters in the browser, so the
@@ -487,6 +488,7 @@ describe('Companies delete (AC-CO-006)', () => {
 
   it('AC-CO-006: an Admin on a Bahasa screen reads the in-use delete message in Bahasa, not English', async () => {
     i18next.addResourceBundle('id', 'common', idCommon, true, true);
+    i18next.addResourceBundle('id', 'crm', idCrm, true, true);
     await i18next.changeLanguage('id');
     try {
       mutations.remove.mutateAsync.mockRejectedValue(new AppError('foreign key violation', '23503'));
