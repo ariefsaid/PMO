@@ -4,8 +4,7 @@
  */
 import { it, expect } from 'vitest';
 import { encodeSse, decodeSseStream, languageFromLocale } from './transport';
-import type { AgentEvent } from './port';
-import type { AnswerSource } from './transport';
+import type { AgentEvent, AnswerSource } from './transport';
 
 /** Create a fake ReadableStreamDefaultReader-like object from string chunks. */
 function fakeReader(
@@ -65,17 +64,15 @@ it('AC-ACG-033 languageFromLocale maps the app locale to the wire language, Engl
   expect(languageFromLocale('fr-FR')).toBe('en');
 });
 
-it('AC-ACG-046 an assistant answer carries `sources` across the wire: type, key, title and path, no row data', async () => {
+it('AC-ACG-046 an answer frame carries its sources across the wire, as typed fields and no row data', async () => {
   const sources: AnswerSource[] = [
-    { kind: 'record', key: 'projects', title: 'Projects' },
-    { kind: 'guide', key: 'crews/record-daily-attendance.md', title: 'Record daily attendance', path: 'crews/record-daily-attendance.md' },
+    { kind: 'guide', key: 'tasks/tasks-per-work-order.md', title: 'Tasks per work order', path: 'tasks/tasks-per-work-order.md' },
+    { kind: 'record', key: 'work_orders', title: 'Work orders' },
   ];
-  const answer: AgentEvent = { id: 'a1', runId: 'r1', type: 'assistant', text: 'Here you go.', sources, createdAt: 'z' };
+  const ev: AgentEvent = { id: 'a1', runId: 'r1', type: 'assistant', text: 'Done.', sources, createdAt: 'x' };
   const out: AgentEvent[] = [];
-  for await (const ev of decodeSseStream(fakeReader([encodeSse(answer)]))) out.push(ev);
-  expect(out).toEqual([answer]);
-  expect(out[0].sources?.map((s) => s.kind)).toEqual(['record', 'guide']);
-  // an answer without sources stays valid: the field is optional
-  const plain: AgentEvent = { id: 'a2', runId: 'r1', type: 'assistant', text: 'Hi', createdAt: 'z' };
-  expect(plain.sources).toBeUndefined();
+  for await (const e of decodeSseStream(fakeReader([encodeSse(ev)]))) out.push(e);
+  expect(out).toEqual([ev]);
+  expect(out[0].sources?.map((s) => s.kind)).toEqual(['guide', 'record']);
+  expect(out[0].sources?.[1].path).toBeUndefined();
 });

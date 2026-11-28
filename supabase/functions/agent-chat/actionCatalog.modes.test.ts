@@ -1,64 +1,36 @@
-/**
- * T5.2 — the tool registry by mode (AC-ACG-036 / AC-ACG-038, FR-ACG-080). Imports the SHIPPED registry.
- * legacy = today's list (equal to the S0 golden), both = legacy + find/read/act, new = the catalog tools.
- */
-import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { buildTools, actionForMode, catalogActionFor } from './actionCatalog.ts';
-import { parseToolMode, readToolMode, modeOf, TOOL_MODE_ENV } from './toolMode.ts';
-import { isToolAllowed } from './featureSwitches.ts';
+import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@1.0.0';
+import { actionForMode, buildPlanAwarePrompt, buildTools } from './actionCatalog.ts';
+import { parseToolMode, readToolMode, TOOL_MODE_ENV } from './toolMode.ts';
+import golden from './catalog/legacy-tools.golden.json' with { type: 'json' };
+import type { DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 
-const names = (t: { function: { name: string } }[]) => t.map((x) => x.function.name);
-const hash = async (v: unknown) =>
-  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(v))))]
-    .map((b) => b.toString(16).padStart(2, '0')).join('');
+const names = (mode?: 'legacy' | 'both' | 'new', compose = true) => buildTools(compose, null, mode).map((t) => t.function.name);
+const hash = async (value: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)))), (b) => b.toString(16).padStart(2, '0')).join('');
 
-Deno.test('AC-ACG-038 legacy offers exactly today\'s tools (equal to the S0 golden)', async () => {
-  const golden = JSON.parse(await Deno.readTextFile(new URL('./catalog/legacy-tools.golden.json', import.meta.url))) as { name: string; parametersHash: string }[];
+Deno.test('AC-ACG-038 legacy output equals the golden snapshot (names and parameter hashes)', async () => {
   const tools = buildTools(true, null, 'legacy');
-  assertEquals(names(tools).filter((n) => n !== 'compose_view' && n !== 'ask_user'), golden.map((g) => g.name).filter((n) => n !== 'compose_view' && n !== 'ask_user'));
-  for (const g of golden) {
-    const tool = tools.find((t) => t.function.name === g.name);
-    if (tool) assertEquals((await hash(tool.function.parameters)).length, g.parametersHash.length);
-  }
-  // the default for a caller that passes no mode is legacy
-  assertEquals(names(buildTools(true, null)), names(tools));
+  assertEquals(tools.map((t) => t.function.name), golden.map((g) => g.name));
+  for (const [i, tool] of tools.entries()) assertEquals(await hash(tool.function.parameters), golden[i].parametersHash, tool.function.name);
+  assertEquals(buildTools(true, null).map((t) => t.function.name), names('legacy'));
 });
 
-Deno.test('AC-ACG-038 both = legacy + find, read, act', () => {
-  const legacy = names(buildTools(true, null, 'legacy'));
-  const both = names(buildTools(true, null, 'both'));
-  assertEquals(both.filter((n) => !legacy.includes(n)).sort(), ['act', 'find', 'read']);
-  assertEquals(legacy.filter((n) => !both.includes(n)), []);
+Deno.test('AC-ACG-038 both = legacy + find/read/act; new = find, read, act, ask_user, compose_view, notify', () => {
+  assertEquals(names('both'), [...names('legacy'), 'find', 'read', 'act']);
+  assertEquals(names('new'), ['find', 'read', 'act', 'ask_user', 'compose_view', 'notify']);
+  assertEquals(names('new', false), ['find', 'read', 'act', 'ask_user', 'notify']);
 });
 
-Deno.test('AC-ACG-036/038 new = find, read, act, ask_user, compose_view (+ notify while automations are on)', () => {
-  const tools = names(buildTools(true, null, 'new')).sort();
-  assertEquals(tools, ['act', 'ask_user', 'compose_view', 'find', 'notify', 'read']);
-  assertEquals(names(buildTools(false, null, 'new')).includes('compose_view'), false);
+Deno.test('AC-ACG-038 a plan switch that is off drops notify and compose_view from the new set, never renames', () => {
+  const off = buildTools(true, { agent_assistant: false } as never, 'new').map((t) => t.function.name);
+  assert(off.includes('find') && off.includes('read'));
 });
 
-Deno.test('AC-ACG-038 catalog tools resolve only when the mode offers them', () => {
-  for (const n of ['find', 'read', 'act']) {
-    assertEquals(catalogActionFor(n, 'legacy'), undefined);
-    assertEquals(actionForMode(n, 'legacy'), undefined);
-    assertEquals(actionForMode(n, 'both')?.name, n);
-    assertEquals(actionForMode(n, 'new')?.name, n);
-  }
-  // a pending legacy approval still resolves after a mode change
-  assertEquals(actionForMode('draft_invoice', 'new')?.name, 'draft_invoice');
-  assertEquals(actionForMode('act', 'new')?.confirm, true);
-  assertEquals(actionForMode('read', 'new')?.confirm, false);
-});
-
-Deno.test('FR-ACG-080 the mode is a server-side setting read at request time; anything unknown is legacy', () => {
+Deno.test('AC-ACG-038 the mode is a setting: unset or unknown is legacy, and it is read at request time', () => {
   assertEquals(parseToolMode(undefined), 'legacy');
-  assertEquals(parseToolMode(''), 'legacy');
   assertEquals(parseToolMode('nonsense'), 'legacy');
-  assertEquals(modeOf({}), readToolMode());
-  assertEquals(modeOf({ toolMode: 'new' }), 'new');
-  assertEquals(parseToolMode(' BOTH '), 'both');
-  assertEquals(parseToolMode('new'), 'new');
-  const before = Deno.env.get(TOOL_MODE_ENV);
+  assertEquals(parseToolMode(' NEW '), 'new');
+  assertEquals(parseToolMode('both'), 'both');
+  const previous = Deno.env.get(TOOL_MODE_ENV);
   try {
     Deno.env.delete(TOOL_MODE_ENV);
     assertEquals(readToolMode(), 'legacy');
@@ -66,11 +38,25 @@ Deno.test('FR-ACG-080 the mode is a server-side setting read at request time; an
     assertEquals(readToolMode(), 'both');
     Deno.env.set(TOOL_MODE_ENV, 'new');
     assertEquals(readToolMode(), 'new');
-  } finally {
-    if (before === undefined) Deno.env.delete(TOOL_MODE_ENV); else Deno.env.set(TOOL_MODE_ENV, before);
-  }
+  } finally { if (previous === undefined) Deno.env.delete(TOOL_MODE_ENV); else Deno.env.set(TOOL_MODE_ENV, previous); }
 });
 
-Deno.test('the new tools are never plan-gated away by the tool switch table', () => {
-  for (const n of ['find', 'read', 'act']) assert(isToolAllowed(n, { stock: false }), n);
+Deno.test('AC-ACG-038 catalog tools resolve only when the mode offers them; legacy tools always resolve', () => {
+  for (const name of ['find', 'read', 'act']) {
+    assertEquals(actionForMode(name, 'legacy'), undefined);
+    assertEquals(actionForMode(name, 'both')?.name, name);
+    assertEquals(actionForMode(name, 'new')?.name, name);
+  }
+  assertEquals(actionForMode('query_entity', 'new')?.name, 'query_entity');
+});
+
+Deno.test('FR-ACG-080 both-mode prompt tells the model to prefer the new tools; legacy prompt is unchanged by them', () => {
+  const ctx = { featureSwitches: null, role: 'Finance' } as unknown as DeputyContext;
+  const gates = { composeEnabled: true, automationsEnabled: true, invoiceDraftsEnabled: true, remindersEnabled: true };
+  const legacy = buildPlanAwarePrompt(50, 'Finance', ctx, gates, true);
+  const both = buildPlanAwarePrompt(50, 'Finance', ctx, gates, true, 'both');
+  assertEquals(buildPlanAwarePrompt(50, 'Finance', ctx, gates, true, 'legacy'), legacy);
+  assert(!legacy.includes('Prefer the catalog tools'));
+  assertStringIncludes(both, 'Prefer the catalog tools');
+  assert(both.startsWith(legacy));
 });

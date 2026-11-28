@@ -281,14 +281,15 @@ supabase functions serve agent-chat compose-view \
 only `OPENROUTER_API_KEY` must be supplied. `supabase/functions/.env.example` now documents
 `OPENROUTER_API_KEY` / `AGENT_MODEL_DEFAULT` / `AGENT_MODEL_COMPOSE` in place of `ANTHROPIC_API_KEY`.
 
-### Assistant tool set (`AGENT_TOOL_MODE`)
+### Assistant tool-set mode (non-secret setting)
 
-`agent-chat` reads `AGENT_TOOL_MODE` on every request (no redeploy, no code release): `legacy` (today's per-feature
-tools; the default when unset or unrecognised), `both` (those plus `find`, `read`, `act`, with the prompt telling the
-model to prefer the new ones) or `new` (`find`, `read`, `act`, `ask_user`, `compose_view`, plus `notify` while
-automations are on). Switch with `supabase secrets set AGENT_TOOL_MODE=both`; set it back to `legacy` to restore the old
-set. Every AI generation and trace event records the mode and the catalog content hash (`tool_mode`, `catalog_version`).
-Locally, `scripts/measure-assistant-context.ts [Role] [mode]` prints the fixed context size for a mode.
+`agent-chat` reads `AGENT_TOOL_MODE` on every request (never at boot), so changing it needs no code
+release (FR-ACG-080). `legacy` (the default for unset or any other value) offers today's tools; `both`
+offers today's plus `find`, `read` and `act` and tells the model to prefer the new ones; `new` offers only
+`find`, `read`, `act`, `ask_user`, `compose_view` (+ `notify` while automations are on). The mode and the
+catalog version ride on every AI trace and generation event (`tool_mode`, `catalog_version`). Set it on
+the Edge Function's environment the same way as the other non-secret flags; flip the default only after the
+eval gate (`docs/plans/2026-11-28-assistant-catalog.md` S8).
 
 ### Prod deploy of the edge functions
 
