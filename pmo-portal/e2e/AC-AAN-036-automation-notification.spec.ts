@@ -184,7 +184,9 @@ test.describe('AC-AAN-036: create automation, simulated fire, notification, seco
 
     // The approve chip surfaces the automation's human-readable summary (FR-AAN-029, mirrors
     // create_activity's approve-chip flow).
-    await expect(panel.getByText(new RegExp(AUTOMATION_SCHEDULE.replace(/\*/g, '\\*')))).toBeVisible({
+    // The rebuilt approve card names the schedule in its title and again in its details row;
+    // the details row is the schedule itself.
+    await expect(panel.getByText(AUTOMATION_SCHEDULE, { exact: true })).toBeVisible({
       timeout: 15_000,
     });
     const approveBtn = panel.getByRole('button', { name: /approve/i });
@@ -281,6 +283,8 @@ test.describe('AC-AAN-036: create automation, simulated fire, notification, seco
     annNotificationId = notification.id;
 
     // ── 3. Then: a new run exists under A, an in-app notification appears, bell badge increments. ──
+    // The panel rebuild moved Close into the header's Options menu.
+    await panel.getByRole('button', { name: 'Options' }).click();
     await panel.getByRole('button', { name: 'Close assistant' }).click();
     await expect(panel).not.toBeVisible({ timeout: 5_000 });
 
@@ -317,6 +321,7 @@ test.describe('AC-AAN-036: create automation, simulated fire, notification, seco
       .toBe(true);
     const resumedPanel = page.getByTestId('assistant-panel');
     await expect(resumedPanel).toBeVisible({ timeout: 5_000 });
+    await resumedPanel.getByRole('button', { name: 'Options' }).click();
     await resumedPanel.getByRole('button', { name: 'Close assistant' }).click();
     await expect(resumedPanel).not.toBeVisible({ timeout: 5_000 });
 

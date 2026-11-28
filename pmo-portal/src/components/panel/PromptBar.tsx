@@ -258,7 +258,7 @@ export const PromptBar: React.FC<PromptBarProps> = ({
           ) : (
             <button
               type="button"
-              onClick={onSend}
+              onClick={() => onSend()}
               disabled={value.trim().length === 0 || disabled || uploading}
               aria-label={t('sendLabel', "Send")}
               // F1 (Discover finding): the disabled Send button must NOT remain brand-blue at

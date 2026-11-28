@@ -21,6 +21,14 @@ describe('PromptBar — focus through a run (#2047 accessibility audit)', () => 
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
   });
 
+  it('clicking Send sends the composer text, not the click event', async () => {
+    const onSend = vi.fn();
+    render(<PromptBar value="a question" onChange={() => {}} running={false} onSend={onSend} onStop={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    // AssistantPanel's handleSend(message?) treats any argument as the message text.
+    expect(onSend).toHaveBeenCalledWith();
+  });
+
   it('AC-2047-A11Y-2 keeps the textarea enabled and focused when a run starts and ends', async () => {
     const Harness = () => {
       const [running, setRunning] = useState(false);
