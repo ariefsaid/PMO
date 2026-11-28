@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { CATALOG } from '../../../../supabase/functions/agent-chat/catalog/catalog.generated';
+import golden from '../../../../supabase/functions/agent-chat/catalog/legacy-parity.golden.json';
+import { AGENT_MONEY_READ_ROLES } from '../../auth/agentRoles';
+
+describe('AC-ACG-014 legacy catalog parity', () => {
+  it('retains every entity and its read rules', () => {
+    expect(CATALOG.entities).toHaveLength(golden.length);
+    for (const expected of golden) {
+      const entity = CATALOG.entities.find((item) => item.key === expected.key);
+      expect(entity, expected.key).toBeDefined();
+      if (!entity) throw new Error(`missing ${expected.key}`);
+      expect({
+        table: entity.table,
+        allowedColumns: entity.columns.map((c) => c.name).sort(),
+        numericColumns: entity.columns.filter((c) => c.numeric).map((c) => c.name).sort(),
+        groupableColumns: entity.groupUnrestricted ? null : entity.columns.filter((c) => c.groupable).map((c) => c.name).sort(),
+        requiredFilter: entity.requiredFilter ?? null,
+        internalFilters: entity.internalFilters ?? [],
+        featureKey: entity.planKey ?? null,
+        moneyRead: entity.money,
+        moneyRoles: AGENT_MONEY_READ_ROLES,
+      }, expected.key).toEqual({
+        table: expected.table, allowedColumns: expected.allowedColumns, numericColumns: expected.numericColumns,
+        groupableColumns: expected.groupableColumns, requiredFilter: expected.requiredFilter,
+        internalFilters: expected.internalFilters, featureKey: expected.featureKey,
+        moneyRead: expected.moneyRead, moneyRoles: expected.moneyRoles,
+      });
+    }
+  });
+});
