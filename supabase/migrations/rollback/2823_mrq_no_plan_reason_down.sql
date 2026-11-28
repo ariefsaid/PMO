@@ -1,4 +1,4 @@
--- Reverses 2821: mrq_submit as in 1841.
+-- Reverses 2823: mrq_submit as in 1841.
 
 create or replace function public.mrq_submit(p_request_id uuid, p_client_request_id uuid default null) returns void
   language plpgsql volatile security definer set search_path = public, pg_temp as $$
