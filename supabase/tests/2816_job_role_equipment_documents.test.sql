@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(14);
+select plan(13);
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values ('28160000-0000-0000-0000-000000000001', 'Equipment documents', 'IDR', true);
 insert into auth.users (id, email) values ('28160000-0000-0000-0000-000000000011', 'doc-officer@example.com'), ('28160000-0000-0000-0000-000000000012', 'doc-store@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
