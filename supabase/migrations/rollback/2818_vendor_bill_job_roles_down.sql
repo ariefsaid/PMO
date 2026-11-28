@@ -117,5 +117,6 @@ begin
 end $function$;
 
 drop function public.actor_bill_purchase_scope(uuid);
+drop function public.actor_bill_job_role();
 
 delete from public.built_in_role_capabilities where role_key = 'equipment_officer' and capability = 'sees_prices';

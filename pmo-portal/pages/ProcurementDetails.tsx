@@ -634,6 +634,7 @@ const ProcurementDetails: React.FC = () => {
     canReceive: isRequester || RECEIPT_ROLES.has(role),
     canInvoicePay: INVOICE_PAY_ROLES.has(role),
     canInvoice: canRecordVendorBill,
+                canRequest: !billJobScope,
   });
   const recordKindLabels: Record<RecordKind, string> = {
     purchase_request: t('procurementRecord:record.purchaseRequest', 'Purchase request'),
@@ -968,6 +969,7 @@ const ProcurementDetails: React.FC = () => {
                 canReceive: isRequester || RECEIPT_ROLES.has(role),
                 canInvoicePay: INVOICE_PAY_ROLES.has(role),
                 canInvoice: canRecordVendorBill,
+                canRequest: !billJobScope,
               })}
               autoOpenFirstDocument={autoOpenFirstDocument}
               onAutoOpenFirstDocumentConsumed={() => setAutoOpenFirstDocument(null)}

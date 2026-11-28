@@ -43,6 +43,7 @@ insert into la_fn_allow values
   ('phone_check_in', 'field_path', 'the field home, clock-in, attendance and own-leave paths'),
   ('set_my_email_opt_out', 'field_path', 'the field home, clock-in, attendance and own-leave paths'),
   ('actor_authorization_state', 'field_path', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
+  ('actor_bill_job_role', 'helper', 'the vendor-bill job role the purchasing and bill read policies call; it answers null for a field account (actor_is_light), an inactive member and anyone outside the buyer and equipment officer roles'),
   ('actor_bill_purchase_scope', 'helper', 'the vendor-bill job-role read scope the purchasing and bill read policies call; it answers false for a field account (actor_is_light) and for another organisation'),
   ('actor_built_in_role', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
   ('actor_has_person_documents_access', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),

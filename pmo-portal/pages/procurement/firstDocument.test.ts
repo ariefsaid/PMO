@@ -8,6 +8,11 @@ describe('recordableFirstKinds — filtered by who may record each', () => {
     expect(recordableFirstKinds({ canSource: false, canReceive: false, canInvoicePay: false, canInvoice: true }))
       .toEqual(['purchase_request', 'vendor_invoice']);
   });
+  it('AC-VBJR-002 a buyer or equipment officer is not offered a purchase request they cannot raise', () => {
+    expect(recordableFirstKinds({ canSource: false, canReceive: false, canInvoicePay: false, canInvoice: true, canRequest: false }))
+      .toEqual(['vendor_invoice']);
+    expect(recordableFirstKinds({ canSource: false, canReceive: false, canInvoicePay: false, canRequest: false })).toEqual([]);
+  });
   it('a requester with no other role may only open with a request', () => {
     expect(recordableFirstKinds({ canSource: false, canReceive: false, canInvoicePay: false })).toEqual(['purchase_request']);
   });

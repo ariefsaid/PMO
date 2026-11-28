@@ -60,10 +60,9 @@ $$;
 grant execute on function pg_temp._as(uuid) to authenticated;
 set local role authenticated;
 
--- AC-RTD-013: the setting is empty, so the Buyer is refused ordering. Since 2818 (owner ruling: the buyer sees vendor bills and paid
--- status) the Buyer job role reads the organisation's purchases and bills without the ordering setting; payments stay closed.
+-- AC-RTD-013: the setting is empty, so the Buyer is refused and reads only their own (none).
 select pg_temp._as('18420000-0000-0000-0000-0000000000a2');
-select is((select count(*)::int from procurements), 5, 'AC-RTD-013 with the setting empty a Buyer still reads the organisation''s purchases (2818: bills and paid status)');
+select is((select count(*)::int from procurements), 0, 'AC-RTD-013 with the setting empty a Buyer reads no one else''s purchase');
 select throws_ok($$ select transition_procurement('18420000-0000-0000-0000-0000000000c1', 'Ordered') $$, '42501',
   'PO_ORDER_FORBIDDEN: you cannot order purchases; ask an Admin to name your built-in role as one that orders',
   'AC-RTD-013 with the setting empty a Buyer cannot order');
@@ -117,7 +116,7 @@ select throws_ok($$ select create_purchase_order('18420000-0000-0000-0000-000000
 select throws_ok($$ select transition_procurement('18420000-0000-0000-0000-0000000000c3', 'Approved') $$, '42501', null,
   'AC-RTD-012 a Buyer cannot approve a purchase');
 select is((select status::text from procurements where id = '18420000-0000-0000-0000-0000000000c3'), 'Requested', 'AC-RTD-012 the request stays unapproved');
-select is((select count(*)::int from procurement_invoices), 1, 'AC-RTD-012 a Buyer reads the vendor bill (2818) but not the payment below');
+select is((select count(*)::int from procurement_invoices), 1, 'AC-RTD-012 a Buyer named as an ordering role reads the vendor bill (2818, owner ruling) but not the payment below');
 select is((select count(*)::int from payments), 0, 'AC-RTD-012 a Buyer reads no payment');
 
 -- A job role not named reads only its own. Ordering needs the named role HELD (1845): an Engineer with no built-in role does not

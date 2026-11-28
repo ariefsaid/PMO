@@ -5,28 +5,50 @@
 -- Rollback: rollback/2818_vendor_bill_job_roles_down.sql.
 -- drops: create_procurement_invoice(uuid,procurement_invoice_status,date,text,numeric,text,uuid,timestamptz,text,numeric,numeric,text,integer,integer,text,numeric,text) | "or auth_role() not in ('Admin','Executive','Project Manager','Finance')" | Add the scoped equipment officer grant.
 -- drops: get_bill_match(uuid) | "if public.auth_role() not in ('Admin','Executive','Project Manager','Finance') then" | Add scoped job role reads.
+-- The bill job role of the signed-in person, answered once per query: 'buyer' only while the organisation's ordering-role setting
+-- (purchase_order_settings.order_job_roles, 1843/1845) names the buyer, so the buyer reads exactly the audience dev already defines
+-- for purchases; 'equipment_officer' for an officer. Null for everyone else, a light account and an inactive member.
+create function public.actor_bill_job_role() returns text
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select case
+    when not coalesce(public.is_active_member() and not public.actor_is_light(), false) then null
+    when public.actor_holds_job_role('buyer') and public.actor_may_order_purchases() then 'buyer'
+    when public.actor_holds_job_role('equipment_officer') then 'equipment_officer'
+  end
+$$;
+revoke all on function public.actor_bill_job_role() from public, anon;
+grant execute on function public.actor_bill_job_role() to authenticated;
+
+-- One purchase of the caller's own organisation: a buyer in the audience reads any; an equipment officer reads a rental one only.
+-- Called once per call by the bill functions; the read policies below inline the same rule so no definer runs per row.
 create function public.actor_bill_purchase_scope(p_id uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(public.is_active_member() and not public.actor_is_light() and exists (
+  select coalesce(exists (
     select 1 from public.procurements p
       left join public.purchase_types t on t.id = p.purchase_type_id and t.org_id = p.org_id
      where p.id = p_id and p.org_id = public.auth_org_id()
-       and (public.actor_holds_job_role('buyer')
-            or (public.actor_holds_job_role('equipment_officer') and coalesce(t.is_rental, false)))
+       and (public.actor_bill_job_role() = 'buyer'
+            or (public.actor_bill_job_role() = 'equipment_officer' and coalesce(t.is_rental, false)))
   ), false)
 $$;
 revoke all on function public.actor_bill_purchase_scope(uuid) from public, anon;
 grant execute on function public.actor_bill_purchase_scope(uuid) to authenticated;
 
+-- Purchases: the buyer in the audience is already read by actor_may_order_purchases (1843); only the officer's rental arm is new, and its
+-- job-role test is a once-per-query initplan, so the rental lookup runs per row for an officer only.
 alter policy procurements_engineer_read_scope on public.procurements
  using ((select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
         or (select public.actor_may_order_purchases())
-        or public.actor_bill_purchase_scope(id)
+        or ((select public.actor_bill_job_role()) = 'equipment_officer'
+            and exists (select 1 from public.purchase_types t where t.id = procurements.purchase_type_id and t.org_id = procurements.org_id and t.is_rental))
         or requested_by_id = (select auth.uid()));
 
 alter policy procurement_invoices_engineer_read_scope on public.procurement_invoices
  using ((select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
-        or public.actor_bill_purchase_scope(procurement_id));
+        or (select public.actor_bill_job_role()) = 'buyer'
+        or ((select public.actor_bill_job_role()) = 'equipment_officer'
+            and exists (select 1 from public.procurements p join public.purchase_types t on t.id = p.purchase_type_id and t.org_id = p.org_id
+                         where p.id = procurement_invoices.procurement_id and t.is_rental)));
 
 -- Request planning and evidence reads.
 create or replace view public.procurements_masked with (security_invoker = false, security_barrier = true) as
@@ -61,7 +83,10 @@ select
   x.purchase_type_id, x.rental_from, x.rental_to, x.extends_procurement_id, x.needed_by
 from public.procurements x
 where x.org_id = (select public.auth_org_id()) and (select public.is_active_member()) and (select public.actor_is_light()) is not true
-  and ((select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance') or (select public.actor_may_order_purchases()) or public.actor_bill_purchase_scope(x.id) or x.requested_by_id = (select auth.uid()));
+  and ((select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance') or (select public.actor_may_order_purchases())
+       or ((select public.actor_bill_job_role()) = 'equipment_officer'
+           and exists (select 1 from public.purchase_types t where t.id = x.purchase_type_id and t.org_id = x.org_id and t.is_rental))
+       or x.requested_by_id = (select auth.uid()));
 
 
 create or replace function public.create_procurement_invoice(
@@ -83,7 +108,7 @@ begin
   if v_org is null then raise exception 'procurement not found' using errcode = 'P0002'; end if;
   if v_org is distinct from auth_org_id()
      or (auth_role() not in ('Admin','Executive','Project Manager','Finance')
-         and not (public.actor_holds_job_role('equipment_officer') and public.actor_bill_purchase_scope(p_procurement_id) and public.actor_shown_prices()))
+         and not (public.actor_bill_job_role() = 'equipment_officer' and public.actor_bill_purchase_scope(p_procurement_id) and public.actor_shown_prices()))
   then raise exception 'not authorized' using errcode = '42501'; end if;
   perform public.assert_feature_on(public.auth_org_id(), 'procurement');
   if public.domain_externally_owned(v_org, 'procurement')

@@ -19,6 +19,8 @@ export interface FirstDocumentRoles {
   canInvoicePay: boolean;
   /** May record a bill without recording a payment. */
   canInvoice?: boolean;
+  /** May raise a purchase request (false for a buyer or equipment officer: the request RPC is for the management roles). Default true. */
+  canRequest?: boolean;
 }
 
 /** The kinds the viewer may record first. A request is open to everyone who can raise one. */
@@ -30,7 +32,7 @@ export function recordableFirstKinds(roles: FirstDocumentRoles): RecordKind[] {
       case 'goods_receipt': return roles.canReceive;
       case 'vendor_invoice': return roles.canInvoicePay || roles.canInvoice === true;
       case 'payment': return roles.canInvoicePay;
-      default: return true;
+      default: return roles.canRequest !== false;
     }
   });
 }

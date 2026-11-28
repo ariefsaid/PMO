@@ -117,6 +117,13 @@ describe('a Buyer (job role at Engineer access level) on an approved purchase it
     expect(screen.getByRole('region', { name: 'Bill row' })).toHaveTextContent('VI-1');
   });
 
+  it('AC-VBJR-002 a buyer is not offered a purchase request to record, which would only be refused', () => {
+    renderAt('/procurement/proc-001/overview');
+    const trigger = screen.queryByRole('button', { name: 'Record another document' });
+    if (trigger) fireEvent.click(trigger);
+    expect(screen.queryByRole('menuitem', { name: 'Purchase request' })).not.toBeInTheDocument();
+  });
+
   it('AC-VBJR-004 a buyer reads the purchase even without ordering authority', () => {
     h.mayOrder = false;
     renderAt('/procurement/proc-001/overview');

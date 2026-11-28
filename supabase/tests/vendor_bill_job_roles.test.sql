@@ -5,7 +5,7 @@
 -- Bills are recorded through create_procurement_invoice so their create audit carries the real author.
 begin;
 create extension if not exists pgtap;
-select plan(21);
+select plan(31);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values
   ('25250000-0000-0000-0000-00000000000a', 'TWM Org',       'IDR', true),
@@ -87,15 +87,33 @@ insert into auth.users (id,email) values
 insert into profiles (id,org_id,full_name,email,role,status,built_in_role) values
   ('25250000-0000-0000-0000-0000000000a7', '25250000-0000-0000-0000-00000000000a', 'Equipment', 'job-equipment@example.com', 'Engineer', 'active', 'equipment_officer'),
   ('25250000-0000-0000-0000-0000000000a8', '25250000-0000-0000-0000-00000000000a', 'Buyer', 'job-buyer@example.com', 'Engineer', 'active', 'buyer');
+-- The organisation names the buyer as an ordering role (what the approver-defaults migration makes the default), so the buyer is in the audience.
+insert into purchase_order_settings (org_id, order_job_roles) values ('25250000-0000-0000-0000-00000000000a', '{buyer}')
+  on conflict (org_id) do update set order_job_roles = excluded.order_job_roles;
 set local role authenticated;
 select pg_temp.act_as('25250000-0000-0000-0000-0000000000a1');
 select set_three_way_match_settings(true, 5, 2);
 select set_config('twm.existing', pg_temp.bill(80000)::text, true);
+select set_config('twm.plain', (create_procurement_invoice(p_procurement_id => '25250000-0000-0000-0000-0000000000f3', p_status => 'Received', p_invoice_date => current_date,
+  p_amount => 5000, p_tax_treatment => 'exclusive', p_tax_amount => 0)).id::text, true);
 select pg_temp.act_as('25250000-0000-0000-0000-0000000000a7');
 select lives_ok($$select get_bill_match(pg_temp.id('existing'))$$, 'AC-VBJR-001 equipment officer reads the match');
 select lives_ok($$select set_config('twm.own', pg_temp.bill(2000)::text, true)$$, 'AC-VBJR-002 equipment officer records a vendor bill');
 select is((select count(*) from procurements where id = '25250000-0000-0000-0000-0000000000f1'), 1::bigint, 'AC-VBJR-002 equipment officer reads the rental purchase');
 select throws_ok($$select create_procurement_invoice('25250000-0000-0000-0000-0000000000f2','Received',current_date,p_amount=>100,p_tax_treatment=>'exclusive',p_tax_amount=>0)$$, '42501', null, 'AC-VBJR-005 equipment officer cannot record a non-rental bill');
+select is((select count(*) from procurements where id = '25250000-0000-0000-0000-0000000000f3'), 0::bigint, 'AC-VBJR-005 equipment officer reads no non-rental purchase');
+select is((select count(*) from procurement_invoices where id = pg_temp.id('plain')), 0::bigint, 'AC-VBJR-005 equipment officer reads no bill of a non-rental purchase');
+select throws_ok($$select get_bill_match(pg_temp.id('plain'))$$, '42501', null, 'AC-VBJR-005 equipment officer cannot read the match of a non-rental purchase');
+-- Speed: the read rules test the job role once per query (an InitPlan) and call no definer per row; only the rental lookup runs per row.
+create or replace function pg_temp.plan_of(q text) returns text language plpgsql as $$
+declare r text; o text := '';
+begin for r in execute 'explain (costs off) ' || q loop o := o || r || E'\n'; end loop; return o; end $$;
+select diag(pg_temp.plan_of('select id from procurements'));
+select diag(pg_temp.plan_of('select id from procurement_invoices'));
+select ok(pg_temp.plan_of('select id from procurements') ~ 'InitPlan' and pg_temp.plan_of('select id from procurements') !~ 'actor_bill_purchase_scope',
+  'AC-VBJR-007 the purchases read rule tests the job role once per query and calls no definer per row');
+select ok(pg_temp.plan_of('select id from procurement_invoices') ~ 'InitPlan' and pg_temp.plan_of('select id from procurement_invoices') !~ 'actor_bill_purchase_scope',
+  'AC-VBJR-007 the bills read rule tests the job role once per query and calls no definer per row');
 select throws_ok($$select approve_bill_match_exception(pg_temp.id('existing'), 'reason')$$, '42501', null, 'AC-VBJR-003 equipment officer cannot approve the exception');
 select throws_ok($$select pg_temp.pay(1)$$, '42501', null, 'AC-VBJR-003 equipment officer cannot record a payment');
 reset role;
@@ -110,6 +128,15 @@ select is((select count(*) from procurement_invoices where id=pg_temp.id('existi
 select is((select count(*) from procurements where id='25250000-0000-0000-0000-0000000000f1'), 1::bigint, 'AC-VBJR-004 buyer reads the purchase');
 select throws_ok($$select approve_bill_match_exception(pg_temp.id('existing'), 'reason')$$, '42501', null, 'AC-VBJR-003 buyer cannot approve the exception');
 select throws_ok($$select pg_temp.pay(1)$$, '42501', null, 'AC-VBJR-003 buyer cannot record a payment');
+select throws_ok($$select pg_temp.bill(100)$$, '42501', null, 'AC-VBJR-002 a buyer cannot record a vendor bill');
+select is(actor_bill_purchase_scope('25250000-0000-0000-0000-0000000000fb'), false, 'AC-VBJR-005 a purchase of another organisation is out of a buyer''s scope');
+reset role;
+update purchase_order_settings set order_job_roles = '{storekeeper}' where org_id = '25250000-0000-0000-0000-00000000000a';
+set local role authenticated;
+select pg_temp.act_as('25250000-0000-0000-0000-0000000000a8');
+select throws_ok($$select get_bill_match(pg_temp.id('existing'))$$, '42501', null, 'AC-VBJR-005 a buyer outside the ordering audience cannot read the match');
+select is((select count(*) from procurement_invoices where id=pg_temp.id('existing')), 0::bigint, 'AC-VBJR-005 a buyer outside the ordering audience reads no bill');
+select is((select count(*) from procurements where id='25250000-0000-0000-0000-0000000000f1'), 0::bigint, 'AC-VBJR-005 a buyer outside the ordering audience reads no one else''s purchase');
 select pg_temp.act_as('25250000-0000-0000-0000-0000000000a5');
 select throws_ok($$select get_bill_match(pg_temp.id('existing'))$$, '42501', null, 'AC-VBJR-005 unrelated engineer cannot read match');
 
