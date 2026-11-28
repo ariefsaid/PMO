@@ -25,4 +25,4 @@ Spec: `docs/specs/vendor-bill-job-roles.spec.md`. Branch `feat/1128-vendor-bill-
 Pins changed on purpose: `2700_hide_prices_db_gate` (policy hash; officer grant withdrawn inside its rolled-back test), `roles_that_decide_purchasing` (a buyer named as an ordering role reads the bill), `2519` pin, `2711` allowlist.
 
 ## Mutation checks
-Recorded in `docs/private/build-1215/RR-2-report.md` (private); each rule above broken in turn and its named test goes red.
+Kept in the private build report; each rule above broken in turn and its named test goes red.
