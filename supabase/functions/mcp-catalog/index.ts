@@ -5,6 +5,7 @@ import { getPermissionCheck } from "../agent-chat/confirmedAction.ts";
 import { agentCan } from "../agent-chat/agentCan.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { readAction } from "../agent-chat/readAction.ts";
+import { wrapUntrustedToolResult } from "../agent-chat/untrustedEnvelope.ts";
 import { loadOrgFeatureSwitches } from "../agent-chat/featureResolution.ts";
 import type { DeputyContext } from "../../../pmo-portal/src/lib/agent/runtime/port.ts";
 import { CATALOG } from "../agent-chat/catalog/catalog.generated.ts";
@@ -63,7 +64,7 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
   server.registerTool("find", { inputSchema: { query: z.string().min(1).max(200), kind: z.enum(["record", "action", "guide"]).optional(), limit: z.number().int().min(1).max(8).optional() } }, async (input: unknown) => {
     try {
       const result = await findAction.run(input, await context());
-      return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+      return enveloped(result);
     } catch { return failure("Unable to search the catalog."); }
   });
   server.registerTool("read", { inputSchema: {
@@ -75,7 +76,7 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
     try {
       const result = await readAction.run(input, await context());
       const failed = !!result && typeof result === "object" && "error" in result;
-      return { content: [{ type: "text" as const, text: JSON.stringify(result) }], ...(failed ? { isError: true } : {}) };
+      return enveloped(result, failed);
     } catch { return { content: [{ type: "text" as const, text: "Unable to read records." }], isError: true }; }
   });
   server.registerTool("act", { inputSchema: { name: z.string(), args: z.record(z.string(), z.unknown()) } }, async (input: { name: string; args: Record<string, unknown> }) => {
@@ -84,7 +85,7 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
       const prepared = await actAction.prepare!(input, await context());
       if (!prepared.ok) return failure(JSON.stringify(prepared.error));
       const proposal_id = await createProposal(client, prepared.value);
-      return { content: [{ type: "text" as const, text: JSON.stringify({ proposal_id, summary: prepared.summary }) }] };
+      return enveloped({ proposal_id, summary: prepared.summary });
     } catch { return failure("Unable to prepare this action."); }
   });
   server.registerTool("confirm_act", { inputSchema: { proposal_id: z.string() } }, async ({ proposal_id }: { proposal_id: string }) => {
@@ -100,12 +101,17 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
       if (permission && !agentCan(permission.action, permission.entity, { realRole: ctx.role ?? null })) return failure("Action unavailable.");
       const result = await actAction.run(value, { ...ctx, approvalId: proposal_id });
       const failed = !!result && typeof result === "object" && ("error" in result || "refused" in result);
-      return { content: [{ type: "text" as const, text: JSON.stringify(result) }], ...(failed ? { isError: true } : {}) };
+      return enveloped(result, failed);
     } catch { return failure("Unable to confirm this action."); }
   });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   try { return await transport.handleRequest(req); } finally { await server.close(); }
+}
+
+/** Every result that can carry record text goes out inside the untrusted-data envelope agent-chat uses. */
+function enveloped(result: unknown, failed = false) {
+  return { content: [{ type: "text" as const, text: wrapUntrustedToolResult(result) }], ...(failed ? { isError: true } : {}) };
 }
 
 function failure(message: string) { return { content: [{ type: "text" as const, text: message }], isError: true }; }

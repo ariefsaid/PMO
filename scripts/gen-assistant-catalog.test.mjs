@@ -113,3 +113,19 @@ test('AC-ACG-002 check:guards runs the assistant catalog check', () => {
   assert.match(pkg.scripts['check:assistant-catalog'], /gen-assistant-catalog\.mjs --check/);
   assert.ok(pkg.scripts['check:guards'].trimEnd().endsWith('npm run check:assistant-catalog'));
 });
+
+test('AC-ACG-017 the pgTAP read matrix covers every entity of the generated read matrix, and its guard counts them', () => {
+  const root = new URL('../supabase/', import.meta.url);
+  const matrix = JSON.parse(readFileSync(new URL('functions/agent-chat/catalog/read-matrix.generated.json', root), 'utf8'));
+  const sql = readFileSync(new URL('tests/assistant_catalog_read_matrix.test.sql', root), 'utf8');
+  const block = sql.slice(sql.indexOf('insert into matrix_entities values'), sql.indexOf('create temporary table matrix_seed_log'));
+  const listed = [...block.matchAll(/\('([a-z_0-9]+)','([a-z_0-9]+)','([a-z_0-9]+)','(table|derived|orgs)'\)/g)].map(m => ({ key: m[1], table: m[2] }));
+  assert.deepEqual(listed.map(e => e.key), matrix.map(e => e.key), 'every matrix entity, in matrix order');
+  assert.deepEqual(listed.map(e => e.table), matrix.map(e => e.table));
+  const guards = [...sql.matchAll(/\), (\d+), 'AC-ACG-017 the matrix covers every catalog table entity|\), (\d+), 'AC-ACG-017 every catalog entity has a same-org and an other-org fixture/g)];
+  assert.equal(guards.length, 2, 'both denominator guards are present');
+  for (const g of guards) assert.equal(Number(g[1] ?? g[2]), matrix.length, 'guard counts the full entity list');
+  for (const e of matrix) {
+    for (const role of ['Admin']) assert.ok(sql.includes(`AC-ACG-017 ${role} ${e.key} shows the same-org row`), `${e.key}: same-org check`);
+  }
+});

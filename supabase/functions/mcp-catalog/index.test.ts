@@ -5,6 +5,7 @@ Deno.test("missing bearer is refused", async () => {
   if (response.status !== 401) throw new Error(`expected 401, got ${response.status}`);
 });
 
+import { UNTRUSTED_RESULT_NOTICE } from "../agent-chat/untrustedEnvelope.ts";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -58,13 +59,18 @@ Deno.test("authenticated client discovers catalog tools", async () => {
     if (!missing.isError) throw new Error("read errors must be marked for the client");
     const found = await client.callTool({ name: "find", arguments: { query: "projects", kind: "record" } });
     if (found.isError || !JSON.stringify(found.content).includes("projects")) throw new Error("find must return catalog matches");
+    if (JSON.parse((found.content as { text: string }[])[0].text).untrusted_record_data !== true) throw new Error("find results carry the untrusted-data envelope");
     const result = await client.callTool({ name: "read", arguments: { entity: "projects", columns: ["id"] } });
     if (result.isError || !JSON.stringify(result.content).includes("visible")) throw new Error("read did not return caller-visible rows");
+    const readBody = JSON.parse((result.content as { text: string }[])[0].text);
+    if (readBody.untrusted_record_data !== true || readBody.notice !== UNTRUSTED_RESULT_NOTICE || !JSON.stringify(readBody.result).includes("visible")) throw new Error("read results carry the untrusted-data envelope");
     const closed = await client.callTool({ name: "act", arguments: { name: "draft_invoice", args: {} } });
     if (!closed.isError || !JSON.stringify(closed.content).includes("app")) throw new Error("closed action must direct the caller to the app");
     const proposed = await client.callTool({ name: "act", arguments: { name: "update_task_status", args: { taskId: "123e4567-e89b-42d3-a456-426614174000", status: "Done" } } });
     const content = proposed.content as { type: string; text: string }[];
-    const id = JSON.parse(content[0].text).proposal_id;
+    const proposedBody = JSON.parse(content[0].text);
+    if (proposedBody.untrusted_record_data !== true) throw new Error("act proposals carry the untrusted-data envelope");
+    const id = proposedBody.result.proposal_id;
     if (!id || businessWrites !== 0) throw new Error("act must propose without writing");
     const other = new Client({ name: "other", version: "1" });
     try {
@@ -74,6 +80,7 @@ Deno.test("authenticated client discovers catalog tools", async () => {
     } finally { await other.close(); }
     const confirmed = await client.callTool({ name: "confirm_act", arguments: { proposal_id: id } });
     if (confirmed.isError || Number(businessWrites) !== 1) throw new Error("confirmation must execute once");
+    if (JSON.parse((confirmed.content as { text: string }[])[0].text).untrusted_record_data !== true) throw new Error("confirmed results carry the untrusted-data envelope");
     const replay = await client.callTool({ name: "confirm_act", arguments: { proposal_id: id } });
     if (!replay.isError || Number(businessWrites) !== 1) throw new Error("confirmation replay must be refused");
   } finally { await client.close(); globalThis.fetch = original; }
