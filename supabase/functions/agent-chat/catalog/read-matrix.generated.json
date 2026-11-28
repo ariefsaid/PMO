@@ -1,0 +1,421 @@
+[
+  {
+    "key": "budget_line_items",
+    "table": "budget_line_items",
+    "columns": [
+      "id",
+      "budget_version_id",
+      "category",
+      "description",
+      "budgeted_amount",
+      "actual_amount"
+    ],
+    "money": false
+  },
+  {
+    "key": "companies",
+    "table": "companies",
+    "columns": [
+      "id",
+      "name",
+      "type",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "contacts",
+    "table": "contacts",
+    "columns": [
+      "id",
+      "company_id",
+      "full_name",
+      "title",
+      "email",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "crm_activities",
+    "table": "crm_activities",
+    "columns": [
+      "id",
+      "contact_id",
+      "company_id",
+      "project_id",
+      "kind",
+      "subject",
+      "body",
+      "occurred_at",
+      "logged_by_id",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "incidents",
+    "table": "incident_reports",
+    "columns": [
+      "id",
+      "incident_date",
+      "type",
+      "severity",
+      "location",
+      "status",
+      "created_at",
+      "project_id"
+    ],
+    "money": false
+  },
+  {
+    "key": "milestones",
+    "table": "project_milestones",
+    "columns": [
+      "id",
+      "project_id",
+      "name",
+      "target_date",
+      "weight",
+      "input_pct",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "notifications",
+    "table": "notifications",
+    "columns": [
+      "id",
+      "severity",
+      "title",
+      "body",
+      "read_at",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "payments",
+    "table": "payments",
+    "columns": [
+      "id",
+      "procurement_id",
+      "invoice_id",
+      "pay_number",
+      "reference_number",
+      "status",
+      "date",
+      "amount",
+      "created_at"
+    ],
+    "money": true
+  },
+  {
+    "key": "procurement_documents",
+    "table": "procurement_documents",
+    "columns": [
+      "id",
+      "procurement_id",
+      "type",
+      "reference_number",
+      "status",
+      "date"
+    ],
+    "money": false
+  },
+  {
+    "key": "procurement_invoices",
+    "table": "procurement_invoices",
+    "columns": [
+      "id",
+      "procurement_id",
+      "vi_number",
+      "invoice_date",
+      "status",
+      "created_at",
+      "po_id",
+      "reference_number",
+      "amount"
+    ],
+    "money": true
+  },
+  {
+    "key": "procurement_items",
+    "table": "procurement_items_masked",
+    "columns": [
+      "amount",
+      "description",
+      "id",
+      "name",
+      "procurement_id",
+      "quantity",
+      "rate"
+    ],
+    "money": false
+  },
+  {
+    "key": "procurement_quotations",
+    "table": "procurement_quotations",
+    "columns": [
+      "id",
+      "procurement_id",
+      "vendor_id",
+      "reference",
+      "total_amount",
+      "received_date",
+      "is_selected",
+      "vq_number",
+      "rfq_id",
+      "valid_until"
+    ],
+    "money": false
+  },
+  {
+    "key": "procurement_receipts",
+    "table": "procurement_receipts",
+    "columns": [
+      "id",
+      "procurement_id",
+      "gr_number",
+      "receipt_date",
+      "status",
+      "created_at",
+      "po_id",
+      "reference_number"
+    ],
+    "money": false
+  },
+  {
+    "key": "procurement_status_events",
+    "table": "procurement_status_events",
+    "columns": [
+      "id",
+      "procurement_id",
+      "from_status",
+      "to_status",
+      "actor_id",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "procurements",
+    "table": "procurements_masked",
+    "columns": [
+      "code",
+      "created_at",
+      "id",
+      "project_id",
+      "requested_by_id",
+      "status",
+      "title",
+      "total_value",
+      "vendor_id"
+    ],
+    "money": false
+  },
+  {
+    "key": "profiles",
+    "table": "profiles",
+    "columns": [
+      "id",
+      "company_id",
+      "full_name",
+      "role",
+      "title",
+      "location",
+      "manager_id",
+      "status"
+    ],
+    "money": false
+  },
+  {
+    "key": "project_documents",
+    "table": "project_documents",
+    "columns": [
+      "id",
+      "project_id",
+      "code",
+      "category",
+      "title",
+      "revision",
+      "status",
+      "doc_date",
+      "author_id",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "projects",
+    "table": "projects",
+    "columns": [
+      "id",
+      "code",
+      "name",
+      "status",
+      "client_id",
+      "project_manager_id",
+      "contract_value",
+      "budget",
+      "spent",
+      "start_date",
+      "end_date",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "purchase_orders",
+    "table": "purchase_orders_masked",
+    "columns": [
+      "amount",
+      "created_at",
+      "date",
+      "id",
+      "po_number",
+      "procurement_id",
+      "reference_number",
+      "status"
+    ],
+    "money": false
+  },
+  {
+    "key": "purchase_requests",
+    "table": "purchase_requests_masked",
+    "columns": [
+      "amount",
+      "created_at",
+      "date",
+      "id",
+      "pr_number",
+      "procurement_id",
+      "reference_number",
+      "status"
+    ],
+    "money": false
+  },
+  {
+    "key": "rfqs",
+    "table": "rfqs",
+    "columns": [
+      "id",
+      "procurement_id",
+      "rfq_number",
+      "reference_number",
+      "status",
+      "date",
+      "amount",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "stock_document_lines",
+    "table": "stock_document_lines",
+    "columns": [
+      "id",
+      "document_id",
+      "line_no",
+      "item_id",
+      "quantity",
+      "counted_quantity",
+      "expected_quantity",
+      "direction",
+      "boq_item_id",
+      "source_line_id"
+    ],
+    "money": false
+  },
+  {
+    "key": "stock_documents",
+    "table": "stock_documents",
+    "columns": [
+      "id",
+      "number",
+      "kind",
+      "status",
+      "warehouse_id",
+      "to_warehouse_id",
+      "project_id",
+      "procurement_id",
+      "reason",
+      "note",
+      "occurred_on",
+      "created_at",
+      "posted_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "stock_items",
+    "table": "stock_items",
+    "columns": [
+      "id",
+      "code",
+      "name",
+      "description",
+      "unit_id",
+      "lead_time_days",
+      "archived_at",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "stock_reorder_levels",
+    "table": "stock_reorder_levels",
+    "columns": [
+      "item_id",
+      "warehouse_id",
+      "reorder_level",
+      "reorder_quantity",
+      "set_by",
+      "set_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "stock_warehouses",
+    "table": "stock_warehouses",
+    "columns": [
+      "id",
+      "code",
+      "name",
+      "kind",
+      "project_id",
+      "archived_at",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "tasks",
+    "table": "tasks",
+    "columns": [
+      "id",
+      "project_id",
+      "name",
+      "start_date",
+      "end_date",
+      "assignee_id",
+      "status",
+      "created_at"
+    ],
+    "money": false
+  },
+  {
+    "key": "timesheets",
+    "table": "timesheets",
+    "columns": [
+      "id",
+      "user_id",
+      "week_start_date",
+      "status",
+      "submitted_at",
+      "approved_at"
+    ],
+    "money": false
+  }
+]

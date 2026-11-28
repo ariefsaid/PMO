@@ -37,3 +37,10 @@ test('stale generated output is rejected', () => {
   assert.match(checkOutput('old','new'), /stale/);
   assert.equal(checkOutput('new','new'), undefined);
 });
+
+test('AC-ACG-007 matrix contains only generated table keys, tables, columns and money', async () => {
+  const generator = await import('./lib/assistant-catalog.mjs');
+  assert.equal(typeof generator.renderReadMatrix, 'function');
+  const catalog = buildCatalog(facts, { entities: [contact, { key:'recipe', kind:'recipe', table:'', recipe:'stock_on_hand', description:{en:'Stock',id:'Stok'} }], actions: [] });
+  assert.deepEqual(JSON.parse(generator.renderReadMatrix(catalog)), [{ key:'contacts', table:'contacts', columns:['id','email'], money:false }]);
+});

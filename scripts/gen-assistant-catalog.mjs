@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
-import { buildCatalog, renderCatalog } from './lib/assistant-catalog.mjs';
+import { buildCatalog, renderCatalog, renderReadMatrix } from './lib/assistant-catalog.mjs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -77,6 +77,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const facts = JSON.parse(factsText);
   const fragments = readFragments();
   const outputPath = new URL('catalog/catalog.generated.ts', root);
+  const matrixPath = new URL('catalog/read-matrix.generated.json', root);
   const mode = process.argv[2];
   if (mode === '--self-test') selfTest();
   else if (mode === '--check-db') {
@@ -88,10 +89,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const expected = renderCatalog(buildCatalog(facts, fragments));
       const errors = checkClassifications(readDalTables(), facts, fragments);
       const stale = checkOutput(readFileSync(outputPath,'utf8'), expected);
+      if (!existsSync(matrixPath) || readFileSync(matrixPath, 'utf8') !== renderReadMatrix(buildCatalog(facts, fragments))) errors.push('stale read-matrix.generated.json');
       if (stale) errors.push(stale);
       if (errors.length) { errors.forEach(e => console.error(e)); process.exitCode = 1; }
       else console.log('assistant catalog checks pass');
     } catch (e) { console.error(e.message); process.exitCode = 1; }
-  } else if (!mode) writeFileSync(outputPath, renderCatalog(buildCatalog(facts, fragments)));
+  } else if (!mode) {
+    const catalog = buildCatalog(facts, fragments);
+    writeFileSync(outputPath, renderCatalog(catalog));
+    writeFileSync(matrixPath, renderReadMatrix(catalog));
+  }
   else { console.error(`unknown option ${mode}`); process.exitCode = 2; }
 }
