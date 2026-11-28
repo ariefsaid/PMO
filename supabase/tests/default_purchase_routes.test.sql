@@ -96,6 +96,7 @@ from purchase_types t where t.org_id='fa040000-0000-0000-0000-000000000101' and 
 set local role authenticated;
 
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000011","role":"authenticated"}';
+select diag((select route||'/'||reason||'/'||approvers::text from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000048']::uuid[]))); -- DIAG
 select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000048']::uuid[])),'fa040000-0000-0000-0000-000000000016','M2 a deputy who is no longer active: the project manager decides');
 select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000049']::uuid[])),'fa040000-0000-0000-0000-000000000016','M2 a deputy who is the requester: the project manager decides');
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000111","role":"authenticated"}';
