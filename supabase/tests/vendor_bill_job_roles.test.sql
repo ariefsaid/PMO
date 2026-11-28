@@ -5,7 +5,7 @@
 -- Bills are recorded through create_procurement_invoice so their create audit carries the real author.
 begin;
 create extension if not exists pgtap;
-select plan(13);
+select plan(21);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values
   ('25250000-0000-0000-0000-00000000000a', 'TWM Org',       'IDR', true),
@@ -112,5 +112,36 @@ select throws_ok($$select approve_bill_match_exception(pg_temp.id('existing'), '
 select throws_ok($$select pg_temp.pay(1)$$, '42501', null, 'AC-VBJR-003 buyer cannot record a payment');
 select pg_temp.act_as('25250000-0000-0000-0000-0000000000a5');
 select throws_ok($$select get_bill_match(pg_temp.id('existing'))$$, '42501', null, 'AC-VBJR-005 unrelated engineer cannot read match');
+
+-- 2818 money-visibility change: the equipment officer holds sees_prices. With the organisation hiding prices, the officer sees them
+-- like a buyer, can still read the match, enter a rental bill and run the rental invoice check; a site supervisor and a storekeeper still do not.
+reset role;
+update organizations set hide_prices_from_requesters = true where id = '25250000-0000-0000-0000-00000000000a';
+insert into auth.users (id,email) values
+  ('25250000-0000-0000-0000-0000000000a9', 'job-equipment2@example.com'),
+  ('25250000-0000-0000-0000-0000000000aa', 'job-supervisor@example.com'),
+  ('25250000-0000-0000-0000-0000000000ab', 'job-storekeeper@example.com');
+insert into profiles (id,org_id,full_name,email,role,status,built_in_role) values
+  ('25250000-0000-0000-0000-0000000000a9', '25250000-0000-0000-0000-00000000000a', 'Equipment 2', 'job-equipment2@example.com', 'Engineer', 'active', 'equipment_officer'),
+  ('25250000-0000-0000-0000-0000000000aa', '25250000-0000-0000-0000-00000000000a', 'Supervisor', 'job-supervisor@example.com', 'Engineer', 'active', 'site_supervisor'),
+  ('25250000-0000-0000-0000-0000000000ab', '25250000-0000-0000-0000-00000000000a', 'Storekeeper', 'job-storekeeper@example.com', 'Engineer', 'active', 'storekeeper');
+insert into companies (id, org_id, name, type) values ('25250000-0000-0000-0000-0000000000c9', '25250000-0000-0000-0000-00000000000a', 'Hire vendor', 'Vendor');
+insert into equipment_assets (id, org_id, code, name, default_unit, ownership) values
+  ('25250000-0000-0000-0000-0000000000e9', '25250000-0000-0000-0000-00000000000a', '000-VBJR', 'Crane', 'hours', 'rented');
+insert into equipment_rental_terms (org_id, asset_id, vendor_id, rate, basis, currency, rented_from, rented_to) values
+  ('25250000-0000-0000-0000-00000000000a', '25250000-0000-0000-0000-0000000000e9', '25250000-0000-0000-0000-0000000000c9', 30000, 'month', 'IDR', '2026-09-01', '2026-09-30');
+set local role authenticated;
+select pg_temp.act_as('25250000-0000-0000-0000-0000000000a9');
+select ok(actor_may_see_prices_now(), 'AC-VBJR-006 with prices hidden an equipment officer is shown prices');
+select lives_ok($$select get_bill_match(pg_temp.id('existing'))$$, 'AC-VBJR-006 with prices hidden the equipment officer reads the match');
+select lives_ok($$select pg_temp.bill(3000)$$, 'AC-VBJR-006 with prices hidden the equipment officer records a rental bill');
+select is(((equipment_rental_check('25250000-0000-0000-0000-0000000000e9', '2026-09-01', '2026-09-30', 30000))->>'difference')::numeric, 0::numeric, 'AC-VBJR-006 with prices hidden the equipment officer runs the rental invoice check');
+select pg_temp.act_as('25250000-0000-0000-0000-0000000000a8');
+select ok(actor_may_see_prices_now(), 'AC-VBJR-006 with prices hidden a buyer is shown prices');
+select pg_temp.act_as('25250000-0000-0000-0000-0000000000aa');
+select ok(not actor_may_see_prices_now(), 'AC-VBJR-006 with prices hidden a site supervisor is still not shown prices');
+select pg_temp.act_as('25250000-0000-0000-0000-0000000000ab');
+select ok(not actor_may_see_prices_now(), 'AC-VBJR-006 with prices hidden a storekeeper is still not shown prices');
+select throws_ok($$select equipment_rental_check('25250000-0000-0000-0000-0000000000e9', '2026-09-01', '2026-09-30', 30000)$$, '42501', null, 'AC-VBJR-006 a storekeeper cannot run the rental invoice check');
 select * from finish();
 rollback;

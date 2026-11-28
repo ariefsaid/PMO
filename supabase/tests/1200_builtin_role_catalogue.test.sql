@@ -49,9 +49,9 @@ select ok(role_has_capability('hr_officer', 'medical_documents_view') and not ro
 select ok(not role_has_capability(null, 'medical_documents_view') and not role_has_capability('nonsense', 'medical_documents_view'),
   'AC-007 helper: NULL and unknown key hold nothing');
 
--- AC-008 prices: exactly the 12 managers + Buyer + Finance Officer + Billing Officer.
+-- AC-008 prices: exactly the 12 managers + Buyer + Equipment Officer (2818) + Finance Officer + Billing Officer.
 select is((select string_agg(k, ',' order by k) from (select key as k from built_in_roles where built_in_role_sees_prices(key)) s),
-  'administrator,billing_officer,buyer,construction_manager,deputy_project_manager,equipment_manager,executive,finance_manager,finance_officer,hr_manager,procurement_manager,project_control_manager,project_manager,quality_manager,safety_manager',
+  'administrator,billing_officer,buyer,construction_manager,deputy_project_manager,equipment_manager,equipment_officer,executive,finance_manager,finance_officer,hr_manager,procurement_manager,project_control_manager,project_manager,quality_manager,safety_manager',
   'AC-008 who sees prices');
 select ok(built_in_role_sees_prices(null), 'AC-008 NULL key (existing people) sees prices');
 select ok(not built_in_role_sees_prices('nonsense'), 'AC-008 unknown key fails closed');
