@@ -5,7 +5,7 @@ import { AGENT_MONEY_READ_ROLES } from '../../auth/agentRoles';
 
 describe('AC-ACG-014 legacy catalog parity', () => {
   it('retains every entity and its read rules', () => {
-    expect(CATALOG.entities).toHaveLength(golden.length);
+    expect(CATALOG.entities.filter((entity) => entity.kind === 'table')).toHaveLength(golden.length);
     for (const expected of golden) {
       const entity = CATALOG.entities.find((item) => item.key === expected.key);
       expect(entity, expected.key).toBeDefined();

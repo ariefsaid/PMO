@@ -82,7 +82,7 @@ themselves are #3085 and are not built here.
 - **FR-ACG-004** An RPC or insert shall become an action only when a fragment names it. The check shall fail when a fragment names a function that does not exist, whose argument names or types differ, or that is not executable by the signed-in role.
 - **FR-ACG-005** The generator shall refuse an action whose target is closed: names matching approve, reject, return, decide, post, pay, cancel, void, delete, archive, activate, release, reverse, `set_*`, `*_settings`, the project and work-order transitions, the contract-value RPC, the admin and operator RPC sets in `scripts/pmo.mjs`, and any `transition_*` target whose fixed target status is not `Submitted`.
 - **FR-ACG-006** Each entity and action shall carry an English and an Indonesian description of at most 160 characters; generation fails on a missing one. A database `COMMENT ON` text may stand in for the English description only.
-- **FR-ACG-007** An entity's columns shall be the columns the signed-in role may SELECT, minus the global deny patterns (tenancy column, import plumbing, storage paths and links, idempotency keys, phone, tokens, and e-mail by default; contacts.email is retained for legacy read parity) and the fragment's `hidden` list. For the 27 current entities the result shall equal today's curated lists exactly.
+- **FR-ACG-007** An entity's columns shall be the columns the signed-in role may SELECT, minus the global deny patterns (tenancy column, import plumbing, storage paths and links, idempotency keys, phone, tokens, and e-mail by default; contacts.email is retained for legacy read parity) and the fragment's `hidden` list. For the 28 current entities the result shall equal today's curated lists exactly.
 - **FR-ACG-008** An entity shall name the table or **view** the app reads for that data (for example the masked procurement views), so price hiding stays in the database.
 - **FR-ACG-009** The catalog shall carry a content hash; every turn's telemetry shall record it.
 - **FR-ACG-010** A new feature shall join the catalog by adding or editing one fragment (about five lines per entity); no change to prompt, schema, tool registry or handler is needed. Fragment templates and the writing guide live in `catalog.d/README.md`.
@@ -197,7 +197,7 @@ toggles (loader styles, rounded or pill bar, capsules or list) are demo switches
 
 ## 7. Record types to add (read side)
 
-The 27 current entities keep their keys and curated columns. The list below adds record types by area; **roles
+The 28 current entities keep their keys and curated columns. The list below adds record types by area; **roles
 are preflight hints**, to be confirmed in S1 against `role_table_grants` and `pg_policies` at head (the
 deciding artifacts) before any entity ships. **$** = money entity (money-read roles only, FR-ACG-061). Plan key
 "—" = core. **Wave 1** is needed for the 15 Dec go-live jobs; **Wave 2** follows in the same push if time allows

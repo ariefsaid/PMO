@@ -72,7 +72,7 @@ interface QueryEntityInput {
  * Validation is completed before opening the caller-JWT read: entity, columns/operators,
  * aggregate compatibility, and required scope are checked before any query is constructed.
  */
-export async function runQueryEntity(input: unknown, ctx: DeputyContext): Promise<
+export async function runRead(input: unknown, ctx: DeputyContext): Promise<
   | { rowCount: number; rows: unknown[] }
   | { groups: Array<{ key: unknown; count: number; sum?: number }>; rowCount: number; truncated: boolean; groupsTruncated?: boolean; note?: string }
   | { error: string; code?: string; detail?: string }
@@ -222,6 +222,8 @@ export async function runQueryEntity(input: unknown, ctx: DeputyContext): Promis
   catch (e) { return { error: e instanceof Error ? e.message : 'query_entity read failed' }; }
   finally { if (timer !== undefined) clearTimeout(timer); }
 }
+
+export const runQueryEntity = runRead;
 
 // ── queryEntityAction — the AgentAction (FR-AR-006/008/009) ──────────────────
 
