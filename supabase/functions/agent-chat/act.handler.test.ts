@@ -6,6 +6,7 @@ import type { DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/po
 import { PLAN_UNVERIFIED_ERROR } from './featureSwitches.ts';
 import { agentChatHandler } from './handler.ts';
 import { BASE_ACTION_BY_NAME } from './actionCatalog.ts';
+import { hashToolArgs } from './persistence.ts';
 
 Deno.test('AC-ACG-021 rejects an unknown catalog action', () => {
   assertEquals(actAction.validate?.({ name: 'unknown', args: {} }).ok, false);
@@ -79,7 +80,7 @@ Deno.test('AC-ACG-026 approval rechecks permission against the current role', as
   let writes = 0;
   const client = {
     from: (table: string) => table === 'profiles' ? { select: () => ({ eq: () => ({ single: async () => ({ data: { org_id: 'org-1', role: 'Finance' }, error: null }) }) }) } : { select: () => ({ limit: async () => ({ data: [], error: null }) }), insert: async () => ({ error: null }) },
-    rpc: async (fn: string) => { if (fn === 'save_test') writes++; return { data: [], error: null }; },
+    rpc: async (fn: string) => { if (fn === 'save_test') { writes++; return { data: 'already-saved', error: null }; } return { data: [], error: null }; },
   };
   const input = { name: 'draft_test', args: { title: 'Test' } };
   const req = { runId: 'run-1', decision: { pendingId: 'pending-1', verdict: 'approve' as const }, messages: [{ role: 'user' as const, content: 'Save' }, { role: 'assistant' as const, content: [{ type: 'tool_use' as const, id: 'pending-1', name: 'act', input }] }] };
@@ -112,4 +113,60 @@ Deno.test('AC-ACG-021 migrated task status runs without an approval chip', async
     assertEquals(events.some((event) => (event.payload as { status?: string } | undefined)?.status === 'needs-approval'), false);
     assertEquals(writes, 1);
   } finally { BASE_ACTION_BY_NAME.delete('act'); }
+});
+
+Deno.test('AC-ACG-027 approval replay returns the journaled result without a second write', async () => {
+  const action = { name: 'draft_test', args: [{ name: 'title', type: 'string', required: true }], fixed: {}, kind: 'rpc', target: 'save_test', summary: { en: 'Save', id: 'Simpan' } } as unknown as CatalogAction;
+  CATALOG.actions.push(action);
+  BASE_ACTION_BY_NAME.set('act', actAction);
+  let writes = 0;
+  const client = {
+    from: (table: string) => table === 'profiles' ? { select: () => ({ eq: () => ({ single: async () => ({ data: { org_id: 'org-1', role: 'Engineer' }, error: null }) }) }) } : { select: () => ({ limit: async () => ({ data: [], error: null }), eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }), update: () => ({ eq: async () => ({ data: null, error: null }) }), insert: () => Object.assign(Promise.resolve({ data: null, error: null }), { select: () => ({ single: async () => ({ data: { id: 'row' }, error: null }) }) }) },
+    rpc: async (fn: string) => { if (fn === 'save_test') { writes++; return { data: 'already-saved', error: null }; } return { data: [], error: null }; },
+  };
+  const input = { name: 'draft_test', args: { title: 'Test' } };
+  const req = { runId: 'run-1', decision: { pendingId: 'pending-1', verdict: 'approve' as const }, messages: [{ role: 'user' as const, content: 'Save' }, { role: 'assistant' as const, content: [{ type: 'tool_use' as const, id: 'pending-1', name: 'act', input }] }] };
+  const result = { ok: true, id: 'already-saved', link: undefined };
+  const events = [];
+  try {
+    const firstEvents = [];
+    for await (const event of agentChatHandler(req, { modelClient: { create: async () => ({ finish_reason: 'stop', message: { role: 'assistant', content: 'Saved.' }, usage: {}, model: 'test' }) } as never, model: 'test', supabase: client as never, userId: 'user-1', verifyAnswer: false })) firstEvents.push(event);
+    assertEquals((firstEvents.find((event) => event.type === 'tool')?.payload as { result?: unknown })?.result, result);
+    for await (const event of agentChatHandler(req, { modelClient: { create: async () => ({ finish_reason: 'stop', message: { role: 'assistant', content: 'Saved.' }, usage: {}, model: 'test' }) } as never, model: 'test', supabase: client as never, userId: 'user-1', verifyAnswer: false, persistence: { supabase: client as never, now: () => new Date(), journaledWrites: [{ toolName: 'act', argsHash: hashToolArgs(input), payload: result }] } })) events.push(event);
+    assertEquals(writes, 1);
+    assertEquals((events.find((event) => event.type === 'tool')?.payload as { result?: unknown })?.result, result);
+  } finally { BASE_ACTION_BY_NAME.delete('act'); CATALOG.actions.pop(); }
+});
+
+Deno.test('AC-ACG-025 approval refuses a plan switched off after proposal', async () => {
+  const action = { name: 'draft_test', args: [{ name: 'title', type: 'string', required: true }], fixed: {}, kind: 'rpc', target: 'save_test', planKey: 'stock', summary: { en: 'Save', id: 'Simpan' } } as unknown as CatalogAction;
+  CATALOG.actions.push(action);
+  BASE_ACTION_BY_NAME.set('act', actAction);
+  let writes = 0;
+  const client = { from: (table: string) => table === 'profiles' ? { select: () => ({ eq: () => ({ single: async () => ({ data: { org_id: 'org-1', role: 'Engineer' }, error: null }) }) }) } : { select: () => ({ limit: async () => ({ data: [], error: null }) }) }, rpc: async (fn: string) => { if (fn === 'save_test') writes++; return fn === 'resolved_org_features' ? { data: [{ feature_key: 'stock', enabled: false }], error: null } : { data: [], error: null }; } };
+  const input = { name: 'draft_test', args: { title: 'Test' } };
+  const req = { runId: 'run-1', decision: { pendingId: 'pending-1', verdict: 'approve' as const }, messages: [{ role: 'user' as const, content: 'Save' }, { role: 'assistant' as const, content: [{ type: 'tool_use' as const, id: 'pending-1', name: 'act', input }] }] };
+  const events = [];
+  try {
+    for await (const event of agentChatHandler(req, { modelClient: { create: async () => ({ finish_reason: 'stop', message: { role: 'assistant', content: 'The feature is unavailable.' }, usage: {}, model: 'test' }) } as never, model: 'test', supabase: client as never, userId: 'user-1', verifyAnswer: false })) events.push(event);
+    assertEquals(writes, 0);
+    assertEquals(((events.find((event) => event.type === 'tool')?.payload as { result?: { code?: string } })?.result)?.code, 'FEATURE_OFF');
+  } finally { BASE_ACTION_BY_NAME.delete('act'); CATALOG.actions.pop(); }
+});
+
+Deno.test('AC-ACG-030 database refusal reaches the final response without a success claim', async () => {
+  const action = { name: 'draft_test', args: [{ name: 'title', type: 'string', required: true }], fixed: {}, kind: 'rpc', target: 'save_test', summary: { en: 'Save', id: 'Simpan' } } as unknown as CatalogAction;
+  CATALOG.actions.push(action);
+  BASE_ACTION_BY_NAME.set('act', actAction);
+  let writes = 0;
+  const client = { from: (table: string) => table === 'profiles' ? { select: () => ({ eq: () => ({ single: async () => ({ data: { org_id: 'org-1', role: 'Engineer' }, error: null }) }) }) } : { select: () => ({ limit: async () => ({ data: [], error: null }) }) }, rpc: async (fn: string) => { if (fn === 'save_test') { writes++; return { data: null, error: { message: 'Refused', code: '42501' } }; } return { data: [], error: null }; } };
+  const input = { name: 'draft_test', args: { title: 'Test' } };
+  const req = { runId: 'run-1', decision: { pendingId: 'pending-1', verdict: 'approve' as const }, messages: [{ role: 'user' as const, content: 'Save' }, { role: 'assistant' as const, content: [{ type: 'tool_use' as const, id: 'pending-1', name: 'act', input }] }] };
+  const events = [];
+  try {
+    for await (const event of agentChatHandler(req, { modelClient: { create: async () => ({ finish_reason: 'stop', message: { role: 'assistant', content: 'The change was refused.' }, usage: {}, model: 'test' }) } as never, model: 'test', supabase: client as never, userId: 'user-1', verifyAnswer: false })) events.push(event);
+    assertEquals(writes, 1);
+    assertEquals(((events.find((event) => event.type === 'tool')?.payload as { result?: { refused?: boolean } })?.result)?.refused, true);
+    assertEquals(events.filter((event) => event.type === 'assistant').at(-1)?.text, 'The change was refused.');
+  } finally { BASE_ACTION_BY_NAME.delete('act'); CATALOG.actions.pop(); }
 });
