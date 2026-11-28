@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { buildCatalog, renderCatalog, renderReadMatrix } from './lib/assistant-catalog.mjs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
@@ -25,7 +25,8 @@ export function readDbFacts() {
   const result = execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-XqAt', '-v', 'ON_ERROR_STOP=1'], { input: `begin read only;\n${sql}\nrollback;\n`, encoding: 'utf8' });
   return normaliseFacts(JSON.parse(result.trim()));
 }
-const root = new URL('../supabase/functions/agent-chat/', import.meta.url);
+// ASSISTANT_CATALOG_ROOT lets the CLI test run --check against a tampered copy; unset in normal use.
+const root = process.env.ASSISTANT_CATALOG_ROOT ? pathToFileURL(process.env.ASSISTANT_CATALOG_ROOT.replace(/\/?$/, '/')) : new URL('../supabase/functions/agent-chat/', import.meta.url);
 export function readFragments() {
   const dir = new URL('catalog.d/', root);
   const result = {entities:[], actions:[], terms:[], skips:[], recipeSources:[]};
