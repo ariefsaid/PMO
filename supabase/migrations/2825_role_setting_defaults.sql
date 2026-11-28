@@ -1,6 +1,6 @@
--- 2817_role_setting_defaults.sql — working defaults for WHO ACTS (RR-3, owner ruling 28 Nov 2026).
+-- 2825_role_setting_defaults.sql — working defaults for WHO ACTS (RR-3, owner ruling 28 Nov 2026).
 -- Spec docs/specs/role-setting-defaults.spec.md (FR-RSD-003, 006, 007, 008). Proven by
--- supabase/tests/2817_role_setting_defaults.test.sql. Rollback: rollback/2817_role_setting_defaults_down.sql
+-- supabase/tests/2825_role_setting_defaults.test.sql. Rollback: rollback/2825_role_setting_defaults_down.sql
 --
 -- Owner ruling (revised): only WHO-ACTS defaults ship for every organisation. A process's CONTENT — which checks,
 -- which close-out items, which request-chain steps, which billing template — is organisation data, never seeded:
@@ -22,9 +22,9 @@
 -- crew_tool_is_reporter (2041), crew_tool_can_report (2041) — each guard line it carried stays.
 -- drops: actor_has_role_capability(text) | "and public.org_built_in_roles_enabled(public.auth_org_id())" | the enabled gate moves into dsr_fills_validate_role: an Admin-set list implies it (the column guard), and the working default must not require it
 -- drops: actor_has_role_capability(text) | "and public.actor_built_in_role() = any (o.daily_report_validate_roles)" | replaced by dsr_fills_validate_role(o.id, auth.uid()), which keeps the key-only rule for an Admin list and adds the working default
--- drops: crew_tool_can_report(uuid) | "and (public.crew_tool_may_manage(c.id) or c.field_controller_id = auth.uid())), false)" | split to add the 2803 default arm: a crew naming no field controller is reported on by a member filling site_supervisor
+-- drops: crew_tool_can_report(uuid) | "and (public.crew_tool_may_manage(c.id) or c.field_controller_id = auth.uid())), false)" | split to add the 2825 default arm: a crew naming no field controller is reported on by a member filling site_supervisor
 -- drops: crew_tool_is_reporter() | "or exists (" | reformatted; the arm itself stays (the 2041 three-arm body is restated verbatim, the default arm appended)
--- drops: crew_tool_is_reporter() | "select 1 from public.crews c where c.org_id = public.auth_org_id() and c.field_controller_id = auth.uid())), false)" | reformatted; the arm itself stays, the 2803 default arm appended after it
+-- drops: crew_tool_is_reporter() | "select 1 from public.crews c where c.org_id = public.auth_org_id() and c.field_controller_id = auth.uid())), false)" | reformatted; the arm itself stays, the 2825 default arm appended after it
 -- drops: dsr_validation_queue() | "or (public.org_built_in_roles_enabled(d.org_id)" | replaced by public.dsr_fills_validate_role(d.org_id, pr.id): the Admin list keeps its key-only rule, the working default is added beside it
 -- drops: dsr_validation_queue() | "and exists (select 1 from public.organizations o" | same replacement as above
 -- drops: dsr_validation_queue() | "where o.id = d.org_id" | same replacement as above
@@ -34,7 +34,7 @@
 -- drops: get_dsr_validation_route(uuid) | "on pr.org_id = o.id" | same replacement as above
 -- drops: get_dsr_validation_route(uuid) | "and pr.built_in_role = any (o.daily_report_validate_roles)" | same replacement as above
 -- drops: get_dsr_validation_route(uuid) | "and o.built_in_roles_enabled is true;" | the enabled gate moves into the effective-keys helper: an Admin-set list implies it, and the working default must not require it
--- drops: report_crew_tool(uuid,uuid,text,integer,text,jsonb) | "if not (public.crew_tool_may_manage(v_crew.id) or v_crew.field_controller_id = v_uid) then" | split to add the 2803 default arm (site supervisor for a crew naming no controller); every shipped arm stays first
+-- drops: report_crew_tool(uuid,uuid,text,integer,text,jsonb) | "if not (public.crew_tool_may_manage(v_crew.id) or v_crew.field_controller_id = v_uid) then" | split to add the 2825 default arm (site supervisor for a crew naming no controller); every shipped arm stays first
 -- drops: stock_transfer_actor_ok(public.stock_transfers,text) | "where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.to_warehouse_id))), false)" | split to add the 2817 receive arm: a destination that names no keeper is received by a member filling storekeeper (the sender still hits stock_assert_not_self_receive)
 -- drops: report_crew_tool(uuid,uuid,text,integer,text,jsonb) | "raise exception 'CTR_NOT_ALLOWED: only the crew''s field controller, a crew manager or the keeper of its site store reports a tool' using errcode = '42501';" | the refusal now names the site supervisor too (2041's precedent of naming the new holders)
 
@@ -170,7 +170,7 @@ begin
     v_pm_found := found;
   end if;
 
-  -- 2803: the effective validator keys (the Admin's list, else the default), naming only keys an eligible active
+  -- 2825: the effective validator keys (the Admin's list, else the default), naming only keys an eligible active
   -- member fills — the Admin's list by the held key, the default by held key or base level. Inlined because this
   -- function is security invoker: holds_job_role and the two definer helpers are not executable by the caller (1840).
   select coalesce(array_agg(distinct k order by k), '{}'::text[])
@@ -241,7 +241,7 @@ begin
   v_keeper := exists (select 1 from public.stock_warehouse_keepers k
                        where k.org_id = p_org and k.warehouse_id = p_warehouse and k.user_id = p_uid);   -- mut:keeper
   if v_keeper then return false; end if;
-  -- 2803 RR-3: no keeper named for THIS warehouse — any active member filling storekeeper keeps it for this action
+  -- 2825 RR-3: no keeper named for THIS warehouse — any active member filling storekeeper keeps it for this action
   -- (held key, or no key and the Engineer level, 1840). It is the keeper right, not the Admin override: returning
   -- false records no override audit, and a warehouse that names any keeper keeps today's named-only rule.
   if not exists (select 1 from public.stock_warehouse_keepers k
@@ -326,7 +326,7 @@ begin
   select * into v_line from public.crew_tool_lines l where l.id = p_line and l.org_id = v_org for update;
   if v_line.id is null then raise exception 'tool line not found' using errcode = 'P0002'; end if;
   select * into v_crew from public.crews c where c.id = v_line.crew_id;
-  -- 2803 RR-3: a crew that names no field controller is looked after by a site supervisor — any member filling
+  -- 2825 RR-3: a crew that names no field controller is looked after by a site supervisor — any member filling
   -- site_supervisor (held key, or no key and the Engineer level, 1840) reports for it.
   -- coalesce: make the crew tool check null-safe — the refusal must be a plain false when any arm is unknown.
   if not coalesce((public.crew_tool_may_manage(v_crew.id) or v_crew.field_controller_id = v_uid

@@ -1,8 +1,8 @@
--- 2817_role_setting_defaults_down.sql — reverse of 2817_role_setting_defaults.sql (RR-3 who-acts defaults).
+-- 2825_role_setting_defaults_down.sql — reverse of 2825_role_setting_defaults.sql (RR-3 who-acts defaults).
 -- Every restated body is the latest dev body BEFORE 2817, verbatim: actor_has_role_capability and
 -- get_dsr_validation_route (2290), dsr_validation_queue (2441), stock_assert_keeper (1322),
 -- stock_transfer_actor_ok (1308, internal), crew_tool_is_reporter / crew_tool_can_report / report_crew_tool
--- (2041), close_crew_tool_report (2048 — re-cut from 2821's coalesced body once 2821 is on dev). The two
+-- (2041), close_crew_tool_report (2821's coalesced body, the latest dev body). The two
 -- helpers 2817 created are dropped; 2690's search-path hardening is carried. ACLs are restored to the
 -- pre-2817 state: the internal receive gate stays internal.
 
@@ -195,7 +195,7 @@ grant execute on function public.stock_transfer_actor_ok(public.stock_transfers,
 
 
 -- ── §3 the crew tool gates: report_crew_tool, is_reporter and can_report back to 2041; close_crew_tool_report
---    to 2048 (its latest dev body) ──
+--    to 2821's coalesced body (the latest dev body) ──
 CREATE OR REPLACE FUNCTION public.crew_tool_is_reporter()
  RETURNS boolean
  LANGUAGE sql
@@ -334,12 +334,10 @@ begin
 end $function$;
 
 
-CREATE OR REPLACE FUNCTION public.close_crew_tool_report(p_report uuid, p_resolution text)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
+create or replace function public.close_crew_tool_report(p_report uuid, p_resolution text)
+ returns void
+ language plpgsql security definer set search_path = public, pg_temp
+as $function$
 declare
   v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid();
   v_rep public.crew_tool_reports; v_line public.crew_tool_lines; v_assignee uuid;
@@ -357,7 +355,7 @@ begin
   select * into v_rep from public.crew_tool_reports r where r.id = p_report for update;
   if v_rep.task_id is not null then select t.assignee_id into v_assignee from public.tasks t where t.id = v_rep.task_id; end if;
   -- the reporter closes nothing unless they are also the assignee or a crew manager (AC-CTR-008)
-  if not (public.crew_can_manage() or v_assignee = v_uid) then
+  if not (public.crew_can_manage() or coalesce(v_assignee = v_uid, false)) then
     raise exception 'CTR_NOT_ALLOWED: only the task assignee or a crew manager closes a tool report' using errcode = '42501';
   end if;
   -- nobody writes off a report they made, a crew manager included; replacing or repairing stays open to the reporter (2048)
@@ -385,4 +383,5 @@ begin
     jsonb_build_object('resolution', p_resolution, 'qty', v_rep.qty, 'kind', v_rep.kind));
   perform set_config('pmo.crew_tool_rpc', 'off', true);
 end $function$;
+
 

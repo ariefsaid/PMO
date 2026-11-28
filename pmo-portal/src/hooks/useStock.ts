@@ -37,7 +37,7 @@ export function useStockKeepers() {
 }
 
 /** The locations the signed-in person keeps (#2749). The one place `user_id === me` is read; screens ask `keeps(id)` per location or `keepsAny` for a header action. An Admin is not listed here: `can()` grants Admin on its own.
- *  2803 RR-3: a warehouse that names no keeper at all is kept by any member filling storekeeper (fillsRole — mirrors
+ *  2825 RR-3: a warehouse that names no keeper at all is kept by any member filling storekeeper (fillsRole — mirrors
  *  stock_assert_keeper's default branch). An unreadable keeper list grants no fallback. */
 export function useMyStockLocations() {
   const { currentUser } = useAuth();

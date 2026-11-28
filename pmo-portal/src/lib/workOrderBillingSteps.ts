@@ -45,7 +45,7 @@ export function mayActOnStep(actor: StepActor, step: Pick<WorkOrderStep, 'assign
   if (actor.builtInRoleKey) {
     return step.ownerRoleKey === actor.builtInRoleKey || roleHasCapability(actor.builtInRoleKey, 'billing_steps_run');
   }
-  // 2803 RR-3: with no key held, a step names its owner by base level too (mirrors holds_job_role, 1840) — the
+  // 2825 RR-3: with no key held, a step names its owner by base level too (mirrors holds_job_role, 1840) — the
   // default QC report step reaches the Engineer-level inspector of an organisation that never assigned keys.
   return legacyMayRunBillingSteps(actor.role)
     || (!!step.ownerRoleKey && baseLevelOf(step.ownerRoleKey) === actor.role);

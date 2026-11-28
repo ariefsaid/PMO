@@ -1,5 +1,5 @@
--- 2817_role_setting_defaults.test.sql — working defaults for WHO ACTS (RR-3, owner ruling 28 Nov 2026).
--- Spec docs/specs/role-setting-defaults.spec.md. Migration under test: 2817_role_setting_defaults.sql
+-- 2825_role_setting_defaults.test.sql — working defaults for WHO ACTS (RR-3, owner ruling 28 Nov 2026).
+-- Spec docs/specs/role-setting-defaults.spec.md. Migration under test: 2825_role_setting_defaults.sql
 -- (the daily-report validator, keeper and crew-tool default branches).
 -- AC-RSD-003 daily-report validators · AC-RSD-006 keeper fallback · AC-RSD-007 crew field-controller fallback ·
 -- AC-RSD-008 PCM scheduled reports default on · AC-RSD-009 no process CONTENT ships to any organisation.

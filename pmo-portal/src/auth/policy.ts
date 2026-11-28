@@ -354,7 +354,7 @@ const TM_CONFIRM: Role[] = ['Admin', 'Finance'];
 const DSR_ENTER: Role[] = ['Admin', 'Engineer'];
 const DSR_VALIDATE: Role[] = ['Admin', 'Finance'];
 /** 2043 + 2290: dsr_may_validate also admits a job role an Admin gave the daily_report_validate capability (none by default).
- *  2803 RR-3: while the Admin set no validator roles, quantity_surveyor and project_control_manager validate by default
+ *  2825 RR-3: while the Admin set no validator roles, quantity_surveyor and project_control_manager validate by default
  *  (fillsRole — held key, or no key and the base level). An Admin list admits key holders only. */
 const dsrDefaultFills = (ctx: PolicyContext): boolean =>
   !ctx.dailyReportValidateRoles?.length && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager'));
@@ -422,7 +422,7 @@ export const projectMoneyInScope = (
 const holds = (ctx: PolicyContext, key: string): boolean => ctx.builtInRoleKey === key;
 
 /**
- * 2803 RR-3: does this member FILL a built-in job role — the held key, or no key and the role's base access level
+ * 2825 RR-3: does this member FILL a built-in job role — the held key, or no key and the role's base access level
  * (the one frontend mirror of holds_job_role, 1840)? A member holding a DIFFERENT key never fills another role.
  * The database decides; screens and gates ask this so the working defaults reach people without assigned keys.
  */
@@ -1495,7 +1495,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     report: (role, ctx) => ctx.record?.viewOnly !== true && (
       has(DELIVERY, role) || (holds(ctx, 'storekeeper') && ctx.record?.keepsCrewSite === true)
       || (!!ctx.currentUserId && ctx.record?.field_controller_id === ctx.currentUserId)
-      // 2803 RR-3: a crew naming no field controller is looked after by a site supervisor (mirrors report_crew_tool).
+      // 2825 RR-3: a crew naming no field controller is looked after by a site supervisor (mirrors report_crew_tool).
       || (ctx.record?.field_controller_id == null && fillsRole(ctx, 'site_supervisor'))),
     close: (role, ctx) => ctx.record?.viewOnly !== true && (
       has(DELIVERY, role) || (!!ctx.currentUserId && ctx.record?.assignee_id === ctx.currentUserId)),
