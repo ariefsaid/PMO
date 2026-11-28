@@ -257,6 +257,9 @@ select throws_ok($$ insert into crew_tool_report_files (report_id, file_path) va
   '42501', null, 'FR-CTR-017 no photo can be added to a report of another crew or a closed report');
 select lives_ok($$ insert into storage.objects (bucket_id, name) values ('crew-tool-files', '25810000-0000-0000-0000-00000000000a/25810000-0000-0000-0000-0000000005ff/25810000-0000-0000-0000-0000000f00ff/n.jpg') $$,
   'OD-CTR-5 a field controller uploads a photo before the report exists');
+-- FR-RSD-007 (28 Nov ruling): an unkeyed Engineer fills site_supervisor for a controllerless crew by default,
+-- so this refusal case now uses a member whose key excludes the site role; the goal stands (no relation, no upload).
+update public.profiles set built_in_role = 'buyer' where id = '25810000-0000-0000-0000-0000000000a6';
 select pg_temp.act_as('25810000-0000-0000-0000-0000000000a6');
 select throws_ok($$ insert into storage.objects (bucket_id, name) values ('crew-tool-files', '25810000-0000-0000-0000-00000000000a/25810000-0000-0000-0000-0000000005fe/25810000-0000-0000-0000-0000000f00fe/n.jpg') $$,
   '42501', null, 'OD-CTR-5 a user who reports for no crew cannot upload');

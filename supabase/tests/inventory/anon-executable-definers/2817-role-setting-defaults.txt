@@ -1,4 +1,3 @@
-# 2817 RR-3 role-setting working defaults: the two effective-validator helpers the invoker route
-# (get_dsr_validation_route) calls on the caller's behalf; they read role configuration, write nothing.
-dsr_fills_validate_role  # answers whether a profile fills an effective validator role (Admin list key-only, default by holds_job_role)
-dsr_validate_role_keys  # names the organisation's effective validator role keys (the Admin's list, else the default)
+# 2817 RR-3 who-acts defaults: no client-callable SECURITY DEFINER functions ship in this migration — the two
+# effective-validator helpers (dsr_fills_validate_role, dsr_validate_role_keys) are internal (service_role only):
+# the route that used to call them on the caller's behalf computes the effective keys inline (invoker-safe).

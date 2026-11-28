@@ -48,8 +48,8 @@ create function public.dsr_validate_role_keys(p_org uuid) returns text[]
     from public.organizations o
    where o.id = p_org
 $$;
-revoke all on function public.dsr_validate_role_keys(uuid) from public, anon;
-grant execute on function public.dsr_validate_role_keys(uuid) to authenticated, service_role;
+revoke all on function public.dsr_validate_role_keys(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.dsr_validate_role_keys(uuid) to service_role;
 
 create function public.dsr_fills_validate_role(p_org uuid, p_profile uuid) returns boolean
   language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -66,8 +66,8 @@ create function public.dsr_fills_validate_role(p_org uuid, p_profile uuid) retur
                   or public.holds_job_role(p_profile, 'project_control_manager')    -- mut:rsd_dsr_default_includes
            end)
 $$;
-revoke all on function public.dsr_fills_validate_role(uuid, uuid) from public, anon;
-grant execute on function public.dsr_fills_validate_role(uuid, uuid) to authenticated, service_role;
+revoke all on function public.dsr_fills_validate_role(uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.dsr_fills_validate_role(uuid, uuid) to service_role;
 
 create or replace function public.actor_has_role_capability(p_capability text) returns boolean
   language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -170,11 +170,14 @@ begin
   end if;
 
   -- 2803: the effective validator keys (the Admin's list, else the default), naming only keys an eligible active
-  -- member fills — the Admin's list by the held key, the default by holds_job_role.
+  -- member fills — the Admin's list by the held key, the default by held key or base level. Inlined because this
+  -- function is security invoker: holds_job_role and the two definer helpers are not executable by the caller (1840).
   select coalesce(array_agg(distinct k order by k), '{}'::text[])
     into v_validate_roles
     from public.organizations o
-    cross join lateral unnest(public.dsr_validate_role_keys(o.id)) k
+    cross join lateral unnest(case when cardinality(o.daily_report_validate_roles) > 0
+                                   then o.daily_report_validate_roles
+                                   else array['project_control_manager', 'quantity_surveyor']::text[] end) k  -- mut:rsd_dsr_default_keys
    where o.id = v_org
      and exists (
        select 1
@@ -184,7 +187,9 @@ begin
           and pr.id <> v_author
           and not public.is_light_role_key(pr.built_in_role)
           and ((cardinality(o.daily_report_validate_roles) > 0 and pr.built_in_role = k)
-               or (cardinality(o.daily_report_validate_roles) = 0 and public.holds_job_role(pr.id, k))));  -- mut:dsr_route_validate_roles
+               or (cardinality(o.daily_report_validate_roles) = 0
+                   and (pr.built_in_role = k
+                        or (pr.built_in_role is null and pr.role = public.built_in_role_base(k))))));  -- mut:dsr_route_validate_roles
 
   if v_pm_found
      and v_pm_role = 'Project Manager'
