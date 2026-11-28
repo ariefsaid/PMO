@@ -1023,7 +1023,13 @@
         }
       ],
       "clientRequestParam": "p_client_request_id",
-      "link": "/quantity-changes/:id"
+      "link": "/quantity-changes/:id",
+      "roles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ]
     },
     {
       "name": "submit_quantity_change",
@@ -1053,7 +1059,13 @@
       "aliases": [],
       "group": "site",
       "job": "quantity changes",
-      "link": "/quantity-changes/:id"
+      "link": "/quantity-changes/:id",
+      "roles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ]
     },
     {
       "name": "create_expense_claim_draft",

@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "c09ecf2c633a",
+  "version": "201509760caa",
   "entities": [
     {
       "key": "budget_line_items",
@@ -2313,7 +2313,13 @@ export const CATALOG: Catalog = {
         }
       ],
       "clientRequestParam": "p_client_request_id",
-      "link": "/quantity-changes/:id"
+      "link": "/quantity-changes/:id",
+      "roles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ]
     },
     {
       "name": "remind_overdue",
@@ -3232,7 +3238,13 @@ export const CATALOG: Catalog = {
       "aliases": [],
       "group": "site",
       "job": "quantity changes",
-      "link": "/quantity-changes/:id"
+      "link": "/quantity-changes/:id",
+      "roles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ]
     },
     {
       "name": "submit_site_report",

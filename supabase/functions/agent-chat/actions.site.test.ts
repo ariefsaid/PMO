@@ -5,6 +5,7 @@ import { runExpenseClaim } from './catalog/customs/expenseClaim.ts';
 import type { DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import { buildPayload, runCatalogAction } from './catalog/actRunner.ts';
 import { CATALOG } from './catalog/catalog.generated.ts';
+import { actionVisible } from './catalog/visible.ts';
 
 Deno.test('AC-ACG-030 material request uses the app header and lines', () => {
   assertEquals(buildSitePayload('save_material_request_draft', { workOrder: 'wo', neededBy: '2026-01-01', lines: [{ item: 'item', quantity: 2, reason: 'needed' }] }, 'request-id'), {
@@ -37,6 +38,12 @@ Deno.test('AC-ACG-030 expense draft reports a refused line insert', async () => 
   assertEquals(calls, ['expense_claims', 'expense_claim_lines']);
 });
 
+Deno.test('AC-ACG-030 expense draft returns the created claim', async () => {
+  const ctx = { supabase: { from: (table: string) => ({ insert: () => ({ select: () => table === 'expense_claims' ? { single: async () => ({ data: { id: 'claim' }, error: null }) } : Promise.resolve({ data: [], error: null }) }) }) } } as unknown as DeputyContext;
+  const result = await runExpenseClaim({ title: 'Claim', lines: [{ date: '2026-01-01', type: 'Travel', description: 'Trip', amount: 1 }] }, ctx);
+  assertEquals(result, { ok: true, id: 'claim', link: '/expenses/:id', message: 'Add receipt photos in the app.' });
+});
+
 Deno.test('AC-ACG-030 site report uses the app draft payload', () => {
   assertEquals(buildSitePayload('save_site_report_draft', { workOrder: 'wo', workDate: '2026-01-01', progress: [], idle: [], consumables: [] }, 'request-id'), {
     p: { id: null, client_request_id: 'request-id', work_order_id: 'wo', work_date: '2026-01-01', variant_id: null, start_time: null, end_time: null, weather_id: null, weather_note: null, note: null, progress: [], idle: [], consumables: [] },
@@ -62,6 +69,14 @@ Deno.test('AC-ACG-030 simple site entries match their app payloads', () => {
   for (const [name, input, expected] of cases) {
     const action = CATALOG.actions.find((entry) => entry.name === name)!;
     assertEquals(buildPayload(action, input, 'request-id'), expected, name);
+  }
+});
+
+Deno.test('AC-ACG-029 quantity changes use the role group of the database RPCs', () => {
+  for (const name of ['raise_quantity_change', 'submit_quantity_change']) {
+    const action = CATALOG.actions.find((entry) => entry.name === name)!;
+    assertEquals(actionVisible(action, { role: 'Engineer', switches: null }), false);
+    for (const role of ['Admin', 'Executive', 'Project Manager', 'Finance']) assertEquals(actionVisible(action, { role, switches: null }), true);
   }
 });
 
