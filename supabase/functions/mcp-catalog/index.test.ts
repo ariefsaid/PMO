@@ -1,4 +1,4 @@
-import { handleMcpCatalogRequest } from "./index.ts";
+import { handleMcpCatalogRequest, isOutsideAction } from "./index.ts";
 
 Deno.test("missing bearer is refused", async () => {
   const response = await handleMcpCatalogRequest(new Request("http://localhost/mcp", { method: "POST" }));
@@ -20,10 +20,26 @@ Deno.test("authenticated client discovers catalog tools", async () => {
     if (req.url.endsWith("/.well-known/jwks.json")) return Response.json({ keys: [key] });
     return await handleMcpCatalogRequest(req);
   };
+  const rejected = await handleMcpCatalogRequest(new Request("http://localhost/mcp", { method: "POST", headers: { Authorization: `Bearer ${token}invalid` } }));
+  if (rejected.status !== 401) throw new Error("invalid bearer must be refused");
   const client = new Client({ name: "test", version: "1" });
   try {
     await client.connect(new StreamableHTTPClientTransport(new URL("http://localhost/mcp"), { requestInit: { headers: { Authorization: `Bearer ${token}` } }, fetch: globalThis.fetch }));
-    const names = (await client.listTools()).tools.map((t: { name: string }) => t.name).sort();
+    const tools = (await client.listTools()).tools;
+    const read = tools.find((t: { name: string }) => t.name === "read");
+    for (const field of ["columns", "filter", "order_by", "group_by", "sum", "limit", "as"]) {
+      if (!(field in (read?.inputSchema.properties ?? {}))) throw new Error(`missing read field ${field}`);
+    }
+    const names = tools.map((t: { name: string }) => t.name).sort();
     if (names.join(",") !== "act,confirm_act,find,read") throw new Error(`unexpected tools: ${names}`);
+    const closed = await client.callTool({ name: "act", arguments: { name: "draft_invoice", args: {} } });
+    if (!closed.isError || !JSON.stringify(closed.content).includes("app")) throw new Error("closed action must direct the caller to the app");
   } finally { await client.close(); globalThis.fetch = original; }
+});
+
+Deno.test("outside writes require both policy and catalog membership", () => {
+  const entries = [{ name: "create_task" }, { name: "draft_invoice" }];
+  if (!isOutsideAction("create_task", entries)) throw new Error("allowed catalog action refused");
+  if (isOutsideAction("draft_invoice", entries)) throw new Error("closed catalog action accepted");
+  if (isOutsideAction("create_meeting", entries)) throw new Error("uncatalogued action accepted");
 });

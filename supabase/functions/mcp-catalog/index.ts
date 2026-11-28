@@ -1,9 +1,16 @@
+import { CATALOG } from "../agent-chat/catalog/catalog.generated.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { bearerToken, verifyCallerJwt, jwksFromUrl, type JwksResolver } from "../../../pmo-portal/src/lib/auth/verifyCallerJwt.ts";
 
 let jwks: JwksResolver | undefined;
+
+const outsideActions = new Set(["create_task", "update_task_status", "create_meeting", "create_phase", "log_crm_activity"]);
+
+export function isOutsideAction(name: string, entries: readonly { name: string }[]): boolean {
+  return outsideActions.has(name) && entries.some(action => action.name === name);
+}
 
 export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
   const token = bearerToken(req.headers.get("Authorization"));
@@ -16,8 +23,18 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
   const server = new McpServer({ name: "pmo-catalog", version: "1.0.0" });
   const unavailable = () => Promise.resolve({ content: [{ type: "text" as const, text: "Catalog is not available yet." }], isError: true });
   server.registerTool("find", { inputSchema: { query: z.string().min(1).max(200), kind: z.enum(["record", "action", "guide"]).optional(), limit: z.number().int().min(1).max(8).optional() } }, unavailable);
-  server.registerTool("read", { inputSchema: { entity: z.string().max(64) } }, unavailable);
-  server.registerTool("act", { inputSchema: { name: z.string(), args: z.record(z.string(), z.unknown()) } }, unavailable);
+  server.registerTool("read", { inputSchema: {
+    entity: z.string().max(64), columns: z.array(z.string()).optional(),
+    filter: z.array(z.object({ column: z.string(), op: z.enum(["eq", "in", "neq", "lt", "lte", "gt", "gte"]), value: z.unknown() }).strict()).min(1).max(3).optional(),
+    order_by: z.object({ column: z.string(), direction: z.enum(["asc", "desc"]) }).strict().optional(),
+    group_by: z.string().optional(), sum: z.string().optional(), limit: z.number().int().min(1).max(50).optional(), as: z.literal("table").optional(),
+  } }, unavailable);
+  server.registerTool("act", { inputSchema: { name: z.string(), args: z.record(z.string(), z.unknown()) } }, ({ name }: { name: string }) => {
+    if (!isOutsideAction(name, CATALOG.actions)) {
+      return Promise.resolve({ content: [{ type: "text" as const, text: "Use the app for this action." }], isError: true });
+    }
+    return unavailable();
+  });
   server.registerTool("confirm_act", { inputSchema: { proposal_id: z.string() } }, unavailable);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
