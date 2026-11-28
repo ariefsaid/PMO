@@ -240,10 +240,12 @@ select is(pg_temp.val('28030000-0000-0000-0000-0000000000c1',
 select is(pg_temp.err('28030000-0000-0000-0000-0000000000d1',
   $$ select public.set_daily_report_validate_roles(array['hr_officer']::text[]) $$), 'ok',
   'AC-RSD-003 the sole Admin names a role with no holder');
+-- The queue is the validators' worklist: with the author excluded (and this org's sole Admin being the author),
+-- nobody sees the row at all — there is no validator to wait for.
 select is(pg_temp.val('28030000-0000-0000-0000-0000000000d1',
-  $$ select (select q.waiting_for_validator from public.dsr_validation_queue() q
-              where q.report_id = '28030000-0000-0000-0000-000000000404') $$), 'true',
-  'AC-RSD-003 a report with no eligible validator waits for one');
+  $$ select exists (select 1 from public.dsr_validation_queue() q
+                     where q.report_id = '28030000-0000-0000-0000-000000000404') $$), 'false',
+  'AC-RSD-003 the author does not see their own report even when no other validator exists');
 select is(pg_temp.val('28030000-0000-0000-0000-0000000000d1',
   $$ select (public.get_dsr_validation_route('28030000-0000-0000-0000-000000000404'))->>'route_kind' $$),
   'nobody', 'AC-RSD-003 the route resolves as nobody with no eligible validator');
