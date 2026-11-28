@@ -57,6 +57,8 @@ export interface TermResult {
   key: string;
   text: string;
   language: Lang;
+  /** True when the term has no text in the requested language and the other one is shown (FR-ACG-055). */
+  englishFallback?: true;
 }
 
 export type FindResult = EntityResult | ActionResult | GuideResult | TermResult;

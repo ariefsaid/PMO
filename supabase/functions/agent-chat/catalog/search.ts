@@ -258,7 +258,13 @@ function toResult(doc: Doc): FindResult {
     };
   }
   const t = doc.item as { key: string; lang: Lang; text: string };
-  return { kind: 'term', key: t.key, text: clamp(t.text), language: t.lang };
+  return {
+    kind: 'term',
+    key: t.key,
+    text: clamp(t.text),
+    language: t.lang,
+    ...(doc.englishFallback ? { englishFallback: true as const } : {}),
+  };
 }
 
 /** What one result costs the reply: its JSON, which is what the model is handed (NFR-ACG-002). */
@@ -359,13 +365,14 @@ export function findCatalog(opts: FindOptions, ctx: VisCtx, source: FindSource =
     chars += size;
   }
 
-  const englishFallback = results.some((r) => r.kind === 'guide' && r.englishFallback === true);
+  const englishFallback = results.some((r) => (r.kind === 'guide' || r.kind === 'term') && r.englishFallback === true);
+  // AC-ACG-034: the answer says the page is in the other language, in the user's own language.
+  const fallbackNote =
+    lang === 'id'
+      ? 'Some guide pages have no Bahasa version; the English page is shown.'
+      : 'Some guide pages exist only in Bahasa Indonesia; the Indonesian page is shown.';
   const note =
-    results.length === 0
-      ? 'Nothing in the catalog matched that query.'
-      : englishFallback
-        ? 'Some guide pages have no Bahasa version; the English page is shown.'
-        : undefined;
+    results.length === 0 ? 'Nothing in the catalog matched that query.' : englishFallback ? fallbackNote : undefined;
 
   return {
     query,
