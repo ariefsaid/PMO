@@ -34,6 +34,16 @@ import {
 import type { AgentAction, DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import type { ModelTool } from '../_shared/modelClient.ts';
 
+import legacyParity from './catalog/legacy-parity.golden.json' with { type: 'json' };
+
+/**
+ * The record types the per-feature tools offered before the catalog existed (the S0 parity snapshot). The generated
+ * catalog now carries many more tables; those are reached through `read`, so `legacy` and `both` keep offering
+ * `query_entity` and the legacy prompt exactly what they offered before (FR-ACG-080, AC-ACG-038).
+ */
+const LEGACY_ENTITIES: ReadonlySet<string> = new Set(legacyParity.map((e) => e.key));
+const legacyEntities = (): readonly string[] => AGENT_READ_ENTITIES.filter((key) => LEGACY_ENTITIES.has(key));
+
 // ── Action registry (A3) ──────────────────────────────────────────────────────
 
 /** Minimal ambient shape for Deno.env — avoids depending on the Deno global lib.d.ts, which
@@ -164,7 +174,7 @@ function narrowQueryEntityTool(tool: ModelTool, switches: FeatureSwitches | null
         ...schema,
         properties: {
           ...schema.properties,
-          entity: { ...entity, enum: offerableEntities(switches) },
+          entity: { ...entity, enum: offerableEntities(switches, legacyEntities()) },
         },
       },
     },
@@ -196,7 +206,7 @@ export function buildPlanAwarePrompt(
       commonKeys: commonKeysFor({ role, switches }),
     });
   }
-  const entities = offerableEntities(switches, AGENT_READ_ENTITIES);
+  const entities = offerableEntities(switches, legacyEntities());
   const legacy = buildAgentSystemPrompt(entities, rowCap, role, {
     composeEnabled: gates.composeEnabled,
     automationsEnabled: gates.automationsEnabled,
