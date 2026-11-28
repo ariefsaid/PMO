@@ -36,8 +36,8 @@ restocks an item.
    warehouse, **On hand**, the **Reorder level** and the **Order quantity**.
 2. Use **Edit** on a row to change its level, or **Clear** to remove it.
 3. Use **Request purchase** on a row. A new purchase request opens with the item, the quantity
-   needed to reach the level (or the order quantity if that is set) and the project already filled
-   in. Adjust it, then send it as usual.
+   needed to reach the level (or the order quantity if that is set) and — when the warehouse
+   belongs to a project — that project already filled in. Adjust it, then send it as usual.
 
 ## What the result looks like
 
@@ -61,8 +61,6 @@ restocks an item.
   means the item is watched only when it has run out.
 - **"Enter a quantity above 0, with at most 3 decimals, or leave it empty."** — the order quantity
   is optional; clear it if you do not want a fixed order size.
-- **Clearing was refused** — a level can be cleared only by a role that may change levels; confirm
-  the dialog again, or ask a Project Manager or above.
 
 ---
 
@@ -107,7 +105,7 @@ boleh mengajukan permintaan pembelian untuk mengisi ulang barang.
    pesanan**.
 2. Gunakan **Ubah** pada baris untuk mengganti levelnya, atau **Hapus** untuk membuangnya.
 3. Gunakan **Ajukan pembelian** pada baris. Permintaan pembelian baru terbuka dengan barang, jumlah
-   yang dibutuhkan untuk mencapai level (atau jumlah pesanan bila diisi), dan proyek sudah terisi.
+   yang dibutuhkan untuk mencapai level (atau jumlah pesanan bila diisi), dan — bila gudangnya milik sebuah proyek — proyek itu sudah terisi.
    Sesuaikan, lalu kirim seperti biasa.
 
 ## Hasilnya seperti apa
@@ -133,5 +131,3 @@ boleh mengajukan permintaan pembelian untuk mengisi ulang barang.
   hanya dipantau saat sudah habis.
 - **"Masukkan jumlah di atas 0, maksimal 3 desimal, atau kosongkan."** — jumlah pesanan opsional;
   kosongkan bila Anda tidak ingin ukuran pesanan tetap.
-- **Penghapusan ditolak** — level hanya bisa dihapus oleh peran yang boleh mengubah level; konfirmasi
-  dialognya lagi, atau minta Manajer Proyek atau di atasnya.

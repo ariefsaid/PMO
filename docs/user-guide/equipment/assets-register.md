@@ -34,10 +34,10 @@ rental terms**.
 1. Click an asset's row in the register.
 2. Its page shows the machine's code and name, **Last recorded month**, and **In service since**.
 3. Below that, its sections:
-   - **Expiring documents** — certificates and permits with their expiry dates.
+   - **Documents** — certificates and permits with their expiry dates.
    - **Rental terms** — the vendor, rate and period, with **Add rental terms** or **Change rate from
      date** for a rented machine.
-   - **Vendor response** — how quickly the vendor responds when the machine breaks.
+   - **Vendor response to breakdowns** — how quickly the vendor responds when the machine breaks.
    - **Usage** — the machinery usage recorded against the asset.
    - **Costing** — how the machine's cost is worked out, where your role reads it.
    - **Allocations** — how that cost is shared across projects.
@@ -105,7 +105,7 @@ syarat sewa**.
 2. Isi **Kode** dan **Nama**.
 3. Pilih **Satuan bawaan** — **jam** atau **hari**. Inilah cara pemakaiannya dicatat.
 4. Pilih **Milik sendiri atau sewa**.
-5. Untuk mesin sewaan, isi juga detail sewanya: **Vendor**, **Tarif**, **Dasar tarif** (**Jam**,
+5. Untuk mesin sewaan, isi juga detail sewanya: **Supplier**, **Tarif**, **Dasar tarif** (**Jam**,
    **Per hari**, atau **Per bulan**), **Mata uang**, **Awal sewa**, dan bila sudah diketahui **Akhir
    sewa (opsional)**.
 6. Pilih **Buat aset**.
@@ -116,10 +116,10 @@ syarat sewa**.
 1. Klik baris aset di daftar.
 2. Halamannya menampilkan kode dan nama mesin, **Bulan terakhir dicatat**, dan **Beroperasi sejak**.
 3. Di bawahnya bagian-bagiannya:
-   - **Dokumen akan kedaluwarsa** — sertifikat dan izin beserta tanggal kedaluwarsanya.
+   - **Dokumen** — sertifikat dan izin beserta tanggal kedaluwarsanya.
    - **Ketentuan sewa** — vendor, tarif, dan periodenya, dengan **Tambah ketentuan sewa** atau **Ubah
      tarif mulai tanggal** untuk mesin sewaan.
-   - **Respons vendor** — seberapa cepat vendor merespons saat mesin rusak.
+   - **Respons vendor terhadap kerusakan** — seberapa cepat vendor merespons saat mesin rusak.
    - **Pemakaian** — pemakaian peralatan yang dicatat untuk aset ini.
    - **Penetapan biaya** — cara biaya mesin dihitung, bila peran Anda membacanya.
    - **Alokasi** — cara biaya itu dibagi ke proyek.

@@ -11,14 +11,14 @@ stock.
 
 ## Where to find it
 
-**Stock → Setup**, then the **Opening stock** link under the page title. On a phone the same link
-sits at the top of the stock setup page.
+**Stock → Setup**, then the **Opening stock** link beside **Back to Stock** at the top of the page. The
+link is shown to an Admin only.
 
 ## Steps
 
 1. Open **Stock → Setup** and choose **Opening stock**.
 2. Choose the **Go-live date** — the last day of your old records. No movement may be dated after it.
-3. Download the template with **Download template**. It uses one sheet, with these columns:
+3. Download the template with **Download template**. The page also lists the columns:
    **Date**, **Location**, **Item**, **Direction**, **Quantity**, **Unit cost**, **Reference**.
    - **Date** — the day the stock moved, written `YYYY-MM-DD`.
    - **Location** — the code of an existing stock location.
@@ -83,14 +83,15 @@ keterangannya, tetapi tidak dapat memuat stok.
 
 ## Di mana menemukannya
 
-**Stok → Pengaturan**, lalu tautan **Stok awal** di bawah judul halaman.
+**Stok → Pengaturan**, lalu tautan **Stok awal** di samping tautan kembali ke Stok di bagian atas
+halaman. Tautan ini hanya ditampilkan kepada Admin.
 
 ## Langkah-langkah
 
 1. Buka **Stok → Pengaturan** dan pilih **Stok awal**.
 2. Pilih **Tanggal mulai pakai** — hari terakhir catatan lama Anda. Tidak boleh ada pergerakan
    bertanggal setelahnya.
-3. Unduh templatnya dengan **Unduh templat**. Templat memakai satu lembar dengan kolom **Tanggal**,
+3. Unduh templatnya dengan **Unduh templat**. Halaman juga mencantumkan kolom **Tanggal**,
    **Lokasi**, **Barang**, **Arah**, **Jumlah**, **Biaya satuan**, **Referensi**.
    - **Tanggal** — hari stok bergerak, ditulis `YYYY-MM-DD`.
    - **Lokasi** — kode lokasi stok yang sudah ada.

@@ -26,10 +26,13 @@ colleagues; only its owner or an Admin can edit or archive it.
 1. Choose **My Views → New View**.
 2. Give it a **View name** and, if you like, a **Description**.
 3. Choose the **Scope**: **Private: only you**, or **Shared with your organisation**.
-4. Choose **+ Add panel** and pick its type: **Summary figures**, **Key figure**, **Table**, **Pipeline**,
-   **Bar chart** or **Progress**.
-5. Choose the data source — **Projects**, **Companies** or **Contacts** — then the columns, the
-   filters, any group-by and any total the panel type offers.
+4. Choose **+ Add panel**. In the **Add panel** window, set **Primitive** (the panel type): **Summary
+   figures**, **Key figure**, **Table**, **Pipeline**, **Bar chart** or **Progress**.
+5. Set **Entity** (the data source): **Projects**, **Companies** or **Contacts**. Then fill in what
+   the panel type asks for: **Select columns**, **Filters** (**+ Add filter**, then a **Filter
+   column**, **Filter operator** and **Filter value**), **Group by**, **Aggregate** (**Aggregate
+   function** and **Aggregate column**), **Order by** and **Limit (1–500)**. Choose **Add panel** to
+   confirm; **Update panel** when you edit one.
 6. Add more panels as you need; each panel keeps its own settings.
 7. Choose **Save view** (**Update view** when you are editing an existing one). It appears in
    **My Views** and opens from there again.
@@ -59,15 +62,15 @@ colleagues; only its owner or an Admin can edit or archive it.
 4. Use **Stop** to cancel an answer, **Retry** if it fails, and **New conversation** to start fresh;
    **History** lists your earlier conversations.
 5. If the assistant proposes a change to a record, it asks first: **A write action awaits your
-   decision**, with **Approve** and the option to deny. Nothing is written until you approve.
+   decision**, with **Approve** and **Deny**. Nothing is written until you approve.
 6. Use **Dock** to keep the panel beside your work, or **Overlay** to float it.
 
 ## What the result looks like
 
 - A saved view opens straight to its panels, with your filters applied; a shared view is visible to
   your colleagues, marked *shared with the organisation*.
-- The assistant's answers are read-only and scoped to you: it says **I only see what you can see.**
-  When it offers a change, you see the approval chip before anything happens.
+- The assistant is scoped to you: it says **I only see what you can see.** When it offers a change,
+  you see **Approve** and **Deny** before anything happens.
 - If your organisation's assistant credits run out, the panel says so and asks you to contact your
   admin for more.
 
@@ -116,8 +119,8 @@ mengarsipkannya.
 ## Di mana menemukannya
 
 - **Tampilan Saya** di menu, lalu **Tampilan Baru**, atau **Buat dengan AI**.
-- **Asisten** di menu — panel asisten, yang dapat **Disematkan** di samping pekerjaan Anda atau
-  ditampilkan **Melayang**.
+- **Asisten** di menu — panel asisten, yang dapat Anda **Sematkan** di samping pekerjaan atau
+  tampilkan sebagai **Melayang**.
 
 ## Langkah-langkah
 
@@ -126,10 +129,13 @@ mengarsipkannya.
 1. Pilih **Tampilan Saya → Tampilan Baru**.
 2. Beri **Nama tampilan** dan, bila perlu, **Deskripsi**.
 3. Pilih **Cakupan**: **Pribadi: hanya Anda**, atau **Dibagikan dengan organisasi Anda**.
-4. Pilih **+ Tambah panel** dan pilih jenisnya: **Ringkasan angka**, **Angka utama**, **Tabel**, **Alur penjualan**,
-   **Diagram batang**, atau **Progres**.
-5. Pilih sumber datanya — **Proyek**, **Perusahaan**, atau **Kontak** — lalu kolom, filter, pengelompokan,
-   dan total yang ditawarkan jenis panel itu.
+4. Pilih **+ Tambah panel**. Di jendela **Tambah panel**, atur **Komponen** (jenis panel): **Ringkasan
+   angka**, **Angka utama**, **Tabel**, **Alur penjualan**, **Diagram batang**, atau **Progres**.
+5. Atur **Entitas** (sumber data): **Proyek**, **Perusahaan**, atau **Kontak**. Lalu isi yang diminta
+   jenis panel itu: **Pilih kolom**, **Filter** (**+ Tambah filter**, lalu **Kolom filter**,
+   **Operator filter** dan **Nilai filter**), **Kelompokkan berdasarkan**, **Agregasi** (**Fungsi
+   agregasi** dan **Kolom agregasi**), **Urutkan berdasarkan** dan **Batas (1–500)**. Pilih **Tambah
+   panel** untuk mengonfirmasi; **Perbarui panel** saat mengubah.
 6. Tambahkan panel lain sesuai kebutuhan; setiap panel menyimpan pengaturannya sendiri.
 7. Pilih **Simpan tampilan** (**Perbarui tampilan** bila Anda mengubah tampilan yang sudah ada). Ia muncul di **Tampilan Saya** dan terbuka dari sana lagi.
 
@@ -167,9 +173,8 @@ mengarsipkannya.
 
 - Tampilan tersimpan langsung terbuka ke panel-panelnya, dengan filter Anda terpasang; tampilan yang
   dibagikan terlihat oleh rekan kerja, bertanda *dibagikan ke organisasi*.
-- Jawaban asisten hanya untuk dibaca dan terbatas pada Anda: ia menyatakan **Saya hanya dapat melihat
-  data yang dapat Anda lihat.** Bila ia menawarkan perubahan, Anda melihat chip persetujuan sebelum
-  apa pun terjadi.
+- Asisten terbatas pada Anda: ia menyatakan **Saya hanya dapat melihat data yang dapat Anda lihat.**
+  Bila ia menawarkan perubahan, Anda melihat **Setujui** dan **Tolak** sebelum apa pun terjadi.
 - Bila kredit asisten organisasi Anda habis, panel menyatakannya dan meminta Anda menghubungi admin
   untuk menambah.
 

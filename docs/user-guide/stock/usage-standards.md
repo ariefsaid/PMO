@@ -100,11 +100,11 @@ mengarsipkan standar dilakukan Keuangan, Manajer Proyek, Eksekutif, atau Admin.
 - Di perintah kerja, bagian **Bahan habis pakai** membangun rencananya dari standar ini dengan **Buat
   rencana** (atau **Buat ulang** saat pekerjaan atau standarnya berubah). Rencana menampilkan, per
   barang, **Rencana**, jumlah **Diminta**, dan **Sisa**, serta sumbernya: **Dari standar**,
-  **Disesuaikan**, atau **Dari jatah material**.
+  **Disesuaikan**, atau **Dari alokasi material**.
 - Rencana yang dibuat dapat **Disesuaikan** dengan alasan, dan setelah **Disetujui** itulah yang
   menjadi dasar pemeriksaan permintaan material.
 - Mengarsipkan standar menghentikan pemakaiannya pada rencana baru; rencana yang sudah dibuat tetap
-  memakai angkanya, dan Anda dapat **Memulihkannya** nanti.
+  memakai angkanya, dan Anda dapat memilih **Pulihkan** nanti.
 
 ## Kesalahan umum dan cara mengatasinya
 

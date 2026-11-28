@@ -105,7 +105,7 @@ jaminan penjagaannya tercatat.
 2. Angka utama menampilkan **Nilai berisiko** dan **Total nilai stok**, beserta berapa lokasi yang
    melebihi perlindungannya.
 3. Tabel mendaftar setiap lokasi dengan **Jenis**, **Proyek**, **Nilai stok** yang disimpannya,
-   **Perlindungan**, dan jumlah **Risiko** — nilai di atas perlindungan.
+   **Perlindungan**, dan jumlah **Berisiko** — nilai di atas perlindungan.
 4. Lokasi tanpa perlindungan tercatat menampilkan **Belum dicatat** di kolom **Perlindungan**, bukan
    nol.
 5. Baris diurutkan dari nilai terbesar, sehingga lokasi yang perlu ditangani ada di atas.

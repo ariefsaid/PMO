@@ -18,34 +18,38 @@ count with no difference at all can be posted by its own author.
 
 ## Where to find it
 
-**Stock → Documents**, then **New document → Count** (or **Adjustment**). A saved draft reopens
+**Stock → Documents**, then **New document → Stock count** (or **Adjustment**). A saved draft reopens
 from its document page with **Edit draft**.
 
 ## Steps
 
-1. Open **Stock → Documents** and choose **New document → Count**.
+1. Open **Stock → Documents** and choose **New document → Stock count**.
 2. Choose the **Warehouse** you are counting.
-3. On a site, yard or staging location you may also pick a **Work order**. This is optional: the
+3. On a site, yard or staging location that belongs to a project you may also pick a **Work order**
+   (counts only; an adjustment has none). This is optional: the
    counted difference is then booked to that work order. Leave it as *Location only (no work order)*
    to book the difference to the location alone.
 4. Add the lines. For each item, choose the **Item** and type the quantity you counted in
-   **Counted**. Add further lines with the add-line button. **Fill from stock on hand** fills the
+   **Counted**. Add further lines with **Add another line**. **Fill from stock on hand** fills the
    sheet with every item the book says has stock, so you only correct the ones that differ.
 5. Each line shows **System now** and, once you have typed a count, the **Difference**. If the
    system holds none of an item and you count some, the line asks for a **Unit cost**.
 6. If any difference exists, fill in **Reason** (for example: damaged, lost, found in the yard). A
    count that shows a difference cannot be sent without it.
-7. **Save draft** if you are not finished. When the sheet is right, choose **Post count**.
-8. If the count shows a difference, someone else must post it: a Project Manager or above who did
-   not write the sheet. Ask them to open the draft and post it.
+7. If **no line differs**, you can choose **Post count** yourself (or **Save draft** to finish later).
+8. If **any line differs**, the page says *Another person must post this* and offers only **Save
+   draft**. Someone else — a Project Manager or above who did not write the sheet — opens the
+   document from **Stock → Documents**, chooses **Post**, and confirms **Post this stock
+   document?**. Nothing changes in stock until then.
 
 ### The quick correction (Adjustment)
 
 1. **New document → Adjustment**, choose the **Warehouse**.
 2. For each line choose the **Item**, the **Direction** — **Remove stock** or **Add stock** — and
-   the **Quantity**.
+   the **Quantity** (an **Add stock** line also asks for a **Unit cost**).
 3. Give a **Reason**. An adjustment always needs one.
-4. **Save draft**, then have it posted by a Project Manager or above who did not write it.
+4. **Save draft**, then have it posted — **Post** on the document page — by a Project Manager or
+   above who did not write it.
 
 ## What the result looks like
 
@@ -111,7 +115,7 @@ dibuka lagi dari halaman dokumennya dengan **Ubah draf**.
    kerja**. Ini opsional: selisih hitungan dibebankan ke perintah kerja itu. Biarkan *Lokasi saja
    (tanpa perintah kerja)* agar selisih hanya dibebankan ke lokasi.
 4. Tambahkan barisnya. Untuk setiap barang, pilih **Barang** dan isi jumlah yang Anda hitung di
-   **Terhitung**. Tambah baris lain dengan tombol tambah baris. **Isi dari stok yang ada** mengisi
+   **Terhitung**. Tambah baris lain dengan **Tambah baris**. **Isi dari stok yang ada** mengisi
    lembar dengan semua barang yang menurut catatan punya stok, sehingga Anda hanya membetulkan yang
    berbeda.
 5. Setiap baris menampilkan **Sistem saat ini** dan, setelah Anda mengetik angka, **Selisih**. Bila
@@ -119,17 +123,21 @@ dibuka lagi dari halaman dokumennya dengan **Ubah draf**.
    satuan**.
 6. Bila ada selisih, isi **Alasan** (misalnya: rusak, hilang, ditemukan di halaman). Hitungan yang
    berselisih tidak bisa dikirim tanpa alasan.
-7. **Simpan draf** bila belum selesai. Setelah lembar benar, pilih **Posting hitungan**.
-8. Bila hitungan berselisih, orang lain harus mempostingnya: Manajer Proyek atau di atasnya yang
-   bukan pembuat lembar. Minta mereka membuka drafnya dan mempostingnya.
+7. Bila **tidak ada baris yang berselisih**, Anda dapat memilih **Posting hitungan** sendiri (atau
+   **Simpan draf** untuk menyelesaikan nanti).
+8. Bila **ada baris yang berselisih**, halaman menyatakan *Orang lain harus mem-posting ini* dan hanya
+   menawarkan **Simpan draf**. Orang lain — Manajer Proyek atau di atasnya yang bukan pembuat lembar —
+   membuka dokumennya dari **Stok → Dokumen**, memilih **Posting**, dan mengonfirmasi **Posting
+   dokumen stok ini?**. Stok tidak berubah sebelum itu.
 
 ### Koreksi cepat (Penyesuaian)
 
 1. **Dokumen baru → Penyesuaian**, pilih **Gudang**.
 2. Untuk tiap baris pilih **Barang**, **Arah** — **Kurangi stok** atau **Tambah stok** — dan
-   **Jumlah**.
+   **Kuantitas** (baris **Tambah stok** juga meminta **Biaya satuan**).
 3. Isi **Alasan**. Penyesuaian selalu membutuhkannya.
-4. **Simpan draf**, lalu minta Manajer Proyek atau di atasnya yang bukan pembuatnya mempostingnya.
+4. **Simpan draf**, lalu minta Manajer Proyek atau di atasnya yang bukan pembuatnya mempostingnya
+   (**Posting** di halaman dokumen).
 
 ## Hasilnya seperti apa
 
