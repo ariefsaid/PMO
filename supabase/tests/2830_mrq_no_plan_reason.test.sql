@@ -1,4 +1,4 @@
--- 2823_mrq_no_plan_reason.test.sql — #3098: a work order with no consumable plan is "no plan yet", never "over plan".
+-- 2830_mrq_no_plan_reason.test.sql — #3098: a work order with no consumable plan is "no plan yet", never "over plan".
 -- The job role is the Engineer who raises the request. The reason is still asked (nothing vouches for the quantity);
 -- only the words change, and a real plan still says "over plan".
 begin;
