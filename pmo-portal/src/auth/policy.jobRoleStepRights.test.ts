@@ -28,6 +28,8 @@ describe('job role step rights', () => {
   it('AC-RR-004 hides the engineer\'s plan block while the organisation hides prices from them (the database refuses the cost read)', () => {
     expect(can('view', 'workOrderPlan', { ...engineer, record: { pricesHidden: true } })).toBe(false);
     expect(can('view', 'workOrderPlan', { ...engineer, record: { pricesHidden: false } })).toBe(true);
+    expect(can('manage', 'workOrderPlan', { ...engineer, record: { pricesHidden: true } })).toBe(false);
+    expect(can('manage', 'workOrderPlan', { ...engineer, record: { pricesHidden: false } })).toBe(true);
     expect(can('view', 'workOrderPlan', { realRole: 'Finance', record: { pricesHidden: true } })).toBe(true);
   });
 

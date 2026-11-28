@@ -19,6 +19,8 @@ insert into rate_catalogue_items (id, org_id, project_id, item_code, description
 insert into rate_catalogue_variants (id, org_id, project_id, name) values ('28030000-0000-0000-0000-0000000000b2', '28030000-0000-0000-0000-000000000003', '28030000-0000-0000-0000-000000000081', 'Default');
 insert into rate_catalogue_rates (org_id, item_id, variant_id, rate, effective_from) values ('28030000-0000-0000-0000-000000000003', '28030000-0000-0000-0000-0000000000b1', '28030000-0000-0000-0000-0000000000b2', 25, current_date);
 insert into progress_claims (id, org_id, project_id, kind, currency, gross_amount, created_by) values ('28030000-0000-0000-0000-0000000000c1', '28030000-0000-0000-0000-000000000003', '28030000-0000-0000-0000-000000000081', 'progress', 'IDR', 50, '28030000-0000-0000-0000-000000000073');
+update work_orders set responsible_person_id = '28030000-0000-0000-0000-000000000071' where id = '28030000-0000-0000-0000-000000000091';
+insert into work_order_plan_lines (org_id, project_id, work_order_id, kind, value) values ('28030000-0000-0000-0000-000000000003', '28030000-0000-0000-0000-000000000081', '28030000-0000-0000-0000-000000000092', 'direct_budget', 500);
 create function pg_temp.act(p text) returns void language sql as $$ select set_config('request.jwt.claims', json_build_object('sub', '28030000-0000-0000-0000-0000000000' || p, 'role', 'authenticated')::text, true) $$;
 set local role authenticated;
 select pg_temp.act('71');
@@ -33,6 +35,16 @@ select lives_ok($$select set_work_order_area_group('28030000-0000-0000-0000-0000
 select lives_ok($$select set_work_order_check_in_area('28030000-0000-0000-0000-000000000091', -6, 106, 100)$$, 'AC-RR-003 engineer sets check-in point');
 select lives_ok($$select set_work_order_plan('28030000-0000-0000-0000-000000000081', '28030000-0000-0000-0000-000000000091', '[{"kind":"direct_budget","value":"100"}]')$$, 'AC-RR-004 engineer saves plan');
 select is((select value from work_order_plan_lines where work_order_id = '28030000-0000-0000-0000-000000000091' and kind = 'direct_budget'), 100::numeric, 'AC-RR-004 plan figure is on the order');
+select is((select count(*)::int from work_order_plan_lines where work_order_id = '28030000-0000-0000-0000-000000000092'), 0, 'AC-RR-004 the engineer reads no plan figure of a work order they do not work on');
+select throws_ok($$select set_work_order_plan('28030000-0000-0000-0000-000000000081', '28030000-0000-0000-0000-000000000092', '[{"kind":"direct_budget","value":"1"}]')$$, '42501', 'not authorized', 'AC-RR-004 the engineer cannot set the plan of a work order they do not work on');
+select throws_ok($$insert into work_order_plan_lines (org_id, project_id, work_order_id, kind, value) values ('28030000-0000-0000-0000-000000000003', '28030000-0000-0000-0000-000000000081', '28030000-0000-0000-0000-000000000092', 'indirect_budget', 1)$$, '42501', null, 'AC-RR-004 a direct insert on another work order is refused');
+update work_order_plan_lines set value = 1 where work_order_id = '28030000-0000-0000-0000-000000000092';
+delete from work_order_plan_lines where work_order_id = '28030000-0000-0000-0000-000000000092';
+reset role;
+select is((select value from work_order_plan_lines where work_order_id = '28030000-0000-0000-0000-000000000092' and kind = 'direct_budget'), 500::numeric, 'AC-RR-004 another work order''s plan figure is neither changed nor deleted by the engineer');
+set local role authenticated;
+select pg_temp.act('71');
+
 select is((select count(*)::int from progress_claims), 1, 'AC-RR-005 engineer reads claims');
 select ok(actor_may_see_billing_steps(), 'AC-RR-005 engineer sees billing steps');
 select ok(not actor_may_run_billing_steps(), 'engineer does not run billing steps');

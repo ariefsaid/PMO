@@ -39,7 +39,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
   const may = usePermission();
   const maySeePrices = useMaySeePrices();
   const canView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
-  const canPlan = may('manage', 'workOrderPlan');
+  const canPlan = may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
   const canSplit = may('manage', 'sharedCostSplit');
   const query = useProjectPlanVsActual(projectId, canView);
   const disciplines = useCostDisciplines(canView);

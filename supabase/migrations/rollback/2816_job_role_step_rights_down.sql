@@ -1275,4 +1275,5 @@ begin
 end $$;
 
 drop function public.wo_cost_engineer_read(uuid);
+drop function public.actor_engineer_works_on(uuid);
 drop function public.actor_engineer_work_orders();

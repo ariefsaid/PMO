@@ -14,6 +14,7 @@
     "set_document_category_hidden_job_roles(uuid,text[])",
     "set_procurement_supplier(uuid,uuid)",
     "wo_cost_engineer_read(uuid)",
-    "actor_engineer_work_orders()"
+    "actor_engineer_work_orders()",
+    "actor_engineer_works_on(uuid)"
   ]
 }

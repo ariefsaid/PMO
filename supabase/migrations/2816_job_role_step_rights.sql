@@ -267,6 +267,35 @@ begin
             jsonb_build_object('lat', p_lat, 'lng', p_lng, 'radius_m', p_radius_m));
 end $$;
 
+-- The engineer reads cost and revenue only for the work orders they work on: the work order's responsible person, or a member of a crew
+-- assigned to it today. Everywhere else they read nothing. A work-order-level scope (not the project-level actor_money_projects used for a
+-- Project Manager), because that rule would hand an engineer every work order of a project they only touch through one; the project itself
+-- is in scope only when at least one of its work orders is. Internal: called by the definer reads, never by a client.
+create function public.actor_engineer_work_orders() returns setof uuid
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select w.id from public.work_orders w
+   where public.assert_not_light() and public.is_active_member() and w.org_id = public.auth_org_id()
+     and (w.responsible_person_id = auth.uid()                                                         -- mut:rr_eng_scope_resp
+          or exists (select 1 from public.work_order_crews c
+                       join public.crew_members m on m.crew_id = c.crew_id and m.org_id = c.org_id
+                       join public.people pe on pe.id = m.worker_id and pe.org_id = m.org_id
+                      where c.work_order_id = w.id and pe.profile_id = auth.uid() and pe.archived_at is null
+                        and c.valid_from <= public.native_org_today(w.org_id)
+                        and (c.valid_to is null or c.valid_to >= public.native_org_today(w.org_id))
+                        and m.valid_from <= public.native_org_today(w.org_id)
+                        and (m.valid_to is null or m.valid_to >= public.native_org_today(w.org_id))))  -- mut:rr_eng_scope_crew
+$$;
+revoke all on function public.actor_engineer_work_orders() from public, anon, authenticated;
+grant execute on function public.actor_engineer_work_orders() to service_role;
+
+-- One question the client rules may ask: does the signed-in engineer work on this work order? (a select form, so it runs once per query)
+create function public.actor_engineer_works_on(p_work_order uuid) returns boolean
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(p_work_order in (select public.actor_engineer_work_orders()), false)
+$$;
+revoke all on function public.actor_engineer_works_on(uuid) from public, anon;
+grant execute on function public.actor_engineer_works_on(uuid) to authenticated, service_role;
+
 -- ── engineer writes the work order plan (cost against revenue): the setter, then the plan table it writes as the caller ────────
 create or replace function public.set_work_order_plan(p_project_id uuid, p_work_order_id uuid, p_changes jsonb)
  returns integer language plpgsql set search_path = public, pg_temp as $$
@@ -281,7 +310,8 @@ declare
 begin
   if not public.is_active_member() or public.auth_role() is null
      or public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') then
-    if not (public.is_active_member() and public.actor_holds_job_role('engineer')) then                 -- mut:rr_eng_plan
+    if not (public.is_active_member() and public.actor_holds_job_role('engineer')                         -- mut:rr_eng_plan
+            and (select public.actor_engineer_works_on(p_work_order_id))) then                         -- mut:rr_eng_plan_scope
       raise exception 'not authorized' using errcode = '42501';
     end if;
   end if;
@@ -331,17 +361,21 @@ end $$;
 
 create policy work_order_plan_lines_engineer_select on public.work_order_plan_lines for select to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-    and (select public.actor_holds_job_role('engineer')));                                                -- mut:rr_eng_plan_rows
+    and (select public.actor_holds_job_role('engineer'))
+    and (select public.actor_engineer_works_on(work_order_id)));                                          -- mut:rr_eng_plan_rows
 create policy work_order_plan_lines_engineer_insert on public.work_order_plan_lines for insert to authenticated
   with check (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-    and (select public.actor_holds_job_role('engineer')));
+    and (select public.actor_holds_job_role('engineer'))
+    and (select public.actor_engineer_works_on(work_order_id)));
 create policy work_order_plan_lines_engineer_update on public.work_order_plan_lines for update to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-    and (select public.actor_holds_job_role('engineer')))
-  with check (org_id = (select public.auth_org_id()));
+    and (select public.actor_holds_job_role('engineer'))
+    and (select public.actor_engineer_works_on(work_order_id)))
+  with check (org_id = (select public.auth_org_id()) and (select public.actor_engineer_works_on(work_order_id)));
 create policy work_order_plan_lines_engineer_delete on public.work_order_plan_lines for delete to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-    and (select public.actor_holds_job_role('engineer')));
+    and (select public.actor_holds_job_role('engineer'))
+    and (select public.actor_engineer_works_on(work_order_id)));
 
 -- ── engineer reads progress claims and billing steps (read only: no write policy, and the run right stays out) ─────────────────
 insert into public.built_in_role_capabilities (role_key, capability) values
@@ -562,27 +596,6 @@ create policy storage_objects_expiry_doc_officer_insert on storage.objects for i
 -- the key AND is shown prices (the organisation's price-hiding rule decides, as for every other reader). The cost lines come masked as a
 -- Project Manager's do (no person, no class rate). get_project_finances admits the engineer only inside this read (money_read_is_internal),
 -- never when the engineer calls it directly. Restated from 2768, every other line kept.
--- The engineer reads cost and revenue only for the work orders they work on: the work order's responsible person, or a member of a crew
--- assigned to it today. Everywhere else they read nothing. A work-order-level scope (not the project-level actor_money_projects used for a
--- Project Manager), because that rule would hand an engineer every work order of a project they only touch through one; the project itself
--- is in scope only when at least one of its work orders is. Internal: called by the definer reads, never by a client.
-create function public.actor_engineer_work_orders() returns setof uuid
-  language sql stable security definer set search_path = public, pg_temp as $$
-  select w.id from public.work_orders w
-   where public.assert_not_light() and public.is_active_member() and w.org_id = public.auth_org_id()
-     and (w.responsible_person_id = auth.uid()                                                         -- mut:rr_eng_scope_resp
-          or exists (select 1 from public.work_order_crews c
-                       join public.crew_members m on m.crew_id = c.crew_id and m.org_id = c.org_id
-                       join public.people pe on pe.id = m.worker_id and pe.org_id = m.org_id
-                      where c.work_order_id = w.id and pe.profile_id = auth.uid() and pe.archived_at is null
-                        and c.valid_from <= public.native_org_today(w.org_id)
-                        and (c.valid_to is null or c.valid_to >= public.native_org_today(w.org_id))
-                        and m.valid_from <= public.native_org_today(w.org_id)
-                        and (m.valid_to is null or m.valid_to >= public.native_org_today(w.org_id))))  -- mut:rr_eng_scope_crew
-$$;
-revoke all on function public.actor_engineer_work_orders() from public, anon, authenticated;
-grant execute on function public.actor_engineer_work_orders() to service_role;
-
 create function public.wo_cost_engineer_read(p_project uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(public.actor_holds_job_role('engineer') and public.actor_shown_prices()

@@ -4,7 +4,7 @@
 -- Mutation checks: mut:rr_eng_scope / _resp / _crew (scope), mut:rr_eng_wo_filter (rows), mut:rr_eng_mask (privacy), mut:rr_eng_cost.
 begin;
 create extension if not exists pgtap;
-select plan(19);
+select plan(21);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values ('28160000-0000-0000-0000-0000000000c1', 'Cost read', 'IDR', true);
 insert into auth.users (id, email) values
@@ -14,6 +14,7 @@ insert into auth.users (id, email) values
   ('28160000-0000-0000-0000-0000000000c7', 'cost-fin@example.com'),
   ('28160000-0000-0000-0000-0000000000c8', 'cost-pm@example.com'),
   ('28160000-0000-0000-0000-0000000000c9', 'cost-crew-eng@example.com'),
+  ('28160000-0000-0000-0000-0000000000ca', 'cost-crew2-eng@example.com'),
   ('28160000-0000-0000-0000-0000000000d2', 'cost-w1@example.com'),
   ('28160000-0000-0000-0000-0000000000d3', 'cost-w2@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
@@ -23,6 +24,7 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
   ('28160000-0000-0000-0000-0000000000c7', '28160000-0000-0000-0000-0000000000c1', 'Fin', 'cost-fin@example.com', 'Finance', 'active', null),
   ('28160000-0000-0000-0000-0000000000c8', '28160000-0000-0000-0000-0000000000c1', 'PM', 'cost-pm@example.com', 'Project Manager', 'active', null),
   ('28160000-0000-0000-0000-0000000000c9', '28160000-0000-0000-0000-0000000000c1', 'Crew engineer', 'cost-crew-eng@example.com', 'Engineer', 'active', 'engineer'),
+  ('28160000-0000-0000-0000-0000000000ca', '28160000-0000-0000-0000-0000000000c1', 'Second crew engineer', 'cost-crew2-eng@example.com', 'Engineer', 'active', 'engineer'),
   ('28160000-0000-0000-0000-0000000000d2', '28160000-0000-0000-0000-0000000000c1', 'W1', 'cost-w1@example.com', 'Engineer', 'active', null),
   ('28160000-0000-0000-0000-0000000000d3', '28160000-0000-0000-0000-0000000000c1', 'W2', 'cost-w2@example.com', 'Engineer', 'active', null);
 -- P1: the engineer's work order (A) and one they do not work on (B). P2: no work order of theirs. P3: the crew engineer's.
@@ -43,6 +45,11 @@ insert into people (id, org_id, kind, code, name, profile_id) values
   ('28160000-0000-0000-0000-000000000f01', '28160000-0000-0000-0000-0000000000c1', 'own', 'P-CE', 'Crew engineer', '28160000-0000-0000-0000-0000000000c9');
 insert into crew_members (org_id, crew_id, worker_id, valid_from) values ('28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000c01', '28160000-0000-0000-0000-000000000f01', '2026-01-01');
 insert into work_order_crews (org_id, work_order_id, crew_id, valid_from) values ('28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000a04', '28160000-0000-0000-0000-000000000c01', '2026-01-01');
+-- the second crew engineer works on WO-B of the same project through another crew
+insert into crews (id, org_id, code, name, discipline_id) values ('28160000-0000-0000-0000-000000000c02', '28160000-0000-0000-0000-0000000000c1', 'CR-2', 'Crew 2', '28160000-0000-0000-0000-000000000501');
+insert into people (id, org_id, kind, code, name, profile_id) values ('28160000-0000-0000-0000-000000000f02', '28160000-0000-0000-0000-0000000000c1', 'own', 'P-CE2', 'Second crew engineer', '28160000-0000-0000-0000-0000000000ca');
+insert into crew_members (org_id, crew_id, worker_id, valid_from) values ('28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000c02', '28160000-0000-0000-0000-000000000f02', '2026-01-01');
+insert into work_order_crews (org_id, work_order_id, crew_id, valid_from) values ('28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000a02', '28160000-0000-0000-0000-000000000c02', '2026-01-01');
 -- labour: the switch on, two classes, a role rate and a person rate, approved hours on WO-A (two workers) and WO-B (one)
 insert into public.labour_cost_settings (org_id, enabled) values ('28160000-0000-0000-0000-0000000000c1', true);
 insert into public.labour_cost_classes (id, org_id, code, name) values
@@ -127,6 +134,13 @@ select throws_ok($$select * from project_finance_actuals('28160000-0000-0000-000
 select pg_temp.act_as('28160000-0000-0000-0000-0000000000c9');
 select lives_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000e3')$$, 'AC-RR-004 a crew member reads the project of the work order their crew is assigned to');
 select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1')$$, '42501', 'not authorized', 'the crew member reads nothing on the other project');
+
+-- a crew member of another work order of the same project reads that work order only
+select pg_temp.act_as('28160000-0000-0000-0000-0000000000ca');
+create temp table crew2_cost as select * from public.work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1');
+grant select on crew2_cost to authenticated;
+select ok((select count(*) from crew2_cost where work_order_id = '28160000-0000-0000-0000-000000000a02') > 0, 'AC-RR-004 a crew member reads the cost of the work order their crew is assigned to');
+select is((select count(*)::int from crew2_cost where work_order_id is distinct from '28160000-0000-0000-0000-000000000a02'), 0, 'AC-RR-004 a crew member of another work order of the project reads nothing of this one');
 
 -- roles that are not the engineer stay refused
 select pg_temp.act_as('28160000-0000-0000-0000-0000000000c3');

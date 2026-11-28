@@ -1,2 +1,3 @@
 # job-role step rights (2816): whether the signed-in engineer may read work order cost amounts; a scalar about the caller, read inside the cost read chain.
 wo_cost_engineer_read
+actor_engineer_works_on
