@@ -24,8 +24,8 @@ select plan(8);
 
 create temp table la_fn_allow (fn text primary key, kind text not null check (kind in ('field_path','helper','trigger')), why text not null);
 insert into la_fn_allow values
-  ('actor_engineer_works_on', 'helper', 'whether the signed-in engineer works on one work order (2816), a boolean about the caller only'),
-  ('wo_cost_engineer_read', 'helper', 'whether the signed-in engineer may read work order cost amounts (2816), returns a boolean about the caller only'),
+  ('actor_engineer_works_on', 'helper', 'whether the signed-in engineer works on one work order (2822), a boolean about the caller only'),
+  ('wo_cost_engineer_read', 'helper', 'whether the signed-in engineer may read work order cost amounts (2822), returns a boolean about the caller only'),
   ('order_receiving_blind', 'helper', 'scalar policy predicate: a field account holds no storekeeper job, so it answers false'),
   ('actor_money_scoped', 'helper', 'scalar money-scope predicate: a field account is not a Project Manager, so it answers false'),
   ('order_receiving_line_blind', 'helper', 'scalar policy predicate scoped to the caller organization, false without the storekeeper job'),

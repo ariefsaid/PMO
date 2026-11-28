@@ -124,7 +124,7 @@ select is(array(select proname from cat_functions where prosrc ~* $re$actor_hold
  'AC-SRCAT-PLANNER no other direct Planner function admission');
 select is(array(select proname from cat_functions where prosrc ~* $re$actor_holds_job_role[[:space:]]*\([[:space:]]*'equipment_officer'$re$ order by proname),
  array['create_rented_equipment_asset','equipment_can_edit_terms','equipment_metrics','expiry_document_object_renewable','expiry_documents_guard'],
- 'AC-SRCAT-OFFICER only operational metrics, rented-asset registration, the rental-terms check and equipment-document renewal (2816) admit Equipment Officer');
+ 'AC-SRCAT-OFFICER only operational metrics, rented-asset registration, the rental-terms check and equipment-document renewal (2822) admit Equipment Officer');
 select is(array(select m[1] from cat_functions f cross join lateral
  regexp_matches(f.prosrc,$re$actor_holds_job_role[[:space:]]*\([[:space:]]*'([^']+)'$re$,'gi') m
  where f.proname='wrp_writable_work_order' order by m[1]),
@@ -146,7 +146,7 @@ select is(array(select tablename||':'||policyname||':'||cmd from cat_policies
  array['equipment_assets:equipment_officer_insert:INSERT','equipment_assets:equipment_officer_update:UPDATE',
  'equipment_rental_terms:equipment_rental_terms_select:SELECT',
  'expiry_documents:expiry_documents_select:SELECT','expiry_documents:expiry_documents_update:UPDATE'],
- 'AC-SRCAT-OFFICER only asset-register insert/update, the rental-terms read and equipment-document read/renew (2816) admit Officer');
+ 'AC-SRCAT-OFFICER only asset-register insert/update, the rental-terms read and equipment-document read/renew (2822) admit Officer');
 select ok(exists(select 1 from cat_policies where tablename='work_order_revenue_plan'
  and cmd='SELECT' and qual like '%dsr_may_see_revenue%'),
  'AC-SRCAT-PLANNER direct plan table still uses the general revenue gate');

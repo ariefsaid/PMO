@@ -438,7 +438,7 @@ const expiryDocumentWrite: Predicate = (role, ctx) => {
   if (kind === 'person' && ctx.record?.medical === true) return holds(ctx, 'hr_officer') || holds(ctx, 'hr_manager');
   return kind === 'person' && ctx.record?.medical !== true && roleHasCapability(ctx.builtInRoleKey, 'people_documents_view');
 };
-/** The equipment officer renews an equipment document (2816); adding and archiving stay with Admin and Project Manager. */
+/** The equipment officer renews an equipment document (2822); adding and archiving stay with Admin and Project Manager. */
 const expiryDocumentRenew: Predicate = (role, ctx) =>
   expiryDocumentWrite(role, ctx) || (ctx.record?.viewOnly !== true && ctx.record?.kind === 'equipment' && holds(ctx, 'equipment_officer'));
 const allowUnlessViewOnly = (set: Role[]): Predicate => (role, ctx) => has(set, role) && ctx.record?.viewOnly !== true;
