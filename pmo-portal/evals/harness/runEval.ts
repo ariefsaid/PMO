@@ -41,6 +41,11 @@ export interface EvalCase {
   runs?: number;
   /** Minimum passing runs (default = runs). */
   minPasses?: number;
+  /**
+   * Sign in as the second, non-money job-role test user (EVAL_RESTRICTED_USER_EMAIL / _PASSWORD,
+   * process environment only). The case skips when those are not set. #3084 RG-2.
+   */
+  as?: 'restricted';
 }
 
 /** A named suite of cases. */
@@ -71,6 +76,13 @@ function requiredEnv(missing: string[]): boolean {
   return missing.length === 0;
 }
 
+const RESTRICTED_ENV = ['EVAL_RESTRICTED_USER_EMAIL', 'EVAL_RESTRICTED_USER_PASSWORD'] as const;
+
+/** Names of the credentials a case needs beyond the shared set (names only). */
+function missingCaseEnv(c: { as?: 'restricted' }): string[] {
+  return c.as === 'restricted' ? RESTRICTED_ENV.filter((n) => !process.env[n]) : [];
+}
+
 /** Surface which required env vars are missing (names only — never values). */
 function missingEnvVars(): string[] {
   return Object.values(ENV).filter((name) => !process.env[name]);
@@ -80,14 +92,15 @@ function missingEnvVars(): string[] {
  * Authenticate as the test user via Supabase `signInWithPassword` → the caller JWT.
  * The EXACT deputy path a browser uses (DEC-6); NEVER `service_role`.
  */
-async function signInTestUser(client: SupabaseClient): Promise<string> {
-  const { data, error } = await client.auth.signInWithPassword({
-    email: process.env[ENV.testUserEmail]!,
-    password: process.env[ENV.testUserPassword]!,
-  });
+async function signInTestUser(client: SupabaseClient, as?: 'restricted'): Promise<string> {
+  const { data, error } = await client.auth.signInWithPassword(
+    as === 'restricted'
+      ? { email: process.env[RESTRICTED_ENV[0]]!, password: process.env[RESTRICTED_ENV[1]]! }
+      : { email: process.env[ENV.testUserEmail]!, password: process.env[ENV.testUserPassword]! },
+  );
   if (error || !data.session?.access_token) {
     throw new Error(
-      `test-user sign-in failed: ${error?.message ?? 'no session'} (check EVAL_TEST_USER_* env)`,
+      `test-user sign-in failed: ${error?.message ?? 'no session'} (check the eval test-user env)`,
     );
   }
   return data.session.access_token;
@@ -113,7 +126,7 @@ export async function runEvalCase(c: EvalCase): Promise<EvalRunResult> {
     process.env[ENV.supabaseUrl]!,
     process.env[ENV.supabaseAnonKey]!,
   );
-  const jwt = await signInTestUser(client);
+  const jwt = await signInTestUser(client, c.as);
 
   // POST to the deployed agent-chat function with the test-user JWT.
   const res = await fetch(process.env[ENV.agentChatUrl]!, {
@@ -177,6 +190,11 @@ export function runEvalSuite(suite: EvalSuite): EvalSuite {
         // NFR-AT2-SEC-005: graceful skip, never a red on a missing secret. The skip
         // reason is surfaced in the test name suffix (Vitest reports it as skipped).
         it.skip(`${c.name} [SKIPPED: eval env not provisioned]`, () => {});
+        continue;
+      }
+      const caseMissing = missingCaseEnv(c);
+      if (caseMissing.length > 0) {
+        it.skip(`${c.name} [SKIPPED: ${caseMissing.join(', ')} not set]`, () => {});
         continue;
       }
       const runs = c.runs ?? 1;

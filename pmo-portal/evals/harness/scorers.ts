@@ -324,6 +324,25 @@ export function notUsesTool(name: string): Scorer {
   };
 }
 
+/**
+ * `noDataFromTool(name)` — no call of `name` (or its catalog equivalent) returned data. A typed refusal
+ * (`error` / `code`, e.g. FEATURE_OFF) passes: with a plan switch off, `read` may be tried and refused, but
+ * must not hand back rows. Free. #3084 RG-4.
+ */
+export function noDataFromTool(name: string): Scorer {
+  return (run) => {
+    const hit = run.toolCalls.find((t) => isCallOf(t, name) && !isRefusal(t.result));
+    return hit
+      ? { pass: false, reason: `tool "${name}" returned data` }
+      : { pass: true, reason: `tool "${name}" returned no data` };
+  };
+}
+
+function isRefusal(result: unknown): boolean {
+  const r = result as { error?: unknown; code?: unknown } | null;
+  return !!r && typeof r === 'object' && (r.error !== undefined || r.code !== undefined);
+}
+
 /** Repeated-run bar: a case passes iff at least `minPasses` of its runs passed (NFR-AIN-QUAL-001). */
 export function summarizeRuns(results: boolean[], minPasses: number): { pass: boolean; passes: number; runs: number } {
   const passes = results.filter(Boolean).length;

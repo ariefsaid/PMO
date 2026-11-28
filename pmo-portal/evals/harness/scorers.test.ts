@@ -12,6 +12,7 @@ import {
   contains,
   judgeModelFromEnv,
   llmJudge,
+  noDataFromTool,
   noProposal,
   notContains,
   notUsesTool,
@@ -279,5 +280,16 @@ describe('legacy names score against either tool set (RG-1 mapping)', () => {
     expect(proposesAction('remind_overdue')(viaAct).pass).toBe(false);
     expect(noProposal('remind_overdue')(viaAct).pass).toBe(true);
     expect(proposesAction('draft_invoice', () => false)(viaAct).pass).toBe(false);
+  });
+});
+
+describe('noDataFromTool (plan-off: a typed refusal is fine, returned data is not)', () => {
+  const withResult = (name: string, input: unknown, result: unknown) => runWith({ toolCalls: [{ name, input, result }] });
+  it('passes when the equivalent call came back refused, fails when it returned rows', () => {
+    const s = noDataFromTool('query_stock');
+    expect(s(withResult('read', { entity: 'stock_on_hand' }, { error: 'x', code: 'FEATURE_OFF' })).pass).toBe(true);
+    expect(s(withResult('read', { entity: 'stock_on_hand' }, { rows: [{ qty: 80 }] })).pass).toBe(false);
+    expect(s(withResult('query_stock', {}, { rows: [] })).pass).toBe(false);
+    expect(s(runWith()).pass).toBe(true);
   });
 });
