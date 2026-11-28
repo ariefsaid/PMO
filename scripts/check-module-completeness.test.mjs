@@ -781,3 +781,13 @@ test('#1783 D17 an unmapped key without a read path still fails — the exemptio
   const errors = check(input);
   assert.ok(has(errors, 'switch key ghost: no assistant read path'), errors.join('\n'));
 });
+
+test('parseAssistant reads table entities from the generated assistant catalog (#3084), not recipes', () => {
+  const text = `export const CATALOG = { "entities": [
+    { "key": "work_orders", "kind": "table", "table": "work_orders" },
+    { "key": "stock_on_hand", "kind": "recipe", "table": "" }
+  ] };`;
+  const { entities } = parseAssistant([{ name: 'catalog/catalog.generated.ts', text }]);
+  assert.ok(entities.has('work_orders'));
+  assert.ok(!entities.has('stock_on_hand'));
+});
