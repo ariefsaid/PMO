@@ -9,6 +9,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
 import { useProject } from '@/src/hooks/useProjects';
 import { useBoqItems } from '@/src/hooks/useProgressBilling';
@@ -132,7 +133,8 @@ const WorkOrderDetail: React.FC = () => {
   const links = useWorkOrderCostLinks(id ?? null, flatLines);
   const money = useWorkOrderCostMoney(id ?? null, flatLines);
   const disciplines = useCostDisciplines(area === 'cost');
-  const canPlanView = may('view', 'workOrderPlan');
+  const maySeePrices = useMaySeePrices();
+  const canPlanView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
   const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost');
   const decision = useWorkOrderDecision(wo.data ?? null);
 
@@ -294,7 +296,7 @@ const WorkOrderDetail: React.FC = () => {
           </>}
           {area === 'cost' && <>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
-            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} canPlan={may('manage', 'workOrderPlan')} />}
+            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
             <CostSection reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void money.refetch(); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} />
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
