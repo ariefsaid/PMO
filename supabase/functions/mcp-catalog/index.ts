@@ -1,3 +1,4 @@
+import { serveWithErrorReporting } from "../_shared/serveWithErrorReporting.ts";
 import { actAction } from "../agent-chat/actAction.ts";
 import { getPermissionCheck } from "../agent-chat/confirmedAction.ts";
 import { agentCan } from "../agent-chat/agentCan.ts";
@@ -107,4 +108,4 @@ function unauthorized(): Response {
   return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Unauthorized" } }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
 }
 
-if (import.meta.main) Deno.serve(handleMcpCatalogRequest);
+if (import.meta.main) serveWithErrorReporting("mcp-catalog", handleMcpCatalogRequest);
