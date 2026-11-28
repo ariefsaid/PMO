@@ -8,7 +8,8 @@
 import type { AgentChatRequest, ConversationMessage } from '../../../pmo-portal/src/lib/agent/runtime/transport.ts';
 import type { ModelMessage } from '../_shared/modelClient.ts';
 import { writeRefusalFor } from './featureSwitches.ts';
-import { buildPlanAwarePrompt, BASE_ACTION_BY_NAME, AUTOMATIONS_ENABLED, INVOICE_DRAFTS_ENABLED, REMINDERS_ENABLED } from './actionCatalog.ts';
+import { modeOf, readToolMode } from './toolMode.ts';
+import { buildPlanAwarePrompt, actionForMode, AUTOMATIONS_ENABLED, INVOICE_DRAFTS_ENABLED, REMINDERS_ENABLED } from './actionCatalog.ts';
 import { buildGroundingHint, makeId, timedSpan } from './turnPresentation.ts';
 import { getPermissionCheck, auditAgentDenial, rederiveDeputyAuth, dispatchActionForced, findValidatedJournal } from './confirmedAction.ts';
 import { runToolLoop } from './toolLoop.ts';
@@ -67,7 +68,7 @@ export async function* handleAnswer(
     automationsEnabled: AUTOMATIONS_ENABLED,
     invoiceDraftsEnabled: INVOICE_DRAFTS_ENABLED,
     remindersEnabled: REMINDERS_ENABLED,
-  }, true) + buildGroundingHint(req.context?.entity);
+  }, true, modeOf(deps)) + buildGroundingHint(req.context?.entity);
 
   const messages: ModelMessage[] = [
     { role: 'system', content: system },
@@ -144,7 +145,7 @@ export async function* handleDecision(
     automationsEnabled: AUTOMATIONS_ENABLED,
     invoiceDraftsEnabled: INVOICE_DRAFTS_ENABLED,
     remindersEnabled: REMINDERS_ENABLED,
-  }, false) + buildGroundingHint(req.context?.entity);
+  }, false, modeOf(deps)) + buildGroundingHint(req.context?.entity);
 
   const messages: ModelMessage[] = [
     { role: 'system', content: system },
@@ -167,7 +168,7 @@ export async function* handleDecision(
   }
 
   const { toolId, toolName, toolInput } = trailingToolUse;
-  const action = BASE_ACTION_BY_NAME.get(toolName);
+  const action = actionForMode(toolName, modeOf(deps));
 
   if (!action || !action.confirm) {
     // Action not found or not a confirm action → no-op
@@ -532,7 +533,7 @@ export function findTrailingUnresolvedToolUse(
 
 /** matchToolUse for the confirm-action interaction family (D-A3-1). */
 export function isConfirmToolUse(b: { name?: string }): boolean {
-  return BASE_ACTION_BY_NAME.has(b.name ?? '') && BASE_ACTION_BY_NAME.get(b.name ?? '')?.confirm === true;
+  return actionForMode(b.name ?? '', readToolMode())?.confirm === true;
 }
 
 /** matchToolUse for the ask_user question interaction family (ADR-0045 §2). */

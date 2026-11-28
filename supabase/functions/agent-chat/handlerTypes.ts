@@ -124,6 +124,8 @@ export interface HandlerDeps {
    * When undefined/false, compose_view is absent from the tool catalog (AC-CV-002).
    */
   composeEnabled?: boolean;
+  /** S5 (FR-ACG-080): the tool-set mode for this request; resolved once by the handler. Unset = read the server setting. */
+  toolMode?: import('./toolMode.ts').ToolMode;
   /**
    * ops-admin-surface S5 (FR-USE-001): which usage-summary bucket this run's agent_usage rows
    * belong to. Omitted/undefined -> 'chat' (the interactive path's default, unchanged); the

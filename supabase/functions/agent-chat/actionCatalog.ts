@@ -19,6 +19,11 @@ import { draftInvoiceAction } from './draftInvoice.ts';
 import { remindOverdueAction } from './remindOverdue.ts';
 import { queryStockAction } from './stockRead.ts';
 import { buildAgentSystemPrompt } from './prompt.ts';
+import { buildCatalogSystemPrompt, commonKeysFor } from './promptCatalog.ts';
+import { findAction } from './catalog/findAction.ts';
+import { readAction } from './readAction.ts';
+import { actAction } from './actAction.ts';
+import type { ToolMode } from './toolMode.ts';
 import {
   isToolAllowed,
   offerableEntities,
@@ -28,6 +33,16 @@ import {
 } from './featureSwitches.ts';
 import type { AgentAction, DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import type { ModelTool } from '../_shared/modelClient.ts';
+
+import legacyParity from './catalog/legacy-parity.golden.json' with { type: 'json' };
+
+/**
+ * The record types the per-feature tools offered before the catalog existed (the S0 parity snapshot). The generated
+ * catalog now carries many more tables; those are reached through `read`, so `legacy` and `both` keep offering
+ * `query_entity` and the legacy prompt exactly what they offered before (FR-ACG-080, AC-ACG-038).
+ */
+const LEGACY_ENTITIES: ReadonlySet<string> = new Set(legacyParity.map((e) => e.key));
+const legacyEntities = (): readonly string[] => AGENT_READ_ENTITIES.filter((key) => LEGACY_ENTITIES.has(key));
 
 // ── Action registry (A3) ──────────────────────────────────────────────────────
 
@@ -95,19 +110,51 @@ const ASK_USER_TOOL: ModelTool = {
  * Exported so the prompt's tool index is built from the SAME catalog the loop offers (the prompt must
  * never advertise a tool that was not registered for this request).
  */
-export function buildTools(composeEnabled: boolean | undefined, switches: FeatureSwitches | null | undefined): ModelTool[] {
-  const tools: ModelTool[] = offerableTools(BASE_ACTIONS.map((a) => ({
-    type: 'function' as const,
-    function: { name: a.name, description: a.description, parameters: a.inputSchema },
-  })), switches);
+export function buildTools(
+  composeEnabled: boolean | undefined,
+  switches: FeatureSwitches | null | undefined,
+  mode: ToolMode = 'legacy',
+): ModelTool[] {
+  if (mode === 'new') return buildCatalogTools(composeEnabled, switches);
+  const tools: ModelTool[] = offerableTools(BASE_ACTIONS.map((a) => toModelTool(a)), switches);
   tools.push(ASK_USER_TOOL);
-  if (composeEnabled && isToolAllowed(composeViewAction.name, switches)) {
-    tools.push({
-      type: 'function',
-      function: { name: composeViewAction.name, description: composeViewAction.description, parameters: composeViewAction.inputSchema },
-    });
-  }
-  return tools.map((tool) => tool.function.name === 'query_entity' ? narrowQueryEntityTool(tool, switches) : tool);
+  if (composeEnabled && isToolAllowed(composeViewAction.name, switches)) tools.push(toModelTool(composeViewAction));
+  const legacy = tools.map((tool) => tool.function.name === 'query_entity' ? narrowQueryEntityTool(tool, switches) : tool);
+  // `both` = today's tools plus the catalog tools (FR-ACG-080); the prompt tells the model to prefer the new ones.
+  return mode === 'both' ? [...legacy, ...catalogActions().filter((a) => isToolAllowed(a.name, switches)).map(toModelTool)] : legacy;
+}
+
+const toModelTool = (a: AgentAction): ModelTool => ({
+  type: 'function',
+  function: { name: a.name, description: a.description, parameters: a.inputSchema },
+});
+
+/** The catalog tools. A function, not a constant: `actAction` imports this module (a cycle), so it is read lazily. */
+const catalogActions = (): AgentAction[] => [findAction, readAction, actAction];
+
+/**
+ * Resolve a tool name to its action for one request. The base (legacy) registry always resolves, so an
+ * approval raised before a mode change can still complete; catalog tools resolve only when the mode offers them.
+ */
+export function actionForMode(name: string, mode: ToolMode): AgentAction | undefined {
+  return BASE_ACTION_BY_NAME.get(name) ?? catalogActionFor(name, mode);
+}
+
+/** Look up a catalog tool by name, or `undefined` when the mode does not offer it (`legacy` offers none). */
+export function catalogActionFor(name: string, mode: ToolMode): AgentAction | undefined {
+  return mode === 'legacy' ? undefined : catalogActions().find((a) => a.name === name);
+}
+
+/**
+ * The `new` set (FR-ACG-001, AC-ACG-036): `find`, `read`, `act`, `ask_user`, `compose_view`, plus `notify`
+ * while automations are on. Same plan-switch filters as the legacy set: an off tool is dropped, never renamed.
+ */
+function buildCatalogTools(composeEnabled: boolean | undefined, switches: FeatureSwitches | null | undefined): ModelTool[] {
+  const tools = catalogActions().filter((a) => isToolAllowed(a.name, switches)).map(toModelTool);
+  tools.push(ASK_USER_TOOL);
+  if (composeEnabled && isToolAllowed(composeViewAction.name, switches)) tools.push(toModelTool(composeViewAction));
+  if (AUTOMATIONS_ENABLED && isToolAllowed(notifyAction.name, switches)) tools.push(toModelTool(notifyAction));
+  return tools;
 }
 
 /**
@@ -127,7 +174,7 @@ function narrowQueryEntityTool(tool: ModelTool, switches: FeatureSwitches | null
         ...schema,
         properties: {
           ...schema.properties,
-          entity: { ...entity, enum: offerableEntities(switches) },
+          entity: { ...entity, enum: offerableEntities(switches, legacyEntities()) },
         },
       },
     },
@@ -145,11 +192,22 @@ export function buildPlanAwarePrompt(
     remindersEnabled: boolean;
   },
   allowCompose: boolean,
+  mode: ToolMode = 'legacy',
 ): string {
   const switches = deputyCtx.featureSwitches ?? null;
-  const offered = buildTools(allowCompose ? gates.composeEnabled : false, switches);
-  const entities = offerableEntities(switches, AGENT_READ_ENTITIES);
-  return buildAgentSystemPrompt(entities, rowCap, role, {
+  const offered = buildTools(allowCompose ? gates.composeEnabled : false, switches, mode);
+  if (mode === 'new') {
+    return buildCatalogSystemPrompt({
+      role,
+      lang: deputyCtx.language === 'id' ? 'id' : 'en',
+      offered: new Set(offered.map((t) => t.function.name)),
+      unavailableFeatures: unavailableFeatureLabels(switches),
+      rowCap,
+      commonKeys: commonKeysFor({ role, switches }),
+    });
+  }
+  const entities = offerableEntities(switches, legacyEntities());
+  const legacy = buildAgentSystemPrompt(entities, rowCap, role, {
     composeEnabled: gates.composeEnabled,
     automationsEnabled: gates.automationsEnabled,
     invoiceDraftsEnabled: gates.invoiceDraftsEnabled,
@@ -158,4 +216,11 @@ export function buildPlanAwarePrompt(
     offeredEntities: new Set<string>(entities),
     unavailableFeatures: unavailableFeatureLabels(switches),
   });
+  return mode === 'both' ? legacy + PREFER_CATALOG_TOOLS : legacy;
 }
+
+/** `both` mode (FR-ACG-080): the model sees old and new tools and is told which to use. */
+const PREFER_CATALOG_TOOLS =
+  '\n\n## Prefer the catalog tools\n\nTools `find`, `read` and `act` are also registered. Prefer them over the older tools: ' +
+  '`find` first to learn a record type or an action, `read` to read records, `act` to prepare a change. ' +
+  'Use an older tool only when the catalog tools cannot do the job.\n';

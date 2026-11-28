@@ -40,6 +40,7 @@ import { runToolLoop } from './toolLoop.ts';
 import { handleAnswer, handleDecision, isCreditExhausted } from './turnContinuations.ts';
 import { loadOrgFeatureSwitches } from './featureResolution.ts';
 import { isAssistantEnabled } from './featureSwitches.ts';
+import { modeOf } from './toolMode.ts';
 import { createAiRunTelemetry, type AiRunTelemetry } from './aiTelemetry.ts';
 import type { AgentEvent, AgentRunStatus } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import type { AgentChatRequest } from '../../../pmo-portal/src/lib/agent/runtime/transport.ts';
@@ -124,15 +125,16 @@ export async function* agentChatHandler(
     });
   }
 
+  const toolMode = modeOf(deps);
   const ai = createAiRunTelemetry({
-    runId, threadId: req.threadId, action: deps.usageAction ?? 'chat', userId: deps.userId,
+    runId, toolMode, threadId: req.threadId, action: deps.usageAction ?? 'chat', userId: deps.userId,
     analytics: req.analytics, modelClient: deps.modelClient, model: deps.model,
     // S4 (FR-PLN-009): the route the turn came from rides along for the missing-tool signal (templated
     // before it is sent). ADR-0045 §3 already carries it on the wire; it is a grouping hint only.
     ...(req.context?.route ? { route: req.context.route } : {}),
   });
   const creditHolds: string[] = [];
-  const aiDeps = { ...deps, ai, creditHolds };
+  const aiDeps = { ...deps, ai, creditHolds, toolMode };
   try {
     yield* withAiTrace(withPersistence(agentChatHandlerInner(req, aiDeps, runId, persist), persist, runId), ai);
   } finally {
@@ -305,7 +307,7 @@ async function* agentChatHandlerInner(
     automationsEnabled: AUTOMATIONS_ENABLED,
     invoiceDraftsEnabled: INVOICE_DRAFTS_ENABLED,
     remindersEnabled: REMINDERS_ENABLED,
-  }, true) + buildGroundingHint(req.context?.entity);
+  }, true, modeOf(deps)) + buildGroundingHint(req.context?.entity);
 
   // The full conversation messages for the model call — system prompt is
   // messages[0] (FR-MC-003), replacing Anthropic's top-level `system` field.

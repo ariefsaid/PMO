@@ -9,11 +9,11 @@
  * FR-AR-019: typed request/error contract shared by handler + PmoNativeRuntime.
  */
 
-import type { AgentEvent, AgentRunStatus, RunContext, AgentAnswer } from './port.ts';
+import type { AgentEvent, AgentRunStatus, RunContext, AgentAnswer, AnswerSource } from './port.ts';
 
 export type { AgentAnswer };
 
-export type { AgentEvent };
+export type { AgentEvent, AnswerSource };
 
 export interface ConversationMessage {
   role: 'user' | 'assistant';

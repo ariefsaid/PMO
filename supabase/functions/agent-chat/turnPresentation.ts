@@ -7,6 +7,8 @@
 import type { AgentEvent } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import { WIDGET_PAYLOAD_SCHEMA } from '../../../pmo-portal/src/lib/agent/widgets/schema.ts';
 import type { HandlerDeps } from './handlerTypes.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
+import type { Lang } from './catalog/types.ts';
 
 /** Times one tool dispatch and reports it as an `$ai_span` (never throws on its own account). */
 export async function timedSpan<T>(deps: HandlerDeps, name: string, input: unknown, run: () => Promise<T>): Promise<T> {
@@ -128,6 +130,12 @@ export function isRenderedAnswer(r: unknown): r is { markdown: string; receipt: 
 
 // ── Live step trail (ephemeral UI hint) ───────────────────────────────────────
 
+const STEP: Record<Lang, { find: string; read: string; readAny: string; act: string; actAny: string }> = {
+  en: { find: 'Searching the catalog', read: 'Reading', readAny: 'Reading your data', act: 'Preparing:', actAny: 'Preparing a change' },
+  id: { find: 'Mencari di katalog', read: 'Membaca', readAny: 'Membaca data Anda', act: 'Menyiapkan:', actAny: 'Menyiapkan perubahan' },
+};
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
 /** Present-tense one-line label for the tool about to run — powers the panel's live step
  *  trail. Purely cosmetic; never an authorization or persistence input.
  *
@@ -135,9 +143,19 @@ export function isRenderedAnswer(r: unknown): r is { markdown: string; receipt: 
  *  each tool dispatches (see runToolLoop). It is surfaced to the panel in place of the
  *  static "Working…" line and is NEVER persisted (withPersistence skips `kind:'step'`
  *  status events) so it cannot reappear on a durable-resume/history reload. */
-export function stepLabel(toolName: string, input: unknown): string {
+export function stepLabel(toolName: string, input: unknown, lang: Lang = 'en'): string {
   const entity = (input as { entity?: string } | undefined)?.entity;
   switch (toolName) {
+    case 'find': return STEP[lang].find;
+    case 'read': {
+      const desc = typeof entity === 'string' ? CATALOG.entities.find((e) => e.key === entity)?.description?.[lang] : undefined;
+      return desc ? `${STEP[lang].read} ${lowerFirst(desc)}` : STEP[lang].readAny;
+    }
+    case 'act': {
+      const name = (input as { name?: unknown } | undefined)?.name;
+      const desc = typeof name === 'string' ? CATALOG.actions.find((a) => a.name === name)?.description?.[lang] : undefined;
+      return desc ? `${STEP[lang].act} ${desc.slice(0, 80)}` : STEP[lang].actAny;
+    }
     case 'query_entity':
       return entity ? `Looking up ${entity.replace(/_/g, ' ')}…` : 'Looking up your data…';
     case 'create_activity': return 'Logging an activity…';
