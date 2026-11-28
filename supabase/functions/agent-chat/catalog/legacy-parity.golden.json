@@ -1,0 +1,792 @@
+[
+  {
+    "key": "projects",
+    "table": "projects",
+    "allowedColumns": [
+      "budget",
+      "client_id",
+      "code",
+      "contract_value",
+      "created_at",
+      "end_date",
+      "id",
+      "name",
+      "project_manager_id",
+      "spent",
+      "start_date",
+      "status"
+    ],
+    "numericColumns": [
+      "budget",
+      "contract_value",
+      "spent"
+    ],
+    "groupableColumns": [
+      "client_id",
+      "project_manager_id",
+      "status"
+    ],
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": null,
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "companies",
+    "table": "companies",
+    "allowedColumns": [
+      "created_at",
+      "id",
+      "name",
+      "type"
+    ],
+    "numericColumns": [],
+    "groupableColumns": [
+      "type"
+    ],
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "crm",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "tasks",
+    "table": "tasks",
+    "allowedColumns": [
+      "assignee_id",
+      "created_at",
+      "end_date",
+      "id",
+      "name",
+      "project_id",
+      "start_date",
+      "status"
+    ],
+    "numericColumns": [],
+    "groupableColumns": [
+      "assignee_id",
+      "project_id",
+      "status"
+    ],
+    "requiredFilter": "project_id",
+    "internalFilters": [
+      {
+        "column": "tombstoned_at",
+        "value": null
+      },
+      {
+        "column": "archived_at",
+        "value": null
+      }
+    ],
+    "featureKey": null,
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "incidents",
+    "table": "incident_reports",
+    "allowedColumns": [
+      "created_at",
+      "id",
+      "incident_date",
+      "location",
+      "project_id",
+      "severity",
+      "status",
+      "type"
+    ],
+    "numericColumns": [],
+    "groupableColumns": [
+      "project_id",
+      "severity",
+      "status",
+      "type"
+    ],
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "incidents",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "contacts",
+    "table": "contacts",
+    "allowedColumns": [
+      "company_id",
+      "created_at",
+      "email",
+      "full_name",
+      "id",
+      "title"
+    ],
+    "numericColumns": [],
+    "groupableColumns": [
+      "company_id"
+    ],
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "crm",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "procurements",
+    "table": "procurements_masked",
+    "allowedColumns": [
+      "code",
+      "created_at",
+      "id",
+      "project_id",
+      "requested_by_id",
+      "status",
+      "title",
+      "total_value",
+      "vendor_id"
+    ],
+    "numericColumns": [
+      "total_value"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "milestones",
+    "table": "project_milestones",
+    "allowedColumns": [
+      "created_at",
+      "id",
+      "input_pct",
+      "name",
+      "project_id",
+      "target_date",
+      "weight"
+    ],
+    "numericColumns": [
+      "input_pct",
+      "weight"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": null,
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "timesheets",
+    "table": "timesheets",
+    "allowedColumns": [
+      "approved_at",
+      "id",
+      "status",
+      "submitted_at",
+      "user_id",
+      "week_start_date"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "timesheets",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "crm_activities",
+    "table": "crm_activities",
+    "allowedColumns": [
+      "body",
+      "company_id",
+      "contact_id",
+      "created_at",
+      "id",
+      "kind",
+      "logged_by_id",
+      "occurred_at",
+      "project_id",
+      "subject"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "crm",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "purchase_requests",
+    "table": "purchase_requests_masked",
+    "allowedColumns": [
+      "amount",
+      "created_at",
+      "date",
+      "id",
+      "pr_number",
+      "procurement_id",
+      "reference_number",
+      "status"
+    ],
+    "numericColumns": [
+      "amount"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "rfqs",
+    "table": "rfqs",
+    "allowedColumns": [
+      "amount",
+      "created_at",
+      "date",
+      "id",
+      "procurement_id",
+      "reference_number",
+      "rfq_number",
+      "status"
+    ],
+    "numericColumns": [
+      "amount"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "procurement_quotations",
+    "table": "procurement_quotations",
+    "allowedColumns": [
+      "id",
+      "is_selected",
+      "procurement_id",
+      "received_date",
+      "reference",
+      "rfq_id",
+      "total_amount",
+      "valid_until",
+      "vendor_id",
+      "vq_number"
+    ],
+    "numericColumns": [
+      "total_amount"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "purchase_orders",
+    "table": "purchase_orders_masked",
+    "allowedColumns": [
+      "amount",
+      "created_at",
+      "date",
+      "id",
+      "po_number",
+      "procurement_id",
+      "reference_number",
+      "status"
+    ],
+    "numericColumns": [
+      "amount"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "procurement_receipts",
+    "table": "procurement_receipts",
+    "allowedColumns": [
+      "created_at",
+      "gr_number",
+      "id",
+      "po_id",
+      "procurement_id",
+      "receipt_date",
+      "reference_number",
+      "status"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "procurement_invoices",
+    "table": "procurement_invoices",
+    "allowedColumns": [
+      "amount",
+      "created_at",
+      "id",
+      "invoice_date",
+      "po_id",
+      "procurement_id",
+      "reference_number",
+      "status",
+      "vi_number"
+    ],
+    "numericColumns": [
+      "amount"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": true,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "payments",
+    "table": "payments",
+    "allowedColumns": [
+      "amount",
+      "created_at",
+      "date",
+      "id",
+      "invoice_id",
+      "pay_number",
+      "procurement_id",
+      "reference_number",
+      "status"
+    ],
+    "numericColumns": [
+      "amount"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": true,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "procurement_items",
+    "table": "procurement_items_masked",
+    "allowedColumns": [
+      "amount",
+      "description",
+      "id",
+      "name",
+      "procurement_id",
+      "quantity",
+      "rate"
+    ],
+    "numericColumns": [
+      "amount",
+      "quantity",
+      "rate"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "procurement_status_events",
+    "table": "procurement_status_events",
+    "allowedColumns": [
+      "actor_id",
+      "created_at",
+      "from_status",
+      "id",
+      "procurement_id",
+      "to_status"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "stock_items",
+    "table": "stock_items",
+    "allowedColumns": [
+      "archived_at",
+      "code",
+      "created_at",
+      "description",
+      "id",
+      "lead_time_days",
+      "name",
+      "unit_id"
+    ],
+    "numericColumns": [
+      "lead_time_days"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "stock",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "stock_warehouses",
+    "table": "stock_warehouses",
+    "allowedColumns": [
+      "archived_at",
+      "code",
+      "created_at",
+      "id",
+      "kind",
+      "name",
+      "project_id"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "stock",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "stock_documents",
+    "table": "stock_documents",
+    "allowedColumns": [
+      "created_at",
+      "id",
+      "kind",
+      "note",
+      "number",
+      "occurred_on",
+      "posted_at",
+      "procurement_id",
+      "project_id",
+      "reason",
+      "status",
+      "to_warehouse_id",
+      "warehouse_id"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "stock",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "stock_document_lines",
+    "table": "stock_document_lines",
+    "allowedColumns": [
+      "boq_item_id",
+      "counted_quantity",
+      "direction",
+      "document_id",
+      "expected_quantity",
+      "id",
+      "item_id",
+      "line_no",
+      "quantity",
+      "source_line_id"
+    ],
+    "numericColumns": [
+      "counted_quantity",
+      "expected_quantity",
+      "quantity"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "stock",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "stock_reorder_levels",
+    "table": "stock_reorder_levels",
+    "allowedColumns": [
+      "item_id",
+      "reorder_level",
+      "reorder_quantity",
+      "set_at",
+      "set_by",
+      "warehouse_id"
+    ],
+    "numericColumns": [
+      "reorder_level",
+      "reorder_quantity"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "stock",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "budget_line_items",
+    "table": "budget_line_items",
+    "allowedColumns": [
+      "actual_amount",
+      "budget_version_id",
+      "budgeted_amount",
+      "category",
+      "description",
+      "id"
+    ],
+    "numericColumns": [
+      "actual_amount",
+      "budgeted_amount"
+    ],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": null,
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "project_documents",
+    "table": "project_documents",
+    "allowedColumns": [
+      "author_id",
+      "category",
+      "code",
+      "created_at",
+      "doc_date",
+      "id",
+      "project_id",
+      "revision",
+      "status",
+      "title"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": null,
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "procurement_documents",
+    "table": "procurement_documents",
+    "allowedColumns": [
+      "date",
+      "id",
+      "procurement_id",
+      "reference_number",
+      "status",
+      "type"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": "procurement",
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "profiles",
+    "table": "profiles",
+    "allowedColumns": [
+      "company_id",
+      "full_name",
+      "id",
+      "location",
+      "manager_id",
+      "role",
+      "status",
+      "title"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": null,
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  },
+  {
+    "key": "notifications",
+    "table": "notifications",
+    "allowedColumns": [
+      "body",
+      "created_at",
+      "id",
+      "read_at",
+      "severity",
+      "title"
+    ],
+    "numericColumns": [],
+    "groupableColumns": null,
+    "requiredFilter": null,
+    "internalFilters": [],
+    "featureKey": null,
+    "moneyRead": false,
+    "moneyRoles": [
+      "Admin",
+      "Executive",
+      "Project Manager",
+      "Finance"
+    ]
+  }
+]
