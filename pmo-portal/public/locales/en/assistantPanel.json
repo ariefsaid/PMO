@@ -81,6 +81,30 @@
   "answerPlaceholder": "Type an answer…",
   "submit": "Submit",
   "approval": {
+    "dismiss": "Dismiss approval card",
+    "reopen": "Review",
+    "refusedFallback": "The change could not be completed.",
+    "detailIndex": "Detail {{index}}",
+    "details": "Details",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "yes": "Yes",
+    "no": "No",
+    "emptyValue": "—",
+    "fields": {
+      "project": "Project",
+      "workOrder": "Work order",
+      "neededBy": "Needed by",
+      "category": "Category",
+      "title": "Title",
+      "date": "Date",
+      "amount": "Amount",
+      "type": "Type",
+      "status": "Status",
+      "note": "Note",
+      "reason": "Reason",
+      "lines": "Lines"
+    },
     "label": "Action approval required",
     "required": "Decision required",
     "approve": "Approve",
@@ -194,5 +218,12 @@
     "failed": "Failed",
     "found_one": "{{count}} result",
     "found_other": "{{count}} results"
+  },
+  "question": {
+    "step": "{{current}}/{{total}}",
+    "skip": "Skip",
+    "skipAnswer": "Skip",
+    "continue": "Continue",
+    "somethingElse": "Something else…"
   }
 }

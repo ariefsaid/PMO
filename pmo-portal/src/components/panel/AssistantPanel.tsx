@@ -154,6 +154,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
     deny,
     answerQuestion,
     chipStateMap,
+    chipMessageMap,
     answeredMap,
     isStuck,
     lastProgressAt,
@@ -320,11 +321,26 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
   // force-rerender; it moved into the hook so the SAME tick can also poll the server).
 
   // Stable identities: Chat's memoised rows would re-render every frame on a fresh arrow (#2047).
-  const handleApprove = useCallback(() => void approve(), [approve]);
-  const handleDeny = useCallback(() => void deny(), [deny]);
+  const focusComposer = useCallback(() => {
+    requestAnimationFrame(() => {
+      const textarea = panelRef.current?.querySelector<HTMLTextAreaElement>('textarea');
+      if (textarea && !textarea.disabled) textarea.focus();
+    });
+  }, []);
+  const handleApprove = useCallback(() => {
+    void approve();
+    focusComposer();
+  }, [approve, focusComposer]);
+  const handleDeny = useCallback(() => {
+    void deny();
+    focusComposer();
+  }, [deny, focusComposer]);
   const handleAnswer = useCallback(
-    (qid: string, optionId?: string, freeText?: string) => void answerQuestion(qid, optionId, freeText),
-    [answerQuestion],
+    (qid: string, optionId?: string, freeText?: string) => {
+      void answerQuestion(qid, optionId, freeText);
+      focusComposer();
+    },
+    [answerQuestion, focusComposer],
   );
 
   const handleRate = useCallback(
@@ -690,6 +706,7 @@ export const AssistantPanel: React.FC<{ openerRef?: React.RefObject<HTMLElement 
             transcript={transcript}
             emptySlot={isEmpty ? <EmptyState onPick={handleChipPick} /> : null}
             chipStateMap={chipStateMap}
+            chipMessageMap={chipMessageMap}
             answeredMap={answeredMap}
             phase={phase}
             onApprove={handleApprove}

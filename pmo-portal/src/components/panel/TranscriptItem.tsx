@@ -15,11 +15,12 @@ import type { ArtifactSlotPayload } from './ArtifactSlot';
 import { FeedbackControl } from './FeedbackControl';
 import { WidgetSlot } from './widgets/WidgetSlot';
 import { QuestionChips } from './QuestionChips';
-import type { TranscriptEntry, ChipStateMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
+import type { TranscriptEntry, ChipStateMap, ChipMessageMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
 import { isFeatureEnabled } from '@/src/lib/features';
 
 // Module-level empty defaults: a fresh `{}` per render would defeat the memo below.
 const NO_CHIPS: ChipStateMap = {};
+const NO_CHIP_MESSAGES: ChipMessageMap = {};
 const NO_ANSWERS: AnsweredMap = {};
 
 interface TranscriptItemProps {
@@ -35,6 +36,7 @@ interface TranscriptItemProps {
    * Each needs-approval chip looks up its own state by pendingId.
    */
   chipStateMap?: ChipStateMap;
+  chipMessageMap?: ChipMessageMap;
   /**
    * Review-remediation item 3 (F3): resolved ask-user answers keyed by questionId.
    * A question whose id is present renders its chips disabled with the chosen
@@ -71,6 +73,7 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
   durationSeconds,
   streaming = false,
   chipStateMap = NO_CHIPS,
+  chipMessageMap = NO_CHIP_MESSAGES,
   answeredMap = NO_ANSWERS,
   phase,
   onApprove,
@@ -148,6 +151,8 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
               prompt={q.prompt}
               options={q.options}
               allowFreeText={q.allowFreeText}
+              stepNumber={q.stepNumber}
+              stepCount={q.stepCount}
               onAnswer={({ optionId, freeText }) => onAnswer?.(q.questionId, optionId, freeText)}
               disabled={phase === 'out-of-credits'}
               selectedOptionId={answered?.optionId}
@@ -171,6 +176,8 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
           <ApprovalChip
             humanSummary={naPayload.humanSummary}
             state={chipState}
+            structuredArgs={naPayload.structuredArgs}
+            refusalMessage={chipMessageMap[naPayload.pendingId]}
             onApprove={onApprove ?? (() => {})}
             onDeny={onDeny ?? (() => {})}
           />

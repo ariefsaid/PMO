@@ -1065,6 +1065,29 @@ describe('AssistantPanel', () => {
     });
   });
 
+  it('AC-ACG-044 keeps a database refusal message in the approval card without a second generic error card', async () => {
+    const user = userEvent.setup();
+    const runId = 'approval-refused-run';
+    let callCount = 0;
+    const runtime = makeFakeRuntime([], runId);
+    runtime.subscribeSpy.mockImplementation(() => {
+      callCount += 1;
+      return makeAsyncIterable(callCount === 1
+        ? [makeEvent('status', { runId, payload: { status: 'needs-approval', pendingId: 'refused-pending', actionName: 'submit_material_request', humanSummary: 'Submit material request', structuredArgs: { project: 'North site' } } })]
+        : [makeEvent('status', { runId, payload: { status: 'errored', error: 'APPROVAL_REFUSED', kind: 'approval-refused', pendingId: 'refused-pending', message: 'The request is no longer available.' } })]);
+    });
+    renderPanel({ runtime });
+
+    await user.type(screen.getByRole('textbox', { name: /ask a question/i }), 'Submit the request');
+    await user.keyboard('{Enter}');
+    await screen.findByRole('button', { name: /approve/i });
+    await user.click(screen.getByRole('button', { name: /approve/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The request is no longer available.');
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
+  });
+
   it('AC-AW-016 after chip approved: no enabled Approve/Deny buttons (no re-approval)', async () => {
     const user = userEvent.setup();
     const runId = 'aw-run-4';

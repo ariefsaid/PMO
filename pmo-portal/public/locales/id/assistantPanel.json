@@ -80,6 +80,30 @@
   "answerPlaceholder": "Ketik jawaban…",
   "submit": "Kirim",
   "approval": {
+    "dismiss": "Tutup kartu persetujuan",
+    "reopen": "Tinjau",
+    "refusedFallback": "Perubahan tidak dapat diselesaikan.",
+    "detailIndex": "Rincian {{index}}",
+    "details": "Rincian",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} item",
+    "yes": "Ya",
+    "no": "Tidak",
+    "emptyValue": "—",
+    "fields": {
+      "project": "Proyek",
+      "workOrder": "Perintah kerja",
+      "neededBy": "Dibutuhkan pada",
+      "category": "Kategori",
+      "title": "Judul",
+      "date": "Tanggal",
+      "amount": "Jumlah",
+      "type": "Jenis",
+      "status": "Status",
+      "note": "Catatan",
+      "reason": "Alasan",
+      "lines": "Baris"
+    },
     "label": "Persetujuan tindakan diperlukan",
     "required": "Keputusan diperlukan",
     "approve": "Setujui",
@@ -194,5 +218,12 @@
     "failed": "Gagal",
     "found_one": "{{count}} hasil",
     "found_other": "{{count}} hasil"
+  },
+  "question": {
+    "step": "{{current}}/{{total}}",
+    "skip": "Lewati",
+    "skipAnswer": "Lewati",
+    "continue": "Lanjutkan",
+    "somethingElse": "Lainnya…"
   }
 }

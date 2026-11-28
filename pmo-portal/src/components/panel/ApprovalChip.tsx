@@ -1,116 +1,171 @@
-/**
- * ApprovalChip — approve/deny UI for a pending write action proposed by the agent.
- *
- * Renders the server-composed humanSummary and Approve/Deny buttons.
- * Mirrors ToolChips/ErrorCard class conventions (DESIGN.md tokens).
- *
- * FR-AW-017/018/019; NFR-AW-A11Y-001/002/003; AC-AW-013..017.
- *
- * State machine:
- *   pending   → Approve + Deny buttons active
- *   approving → buttons disabled (in-flight)
- *   approved  → "Approved ✓" notice; no buttons
- *   denied    → "Denied" notice; no buttons
- */
-import React from 'react';
+/** Server-composed approval card for a proposed write action. */
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { Icon } from '@/src/components/ui/icons';
+
+export type ApprovalCardState = 'pending' | 'approving' | 'approved' | 'denied' | 'refused';
 
 export interface ApprovalChipProps {
   /** Server-composed summary (NOT model-generated). Truncated to 120 chars if needed. */
   humanSummary: string;
-  /** Current resolution state of this chip. */
-  state: 'pending' | 'approving' | 'approved' | 'denied';
-  /** Called when the user clicks Approve. */
+  state: ApprovalCardState;
+  structuredArgs?: object;
+  refusalMessage?: string;
   onApprove: () => void;
-  /** Called when the user clicks Deny. */
   onDeny: () => void;
 }
 
-/** Truncate to 120 chars (FR-AW-017). */
-function truncate(s: string, max = 120): string {
-  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+function truncate(value: string, max = 120): string {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+function fieldTranslationKey(key: string): string | undefined {
+  const normalized = key.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
+  const aliases: Record<string, string> = {
+    project_id: 'project',
+    work_order_id: 'workOrder',
+    workorder: 'workOrder',
+    needed_by: 'neededBy',
+    budget_category: 'category',
+    project: 'project',
+    work_order: 'workOrder',
+    category: 'category',
+    title: 'title',
+    date: 'date',
+    amount: 'amount',
+    type: 'type',
+    status: 'status',
+    note: 'note',
+    reason: 'reason',
+    lines: 'lines',
+  };
+  return aliases[normalized];
+}
+
+function displayValue(value: unknown, t: TFunction<'assistantPanel'>, language: string): string {
+  if (typeof value === 'string') return truncate(value, 96);
+  if (typeof value === 'number') return new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
+  if (typeof value === 'boolean') return value ? t('approval.yes', 'Yes') : t('approval.no', 'No');
+  if (Array.isArray(value)) return t('approval.itemCount', { count: value.length, defaultValue_one: '{{count}} item', defaultValue_other: '{{count}} items' });
+  if (value && typeof value === 'object') return t('approval.details', 'Details');
+  return t('approval.emptyValue', '—');
 }
 
 export const ApprovalChip: React.FC<ApprovalChipProps> = ({
   humanSummary,
   state,
+  structuredArgs,
+  refusalMessage,
   onApprove,
   onDeny,
 }) => {
-  const { t } = useTranslation('assistantPanel');
-  const summary = truncate(humanSummary);
-  const isResolved = state === 'approved' || state === 'denied';
+  const { t, i18n } = useTranslation('assistantPanel');
+  const [dismissed, setDismissed] = useState(false);
+  const reviewButtonRef = useRef<HTMLButtonElement>(null);
+  const entries = Object.entries(structuredArgs ?? {}).slice(0, 8);
+  const isResolved = state === 'approved' || state === 'denied' || state === 'refused';
   const isInFlight = state === 'approving';
   const disabled = isInFlight || isResolved;
 
   return (
-    <div
+    <section
       role="group"
       aria-label={t('approval.label', 'Action approval required')}
       aria-live="assertive"
-      className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm"
+      className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm"
     >
-      {/* Item 6 (Discover finding): labeled header — DESIGN.md overline voice,
-          mirrors QuestionChips' "Answer needed" header for the pending family. */}
-      <p className="mb-1 text-[11px] font-semibold text-muted-foreground">
-        {t('approval.required', 'Decision required')}
-      </p>
-      {/* Summary line */}
-      <p className="mb-2 text-xs text-foreground">{summary}</p>
-
-      {/* Resolved states */}
-      {state === 'approved' && (
-        <p className="text-xs font-medium text-[hsl(var(--success-text))]">{t('approval.approved', 'Approved ✓')}</p>
-      )}
-      {state === 'denied' && (
-        <p className="text-xs font-medium text-muted-foreground">{t('approval.denied', 'Denied')}</p>
-      )}
-
-      {/* Approving in-flight state */}
-      {state === 'approving' && (
-        <p
-          aria-live="polite"
-          className="text-xs text-muted-foreground motion-reduce:animate-none"
-        >
-          {t('approval.approving', 'Approving…')}
-        </p>
-      )}
-
-      {/* Action buttons — shown in pending and approving states */}
-      {!isResolved && (
-        <div className="mt-2 flex gap-2">
+      {dismissed ? (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="mb-1 text-xs font-semibold text-muted-foreground">
+              {state === 'approved'
+                ? t('approval.approved', 'Approved ✓')
+                : state === 'denied'
+                  ? t('approval.denied', 'Denied')
+                  : state === 'refused'
+                    ? t('approval.refusedFallback', 'The change could not be completed.')
+                    : t('approval.required', 'Decision required')}
+            </p>
+            <p className="break-words font-medium text-foreground">{truncate(humanSummary)}</p>
+          </div>
           <button
             type="button"
-            onClick={onApprove}
-            disabled={disabled}
-            aria-label={t('approval.approve', 'Approve')}
-            className={[
-              // h-8 = 32px: DESIGN.md §5 Buttons "32px tall" rule (Blocker-9).
-              'h-8 rounded-md border border-transparent px-3 py-0 text-xs font-medium',
-              'bg-primary text-primary-foreground',
-              'hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              'disabled:cursor-not-allowed disabled:opacity-50',
-            ].join(' ')}
+            onClick={() => setDismissed(false)}
+            ref={reviewButtonRef}
+            className="min-h-9 shrink-0 rounded-md px-3 text-sm font-medium text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {t('approval.approve', 'Approve')}
-          </button>
-          <button
-            type="button"
-            onClick={onDeny}
-            disabled={disabled}
-            aria-label={t('approval.deny', 'Deny')}
-            className={[
-              // h-8 = 32px: DESIGN.md §5 Buttons "32px tall" rule (Blocker-9).
-              'h-8 rounded-md border border-border px-3 py-0 text-xs font-medium',
-              'text-foreground',
-              'hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              'disabled:cursor-not-allowed disabled:opacity-50',
-            ].join(' ')}
-          >
-            {t('approval.deny', 'Deny')}
+            {t('approval.reopen', 'Review')}
           </button>
         </div>
+      ) : (
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="mb-1 text-xs font-semibold text-muted-foreground">{t('approval.required', 'Decision required')}</p>
+              <h3 className="break-words font-medium text-foreground">{truncate(humanSummary)}</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDismissed(true);
+                requestAnimationFrame(() => reviewButtonRef.current?.focus());
+              }}
+              aria-label={t('approval.dismiss', 'Dismiss approval card')}
+              className="touch-target grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Icon name="x" aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+
+          {entries.length > 0 && (
+            <dl className="mt-3 divide-y divide-border border-y border-border">
+              {entries.map(([key, value], index) => {
+                const fieldKey = fieldTranslationKey(key);
+                const label = fieldKey
+                  ? t(`approval.fields.${fieldKey}`, { defaultValue: t('approval.detailIndex', { index: index + 1, defaultValue: 'Detail {{index}}' }) })
+                  : t('approval.detailIndex', { index: index + 1, defaultValue: 'Detail {{index}}' });
+                return (
+                  <div key={key} className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-3 py-2">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="break-words text-right text-foreground">{displayValue(value, t, i18n.resolvedLanguage ?? i18n.language)}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
+
+          {state === 'approved' && <p className="mt-3 text-sm font-medium text-[hsl(var(--success-text))]">{t('approval.approved', 'Approved ✓')}</p>}
+          {state === 'denied' && <p className="mt-3 text-sm text-muted-foreground">{t('approval.denied', 'Denied')}</p>}
+          {state === 'refused' && (
+            <p role="alert" className="mt-3 rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground">
+              {refusalMessage || t('approval.refusedFallback', 'The change could not be completed.')}
+            </p>
+          )}
+          {isInFlight && <p role="status" className="mt-3 text-sm text-muted-foreground">{t('approval.approving', 'Approving…')}</p>}
+
+          {!isResolved && (
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={onDeny}
+                disabled={disabled}
+                className="min-h-10 rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {t('approval.deny', 'Deny')}
+              </button>
+              <button
+                type="button"
+                onClick={onApprove}
+                disabled={disabled}
+                className="min-h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {t('approval.approve', 'Approve')}
+              </button>
+            </div>
+          )}
+        </>
       )}
-    </div>
+    </section>
   );
 };

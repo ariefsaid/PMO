@@ -11,7 +11,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TranscriptEntry, ChipStateMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
+import type { TranscriptEntry, ChipStateMap, ChipMessageMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
 import type { DownvoteReason } from '@/src/lib/db/agentEvents';
 import { TranscriptItem } from './TranscriptItem';
 import { ToolChips } from './ToolChips';
@@ -32,6 +32,7 @@ interface ChatProps {
    * Blocker-8 fix: not a single global atom; supports sequential proposals in one run.
    */
   chipStateMap?: ChipStateMap;
+  chipMessageMap?: ChipMessageMap;
   /**
    * Review-remediation item 3 (F3): resolved ask-user answers keyed by
    * questionId, threaded down to TranscriptItem/QuestionChips.
@@ -86,7 +87,7 @@ const ToolRun = React.memo(
 );
 ToolRun.displayName = 'ToolRun';
 
-export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap, answeredMap, phase, onApprove, onDeny, onAnswer, onRate, trailing }) => {
+export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap, chipMessageMap, answeredMap, phase, onApprove, onDeny, onAnswer, onRate, trailing }) => {
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -172,6 +173,7 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
               durationSeconds={turnStart ? turnDurationSeconds(turnStart, row.entry) : undefined}
               streaming={row.key === streamingKey}
               chipStateMap={chipStateMap}
+              chipMessageMap={chipMessageMap}
               answeredMap={answeredMap}
               phase={phase}
               onApprove={onApprove}
