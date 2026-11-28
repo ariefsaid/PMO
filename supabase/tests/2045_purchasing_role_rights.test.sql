@@ -9,7 +9,7 @@
 --   mut:rr_qi_raise ......... 'RR-PU-10 the Quality Inspector raises an inspection''s purchase request'
 begin;
 create extension if not exists pgtap;
-select plan(29);
+select plan(30);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('20450000-0000-0000-0000-00000000000a', 'RR PU Org', 'IDR', 'UTC', true);
@@ -110,6 +110,9 @@ select is(pg_temp.err('a9', $$select tpi_raise_purchase('20450000-0000-0000-0000
 select is((select p.status::text || '/' || (p.requested_by_id = '20450000-0000-0000-0000-0000000000a9')::text
              from third_party_inspections i join procurements p on p.id = i.procurement_id where i.id = '20450000-0000-0000-0000-000000000051'),
   'Draft/true', 'RR-PU-10 the request is a Draft whose requester is the inspector, so its approval chain is unchanged');
+select is((select string_agg(it.name || '/' || it.quantity::text, ',') from third_party_inspections i join procurement_items it on it.procurement_id = i.procurement_id
+            where i.id = '20450000-0000-0000-0000-000000000051'),
+  'Hydrotest/1.00', 'RR-PU-10 / #3095: the inspector''s request carries the test as its line, so the Buyer finds what to quote and order');
 select is(pg_temp.err('a9', $$select transition_procurement((select procurement_id from third_party_inspections where id = '20450000-0000-0000-0000-000000000051'), 'Requested', null)$$),
   'ok', 'AC-PEO-004 the Quality Inspector submits the inspection purchase for approval');
 select is(pg_temp.err('a9', $$select transition_procurement((select procurement_id from third_party_inspections where id = '20450000-0000-0000-0000-000000000051'), 'Approved', null)$$),
