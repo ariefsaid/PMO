@@ -1402,3 +1402,4 @@ begin
         or (d.kind='count' and d.work_order_id is not null and wo.project_id=p_project))
  group by d.id,p.currency,o.default_currency;
 end $$;
+revoke all on function public.stock_issue_cost_lines_core(uuid) from public, anon, authenticated;   -- unchanged: internal, reached only through the definer cost reads
