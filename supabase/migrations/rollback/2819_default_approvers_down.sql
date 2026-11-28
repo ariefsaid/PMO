@@ -572,6 +572,7 @@ declare
   v_routed   numeric;
   v_route    record;
 begin
+  perform public.assert_not_light();
   perform public.assert_is_active_member();
   v_is_admin := (v_role = 'Admin');
   select * into v_row from public.procurements where id = p_procurement_id for update;
@@ -661,6 +662,7 @@ declare
   v_route record;
   v_routed numeric;
 begin
+  perform public.assert_not_light();
   if not public.is_active_member() or v_role is null
      or v_role not in ('Admin','Executive','Project Manager','Finance') then return null; end if;
   select * into v_row from public.procurements where id = p_procurement_id and org_id = public.auth_org_id();
@@ -696,6 +698,7 @@ create or replace function public.decide_po_variation(p_id uuid, p_approve boole
 declare v public.po_variations; v_proc public.procurements; v_route record; v_uid uuid := auth.uid();
         v_role user_role := public.auth_role(); v_is_admin boolean := (v_role = 'Admin');
 begin
+  perform public.assert_not_light();
   perform public.assert_is_active_member();
   if not v_is_admin and v_role::text not in ('Project Manager','Finance','Executive') then
     raise exception 'not authorized to decide a variation' using errcode = '42501';
