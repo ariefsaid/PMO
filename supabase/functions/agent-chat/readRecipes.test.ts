@@ -22,3 +22,17 @@ Deno.test({ name: 'stock movements maps project to projectId', sanitizeOps: fals
   const result = await readAction.run({ entity: 'stock_movements', filter: [{ column: 'project', op: 'eq', value: id }] }, ctx);
   if (!Object.values(args).includes(id)) throw new Error(`project missing: ${JSON.stringify(result)} ${JSON.stringify(args)}`);
 } });
+
+Deno.test('unsupported recipe filters are rejected before reading', async () => {
+  const ctx = { supabase: { from() { throw new Error('unexpected read'); } } } as unknown as DeputyContext;
+  for (const filter of [ { column: 'item', op: 'in', value: ['x'] }, { column: 'status', op: 'eq', value: 'x' } ]) {
+    const result = await readAction.run({ entity: 'stock_on_hand', filter: [filter] }, ctx) as { error?: string };
+    if (result.error !== 'unsupported recipe filter') throw new Error(`unexpected result: ${JSON.stringify(result)}`);
+  }
+});
+
+Deno.test('unfiltered overdue uses the existing handler error result', async () => {
+  const ctx = { supabase: { from() { throw new Error('unavailable'); } } } as unknown as DeputyContext;
+  const result = await readAction.run({ entity: 'overdue_work' }, ctx) as { error?: string };
+  if (result.error !== 'whats_overdue could not read the overdue items right now.') throw new Error(`unexpected result: ${JSON.stringify(result)}`);
+});
