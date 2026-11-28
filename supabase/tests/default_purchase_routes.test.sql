@@ -144,11 +144,11 @@ select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-0000000
 -- R1: the organisation configured a senior set and nobody in it can decide (the only senior is the requester): its Admin-only route stands, the default does not override it.
 set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000011","role":"authenticated"}';
 select is((select route||'/'||coalesce(approvers->0->>'id','none') from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000061']::uuid[])),'admin/none','R1 senior set configured, none eligible: the route stays Admin-only');
-set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-00000000013","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000013","role":"authenticated"}';
 select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000061','Approved')$$,'approval routing: % requires an Admin%','R1 the deputy is refused');
-set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-00000000016","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000016","role":"authenticated"}';
 select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000061','Approved')$$,'approval routing: % requires an Admin%','R1 the project manager is refused');
-set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-00000000011","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000011","role":"authenticated"}';
 select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000061','Approved')$$,'R1 an Admin decides');
 -- Q1: the submission notice reaches the default approvers: on a flat route (everyone dev admits, which includes the deputy), and where dev said Admin-only.
 reset role;
