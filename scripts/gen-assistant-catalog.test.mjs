@@ -26,6 +26,19 @@ test('AC-ACG-003 action arguments must exist in executable function', () => {
   assert.throws(() => buildCatalog({tables:[],functions:[{name:'create_thing',arguments:'p_name text',execute:true}]},{entities:[],actions:[action]}), /argument/);
 });
 
+test('AC-ACG-030 checks declared JSON payload mappings and remaining arguments', () => {
+  const action = { name:'save_draft', kind:'rpc', target:'save_draft', fixed:{}, description:{en:'Save',id:'Simpan'}, args:[
+    { name:'workOrder',type:'uuid',description:{en:'Work order',id:'Pekerjaan'} },
+    { name:'lines',type:'array',description:{en:'Lines',id:'Baris'} },
+    { name:'request',param:'p_request',type:'uuid',description:{en:'Request',id:'Permintaan'} },
+  ], payload:[{param:'p_header',from:['workOrder']},{param:'p_lines',from:['lines']}] };
+  const db = {tables:[],functions:[{name:'save_draft',arguments:'p_header jsonb, p_lines jsonb, p_request uuid',execute:true}]};
+  assert.equal(buildCatalog(db,{entities:[],actions:[action]}).actions.length,1);
+  assert.throws(() => buildCatalog(db,{entities:[],actions:[{...action,payload:[{param:'p_header',from:['missing']},{param:'p_lines',from:['lines']}]}]}), /payload|argument/);
+  assert.throws(() => buildCatalog({...db,functions:[{...db.functions[0],arguments:'p_header text, p_lines jsonb, p_request uuid'}]},{entities:[],actions:[action]}), /payload|argument/);
+  assert.throws(() => buildCatalog({...db,functions:[{...db.functions[0],arguments:'p_header jsonb, p_lines jsonb, p_request text'}]},{entities:[],actions:[action]}), /payload|argument/);
+});
+
 import { checkClassifications, checkOutput } from './gen-assistant-catalog.mjs';
 test('AC-ACG-002 reports unclassified selectable DAL tables and exact fragment line', () => {
   const errors = checkClassifications(['other','contacts'], facts, {entities:[contact],skips:[],recipeSources:[]});

@@ -11,11 +11,23 @@ export function checkDescription(description, label) {
 }
 export function checkActionAgainstFacts(action, facts) {
   if (action.kind !== 'rpc') return;
+  const payloads = action.payload == null ? [] : Array.isArray(action.payload) ? action.payload : [action.payload];
+  const declared = new Set(action.args.map(arg => arg.name));
+  const payloadArgs = new Set();
+  const payloadParams = new Set();
+  for (const payload of payloads) {
+    if (!payload || typeof payload.param !== 'string' || !Array.isArray(payload.from) || !payload.from.length || payloadParams.has(payload.param)) throw new Error(`${action.name}: invalid payload`);
+    payloadParams.add(payload.param);
+    for (const name of payload.from) {
+      if (!declared.has(name) || payloadArgs.has(name)) throw new Error(`${action.name}: invalid payload argument ${name}`);
+      payloadArgs.add(name);
+    }
+  }
   const candidates = facts.functions.filter(f => f.name === action.target && f.execute);
   if (!candidates.length) throw new Error(`missing or inaccessible function ${action.target}`);
   const matches = candidates.some(f => {
     const args = f.arguments.split(/,\s*(?![^()]*\))/).map(s => s.trim().match(/^(?:IN\s+)?(\w+)\s+([\w\[\]]+)/i)).filter(Boolean);
-    return [...action.args.map(a => [a.param ?? a.name, a.type]), ...Object.keys(action.fixed ?? {}).map(k => [k, null])].every(([name, type]) => {
+    return [...action.args.filter(a => !payloadArgs.has(a.name)).map(a => [a.param ?? a.name, a.type]), ...payloads.map(p => [p.param, 'object']), ...Object.keys(action.fixed ?? {}).map(k => [k, null])].every(([name, type]) => {
       const item = args.find(a => a[1] === name);
       if (!item) return false;
       if (!type) return true;
