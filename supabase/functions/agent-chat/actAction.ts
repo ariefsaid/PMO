@@ -1,0 +1,64 @@
+import type { AgentAction, DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
+import { actionVisible } from './catalog/visible.ts';
+import { validateArgs } from './catalog/validateArgs.ts';
+import { runCatalogAction } from './catalog/actRunner.ts';
+import { writeRefusal } from './featureSwitches.ts';
+import { asLoose, readOne } from './looseClient.ts';
+
+type ActInput = { name: string; args: Record<string, unknown> };
+const lookup = (name: string) => CATALOG.actions.find((action) => action.name === name);
+function validate(input: unknown): { ok: true; value: ActInput } | { ok: false; error: string } {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'Invalid action request.' };
+  const record = input as Record<string, unknown>;
+  if (Object.keys(record).some((key) => key !== 'name' && key !== 'args') || typeof record.name !== 'string') return { ok: false, error: 'Invalid action request.' };
+  const action = lookup(record.name);
+  if (!action) return { ok: false, error: 'Unknown action.' };
+  const result = validateArgs(action.args, record.args);
+  if (!result.ok) return { ok: false, error: result.problems.join('; ') };
+  return { ok: true, value: { name: action.name, args: result.value } };
+}
+
+export const actAction: AgentAction & { validate: typeof validate; summarize: (input: unknown) => string } = {
+  name: 'act',
+  description: 'Prepare a supported draft or submission for confirmation.',
+  inputSchema: { type: 'object', properties: { name: { type: 'string' }, args: { type: 'object' } }, required: ['name', 'args'], additionalProperties: false },
+  surfaces: ['agent'],
+  confirm: true,
+  validate,
+  validatePrepared: validate,
+  needsApproval: (input) => !lookup((input as ActInput).name)?.autoApprove,
+  summarize: () => 'Prepare this change.',
+  prepare: async (input, ctx) => {
+    const result = validate(input);
+    if (!result.ok) return { ok: false, error: { error: result.error } };
+    const action = lookup(result.value.name)!;
+    if (!actionVisible(action, { role: ctx.role ?? null, switches: ctx.featureSwitches })) return { ok: false, error: { error: 'Action unavailable.' } };
+    const labels: Record<string, string> = {};
+    const lookups = [ ['project', 'projects', 'name'], ['workOrder', 'work_orders', 'title'], ['item', 'stock_items', 'name'] ] as const;
+    try {
+      for (const [key, table, column] of lookups) {
+        const id = result.value.args[key];
+        if (typeof id !== 'string') continue;
+        const row = await readOne<Record<string, unknown>>(asLoose(ctx.supabase).from(table).select(column).eq('id', id).maybeSingle());
+        if (!row || typeof row[column] !== 'string') return { ok: false, error: { error: `Unable to resolve ${key}.` } };
+        labels[key] = row[column] as string;
+      }
+    } catch { return { ok: false, error: { error: 'Unable to resolve the request.' } }; }
+    const language = (ctx as DeputyContext & { language?: string }).language === 'id' ? 'id' : 'en';
+    const summary = action.summary[language].replace(/\{([^}]+)\}/g, (_, key: string) => labels[key] ?? String(result.value.args[key] ?? ''));
+    return { ok: true, value: result.value, summary };
+  },
+  run: async (input, ctx: DeputyContext) => {
+    const result = validate(input);
+    if (!result.ok) return { error: result.error };
+    const action = lookup(result.value.name)!;
+    if (action.planKey) {
+      const refusal = writeRefusal(action.planKey, ctx.featureSwitches);
+      if (refusal) return refusal;
+    }
+    if (!actionVisible(action, { role: ctx.role ?? null, switches: ctx.featureSwitches })) return { error: 'Action unavailable.' };
+    if (action.clientRequestParam && !ctx.approvalId) return { error: 'Approval reference is required.' };
+    return await runCatalogAction(action, result.value.args, ctx, ctx.approvalId ?? '');
+  },
+};
