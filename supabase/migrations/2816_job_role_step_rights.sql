@@ -270,7 +270,7 @@ end $$;
 -- The engineer reads cost and revenue only for the work orders they work on: the work order's responsible person, or a member of a crew
 -- assigned to it today. Everywhere else they read nothing. A work-order-level scope (not the project-level actor_money_projects used for a
 -- Project Manager), because that rule would hand an engineer every work order of a project they only touch through one; the project itself
--- is in scope only when at least one of its work orders is. Internal: called by the definer reads, never by a client.
+-- is in scope only when at least one of its work orders is. It returns only the caller's own work order ids, so the plan-line rules may call it directly.
 create function public.actor_engineer_work_orders() returns setof uuid
   language sql stable security definer set search_path = public, pg_temp as $$
   select w.id from public.work_orders w
@@ -285,8 +285,8 @@ create function public.actor_engineer_work_orders() returns setof uuid
                         and m.valid_from <= public.native_org_today(w.org_id)
                         and (m.valid_to is null or m.valid_to >= public.native_org_today(w.org_id))))  -- mut:rr_eng_scope_crew
 $$;
-revoke all on function public.actor_engineer_work_orders() from public, anon, authenticated;
-grant execute on function public.actor_engineer_work_orders() to service_role;
+revoke all on function public.actor_engineer_work_orders() from public, anon;
+grant execute on function public.actor_engineer_work_orders() to authenticated, service_role;   -- the plan-line rules ask it once per query; it returns only the caller's own ids
 
 -- One question the client rules may ask: does the signed-in engineer work on this work order? (a select form, so it runs once per query)
 create function public.actor_engineer_works_on(p_work_order uuid) returns boolean
@@ -362,20 +362,20 @@ end $$;
 create policy work_order_plan_lines_engineer_select on public.work_order_plan_lines for select to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
     and (select public.actor_holds_job_role('engineer'))
-    and (select public.actor_engineer_works_on(work_order_id)));                                          -- mut:rr_eng_plan_rows
+    and work_order_id in (select public.actor_engineer_work_orders()));                                          -- mut:rr_eng_plan_rows
 create policy work_order_plan_lines_engineer_insert on public.work_order_plan_lines for insert to authenticated
   with check (org_id = (select public.auth_org_id()) and (select public.is_active_member())
     and (select public.actor_holds_job_role('engineer'))
-    and (select public.actor_engineer_works_on(work_order_id)));
+    and work_order_id in (select public.actor_engineer_work_orders()));
 create policy work_order_plan_lines_engineer_update on public.work_order_plan_lines for update to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
     and (select public.actor_holds_job_role('engineer'))
-    and (select public.actor_engineer_works_on(work_order_id)))
-  with check (org_id = (select public.auth_org_id()) and (select public.actor_engineer_works_on(work_order_id)));
+    and work_order_id in (select public.actor_engineer_work_orders()))
+  with check (org_id = (select public.auth_org_id()) and work_order_id in (select public.actor_engineer_work_orders()));
 create policy work_order_plan_lines_engineer_delete on public.work_order_plan_lines for delete to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
     and (select public.actor_holds_job_role('engineer'))
-    and (select public.actor_engineer_works_on(work_order_id)));
+    and work_order_id in (select public.actor_engineer_work_orders()));
 
 -- ── engineer reads progress claims and billing steps (read only: no write policy, and the run right stays out) ─────────────────
 insert into public.built_in_role_capabilities (role_key, capability) values
