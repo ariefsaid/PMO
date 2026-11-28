@@ -82,6 +82,17 @@ export interface AgentChatError {
   retryAfterSeconds?: number;
 }
 
+/**
+ * FR-ACG-054 / AC-ACG-033: the app locale → the language the run context carries.
+ *
+ * One place decides the mapping, so the adapter, the server and `find` cannot disagree: anything
+ * that is not Bahasa is English, including a missing locale. ('id-ID' is what i18next hands back
+ * once an Indonesian catalogue is loaded.)
+ */
+export function languageFromLocale(locale: string | null | undefined): 'en' | 'id' {
+  return typeof locale === 'string' && locale.toLowerCase().startsWith('id') ? 'id' : 'en';
+}
+
 // ── SSE codec ─────────────────────────────────────────────────────────────────
 
 /**
