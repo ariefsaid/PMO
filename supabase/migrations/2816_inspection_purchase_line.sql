@@ -1,6 +1,6 @@
 -- 2816: a purchase raised from an inspection carries the inspection's test as its one line (#3095), so the Buyer who quotes and
 -- orders it finds what to buy. Only the empty line list of tpi_raise_purchase changes; the rest is restated from 2045 unchanged.
--- drops: tpi_raise_purchase no longer passes an empty line list to create_procurement_with_items.
+-- drops: tpi_raise_purchase(uuid,uuid,text) | "'[]'::jsonb);" | the empty line list passed to create_procurement_with_items is replaced by the inspection's one line
 -- Proven by supabase/tests/1182_third_party_inspection_purchase.test.sql. Rollback: rollback/2816_inspection_purchase_line_down.sql
 
 CREATE OR REPLACE FUNCTION public.tpi_raise_purchase(p_id uuid, p_procurement_id uuid DEFAULT NULL::uuid, p_title text DEFAULT NULL::text)
