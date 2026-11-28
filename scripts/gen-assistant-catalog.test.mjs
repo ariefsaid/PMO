@@ -25,3 +25,15 @@ test('AC-ACG-003 action arguments must exist in executable function', () => {
   const action = {name:'create',kind:'rpc',target:'create_thing',fixed:{},args:[{name:'missing',type:'string',description:{en:'a',id:'b'}}],description:{en:'a',id:'b'}};
   assert.throws(() => buildCatalog({tables:[],functions:[{name:'create_thing',arguments:'p_name text',execute:true}]},{entities:[],actions:[action]}), /argument/);
 });
+
+import { checkClassifications, checkOutput } from './gen-assistant-catalog.mjs';
+test('AC-ACG-002 reports unclassified selectable DAL tables and exact fragment line', () => {
+  const errors = checkClassifications(['other','contacts'], facts, {entities:[contact],skips:[],recipeSources:[]});
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /other/);
+  assert.match(errors[0], /"reason"/);
+});
+test('stale generated output is rejected', () => {
+  assert.match(checkOutput('old','new'), /stale/);
+  assert.equal(checkOutput('new','new'), undefined);
+});

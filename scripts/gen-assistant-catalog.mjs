@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { buildCatalog, renderCatalog } from './lib/assistant-catalog.mjs';
 import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import assert from 'node:assert/strict';
 
 const compare = (a, b) => a.name.localeCompare(b.name) || JSON.stringify(a).localeCompare(JSON.stringify(b));
 export function normaliseFacts(raw) {
@@ -34,8 +36,62 @@ export function readFragments() {
   }
   return result;
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const facts = JSON.parse(readFileSync(new URL('catalog/db-facts.generated.json', root), 'utf8'));
-  writeFileSync(new URL('catalog/catalog.generated.ts', root), renderCatalog(buildCatalog(facts, readFragments())));
+const reasons = new Set(['erp','sync','settings','files','audit','internal','pii','config']);
+export function checkClassifications(names, facts, fragments) {
+  const classified = new Set([...(fragments.entities ?? []).map(e => e.table), ...(fragments.recipeSources ?? []).map(e => typeof e === 'string' ? e : e.table), ...(fragments.skips ?? []).map(e => e.table)]);
+  const errors = (fragments.skips ?? []).filter(e => !reasons.has(e.reason)).map(e => `invalid skip reason for ${e.table}`);
+  for (const name of [...new Set(names)].sort()) {
+    const table = facts.tables.find(t => t.name === name);
+    if (table?.columns.some(c => c.select) && !classified.has(name)) errors.push(`unclassified ${name}: add ${JSON.stringify({table:name,reason:'internal'})}`);
+  }
+  return errors;
 }
-
+export const checkOutput = (actual, expected) => actual === expected ? undefined : 'stale catalog.generated.ts';
+export function readDalTables() {
+  const base = fileURLToPath(new URL('../pmo-portal/src/lib/', import.meta.url));
+  const names = [];
+  function walk(dir) {
+    if (!existsSync(dir)) return;
+    for (const item of readdirSync(dir, {withFileTypes:true})) {
+      const path = join(dir, item.name);
+      if (item.isDirectory()) walk(path);
+      else if (/\.[jt]sx?$/.test(item.name) && !/\.(test|spec)\./.test(item.name)) {
+        const content = readFileSync(path, 'utf8');
+        for (const match of content.matchAll(/\.from\('([a-z_0-9]+)'\)/g)) names.push(match[1]);
+      }
+    }
+  }
+  walk(join(base, 'db')); walk(join(base, 'repositories'));
+  return [...new Set(names)].sort();
+}
+function selfTest() {
+  const facts = {tables:[{name:'probe',columns:[{select:true}]}],functions:[]};
+  assert.equal(checkClassifications(['probe'],facts,{}).length,1);
+  assert.throws(() => buildCatalog(facts,{entities:[],actions:[{name:'bad',kind:'rpc',target:'delete_probe',fixed:{},args:[],description:{en:'x',id:'x'}}]}),/closed/);
+  assert.match(checkOutput('old','new'),/stale/);
+  console.log('assistant catalog self-test: three failures detected');
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const factsPath = new URL('catalog/db-facts.generated.json', root);
+  const factsText = readFileSync(factsPath, 'utf8');
+  const facts = JSON.parse(factsText);
+  const fragments = readFragments();
+  const outputPath = new URL('catalog/catalog.generated.ts', root);
+  const mode = process.argv[2];
+  if (mode === '--self-test') selfTest();
+  else if (mode === '--check-db') {
+    const current = JSON.stringify(readDbFacts(), null, 2) + '\n';
+    if (factsText !== current) { const oldLines = factsText.split('\n'), newLines = current.split('\n'); const line = oldLines.findIndex((value, i) => value !== newLines[i]); console.error(`database facts differ at line ${line + 1}:\n- ${oldLines[line] ?? '<end>'}\n+ ${newLines[line] ?? '<end>'}`); process.exitCode = 1; }
+    else console.log('assistant catalog database facts match');
+  } else if (mode === '--check') {
+    try {
+      const expected = renderCatalog(buildCatalog(facts, fragments));
+      const errors = checkClassifications(readDalTables(), facts, fragments);
+      const stale = checkOutput(readFileSync(outputPath,'utf8'), expected);
+      if (stale) errors.push(stale);
+      if (errors.length) { errors.forEach(e => console.error(e)); process.exitCode = 1; }
+      else console.log('assistant catalog checks pass');
+    } catch (e) { console.error(e.message); process.exitCode = 1; }
+  } else if (!mode) writeFileSync(outputPath, renderCatalog(buildCatalog(facts, fragments)));
+  else { console.error(`unknown option ${mode}`); process.exitCode = 2; }
+}
