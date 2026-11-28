@@ -27,16 +27,16 @@ insert into project_milestones (org_id,project_id,name) values ('ac000000-0000-0
 insert into notifications (org_id,owner_id,title) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000106','Matrix notice');
 insert into procurements (id,org_id,title,requested_by_id,project_id,currency) values ('ac000000-0000-0000-0000-000000000203','ac000000-0000-0000-0000-000000000002','Matrix request','ac000000-0000-0000-0000-000000000106','ac000000-0000-0000-0000-000000000201','USD');
 insert into procurement_items (org_id,procurement_id,name) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Matrix item');
-insert into procurement_quotations (org_id,procurement_id,vendor_id) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','ac000000-0000-0000-0000-000000000202');
+insert into procurement_quotations (org_id,procurement_id,vendor_id,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','ac000000-0000-0000-0000-000000000202','USD');
 insert into procurement_documents (org_id,procurement_id,type) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Matrix');
 insert into procurement_receipts (org_id,procurement_id,status) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Partial');
-insert into procurement_invoices (org_id,procurement_id,status) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Received');
+insert into procurement_invoices (org_id,procurement_id,status,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Received','USD');
 insert into procurement_status_events (org_id,procurement_id,to_status) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Draft');
-insert into purchase_requests (org_id,procurement_id) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203');
-insert into purchase_orders (org_id,procurement_id) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203');
-insert into rfqs (org_id,procurement_id) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203');
-insert into payments (org_id,procurement_id) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203');
-insert into budget_versions (id,org_id,project_id,version,name) values ('ac000000-0000-0000-0000-000000000208','ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000201',1,'Matrix budget');
+insert into purchase_requests (org_id,procurement_id,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','USD');
+insert into purchase_orders (org_id,procurement_id,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','USD');
+insert into rfqs (org_id,procurement_id,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','USD');
+insert into payments (org_id,procurement_id,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','USD');
+insert into budget_versions (id,org_id,project_id,version,name,currency) values ('ac000000-0000-0000-0000-000000000208','ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000201',1,'Matrix budget','USD');
 insert into budget_line_items (org_id,budget_version_id,category) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000208','Labor');
 insert into project_documents (org_id,project_id,category,title) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000201','Matrix','Matrix document');
 insert into tasks (org_id,project_id,name) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000201','Matrix task');
@@ -49,14 +49,14 @@ insert into stock_document_lines (org_id,document_id,line_no,item_id,quantity) v
 insert into stock_reorder_levels (org_id,item_id,warehouse_id,reorder_level,set_by) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000205','ac000000-0000-0000-0000-000000000206',1,'ac000000-0000-0000-0000-000000000106');
 -- Same-tenant money rows make the Engineer refusal test non-vacuous.
 insert into procurements (id,org_id,title,requested_by_id,currency) values ('ac000000-0000-0000-0000-000000000301','ac000000-0000-0000-0000-000000000001','Matrix local request','ac000000-0000-0000-0000-000000000100','USD');
-insert into procurement_invoices (org_id,procurement_id,status) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301','Received');
-insert into payments (org_id,procurement_id) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301');
+insert into procurement_invoices (org_id,procurement_id,status,currency) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301','Received','USD');
+insert into payments (org_id,procurement_id,currency) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301','USD');
 -- ── Every catalog table entity: a same-org and an other-org fixture row (AC-ACG-017) ─────────────────────────────────────────
 -- The entity list below is the generated read matrix (supabase/functions/agent-chat/catalog/read-matrix.generated.json);
 -- scripts/gen-assistant-catalog.test.mjs fails when this list and the matrix differ.
-insert into projects (id,org_id,name,status,project_manager_id) values
-  ('ac000000-0000-0000-0000-000000000401','ac000000-0000-0000-0000-000000000001','Matrix own project','Ongoing Project','ac000000-0000-0000-0000-000000000102'),
-  ('ac000000-0000-0000-0000-000000000402','ac000000-0000-0000-0000-000000000001','Matrix other project','Ongoing Project','ac000000-0000-0000-0000-000000000100');
+insert into projects (id,org_id,name,status,project_manager_id,currency) values
+  ('ac000000-0000-0000-0000-000000000401','ac000000-0000-0000-0000-000000000001','Matrix own project','Ongoing Project','ac000000-0000-0000-0000-000000000102','USD'),
+  ('ac000000-0000-0000-0000-000000000402','ac000000-0000-0000-0000-000000000001','Matrix other project','Ongoing Project','ac000000-0000-0000-0000-000000000100','USD');
 create temporary table matrix_entities (entity text primary key, tbl text not null, base text not null, kind text not null);
 insert into matrix_entities values
   ('absence_reports','absence_reports','absence_reports','table'),
