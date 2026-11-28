@@ -4,12 +4,10 @@
 -- tpi_cancel): each changes only the one comparison that could be unknown, by wrapping it in coalesce(..., false).
 -- Proven by supabase/tests/2821_null_safe_permission_checks.test.sql. Rollback: rollback/2821_null_safe_permission_checks_down.sql
 
-CREATE OR REPLACE FUNCTION public.close_crew_tool_report(p_report uuid, p_resolution text)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
+create or replace function public.close_crew_tool_report(p_report uuid, p_resolution text)
+ returns void
+ language plpgsql security definer set search_path = public, pg_temp
+as $function$
 declare
   v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid();
   v_rep public.crew_tool_reports; v_line public.crew_tool_lines; v_assignee uuid;
@@ -56,12 +54,10 @@ begin
   perform set_config('pmo.crew_tool_rpc', 'off', true);
 end $function$;
 
-CREATE OR REPLACE FUNCTION public.request_po_variation(p_po_id uuid, p_origin text, p_lines jsonb, p_reason text)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
+create or replace function public.request_po_variation(p_po_id uuid, p_origin text, p_lines jsonb, p_reason text)
+ returns uuid
+ language plpgsql security definer set search_path = public, pg_temp
+as $function$
 declare v_org uuid := public.auth_org_id(); v_po public.purchase_orders; v_proc public.procurements; v_rev integer;
         v_id uuid := gen_random_uuid(); v_amount numeric;
 begin
@@ -117,12 +113,10 @@ begin
   return v_id;
 end $function$;
 
-CREATE OR REPLACE FUNCTION public.create_procurement_receipt(p_procurement_id uuid, p_status procurement_receipt_status, p_receipt_date date, p_reference_number text DEFAULT NULL::text, p_import_key text DEFAULT NULL::text, p_import_batch_id uuid DEFAULT NULL::uuid, p_imported_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
- RETURNS procurement_receipts
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
+create or replace function public.create_procurement_receipt(p_procurement_id uuid, p_status procurement_receipt_status, p_receipt_date date, p_reference_number text default null, p_import_key text default null, p_import_batch_id uuid default null, p_imported_at timestamptz default null)
+ returns procurement_receipts
+ language plpgsql security definer set search_path = public, pg_temp
+as $function$
 declare
   v_org       uuid;
   v_requester uuid;
@@ -159,12 +153,10 @@ begin
   return v_row;
 end; $function$;
 
-CREATE OR REPLACE FUNCTION public.tpi_cancel(p_id uuid, p_reason text)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
+create or replace function public.tpi_cancel(p_id uuid, p_reason text)
+ returns void
+ language plpgsql security definer set search_path = public, pg_temp
+as $function$
 declare v public.third_party_inspections; v_uid uuid := auth.uid(); v_role public.user_role := public.auth_role();
 begin
   perform public.assert_not_light();
