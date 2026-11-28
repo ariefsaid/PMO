@@ -71,3 +71,37 @@ test('AC-VBJR-002 an equipment officer records a rental bill and a buyer reads i
     for (const id of [officer?.id, buyer?.id, adminId].filter(Boolean)) ok('login cleanup', await db.auth.admin.deleteUser(id!));
   }
 });
+
+test('AC-VBJR-006 with prices hidden the equipment officer is shown prices and runs the rental invoice check', async ({ page }) => {
+  const db = serviceClient('vendor bill job roles prices hidden');
+  const orgId = crypto.randomUUID();
+  const tag = runId('vendor-bill-hidden');
+  let officer: Awaited<ReturnType<typeof createJobRoleUser>> | undefined;
+  let adminId = '';
+  try {
+    ok('organisation', await db.from('organizations').insert({ id: orgId, name: tag, built_in_roles_enabled: true }));
+    officer = await createJobRoleUser(db, orgId, 'equipment_officer');
+    const admin = await jobRoleUser({ jobRole: 'administrator', role: 'Admin', org: orgId, service: db, run: tag, displayName: 'Journey Admin' });
+    adminId = admin.id;
+    const adminClient = serviceClient('vendor bill fixture admin');
+    ok('Admin sign-in', await adminClient.auth.signInWithPassword({ email: admin.email, password: admin.password }));
+    ok('hide prices', await adminClient.rpc('set_hide_prices_enabled', { p_enabled: true }));
+    const vendor = need('hire vendor', await db.from('companies').insert({ org_id: orgId, name: `Hire ${tag}`, type: 'Vendor' }).select('id').single());
+    const asset = need('rented asset', await db.from('equipment_assets').insert({ org_id: orgId, code: `000-${tag}`.slice(0, 40), name: 'Crane', default_unit: 'hours', ownership: 'rented' }).select('id').single());
+    ok('rental term', await db.from('equipment_rental_terms').insert({ org_id: orgId, asset_id: asset.id, vendor_id: vendor.id, rate: 30000, basis: 'month', currency: 'IDR', rented_from: '2026-09-01', rented_to: '2026-09-30' }));
+
+    await officer.signIn(page);
+    await page.goto('/equipment/availability');
+    await page.getByRole('button', { name: 'Rental invoice check' }).click();
+    await page.getByLabel('Rented machine').selectOption(asset.id);
+    await page.getByLabel('Invoice period from').fill('2026-09-01');
+    await page.getByLabel('Invoice period to').fill('2026-09-30');
+    await page.getByLabel('Vendor invoice amount').fill('30000.00');
+    await page.getByRole('button', { name: 'Check invoice' }).click();
+    await expect(page.getByRole('region', { name: 'Check result' }).getByText('The invoice matches the expected amount')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('You do not have permission to do that')).toHaveCount(0);
+  } finally {
+    removeJobOrganization(orgId);
+    for (const id of [officer?.id, adminId].filter(Boolean)) ok('login cleanup', await db.auth.admin.deleteUser(id!));
+  }
+});
