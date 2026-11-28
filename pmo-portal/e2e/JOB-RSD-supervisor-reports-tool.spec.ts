@@ -5,7 +5,7 @@
  * tools sheet, reports a lost tool for it, and the open report reads back with the supervisor as its reporter.
  */
 import { test, expect } from '@playwright/test';
-import { ORG_ID, ok, runId, serviceClient } from './support/jobFixtures';
+import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 
 test.setTimeout(180_000);

@@ -422,7 +422,7 @@ const holds = (ctx: PolicyContext, key: string): boolean => ctx.builtInRoleKey =
  * The database decides; screens and gates ask this so the working defaults reach people without assigned keys.
  */
 export const fillsRole = (
-  ctx: { realRole: Role | null; builtInRoleKey: string | null | undefined },
+  ctx: { realRole: Role | null; builtInRoleKey?: string | null },
   key: string,
 ): boolean => ctx.builtInRoleKey === key || (!ctx.builtInRoleKey && baseLevelOf(key) === ctx.realRole);
 

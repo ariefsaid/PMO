@@ -23,10 +23,12 @@ test('JOB-RSD the material coordinator decides the first chain step on a submitt
   let unitId = '';
   let workOrderId = '';
   let requestId = '';
+  let priorChain: { role: string; job_role: string | null; label: string; only_over_plan: boolean }[] = [];
   try {
     // Fixture: the chain as an Admin would set it — the coordinator role decides first. Restored in finally.
     const prior = await admin.from('approval_chain_steps').select('role, job_role, label, only_over_plan').eq('org_id', ORG_ID).order('position');
     if (prior.error) throw new Error('chain read: ' + prior.error.message);
+    priorChain = prior.data as typeof priorChain;
     const setChain = await admin.rpc('mrq_set_chain', { p_steps: [
       { job_role: 'material_coordinator', label: 'Material coordinator check', only_over_plan: false },
     ] });
@@ -84,8 +86,8 @@ test('JOB-RSD the material coordinator decides the first chain step on a submitt
     if (workOrderId) ok('work order cleanup', await svc.from('work_orders').delete().eq('id', workOrderId));
     if (itemId) ok('item cleanup', await svc.from('stock_items').delete().eq('id', itemId));
     if (unitId) ok('unit cleanup', await svc.from('stock_units').delete().eq('id', unitId));
-    if (prior.data && prior.data.length > 0) {
-      ok('restore approval chain', await admin.rpc('mrq_set_chain', { p_steps: prior.data }));
+    if (priorChain.length > 0) {
+      ok('restore approval chain', await admin.rpc('mrq_set_chain', { p_steps: priorChain }));
     }
     await coordinator.cleanup();
   }
