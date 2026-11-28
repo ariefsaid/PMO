@@ -8,7 +8,6 @@
 
 -- ── §1 daily-report validators: back to the Admin-list-only rules ──
 drop function public.dsr_fills_validate_role(uuid, uuid);
-drop function public.dsr_validate_role_keys(uuid);
 
 create or replace function public.actor_has_role_capability(p_capability text) returns boolean
   language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$

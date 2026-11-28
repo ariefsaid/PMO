@@ -29,9 +29,11 @@ inclusion; orgs that assign keys get exact routing.
 
 ### FR-RSD-006 Warehouse keeper fallback (who acts — ships for every organisation)
 - When no keeper is named for a warehouse, the system SHALL let any active member who fills storekeeper (key held,
-  or no key and the Engineer level) post stock for that warehouse.
+  or no key and the Engineer level) act as its keeper: post stock for that warehouse, and — on the receive side of
+  a two-step transfer — receive a transfer addressed to it (`stock_transfer_actor_ok`, receive side).
 - When a keeper IS named for the warehouse, the system SHALL let only the named keepers (and an Admin, audited as
-  the override) post — today's rule (1322).
+  the override) act — today's rules (1322 for posting, 1308 for receiving). The sender of a transfer still never
+  receives their own shipment (FR-TST-024, unchanged).
 - The fallback SHALL NOT count as the Admin override: no override audit is recorded for it.
 
 ### FR-RSD-007 Crew field controller fallback (who acts — ships for every organisation)

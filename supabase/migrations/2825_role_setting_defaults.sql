@@ -27,7 +27,6 @@
 -- drops: crew_tool_is_reporter() | "select 1 from public.crews c where c.org_id = public.auth_org_id() and c.field_controller_id = auth.uid())), false)" | reformatted; the arm itself stays, the 2825 default arm appended after it
 -- drops: dsr_validation_queue() | "or (public.org_built_in_roles_enabled(d.org_id)" | replaced by public.dsr_fills_validate_role(d.org_id, pr.id): the Admin list keeps its key-only rule, the working default is added beside it
 -- drops: dsr_validation_queue() | "and exists (select 1 from public.organizations o" | same replacement as above
--- drops: dsr_validation_queue() | "where o.id = d.org_id" | same replacement as above
 -- drops: dsr_validation_queue() | "and pr.built_in_role = any (o.daily_report_validate_roles)))))" | same replacement as above
 -- drops: get_dsr_validation_route(uuid) | "select coalesce(array_agg(distinct pr.built_in_role order by pr.built_in_role), '{}'::text[])" | the route now names the EFFECTIVE validator keys (the Admin's list, else the default) whose holders exist
 -- drops: get_dsr_validation_route(uuid) | "join public.profiles pr" | same replacement as above
@@ -43,15 +42,6 @@
 -- The effective validator role keys: what the Admin set, else the default — the control manager and the quantity
 -- surveyor. While nothing is set the default is judged by holds_job_role (held key, or no key and the base level);
 -- an Admin-set list keeps 2290's key-only rule (its column guard guarantees it implies built-in roles on).
-create function public.dsr_validate_role_keys(p_org uuid) returns text[]
-  language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select case when cardinality(o.daily_report_validate_roles) > 0 then o.daily_report_validate_roles
-              else array['project_control_manager', 'quantity_surveyor']::text[] end   -- mut:rsd_dsr_default_keys
-    from public.organizations o
-   where o.id = p_org
-$$;
-revoke all on function public.dsr_validate_role_keys(uuid) from public, anon, authenticated, service_role;
-grant execute on function public.dsr_validate_role_keys(uuid) to service_role;
 
 create function public.dsr_fills_validate_role(p_org uuid, p_profile uuid) returns boolean
   language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$

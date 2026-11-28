@@ -6,9 +6,9 @@
  * because the destination names no keeper. On-hand follows.
  */
 import { test, expect } from '@playwright/test';
-import { ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { roleJobUser } from './support/roleJobUser';
-import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
+import { ok, runId, serviceClient, sqlAsOwner } from '../support/jobFixtures';
+import { roleJobUser } from '../support/roleJobUser';
+import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 
 test.setTimeout(240_000);
 

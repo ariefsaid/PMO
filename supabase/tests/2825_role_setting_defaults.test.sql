@@ -344,9 +344,9 @@ select is(pg_temp.val('28030000-0000-0000-0000-0000000000c2',
 select is((select string_agg(proname || ':' || coalesce((proconfig[array_upper(proconfig, 1)] ~ '^search_path=.*pg_temp$')::text, 'false'), ',' order by proname)
              from pg_proc where pronamespace = 'public'::regnamespace
               and proname in ('stock_assert_keeper', 'stock_transfer_actor_ok', 'report_crew_tool', 'actor_has_role_capability',
-                              'dsr_validation_queue', 'get_dsr_validation_route', 'dsr_validate_role_keys', 'dsr_fills_validate_role',
+                              'dsr_validation_queue', 'get_dsr_validation_route', 'dsr_fills_validate_role',
                               'crew_tool_is_reporter', 'crew_tool_can_report')),
-  'actor_has_role_capability:true,crew_tool_can_report:true,crew_tool_is_reporter:true,dsr_fills_validate_role:true,dsr_validate_role_keys:true,dsr_validation_queue:true,get_dsr_validation_route:true,report_crew_tool:true,stock_assert_keeper:true,stock_transfer_actor_ok:true',
+  'actor_has_role_capability:true,crew_tool_can_report:true,crew_tool_is_reporter:true,dsr_fills_validate_role:true,dsr_validation_queue:true,get_dsr_validation_route:true,report_crew_tool:true,stock_assert_keeper:true,stock_transfer_actor_ok:true',
   'every function this round touches sets its search path with pg_temp last');
 
 select * from finish();
