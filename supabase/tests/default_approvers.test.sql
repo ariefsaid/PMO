@@ -1,26 +1,16 @@
--- roles_that_decide_purchasing.test.sql — a person who fills an ordering job role raises and sends a purchase order
--- (docs/specs/roles-that-decide.spec.md §2.3). Migrations under test: 1840, 1842_purchase_order_job_roles.sql,
--- 1843_purchasing_read_scope_order_roles.sql, 1845_order_roles_held_only.sql.
--- AC-RTD-009 (ordering setting) Admin only, built-in roles on, catalogue keys that are not field roles, on every write path ·
--- AC-RTD-011 a Buyer named in the setting reads purchases, moves an approved one to Ordered and records the order ·
--- AC-RTD-012 never an unapproved purchase, never an approval, never a bill or a payment; a job role not named reads only its own ·
--- AC-RTD-013 with the setting empty a Buyer is refused and reads only their own (today's outcome for every level stays proven by the
--- existing 0350 / procurement tests, untouched).
--- Every denial asserts the errcode AND the message, except where an earlier unchanged gate answers first (noted).
--- MUTATION NOTES (break the rule in 1842/1843; the named assertion must go red; restore):
---   1842 transition_procurement: drop the mut:order_approved check ..... 'AC-RTD-012 a Buyer cannot order a purchase that skipped approval'
---   1842 transition_procurement: make mut:order_gate "p_to = 'Ordered'" alone 'AC-RTD-013 with the setting empty a Buyer cannot order'
---   1842 create_purchase_order: drop the mut:raise_approved check ....... 'AC-RTD-012 a Buyer cannot record an order on an unapproved purchase'
---   1842 guard_purchase_order_job_roles: drop "or r.tier = 'field'" ...... 'AC-RTD-009 a field role cannot be named as one that orders'
---   1842 guard_purchase_order_job_roles: drop the mut:order_roles_setting check 'AC-RTD-009 roles cannot be named while built-in roles are off'
---   1843 add "or (select public.actor_may_order_purchases())" to payments_engineer_read_scope
---                                                                         'AC-RTD-012 a Buyer reads no payment'
---   1843 drop the mut:read_procurements branch ........................... 'AC-RTD-011 a Buyer named in the setting reads every purchase'
---   1845 drop "and public.actor_built_in_role() is not distinct from k" (mut:order_holds_key)
---                                                    'AC-RTD-012 an Engineer with no built-in role cannot order when Buyer is named'
+-- default_approvers.test.sql — the defaults that work without an Admin setting (default-approvers.spec.md).
+-- AC-001 Buyer orders by default · AC-002 Admin saves an explicit list (an empty one refuses) and resets to the default ·
+-- AC-007 Project Control Manager reviews quantity changes by default, never the author, editor or submitter; an Engineer and a
+-- reviewer of another organisation are refused. Migration under test: 2819_default_approvers.sql.
+-- MUTATION NOTES (break the rule; the named assertion must go red; restore):
+--   actor_may_order_purchases: replace array['buyer'] by array[]::text[] ...... 'AC-001 Buyer may order by default'
+--   actor_may_order_purchases: drop the org_built_in_roles_enabled guard ....... 'AC-001 built-in roles off: nobody orders by default'
+--   po_set_order_job_roles: store coalesce(p_keys, '{}') instead of p_keys ..... 'AC-002 explicit empty overrides the Buyer default' stays, 'AC-002 reset restores Buyer' goes red
+--   organizations.quantity_change_approver_roles default -> '{}' ............... 'AC-007 control manager is a default reviewer'
+--   (qcr_assert_approver SoD lines are mutation-checked in 1810_change_review.test.sql)
 begin;
 create extension if not exists pgtap;
-select plan(9);
+select plan(12);
 
 insert into organizations (id, name, built_in_roles_enabled) values
   ('18420000-0000-0000-0000-00000000000a', 'RTD Buy Org', true),
@@ -31,14 +21,16 @@ insert into auth.users (id, email) values
   ('18420000-0000-0000-0000-0000000000a3', 'rtdb-store@example.com'),
   ('18420000-0000-0000-0000-0000000000a4', 'rtdb-eng@example.com'),
   ('18420000-0000-0000-0000-0000000000a5', 'rtdb-pm@example.com'),
-  ('18420000-0000-0000-0000-0000000000b1', 'rtdb-off-admin@example.com');
+  ('18420000-0000-0000-0000-0000000000b1', 'rtdb-off-admin@example.com'),
+  ('18420000-0000-0000-0000-0000000000b2', 'rtdb-off-buyer@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
   ('18420000-0000-0000-0000-0000000000a1', '18420000-0000-0000-0000-00000000000a', 'RTDB Admin', 'rtdb-admin@example.com', 'Admin', 'active', null),
   ('18420000-0000-0000-0000-0000000000a2', '18420000-0000-0000-0000-00000000000a', 'RTDB Buyer', 'rtdb-buyer@example.com', 'Engineer', 'active', 'buyer'),
   ('18420000-0000-0000-0000-0000000000a3', '18420000-0000-0000-0000-00000000000a', 'RTDB Store', 'rtdb-store@example.com', 'Engineer', 'active', 'storekeeper'),
   ('18420000-0000-0000-0000-0000000000a4', '18420000-0000-0000-0000-00000000000a', 'RTDB Eng',   'rtdb-eng@example.com',   'Engineer', 'active', null),
   ('18420000-0000-0000-0000-0000000000a5', '18420000-0000-0000-0000-00000000000a', 'RTDB PM',    'rtdb-pm@example.com',    'Project Manager', 'active', null),
-  ('18420000-0000-0000-0000-0000000000b1', '18420000-0000-0000-0000-00000000000b', 'RTDB Off',   'rtdb-off-admin@example.com', 'Admin', 'active', null);
+  ('18420000-0000-0000-0000-0000000000b1', '18420000-0000-0000-0000-00000000000b', 'RTDB Off',   'rtdb-off-admin@example.com', 'Admin', 'active', null),
+  ('18420000-0000-0000-0000-0000000000b2', '18420000-0000-0000-0000-00000000000b', 'RTDB Off Buyer', 'rtdb-off-buyer@example.com', 'Engineer', 'active', 'buyer');
 insert into companies (id, org_id, name, type) values
   ('18420000-0000-0000-0000-0000000000d1', '18420000-0000-0000-0000-00000000000a', 'RTD Supplier', 'Vendor');
 -- an order names its supplier (1580's gate), so every purchase here has one
@@ -62,6 +54,9 @@ set local role authenticated;
 
 select pg_temp._as('18420000-0000-0000-0000-0000000000a2');
 select is(public.actor_may_order_purchases(), true, 'AC-001 Buyer may order by default');
+select pg_temp._as('18420000-0000-0000-0000-0000000000b2');
+select is(public.actor_may_order_purchases(), false, 'AC-001 built-in roles off: nobody orders by default');
+select pg_temp._as('18420000-0000-0000-0000-0000000000a2');
 select pg_temp._as('18420000-0000-0000-0000-0000000000a3');
 select is(public.actor_may_order_purchases(), false, 'AC-001 a different job role cannot order by default');
 select pg_temp._as('18420000-0000-0000-0000-0000000000a1');
@@ -82,17 +77,13 @@ insert into auth.users (id, email) values
   ('18100000-0000-0000-0000-0000000000b2', 'chr-pcm@example.com'),
   ('18100000-0000-0000-0000-0000000000b3', 'chr-admin@example.com'),
   ('18100000-0000-0000-0000-0000000000b4', 'chr-eng@example.com'),
-  ('18100000-0000-0000-0000-0000000000b5', 'chr-pcm-foreign@example.com'),
-  ('18100000-0000-0000-0000-0000000000b6', 'chr-fin@example.com'),
-  ('18100000-0000-0000-0000-0000000000b7', 'chr-pcm-editor@example.com');
+  ('18100000-0000-0000-0000-0000000000b5', 'chr-pcm-foreign@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
   ('18100000-0000-0000-0000-0000000000b1', '18100000-0000-0000-0000-0000000000a1', 'CHR Author', 'chr-author@example.com', 'Project Manager', 'active', null),
   ('18100000-0000-0000-0000-0000000000b2', '18100000-0000-0000-0000-0000000000a1', 'CHR Control', 'chr-pcm@example.com', 'Project Manager', 'active', 'project_control_manager'),
   ('18100000-0000-0000-0000-0000000000b3', '18100000-0000-0000-0000-0000000000a1', 'CHR Admin', 'chr-admin@example.com', 'Admin', 'active', null),
   ('18100000-0000-0000-0000-0000000000b4', '18100000-0000-0000-0000-0000000000a1', 'CHR Engineer', 'chr-eng@example.com', 'Engineer', 'active', null),
-  ('18100000-0000-0000-0000-0000000000b5', '18100000-0000-0000-0000-0000000000a2', 'CHR Foreign Control', 'chr-pcm-foreign@example.com', 'Project Manager', 'active', 'project_control_manager'),
-  ('18100000-0000-0000-0000-0000000000b6', '18100000-0000-0000-0000-0000000000a1', 'CHR Finance', 'chr-fin@example.com', 'Finance', 'active', null),
-  ('18100000-0000-0000-0000-0000000000b7', '18100000-0000-0000-0000-0000000000a1', 'CHR Control Two', 'chr-pcm-editor@example.com', 'Project Manager', 'active', 'project_control_manager');
+  ('18100000-0000-0000-0000-0000000000b5', '18100000-0000-0000-0000-0000000000a2', 'CHR Foreign Control', 'chr-pcm-foreign@example.com', 'Project Manager', 'active', 'project_control_manager');
 insert into projects (id, org_id, name, status, currency, project_manager_id) values
   ('18100000-0000-0000-0000-0000000000c1', '18100000-0000-0000-0000-0000000000a1', 'CHR Contract', 'Ongoing Project', 'USD', '18100000-0000-0000-0000-0000000000b1');
 insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount) values
@@ -129,5 +120,11 @@ select qcr_return((select v from ids where k = 'r1'), 'Revise');
 select qcr_update_draft((select v from ids where k = 'r1'), null, 'Revised');
 select qcr_submit((select v from ids where k = 'r1'));
 select throws_ok($$select qcr_approve((select v from ids where k = 'r1'))$$, '42501', 'QCR_SOD_AUTHOR: separation of duties: the person who raised, edited or submitted a request cannot approve it; ask another reviewer', 'AC-007 default reviewer cannot approve their own edits');
+set local request.jwt.claims = '{"sub":"18100000-0000-0000-0000-0000000000b4","role":"authenticated"}';
+select throws_ok($$select qcr_approve((select v from ids where k = 'r1'))$$, '42501',
+  'QCR_NOT_APPROVER: your role cannot approve or return quantity change requests; ask an approver, or an Admin to add your role to the reviewer list',
+  'AC-007 an Engineer is refused');
+set local request.jwt.claims = '{"sub":"18100000-0000-0000-0000-0000000000b5","role":"authenticated"}';
+select throws_ok($$select qcr_approve((select v from ids where k = 'r1'))$$, 'P0002', 'request not found', 'AC-007 a Project Control Manager of another organisation is refused');
 select * from finish();
 rollback;

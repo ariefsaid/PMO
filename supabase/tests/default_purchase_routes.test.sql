@@ -1,6 +1,12 @@
--- Purchase-specific defaults, separation of duties, and senior escalation.
+-- Default purchase approvers (default-approvers.spec.md AC-003..AC-006): the shown route, and transition_procurement enforcing it.
+-- MUTATION NOTES (break the rule; the named assertion must go red; restore):
+--   transition_procurement: drop the trailing p_id of spend_approval_route .. 'I1a', 'I1b'
+--   purchase_default_approver_ids: drop `pf.id is distinct from p_requester` . 'AC-005 sole requester falls to Admin'
+--   purchase_default_approver_ids: coalesce(deputy, manager) -> deputy only .. 'M2' and 'AC-003 no deputy'
+--   purchase_default_approver_ids: (is_service or is_rental) -> is_rental .... 'AC-004 service'
+--   spend_approval_route_from_figures: mut:default_fallback -> false ......... 'I3'
 begin;
-select plan(10);
+select plan(22);
 insert into organizations (id,name,default_currency,built_in_roles_enabled) values ('fa040000-0000-0000-0000-000000000001','Default purchase routing','USD',true);
 insert into auth.users(id,email) values
 ('fa040000-0000-0000-0000-000000000011','rr4-admin@example.test'),
@@ -59,5 +65,58 @@ select is((select jsonb_array_length(approvers) from get_procurement_approval_ro
 select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000046']::uuid[])),'fa040000-0000-0000-0000-000000000014','AC-004 rental names the Procurement Manager');
 select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000047']::uuid[])),'fa040000-0000-0000-0000-000000000014','AC-003 a named project approver is used, never the default');
 select is((select count(*)::int from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000047']::uuid[]) where route='project'),1,'AC-003 named approver keeps the project route');
+-- M2 (deputy named but cannot decide) and I3 (no senior set) fixtures; org 2 has no senior set at all.
+reset role;
+insert into projects(id,org_id,name,status,currency,project_manager_id,deputy_manager_id) values
+('fa040000-0000-0000-0000-000000000024','fa040000-0000-0000-0000-000000000001','Deputy disabled','Ongoing Project','USD','fa040000-0000-0000-0000-000000000016','fa040000-0000-0000-0000-000000000017'),
+('fa040000-0000-0000-0000-000000000026','fa040000-0000-0000-0000-000000000001','Deputy requests','Ongoing Project','USD','fa040000-0000-0000-0000-000000000016','fa040000-0000-0000-0000-000000000013');
+insert into budget_versions(id,org_id,project_id,version,name,status,currency) values
+('fa040000-0000-0000-0000-000000000034','fa040000-0000-0000-0000-000000000001','fa040000-0000-0000-0000-000000000024',1,'b4','Draft','USD'),('fa040000-0000-0000-0000-000000000036','fa040000-0000-0000-0000-000000000001','fa040000-0000-0000-0000-000000000026',1,'b6','Draft','USD');
+insert into budget_line_items(org_id,budget_version_id,category,budgeted_amount) values ('fa040000-0000-0000-0000-000000000001','fa040000-0000-0000-0000-000000000034','Materials',1000),('fa040000-0000-0000-0000-000000000001','fa040000-0000-0000-0000-000000000036','Materials',1000);
+update budget_versions set status='Active' where id in ('fa040000-0000-0000-0000-000000000034','fa040000-0000-0000-0000-000000000036');
+insert into procurements(id,org_id,title,status,total_value,project_id,currency,budget_category,requested_by_id,purchase_type_id)
+select x.id::uuid,'fa040000-0000-0000-0000-000000000001',x.title,'Requested',100,x.project::uuid,'USD','Materials',x.requester::uuid,t.id
+from (values ('fa040000-0000-0000-0000-000000000048','Deputy disabled goods','fa040000-0000-0000-0000-000000000024','fa040000-0000-0000-0000-000000000012'),('fa040000-0000-0000-0000-000000000049','Deputy is requester','fa040000-0000-0000-0000-000000000026','fa040000-0000-0000-0000-000000000013')) x(id,title,project,requester)
+join purchase_types t on t.org_id='fa040000-0000-0000-0000-000000000001' and t.name='Goods';
+insert into organizations (id,name,default_currency,built_in_roles_enabled) values ('fa040000-0000-0000-0000-000000000101','No senior set','USD',true);
+insert into auth.users(id,email) values ('fa040000-0000-0000-0000-000000000111','rr4b-admin@example.test'),('fa040000-0000-0000-0000-000000000112','rr4b-requester@example.test'),
+ ('fa040000-0000-0000-0000-000000000113','rr4b-deputy@example.test'),('fa040000-0000-0000-0000-000000000114','rr4b-other-pm@example.test');
+insert into profiles (id,org_id,full_name,email,role,status,built_in_role) values
+('fa040000-0000-0000-0000-000000000111','fa040000-0000-0000-0000-000000000101','Admin B','rr4b-admin@example.test','Admin','active',null),
+('fa040000-0000-0000-0000-000000000112','fa040000-0000-0000-0000-000000000101','Requester B','rr4b-requester@example.test','Engineer','active',null),
+('fa040000-0000-0000-0000-000000000113','fa040000-0000-0000-0000-000000000101','Deputy B','rr4b-deputy@example.test','Project Manager','active','deputy_project_manager'),
+('fa040000-0000-0000-0000-000000000114','fa040000-0000-0000-0000-000000000101','Other PM B','rr4b-other-pm@example.test','Project Manager','active',null);
+insert into projects(id,org_id,name,status,currency,deputy_manager_id) values ('fa040000-0000-0000-0000-000000000121','fa040000-0000-0000-0000-000000000101','Project B','Ongoing Project','USD','fa040000-0000-0000-0000-000000000113');
+insert into budget_versions(id,org_id,project_id,version,name,status,currency) values ('fa040000-0000-0000-0000-000000000131','fa040000-0000-0000-0000-000000000101','fa040000-0000-0000-0000-000000000121',1,'bb','Draft','USD');
+insert into budget_line_items(org_id,budget_version_id,category,budgeted_amount) values ('fa040000-0000-0000-0000-000000000101','fa040000-0000-0000-0000-000000000131','Materials',1000);
+update budget_versions set status='Active' where id='fa040000-0000-0000-0000-000000000131';
+insert into procurements(id,org_id,title,status,total_value,project_id,currency,budget_category,requested_by_id,purchase_type_id)
+select 'fa040000-0000-0000-0000-000000000141','fa040000-0000-0000-0000-000000000101','Over budget no senior set','Requested',2000,'fa040000-0000-0000-0000-000000000121','USD','Materials','fa040000-0000-0000-0000-000000000112',t.id
+from purchase_types t where t.org_id='fa040000-0000-0000-0000-000000000101' and t.name='Goods';
+set local role authenticated;
+
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000011","role":"authenticated"}';
+select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000048']::uuid[])),'fa040000-0000-0000-0000-000000000016','M2 a deputy who is no longer active: the project manager decides');
+select is((select approvers->0->>'id' from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000049']::uuid[])),'fa040000-0000-0000-0000-000000000016','M2 a deputy who is the requester: the project manager decides');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-0000000000111","role":"authenticated"}';
+select is((select route||'/'||(approvers->0->>'id') from get_procurement_approval_routes(array['fa040000-0000-0000-0000-000000000141']::uuid[])),'project/fa040000-0000-0000-0000-000000000113','I3 over budget with no senior set: the deputy, not everyone');
+-- ── enforcement: transition_procurement itself, not the displayed route ──
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000016","role":"authenticated"}';
+select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000041','Approved')$$,'approval routing: % requires a named approver','I1a a Project Manager who is not the default cannot approve goods');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000014","role":"authenticated"}';
+select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000041','Approved')$$,'approval routing: % requires a named approver','I1b a Procurement Manager cannot approve goods');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000013","role":"authenticated"}';
+select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000046','Approved')$$,'approval routing: % requires a named approver','I1b the deputy cannot approve a rental');
+select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000041','Approved')$$,'I1c the deputy approves goods');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000014","role":"authenticated"}';
+select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000042','Approved')$$,'I1c the Procurement Manager approves a service');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000013","role":"authenticated"}';
+select throws_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000043','Approved')$$,'42501','separation of duties: requester cannot approve/reject own procurement','I1d a deputy who is the requester cannot approve');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-000000000016","role":"authenticated"}';
+select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000048','Approved')$$,'M2 the project manager approves when the deputy is inactive');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-0000000000113","role":"authenticated"}';
+select lives_ok($$select transition_procurement('fa040000-0000-0000-0000-000000000141','Approved')$$,'I3 the deputy approves an over-budget purchase when no senior set exists');
+set local request.jwt.claims = '{"sub":"fa040000-0000-0000-0000-0000000000114","role":"authenticated"}';
+select throws_like($$select transition_procurement('fa040000-0000-0000-0000-000000000141','Rejected')$$,'approval routing: % requires a named approver','I3 another Project Manager is refused on the over-budget purchase');
 select * from finish();
 rollback;

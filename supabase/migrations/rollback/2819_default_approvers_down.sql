@@ -559,3 +559,235 @@ create or replace function public.seed_purchase_types(p_org uuid) returns void
    where not exists (select 1 from public.purchase_types where org_id = p_org)
   on conflict do nothing $$;
 alter table public.purchase_types drop column is_service;
+
+-- The earlier bodies of what follows a purchase.
+create or replace function public.approve_procurement_amount(p_procurement_id uuid, p_amount numeric)
+returns void language plpgsql security definer set search_path = public, pg_catalog as $$
+declare
+  v_uid      uuid := auth.uid();
+  v_role     public.user_role := public.auth_role();
+  v_is_admin boolean;
+  v_row      public.procurements%rowtype;
+  v_ceiling  record;
+  v_routed   numeric;
+  v_route    record;
+begin
+  perform public.assert_is_active_member();
+  v_is_admin := (v_role = 'Admin');
+  select * into v_row from public.procurements where id = p_procurement_id for update;
+  if not found then
+    raise exception 'procurement not found' using errcode = 'P0002';
+  end if;
+  if v_row.org_id is distinct from public.auth_org_id() then
+    raise exception 'not authorized' using errcode = '42501';
+  end if;
+  if v_row.status is distinct from 'Vendor Invoiced' then
+    raise exception 'a higher amount can be approved only while the procurement awaits payment' using errcode = 'P0001';
+  end if;
+
+  if v_uid = v_row.requested_by_id then
+    raise exception 'separation of duties: requester cannot approve the procurement amount' using errcode = '42501';
+  end if;
+  if v_uid = (select e.actor_id from public.procurement_status_events e
+               where e.procurement_id = p_procurement_id and e.from_status = 'Vendor Quoted'::procurement_status
+                 and e.to_status = 'Requested'::procurement_status
+               order by e.created_at desc, e.id desc limit 1) then
+    raise exception 'separation of duties: quote selector cannot approve the revised amount' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.record_changes rc
+               join public.procurement_invoices i on i.id = rc.entity_id
+              where rc.org_id = v_row.org_id and rc.entity_type = 'procurement_invoice' and rc.op = 'insert'
+                and i.procurement_id = p_procurement_id and rc.actor_id = v_uid)
+     or exists (select 1 from public.procurement_status_events e
+                 where e.procurement_id = p_procurement_id
+                   and e.to_status = 'Vendor Invoiced'::procurement_status and e.actor_id = v_uid) then
+    raise exception 'separation of duties: the bill recorder cannot approve the billed amount' using errcode = '42501';
+  end if;
+  if not v_is_admin and not (v_role::text = any (array['Project Manager','Finance','Executive'])) then
+    raise exception 'not authorized to approve a procurement amount' using errcode = '42501';
+  end if;
+
+  select * into v_ceiling from public.procurement_payment_within_ceiling(p_procurement_id);
+  if v_ceiling.reason = 'bill currency differs from procurement currency' then
+    raise exception 'bill currency differs from procurement currency' using errcode = '23514';
+  end if;
+  if p_amount is null or not (p_amount < 'Infinity'::numeric) or p_amount < coalesce(v_ceiling.billed_net, 0) then
+    raise exception 'the approved amount cannot be below the billed amount' using errcode = '23514';
+  end if;
+  if v_row.approved_total_value is not null and p_amount <= v_row.approved_total_value then
+    raise exception 'the amount is already approved' using errcode = 'P0001';
+  end if;
+
+  if v_row.project_id is not null then
+    -- 1017: whole-project test lock, taken before the line lock (project -> line, everywhere).
+    perform pg_advisory_xact_lock(hashtextextended('spend-project:' || v_row.project_id::text, 0));
+    if v_row.budget_category is not null then
+      perform pg_advisory_xact_lock(
+        hashtextextended('spend-line:' || v_row.project_id::text || ':' || v_row.budget_category::text, 0));
+    end if;
+  end if;
+  v_routed := greatest(p_amount - coalesce(public.procurement_request_amount(p_procurement_id), 0), 0);
+  select * into v_route
+    from public.spend_approval_route(v_row.org_id, v_row.project_id, v_row.budget_category, v_routed,
+           v_row.currency, v_row.requested_by_id, v_uid, public.procurement_submitted_at(p_procurement_id));
+  if coalesce(v_route.route, 'senior') <> 'flat' and not v_is_admin
+     and not coalesce(v_uid = any (v_route.approver_ids), false) then
+    if v_route.route = 'admin' then
+      raise exception 'approval routing: % requires an Admin (no senior approver is eligible)',
+        v_route.reason using errcode = '42501';
+    end if;
+    raise exception 'approval routing: % requires a named approver',
+      coalesce(v_route.reason, 'unknown') using errcode = '42501';
+  end if;
+
+  update public.procurements
+     set approved_total_value = p_amount, amount_approved_by_id = v_uid, updated_at = now()
+   where id = p_procurement_id;
+  perform public.log_audit('procurement.amount_approved', v_row.org_id, v_uid, p_procurement_id,
+    jsonb_build_object(
+      'from', v_row.approved_total_value, 'to', p_amount, 'billed_net', v_ceiling.billed_net,
+      'routed_amount', v_routed, 'route', v_route.route, 'reason', v_route.reason,
+      'break_glass', (coalesce(v_route.route, 'senior') <> 'flat' and v_is_admin
+                      and not coalesce(v_uid = any (v_route.approver_ids), false))));
+end; $$;
+
+create function public.procurement_amount_eligibility(p_procurement_id uuid, p_amount numeric)
+returns text language plpgsql stable security definer set search_path = public, pg_catalog as $$
+declare
+  v_uid uuid := auth.uid();
+  v_role public.user_role := public.auth_role();
+  v_row public.procurements%rowtype;
+  v_ceiling record;
+  v_route record;
+  v_routed numeric;
+begin
+  if not public.is_active_member() or v_role is null
+     or v_role not in ('Admin','Executive','Project Manager','Finance') then return null; end if;
+  select * into v_row from public.procurements where id = p_procurement_id and org_id = public.auth_org_id();
+  if not found then return null; end if;
+  if v_row.status is distinct from 'Vendor Invoiced' then return 'unavailable'; end if;
+  if v_uid = v_row.requested_by_id then return 'requester'; end if;
+  if v_uid = (select e.actor_id from public.procurement_status_events e
+               where e.procurement_id = p_procurement_id and e.from_status = 'Vendor Quoted'::public.procurement_status
+                 and e.to_status = 'Requested'::public.procurement_status
+               order by e.created_at desc, e.id desc limit 1) then return 'quote_selector'; end if;
+  if exists (select 1 from public.record_changes rc join public.procurement_invoices i on i.id = rc.entity_id
+              where rc.org_id = v_row.org_id and rc.entity_type = 'procurement_invoice' and rc.op = 'insert'
+                and i.procurement_id = p_procurement_id and rc.actor_id = v_uid)
+     or exists (select 1 from public.procurement_status_events e where e.procurement_id = p_procurement_id
+                and e.to_status = 'Vendor Invoiced'::public.procurement_status and e.actor_id = v_uid)
+    then return 'bill_recorder'; end if;
+  select * into v_ceiling from public.procurement_payment_within_ceiling(p_procurement_id);
+  if v_ceiling.reason = 'bill currency differs from procurement currency'
+     or p_amount is null or not (p_amount < 'Infinity'::numeric)
+     or p_amount < coalesce(v_ceiling.billed_net,0)
+     or (v_row.approved_total_value is not null and p_amount <= v_row.approved_total_value)
+    then return 'unavailable'; end if;
+  v_routed := greatest(p_amount - coalesce(public.procurement_request_amount(p_procurement_id),0),0);
+  select * into v_route from public.spend_approval_route(v_row.org_id, v_row.project_id, v_row.budget_category,
+    v_routed, v_row.currency, v_row.requested_by_id, v_uid, public.procurement_submitted_at(p_procurement_id));
+  if coalesce(v_route.route,'senior') <> 'flat' and v_role <> 'Admin'
+     and not coalesce(v_uid = any(v_route.approver_ids),false) then return 'routing'; end if;
+  return 'allowed';
+end; $$;
+
+create or replace function public.decide_po_variation(p_id uuid, p_approve boolean, p_notes text default null)
+  returns void language plpgsql security definer set search_path = public as $$
+declare v public.po_variations; v_proc public.procurements; v_route record; v_uid uuid := auth.uid();
+        v_role user_role := public.auth_role(); v_is_admin boolean := (v_role = 'Admin');
+begin
+  perform public.assert_is_active_member();
+  if not v_is_admin and v_role::text not in ('Project Manager','Finance','Executive') then
+    raise exception 'not authorized to decide a variation' using errcode = '42501';
+  end if;
+  select * into v from public.po_variations where id = p_id and org_id = public.auth_org_id();
+  if not found then raise exception 'variation not found' using errcode = 'P0002'; end if;
+  select * into v_proc from public.procurements where id = v.procurement_id for update;                  -- D5 1
+  if v_proc.project_id is not null then                           -- D5 2 (0362 :226)
+    -- 1017: whole-project test lock, taken before the line lock (project -> line, everywhere).
+    perform pg_advisory_xact_lock(hashtextextended('spend-project:' || v_proc.project_id::text, 0));
+    if v_proc.budget_category is not null then
+      perform pg_advisory_xact_lock(hashtextextended('spend-line:' || v_proc.project_id::text || ':' || v_proc.budget_category::text, 0));
+    end if;
+  end if;
+  perform public.subcontract_po_lock(v.po_id);                                                           -- D5 3
+  select * into v from public.po_variations where id = p_id for update;
+  if v_proc.status::text in ('Cancelled','Rejected') then                                                -- PQ-12
+    raise exception 'this purchase is closed' using errcode = '42501'; end if;
+  if v.status <> 'Requested' then raise exception 'only a Requested variation can be decided' using errcode = '42501'; end if;
+  if v_uid = v.requested_by then                                                                         -- outside the Admin skip (OD-PROC-8)
+    raise exception 'separation of duties: the requester cannot approve or reject their own variation' using errcode = '42501';
+  end if;
+  select * into v_route from public.spend_approval_route(v.org_id, v_proc.project_id, v_proc.budget_category, v.amount,
+           v_proc.currency, v.requested_by, v_uid, v.requested_at);
+  if coalesce(v_route.route, 'senior') <> 'flat' and not v_is_admin and not coalesce(v_uid = any (v_route.approver_ids), false) then
+    if v_route.route = 'admin' then
+      raise exception 'approval routing: % requires an Admin (no senior approver is eligible)', v_route.reason using errcode = '42501';
+    end if;
+    raise exception 'approval routing: % requires a named approver', coalesce(v_route.reason, 'unknown') using errcode = '42501';
+  end if;
+  perform set_config('pmo.po_variation_write', 'on', true);
+  if p_approve then
+    update public.po_variations set status = 'Approved', approved_by = v_uid, approved_at = clock_timestamp(),
+           decided_by = v_uid, decided_at = clock_timestamp(), decided_notes = nullif(btrim(p_notes), '') where id = p_id;
+    -- PQ-5: counts against the budget line now. The approver is recorded on the variation (procurement_amount_approver reads it);
+    -- amount_approved_by_id belongs to approve_procurement_amount.
+    update public.procurements set total_value = coalesce(total_value, 0) + v.amount,
+           approved_total_value = case when approved_total_value is null then null else approved_total_value + v.amount end,
+           updated_at = now() where id = v.procurement_id;
+  else
+    update public.po_variations set status = case when v.origin = 'post_work' then 'Disputed' else 'Rejected' end,
+           decided_by = v_uid, decided_at = clock_timestamp(), decided_notes = nullif(btrim(p_notes), '') where id = p_id;
+  end if;
+  perform set_config('pmo.po_variation_write', '', true);
+  perform public.log_audit(case when p_approve then 'po_variation.approve' else 'po_variation.reject' end, v.org_id, v_uid, p_id,
+    jsonb_build_object('route', v_route.route, 'reason', v_route.reason, 'amount', v.amount, 'line_budget', v_route.line_budget,
+      'line_used', v_route.line_used, 'break_glass', (coalesce(v_route.route, 'senior') <> 'flat' and v_is_admin
+        and not coalesce(v_uid = any (v_route.approver_ids), false))));
+end $$;
+
+create or replace function public.po_variation_route(p_id uuid)
+  returns table (route text, reason text, approver_ids uuid[], line_budget numeric, line_used numeric)
+  language sql stable security invoker set search_path = public as $$
+  select r.route, r.reason, r.approver_ids, r.line_budget, r.line_used
+    from public.po_variations v
+    join public.procurements p on p.id = v.procurement_id
+   cross join lateral public.spend_approval_route(v.org_id, p.project_id, p.budget_category, v.amount, p.currency,
+                                                  v.requested_by, nullif(auth.uid(), v.requested_by), v.requested_at) r
+   where v.id = p_id
+$$;
+
+create or replace function public.notify_procurement_transition() returns trigger
+  language plpgsql security definer set search_path = public, pg_temp as $$
+declare r record;
+        v_route record;
+begin
+  if new.status is not distinct from old.status then return new; end if;
+  if new.status = 'Requested' and old.status in ('Draft','Vendor Quoted') then              -- 0349
+    select * into v_route
+      from public.spend_approval_route(new.org_id, new.project_id, new.budget_category,
+             public.procurement_request_amount(new.id), new.currency, new.requested_by_id);
+    -- Approver population = transition_procurement's Requested→Approved/Rejected arm (OD-PROC-1) minus the requester (SoD-a).
+    -- ⚑ MIRRORS the role list in public.transition_procurement (0180 — Admin short-circuits its role check;
+    -- Project Manager/Finance/Executive are its v_allowed_roles). A change there MUST change this list too.
+    for r in select p.id from public.profiles p
+              where p.org_id = new.org_id
+                and p.id is distinct from new.requested_by_id
+                and case coalesce(v_route.route, 'admin')
+                      when 'flat'  then p.role in ('Admin','Project Manager','Finance','Executive')
+                      when 'admin' then p.role = 'Admin'
+                      else p.id = any (v_route.approver_ids)
+                    end
+    loop
+      perform public.notify_workflow_user(new.org_id, r.id, 'Procurement awaiting your approval',
+        new.title, 'info', 'procurement_case', new.id, new.title);
+    end loop;
+  elsif old.status = 'Requested' and new.status = 'Approved' then
+    perform public.notify_workflow_user(new.org_id, new.requested_by_id, 'Your procurement was approved',
+      coalesce(nullif(btrim(new.approval_notes), ''), new.title), 'info', 'procurement_case', new.id, new.title);
+  elsif old.status = 'Requested' and new.status = 'Rejected' then
+    perform public.notify_workflow_user(new.org_id, new.requested_by_id, 'Your procurement was rejected',
+      coalesce(nullif(btrim(new.rejection_notes), ''), new.title), 'warning', 'procurement_case', new.id, new.title);
+  end if;
+  return new;
+end; $$;
