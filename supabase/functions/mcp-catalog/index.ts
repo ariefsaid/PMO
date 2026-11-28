@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { readAction } from "../agent-chat/readAction.ts";
 import { loadOrgFeatureSwitches } from "../agent-chat/featureResolution.ts";
 import type { DeputyContext } from "../../../pmo-portal/src/lib/agent/runtime/port.ts";
@@ -14,6 +14,15 @@ const outsideActions = new Set(["create_task", "update_task_status", "create_mee
 
 export function isOutsideAction(name: string, entries: readonly { name: string }[]): boolean {
   return outsideActions.has(name) && entries.some(action => action.name === name);
+}
+
+export async function claimProposal(client: SupabaseClient, proposalId: string, userId: string): Promise<unknown | null> {
+  const { data, error } = await client.from("agent_events").select("owner_id,created_at,payload").eq("run_id", proposalId).eq("seq", 0).single();
+  if (error || !data || data.owner_id !== userId) return null;
+  const age = Date.now() - Date.parse(data.created_at);
+  if (!Number.isFinite(age) || age < 0 || age > 5 * 60 * 1000) return null;
+  const { error: claimError } = await client.from("agent_events").insert({ run_id: proposalId, seq: 1, type: "status", payload: { event: "confirmed" } });
+  return claimError ? null : data.payload;
 }
 
 export async function handleMcpCatalogRequest(req: Request): Promise<Response> {

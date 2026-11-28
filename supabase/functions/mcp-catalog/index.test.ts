@@ -1,4 +1,4 @@
-import { handleMcpCatalogRequest, isOutsideAction } from "./index.ts";
+import { handleMcpCatalogRequest, isOutsideAction, claimProposal } from "./index.ts";
 
 Deno.test("missing bearer is refused", async () => {
   const response = await handleMcpCatalogRequest(new Request("http://localhost/mcp", { method: "POST" }));
@@ -52,4 +52,22 @@ Deno.test("outside writes require both policy and catalog membership", () => {
   if (!isOutsideAction("create_task", entries)) throw new Error("allowed catalog action refused");
   if (isOutsideAction("draft_invoice", entries)) throw new Error("closed catalog action accepted");
   if (isOutsideAction("create_meeting", entries)) throw new Error("uncatalogued action accepted");
+});
+
+Deno.test("proposal claims are owner-bound and single-use", async () => {
+  const original = globalThis.fetch;
+  let claimed = false;
+  globalThis.fetch = (input, init) => {
+    const req = new Request(input, init);
+    if (req.method === "GET") return Promise.resolve(Response.json({ owner_id: "owner", created_at: new Date().toISOString(), payload: { name: "create_task", args: {} } }));
+    if (req.method === "POST" && !claimed) { claimed = true; return Promise.resolve(new Response(null, { status: 201 })); }
+    return Promise.resolve(Response.json({ message: "duplicate" }, { status: 409 }));
+  };
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const db = createClient("http://localhost", "test-key", { auth: { autoRefreshToken: false, persistSession: false } });
+    if (await claimProposal(db, "proposal", "other")) throw new Error("wrong owner accepted");
+    if (!(await claimProposal(db, "proposal", "owner"))) throw new Error("owner refused");
+    if (await claimProposal(db, "proposal", "owner")) throw new Error("replay accepted");
+  } finally { globalThis.fetch = original; }
 });
