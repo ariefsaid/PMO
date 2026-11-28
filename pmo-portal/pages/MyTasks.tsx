@@ -120,6 +120,33 @@ const TASK_STATUS_OPTIONS: TaskStatus[] = ['To Do', 'In Progress', 'Done', 'Bloc
  * one 38px control height per row beside the 38px status select, the 44px coarse-pointer target
  * from `.touch-target`, and a one-line label (`whitespace-nowrap`).
  */
+/**
+ * N10 (#3088): a queue holds 180-250 rows, each with a control and a native select. Laying out and painting all of them
+ * on every mount was the whole cost of opening this screen (reads are 10-100 ms and the cache already serves a reopen).
+ * A row below the first screen skips layout and paint until it nears the viewport; find-in-page, anchors and focus still
+ * reach it, and `auto` makes the browser remember the real height once drawn.
+ */
+const ROW_BELOW_FOLD = '[content-visibility:auto] [contain-intrinsic-size:auto_5rem]';
+
+/** N10: the rows drawn at once on open, and the slice added per setTimeout(0) step until the whole queue is on screen. */
+const FIRST_ROWS = 24;
+const ROW_SLICE = 24;
+
+/**
+ * How many rows of a long queue to draw now. A 250-row queue drawn in one commit blocks the page for 0.4 s at full speed
+ * and 2 s on a slow phone; the first screenful is drawn at once and the rest in setTimeout(0) slices (each a separate
+ * task, so a tap or a scroll is never kept waiting). Every row ends up in the page, so find-in-page, Tab and screen readers reach them.
+ */
+function useRowBudget(total: number): number {
+  const [budget, setBudget] = React.useState(FIRST_ROWS);
+  React.useEffect(() => {
+    if (budget >= total) return undefined;
+    const timer = window.setTimeout(() => React.startTransition(() => setBudget((current) => current + ROW_SLICE)), 0);
+    return () => window.clearTimeout(timer);
+  }, [budget, total]);
+  return budget;
+}
+
 const ROW_ACTION_CLASS = `${buttonClasses('ghost')} whitespace-nowrap max-sm:min-h-11`;
 
 const MyTasks: React.FC = () => {
@@ -251,6 +278,16 @@ const MyTasks: React.FC = () => {
     });
     return groups;
   }, [tasks, visibleTasks, t, today]);
+
+  const rowBudget = useRowBudget(visibleTasks.length);
+  const drawn = React.useMemo(() => {
+    let left = rowBudget;
+    return grouped.map((group) => {
+      const items = group.items.slice(0, left);
+      left -= items.length;
+      return { ...group, items };
+    }).filter((group) => group.items.length > 0);
+  }, [grouped, rowBudget]);
 
   return (
     <div>
@@ -388,7 +425,7 @@ const MyTasks: React.FC = () => {
 
       {!isPending && !isError && grouped.length > 0 && (
         <div className="space-y-6">
-          {grouped.map((group) => (
+          {drawn.map((group) => (
             <section key={group.projectId} aria-label={group.projectName} className="min-w-0 rounded-lg border border-border bg-card">
               <h2 className="break-words px-4 pb-3 pt-4 text-group font-semibold text-foreground">
                 {/* CW-7: the Engineer's task entry point deep-links to the project's Tasks tab
@@ -412,7 +449,8 @@ const MyTasks: React.FC = () => {
                 {group.items.map((task) => (
                   <div
                     key={task.id}
-                    className="grid min-w-0 gap-2 px-4 py-3 xl:grid-cols-[minmax(0,1fr)_9rem_minmax(0,23rem)] xl:items-baseline xl:gap-4"
+                    data-testid={`my-task-row-${task.id}`}
+                    className={`grid min-w-0 gap-2 px-4 py-3 xl:grid-cols-[minmax(0,1fr)_9rem_minmax(0,23rem)] xl:items-baseline xl:gap-4 ${ROW_BELOW_FOLD}`}
                   >
                     <div className="min-w-0">
                       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
