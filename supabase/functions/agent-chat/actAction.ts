@@ -4,7 +4,7 @@ import { actionVisible } from './catalog/visible.ts';
 import { validateArgs } from './catalog/validateArgs.ts';
 import { runCatalogAction } from './catalog/actRunner.ts';
 import { writeRefusal } from './featureSwitches.ts';
-import { asLoose, readOne } from './looseClient.ts';
+import { asLoose, readOne, type RpcClient } from './looseClient.ts';
 import { BASE_ACTION_BY_NAME } from './actionCatalog.ts';
 import { dispatchActionForced } from './confirmedAction.ts';
 import { runStockDraft } from './catalog/customs/stockDraft.ts';
@@ -14,6 +14,16 @@ type ActInput = { name: string; args: Record<string, unknown> };
 const lookup = (name: string) => CATALOG.actions.find((action) => action.name === name);
 type ExistingAction = AgentAction & { validate: (input: unknown) => { ok: true; value: unknown } | { ok: false; error: string }; summarize?: (input: never) => string };
 const existing = (target: string) => BASE_ACTION_BY_NAME.get(target) as ExistingAction | undefined;
+/** The app's `routeTaskWrite` rule, server side: the same DB predicate RLS and adapter-dispatch use (`task_domain_externally_owned`). Fails closed. */
+const EXTERNAL_TASKS_REFUSAL = 'Tasks for this project are managed in the connected task tool. Create the task in the app, on the project page.';
+async function tasksMasteredExternally(supabase: unknown, projectId: unknown): Promise<'external' | 'pmo' | 'unknown'> {
+  if (typeof projectId !== 'string') return 'unknown';
+  try {
+    const { data, error } = await (supabase as RpcClient).rpc('task_domain_externally_owned', { p_project_id: projectId });
+    if (error || typeof data !== 'boolean') return 'unknown';
+    return data ? 'external' : 'pmo';
+  } catch { return 'unknown'; }
+}
 const legacyTarget = (target: string) => ['create_activity', 'update_task_status', 'draft_invoice', 'remind_overdue', 'create_automation'].includes(target);
 function validate(input: unknown): { ok: true; value: ActInput } | { ok: false; error: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'Invalid action request.' };
@@ -68,6 +78,11 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
         return prepared.ok ? { ok: true, value: { name: action.name, args: prepared.value }, summary: prepared.summary } : prepared;
       }
       return { ok: true, value: result.value, summary: target.summarize?.(result.value.args as never) ?? action.summary.en };
+    }
+    if (action.name === 'create_task') {
+      const route = await tasksMasteredExternally(ctx.supabase, result.value.args.project);
+      if (route === 'external') return { ok: false, error: { error: EXTERNAL_TASKS_REFUSAL } };
+      if (route === 'unknown') return { ok: false, error: { error: 'Unable to resolve the request.' } };
     }
     const labels: Record<string, string> = {};
     const lookups = [ ['project', 'projects', 'name'], ['workOrder', 'work_orders', 'title'], ['item', 'stock_items', 'name'] ] as const;

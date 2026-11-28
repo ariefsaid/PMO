@@ -68,3 +68,48 @@ test('AC-ACG-007 matrix contains only generated table keys, tables, columns and 
   const catalog = buildCatalog(facts, { entities: [contact, { key:'recipe', kind:'recipe', table:'', recipe:'stock_on_hand', aliases:[], description:{en:'Stock',id:'Stok'} }], actions: [] });
   assert.deepEqual(JSON.parse(generator.renderReadMatrix(catalog)), [{ key:'contacts', table:'contacts', columns:['id','email'], money:false }]);
 });
+
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, appendFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const realRoot = new URL('../supabase/functions/agent-chat/', import.meta.url).pathname;
+const script = new URL('./gen-assistant-catalog.mjs', import.meta.url).pathname;
+function checkCopy(tamper) {
+  const dir = mkdtempSync(join(tmpdir(), 'acg-check-'));
+  try {
+    for (const part of ['catalog', 'catalog.d']) cpSync(join(realRoot, part), join(dir, part), { recursive: true });
+    tamper?.(dir);
+    return spawnSync(process.execPath, [script, '--check'], { env: { ...process.env, ASSISTANT_CATALOG_ROOT: dir }, encoding: 'utf8' });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+test('AC-ACG-002 --check passes on the committed catalog', () => {
+  const run = checkCopy();
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test('AC-ACG-002 --check fails on a stale generated file', () => {
+  const run = checkCopy(dir => appendFileSync(join(dir, 'catalog/catalog.generated.ts'), '// stale\n'));
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /stale catalog\.generated\.ts/);
+});
+
+test('AC-ACG-002 --check fails on an unclassified table', () => {
+  const run = checkCopy(dir => {
+    const fragDir = join(dir, 'catalog.d');
+    const file = readdirSync(fragDir).filter(f => f.endsWith('.json')).find(f => JSON.parse(readFileSync(join(fragDir, f), 'utf8')).skips?.length);
+    const part = JSON.parse(readFileSync(join(fragDir, file), 'utf8'));
+    part.skips = part.skips.filter(s => s.table !== 'external_project_bindings');
+    writeFileSync(join(fragDir, file), JSON.stringify(part, null, 2));
+  });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /unclassified external_project_bindings/);
+});
+
+test('AC-ACG-002 check:guards runs the assistant catalog check', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../pmo-portal/package.json', import.meta.url), 'utf8'));
+  assert.match(pkg.scripts['check:assistant-catalog'], /gen-assistant-catalog\.mjs --check/);
+  assert.ok(pkg.scripts['check:guards'].trimEnd().endsWith('npm run check:assistant-catalog'));
+});
