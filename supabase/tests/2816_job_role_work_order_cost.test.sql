@@ -4,7 +4,7 @@
 -- Mutation checks: mut:rr_eng_scope / _resp / _crew (scope), mut:rr_eng_wo_filter (rows), mut:rr_eng_mask (privacy), mut:rr_eng_cost.
 begin;
 create extension if not exists pgtap;
-select plan(16);
+select plan(19);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values ('28160000-0000-0000-0000-0000000000c1', 'Cost read', 'IDR', true);
 insert into auth.users (id, email) values
@@ -63,6 +63,23 @@ insert into timesheet_entries (id, org_id, timesheet_id, project_id, work_order_
   ('28160000-0000-0000-0000-000000000731', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000701', '28160000-0000-0000-0000-0000000000e1', '28160000-0000-0000-0000-000000000a02', '2026-11-04', 5);
 set local session_replication_role = origin;
 
+-- stock issued to WO-A and WO-B on P1, with the organisation's stock issue costing on
+set local session_replication_role = replica;
+insert into stock_units (id, org_id, code, name) values ('28160000-0000-0000-0000-000000000851', '28160000-0000-0000-0000-0000000000c1', 'm', 'metre');
+insert into stock_items (id, org_id, code, name, unit_id) values ('28160000-0000-0000-0000-000000000852', '28160000-0000-0000-0000-0000000000c1', 'CBL', 'Cable', '28160000-0000-0000-0000-000000000851');
+insert into stock_warehouses (id, org_id, code, name, kind, project_id) values ('28160000-0000-0000-0000-000000000801', '28160000-0000-0000-0000-0000000000c1', 'W-C', 'Central', 'central', null);
+insert into stock_documents (id, org_id, number, kind, status, warehouse_id, project_id, work_order_id, occurred_on, created_by, posted_by, posted_at) values
+  ('28160000-0000-0000-0000-000000000811', '28160000-0000-0000-0000-0000000000c1', 'SI-A', 'issue', 'Posted', '28160000-0000-0000-0000-000000000801', '28160000-0000-0000-0000-0000000000e1', '28160000-0000-0000-0000-000000000a01', '2026-11-16', '28160000-0000-0000-0000-0000000000c7', '28160000-0000-0000-0000-0000000000c7', now()),
+  ('28160000-0000-0000-0000-000000000812', '28160000-0000-0000-0000-0000000000c1', 'SI-B', 'issue', 'Posted', '28160000-0000-0000-0000-000000000801', '28160000-0000-0000-0000-0000000000e1', '28160000-0000-0000-0000-000000000a02', '2026-11-16', '28160000-0000-0000-0000-0000000000c7', '28160000-0000-0000-0000-0000000000c7', now());
+insert into stock_document_lines (id, org_id, document_id, line_no, item_id, quantity, direction) values
+  ('28160000-0000-0000-0000-000000000821', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000811', 1, '28160000-0000-0000-0000-000000000852', 3, 'out'),
+  ('28160000-0000-0000-0000-000000000822', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000812', 1, '28160000-0000-0000-0000-000000000852', 2, 'out');
+insert into stock_ledger (org_id, document_id, line_id, item_id, warehouse_id, project_id, kind, qty_delta, value_delta, qty_after, value_after, occurred_on, posted_by) values
+  ('28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000811', '28160000-0000-0000-0000-000000000821', '28160000-0000-0000-0000-000000000852', '28160000-0000-0000-0000-000000000801', '28160000-0000-0000-0000-0000000000e1', 'issue', -3, -30, 0, 0, '2026-11-16', '28160000-0000-0000-0000-0000000000c7'),
+  ('28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000812', '28160000-0000-0000-0000-000000000822', '28160000-0000-0000-0000-000000000852', '28160000-0000-0000-0000-000000000801', '28160000-0000-0000-0000-0000000000e1', 'issue', -2, -20, 0, 0, '2026-11-16', '28160000-0000-0000-0000-0000000000c7');
+insert into stock_issue_cost_settings (org_id, effective_on) values ('28160000-0000-0000-0000-0000000000c1', '2026-11-01') on conflict (org_id) do update set effective_on = excluded.effective_on;
+set local session_replication_role = origin;
+
 create or replace function pg_temp.act_as(p_uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;
@@ -94,6 +111,11 @@ select is((select count(*)::int from eng_cost where source = 'timesheet_entry'),
 select is((select sum(amount::numeric) from eng_cost where source = 'timesheet_entry'),
           (select sum(amount::numeric) from fin_cost where source = 'timesheet_entry' and work_order_id = '28160000-0000-0000-0000-000000000a01'),
   'AC-RR-004 the summed labour equals what Finance reads for that work order');
+select is((select count(*)::int from eng_cost where source = 'stock_document'), 1, 'AC-RR-004 the engineer reads the stock issued to their work order');
+select is((select count(*)::int from public.stock_issue_cost_lines('28160000-0000-0000-0000-0000000000e1') where work_order_id = '28160000-0000-0000-0000-000000000a02'), 0,
+  'AC-RR-004 the stock cost lines hold nothing issued to a work order they do not work on');
+select is((select count(*)::int from public.stock_issue_cost_lines('28160000-0000-0000-0000-0000000000e1') where work_order_id = '28160000-0000-0000-0000-000000000a01'), 1,
+  'AC-RR-004 the stock cost lines hold what was issued to their work order');
 select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000e2')$$, '42501', 'not authorized',
   'AC-RR-004 a project with no work order of theirs is refused');
 select throws_ok($$select * from stock_issue_cost_lines('28160000-0000-0000-0000-0000000000e2')$$, '42501', 'not authorized',
