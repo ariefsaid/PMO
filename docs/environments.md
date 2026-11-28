@@ -281,6 +281,15 @@ supabase functions serve agent-chat compose-view \
 only `OPENROUTER_API_KEY` must be supplied. `supabase/functions/.env.example` now documents
 `OPENROUTER_API_KEY` / `AGENT_MODEL_DEFAULT` / `AGENT_MODEL_COMPOSE` in place of `ANTHROPIC_API_KEY`.
 
+### Assistant tool set (`AGENT_TOOL_MODE`)
+
+`agent-chat` reads `AGENT_TOOL_MODE` on every request (no redeploy, no code release): `legacy` (today's per-feature
+tools; the default when unset or unrecognised), `both` (those plus `find`, `read`, `act`, with the prompt telling the
+model to prefer the new ones) or `new` (`find`, `read`, `act`, `ask_user`, `compose_view`, plus `notify` while
+automations are on). Switch with `supabase secrets set AGENT_TOOL_MODE=both`; set it back to `legacy` to restore the old
+set. Every AI generation and trace event records the mode and the catalog content hash (`tool_mode`, `catalog_version`).
+Locally, `scripts/measure-assistant-context.ts [Role] [mode]` prints the fixed context size for a mode.
+
 ### Prod deploy of the edge functions
 
 Deploy **all** functions with the git SHA baked into the bundle, so each reports the version it runs:

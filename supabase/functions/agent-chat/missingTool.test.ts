@@ -97,3 +97,28 @@ Deno.test('routeTemplate — ids and query strings never leave the app', () => {
   const long = `/${'a'.repeat(120)}`;
   assertEquals(routeTemplate(long)?.length, 64);
 });
+
+// ── S5 T5.4: a `find` that matched nothing is the same coarse demand signal ──────────────────────────────
+
+import { isEmptyFindResult } from './missingTool.ts';
+
+Deno.test('isEmptyFindResult — only a successful find with zero matches counts', () => {
+  assertEquals(isEmptyFindResult({ query: 'x', language: 'en', results: [], matched: 0 }), true);
+  assertEquals(isEmptyFindResult({ results: [{ kind: 'record' }], matched: 1 }), false);
+  assertEquals(isEmptyFindResult({ results: [], matched: 3 }), false, 'the reply cap dropped results: not empty');
+  assertEquals(isEmptyFindResult({ error: 'boom', results: [], matched: 0 }), false);
+  assertEquals(isEmptyFindResult(null), false);
+  assertEquals(isEmptyFindResult('nothing'), false);
+});
+
+Deno.test('detectMissingTool — a missed find raises the signal with a module guess only, whatever the answer says', () => {
+  const r = detectMissingTool({ question: 'Where is my purchase order?', answer: 'Sorry, I could not locate that.', findMissed: true });
+  assertEquals(r, { module: 'procurement', source: 'missing' });
+  // no vocabulary word → the constant, never a slice of the text
+  assertEquals(detectMissingTool({ question: 'zorblax?', answer: 'Not found.', findMissed: true })?.module, UNKNOWN_MODULE);
+  // without the miss the same answer is no signal; plan wording still wins over a miss
+  assertEquals(detectMissingTool({ question: 'zorblax?', answer: 'Not found.' }), null);
+  assertEquals(detectMissingTool({ question: 'stock?', answer: "Stock isn't on your organisation's plan.", findMissed: true })?.source, 'plan');
+  // an empty answer is never a signal
+  assertEquals(detectMissingTool({ question: 'q', answer: '  ', findMissed: true }), null);
+});

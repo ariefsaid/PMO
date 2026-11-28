@@ -3,8 +3,8 @@
  * legacy = today's list (equal to the S0 golden), both = legacy + find/read/act, new = the catalog tools.
  */
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { buildTools, actionsForMode } from './actionCatalog.ts';
-import { parseAssistantMode, assistantModeFromEnv, ASSISTANT_MODE_ENV } from './assistantMode.ts';
+import { buildTools, actionForMode, catalogActionFor } from './actionCatalog.ts';
+import { parseToolMode, readToolMode, modeOf, TOOL_MODE_ENV } from './toolMode.ts';
 import { isToolAllowed } from './featureSwitches.ts';
 
 const names = (t: { function: { name: string } }[]) => t.map((x) => x.function.name);
@@ -37,37 +37,37 @@ Deno.test('AC-ACG-036/038 new = find, read, act, ask_user, compose_view (+ notif
   assertEquals(names(buildTools(false, null, 'new')).includes('compose_view'), false);
 });
 
-Deno.test('AC-ACG-038 the dispatch registry follows the mode, so an unregistered tool is "unknown action"', () => {
-  assertEquals(actionsForMode('legacy').has('find'), false);
-  assertEquals(actionsForMode('legacy').has('query_entity'), true);
+Deno.test('AC-ACG-038 catalog tools resolve only when the mode offers them', () => {
   for (const n of ['find', 'read', 'act']) {
-    assertEquals(actionsForMode('both').has(n), true);
-    assertEquals(actionsForMode('new').has(n), true);
+    assertEquals(catalogActionFor(n, 'legacy'), undefined);
+    assertEquals(actionForMode(n, 'legacy'), undefined);
+    assertEquals(actionForMode(n, 'both')?.name, n);
+    assertEquals(actionForMode(n, 'new')?.name, n);
   }
-  assertEquals(actionsForMode('both').has('query_entity'), true);
-  assertEquals(actionsForMode('new').has('query_entity'), false);
-  assertEquals(actionsForMode('new').has('draft_invoice'), false);
-  assertEquals(actionsForMode('new').has('notify'), true);
-  assertEquals(actionsForMode('new').get('act')?.confirm, true);
-  assertEquals(actionsForMode('new').get('read')?.confirm, false);
+  // a pending legacy approval still resolves after a mode change
+  assertEquals(actionForMode('draft_invoice', 'new')?.name, 'draft_invoice');
+  assertEquals(actionForMode('act', 'new')?.confirm, true);
+  assertEquals(actionForMode('read', 'new')?.confirm, false);
 });
 
 Deno.test('FR-ACG-080 the mode is a server-side setting read at request time; anything unknown is legacy', () => {
-  assertEquals(parseAssistantMode(undefined), 'legacy');
-  assertEquals(parseAssistantMode(''), 'legacy');
-  assertEquals(parseAssistantMode('nonsense'), 'legacy');
-  assertEquals(parseAssistantMode(' BOTH '), 'both');
-  assertEquals(parseAssistantMode('new'), 'new');
-  const before = Deno.env.get(ASSISTANT_MODE_ENV);
+  assertEquals(parseToolMode(undefined), 'legacy');
+  assertEquals(parseToolMode(''), 'legacy');
+  assertEquals(parseToolMode('nonsense'), 'legacy');
+  assertEquals(modeOf({}), readToolMode());
+  assertEquals(modeOf({ toolMode: 'new' }), 'new');
+  assertEquals(parseToolMode(' BOTH '), 'both');
+  assertEquals(parseToolMode('new'), 'new');
+  const before = Deno.env.get(TOOL_MODE_ENV);
   try {
-    Deno.env.delete(ASSISTANT_MODE_ENV);
-    assertEquals(assistantModeFromEnv(), 'legacy');
-    Deno.env.set(ASSISTANT_MODE_ENV, 'both');
-    assertEquals(assistantModeFromEnv(), 'both');
-    Deno.env.set(ASSISTANT_MODE_ENV, 'new');
-    assertEquals(assistantModeFromEnv(), 'new');
+    Deno.env.delete(TOOL_MODE_ENV);
+    assertEquals(readToolMode(), 'legacy');
+    Deno.env.set(TOOL_MODE_ENV, 'both');
+    assertEquals(readToolMode(), 'both');
+    Deno.env.set(TOOL_MODE_ENV, 'new');
+    assertEquals(readToolMode(), 'new');
   } finally {
-    if (before === undefined) Deno.env.delete(ASSISTANT_MODE_ENV); else Deno.env.set(ASSISTANT_MODE_ENV, before);
+    if (before === undefined) Deno.env.delete(TOOL_MODE_ENV); else Deno.env.set(TOOL_MODE_ENV, before);
   }
 });
 

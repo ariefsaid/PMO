@@ -3,7 +3,7 @@
  */
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { buildTools, buildPlanAwarePrompt } from './actionCatalog.ts';
-import { buildCatalogSystemPrompt, COMMON_KEYS } from './promptCatalog.ts';
+import { buildCatalogSystemPrompt, COMMON_KEYS, commonKeysFor } from './promptCatalog.ts';
 import { HELP_CORPUS } from './helpCorpus.ts';
 import { CATALOG } from './catalog/catalog.generated.ts';
 import type { CatalogEntity } from './catalog/types.ts';
@@ -45,18 +45,21 @@ Deno.test('AC-ACG-037 adding 100 fixture entities leaves the prompt and tool def
 });
 
 Deno.test('the tool index is at most five lines and names only offered tools', () => {
-  const prompt = buildCatalogSystemPrompt({ role: 'Finance', lang: 'en', offered: new Set(['find', 'read', 'act', 'ask_user']), unavailableFeatures: [], rowCap: 50, visibleKeys: new Set(COMMON_KEYS), mode: 'new' });
+  const prompt = buildCatalogSystemPrompt({ role: 'Finance', lang: 'en', offered: new Set(['find', 'read', 'act', 'ask_user']), unavailableFeatures: [], rowCap: 50, commonKeys: COMMON_KEYS });
   const index = prompt.split('## Tools')[1].split('##')[0].trim().split('\n').filter((l) => l.startsWith('- '));
-  assert(index.length >= 4 && index.length <= 5, `${index.length} lines`);
+  assertEquals(index.length, 4);
   assert(!prompt.includes('compose_view'));
   assert(!prompt.includes('notify'));
+  const full = fixed('Finance').prompt;
+  assert(full.split('## Tools')[1].split('##')[0].trim().split('\n').filter((l) => l.startsWith('- ')).length <= 5);
 });
 
 Deno.test('the skills and rules are in: find-first, read-after-find, act, table, ask-user; rules 1-11', () => {
   const { prompt } = fixed('Finance');
   for (const s of ['find-first', 'read-after-find', 'table-not-markdown', 'ask-user']) assertStringIncludes(prompt, s);
   assertStringIncludes(prompt, 'kind `guide`');
-  assertStringIncludes(prompt, 'Never claim a change before the tool result says so');
+  assertStringIncludes(prompt, 'never claim a change before the tool result says so');
+  assertStringIncludes(prompt, 'a card is shown to the user');
   for (let i = 1; i <= 11; i++) assertStringIncludes(prompt, `\n${i}. `);
   assertStringIncludes(prompt, 'The current user\'s role is Finance.');
   assert(!prompt.includes('query_entity'));
@@ -65,29 +68,34 @@ Deno.test('the skills and rules are in: find-first, read-after-find, act, table,
 
 Deno.test('one line of common keys, filtered by what the user may see', () => {
   const all = fixed('Finance').prompt;
-  for (const k of ['projects', 'tasks', 'stock_items']) assertStringIncludes(all, k);
-  const some = buildCatalogSystemPrompt({ role: 'Engineer', lang: 'en', offered: new Set(['find', 'read']), unavailableFeatures: [], rowCap: 50, visibleKeys: new Set(['projects', 'tasks']), mode: 'new' });
-  const line = some.split('\n').find((l) => l.startsWith('Common record types:'))!;
-  assertEquals(line, 'Common record types: projects, tasks.');
+  // the keys the real catalog carries today; the rest join when their fragments land (S1 T1.7)
+  const present = commonKeysFor({ role: 'Finance', switches: null });
+  assert(present.includes('projects') && present.includes('tasks') && present.includes('stock_items'));
+  for (const k of present) assertStringIncludes(all, k);
+  // a switched-off plan key hides the key from the line
+  const noStock = commonKeysFor({ role: 'Finance', switches: { stock: false } });
+  assert(!noStock.includes('stock_items'));
+  const some = buildCatalogSystemPrompt({ role: 'Engineer', lang: 'en', offered: new Set(['find', 'read']), unavailableFeatures: [], rowCap: 50, commonKeys: ['projects', 'tasks'] });
+  assertStringIncludes(some, 'may be used without `find`: projects, tasks');
+  assert(!buildCatalogSystemPrompt({ role: 'Engineer', lang: 'en', offered: new Set(['find']), unavailableFeatures: [], rowCap: 50, commonKeys: [] }).includes('without `find`'));
 });
 
-Deno.test('the not-on-plan paragraph and the language line appear only when needed', () => {
-  const base = { role: 'Finance', offered: new Set(['find', 'read', 'act']), rowCap: 50, visibleKeys: new Set(COMMON_KEYS), mode: 'new' as const };
+Deno.test('the not-on-plan paragraph and the language line', () => {
+  const base = { role: 'Finance', offered: new Set(['find', 'read', 'act']), rowCap: 50, commonKeys: COMMON_KEYS };
   const plain = buildCatalogSystemPrompt({ ...base, lang: 'en', unavailableFeatures: [] });
   assert(!plain.includes('plan does not include'));
-  assert(!plain.includes('Bahasa'));
+  assertStringIncludes(plain, 'Answer in English');
   const off = buildCatalogSystemPrompt({ ...base, lang: 'id', unavailableFeatures: ['Stock'] });
   assertStringIncludes(off, 'The plan does not include: Stock');
   assertStringIncludes(off, 'Bahasa Indonesia');
   assert(!buildCatalogSystemPrompt({ ...base, lang: 'en', unavailableFeatures: [], role: null }).includes('current user\'s role'));
 });
 
-Deno.test('both mode keeps the legacy prompt and appends the catalog tools with a preference for them', () => {
+Deno.test('both mode keeps the legacy prompt and tells the model to prefer the new tools', () => {
   const both = fixed('Finance', 'both').prompt;
-  assertStringIncludes(both, 'Prefer `find`, `read` and `act`');
-  assertStringIncludes(both, '- find — search the catalog');
+  assertStringIncludes(both, 'Prefer the catalog tools');
   assertStringIncludes(both, 'Available entities');
-  assert(!fixed('Finance', 'new').prompt.includes('Prefer `find`'));
+  assert(!fixed('Finance', 'new').prompt.includes('Prefer the catalog tools'));
 });
 
 Deno.test('legacy mode still builds the legacy prompt', () => {

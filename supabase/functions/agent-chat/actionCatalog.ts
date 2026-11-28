@@ -19,13 +19,11 @@ import { draftInvoiceAction } from './draftInvoice.ts';
 import { remindOverdueAction } from './remindOverdue.ts';
 import { queryStockAction } from './stockRead.ts';
 import { buildAgentSystemPrompt } from './prompt.ts';
-import { buildCatalogSystemPrompt, buildCatalogAddendum } from './promptCatalog.ts';
+import { buildCatalogSystemPrompt, commonKeysFor } from './promptCatalog.ts';
 import { findAction } from './catalog/findAction.ts';
 import { readAction } from './readAction.ts';
 import { actAction } from './actAction.ts';
-import { CATALOG } from './catalog/catalog.generated.ts';
-import { visibleEntities } from './catalog/visible.ts';
-import type { AssistantMode } from './assistantMode.ts';
+import type { ToolMode } from './toolMode.ts';
 import {
   isToolAllowed,
   offerableEntities,
@@ -78,27 +76,6 @@ export const BASE_ACTIONS: AgentAction[] = [
 ];
 export const BASE_ACTION_BY_NAME = new Map<string, AgentAction>(BASE_ACTIONS.map((a) => [a.name, a]));
 
-/**
- * The three catalog tools (FR-ACG-001). Registered by mode only: `legacy` never offers or dispatches them.
- * `act` is the one confirm action; its validate/prepare/run live in actAction.ts and the loop treats it
- * like any other confirm tool.
- */
-// A function, not a constant: actAction.ts and catalog/visible.ts import this module back, so reading the
-// three bindings at load time would hit them before they are initialised.
-const catalogActions = (): AgentAction[] => [findAction, readAction, actAction];
-
-/**
- * The dispatch registry for one mode: the SAME set `buildTools` offers, so a tool the model was not
- * offered resolves to "unknown action" (FR-ACG-080). `legacy` is the shipped map itself, unchanged.
- */
-export function actionsForMode(mode: AssistantMode): ReadonlyMap<string, AgentAction> {
-  if (mode === 'legacy') return BASE_ACTION_BY_NAME;
-  const map = new Map<string, AgentAction>();
-  for (const [name, action] of BASE_ACTION_BY_NAME) if (mode === 'both' || name === 'notify') map.set(name, action);
-  for (const action of catalogActions()) map.set(action.name, action);
-  return map;
-}
-
 /** ask_user (ADR-0045 §2) — always registered, dispatched specially by runToolLoop. */
 const ASK_USER_TOOL: ModelTool = {
   type: 'function',
@@ -126,24 +103,48 @@ const ASK_USER_TOOL: ModelTool = {
 export function buildTools(
   composeEnabled: boolean | undefined,
   switches: FeatureSwitches | null | undefined,
-  mode: AssistantMode = 'legacy',
+  mode: ToolMode = 'legacy',
 ): ModelTool[] {
-  const toolOf = (a: AgentAction): ModelTool => ({
-    type: 'function' as const,
-    function: { name: a.name, description: a.description, parameters: a.inputSchema },
-  });
-  // `new` drops the per-feature tools; `notify` stays while automations are on (it is not a catalog action).
-  const base = mode === 'new' ? BASE_ACTIONS.filter((a) => a.name === 'notify') : BASE_ACTIONS;
-  const tools: ModelTool[] = offerableTools(base.map(toolOf), switches);
-  if (mode !== 'legacy') tools.push(...catalogActions().map(toolOf));
+  if (mode === 'new') return buildCatalogTools(composeEnabled, switches);
+  const tools: ModelTool[] = offerableTools(BASE_ACTIONS.map((a) => toModelTool(a)), switches);
   tools.push(ASK_USER_TOOL);
-  if (composeEnabled && isToolAllowed(composeViewAction.name, switches)) {
-    tools.push({
-      type: 'function',
-      function: { name: composeViewAction.name, description: composeViewAction.description, parameters: composeViewAction.inputSchema },
-    });
-  }
-  return tools.map((tool) => tool.function.name === 'query_entity' ? narrowQueryEntityTool(tool, switches) : tool);
+  if (composeEnabled && isToolAllowed(composeViewAction.name, switches)) tools.push(toModelTool(composeViewAction));
+  const legacy = tools.map((tool) => tool.function.name === 'query_entity' ? narrowQueryEntityTool(tool, switches) : tool);
+  // `both` = today's tools plus the catalog tools (FR-ACG-080); the prompt tells the model to prefer the new ones.
+  return mode === 'both' ? [...legacy, ...catalogActions().filter((a) => isToolAllowed(a.name, switches)).map(toModelTool)] : legacy;
+}
+
+const toModelTool = (a: AgentAction): ModelTool => ({
+  type: 'function',
+  function: { name: a.name, description: a.description, parameters: a.inputSchema },
+});
+
+/** The catalog tools. A function, not a constant: `actAction` imports this module (a cycle), so it is read lazily. */
+const catalogActions = (): AgentAction[] => [findAction, readAction, actAction];
+
+/**
+ * Resolve a tool name to its action for one request. The base (legacy) registry always resolves, so an
+ * approval raised before a mode change can still complete; catalog tools resolve only when the mode offers them.
+ */
+export function actionForMode(name: string, mode: ToolMode): AgentAction | undefined {
+  return BASE_ACTION_BY_NAME.get(name) ?? catalogActionFor(name, mode);
+}
+
+/** Look up a catalog tool by name, or `undefined` when the mode does not offer it (`legacy` offers none). */
+export function catalogActionFor(name: string, mode: ToolMode): AgentAction | undefined {
+  return mode === 'legacy' ? undefined : catalogActions().find((a) => a.name === name);
+}
+
+/**
+ * The `new` set (FR-ACG-001, AC-ACG-036): `find`, `read`, `act`, `ask_user`, `compose_view`, plus `notify`
+ * while automations are on. Same plan-switch filters as the legacy set: an off tool is dropped, never renamed.
+ */
+function buildCatalogTools(composeEnabled: boolean | undefined, switches: FeatureSwitches | null | undefined): ModelTool[] {
+  const tools = catalogActions().filter((a) => isToolAllowed(a.name, switches)).map(toModelTool);
+  tools.push(ASK_USER_TOOL);
+  if (composeEnabled && isToolAllowed(composeViewAction.name, switches)) tools.push(toModelTool(composeViewAction));
+  if (AUTOMATIONS_ENABLED && isToolAllowed(notifyAction.name, switches)) tools.push(toModelTool(notifyAction));
+  return tools;
 }
 
 /**
@@ -181,33 +182,35 @@ export function buildPlanAwarePrompt(
     remindersEnabled: boolean;
   },
   allowCompose: boolean,
-  mode: AssistantMode = 'legacy',
+  mode: ToolMode = 'legacy',
 ): string {
   const switches = deputyCtx.featureSwitches ?? null;
   const offered = buildTools(allowCompose ? gates.composeEnabled : false, switches, mode);
-  const offeredNames = new Set(offered.map((t) => t.function.name));
   if (mode === 'new') {
-    const visible = visibleEntities(CATALOG, { role, switches });
     return buildCatalogSystemPrompt({
       role,
       lang: deputyCtx.language === 'id' ? 'id' : 'en',
-      offered: offeredNames,
+      offered: new Set(offered.map((t) => t.function.name)),
       unavailableFeatures: unavailableFeatureLabels(switches),
       rowCap,
-      visibleKeys: new Set(visible.map((e) => e.key)),
-      mode,
+      commonKeys: commonKeysFor({ role, switches }),
     });
   }
   const entities = offerableEntities(switches, AGENT_READ_ENTITIES);
-  const legacyPrompt = buildAgentSystemPrompt(entities, rowCap, role, {
+  const legacy = buildAgentSystemPrompt(entities, rowCap, role, {
     composeEnabled: gates.composeEnabled,
     automationsEnabled: gates.automationsEnabled,
     invoiceDraftsEnabled: gates.invoiceDraftsEnabled,
     remindersEnabled: gates.remindersEnabled,
-    offeredTools: offeredNames,
+    offeredTools: new Set(offered.map((t) => t.function.name)),
     offeredEntities: new Set<string>(entities),
     unavailableFeatures: unavailableFeatureLabels(switches),
   });
-  // `both`: today's prompt plus the catalog tools and the preference for them (FR-ACG-080).
-  return mode === 'both' ? legacyPrompt + buildCatalogAddendum(offeredNames) : legacyPrompt;
+  return mode === 'both' ? legacy + PREFER_CATALOG_TOOLS : legacy;
 }
+
+/** `both` mode (FR-ACG-080): the model sees old and new tools and is told which to use. */
+const PREFER_CATALOG_TOOLS =
+  '\n\n## Prefer the catalog tools\n\nTools `find`, `read` and `act` are also registered. Prefer them over the older tools: ' +
+  '`find` first to learn a record type or an action, `read` to read records, `act` to prepare a change. ' +
+  'Use an older tool only when the catalog tools cannot do the job.\n';
