@@ -8,6 +8,7 @@
 --   mut:rsd_dsr_default_keys ...... 'AC-RSD-003 the route names the default validator roles while nothing is set'
 --   mut:rsd_dsr_default_includes .. 'AC-RSD-003 an unkeyed Engineer validates by default (level inclusion)'
 --   mut:rsd_dsr_admin_wins ........ 'AC-RSD-003 an unkeyed Engineer is refused once the Admin set their own list'
+--   mut:rsd_queue_author .......... 'AC-RSD-003 the report''s author does not see their own report in the validation queue'
 --   mut:rsd_keeper_default ........ 'AC-RSD-006 an unkeyed Engineer passes the keeper guard on a keeperless warehouse'
 --   mut:rsd_keeper_scoped ......... 'AC-RSD-006 a warehouse with a named keeper refuses another storekeeper'
 --   mut:rsd_transfer_receive ...... 'AC-RSD-006 a member filling storekeeper may receive for a destination that names no keeper'
@@ -15,7 +16,7 @@
 --   mut:rsd_tool_named ............ 'AC-RSD-007 a crew with a named controller refuses another site supervisor'
 begin;
 create extension if not exists pgtap;
-select plan(44);
+select plan(45);
 
 -- ── Fixtures (written as the table owner; RLS is bypassed here, functions run as the actor) ──────────────────
 -- Org A: built-in roles OFF (level holders only — the shape of an organisation that never turned keys on).
@@ -186,6 +187,10 @@ select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
   $$ select exists (select 1 from public.dsr_validation_queue() q
                      where q.report_id = '28030000-0000-0000-0000-000000000401') $$), 'true',
   'AC-RSD-003 a default validator sees the report in the validation queue');
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000b2',
+  $$ select exists (select 1 from public.dsr_validation_queue() q
+                     where q.report_id = '28030000-0000-0000-0000-000000000401') $$), 'false',
+  'AC-RSD-003 the report''s author does not see their own report in the validation queue');  -- mut:rsd_queue_author
 select is(pg_temp.val('28030000-0000-0000-0000-0000000000b4',
   $$ select (public.get_dsr_validation_route('28030000-0000-0000-0000-000000000401'))->>'route_kind' $$),
   'project_manager',
