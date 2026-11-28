@@ -40,7 +40,7 @@ test('JOB-RSD a quantity surveyor validates a daily report with no Admin-set val
     }));
 
     // The organisation names no validator roles: the setting stays at its shipped default for the whole journey.
-    const setting = await svc.from('organizations').select('daily_report_validate_roles').eq('org_id', ORG_ID).single();
+    const setting = await svc.from('organizations').select('daily_report_validate_roles').eq('id', ORG_ID).single();
     if (setting.error) throw new Error('org setting: ' + setting.error.message);
     if ((setting.data.daily_report_validate_roles ?? []).length > 0) {
       throw new Error('precondition: an Admin list exists; the default-under-test would not be exercised');
@@ -82,7 +82,7 @@ test('JOB-RSD a quantity surveyor validates a daily report with no Admin-set val
       ok('work orders cleanup', await svc.from('work_orders').delete().eq('project_id', projectId));
       ok('project cleanup', await svc.from('projects').delete().eq('id', projectId));
     }
-    await author.cleanup();
-    await qs.cleanup();
+    try { await author.cleanup(); } catch (err) { console.error(err); }
+    try { await qs.cleanup(); } catch (err) { console.error(err); }
   }
 });

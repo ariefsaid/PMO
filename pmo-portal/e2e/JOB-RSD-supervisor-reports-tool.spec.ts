@@ -29,17 +29,21 @@ test('JOB-RSD the site supervisor reports a tool for a crew that names no field 
     // 1. Goal: the site supervisor — no named controller, no Admin setup — reports the tool.
     await supervisor.signIn(page);
     await page.goto('/crews?view=tools');
-    await page.getByLabel('Crew').selectOption({ label: `${run} ground crew` });
-    await expect(page.getByRole('row').filter({ hasText: `${run} hammer` })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('row').filter({ hasText: `${run} hammer` }).getByRole('button', { name: 'Report a problem' }).click();
-    await page.getByRole('dialog', { name: new RegExp(`Report ${run} hammer`) }).getByLabel('What happened').selectOption({ label: 'Lost' });
-    await page.getByRole('dialog', { name: new RegExp(`Report ${run} hammer`) }).getByLabel(/^Quantity/).fill('1');
-    await page.getByRole('dialog', { name: new RegExp(`Report ${run} hammer`) }).getByLabel(/^Note/).fill('Not returned from the site store');
-    await page.getByRole('dialog', { name: new RegExp(`Report ${run} hammer`) }).getByRole('button', { name: 'Send report' }).click();
+    // The shared Crew control is a combobox driven by value (as JOB-F22 drives it).
+    await page.getByRole('combobox', { name: 'Crew' }).selectOption(crewId);
+    const toolRow = page.getByRole('row', { name: new RegExp(`${run} hammer`) });
+    await expect(toolRow).toBeVisible({ timeout: 20_000 });
+    await toolRow.getByRole('button', { name: 'Report a problem' }).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByLabel('What happened').selectOption({ label: 'Lost' });
+    await sheet.getByLabel(/^Quantity/).fill('1');
+    await sheet.getByLabel(/^Note/).fill('Not returned from the site store');
+    await sheet.getByRole('button', { name: 'Send report' }).click();
     await expect(page.getByText('Reported. The equipment coordinator has a task.')).toBeVisible({ timeout: 15_000 });
 
     // 2. The open report reads back with the supervisor as its reporter.
-    await expect(page.getByRole('row').filter({ hasText: `${run} hammer` }).getByRole('rowheader')).toContainText('1', { timeout: 15_000 });
+    const reportRow = page.getByRole('row', { name: new RegExp(`${run} hammer x1`) });
+    await expect(reportRow).toBeVisible({ timeout: 15_000 });
     const row = await svc.from('crew_tool_reports').select('reported_by, qty, status').eq('line_id', lineId).single();
     if (row.error) throw new Error('report read: ' + row.error.message);
     expect(row.data.reported_by).toBe(supervisor.id);

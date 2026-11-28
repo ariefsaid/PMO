@@ -7,7 +7,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { inDays } from './support/jobJourney';
-import { ORG_ID, ok, runId, serviceClient } from './support/jobFixtures';
+import { ORG_ID, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { makeItem, runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
 
@@ -77,18 +77,22 @@ test('JOB-RSD the material coordinator decides the first chain step on a submitt
     await page.goto('/material-requests');
     await expect(page.getByText(number).first()).toBeVisible({ timeout: 15_000 });
   } finally {
-    if (requestId) {
-      ok('request events cleanup', await svc.from('material_request_events').delete().eq('request_id', requestId));
-      ok('request steps cleanup', await svc.from('material_request_steps').delete().eq('request_id', requestId));
-      ok('request lines cleanup', await svc.from('material_request_lines').delete().eq('request_id', requestId));
-      ok('request cleanup', await svc.from('material_requests').delete().eq('id', requestId));
-    }
-    if (workOrderId) ok('work order cleanup', await svc.from('work_orders').delete().eq('id', workOrderId));
-    if (itemId) ok('item cleanup', await svc.from('stock_items').delete().eq('id', itemId));
-    if (unitId) ok('unit cleanup', await svc.from('stock_units').delete().eq('id', unitId));
+    // The request history is append-only (MRQ_IMMUTABLE): the request rows go through the owner connection, the
+    // org-wide chain switch is restored first, and nothing here may throw past the finally.
     if (priorChain.length > 0) {
-      ok('restore approval chain', await admin.rpc('mrq_set_chain', { p_steps: priorChain }));
+      try { ok('restore approval chain', await admin.rpc('mrq_set_chain', { p_steps: priorChain })); }
+      catch (err) { console.error('JOB-RSD chain restore failed:', err); }
     }
-    await coordinator.cleanup();
+    try {
+      if (requestId) {
+        sqlAsOwner(`delete from material_request_events where request_id = '${requestId}'; delete from material_request_steps where request_id = '${requestId}'; delete from material_request_lines where request_id = '${requestId}'; delete from material_requests where id = '${requestId}';`);
+      }
+    } catch (err) { console.error('JOB-RSD request cleanup failed:', err); }
+    try {
+      if (workOrderId) ok('work order cleanup', await svc.from('work_orders').delete().eq('id', workOrderId));
+      if (itemId) ok('item cleanup', await svc.from('stock_items').delete().eq('id', itemId));
+      if (unitId) ok('unit cleanup', await svc.from('stock_units').delete().eq('id', unitId));
+    } catch (err) { console.error('JOB-RSD fixture cleanup failed:', err); }
+    try { await coordinator.cleanup(); } catch (err) { console.error('JOB-RSD coordinator cleanup failed:', err); }
   }
 });
