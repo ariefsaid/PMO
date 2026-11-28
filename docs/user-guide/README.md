@@ -26,9 +26,9 @@ This guide keeps the default wording.
 ## Roles
 
 The app has five roles: **Admin**, **Executive**, **Project Manager**, **Finance** and
-**Engineer**. Each guide page lists the roles that can do the job. When a screen says an
-action is restricted for your role, the database enforces it — the guide only describes what
-you can actually do.
+**Engineer**. Your organisation may also give people a named job role, such as Storekeeper or
+HR Officer, built on one of these five (see [Roles and what each can do](getting-started/roles-and-access.md)).
+Each guide page lists the roles that can do the job, and describes only what you can actually do.
 
 ## Guides
 
@@ -63,6 +63,111 @@ you can actually do.
 | [People register](office/people-register.md) | The list of people who hold documents, app user or not |
 | [Terminology](office/terminology.md) | Renaming PMO's terms to your organisation's words |
 | [Fiscal calendar](office/fiscal-calendar.md) | The month your financial year starts, for spending-per-year views |
+
+### Getting started
+
+- [Sign in to PMO](getting-started/sign-in.md)
+- [The home screen and the menu](getting-started/home-screen.md)
+- [Roles and what each can do](getting-started/roles-and-access.md)
+- [Profile and preferences](getting-started/profile-and-preferences.md)
+- [Using PMO on your phone](getting-started/pmo-on-your-phone.md)
+
+### Everyday work
+
+- [The approvals inbox](approvals/the-approvals-inbox.md)
+- [Approve timesheets](timesheets/approve-timesheets.md)
+- [Fill in and submit a timesheet week](timesheets/fill-and-submit-week.md)
+- [Calendar](my-work/calendar.md)
+- [Clock in at the work location](my-work/clock-in.md)
+- [Leave requests](my-work/leave-requests.md)
+- [Meetings, minutes and action items](my-work/meetings-and-minutes.md)
+- [My Tasks](my-work/my-tasks.md)
+
+### Safety and incidents
+
+- [The issue closing-time report](safety/closing-time-report.md)
+- [Daily safety checks per work order](safety/daily-safety-checks.md)
+- [Report and follow up an incident](safety/report-an-incident.md)
+
+### More on stock and equipment
+
+- [Count the store and record the difference](stock/count-the-store.md)
+- [Answer "what happened to this item?" from its ledger](stock/item-ledger.md)
+- [Move leftover material to another work order](stock/move-leftover-between-work-orders.md)
+- [Load opening stock](stock/opening-stock.md)
+- [Reorder levels and restocking](stock/reorder-levels-and-restock.md)
+- [Set up stores, items and units](stock/set-up-stores-items-and-units.md)
+- [See stock at risk against each location's cover](stock/stock-at-risk.md)
+- [Set usage standards for consumables](stock/usage-standards.md)
+- [Keep the equipment register](equipment/assets-register.md)
+- [Promise work against machines that exist: availability and utilisation](equipment/availability-and-utilisation.md)
+- [Plan the month's equipment and turn the plan into rental orders](equipment/monthly-equipment-plan.md)
+
+### Projects and sales
+
+- [Budget and budget changes](projects/budget-and-budget-changes.md)
+- [Phases and tasks](projects/phases-and-tasks.md)
+- [The project's money position](projects/project-money-position.md)
+- [Quantity change requests](projects/quantity-change-requests.md)
+- [Record progress](projects/record-progress.md)
+- [Set up a new project](projects/set-up-a-new-project.md)
+- [Subcontract certificates](projects/subcontract-certificates.md)
+- [The project page and its tabs](projects/the-project-page.md)
+- [Work in hand](projects/work-in-hand.md)
+- [The sales pipeline](sales/sales-pipeline.md)
+
+### Purchasing, expenses and site cash
+
+- [Act on a restock request](purchasing/act-on-a-restock-request.md)
+- [Add or correct a supplier](purchasing/add-or-correct-a-supplier.md)
+- [Check the budget before approving a purchase](purchasing/check-budget-before-approving.md)
+- [Get quotes and place the order](purchasing/get-quotes-and-place-the-order.md)
+- [See late and incomplete orders](purchasing/late-and-incomplete-orders.md)
+- [Purchase types](purchasing/purchase-types.md)
+- [Raise and follow a purchase request](purchasing/raise-a-purchase-request.md)
+- [Record the supplier invoice](purchasing/record-the-supplier-invoice.md)
+- [Record what arrived](purchasing/record-what-arrived.md)
+- [Approve and pay an expense claim](expenses/approve-and-pay-an-expense-claim.md)
+- [Claim an expense with a receipt](expenses/claim-an-expense.md)
+- [Plan site cash](expenses/plan-site-cash.md)
+- [Top up site cash and see what each site holds](expenses/top-up-site-cash-and-see-balances.md)
+
+### Finance
+
+- [Approve an invoice someone else prepared](finance/approve-an-invoice.md)
+- [Billing board: claims by step and age](finance/billing-board.md)
+- [Billing plan: what to claim this month](finance/billing-plan.md)
+- [Cancel an invoice and bill it again](finance/cancel-an-invoice-and-bill-again.md)
+- [Cash coming in and going out over the coming weeks](finance/cash-in-and-out.md)
+- [Create an invoice by hand](finance/create-an-invoice.md)
+- [Down payments and recovery](finance/down-payments-and-recovery.md)
+- [The Finance home](finance/finance-home.md)
+- [Journals with a maker and an approver](finance/journals.md)
+- [Management figures, and exporting them](finance/management-figures-and-export.md)
+- [Opening balances](finance/opening-balances.md)
+- [Raise an invoice from a claim](finance/raise-an-invoice-from-a-claim.md)
+- [Record a customer payment](finance/record-a-customer-payment.md)
+- [Record a supplier payment](finance/record-a-supplier-payment.md)
+- [Record a withholding slip](finance/record-a-withholding-slip.md)
+- [Record the tax invoice number](finance/record-the-tax-invoice-number.md)
+- [Statements](finance/statements.md)
+- [What to pay this week, and what is overdue](finance/what-to-pay-and-overdue.md)
+- [Where is a supplier invoice?](finance/where-is-a-supplier-invoice.md)
+- [Who owes what, and how old it is](finance/who-owes-what-and-ageing.md)
+
+### Administration
+
+- [Record who is cleared for site](administration/clearance.md)
+- [Place untagged cost onto projects](administration/cost-attribution.md)
+- [Email notifications and scheduled reports](administration/email-and-scheduled-reports.md)
+- [Load master data with import templates](administration/import-templates.md)
+- [Connect the services your organisation works with](administration/integrations.md)
+- [Turn modules on or off, and read your plan](administration/modules-and-plan.md)
+- [Keep numbering, currency and exchange rates right](administration/numbering-currency-and-exchange-rates.md)
+- [Set up projects, stages, disciplines and the lists your teams choose from](administration/project-setup.md)
+- [Find out who changed a record and when](administration/record-history.md)
+- [Build a saved view, and ask the assistant](administration/saved-views-and-assistant.md)
+- [Add a person, give them a role, and remove access](administration/users-and-access.md)
 
 ### Related reading
 
