@@ -2,7 +2,7 @@
 import type { Catalog } from './types.ts';
 
 export const CATALOG: Catalog = {
-  "version": "0c8c24ae5c8e",
+  "version": "5ad9f1122184",
   "entities": [
     {
       "key": "budget_line_items",
@@ -1936,6 +1936,390 @@ export const CATALOG: Catalog = {
       "planKey": "agent_assistant"
     },
     {
+      "fixed": {},
+      "aliases": [
+        "meeting",
+        "rapat",
+        "minutes"
+      ],
+      "name": "create_meeting",
+      "kind": "insert",
+      "target": "meetings",
+      "description": {
+        "en": "Create a meeting record",
+        "id": "Buat catatan rapat"
+      },
+      "summary": {
+        "en": "Create meeting {title}",
+        "id": "Buat rapat {title}"
+      },
+      "job": "PM-10",
+      "group": "office",
+      "can": {
+        "action": "create",
+        "entity": "meeting"
+      },
+      "args": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "Title",
+            "id": "Judul"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "project",
+          "param": "project_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Project id",
+            "id": "Id proyek"
+          }
+        },
+        {
+          "name": "location",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Location",
+            "id": "Lokasi"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "occurredAt",
+          "param": "occurred_at",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "When (ISO date-time)",
+            "id": "Kapan (tanggal-waktu ISO)"
+          },
+          "maxLength": 40
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "phase",
+        "milestone",
+        "fase",
+        "tahap"
+      ],
+      "name": "create_phase",
+      "kind": "insert",
+      "target": "project_milestones",
+      "description": {
+        "en": "Add a phase to a project",
+        "id": "Tambah fase pada proyek"
+      },
+      "summary": {
+        "en": "Add phase {name}",
+        "id": "Tambah fase {name}"
+      },
+      "job": "PM-9",
+      "group": "office",
+      "can": {
+        "action": "create",
+        "entity": "milestone"
+      },
+      "args": [
+        {
+          "name": "project",
+          "param": "project_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "Project id",
+            "id": "Id proyek"
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "Phase name",
+            "id": "Nama fase"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "sortOrder",
+          "param": "sort_order",
+          "type": "integer",
+          "required": true,
+          "description": {
+            "en": "Position, 0 first",
+            "id": "Urutan, 0 pertama"
+          },
+          "minimum": 0,
+          "maximum": 10000
+        },
+        {
+          "name": "targetDate",
+          "param": "target_date",
+          "type": "date",
+          "required": false,
+          "description": {
+            "en": "Target date",
+            "id": "Tanggal target"
+          }
+        },
+        {
+          "name": "weight",
+          "type": "number",
+          "required": true,
+          "description": {
+            "en": "Weight in the roll-up",
+            "id": "Bobot"
+          },
+          "minimum": 0,
+          "maximum": 1000
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "purchase request",
+        "PR",
+        "permintaan pembelian"
+      ],
+      "name": "create_purchase_request_draft",
+      "kind": "rpc",
+      "target": "create_procurement_with_items",
+      "clientRequestParam": "p_id",
+      "payload": [
+        {
+          "param": "p_header",
+          "from": [
+            "title",
+            "project",
+            "vendor",
+            "budgetCategory"
+          ]
+        },
+        {
+          "param": "p_items",
+          "from": [
+            "items"
+          ]
+        }
+      ],
+      "description": {
+        "en": "Create a purchase request draft with its lines",
+        "id": "Buat draf permintaan pembelian beserta barisnya"
+      },
+      "summary": {
+        "en": "Create purchase request {title}",
+        "id": "Buat permintaan pembelian {title}"
+      },
+      "job": "PM-4, ENG-3",
+      "group": "office",
+      "planKey": "procurement",
+      "can": {
+        "action": "create",
+        "entity": "procurement"
+      },
+      "args": [
+        {
+          "name": "title",
+          "param": "title",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "Title",
+            "id": "Judul"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "project",
+          "param": "project_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Project id",
+            "id": "Id proyek"
+          }
+        },
+        {
+          "name": "vendor",
+          "param": "vendor_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Supplier id",
+            "id": "Id pemasok"
+          }
+        },
+        {
+          "name": "budgetCategory",
+          "param": "budget_category",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Budget category",
+            "id": "Kategori anggaran"
+          },
+          "maxLength": 50
+        },
+        {
+          "name": "items",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "Lines",
+            "id": "Baris"
+          },
+          "items": [
+            {
+              "name": "id",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "New unique id for the line",
+                "id": "Id unik baru untuk baris"
+              }
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "Item",
+                "id": "Barang"
+              },
+              "maxLength": 200
+            },
+            {
+              "name": "quantity",
+              "type": "number",
+              "required": true,
+              "description": {
+                "en": "Quantity",
+                "id": "Jumlah"
+              },
+              "minimum": 0
+            },
+            {
+              "name": "rate",
+              "type": "number",
+              "required": true,
+              "description": {
+                "en": "Rate (0 if unknown)",
+                "id": "Harga satuan (0 bila belum tahu)"
+              },
+              "minimum": 0
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "Note",
+                "id": "Catatan"
+              },
+              "maxLength": 500
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "task",
+        "tugas",
+        "todo"
+      ],
+      "name": "create_task",
+      "kind": "insert",
+      "target": "tasks",
+      "description": {
+        "en": "Create a task on a project",
+        "id": "Buat tugas pada proyek"
+      },
+      "summary": {
+        "en": "Create task {name}",
+        "id": "Buat tugas {name}"
+      },
+      "job": "ENG-11, PM-9",
+      "group": "everyone",
+      "can": {
+        "action": "create",
+        "entity": "task"
+      },
+      "args": [
+        {
+          "name": "project",
+          "param": "project_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "Project id",
+            "id": "Id proyek"
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "Task name",
+            "id": "Nama tugas"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "assignee",
+          "param": "assignee_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Assignee id",
+            "id": "Id penanggung jawab"
+          }
+        },
+        {
+          "name": "startDate",
+          "param": "start_date",
+          "type": "date",
+          "required": false,
+          "description": {
+            "en": "Start date",
+            "id": "Tanggal mulai"
+          }
+        },
+        {
+          "name": "endDate",
+          "param": "end_date",
+          "type": "date",
+          "required": false,
+          "description": {
+            "en": "Due date",
+            "id": "Tanggal selesai"
+          }
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Description",
+            "id": "Deskripsi"
+          },
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
       "name": "draft_invoice",
       "kind": "custom",
       "target": "draft_invoice",
@@ -2113,6 +2497,274 @@ export const CATALOG: Catalog = {
       },
       "job": "PM-2",
       "group": "office"
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "absence",
+        "sick",
+        "tidak masuk",
+        "sakit"
+      ],
+      "name": "report_absence",
+      "kind": "rpc",
+      "target": "report_absence",
+      "description": {
+        "en": "Report that I am not coming in today",
+        "id": "Laporkan bahwa saya tidak masuk hari ini"
+      },
+      "summary": {
+        "en": "Report absence: {reason}",
+        "id": "Laporkan tidak masuk: {reason}"
+      },
+      "job": "CF-FC-2",
+      "group": "everyone",
+      "args": [
+        {
+          "name": "reason",
+          "param": "p_reason",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "sick or other",
+            "id": "sakit atau lainnya"
+          },
+          "enum": [
+            "sick",
+            "other"
+          ]
+        },
+        {
+          "name": "note",
+          "param": "p_note",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Note",
+            "id": "Catatan"
+          },
+          "maxLength": 500
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "timesheet",
+        "hours",
+        "lembar waktu",
+        "jam kerja"
+      ],
+      "name": "save_timesheet_week",
+      "kind": "rpc",
+      "target": "save_timesheet_week",
+      "description": {
+        "en": "Save my timesheet week as a draft",
+        "id": "Simpan lembar waktu minggu saya sebagai draf"
+      },
+      "summary": {
+        "en": "Save timesheet week {weekStart}",
+        "id": "Simpan lembar waktu minggu {weekStart}"
+      },
+      "job": "ENG-1",
+      "group": "everyone",
+      "planKey": "timesheets",
+      "can": {
+        "action": "edit",
+        "entity": "timesheet"
+      },
+      "link": "/timesheets",
+      "args": [
+        {
+          "name": "timesheet",
+          "param": "p_timesheet_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Existing timesheet id; omit for a new week",
+            "id": "Id lembar waktu yang ada; kosongkan untuk minggu baru"
+          }
+        },
+        {
+          "name": "weekStart",
+          "param": "p_week_start_date",
+          "type": "date",
+          "required": true,
+          "description": {
+            "en": "Monday of the week",
+            "id": "Hari Senin minggu itu"
+          }
+        },
+        {
+          "name": "entries",
+          "param": "p_upserts",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "Cells to save",
+            "id": "Sel yang disimpan"
+          },
+          "items": [
+            {
+              "name": "project_id",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "Project id",
+                "id": "Id proyek"
+              }
+            },
+            {
+              "name": "entry_date",
+              "type": "date",
+              "required": true,
+              "description": {
+                "en": "Day",
+                "id": "Hari"
+              }
+            },
+            {
+              "name": "hours",
+              "type": "number",
+              "required": true,
+              "description": {
+                "en": "Hours",
+                "id": "Jam"
+              },
+              "minimum": 0,
+              "maximum": 24
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "Note",
+                "id": "Catatan"
+              },
+              "maxLength": 500
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "leave",
+        "cuti",
+        "time off"
+      ],
+      "name": "submit_leave_request",
+      "kind": "rpc",
+      "target": "leave_request_submit",
+      "description": {
+        "en": "Request leave for myself",
+        "id": "Ajukan cuti untuk saya"
+      },
+      "summary": {
+        "en": "Request leave {start} to {end}",
+        "id": "Ajukan cuti {start} sampai {end}"
+      },
+      "job": "CF-HR-8",
+      "group": "everyone",
+      "can": {
+        "action": "request",
+        "entity": "leaveRequest"
+      },
+      "args": [
+        {
+          "name": "person",
+          "param": "p_person_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "My person id",
+            "id": "Id orang saya"
+          }
+        },
+        {
+          "name": "leaveType",
+          "param": "p_type_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "Leave type id",
+            "id": "Id jenis cuti"
+          }
+        },
+        {
+          "name": "start",
+          "param": "p_start",
+          "type": "date",
+          "required": true,
+          "description": {
+            "en": "First day",
+            "id": "Hari pertama"
+          }
+        },
+        {
+          "name": "end",
+          "param": "p_end",
+          "type": "date",
+          "required": true,
+          "description": {
+            "en": "Last day",
+            "id": "Hari terakhir"
+          }
+        },
+        {
+          "name": "reason",
+          "param": "p_reason",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Reason",
+            "id": "Alasan"
+          },
+          "maxLength": 500
+        }
+      ]
+    },
+    {
+      "fixed": {
+        "p_to": "Submitted"
+      },
+      "aliases": [
+        "submit timesheet",
+        "kirim lembar waktu"
+      ],
+      "name": "submit_timesheet",
+      "kind": "rpc",
+      "target": "transition_timesheet",
+      "description": {
+        "en": "Submit my timesheet to my approver",
+        "id": "Kirim lembar waktu saya ke penyetuju"
+      },
+      "summary": {
+        "en": "Submit timesheet",
+        "id": "Kirim lembar waktu"
+      },
+      "job": "ENG-1, ENG-2",
+      "group": "everyone",
+      "planKey": "timesheets",
+      "can": {
+        "action": "edit",
+        "entity": "timesheet"
+      },
+      "link": "/timesheets",
+      "args": [
+        {
+          "name": "timesheet",
+          "param": "p_timesheet_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "Timesheet id",
+            "id": "Id lembar waktu"
+          }
+        }
+      ]
     },
     {
       "name": "update_task_status",
