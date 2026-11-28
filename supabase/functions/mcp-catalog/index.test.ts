@@ -1,3 +1,5 @@
+import { CATALOG } from "../agent-chat/catalog/catalog.generated.ts";
+import type { CatalogAction } from "../agent-chat/catalog/types.ts";
 import { handleMcpCatalogRequest, isOutsideAction, claimProposal, createProposal } from "./index.ts";
 
 Deno.test("missing bearer is refused", async () => {
@@ -15,12 +17,28 @@ Deno.test("authenticated client discovers catalog tools", async () => {
   const { publicKey, privateKey } = await generateKeyPair("ES256", { extractable: true });
   const key = { ...(await exportJWK(publicKey)), kid: "test", alg: "ES256" };
   const token = await new SignJWT({}).setProtectedHeader({ alg: "ES256", kid: "test" }).setSubject("user").setIssuer("http://localhost/auth/v1").setAudience("authenticated").setExpirationTime("5m").sign(privateKey);
+  const otherToken = await new SignJWT({}).setProtectedHeader({ alg: "ES256", kid: "test" }).setSubject("other").setIssuer("http://localhost/auth/v1").setAudience("authenticated").setExpirationTime("5m").sign(privateKey);
   const original = globalThis.fetch;
+  let proposal: unknown;
+  let claimed = false;
+  let businessWrites = 0;
+  const fixture: CatalogAction = { name: "create_task", kind: "insert", target: "tasks", fixed: {}, args: [], description: { en: "Task", id: "Task" }, aliases: [], summary: { en: "Create task", id: "Create task" }, job: "test", group: "everyone" };
+  CATALOG.actions.push(fixture);
   globalThis.fetch = async (input, init) => {
     const req = new Request(input, init);
     if (req.url.endsWith("/.well-known/jwks.json")) return Response.json({ keys: [key] });
     if (req.url.includes("/rest/v1/")) {
-      if (req.headers.get("authorization") !== `Bearer ${token}`) throw new Error("caller token not forwarded");
+      if (![ `Bearer ${token}`, `Bearer ${otherToken}` ].includes(req.headers.get("authorization") ?? "")) throw new Error("caller token not forwarded");
+      if (req.url.includes("/agent_threads")) return Response.json({ id: "thread" });
+      if (req.url.includes("/agent_runs")) return new Response(null, { status: 201 });
+      if (req.url.includes("/agent_events")) {
+        if (req.method === "GET") return Response.json({ owner_id: "user", created_at: new Date().toISOString(), payload: proposal });
+        const body = await req.json();
+        if (body.seq === 0) { proposal = body.payload; return new Response(null, { status: 201 }); }
+        if (claimed) return Response.json({ message: "duplicate" }, { status: 409 });
+        claimed = true; return new Response(null, { status: 201 });
+      }
+      if (req.url.includes("/tasks")) { businessWrites++; return Response.json({ id: "task" }); }
       if (req.url.includes("/profiles")) return Response.json({ org_id: "org", role: "Admin" });
       if (req.url.includes("/rpc/")) return Response.json([]);
       if (req.url.includes("/projects")) return Response.json([{ id: "visible" }]);
@@ -44,7 +62,21 @@ Deno.test("authenticated client discovers catalog tools", async () => {
     if (result.isError || !JSON.stringify(result.content).includes("visible")) throw new Error("read did not return caller-visible rows");
     const closed = await client.callTool({ name: "act", arguments: { name: "draft_invoice", args: {} } });
     if (!closed.isError || !JSON.stringify(closed.content).includes("app")) throw new Error("closed action must direct the caller to the app");
-  } finally { await client.close(); globalThis.fetch = original; }
+    const proposed = await client.callTool({ name: "act", arguments: { name: "create_task", args: {} } });
+    const content = proposed.content as { type: string; text: string }[];
+    const id = JSON.parse(content[0].text).proposal_id;
+    if (!id || businessWrites !== 0) throw new Error("act must propose without writing");
+    const other = new Client({ name: "other", version: "1" });
+    try {
+      await other.connect(new StreamableHTTPClientTransport(new URL("http://localhost/mcp"), { requestInit: { headers: { Authorization: `Bearer ${otherToken}` } }, fetch: globalThis.fetch }));
+      const refused = await other.callTool({ name: "confirm_act", arguments: { proposal_id: id } });
+      if (!refused.isError || businessWrites !== 0) throw new Error("another user must not confirm");
+    } finally { await other.close(); }
+    const confirmed = await client.callTool({ name: "confirm_act", arguments: { proposal_id: id } });
+    if (confirmed.isError || Number(businessWrites) !== 1) throw new Error("confirmation must execute once");
+    const replay = await client.callTool({ name: "confirm_act", arguments: { proposal_id: id } });
+    if (!replay.isError || Number(businessWrites) !== 1) throw new Error("confirmation replay must be refused");
+  } finally { await client.close(); globalThis.fetch = original; CATALOG.actions.pop(); }
 });
 
 Deno.test("outside writes require both policy and catalog membership", () => {

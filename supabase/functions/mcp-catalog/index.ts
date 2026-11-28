@@ -1,3 +1,6 @@
+import { actAction } from "../agent-chat/actAction.ts";
+import { getPermissionCheck } from "../agent-chat/confirmedAction.ts";
+import { agentCan } from "../agent-chat/agentCan.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { readAction } from "../agent-chat/readAction.ts";
 import { loadOrgFeatureSwitches } from "../agent-chat/featureResolution.ts";
@@ -68,17 +71,37 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
       return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
     } catch { return { content: [{ type: "text" as const, text: "Unable to read records." }], isError: true }; }
   });
-  server.registerTool("act", { inputSchema: { name: z.string(), args: z.record(z.string(), z.unknown()) } }, ({ name }: { name: string }) => {
-    if (!isOutsideAction(name, CATALOG.actions)) {
-      return Promise.resolve({ content: [{ type: "text" as const, text: "Use the app for this action." }], isError: true });
-    }
-    return unavailable();
+  server.registerTool("act", { inputSchema: { name: z.string(), args: z.record(z.string(), z.unknown()) } }, async (input: { name: string; args: Record<string, unknown> }) => {
+    if (!isOutsideAction(input.name, CATALOG.actions)) return failure("Use the app for this action.");
+    try {
+      const prepared = await actAction.prepare!(input, await context());
+      if (!prepared.ok) return failure(JSON.stringify(prepared.error));
+      const proposal_id = await createProposal(client, prepared.value);
+      return { content: [{ type: "text" as const, text: JSON.stringify({ proposal_id, summary: prepared.summary }) }] };
+    } catch { return failure("Unable to prepare this action."); }
   });
-  server.registerTool("confirm_act", { inputSchema: { proposal_id: z.string() } }, unavailable);
+  server.registerTool("confirm_act", { inputSchema: { proposal_id: z.string() } }, async ({ proposal_id }: { proposal_id: string }) => {
+    try {
+      const ctx = await context();
+      const payload = await claimProposal(client, proposal_id, userId);
+      if (!payload) return failure("Proposal unavailable or expired.");
+      const validated = actAction.validatePrepared!(payload);
+      if (!validated.ok) return failure("Proposal unavailable or expired.");
+      const value = validated.value as { name: string; args: Record<string, unknown> };
+      if (!isOutsideAction(value.name, CATALOG.actions)) return failure("Use the app for this action.");
+      const permission = getPermissionCheck("act", value);
+      if (permission && !agentCan(permission.action, permission.entity, { realRole: ctx.role ?? null })) return failure("Action unavailable.");
+      const result = await actAction.run(value, { ...ctx, approvalId: proposal_id });
+      const failed = !!result && typeof result === "object" && ("error" in result || "refused" in result);
+      return { content: [{ type: "text" as const, text: JSON.stringify(result) }], ...(failed ? { isError: true } : {}) };
+    } catch { return failure("Unable to confirm this action."); }
+  });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   try { return await transport.handleRequest(req); } finally { await server.close(); }
 }
+
+function failure(message: string) { return { content: [{ type: "text" as const, text: message }], isError: true }; }
 
 function unauthorized(): Response {
   return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "Unauthorized" } }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
