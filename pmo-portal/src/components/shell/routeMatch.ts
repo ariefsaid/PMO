@@ -554,6 +554,8 @@ export function breadcrumbForPath(
   contextualParent?: ListReturnNavigation,
   routeSearch = '',
   workOrderProject?: { id: string; name: string },
+  /** `/safety-days/:id`: the day's work order, once cached (its number names the parent crumb). */
+  safetyDayWorkOrder?: { id: string; label?: string },
 ): BreadcrumbPart[] {
   const administrationBreadcrumb = administrationBreadcrumbForPath(pathname, navigate);
   if (administrationBreadcrumb) return administrationBreadcrumb;
@@ -723,6 +725,18 @@ export function breadcrumbForPath(
     ];
   }
 
+  // /safety-days/:id reads as Projects > the work order > Safety day — a record page, never "Not found" while it loads.
+  if (/^\/safety-days\/[^/]+$/.test(pathname)) {
+    return [
+      { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
+      ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
+      ...(safetyDayWorkOrder?.label ? [{ label: safetyDayWorkOrder.label, href: `/work-orders/${safetyDayWorkOrder.id}`, onClick: () => navigate?.(`/work-orders/${safetyDayWorkOrder.id}`) }] : []),
+      recordResolved && !safetyDayWorkOrder
+        ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
+        : { label: 'Safety day', i18nKey: 'safety:form.title' }, // i18n-exempt: fallback label is replaced from i18nKey at render
+    ];
+  }
+
   for (const m of MODULES) {
     // Detail route → [module link > record]. The dashboard has no detail route.
     if (m.detail) {
@@ -790,6 +804,8 @@ export function breadcrumbForPath(
 
 /** Cached index lists the breadcrumb reads to resolve a detail route's name. */
 export interface RecordLists {
+  /** The open safety day's work order (the breadcrumb's parent crumb). */
+  safetyDays?: { id: string; work_order_id: string }[];
   workOrders?: { id: string; wo_number: string | null; title: string; project_id?: string }[];
   projects?: { id: string; name: string; short_name?: string | null }[];
   opportunities?: { id: string; name: string; short_name?: string | null }[];

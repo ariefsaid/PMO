@@ -452,3 +452,20 @@ describe('FR-IMP-074 site cash routes', () => {
     expect(MODULES.find((m) => m.path === '/imprest')?.icon).toBe('site-cash');
   });
 });
+
+describe('#3093 safety day breadcrumb names the record', () => {
+  it('reads Projects > project > work order number > Safety day once the day is cached', () => {
+    const parts = breadcrumbForPath('/safety-days/sd1', undefined, undefined, true, undefined, '', { id: 'p1', name: 'Harbour' }, { id: 'wo1', label: 'WO-0007' });
+    expect(parts.map((p) => p.label)).toEqual(['Projects', 'Harbour', 'WO-0007', 'Safety day']);
+    expect(parts[2].href).toBe('/work-orders/wo1');
+    expect(parts[3].i18nKey).toBe('safety:form.title');
+  });
+  it('never reads "Not found" while the day is still loading', () => {
+    const parts = breadcrumbForPath('/safety-days/sd1');
+    expect(parts.at(-1)?.label).toBe('Safety day');
+  });
+  it('reads "Not found" only when the day is resolved and absent', () => {
+    const parts = breadcrumbForPath('/safety-days/sd1', undefined, undefined, true);
+    expect(parts.at(-1)?.i18nKey).toBe('shell.breadcrumb.recordNotFound');
+  });
+});
