@@ -10,13 +10,13 @@
  * — never a crash, never a partial render, never executable content (no
  * `dangerouslySetInnerHTML`, no `eval`, no iframe anywhere in this module).
  */
-import React from 'react';
+import React, { useMemo } from 'react';
 import { WIDGET_PAYLOAD_SCHEMA, type WidgetPayload } from '@/src/lib/agent/widgets/schema';
 import { renderWidget } from './registry';
 import { WidgetFallback } from './WidgetFallback';
 
 export const WidgetSlot: React.FC<{ widget: unknown }> = ({ widget }) => {
-  const parsed = WIDGET_PAYLOAD_SCHEMA.safeParse(widget); // FR-ATC-004 — SAME schema, second gate
+  const parsed = useMemo(() => WIDGET_PAYLOAD_SCHEMA.safeParse(widget), [widget]); // FR-ATC-004 — SAME schema, second gate
   if (!parsed.success) {
     return (
       <WidgetFallback />

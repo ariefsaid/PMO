@@ -122,7 +122,7 @@ describe('AssistantPanel — ask-user question flow (ADR-0045 §2)', () => {
         yield makeEvent('assistant', { runId, text: 'Here are your over-budget projects:' });
         yield makeEvent('artifact', { runId, payload: { kind: 'widget', widget: {
           kind: 'data_table', columns: [{ key: 'name', label: 'Project' }, { key: 'overage', label: 'Overage' }],
-          rows: [{ id: 'p1', name: 'Refinery Expansion Alpha', overage: '$42,000' }, { id: 'p2', name: 'Pipeline Retrofit Beta', overage: '$8,500' }], caption: 'Over-budget projects',
+          rows: [{ id: 'p1', name: 'Sample project one', overage: '$42,000' }, { id: 'p2', name: 'Sample project two', overage: '$8,500' }], caption: 'Over-budget projects',
         } } });
         yield makeEvent('status', { runId, payload: { kind: 'question', questionId: 'q-region', prompt: 'Would you like to see this by region or by client?', options: [{ id: 'region', label: 'By region' }, { id: 'client', label: 'By client' }] } });
       },
@@ -136,18 +136,19 @@ describe('AssistantPanel — ask-user question flow (ADR-0045 §2)', () => {
     finally { release(); }
     const table = await screen.findByRole('table');
     expect(screen.getByRole('columnheader', { name: 'Project' })).toBeVisible();
-    expect(screen.getByRole('cell', { name: 'Refinery Expansion Alpha' })).toBeVisible();
-    expect(screen.getByRole('cell', { name: 'Pipeline Retrofit Beta' })).toBeVisible();
+    expect(screen.getByRole('rowheader', { name: 'Sample project one' })).toBeVisible();
+    expect(screen.getByRole('rowheader', { name: 'Sample project two' })).toBeVisible();
     expect(screen.queryByText(/\| Project \|/)).not.toBeInTheDocument();
-    const question = await screen.findByRole('group', { name: /would you like to see this by region or by client/i });
+    const question = await screen.findByRole('region', { name: /would you like to see this by region or by client/i });
     expect(runtime.createRunSpy).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole('button', { name: 'By region' }));
+    await user.click(screen.getByRole('radio', { name: 'By region' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(runtime.controlSpy).toHaveBeenCalledWith(runId, 'answer', { questionId: 'q-region', optionId: 'region', freeText: undefined }));
     expect(await screen.findByText(/grouped by region/i)).toBeVisible();
     expect(table).toBeVisible();
     expect(question).toBeVisible();
     expect(runtime.createRunSpy).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.getByRole('button', { name: /send message/i })).toBeVisible());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^send$/i })).toBeVisible());
     expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
   });
 
@@ -163,16 +164,17 @@ describe('AssistantPanel — ask-user question flow (ADR-0045 §2)', () => {
     ]));
     renderPanel(runtime);
     await user.type(screen.getByRole('textbox', { name: /ask a question/i }), 'show my projects{Enter}');
-    const group = await screen.findByRole('group', { name: /which project set should i show/i });
+    const group = await screen.findByRole('region', { name: /which project set should i show/i });
     expect(group).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Active projects' }));
+    await user.click(screen.getByRole('radio', { name: 'Active projects' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(runtime.controlSpy).toHaveBeenCalledWith(runId, 'answer', { questionId: 'q-1', optionId: 'active', freeText: undefined }));
     expect(await screen.findByText('Showing active projects.')).toBeVisible();
     expect(group).toBeVisible();
     expect(runtime.createRunSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('AC-ATC-017-unit tapping a question chip calls runtime.control(runId,"answer",...) and continues the same run', async () => {
+  it('AC-ATC-017-unit selecting and continuing a question calls runtime.control(runId,"answer",...) and continues the same run', async () => {
     const user = userEvent.setup();
     const runId = 'q-run-1';
     const runtime = makeFakeRuntime(runId);
@@ -200,15 +202,16 @@ describe('AssistantPanel — ask-user question flow (ADR-0045 §2)', () => {
     await user.type(textarea, 'log a call');
     await user.keyboard('{Enter}');
 
-    await waitFor(() => {
-      expect(screen.getByText('Which project is this for?')).toBeInTheDocument();
-    });
+    await screen.findByRole('region', { name: 'Which project is this for?' });
 
-    await user.click(screen.getByRole('button', { name: 'Alpha' }));
+    await user.click(screen.getByRole('radio', { name: 'Alpha' }));
+    expect(runtime.controlSpy).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     await waitFor(() => {
       expect(runtime.controlSpy).toHaveBeenCalledWith(runId, 'answer', { questionId: 'q1', optionId: 'a', freeText: undefined });
     });
+    await waitFor(() => expect(textarea).toHaveFocus());
 
     // Same run continues to a final assistant answer — no new createRun.
     await waitFor(() => {
@@ -239,9 +242,7 @@ describe('AssistantPanel — ask-user question flow (ADR-0045 §2)', () => {
     await user.type(textarea, 'log a call');
     await user.keyboard('{Enter}');
 
-    await waitFor(() => {
-      expect(screen.getByText('Which project is this for?')).toBeInTheDocument();
-    });
+    await screen.findByRole('region', { name: 'Which project is this for?' });
 
     // A distinct polite status announcement tells SR users WHY the run is
     // paused, mirroring "A write action awaits your decision" for approvals.

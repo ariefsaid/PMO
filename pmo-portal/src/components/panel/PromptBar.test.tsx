@@ -5,6 +5,22 @@ import userEvent from '@testing-library/user-event';
 import { PromptBar } from './PromptBar';
 
 describe('PromptBar — focus through a run (#2047 accessibility audit)', () => {
+  it('AC-ACG-047 exposes an icon-only Send control that stays disabled until there is text', () => {
+    const onSend = vi.fn();
+    const { rerender } = render(
+      <PromptBar value="" onChange={() => {}} running={false} onSend={onSend} onStop={() => {}} />,
+    );
+
+    const emptySend = screen.getByRole('button', { name: 'Send' });
+    expect(emptySend).toBeDisabled();
+    expect(screen.queryByText(/^Send$/)).not.toBeInTheDocument();
+
+    rerender(
+      <PromptBar value="a question" onChange={() => {}} running={false} onSend={onSend} onStop={() => {}} />,
+    );
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+  });
+
   it('AC-2047-A11Y-2 keeps the textarea enabled and focused when a run starts and ends', async () => {
     const Harness = () => {
       const [running, setRunning] = useState(false);
@@ -21,7 +37,7 @@ describe('PromptBar — focus through a run (#2047 accessibility audit)', () => 
     const user = userEvent.setup();
     render(<Harness />);
 
-    await user.click(screen.getByRole('button', { name: /send message/i }));
+    await user.click(screen.getByRole('button', { name: /^send$/i }));
     const textarea = screen.getByRole('textbox', { name: /ask a question/i });
     expect(textarea).not.toBeDisabled();
     // Round 3 (#2047): the field stays editable through a run, so it is never read-only.
@@ -45,7 +61,7 @@ describe('PromptBar — focus through a run (#2047 accessibility audit)', () => 
       );
     };
     render(<Harness />);
-    await user.click(screen.getByRole('button', { name: /send message/i }));
+    await user.click(screen.getByRole('button', { name: /^send$/i }));
     screen.getByRole('button', { name: 'elsewhere' }).focus();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'elsewhere' }));
   });
@@ -92,7 +108,7 @@ describe('PromptBar — focus through a run (#2047 accessibility audit)', () => 
     expect(onSend).not.toHaveBeenCalled();
     expect(textarea).toHaveValue('next question');
     expect(screen.getByRole('button', { name: /stop generating/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /send message/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^send$/i })).not.toBeInTheDocument();
   });
 
   it('AC-2047-UX-1 after the run ends the typed text is still there and Send sends it once', async () => {
@@ -104,7 +120,7 @@ describe('PromptBar — focus through a run (#2047 accessibility audit)', () => 
     await user.click(screen.getByRole('button', { name: 'end run' }));
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.getByRole('textbox', { name: /ask a question/i })).toHaveValue('next question');
-    await user.click(screen.getByRole('button', { name: /send message/i }));
+    await user.click(screen.getByRole('button', { name: /^send$/i }));
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 

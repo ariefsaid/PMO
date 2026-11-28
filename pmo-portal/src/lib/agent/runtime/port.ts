@@ -251,6 +251,8 @@ export interface QuestionPayload {
   prompt: string;
   options: { id: string; label: string }[];
   allowFreeText?: boolean;
+  stepNumber?: number;
+  stepCount?: number;
 }
 
 /** The answer wire shape carried on a re-POST resolving a pending question (DEC-1). */

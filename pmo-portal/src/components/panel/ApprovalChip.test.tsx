@@ -9,12 +9,18 @@
  * Note: AC-AW-013..017 wired through AssistantPanel are in AssistantPanel.test.tsx.
  * These tests cover the ApprovalChip component in isolation.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { axeViolations } from '../__tests__/axe';
+import { BahasaProvider } from '@/test/bahasa';
+import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { ApprovalChip } from './ApprovalChip';
+
+afterEach(() => {
+  setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
+});
 
 describe('ApprovalChip', () => {
   const defaultProps = {
@@ -86,9 +92,52 @@ describe('ApprovalChip', () => {
 
   it('AC-AW-016 approving state: buttons disabled while in-flight', () => {
     render(<ApprovalChip {...defaultProps} state="approving" />);
-    // During approving, buttons should be disabled
-    const buttons = screen.queryAllByRole('button');
-    buttons.forEach((btn) => expect(btn).toBeDisabled());
+    expect(screen.getByRole('button', { name: /approve/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /deny/i })).toBeDisabled();
+  });
+
+  it('AC-ACG-040 shows safe label-value rows from the server-validated arguments', () => {
+    render(
+      <BahasaProvider locale="en">
+        <ApprovalChip {...defaultProps} structuredArgs={{ project: 'North site', lines: [{ quantity: 2 }, { quantity: 5 }] }} />
+      </BahasaProvider>,
+    );
+    expect(screen.getByText('Project')).toBeInTheDocument();
+    expect(screen.getByText('North site')).toBeInTheDocument();
+    expect(screen.getByText('Lines')).toBeInTheDocument();
+    expect(screen.getByText('2 items')).toBeInTheDocument();
+  });
+
+  it('formats numeric approval arguments with the active number locale', () => {
+    setActiveLocale({ locale: 'en', numberLocale: 'id-ID', timezone: 'UTC' });
+    render(<ApprovalChip {...defaultProps} structuredArgs={{ count: 1234.5 }} />);
+    expect(screen.getByText('1.234,5')).toBeInTheDocument();
+  });
+
+  it('dismisses the card into a compact summary that can be reopened for a decision', async () => {
+    const user = userEvent.setup();
+    render(<ApprovalChip {...defaultProps} structuredArgs={{ project: 'North site' }} />);
+    await user.click(screen.getByRole('button', { name: 'Dismiss approval card' }));
+    expect(screen.queryByText('North site')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.getByText('North site')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /approve/i })).toBeInTheDocument();
+  });
+
+  it('keeps the resolved status visible when a completed card is collapsed', async () => {
+    const user = userEvent.setup();
+    render(<ApprovalChip {...defaultProps} state="approved" />);
+    await user.click(screen.getByRole('button', { name: 'Dismiss approval card' }));
+    expect(screen.getByText('Approved ✓')).toBeInTheDocument();
+    expect(screen.queryByText('Decision required')).not.toBeInTheDocument();
+  });
+
+  it('AC-ACG-044 renders a database refusal message and removes write actions', () => {
+    render(<ApprovalChip {...defaultProps} state="refused" refusalMessage="The request is no longer available." />);
+    expect(screen.getByRole('alert')).toHaveTextContent('The request is no longer available.');
+    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /deny/i })).not.toBeInTheDocument();
   });
 
   // ── AC-AW-017: axe-core zero violations ──────────────────────────────────────

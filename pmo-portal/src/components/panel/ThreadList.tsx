@@ -1,7 +1,7 @@
 /**
  * ThreadList — the caller's own recent conversation threads (FR-AGP-020, AC-AGP-019).
- * Semantic <ul aria-label="Recent conversations">; each row a keyboard-operable
- * <button> (NFR-AGP-A11Y-003). Props arrive already ordered (pinned-first, then
+ * Semantic tab strip with a keyboard-operable <button role="tab"> per conversation
+ * (NFR-AGP-A11Y-003). Props arrive already ordered (pinned-first, then
  * recency — DAL owns the order, listAgentThreads) — this component renders as given.
  * Scope safety: the DAL only returns the caller's own live rows (RLS) — this
  * component never receives another user's thread.
@@ -12,6 +12,7 @@ import type { AgentThreadListItem } from '@/src/lib/db/agentThreads';
 
 interface ThreadListProps {
   threads: AgentThreadListItem[];
+  activeThreadId?: string | null;
   /** ADR-0043 (FR-AGP-021): resume-on-open needs the thread's latest run id (null when
    * the thread has no runs yet). */
   onOpen: (threadId: string, latestRunId: string | null) => void;
@@ -30,19 +31,40 @@ function scopeLabel(scope: AgentThreadListItem['scope']): string | null {
   return null;
 }
 
-export const ThreadList: React.FC<ThreadListProps> = ({ threads, onOpen }) => {
+export const ThreadList: React.FC<ThreadListProps> = ({ threads, activeThreadId, onOpen }) => {
   const { t } = useTranslation('assistantPanel');
   return (
-    <div className="border-b border-border px-2 py-2">
-      <ul aria-label={t('recentConversations', 'Recent conversations')} className="flex flex-col gap-0.5">
-        {threads.map((thread) => {
+    <div className="border-b border-border px-3 py-2">
+      <ul role="tablist" aria-label={t('recentConversations', 'Recent conversations')} className="flex gap-1 overflow-x-auto pb-1">
+        {threads.map((thread, index) => {
           const label = scopeLabel(thread.scope);
+          const active = activeThreadId === undefined ? index === 0 : thread.id === activeThreadId;
           return (
-            <li key={thread.id}>
+            <li key={thread.id} role="presentation">
               <button
                 type="button"
                 onClick={() => onOpen(thread.id, thread.latestRunId)}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                role="tab"
+                aria-selected={active}
+                tabIndex={active || (activeThreadId === null && index === 0) ? 0 : -1}
+                onKeyDown={(event) => {
+                  const lastIndex = threads.length - 1;
+                  const nextIndex = event.key === 'ArrowRight'
+                    ? (index + 1) % threads.length
+                    : event.key === 'ArrowLeft'
+                      ? (index - 1 + threads.length) % threads.length
+                      : event.key === 'Home'
+                        ? 0
+                        : event.key === 'End'
+                          ? lastIndex
+                          : index;
+                  if (nextIndex === index) return;
+                  event.preventDefault();
+                  event.currentTarget.closest('[role="tablist"]')
+                    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]
+                    ?.focus();
+                }}
+                className={`flex min-h-10 max-w-56 min-w-36 items-center gap-2 rounded-md border-b-2 px-3 py-1.5 text-left text-sm text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? 'border-primary font-medium' : 'border-transparent'}`}
               >
                 {thread.pinned_at !== null && (
                   <span
@@ -66,9 +88,7 @@ export const ThreadList: React.FC<ThreadListProps> = ({ threads, onOpen }) => {
           );
         })}
       </ul>
-      {threads.length === 0 && (
-        <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('noConversations', 'No conversations yet.')}</p>
-      )}
+      {threads.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('noConversations', 'No conversations yet.')}</p>}
     </div>
   );
 };

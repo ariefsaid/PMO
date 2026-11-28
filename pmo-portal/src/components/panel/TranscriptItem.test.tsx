@@ -7,7 +7,8 @@
  * events to those components (the integration wiring itself).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 
@@ -104,11 +105,14 @@ describe('TranscriptItem — question routing (FR-ATC-009)', () => {
       createdAt: 'x',
     };
     renderItem(ev);
-    expect(screen.getByText('Which project?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Alpha' })).toBeInTheDocument();
+    const question = screen.getByRole('region', { name: 'Which project?' });
+    expect(within(question).getByText('Which project?', { selector: 'p' })).toBeInTheDocument();
+    expect(within(question).getByRole('group', { name: 'Which project?' })).toBeInTheDocument();
+    expect(within(question).getByRole('radio', { name: 'Alpha' })).toBeInTheDocument();
   });
 
-  it('tapping a question chip calls onAnswer(questionId, optionId, undefined)', () => {
+  it('selecting and continuing a question calls onAnswer(questionId, optionId, undefined)', async () => {
+    const user = userEvent.setup();
     mockAgentAssistant.value = true;
     const onAnswer = vi.fn();
     const ev: AgentEvent = {
@@ -119,7 +123,9 @@ describe('TranscriptItem — question routing (FR-ATC-009)', () => {
       createdAt: 'x',
     };
     renderItem(ev, { onAnswer });
-    screen.getByRole('button', { name: 'Alpha' }).click();
+    await user.click(screen.getByRole('radio', { name: 'Alpha' }));
+    expect(onAnswer).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(onAnswer).toHaveBeenCalledWith('q1', 'a', undefined);
   });
 
@@ -162,10 +168,10 @@ describe('TranscriptItem — question routing (FR-ATC-009)', () => {
       createdAt: 'x',
     };
     renderItem(ev, { phase: 'out-of-credits' });
-    expect(screen.getByRole('button', { name: 'Alpha' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Alpha' })).toBeDisabled();
   });
 
-  it('F3 a resolved question (answeredMap has this questionId) renders chips disabled with the chosen option indicated', () => {
+  it('F3 a resolved question shows the chosen answer and no longer offers choices', () => {
     mockAgentAssistant.value = true;
     const ev: AgentEvent = {
       id: 'e9',
@@ -183,10 +189,10 @@ describe('TranscriptItem — question routing (FR-ATC-009)', () => {
       createdAt: 'x',
     };
     renderItem(ev, { answeredMap: { q1: { optionId: 'a' } } });
-    const alpha = screen.getByRole('button', { name: 'Alpha' });
-    expect(alpha).toBeDisabled();
-    expect(alpha).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Beta' })).toBeDisabled();
+    const question = screen.getByRole('region', { name: 'Which project?' });
+    expect(within(question).getByText(/you answered/i)).toBeInTheDocument();
+    expect(within(question).getByText('Alpha')).toBeInTheDocument();
+    expect(within(question).queryByRole('radio')).not.toBeInTheDocument();
   });
 
   it('F3 a resolved free-text question renders the resolved answer text', () => {
