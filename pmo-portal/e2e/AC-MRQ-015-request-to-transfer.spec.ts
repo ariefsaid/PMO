@@ -58,7 +58,7 @@ async function decide(page: Page, email: string, requestUrl: string) {
 test('AC-MRQ-015: a field controller raises an over-plan request on a phone, three approvers act in order, and the transfer draft is reachable from the request', async ({ page }) => {
   const { item, wo, warehouse, site } = await fixture();
 
-  // Field controller (the Engineer) raises it. The work order has no material plan, so the line is over plan and needs a reason.
+  // Field controller (the Engineer) raises it. The work order has no material plan, so the line says "No plan yet" (#3098, not "Over plan") and still needs a reason.
   await signIn(page, 'engineer@acme.test');
   await page.goto('/material-requests/new');
   await pick(page, /^project/i, SEED_PROJECT_NAME);
@@ -66,10 +66,10 @@ test('AC-MRQ-015: a field controller raises an over-plan request on a phone, thr
   await page.getByLabel('Deliver to').selectOption({ label: `${site.code} · ${site.name}` });
   await page.getByLabel(/^item/i).selectOption({ label: `${item.code} · ${item.name}` });
   await page.getByLabel(/^quantity/i).fill('7');
-  await expect(page.getByTestId('mrq-plan')).toContainText('Over plan');
+  await expect(page.getByTestId('mrq-plan')).toContainText('No plan yet');
   await page.getByRole('button', { name: 'Send for approval' }).click();
   await expect(page.getByText(/give a reason/i)).toBeVisible();
-  await page.getByLabel(/why do you need more than the plan/i).fill('Extra pour on the east slab');
+  await page.getByLabel(/why do you need this without a plan/i).fill('Extra pour on the east slab');
   await page.getByRole('button', { name: 'Send for approval' }).click();
   await expect(page).toHaveURL(/\/material-requests\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   const requestUrl = new URL(page.url()).pathname;
