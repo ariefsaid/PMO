@@ -1,7 +1,7 @@
 -- default_approvers.test.sql — the defaults that work without an Admin setting (default-approvers.spec.md).
 -- AC-001 Buyer orders by default · AC-002 Admin saves an explicit list (an empty one refuses) and resets to the default ·
 -- AC-007 Project Control Manager reviews quantity changes by default, never the author, editor or submitter; an Engineer and a
--- reviewer of another organisation are refused. Migration under test: 2819_default_approvers.sql.
+-- reviewer of another organisation are refused. Migration under test: 2824_default_approvers.sql.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   actor_may_order_purchases: replace array['buyer'] by array[]::text[] ...... 'AC-001 Buyer may order by default'
 --   actor_may_order_purchases: drop the org_built_in_roles_enabled guard ....... 'AC-001 built-in roles off: nobody orders by default'

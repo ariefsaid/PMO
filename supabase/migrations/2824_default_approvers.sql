@@ -1,4 +1,4 @@
--- Default ordering and quantity reviewers. Rollback: rollback/2819_default_approvers_down.sql.
+-- Default ordering and quantity reviewers. Rollback: rollback/2824_default_approvers_down.sql.
 -- drops: actor_may_order_purchases() | "select coalesce((" | Resolve an absent setting to the Buyer default.
 -- drops: actor_may_order_purchases() | "select bool_or(public.holds_job_role(auth.uid(), k)" | Preserve the held-role check while resolving the default.
 -- drops: actor_may_order_purchases() | "from public.purchase_order_settings s cross join lateral unnest(s.order_job_roles) k" | Unnest the effective default even when no setting row exists.
