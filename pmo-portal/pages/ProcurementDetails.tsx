@@ -394,8 +394,9 @@ const ProcurementDetails: React.FC = () => {
   // A person the database lets order purchases (actor_may_order_purchases, the same gate the record read uses) opens any purchase
   // of the organisation; money stays behind the access-level views below.
   const namedApprover = p.status === 'Requested' && Boolean(currentUser?.id && p.approvalRoute?.approvers.some((a) => a.id === currentUser.id));
-  const billJobScope = role === 'Engineer' && (currentUser?.built_in_role === 'buyer'
-    || (currentUser?.built_in_role === 'equipment_officer' && p.rental_from != null));
+  // A buyer in the ordering audience is already admitted by mayOrderByRole; only the officer's rental scope is added here.
+  const billJobScope = role === 'Engineer' && currentUser?.built_in_role === 'equipment_officer' && p.rental_from != null;
+  const billJobRole = role === 'Engineer' && (currentUser?.built_in_role === 'buyer' || currentUser?.built_in_role === 'equipment_officer');
   const ordinaryRecordScope = namedApprover || mayOrderByRole || billJobScope || (role === 'Engineer'
     ? raisedByMe
     : role === 'Project Manager'
@@ -634,7 +635,7 @@ const ProcurementDetails: React.FC = () => {
     canReceive: isRequester || RECEIPT_ROLES.has(role),
     canInvoicePay: INVOICE_PAY_ROLES.has(role),
     canInvoice: canRecordVendorBill,
-                canRequest: !billJobScope,
+                canRequest: !billJobRole,
   });
   const recordKindLabels: Record<RecordKind, string> = {
     purchase_request: t('procurementRecord:record.purchaseRequest', 'Purchase request'),
@@ -938,7 +939,8 @@ const ProcurementDetails: React.FC = () => {
             ProcurementRecordsSection / DocRow / ProcurementDocumentsSection removed. ░░ */}
         {tab === 'files' && (
           <RecordStack>
-            {(!isEngineer || may('view', 'procurementInvoice')) ? <ProcurementLedger
+            {(!isEngineer || may('view', 'procurementInvoice', { mayOrderPurchases: mayOrderByRole })) ? <ProcurementLedger
+              mayOrderPurchases={mayOrderByRole}
               detail={p}
               rows={ledgerRows}
               procurementId={p.id}
@@ -969,7 +971,7 @@ const ProcurementDetails: React.FC = () => {
                 canReceive: isRequester || RECEIPT_ROLES.has(role),
                 canInvoicePay: INVOICE_PAY_ROLES.has(role),
                 canInvoice: canRecordVendorBill,
-                canRequest: !billJobScope,
+                canRequest: !billJobRole,
               })}
               autoOpenFirstDocument={autoOpenFirstDocument}
               onAutoOpenFirstDocumentConsumed={() => setAutoOpenFirstDocument(null)}

@@ -124,11 +124,19 @@ describe('a Buyer (job role at Engineer access level) on an approved purchase it
     expect(screen.queryByRole('menuitem', { name: 'Purchase request' })).not.toBeInTheDocument();
   });
 
-  it('AC-VBJR-004 a buyer reads the purchase even without ordering authority', () => {
+  it('AC-VBJR-005 a buyer the ordering setting does not name is refused the same record, as before', () => {
     h.mayOrder = false;
     renderAt('/procurement/proc-001/overview');
-    expect(screen.queryByTestId('procurement-no-access')).not.toBeInTheDocument();
+    expect(screen.getByTestId('procurement-no-access')).toBeInTheDocument();
     expect(screen.queryByTestId('buyer-set-supplier')).not.toBeInTheDocument();
+  });
+
+  it('AC-VBJR-005 a buyer outside the ordering setting sees no bill section on a purchase they raised', () => {
+    h.mayOrder = false;
+    h.detail.data = { ...procurement, requested_by_id: 'buyer', invoices: [{ id: 'bill-1', vi_number: 'VI-1' }] };
+    renderAt('/procurement/proc-001/files');
+    expect(screen.queryByTestId('procurement-no-access')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Bill row' })).not.toBeInTheDocument();
   });
 
   it('is offered no supplier action once the purchase is past approval or already names one', () => {
