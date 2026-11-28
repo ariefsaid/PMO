@@ -27,7 +27,7 @@ function chip() {
   return screen.getByRole('button', { name: /account menu/i });
 }
 
-afterEach(async () => { setOrgRoleNames({}); await i18n.changeLanguage('en'); });
+afterEach(async () => { vi.restoreAllMocks(); setOrgRoleNames({}); await i18n.changeLanguage('en'); });
 
 describe('AccountMenu chip shows the job role (#3094)', () => {
   it.each([
@@ -50,6 +50,12 @@ describe('AccountMenu chip shows the job role (#3094)', () => {
     user = { role: 'Engineer', built_in_role: 'storekeeper' };
     setOrgRoleNames({ en: { storekeeper: 'Yard Lead' } });
     expect(chip()).toHaveTextContent('Yard Lead');
+  });
+
+  it('AC-3094-001: before i18next has a language the chip still renders (English), never crashes the shell', () => {
+    user = { role: 'Engineer', built_in_role: 'storekeeper' };
+    vi.spyOn(i18n, 'language', 'get').mockReturnValue(undefined as unknown as string);
+    expect(chip()).toHaveTextContent('Storekeeper');
   });
 
   it('AC-3094-001: with no job role the chip falls back to the access level', () => {
