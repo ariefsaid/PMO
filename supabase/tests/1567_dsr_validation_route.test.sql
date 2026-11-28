@@ -325,11 +325,12 @@ select throws_ok(
   $$ select public.dsr_validate('15670000-0000-0000-0000-000000000301') $$,
   '42501', null, '1567: an Executive absent from the route is refused by the write authority');
 
--- A bystander Engineer is absent and refused.
+-- FR-RSD-003 (28 Nov ruling): an unkeyed Engineer fills quantity_surveyor by default, so this bystander now
+-- passes the gate (the photo check follows) even though the route never named them.
 select pg_temp._as('15670000-0000-0000-0000-0000000000a5');
 select throws_ok(
   $$ select public.dsr_validate('15670000-0000-0000-0000-000000000301') $$,
-  '42501', null, '1567: a bystander absent from the route is refused');
+  '23514', null, '1567: a bystander Engineer validates by default (FR-RSD-003); the route is not what refuses them');
 
 -- The author is absent (SoD) and refused.
 select pg_temp._as('15670000-0000-0000-0000-0000000000a1');
@@ -349,11 +350,12 @@ select throws_ok(
   $$ select public.dsr_validate('15670000-0000-0000-0000-000000000304') $$,
   '42501', null, '1567: the light assigned PM cannot validate, matching their absence');
 
--- The wrong-role assignee is absent and refused.
+-- FR-RSD-003 (28 Nov ruling): the wrong-role assignee is an unkeyed Engineer and now passes the gate by default
+-- (the photo check follows); the route's PM rule alone no longer refuses them.
 select pg_temp._as('15670000-0000-0000-0000-0000000000a9');
 select throws_ok(
   $$ select public.dsr_validate('15670000-0000-0000-0000-000000000305') $$,
-  '42501', null, '1567: the non-Project-Manager assignee cannot validate');
+  '23514', null, '1567: the non-Project-Manager assignee validates by default (FR-RSD-003)');
 
 -- The Finance-only organisation's Finance person is in the route and can validate.
 select pg_temp._as('15670000-0000-0000-0000-0000000000c2');
