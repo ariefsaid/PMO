@@ -1,3 +1,4 @@
+import { findAction } from "../agent-chat/catalog/findAction.ts";
 import { serveWithErrorReporting } from "../_shared/serveWithErrorReporting.ts";
 import { actAction } from "../agent-chat/actAction.ts";
 import { getPermissionCheck } from "../agent-chat/confirmedAction.ts";
@@ -59,8 +60,12 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
     return { jwt: token!, userId, orgId: data.org_id, role: data.role, supabase: client as unknown as DeputyContext["supabase"], featureSwitches: await loadOrgFeatureSwitches(client) };
   }
   const server = new McpServer({ name: "pmo-catalog", version: "1.0.0" });
-  const unavailable = () => Promise.resolve({ content: [{ type: "text" as const, text: "Catalog is not available yet." }], isError: true });
-  server.registerTool("find", { inputSchema: { query: z.string().min(1).max(200), kind: z.enum(["record", "action", "guide"]).optional(), limit: z.number().int().min(1).max(8).optional() } }, unavailable);
+  server.registerTool("find", { inputSchema: { query: z.string().min(1).max(200), kind: z.enum(["record", "action", "guide"]).optional(), limit: z.number().int().min(1).max(8).optional() } }, async (input: unknown) => {
+    try {
+      const result = await findAction.run(input, await context());
+      return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+    } catch { return failure("Unable to search the catalog."); }
+  });
   server.registerTool("read", { inputSchema: {
     entity: z.string().max(64), columns: z.array(z.string()).optional(),
     filter: z.array(z.object({ column: z.string(), op: z.enum(["eq", "in", "neq", "lt", "lte", "gt", "gte"]), value: z.unknown() }).strict()).min(1).max(3).optional(),
