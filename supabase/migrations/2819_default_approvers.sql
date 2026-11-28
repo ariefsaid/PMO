@@ -64,7 +64,7 @@ end $$;
 create or replace function public.actor_may_order_purchases() returns boolean
   language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select coalesce((select bool_or(public.holds_job_role(auth.uid(), k)
-                                 and public.actor_built_in_role() is not distinct from k)
+                                 and public.actor_built_in_role() is not distinct from k)                             -- mut:order_holds_key
     from unnest(coalesce((select s.order_job_roles from public.purchase_order_settings s
                           where s.org_id = public.auth_org_id()),
                          case when public.org_built_in_roles_enabled(public.auth_org_id()) then array['buyer']::text[]
