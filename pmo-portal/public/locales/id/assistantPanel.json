@@ -239,5 +239,10 @@
     "label": "Tabel catatan",
     "rowNumber": "#",
     "value": "Catatan"
+  },
+  "turnSummary": {
+    "toolCalls_one": "{{count}} panggilan alat",
+    "toolCalls_other": "{{count}} panggilan alat",
+    "duration": "{{count}} dtk"
   }
 }

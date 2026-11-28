@@ -239,5 +239,10 @@
     "label": "Records table",
     "rowNumber": "#",
     "value": "Record"
+  },
+  "turnSummary": {
+    "toolCalls_one": "{{count}} tool call",
+    "toolCalls_other": "{{count}} tool calls",
+    "duration": "{{count}}s"
   }
 }
