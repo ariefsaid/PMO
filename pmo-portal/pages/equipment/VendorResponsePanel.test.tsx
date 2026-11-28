@@ -6,7 +6,7 @@ import { ToastProvider } from '@/src/components/ui';
 
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string, ready: true,
-  rows: [] as unknown[], pending: false, error: false, refetch: vi.fn(), clear: vi.fn(),
+  rows: [] as unknown[], pending: false, error: false, refetch: vi.fn(), clear: vi.fn(), record: vi.fn(),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
 vi.mock('@/src/hooks/useVendorResponse', () => ({
@@ -14,7 +14,7 @@ vi.mock('@/src/hooks/useVendorResponse', () => ({
   useVendorNames: () => (id: string) => id === 'v1' ? 'Acme Rental' : id,
   formatDuration: (_t: unknown, m: number | null) => (m == null ? '—' : m === 90 ? '1 h 30 min' : `${m} min`),
   useBreakdowns: () => ({ data: h.rows, isPending: h.pending, isError: h.error, refetch: h.refetch }),
-  useRecordVendorResponse: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRecordVendorResponse: () => ({ mutateAsync: h.record, isPending: false }),
   useClearVendorResponse: () => ({ mutateAsync: h.clear, isPending: false }),
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2024-06-01' }));
@@ -53,6 +53,20 @@ describe('VendorResponsePanel (#2702)', () => {
     ui({ id: 'a1', ownership: 'rented' });
     expect(screen.getByText('Awaiting response')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Record response' })).toBeInTheDocument();
+  });
+  it('#3091 the Engineer holding the Equipment Officer job picks only a day and the response is sent and saved', async () => {
+    h.role = 'Engineer';
+    h.record.mockReset(); h.record.mockResolvedValue('id');
+    ui({ id: 'a1', ownership: 'rented' });
+    await userEvent.click(screen.getByRole('button', { name: 'Record response' }));
+    const day = screen.getAllByRole('textbox')[0];
+    fireEvent.change(day, { target: { value: '5 Mar 2024' } });
+    fireEvent.blur(day);
+    await userEvent.click(screen.getByRole('button', { name: 'Save response' }));
+    expect(h.record).toHaveBeenCalledWith(expect.objectContaining({
+      asset_id: 'a1', period_start: '2024-03-04', responded_at: new Date(2024, 2, 5, 0, 0).toISOString(), reported_at: null }));
+    expect((await screen.findAllByText('Vendor response saved')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Nothing was saved: your entries are still here.')).toBeNull();
   });
   it('shows the response time but no action to Finance', () => {
     h.role = 'Finance';
