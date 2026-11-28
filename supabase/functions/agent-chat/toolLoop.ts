@@ -14,7 +14,9 @@ import { keyForTool, isToolAllowed, isKeyEnabled, notOnPlanError, type FeatureSw
 import { runComposeView } from './actions.ts';
 import { heartbeat } from './persistence.ts';
 import { recordErrorEvent } from '../_shared/errorEvent.ts';
-import { buildTools, BASE_ACTION_BY_NAME } from './actionCatalog.ts';
+import { buildTools, actionForMode } from './actionCatalog.ts';
+import { modeOf } from './toolMode.ts';
+import { makeSourceCollector } from './answerSources.ts';
 import { stepLabel, buildDataTableWidgetFromQueryResult, isRenderedAnswer, timedSpan, makeId } from './turnPresentation.ts';
 import {
   dispatchAction,
@@ -124,6 +126,8 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
       await recordUsage({ supabase: deps.usage.supabase, runId: runIdForUsage, orgId }, response, deps.usageAction ?? 'chat', durationMs);
     }
   };
+  const lang = deputyCtx.language === 'id' ? 'id' : 'en';
+  const sources = makeSourceCollector(lang);
   const emitFinalDraft = async function* (draft: string, transcript: ModelMessage[]): AsyncGenerator<AgentEvent> {
     let finalText = draft;
     if (deps.verifyAnswer !== false && Date.now() - turnStartedAt <= TURN_CHECK_BUDGET_MS) {
@@ -153,14 +157,15 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
         await recordModelUsage(checkResp, Date.now() - checkStartedAt, transcript);
       }
     }
-    yield emit('assistant', { text: finalText });
+    yield emit('assistant', { text: finalText, ...sources.fields() });
   };
 
-  const tools = buildTools(allowCompose ? deps.composeEnabled : false, deputyCtx.featureSwitches);
+  const mode = modeOf(deps);
+  const tools = buildTools(allowCompose ? deps.composeEnabled : false, deputyCtx.featureSwitches, mode);
   deps.ai?.setTools(tools.map((t) => `${t.function.name}: ${t.function.description.split('.')[0].slice(0, 120)}`));
   // compose_view is dispatched separately (divergence 1); the base lookup is the shared
   // module-level map — rebuilt per call it would duplicate BASE_ACTION_BY_NAME exactly.
-  const actionByName = BASE_ACTION_BY_NAME;
+  const actionByName = { get: (name: string) => actionForMode(name, mode), has: (name: string) => actionForMode(name, mode) !== undefined };
 
   /** Safe JSON parse for tool args — undefined signals a parse failure (JSON.parse never yields undefined). */
   const parseArgs = (raw: string): unknown => {
@@ -176,7 +181,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
    * gate would let it (and any future confirm:false side-effecting action) inherit parallelizability.
    * An action must be on THIS list to parallelize; everything else stays serial.
    */
-  const PARALLELIZABLE_READ_ACTIONS = new Set<string>(['query_entity', 'query_stock']);
+  const PARALLELIZABLE_READ_ACTIONS = new Set<string>(['query_entity', 'query_stock', 'find', 'read']);
   /**
    * #5: a tool call safe to execute CONCURRENTLY with the other reads in the same round — a
    * whitelisted pure-READ action with parseable args. Writes are NEVER parallelized: they go through
@@ -287,7 +292,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
         lastRoundMalformed = false;
         // Announce every read up-front (present-tense step trail), then dispatch all concurrently.
         for (const tc of toolCalls) {
-          yield emit('status', { payload: { kind: 'step', label: stepLabel(tc.function.name, parseArgs(tc.function.arguments)) } });
+          yield emit('status', { payload: { kind: 'step', label: stepLabel(tc.function.name, parseArgs(tc.function.arguments), lang) } });
         }
         const settled = await Promise.all(
           toolCalls.map(async (tc) => {
@@ -300,7 +305,8 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
         // Emit widget/tool events + append every tool result IN ORDER (deterministic transcript;
         // each tool_call_id in the assistant message gets exactly one matching result).
         for (const { tc, input, result } of settled) {
-          if (tc.function.name === 'query_entity') {
+          sources.record(tc.function.name, input, result);
+          if (tc.function.name === 'query_entity' || tc.function.name === 'read') {
             const widget = buildDataTableWidgetFromQueryResult(input, result);
             if (widget) yield emit('artifact', { payload: { kind: 'widget', widget } });
           }
@@ -372,7 +378,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
       // static "Working…" for the current action while it executes. {kind:'step'} rides the
       // existing `status` channel (mirrors {kind:'question'}) and is NEVER persisted
       // (withPersistence skips it) — it must not reappear on a durable-resume reload.
-      yield emit('status', { payload: { kind: 'step', label: stepLabel(toolName, toolInput) } });
+      yield emit('status', { payload: { kind: 'step', label: stepLabel(toolName, toolInput, lang) } });
 
       // ── A4: compose_view dispatch branch (ADR-0041 model-calling-action seam) ──
       // Divergence 1: only reachable when allowCompose (main pass).
@@ -625,7 +631,8 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
       // ADR-0045 §1/DEC-2: query_entity's `as:'table'` hint → an inline
       // data_table widget artifact, ALONGSIDE the normal tool event (never
       // instead of it — the model still needs the tool_result to continue).
-      if (toolName === 'query_entity') {
+      sources.record(toolName, toolInput, toolResult);
+      if (toolName === 'query_entity' || toolName === 'read') {
         const widget = buildDataTableWidgetFromQueryResult(toolInput, toolResult);
         if (widget) {
           yield emit('artifact', { payload: { kind: 'widget', widget } });

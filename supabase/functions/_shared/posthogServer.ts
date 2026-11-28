@@ -25,10 +25,12 @@ export const SERVER_EVENT_ALLOWLIST: Record<ServerEventName, ReadonlySet<string>
     'duration_ms', 'outbox_id', 'needs_human', ...COMMON]),
   $ai_generation: new Set(['$ai_trace_id', '$ai_session_id', '$ai_span_id', '$ai_parent_id', '$ai_model',
     '$ai_provider', '$ai_input_tokens', '$ai_output_tokens', '$ai_total_cost_usd', '$ai_latency',
-    '$ai_is_error', '$ai_http_status', 'action', 'cached_tokens', 'reasoning_tokens', 'error_code', ...COMMON, ...LINK]),
+    '$ai_is_error', '$ai_http_status', 'action', 'cached_tokens', 'reasoning_tokens', 'error_code',
+    'catalog_version', 'tool_mode', ...COMMON, ...LINK]),
   $ai_span: new Set(['$ai_trace_id', '$ai_span_id', '$ai_parent_id', '$ai_span_name', '$ai_latency',
     '$ai_is_error', ...COMMON, ...LINK]),
-  $ai_trace: new Set(['$ai_trace_id', '$ai_session_id', '$ai_latency', '$ai_is_error', 'error_code', 'action', ...COMMON, ...LINK]),
+  $ai_trace: new Set(['$ai_trace_id', '$ai_session_id', '$ai_latency', '$ai_is_error', 'error_code', 'action',
+    'catalog_version', 'tool_mode', ...COMMON, ...LINK]),
   // Online-eval verdict (LLM judge run in the edge function): a name and a boolean, never text.
   ai_eval: new Set(['$ai_trace_id', '$ai_session_id', 'eval_name', 'eval_pass', 'judge_model', 'action', ...COMMON, ...LINK]),
   // S4 (FR-PLN-009): the assistant answered that it has no tool for the request. Org + templated route

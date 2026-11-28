@@ -101,15 +101,28 @@ export function guessModule(question: string, answer: string): string {
  * draft is not an answer.
  */
 export function detectMissingTool(
-  input: { question?: string; answer?: string },
+  input: { question?: string; answer?: string; findMissed?: boolean },
 ): { module: string; source: MissingToolSource } | null {
   const answer = typeof input.answer === 'string' ? input.answer : '';
   if (!answer.trim()) return null;
+  // S5 (T5.4): a run whose last `find` matched nothing is the same demand signal as an answer that says
+  // so; the answer wording still wins for `plan`.
   const source: MissingToolSource | null = PLAN_PATTERNS.some((re) => re.test(answer))
     ? 'plan'
-    : MISSING_TOOL_PATTERNS.some((re) => re.test(answer))
+    : MISSING_TOOL_PATTERNS.some((re) => re.test(answer)) || input.findMissed === true
       ? 'missing'
       : null;
   if (!source) return null;
   return { module: guessModule(typeof input.question === 'string' ? input.question : '', answer), source };
+}
+
+/**
+ * Did a `find` call match nothing? (S5 T5.4) Reads only the count the reply already carries — never the
+ * query or any text — so the signal can be raised without keeping what the user asked.
+ */
+export function isEmptyFindResult(result: unknown): boolean {
+  if (!result || typeof result !== 'object') return false;
+  const r = result as { matched?: unknown; results?: unknown; error?: unknown };
+  if (r.error !== undefined) return false;
+  return Array.isArray(r.results) && r.results.length === 0 && r.matched === 0;
 }

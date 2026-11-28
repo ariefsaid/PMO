@@ -33,6 +33,19 @@ export type AgentEventType =
   | 'status'
   | 'system';
 
+/**
+ * One source of a final answer (FR-ACG-085): a record type read or a guide page found in the turn. Titles are
+ * the type's own description or the page's title — never a record's title or any row value.
+ */
+export interface AnswerSource {
+  kind: 'record' | 'guide';
+  /** Record-type key, or the guide page path. */
+  key: string;
+  title: string;
+  /** In-app path of a guide page. */
+  path?: string;
+}
+
 export interface AgentEvent {
   id: string;
   runId: string;
@@ -40,6 +53,8 @@ export interface AgentEvent {
   text?: string;
   /** tool input/result, terminal { status: AgentRunStatus } — narrowed by type */
   payload?: unknown;
+  /** FR-ACG-085: on a final `assistant` answer, the record types read and guide pages found this turn. No row data. */
+  sources?: AnswerSource[];
   /** ISO-8601 */
   createdAt: string;
 }
