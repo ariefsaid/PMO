@@ -128,6 +128,7 @@ insert into storage.objects (bucket_id, name, owner) values
   ('site-report-photos', '28030000-0000-0000-0000-0000000000a2/28030000-0000-0000-0000-000000000402/28030000-0000-0000-0000-0000000004f2/form.jpg', '28030000-0000-0000-0000-0000000000ca'),
   ('site-report-photos', '28030000-0000-0000-0000-0000000000a2/28030000-0000-0000-0000-000000000403/28030000-0000-0000-0000-0000000004f3/form.jpg', '28030000-0000-0000-0000-0000000000ca'),
   ('site-report-photos', '28030000-0000-0000-0000-0000000000a1/28030000-0000-0000-0000-000000000405/28030000-0000-0000-0000-0000000004f5/form.jpg', '28030000-0000-0000-0000-0000000000b2'),
+  ('site-report-photos', '28030000-0000-0000-0000-0000000000a2/28030000-0000-0000-0000-000000000406/28030000-0000-0000-0000-0000000004f6/form.jpg', '28030000-0000-0000-0000-0000000000ca'),
   ('site-report-photos', '28030000-0000-0000-0000-0000000000a3/28030000-0000-0000-0000-000000000404/28030000-0000-0000-0000-0000000004f4/form.jpg', '28030000-0000-0000-0000-0000000000d1');
 insert into dsr_photos (org_id, report_id, kind, file_path) values
   ('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000400', 'paper_form', '28030000-0000-0000-0000-0000000000a1/28030000-0000-0000-0000-000000000400/28030000-0000-0000-0000-0000000004f0/form.jpg'),
@@ -135,6 +136,7 @@ insert into dsr_photos (org_id, report_id, kind, file_path) values
   ('28030000-0000-0000-0000-0000000000a2', '28030000-0000-0000-0000-000000000402', 'paper_form', '28030000-0000-0000-0000-0000000000a2/28030000-0000-0000-0000-000000000402/28030000-0000-0000-0000-0000000004f2/form.jpg'),
   ('28030000-0000-0000-0000-0000000000a2', '28030000-0000-0000-0000-000000000403', 'paper_form', '28030000-0000-0000-0000-0000000000a2/28030000-0000-0000-0000-000000000403/28030000-0000-0000-0000-0000000004f3/form.jpg'),
   ('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000405', 'paper_form', '28030000-0000-0000-0000-0000000000a1/28030000-0000-0000-0000-000000000405/28030000-0000-0000-0000-0000000004f5/form.jpg'),
+  ('28030000-0000-0000-0000-0000000000a2', '28030000-0000-0000-0000-000000000406', 'paper_form', '28030000-0000-0000-0000-0000000000a2/28030000-0000-0000-0000-000000000406/28030000-0000-0000-0000-0000000004f6/form.jpg'),
   ('28030000-0000-0000-0000-0000000000a3', '28030000-0000-0000-0000-000000000404', 'paper_form', '28030000-0000-0000-0000-0000000000a3/28030000-0000-0000-0000-000000000404/28030000-0000-0000-0000-0000000004f4/form.jpg');
 
 -- ── helpers ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -337,7 +339,7 @@ select is((select string_agg(proname || ':' || coalesce((proconfig[array_upper(p
               and proname in ('stock_assert_keeper', 'stock_transfer_actor_ok', 'report_crew_tool', 'actor_has_role_capability',
                               'dsr_validation_queue', 'get_dsr_validation_route', 'dsr_validate_role_keys', 'dsr_fills_validate_role',
                               'crew_tool_is_reporter', 'crew_tool_can_report')),
-  'actor_has_role_capability:true,stock_transfer_actor_ok:true,crew_tool_can_report:true,crew_tool_is_reporter:true,dsr_fills_validate_role:true,dsr_validate_role_keys:true,dsr_validation_queue:true,get_dsr_validation_route:true,report_crew_tool:true,stock_assert_keeper:true',
+  'actor_has_role_capability:true,crew_tool_can_report:true,crew_tool_is_reporter:true,dsr_fills_validate_role:true,dsr_validate_role_keys:true,dsr_validation_queue:true,get_dsr_validation_route:true,report_crew_tool:true,stock_assert_keeper:true,stock_transfer_actor_ok:true',
   'every function this round touches sets its search path with pg_temp last');
 
 select * from finish();

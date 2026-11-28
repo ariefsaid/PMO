@@ -8,7 +8,7 @@
 --   mut:rr_pcm_checkpoint ... 'RR-CP-01 the Project Control Manager reads a crew''s checkpoint days'
 begin;
 create extension if not exists pgtap;
-select plan(13);
+select plan(14);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('20430000-0000-0000-0000-00000000000a', 'RR DV Org', 'IDR', 'UTC', true);
