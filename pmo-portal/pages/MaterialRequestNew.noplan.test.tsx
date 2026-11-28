@@ -45,6 +45,7 @@ import MaterialRequestNewPage from './MaterialRequestNew';
 import en from '@/public/locales/en/materialRequests.json';
 import id from '@/public/locales/id/materialRequests.json';
 
+type Loc = { form: { noPlan: Record<string, string> }; refusal: Record<string, string>; detail: Record<string, string> };
 const pick = async (label: RegExp, option: string) => {
   await userEvent.click(screen.getByRole('combobox', { name: label }));
   await userEvent.click(await screen.findByRole('option', { name: option }));
@@ -81,11 +82,11 @@ describe('#3098 a work order with no plan yet is not over plan', () => {
     expect(screen.queryByTestId('mrq-no-plan')).not.toBeInTheDocument();
   });
   it.each([['English', en, 'No plan yet', 'Plan from the usage standard'], ['Bahasa Indonesia', id, 'Belum ada rencana', 'Susun rencana dari standar pemakaian']])('%s text exists', (_n, loc, label, link) => {
-    expect((loc as any).form.noPlan.label).toBe(label);
-    expect((loc as any).form.noPlan.link).toBe(link);
-    expect((loc as any).form.noPlan.ask).toBeTruthy();
-    expect((loc as any).form.noPlan.reason).toBeTruthy();
-    expect((loc as any).refusal.noPlanReason).toBeTruthy();
-    expect((loc as any).detail.noPlanReason).toContain('{{reason}}');
+    expect((loc as Loc).form.noPlan.label).toBe(label);
+    expect((loc as Loc).form.noPlan.link).toBe(link);
+    expect((loc as Loc).form.noPlan.ask).toBeTruthy();
+    expect((loc as Loc).form.noPlan.reason).toBeTruthy();
+    expect((loc as Loc).refusal.noPlanReason).toBeTruthy();
+    expect((loc as Loc).detail.noPlanReason).toContain('{{reason}}');
   });
 });

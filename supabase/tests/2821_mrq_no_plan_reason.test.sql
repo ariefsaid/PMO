@@ -21,7 +21,13 @@ insert into work_orders (id, org_id, project_id, title, status, order_value, tax
 insert into stock_units (id, org_id, code, name) values ('28210000-0000-0000-0000-000000003301', '28210000-0000-0000-0000-00000000030a', 'KG', 'Kilogram');
 insert into stock_items (id, org_id, code, name, unit_id) values
   ('28210000-0000-0000-0000-000000003311', '28210000-0000-0000-0000-00000000030a', 'ROD', 'Rod', '28210000-0000-0000-0000-000000003301');
--- WO2 holds a plan of 5 rod (an adjusted line, approved); WO1 holds nothing.
+-- WO2 has a real plan figure of 5 rod (a material allowance on its BoQ line); WO1 has nothing.
+insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate) values
+  ('28210000-0000-0000-0000-000000003201', '28210000-0000-0000-0000-00000000030a', '28210000-0000-0000-0000-0000000003d1', 'ALW-01', 'Allowance', 'm3', 10, 10);
+insert into work_order_lines (org_id, work_order_id, boq_item_id, quantity) values
+  ('28210000-0000-0000-0000-00000000030a', '28210000-0000-0000-0000-000000003402', '28210000-0000-0000-0000-000000003201', 10);
+insert into boq_material_allowances (org_id, boq_item_id, item_id, planned_quantity) values
+  ('28210000-0000-0000-0000-00000000030a', '28210000-0000-0000-0000-000000003201', '28210000-0000-0000-0000-000000003311', 5);
 create or replace function pg_temp._as(p_uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;
@@ -36,8 +42,8 @@ grant all on t_ids to authenticated;
 set local role authenticated;
 select pg_temp._as('28210000-0000-0000-0000-0000000003a1');
 select lives_ok($$ select public.mrq_set_chain('[{"role":"Admin","label":"Check"}]'::jsonb) $$, 'an approval chain exists');
-select lives_ok($$ select public.cus_adjust_plan_line('28210000-0000-0000-0000-000000003402', '28210000-0000-0000-0000-000000003311', 5, 'planned by hand') $$,
-  'WO2 has a plan line of 5');
+select is((select plan_qty::text || '/' || plan_source from public.mrq_plan_for('28210000-0000-0000-0000-000000003402', array['28210000-0000-0000-0000-000000003311']::uuid[])),
+  '5.000/allowance', 'WO2 has a plan figure of 5');
 
 select pg_temp._as('28210000-0000-0000-0000-0000000003a2');
 -- the form's view
