@@ -6,7 +6,7 @@
 -- Every denial asserts the errcode AND the message. Fixtures are written as the table owner.
 begin;
 create extension if not exists pgtap;
-select plan(38);
+select plan(39);
 
 create function pg_temp.as_user(u uuid) returns void language plpgsql as $$
 begin
@@ -95,9 +95,12 @@ select is((select count(*) from procurement_create_intents where procurement_id 
   1::bigint, 'AC-TPI-002: the case came through create_procurement_with_items (its create-intent row exists)');
 select is((select (select count(*) from purchase_requests where procurement_id = x.p) + (select count(*) from purchase_orders where procurement_id = x.p)
                  + (select count(*) from procurement_receipts where procurement_id = x.p) + (select count(*) from procurement_invoices where procurement_id = x.p)
-                 + (select count(*) from procurement_items where procurement_id = x.p)
             from (select procurement_id p from third_party_inspections where id = '25800000-0000-0000-0000-000000000a01') x),
-  0::bigint, 'AC-TPI-002: no request, order, receipt, bill or line exists on the new case');
+  0::bigint, 'AC-TPI-002: no request, order, receipt or bill exists on the new case');
+-- #3095: the Buyer who quotes and orders the case finds what to buy: the inspection's test is its one line, priced 0 (the estimate is never copied)
+select is((select jsonb_agg(jsonb_build_object('name', i.name, 'quantity', i.quantity, 'rate', i.rate))::text from procurement_items i
+            where i.procurement_id = (select procurement_id from third_party_inspections where id = '25800000-0000-0000-0000-000000000a01')),
+  '[{"name": "New case", "rate": 0.00, "quantity": 1.00}]', 'AC-TPI-002 / #3095: the case carries the inspection''s test as its one line, priced 0');
 select is((select count(*) from procurements where project_id = '25800000-0000-0000-0000-0000000000d1' and title like 'Inspection:%'), 1::bigint, 'AC-TPI-002: exactly one new procurements row');
 reset role; select pg_temp.as_user('25800000-0000-0000-0000-0000000000a3');
 select throws_ok($$ select tpi_raise_purchase('25800000-0000-0000-0000-000000000a01') $$, '23514', 'TPI_STEP: the purchase can be raised only while the inspection is requested',
