@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Icon } from '@/src/components/ui/icons';
+import { formatNumberMax2 } from '@/src/lib/format';
 
 export type ApprovalCardState = 'pending' | 'approving' | 'approved' | 'denied' | 'refused';
 
@@ -43,9 +44,9 @@ function fieldTranslationKey(key: string): string | undefined {
   return aliases[normalized];
 }
 
-function displayValue(value: unknown, t: TFunction<'assistantPanel'>, language: string): string {
+function displayValue(value: unknown, t: TFunction<'assistantPanel'>): string {
   if (typeof value === 'string') return truncate(value, 96);
-  if (typeof value === 'number') return new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
+  if (typeof value === 'number') return formatNumberMax2(value);
   if (typeof value === 'boolean') return value ? t('approval.yes', 'Yes') : t('approval.no', 'No');
   if (Array.isArray(value)) return t('approval.itemCount', { count: value.length, defaultValue_one: '{{count}} item', defaultValue_other: '{{count}} items' });
   if (value && typeof value === 'object') return t('approval.details', 'Details');
@@ -60,7 +61,7 @@ export const ApprovalChip: React.FC<ApprovalChipProps> = ({
   onApprove,
   onDeny,
 }) => {
-  const { t, i18n } = useTranslation('assistantPanel');
+  const { t } = useTranslation('assistantPanel');
   const [dismissed, setDismissed] = useState(false);
   const reviewButtonRef = useRef<HTMLButtonElement>(null);
   const entries = Object.entries(structuredArgs ?? {}).slice(0, 8);
@@ -128,7 +129,7 @@ export const ApprovalChip: React.FC<ApprovalChipProps> = ({
                 return (
                   <div key={key} className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-3 py-2">
                     <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="break-words text-right text-foreground">{displayValue(value, t, i18n.resolvedLanguage ?? i18n.language)}</dd>
+                    <dd className="break-words text-right text-foreground">{displayValue(value, t)}</dd>
                   </div>
                 );
               })}

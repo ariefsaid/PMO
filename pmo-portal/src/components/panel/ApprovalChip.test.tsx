@@ -9,13 +9,18 @@
  * Note: AC-AW-013..017 wired through AssistantPanel are in AssistantPanel.test.tsx.
  * These tests cover the ApprovalChip component in isolation.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { axeViolations } from '../__tests__/axe';
 import { BahasaProvider } from '@/test/bahasa';
+import { setActiveLocale } from '@/src/lib/locale/activeLocale';
 import { ApprovalChip } from './ApprovalChip';
+
+afterEach(() => {
+  setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
+});
 
 describe('ApprovalChip', () => {
   const defaultProps = {
@@ -101,6 +106,12 @@ describe('ApprovalChip', () => {
     expect(screen.getByText('North site')).toBeInTheDocument();
     expect(screen.getByText('Lines')).toBeInTheDocument();
     expect(screen.getByText('2 items')).toBeInTheDocument();
+  });
+
+  it('formats numeric approval arguments with the active number locale', () => {
+    setActiveLocale({ locale: 'en', numberLocale: 'id-ID', timezone: 'UTC' });
+    render(<ApprovalChip {...defaultProps} structuredArgs={{ count: 1234.5 }} />);
+    expect(screen.getByText('1.234,5')).toBeInTheDocument();
   });
 
   it('dismisses the card into a compact summary that can be reopened for a decision', async () => {

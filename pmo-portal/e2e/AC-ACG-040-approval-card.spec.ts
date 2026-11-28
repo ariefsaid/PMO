@@ -79,6 +79,8 @@ test('AC-ACG-040 Engineer reviews one proposal and denies the next', async ({ pa
   await panel.getByRole('link', { name: 'Open material request' }).click();
   await expect(page).toHaveURL(/\/material-requests\/11111111-1111-4111-8111-111111111111$/);
 
+  await page.getByRole('button', { name: 'Assistant' }).click();
+  await expect(panel).toBeVisible();
   await composer.fill('Submit the next material request');
   await composer.press('Enter');
   await expect(panel.getByRole('heading', { name: 'Submit material request 2' })).toBeVisible();

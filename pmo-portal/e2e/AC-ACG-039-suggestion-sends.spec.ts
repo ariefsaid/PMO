@@ -18,7 +18,8 @@ test('AC-ACG-039 selecting a suggested question sends it immediately', async ({ 
   worker = await roleJobUser(admin, 'executive', runId('acg39'));
   let sentGoal: string | undefined;
   await page.route('**/functions/v1/agent-chat', async (route) => {
-    sentGoal = (await route.request().postDataJSON()).goal;
+    const payload = await route.request().postDataJSON();
+    sentGoal = payload.messages?.[0]?.content;
     const run = runId('acg39-answer');
     const frames = [
       { id: `${run}-1`, runId: run, type: 'assistant', text: 'I checked the project schedule.', createdAt: new Date().toISOString() },

@@ -46,11 +46,11 @@ export const ActivityTrail: React.FC<ActivityTrailProps> = ({ items }) => {
                 !
               </span>
             ) : step.done ? (
-              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
+              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
                 ✓
               </span>
             ) : (
-              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
+              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
                 {index + 1}
               </span>
             )}

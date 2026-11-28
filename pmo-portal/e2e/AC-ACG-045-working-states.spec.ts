@@ -42,7 +42,7 @@ test('AC-ACG-045 shows one working announcement, tool rows and the thought trace
   const toolDisclosure = panel.getByText('2 tool calls');
   await expect(toolDisclosure).toBeVisible();
   await toolDisclosure.click();
-  await expect(panel.getByText('Searching')).toBeVisible();
+  await expect(panel.getByText('Searching', { exact: true })).toBeVisible();
   await expect(panel.getByText('work orders')).toBeVisible();
   const thoughtDisclosure = panel.getByText(/Thought for \d+ seconds/);
   await expect(thoughtDisclosure).toBeVisible();
