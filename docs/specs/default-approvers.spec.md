@@ -29,3 +29,4 @@
 - Decision record: `docs/adr/0128-default-approver-job-roles.md`.
 
 - Out of scope: narrowing a route to the default approver alone ("only the named approver decides"). It would take a decision from people the route on dev admits (Finance on an uncategorised purchase, an inspection purchase, an approver-role setting); a future per-organisation setting, not a default.
+- Limit: a default approver must hold PM-level access or above (Deputy Project Manager and Procurement Manager are PM-level job roles). A lower-level approver, who cannot see the figures, is a separate, wider change.
