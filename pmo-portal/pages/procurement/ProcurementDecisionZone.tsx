@@ -688,7 +688,7 @@ const VIInlineCapture: React.FC<VIInlineCaptureProps> = ({ busy, onSubmit, onCan
       )}
       {!tax && (
         <p data-testid={VI_FIELD_TEST_IDS.taxRequiredHint} className="text-sm text-muted-foreground">
-          {VI_TAX_REQUIRED_HINT}
+          {t('procurement:viTaxRequiredHint', VI_TAX_REQUIRED_HINT)}
         </p>
       )}
     </div>
