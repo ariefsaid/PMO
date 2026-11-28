@@ -10,11 +10,12 @@
 --   mut:rsd_dsr_admin_wins ........ 'AC-RSD-003 an unkeyed Engineer is refused once the Admin set their own list'
 --   mut:rsd_keeper_default ........ 'AC-RSD-006 an unkeyed Engineer passes the keeper guard on a keeperless warehouse'
 --   mut:rsd_keeper_scoped ......... 'AC-RSD-006 a warehouse with a named keeper refuses another storekeeper'
+--   mut:rsd_transfer_receive ...... 'AC-RSD-006 a member filling storekeeper may receive for a destination that names no keeper'
 --   mut:rsd_tool_default .......... 'AC-RSD-007 an unkeyed Engineer reports a tool for a controllerless crew'
 --   mut:rsd_tool_named ............ 'AC-RSD-007 a crew with a named controller refuses another site supervisor'
 begin;
 create extension if not exists pgtap;
-select plan(39);
+select plan(44);
 
 -- ── Fixtures (written as the table owner; RLS is bypassed here, functions run as the actor) ──────────────────
 -- Org A: built-in roles OFF (level holders only — the shape of an organisation that never turned keys on).
@@ -70,6 +71,13 @@ insert into stock_warehouses (id, org_id, code, name, kind, project_id) values
 insert into stock_warehouse_keepers (org_id, warehouse_id, user_id) values
   ('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-0000000000b5');
 
+-- ── two-step transfers: one addressed to a keepered destination, one to a keeperless one ─────────────────────
+insert into stock_warehouses (id, org_id, code, name, kind) values
+  ('28030000-0000-0000-0000-000000000223', '28030000-0000-0000-0000-0000000000a1', 'RSD-T', 'Transit A', 'transit');
+insert into stock_transfers (org_id, number, from_warehouse_id, to_warehouse_id, transit_warehouse_id, status, sent_by) values
+  ('28030000-0000-0000-0000-0000000000a1', 'TST-RSD-A', '28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-000000000223', 'Sent', '28030000-0000-0000-0000-0000000000b3'),
+  ('28030000-0000-0000-0000-0000000000a1', 'TST-RSD-B', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-000000000223', 'Sent', '28030000-0000-0000-0000-0000000000b3');
+
 -- ── crews and tool lines (the field-controller fallback) ─────────────────────────────────────────────────────
 insert into crews (id, org_id, code, name, field_controller_id) values
   ('28030000-0000-0000-0000-000000000300', '28030000-0000-0000-0000-0000000000a1', 'CA', 'Crew no controller', null),
@@ -101,14 +109,17 @@ insert into daily_site_reports (id, org_id, project_id, work_order_id, work_date
   ('28030000-0000-0000-0000-000000000404', '28030000-0000-0000-0000-0000000000a3', '28030000-0000-0000-0000-0000000000e3',
    '28030000-0000-0000-0000-000000000112', current_date - 1, '28030000-0000-0000-0000-0000000000d1', 'submitted', now()),
   ('28030000-0000-0000-0000-000000000405', '28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-0000000000e1',
-   '28030000-0000-0000-0000-000000000110', current_date - 3, '28030000-0000-0000-0000-0000000000b2', 'submitted', now());
+   '28030000-0000-0000-0000-000000000110', current_date - 3, '28030000-0000-0000-0000-0000000000b2', 'submitted', now()),
+  ('28030000-0000-0000-0000-000000000406', '28030000-0000-0000-0000-0000000000a2', '28030000-0000-0000-0000-0000000000e2',
+   '28030000-0000-0000-0000-000000000111', current_date - 3, '28030000-0000-0000-0000-0000000000ca', 'submitted', now());
 insert into dsr_progress_lines (id, org_id, report_id, position, work_order_line_id, quantity, unit) values
   ('28030000-0000-0000-0000-000000000410', '28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000400', 1, '28030000-0000-0000-0000-000000000241', 5, 'm'),
   ('28030000-0000-0000-0000-000000000411', '28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000401', 1, '28030000-0000-0000-0000-000000000241', 5, 'm'),
   ('28030000-0000-0000-0000-000000000412', '28030000-0000-0000-0000-0000000000a2', '28030000-0000-0000-0000-000000000402', 1, '28030000-0000-0000-0000-000000000242', 5, 'm'),
   ('28030000-0000-0000-0000-000000000413', '28030000-0000-0000-0000-0000000000a2', '28030000-0000-0000-0000-000000000403', 1, '28030000-0000-0000-0000-000000000242', 5, 'm'),
   ('28030000-0000-0000-0000-000000000414', '28030000-0000-0000-0000-0000000000a3', '28030000-0000-0000-0000-000000000404', 1, '28030000-0000-0000-0000-000000000243', 5, 'm'),
-  ('28030000-0000-0000-0000-000000000415', '28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000405', 1, '28030000-0000-0000-0000-000000000241', 5, 'm');
+  ('28030000-0000-0000-0000-000000000415', '28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000405', 1, '28030000-0000-0000-0000-000000000241', 5, 'm'),
+  ('28030000-0000-0000-0000-000000000416', '28030000-0000-0000-0000-0000000000a2', '28030000-0000-0000-0000-000000000406', 1, '28030000-0000-0000-0000-000000000242', 5, 'm');
 insert into storage.objects (bucket_id, name, owner) values
   ('site-report-photos', '28030000-0000-0000-0000-0000000000a1/28030000-0000-0000-0000-000000000400/28030000-0000-0000-0000-0000000004f0/form.jpg', '28030000-0000-0000-0000-0000000000b2'),
   ('site-report-photos', '28030000-0000-0000-0000-0000000000a1/28030000-0000-0000-0000-000000000401/28030000-0000-0000-0000-0000000004f1/form.jpg', '28030000-0000-0000-0000-0000000000b2'),
@@ -193,6 +204,11 @@ select is(pg_temp.err('28030000-0000-0000-0000-0000000000b5',
   $$ select public.dsr_validate('28030000-0000-0000-0000-000000000405') $$), 'ok',
   'AC-RSD-003 Finance still validates (unchanged path)');
 
+-- Org B, nothing set: the keyed quantity surveyor validates too (the default is keyed on the same role keys).
+select is(pg_temp.err('28030000-0000-0000-0000-0000000000c4',
+  $$ select public.dsr_validate('28030000-0000-0000-0000-000000000406') $$), 'ok',
+  'AC-RSD-003 a keyed quantity_surveyor validates by default before any Admin list exists');  -- mut:rsd_dsr_default_includes
+
 -- Org B: an Admin list overrides the default and admits key holders only.
 select is(pg_temp.err('28030000-0000-0000-0000-0000000000c1',
   $$ select public.set_daily_report_validate_roles(array['quantity_surveyor']::text[]) $$), 'ok',
@@ -251,6 +267,21 @@ select is(pg_temp.val('28030000-0000-0000-0000-0000000000c9',
                                        '28030000-0000-0000-0000-0000000000c9') $$), 'false',
   'AC-RSD-006 the keyed storekeeper passes on their keeperless warehouse');
 
+-- ── §3b the receive side of a two-step transfer (AC-RSD-006; stock_transfer_actor_ok, 1308) ───────────────────
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
+  $$ select public.stock_transfer_actor_ok((select t from stock_transfers t where t.number = 'TST-RSD-B'), 'receive') $$), 'true',
+  'AC-RSD-006 a member filling storekeeper may receive for a destination that names no keeper');  -- mut:rsd_transfer_receive
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000b5',
+  $$ select public.stock_transfer_actor_ok((select t from stock_transfers t where t.number = 'TST-RSD-B'), 'receive') $$), 'false',
+  'AC-RSD-006 a Finance member may not receive it');
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
+  $$ select public.stock_transfer_actor_ok((select t from stock_transfers t where t.number = 'TST-RSD-A'), 'receive') $$), 'false',
+  'AC-RSD-006 a destination that names a keeper keeps the named-only rule');
+select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
+  $$ select public.stock_assert_not_self_receive((select t from stock_transfers t where t.number = 'TST-RSD-B')) $$),
+  'P0001 STK_SELF_RECEIVE: the person who sent a transfer cannot be the one who receives it',
+  'AC-RSD-006 the fallback never lifts the self-receive refusal: the sender stays out (FR-TST-024, unchanged)');
+
 -- ── §4 the crew field-controller fallback (AC-RSD-007) ────────────────────────────────────────────────────────
 select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
   $$ select public.report_crew_tool(gen_random_uuid(), '28030000-0000-0000-0000-000000000310', 'lost', 1, 'stolen from store', null) $$), 'ok',
@@ -301,10 +332,10 @@ select is(pg_temp.val('28030000-0000-0000-0000-0000000000c2',
 -- ── §5 hygiene ────────────────────────────────────────────────────────────────────────────────────────────────
 select is((select string_agg(proname || ':' || coalesce((proconfig[array_upper(proconfig, 1)] ~ '^search_path=.*pg_temp$')::text, 'false'), ',' order by proname)
              from pg_proc where pronamespace = 'public'::regnamespace
-              and proname in ('stock_assert_keeper', 'report_crew_tool', 'actor_has_role_capability',
+              and proname in ('stock_assert_keeper', 'stock_transfer_actor_ok', 'report_crew_tool', 'actor_has_role_capability',
                               'dsr_validation_queue', 'get_dsr_validation_route', 'dsr_validate_role_keys', 'dsr_fills_validate_role',
                               'crew_tool_is_reporter', 'crew_tool_can_report')),
-  'actor_has_role_capability:true,crew_tool_can_report:true,crew_tool_is_reporter:true,dsr_fills_validate_role:true,dsr_validate_role_keys:true,dsr_validation_queue:true,get_dsr_validation_route:true,report_crew_tool:true,stock_assert_keeper:true',
+  'actor_has_role_capability:true,stock_transfer_actor_ok:true,crew_tool_can_report:true,crew_tool_is_reporter:true,dsr_fills_validate_role:true,dsr_validate_role_keys:true,dsr_validation_queue:true,get_dsr_validation_route:true,report_crew_tool:true,stock_assert_keeper:true',
   'every function this round touches sets its search path with pg_temp last');
 
 select * from finish();

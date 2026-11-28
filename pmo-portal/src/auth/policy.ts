@@ -581,7 +581,11 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     approve: (role, ctx) =>
       ctx.record?.viewOnly !== true && !!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId &&
       dsrValidator(role, ctx),
-    revise: (role, ctx) => ctx.record?.viewOnly !== true && dsrValidator(role, ctx),
+    // The default validator is never the report's own author (dsr_validate's SoD; the correction becomes a new
+    // version the same rule guards, so the author of a validated report does not correct it either).
+    revise: (role, ctx) =>
+      ctx.record?.viewOnly !== true && !!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId &&
+      dsrValidator(role, ctx),
   },
   // 2046: the Project Control Manager reads revenue on every project of its organisation (dsr_may_see_revenue); it writes none.
   dailySiteReportRevenue: { view: (role, ctx) => has(DSR_REVENUE, role) || isOwnProjectPm(role, ctx) || holds(ctx, 'project_control_manager') || (holds(ctx, 'quantity_surveyor') && ctx.record?.status === 'validated' && ctx.record?.qs_report_revenue_enabled === true) },

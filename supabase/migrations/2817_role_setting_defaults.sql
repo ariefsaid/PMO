@@ -17,7 +17,7 @@
 -- holding no key — so the defaults are live in organisations that never turned built-in roles on, and exact once keys
 -- are assigned.
 --
--- Restated bodies, each from its latest definition at head: actor_has_role_capability (2290), dsr_validation_queue
+-- Restated bodies, each from its latest definition at head: actor_has_role_capability (2290), stock_transfer_actor_ok (1308), dsr_validation_queue
 -- (2441), get_dsr_validation_route (2290), stock_assert_keeper (1322), report_crew_tool (2041),
 -- crew_tool_is_reporter (2041), crew_tool_can_report (2041) — each guard line it carried stays.
 -- drops: actor_has_role_capability(text) | "and public.org_built_in_roles_enabled(public.auth_org_id())" | the enabled gate moves into dsr_fills_validate_role: an Admin-set list implies it (the column guard), and the working default must not require it
@@ -35,6 +35,7 @@
 -- drops: get_dsr_validation_route(uuid) | "and pr.built_in_role = any (o.daily_report_validate_roles)" | same replacement as above
 -- drops: get_dsr_validation_route(uuid) | "and o.built_in_roles_enabled is true;" | the enabled gate moves into the effective-keys helper: an Admin-set list implies it, and the working default must not require it
 -- drops: report_crew_tool(uuid,uuid,text,integer,text,jsonb) | "if not (public.crew_tool_may_manage(v_crew.id) or v_crew.field_controller_id = v_uid) then" | split to add the 2803 default arm (site supervisor for a crew naming no controller); every shipped arm stays first
+-- drops: stock_transfer_actor_ok(stock_transfers,text) | "where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.to_warehouse_id))), false) $$;" | split to add the 2803 receive arm: a destination that names no keeper is received by a member filling storekeeper (the sender still hits stock_assert_not_self_receive)
 -- drops: report_crew_tool(uuid,uuid,text,integer,text,jsonb) | "raise exception 'CTR_NOT_ALLOWED: only the crew''s field controller, a crew manager or the keeper of its site store reports a tool' using errcode = '42501';" | the refusal now names the site supervisor too (2041's precedent of naming the new holders)
 
 -- ── §1 daily-report validators: the working default beside the Admin's list (FR-RSD-003) ─────────────────────
@@ -254,6 +255,23 @@ begin
   raise exception 'STK_NOT_KEEPER: you do not keep this warehouse' using errcode = 'P0001';
 end $$;
 
+create or replace function public.stock_transfer_actor_ok(p_t public.stock_transfers, p_side text) returns boolean
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(
+         coalesce(public.role_rank(public.auth_role()) >= 50, false)
+      or (p_side in ('send', 'any') and (p_t.sent_by = auth.uid() or exists (select 1 from public.stock_warehouse_keepers k
+            where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.from_warehouse_id)))
+      or (p_side in ('receive', 'any') and (coalesce(p_t.to_user_id = auth.uid(), false) or exists (select 1 from public.stock_warehouse_keepers k
+            where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.to_warehouse_id)
+          or (not exists (select 1 from public.stock_warehouse_keepers k
+               where k.org_id = p_t.org_id and k.warehouse_id = p_t.to_warehouse_id)                      -- mut:rsd_transfer_receive
+              and exists (select 1 from public.stock_warehouses w
+                           where w.id = p_t.to_warehouse_id and w.org_id = p_t.org_id)
+              and public.holds_job_role(auth.uid(), 'storekeeper')))), false) $$;
+revoke all on function public.stock_transfer_actor_ok(public.stock_transfers, text) from public, anon;
+grant execute on function public.stock_transfer_actor_ok(public.stock_transfers, text) to authenticated, service_role;
+
+
 -- ── §3 the crew field-controller fallback: a crew naming no controller is looked after by a site supervisor ────
 -- (FR-RSD-007; the chart's tool-damage report. The report RPC is restated from 2041 and the two photo gates from
 -- their latest bodies — a damaged report cannot be made without them. Every later rule in each body is unchanged.)
@@ -310,8 +328,7 @@ begin
   select * into v_crew from public.crews c where c.id = v_line.crew_id;
   -- 2803 RR-3: a crew that names no field controller is looked after by a site supervisor — any member filling
   -- site_supervisor (held key, or no key and the Engineer level, 1840) reports for it.
-  -- coalesce: a crew with no controller makes the identity comparison NULL, and not(NULL) would skip the refusal
-  -- (the shipped guard's hole this round's test caught); the refusal must be a plain false.
+  -- coalesce: make the crew tool check null-safe — the refusal must be a plain false when any arm is unknown.
   if not coalesce((public.crew_tool_may_manage(v_crew.id) or v_crew.field_controller_id = v_uid
           or (v_crew.field_controller_id is null and public.holds_job_role(v_uid, 'site_supervisor'))), false) then  -- mut:rsd_tool_default, mut:rsd_tool_named
     raise exception 'CTR_NOT_ALLOWED: only the crew''s field controller or site supervisor, a crew manager or the keeper of its site store reports a tool' using errcode = '42501';

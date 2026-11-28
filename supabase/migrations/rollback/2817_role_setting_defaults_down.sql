@@ -7,7 +7,7 @@ drop function public.dsr_fills_validate_role(uuid, uuid);
 drop function public.dsr_validate_role_keys(uuid);
 
 create or replace function public.actor_has_role_capability(p_capability text) returns boolean
-  language sql stable security definer set search_path = pg_catalog, public as $$
+  language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select (
     p_capability = 'daily_report_validate'
     and public.org_built_in_roles_enabled(public.auth_org_id())
@@ -163,7 +163,7 @@ end $$;
 
 -- ── §2 the keeper guard: back to named keepers and the Admin override ───────────────────────────────────────────
 create or replace function public.stock_assert_keeper(p_org uuid, p_warehouse uuid, p_uid uuid) returns boolean
-  language plpgsql stable security definer set search_path = public as $$
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_keeper boolean; v_admin boolean;
 begin
   if coalesce(current_setting('pmo.dsr_stock_post', true), '') = 'on' then return false; end if;   -- 2676 the validator's authority (dsr_may_validate) is the control; set only inside dsr_post_stock / dsr_reverse_stock
@@ -197,7 +197,9 @@ AS $function$
 $function$
 ;
 
--- ── §3 the report RPC: back to 2041's named-controller guard ─────────────────────────────────────────────────────
+-- ── §3 the report RPC: report_crew_tool back to 2041's named-controller guard, close_crew_tool_report to its
+--    latest dev body (2048, own-write-off refusal included); correct_crew_tool_report is not restated (2817 never
+--    touches it) ─────────────────────────────────────────────────────────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.report_crew_tool(p_id uuid, p_line uuid, p_kind text, p_qty integer, p_note text, p_photos jsonb)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -309,61 +311,6 @@ begin
 end $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.correct_crew_tool_report(p_report uuid, p_kind text, p_qty integer, p_reason text)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare
-  v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid();
-  v_rep public.crew_tool_reports; v_line public.crew_tool_lines; v_crew public.crews;
-  v_others integer; v_msg record;
-begin
-  perform public.assert_not_light();
-  if v_org is null or v_uid is null or not public.is_active_member() or not (public.crew_can_manage() or public.actor_holds_job_role('storekeeper')) then
-    raise exception 'CTR_NOT_ALLOWED: only a crew manager or the keeper of the crew''s site store corrects a tool report' using errcode = '42501';
-  end if;
-  if p_reason is null or char_length(btrim(p_reason)) = 0 or char_length(p_reason) > 500 then
-    raise exception 'CTR_REASON_REQUIRED: give a reason for the correction' using errcode = '23514';
-  end if;
-  if p_kind not in ('damaged', 'lost') or p_qty is null or p_qty < 1 then
-    raise exception 'invalid tool report' using errcode = '22023';
-  end if;
-  -- lock order: the line, then the report (the same as report_crew_tool and close_crew_tool_report)
-  select * into v_rep from public.crew_tool_reports r where r.id = p_report and r.org_id = v_org;
-  if v_rep.id is null then raise exception 'tool report not found' using errcode = 'P0002'; end if;
-  select * into v_line from public.crew_tool_lines l where l.id = v_rep.line_id for update;
-  select * into v_rep from public.crew_tool_reports r where r.id = p_report for update;
-  if not public.crew_tool_may_manage(v_line.crew_id) then
-    raise exception 'CTR_NOT_ALLOWED: only a crew manager or the keeper of the crew''s site store corrects a tool report' using errcode = '42501';
-  end if;
-  if v_rep.status <> 'open' then
-    raise exception 'CTR_REPORT_CLOSED: a closed report cannot be corrected' using errcode = '23514';
-  end if;
-  if p_kind = 'damaged' and not exists (select 1 from public.crew_tool_report_files f where f.report_id = v_rep.id and f.archived_at is null) then
-    raise exception 'CTR_PHOTO_REQUIRED: a damaged report needs a photo' using errcode = '23514';
-  end if;
-  select coalesce(sum(r.qty), 0) into v_others from public.crew_tool_reports r
-   where r.line_id = v_line.id and r.status = 'open' and r.id <> v_rep.id;
-  if p_qty > greatest(v_line.held_qty - v_others, 0) then
-    raise exception 'CTR_QTY_EXCEEDS_USABLE: only % usable', greatest(v_line.held_qty - v_others, 0)
-      using errcode = '23514', detail = greatest(v_line.held_qty - v_others, 0)::text;
-  end if;
-  update public.crew_tool_reports set kind = p_kind, qty = p_qty where id = v_rep.id;
-  if v_rep.task_id is not null then
-    select * into v_crew from public.crews c where c.id = v_line.crew_id;
-    select m.task_name into v_msg from public.crew_tool_message(
-      public.crew_tool_org_locale(v_org), p_kind, v_line.name, p_qty, v_crew.name, v_rep.due_on) m;
-    perform set_config('pmo.crew_tool_rpc', 'on', true);
-    update public.tasks set name = left(v_msg.task_name, 200) where id = v_rep.task_id;
-    perform set_config('pmo.crew_tool_rpc', 'off', true);
-  end if;
-  perform public.log_audit('crew_tool.correct', v_org, v_uid, v_rep.id,
-    jsonb_build_object('reason', btrim(p_reason), 'before', jsonb_build_object('kind', v_rep.kind, 'qty', v_rep.qty),
-                       'after', jsonb_build_object('kind', p_kind, 'qty', p_qty)));
-end $function$
-;
 
 CREATE OR REPLACE FUNCTION public.close_crew_tool_report(p_report uuid, p_resolution text)
  RETURNS void
@@ -391,8 +338,9 @@ begin
   if not (public.crew_can_manage() or v_assignee = v_uid) then
     raise exception 'CTR_NOT_ALLOWED: only the task assignee or a crew manager closes a tool report' using errcode = '42501';
   end if;
-  if v_rep.reported_by = v_uid and not public.crew_can_manage() then                                   -- mut:rr_own_report
-    raise exception 'CTR_OWN_REPORT: you reported this tool, so someone else closes the report' using errcode = '42501';
+  -- nobody writes off a report they made, a crew manager included; replacing or repairing stays open to the reporter (2048)
+  if v_rep.reported_by = v_uid and p_resolution = 'written_off' then                                     -- mut:rr_own_writeoff
+    raise exception 'CTR_OWN_REPORT: you reported this tool, so someone else writes it off' using errcode = '42501';
   end if;
   if v_rep.status <> 'open' then
     raise exception 'CTR_REPORT_CLOSED: already closed as %', v_rep.resolution using errcode = '23514', detail = v_rep.resolution;
@@ -417,15 +365,63 @@ begin
 end $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.crew_tool_can_report(p_line uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-  select coalesce(public.is_active_member() and exists (
-    select 1 from public.crew_tool_lines l join public.crews c on c.id = l.crew_id
-     where l.id = p_line and l.org_id = public.auth_org_id()
-       and (public.crew_tool_may_manage(c.id) or c.field_controller_id = auth.uid())), false)
-$function$
+-- ── §2 tasks from an issue ───────────────────────────────────────────────────────────────────────────────────────────────────────
+create or replace function public.actor_may_task_issue(p_work_order uuid) returns boolean
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(public.is_active_member() and (
+      public.auth_role() in ('Admin','Executive','Project Manager','Finance')
+      or (public.actor_holds_job_role('site_supervisor')                                                   -- mut:rr_ss_task
+          and exists (select 1 from public.work_orders w
+                       where w.id = p_work_order and w.org_id = public.auth_org_id()
+                         and (w.responsible_person_id = auth.uid()
+                              or exists (select 1 from public.work_order_crews r join public.crews c on c.id = r.crew_id
+                                          where r.work_order_id = w.id and c.field_controller_id = auth.uid()
+                                            and public.native_org_today(r.org_id) between r.valid_from                -- mut:rr_ss_task_current
+                                                and coalesce(r.valid_to, 'infinity'::date)))))), false)
+$$;
+
+-- ── §3 the cleared-for-site checklist ────────────────────────────────────────────────────────────────────────────────────────────
+create or replace function public.actor_may_tick_clearances(p_person uuid) returns boolean
+  language sql stable security definer set search_path = public, pg_temp as $$
+  -- An Admin is exempt from the own-record test: an organisation with one Admin must still be able to clear that Admin.
+  select coalesce(public.is_active_member() and (public.auth_role() = 'Admin'                                     -- mut:rr_clear_own_all
+                  or ((public.auth_role() = 'Project Manager' or public.actor_holds_job_role('hr_officer'))     -- mut:rr_hr_clear
+                      and not exists (select 1 from public.people w where w.id = p_person and w.profile_id = auth.uid()))), false)  -- mut:rr_hr_clear_own
+$$;
+
+-- ── §4 the identity link ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+create function public.people_identity_link_guard() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+begin
+  -- Definers and the service role write as their owner, not as a signed-in caller.
+  if current_user <> 'authenticated' then return new; end if;
+  if new.profile_id is not distinct from old.profile_id then return new; end if;
+  if coalesce(public.auth_role() = 'Admin', false) then return new; end if;
+  if new.profile_id = auth.uid() or old.profile_id = auth.uid() then                                         -- mut:rr_identity_self
+    raise exception 'PPL_PROFILE_SELF: only an Admin can link or unlink their own person record' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function public.people_identity_link_guard() from public, anon, authenticated;
+
+create trigger people_identity_link_guard before update of profile_id on public.people
+  for each row execute function public.people_identity_link_guard();
+
+-- ── §5 the people-team policies state active membership in the policy itself (as every permissive policy on these tables does) ──
+alter policy people_insert on public.people
+  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and (select public.actor_may_write_people()));
+alter policy person_clearances_insert on public.person_clearances
+  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_tick_clearances(person_id));
+alter policy person_clearances_update on public.person_clearances
+  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_tick_clearances(person_id))
+  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_tick_clearances(person_id));
+alter policy person_clearances_delete on public.person_clearances
+  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_tick_clearances(person_id));
+alter policy document_types_insert on public.document_types
+  with check (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_manage_document_types(applies_to, is_medical));
+alter policy document_types_update on public.document_types
+  using (org_id = (select public.auth_org_id()) and (select public.is_active_member()) and public.actor_may_manage_document_types(applies_to, is_medical))
+  with check (org_id = (select public.auth_org_id()));
+
 ;
+

@@ -1,29 +1,30 @@
-// @e2e-isolation: self-isolated — creates its own disposable storekeeper login, stock item, unit and two keeperless warehouses per run, and deletes all owned rows in finally.
+// @e2e-isolation: serial - turns the organisation's two-step transfer mode on for the journey (an org-wide switch every stock journey reads); reset in afterEach. Creates its own disposable storekeeper logins, stock item, unit and two keeperless warehouses per run, and deletes all owned rows in the final block.
 /**
- * JOB-RSD — the warehouse-keeper default (RR-3, FR-RSD-006).
- * No keeper is named on either warehouse and no Admin sets one. A storekeeper opens the transfer form, sees both
- * keeperless warehouses offered, and posts a transfer between them — the keeper right the default grants — and the
- * on-hand figures follow.
+ * JOB-RSD — the warehouse-keeper default across a whole two-step transfer (RR-3, FR-RSD-006).
+ * No keeper is named on either warehouse and no Admin sets one. A storekeeper sends the transfer; they cannot
+ * count their own shipment (STK_SELF_RECEIVE, unchanged); a SECOND storekeeper — named nowhere — receives it,
+ * because the destination names no keeper. On-hand follows.
  */
 import { test, expect } from '@playwright/test';
 import { ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
-import { chooseItem, label } from './support/jobStock';
 import { roleJobUser } from './support/roleJobUser';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
 
-test.setTimeout(180_000);
+test.setTimeout(240_000);
 
-test('JOB-RSD a storekeeper moves stock between warehouses that name no keeper', async ({ page }) => {
+test('JOB-RSD a storekeeper sends, a second storekeeper receives for a keeperless destination', async ({ page }) => {
   const svc = serviceClient('JOB-RSD');
   const admin = await userClient('admin@acme.test');
   const sfx = runSuffix();
-  const storekeeper = await roleJobUser(svc, 'storekeeper', runId('rsd-sk'));
+  const sender = await roleJobUser(svc, 'storekeeper', runId('rsd-sk-a'));
+  const receiver = await roleJobUser(svc, 'storekeeper', runId('rsd-sk-b'));
   let itemId = '';
   let unitId = '';
   let warehouseA = '';
   let warehouseB = '';
   let receiptId = '';
   let transferId = '';
+  let priorMode: string | undefined;
   try {
     const item = await makeItem(admin, sfx, 'RD');
     itemId = item.id;
@@ -39,34 +40,72 @@ test('JOB-RSD a storekeeper moves stock between warehouses that name no keeper',
     if ((keepers.data ?? []).length > 0) throw new Error('precondition: a keeper is named; the default-under-test would not be exercised');
     receiptId = await postReceive(admin, warehouseA, item.id, '10', '25');
 
-    // 1. Goal: the storekeeper — not a named keeper, no Admin setup — transfers stock between the two.
-    await storekeeper.signIn(page);
-    await page.goto('/stock/new/transfer');
-    await page.getByLabel('From warehouse').selectOption({ label: label(from) });
-    await page.getByLabel('To warehouse').selectOption({ label: label(to) });
-    await chooseItem(page, item.code);
-    await page.getByLabel(/^Quantity/).fill('4');
-    await page.getByRole('button', { name: 'Post stock transfer' }).click();
-    await page.getByRole('dialog', { name: 'Post this stock transfer?' }).getByRole('button', { name: 'Post', exact: true }).click();
-    await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
-    transferId = page.url().split('/').pop() ?? '';
+    // Fixture: the two-step mode, as an Admin would turn it on; the prior mode is restored at the end.
+    const orgId = (await admin.from('stock_warehouses').select('org_id').eq('id', warehouseA).single()).data?.org_id as string;
+    priorMode = (await svc.from('organizations').select('stock_transfer_mode').eq('id', orgId).single()).data?.stock_transfer_mode;
+    const mode = await admin.rpc('set_stock_transfer_mode', { p_mode: 'two_step' });
+    expect(mode.error).toBeNull();
 
-    // 2. Goal: the stock followed — site B reads 4 in the one all-locations view.
+    // 1. The storekeeper sends the transfer from the keeperless source.
+    await sender.signIn(page);
+    await page.goto('/stock/transfers/new');
+    await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${from.code} - ${from.name}` });
+    await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${to.code} - ${to.name}` });
+    await page.getByRole('combobox', { name: /^Item/ }).click();
+    await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
+    await page.getByRole('option', { name: new RegExp(item.code) }).click();
+    await page.getByRole('textbox', { name: /^Quantity/ }).fill('4');
+    await page.getByRole('button', { name: 'Send stock transfer' }).click();
+    const sendConfirm = page.getByRole('dialog', { name: 'Send this transfer?' });
+    await expect(sendConfirm).toBeVisible();
+    await sendConfirm.getByRole('button', { name: 'Send transfer', exact: true }).click();
+    await expect(page.getByText('In transit').first()).toBeVisible({ timeout: 20_000 });
+    transferId = page.url().split('/').pop()!;
+
+    // The sender never counts their own shipment (STK_SELF_RECEIVE, unchanged by the default).
+    await expect(page.getByText('You sent this stock transfer, so someone else counts it on arrival.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Confirm receipt' })).toHaveCount(0);
+
+    // 2. Goal: a SECOND storekeeper — named nowhere — receives it for the keeperless destination.
+    await receiver.signIn(page);
+    await page.goto(`/stock/transfers/${transferId}`);
+    await expect(page.getByText('Count what arrived')).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Confirm receipt' }).click();
+    await expect(page.getByText('Receipt recorded').first()).toBeVisible({ timeout: 20_000 });
+
+    // 3. Goal: the stock followed — site B reads 4 in the one all-locations view.
     await page.goto('/stock');
     await page.getByPlaceholder('Search items').fill(item.code);
     await expect(page.getByRole('row').filter({ hasText: to.name }).locator('span.tabular-nums').first()).toHaveText(/^4(?:[.,]0+)?(?:\s|$)/, { timeout: 20_000 });
   } finally {
-    const docIds = [transferId, receiptId].filter(Boolean);
+    const docIds = [receiptId].filter(Boolean);
+    let transitId = '';
+    if (transferId) {
+      const t = await svc.from('stock_transfers').select('transit_warehouse_id').eq('id', transferId).single();
+      transitId = (t.data?.transit_warehouse_id as string | undefined) ?? '';
+      const legs = await svc.from('stock_documents').select('id').eq('two_step_id', transferId);
+      for (const l of (legs.data ?? [])) docIds.push(l.id as string);
+      ok('transfer lines cleanup', await svc.from('stock_transfer_lines').delete().eq('transfer_id', transferId));
+      ok('transfer cleanup', await svc.from('stock_transfers').delete().eq('id', transferId));
+    }
     if (docIds.length) {
       const list = docIds.map((id) => `'${id}'`).join(',');
       sqlAsOwner(`delete from stock_ledger where document_id in (${list}); delete from stock_document_lines where document_id in (${list}); delete from stock_documents where id in (${list});`);
+    }
+    if (priorMode && priorMode !== 'two_step') {
+      ok('mode restore', await admin.rpc('set_stock_transfer_mode', { p_mode: priorMode }));
     }
     for (const warehouseId of [warehouseA, warehouseB].filter(Boolean)) {
       sqlAsOwner(`delete from stock_balances where warehouse_id = '${warehouseId}'; delete from stock_warehouse_keepers where warehouse_id = '${warehouseId}';`);
       ok('warehouse cleanup', await svc.from('stock_warehouses').delete().eq('id', warehouseId));
     }
+    if (transitId) {
+      sqlAsOwner(`delete from stock_balances where warehouse_id = '${transitId}';`);
+      ok('transit cleanup', await svc.from('stock_warehouses').delete().eq('id', transitId));
+    }
     if (itemId) ok('item cleanup', await svc.from('stock_items').delete().eq('id', itemId));
     if (unitId) ok('unit cleanup', await svc.from('stock_units').delete().eq('id', unitId));
-    await storekeeper.cleanup();
+    await sender.cleanup();
+    await receiver.cleanup();
   }
 });

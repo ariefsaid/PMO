@@ -68,6 +68,7 @@ select is(pg_temp.validate('a2', '52'), '42501 the author of a report cannot val
 select is(pg_temp.err('a2', $$select dsr_return('20430000-0000-0000-0000-000000000052', 'redo')$$), '42501 you cannot return this report',
   'RR-DV-04 nor returns its own report');
 select is(pg_temp.validate('a3', '51'), '23514 a photo of the paper form is required to validate', 'RR-DV-05 the control manager still validates by default (FR-RSD-003) despite the stale capability row');
+select is(pg_temp.validate('a7', '51'), '42501 you cannot validate site reports on this project', 'RR-DV-05 a keyed Construction Manager is not a default validator and still does not');
 select is(pg_temp.validate('a6', '51'), '42501 LIGHT_ACCOUNT: this account has one phone home screen and cannot read this', 'RR-DV-05 a field account does not');
 
 -- ── checkpoint days ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
