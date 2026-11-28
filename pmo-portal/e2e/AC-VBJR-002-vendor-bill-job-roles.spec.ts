@@ -26,6 +26,10 @@ test('AC-VBJR-002 an equipment officer records a rental bill and a buyer reads i
     const rental = need('rental type', await db.from('purchase_types').select('id').eq('org_id', orgId).eq('is_rental', true).limit(1).single());
     const purchase = need('rental purchase', await db.from('procurements').insert({ org_id: orgId, title: tag, status: 'Vendor Invoiced', requested_by_id: adminId, purchase_type_id: rental.id, rental_from: '2026-11-01', rental_to: '2026-11-30' }).select('id').single());
 
+    const vendor = need('hire vendor', await db.from('companies').insert({ org_id: orgId, name: `Hire ${tag}`, type: 'Vendor' }).select('id').single());
+    const asset = need('rented asset', await db.from('equipment_assets').insert({ org_id: orgId, code: `000-${tag}`.slice(0, 40), name: 'Crane', default_unit: 'hours', ownership: 'rented' }).select('id').single());
+    ok('rental term', await db.from('equipment_rental_terms').insert({ org_id: orgId, asset_id: asset.id, vendor_id: vendor.id, rate: 30000, basis: 'month', currency: 'IDR', rented_from: '2026-09-01', rented_to: '2026-09-30' }));
+
     await officer.signIn(page);
     await page.goto(`/procurement/${purchase.id}`);
     await page.getByRole('button', { name: 'Record another document' }).click();
@@ -44,6 +48,17 @@ test('AC-VBJR-002 an equipment officer records a rental bill and a buyer reads i
     await officerRow.getByRole('button', { name: /Row actions/ }).click();
     await page.getByRole('menuitem', { name: 'Three-way match', exact: true }).click();
     await expect(page.getByTestId('bill-match')).toBeVisible();
+    // The equipment rental check ("Check invoice") is the same job: the equipment officer must be able to run it.
+    await page.goto('/equipment/availability');
+    await page.getByRole('button', { name: 'Rental invoice check' }).click();
+    await page.getByLabel('Rented machine').selectOption(asset.id);
+    await page.getByLabel('Invoice period from').fill('2026-09-01');
+    await page.getByLabel('Invoice period to').fill('2026-09-30');
+    await page.getByLabel('Vendor invoice amount').fill('30000.00');
+    await page.getByRole('button', { name: 'Check invoice' }).click();
+    const result = page.getByRole('region', { name: 'Check result' });
+    await expect(result.getByText('The invoice matches the expected amount')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('You do not have permission to do that')).toHaveCount(0);
     await buyer.signIn(page);
     await page.goto(`/procurement/${purchase.id}/files`);
     const buyerRow = page.getByRole('row').filter({ has: page.getByRole('cell', { name: 'Invoice', exact: true }) });
