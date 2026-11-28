@@ -89,12 +89,12 @@ export function RecordsTable({ widget }: { widget: RecordsTablePayload }): React
           rows={sortedRows}
           columns={columns}
           rowKey={rowIdentity}
-          onActivate={(row) => {
+          onActivate={(row: NumberedRow) => {
             const href = safeInternalHref(row[hrefKey]);
             if (href) navigate(href);
           }}
           rowLabel={rowLabel}
-          rowHref={(row) => safeInternalHref(row[hrefKey])}
+          rowHref={(row: NumberedRow) => safeInternalHref(row[hrefKey])}
           sort={sort}
           onSort={(key) => setSort((current) => ({ key, dir: current?.key === key && current.dir === 'asc' ? 'desc' : 'asc' }))}
           tableId={`assistant-records-table-${id}`}
