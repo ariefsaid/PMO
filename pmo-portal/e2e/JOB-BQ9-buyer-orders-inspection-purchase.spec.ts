@@ -8,6 +8,7 @@ import { test, expect } from '@playwright/test';
 import { need, ok, runId, serviceClient } from './support/jobFixtures';
 import { jobRoleUser } from './support/jobRole';
 import { removeJobOrganization } from './support/jobRoleUser';
+import { orgToday } from './support/jobJourney';
 import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(240_000);
@@ -47,7 +48,7 @@ test('JOB-BQ9 the Buyer finds the inspection’s test as the line of the raised 
   const title = `${tag} hydrotest`;
   const inspection = need('inspection', await db.from('third_party_inspections').insert({
     org_id: orgId, project_id: project.id, work_order_id: workOrderId, title, test_kind: 'Hydrotest', vendor_id: vendor.id,
-    planned_date: new Date().toISOString().slice(0, 10), required_for: ['billing'], status: 'requested', created_by: manager.id,
+    planned_date: orgToday(), required_for: ['billing'], status: 'requested', created_by: manager.id,
   }).select('id').single());
 
   // 1. The Quality Inspector raises the purchase from the tracker.
