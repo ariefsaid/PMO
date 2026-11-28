@@ -5,9 +5,13 @@ import { validateArgs } from './catalog/validateArgs.ts';
 import { runCatalogAction } from './catalog/actRunner.ts';
 import { writeRefusal } from './featureSwitches.ts';
 import { asLoose, readOne } from './looseClient.ts';
+import { BASE_ACTION_BY_NAME } from './actionCatalog.ts';
+import { dispatchActionForced } from './confirmedAction.ts';
 
 type ActInput = { name: string; args: Record<string, unknown> };
 const lookup = (name: string) => CATALOG.actions.find((action) => action.name === name);
+type ExistingAction = AgentAction & { validate: (input: unknown) => { ok: true; value: unknown } | { ok: false; error: string }; summarize?: (input: never) => string };
+const existing = (target: string) => BASE_ACTION_BY_NAME.get(target) as ExistingAction | undefined;
 function validate(input: unknown): { ok: true; value: ActInput } | { ok: false; error: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'Invalid action request.' };
   const record = input as Record<string, unknown>;
@@ -16,7 +20,26 @@ function validate(input: unknown): { ok: true; value: ActInput } | { ok: false; 
   if (!action) return { ok: false, error: 'Unknown action.' };
   const result = validateArgs(action.args, record.args);
   if (!result.ok) return { ok: false, error: result.problems.join('; ') };
+  if (action.kind === 'custom') {
+    const target = existing(action.target);
+    if (!target) return { ok: false, error: 'Action unavailable.' };
+    const checked = target.validate(result.value);
+    if (!checked.ok) return checked;
+    return { ok: true, value: { name: action.name, args: checked.value as Record<string, unknown> } };
+  }
   return { ok: true, value: { name: action.name, args: result.value } };
+}
+
+function validatePrepared(input: unknown): { ok: true; value: ActInput } | { ok: false; error: string } {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'Invalid action request.' };
+  const record = input as Record<string, unknown>;
+  if (Object.keys(record).some((key) => key !== 'name' && key !== 'args') || typeof record.name !== 'string') return { ok: false, error: 'Invalid action request.' };
+  const action = lookup(record.name);
+  if (!action || action.kind !== 'custom') return validate(input);
+  const target = existing(action.target);
+  if (!target) return { ok: false, error: 'Action unavailable.' };
+  const checked = target.validatePrepared ? target.validatePrepared(record.args) : target.validate(record.args);
+  return checked.ok ? { ok: true, value: { name: action.name, args: checked.value as Record<string, unknown> } } : checked;
 }
 
 export const actAction: AgentAction & { validate: typeof validate; summarize: (input: unknown) => string } = {
@@ -26,7 +49,7 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
   surfaces: ['agent'],
   confirm: true,
   validate,
-  validatePrepared: validate,
+  validatePrepared,
   needsApproval: (input) => !lookup((input as ActInput).name)?.autoApprove,
   summarize: () => 'Prepare this change.',
   prepare: async (input, ctx) => {
@@ -34,6 +57,15 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
     if (!result.ok) return { ok: false, error: { error: result.error } };
     const action = lookup(result.value.name)!;
     if (!actionVisible(action, { role: ctx.role ?? null, switches: ctx.featureSwitches })) return { ok: false, error: { error: 'Action unavailable.' } };
+    if (action.kind === 'custom') {
+      const target = existing(action.target);
+      if (!target) return { ok: false, error: { error: 'Action unavailable.' } };
+      if (target.prepare) {
+        const prepared = await target.prepare(result.value.args, ctx);
+        return prepared.ok ? { ok: true, value: { name: action.name, args: prepared.value }, summary: prepared.summary } : prepared;
+      }
+      return { ok: true, value: result.value, summary: target.summarize?.(result.value.args as never) ?? action.summary.en };
+    }
     const labels: Record<string, string> = {};
     const lookups = [ ['project', 'projects', 'name'], ['workOrder', 'work_orders', 'title'], ['item', 'stock_items', 'name'] ] as const;
     try {
@@ -50,7 +82,7 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
     return { ok: true, value: result.value, summary };
   },
   run: async (input, ctx: DeputyContext) => {
-    const result = validate(input);
+    const result = validatePrepared(input);
     if (!result.ok) return { error: result.error };
     const action = lookup(result.value.name)!;
     if (action.planKey) {
@@ -58,6 +90,10 @@ export const actAction: AgentAction & { validate: typeof validate; summarize: (i
       if (refusal) return refusal;
     }
     if (!actionVisible(action, { role: ctx.role ?? null, switches: ctx.featureSwitches })) return { error: 'Action unavailable.' };
+    if (action.kind === 'custom') {
+      const target = existing(action.target);
+      return target ? await dispatchActionForced(target, result.value.args, ctx) : { error: 'Action unavailable.' };
+    }
     if (action.clientRequestParam && !ctx.approvalId) return { error: 'Approval reference is required.' };
     return await runCatalogAction(action, result.value.args, ctx, ctx.approvalId ?? '');
   },
