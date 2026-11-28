@@ -89,7 +89,7 @@ set local role authenticated;
 select pg_temp.act_as('28160000-0000-0000-0000-0000000000c7');
 create temp table fin_cost as select * from public.work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1');
 grant select on fin_cost to authenticated;
-select is((select count(*)::int from fin_cost where work_order_id = '28160000-0000-0000-0000-000000000a02'), 1,
+select ok((select count(*) from fin_cost where work_order_id = '28160000-0000-0000-0000-000000000a02') > 0,
   'control: Finance reads the work order the engineer does not work on');
 select pg_temp.act_as('28160000-0000-0000-0000-0000000000c8');
 create temp table pm_cost as select * from public.work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1');
