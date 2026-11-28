@@ -44,5 +44,11 @@ select throws_ok($$select set_work_order_area_group('28030000-0000-0000-0000-000
 select is((select count(*)::int from work_order_plan_lines), 0, 'unrelated role cannot read plan figures');
 select throws_ok($$select set_work_order_plan('28030000-0000-0000-0000-000000000081', '28030000-0000-0000-0000-000000000091', '[{"kind":"direct_budget","value":"100"}]')$$, '42501', 'not authorized', 'unrelated role cannot plan');
 select is((select count(*)::int from progress_claims), 0, 'unrelated role cannot read claims');
+-- the organisation hides prices from a person who may not see them: the engineer's catalogue rates go with them (FR-002)
+reset role;
+update organizations set hide_prices_from_requesters = true where id = '28030000-0000-0000-0000-000000000003';
+set local role authenticated;
+select pg_temp.act('71');
+select is((select count(*)::int from rate_catalogue_rates), 0, 'AC-RR-002 with prices hidden the engineer reads no catalogue rate');
 select * from finish();
 rollback;

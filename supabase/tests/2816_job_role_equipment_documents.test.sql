@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(13);
+select plan(14);
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values ('28160000-0000-0000-0000-000000000001', 'Equipment documents', 'IDR', true);
 insert into auth.users (id, email) values ('28160000-0000-0000-0000-000000000011', 'doc-officer@example.com'), ('28160000-0000-0000-0000-000000000012', 'doc-store@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
@@ -24,8 +24,9 @@ select is((select expires_on from expiry_documents where id = '28160000-0000-000
 select is((select number from expiry_documents where id = '28160000-0000-0000-0000-000000000051'), 'P-2', 'AC-RR-010 officer renews the number');
 select throws_ok($$update expiry_documents set archived_at = now() where id = '28160000-0000-0000-0000-000000000051'$$, '42501', 'EXPD_RENEW_ONLY: the equipment officer renews a document; an Admin or Project Manager archives it', 'officer does not archive');
 select throws_ok($$insert into expiry_documents (subject_kind, asset_id, type_id, number, expires_on) values ('equipment', '28160000-0000-0000-0000-000000000021', '28160000-0000-0000-0000-000000000041', 'P-9', current_date + 5)$$, '42501', null, 'officer does not add a document');
-select ok(expiry_document_object_writable('28160000-0000-0000-0000-000000000001/equipment/28160000-0000-0000-0000-000000000021/28160000-0000-0000-0000-0000000000a1/new.pdf'), 'AC-RR-010 officer stores the new version of an equipment file');
-select ok(not expiry_document_object_writable('28160000-0000-0000-0000-000000000001/person/28160000-0000-0000-0000-000000000031/28160000-0000-0000-0000-0000000000a2/new.pdf'), 'officer stores no person file');
+select ok(expiry_document_object_renewable('28160000-0000-0000-0000-000000000001/equipment/28160000-0000-0000-0000-000000000021/28160000-0000-0000-0000-0000000000a1/new.pdf'), 'AC-RR-010 officer stores the new version of an equipment file');
+select ok(not expiry_document_object_writable('28160000-0000-0000-0000-000000000001/equipment/28160000-0000-0000-0000-000000000021/28160000-0000-0000-0000-0000000000a1/new.pdf'), 'AC-RR-010 officer does not overwrite or delete an equipment file (Admin and Project Manager do)');
+select ok(not expiry_document_object_renewable('28160000-0000-0000-0000-000000000001/person/28160000-0000-0000-0000-000000000031/28160000-0000-0000-0000-0000000000a2/new.pdf'), 'officer stores no person file');
 select set_config('request.jwt.claims', '{"sub":"28160000-0000-0000-0000-000000000012","role":"authenticated"}', true);
 select is((select count(*)::int from expiry_documents), 0, 'AC-RR-010 unrelated role reads no document');
 update expiry_documents set number = 'X' where id = '28160000-0000-0000-0000-000000000051';
@@ -33,7 +34,7 @@ reset role;
 select is((select number from expiry_documents where id = '28160000-0000-0000-0000-000000000051'), 'P-2', 'unrelated role renews nothing');
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"28160000-0000-0000-0000-000000000012","role":"authenticated"}', true);
-select ok(not expiry_document_object_writable('28160000-0000-0000-0000-000000000001/equipment/28160000-0000-0000-0000-000000000021/28160000-0000-0000-0000-0000000000a1/new.pdf'), 'unrelated role stores no equipment file');
+select ok(not expiry_document_object_renewable('28160000-0000-0000-0000-000000000001/equipment/28160000-0000-0000-0000-000000000021/28160000-0000-0000-0000-0000000000a1/new.pdf'), 'unrelated role stores no equipment file');
 select set_config('request.jwt.claims', '{"sub":"28160000-0000-0000-0000-000000000011","role":"authenticated"}', true);
 update expiry_documents set number = 'Y' where id = '28160000-0000-0000-0000-000000000052';
 reset role;

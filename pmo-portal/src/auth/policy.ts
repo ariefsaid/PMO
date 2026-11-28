@@ -260,6 +260,8 @@ export interface PolicyContext {
     /** Which master kind a connector surface acts on (ECA2-T17): Finance may accept
      *  account matches only; every other integration manage affordance is Admin-only. */
     kind?: string;
+    /** The organisation hides prices from this person: the engineer's plan block (it reads cost) is then hidden, as the database refuses the read. */
+    pricesHidden?: boolean;
     status?: string | null;
     assignee_id?: string | null;
     /** Project task write ownership and saved-view owner for record-scoped checks. */
@@ -1318,7 +1320,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   costAttribution: { manage: allow(COST_ATTRIBUTION_WRITE) },
   // #2519 plan vs actual per work order. UX ONLY — work_order_plan_lines RLS (0997), set/clear_shared_cost_split (0998)
   // and work_order_cost_amounts (0999) are the authority (ADR-0016).
-  workOrderPlan: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'engineer'), manage: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'engineer') },
+  workOrderPlan: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || (holds(ctx, 'engineer') && !ctx.record?.pricesHidden), manage: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'engineer') },
   // #2597: cost and schedule indices. UX ONLY: get_work_order_performance refuses anyone who cannot read revenue and cost,
   // and the organisation setting is written by an Admin only (RLS on organizations).
   workOrderPerformance: { view: allow(WORK_ORDER_MONEY) },

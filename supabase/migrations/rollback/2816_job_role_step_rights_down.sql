@@ -303,7 +303,9 @@ declare
   v_org uuid; v_project uuid; v_status public.work_order_status;
 begin
   -- Structure columns on INSERT: an Engineer/Finance creator (0204) may not set either. No auth.uid() = server authority.
+  -- 2680: so is a task written by another trigger (trigger depth 2+), e.g. the standard checks a new Draft copies.
   if tg_op = 'INSERT' and auth.uid() is not null
+     and pg_trigger_depth() < 2
      and (new.work_order_id is not null or new.proof_required)
      and auth_role() not in ('Admin','Executive','Project Manager') then
     raise exception 'only a manager may link a task to a work order or require proof' using errcode = '42501';
@@ -430,20 +432,9 @@ begin
   new.is_medical := t.is_medical;
   return new;
 end $$;
-create or replace function public.expiry_document_object_writable(p_name text) returns boolean
-  language sql stable set search_path = public, pg_temp as $$
-  select split_part(p_name, '/', 1) = public.auth_org_id()::text
-     and array_length(string_to_array(p_name, '/'), 1) = 5
-     and public.is_active_member()
-     and case split_part(p_name, '/', 2)
-           when 'equipment' then public.auth_role() in ('Admin', 'Project Manager')
-             and exists (select 1 from public.equipment_assets a where a.id::text = split_part(p_name, '/', 3) and a.org_id = public.auth_org_id())
-           when 'person' then (public.auth_role() = 'Admin'
-                               or (public.actor_has_person_documents_access()
-                                   and not public.expiry_document_object_is_medical(p_name)))          -- mut:medical_object
-             and exists (select 1 from public.people p where p.id::text = split_part(p_name, '/', 3) and p.org_id = public.auth_org_id())
-           else false end;
-$$;
+drop policy storage_objects_expiry_doc_officer_insert on storage.objects;
+drop policy storage_objects_expiry_doc_officer_read on storage.objects;
+drop function public.expiry_document_object_renewable(text);
 
 -- engineer cost read: back to the bodies of 2768
 CREATE OR REPLACE FUNCTION public.work_order_cost_amounts_unrounded(p_project_id uuid)
@@ -1283,4 +1274,5 @@ begin
  group by d.id,p.currency,o.default_currency;
 end $$;
 
-drop function public.wo_cost_engineer_read();
+drop function public.wo_cost_engineer_read(uuid);
+drop function public.actor_engineer_work_orders();

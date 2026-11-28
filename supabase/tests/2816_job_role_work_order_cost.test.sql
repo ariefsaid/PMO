@@ -1,33 +1,123 @@
+-- 2816_job_role_work_order_cost.test.sql — the engineer's narrow cost read (money-visibility change, ruled "A, narrow").
+-- AC-RR-004 the engineer reads cost and revenue only for work orders they work on (responsible person or a crew member of
+--   an assigned crew), masked as a Project Manager's read is, refused while prices are hidden, never through a direct call.
+-- Mutation checks: mut:rr_eng_scope / _resp / _crew (scope), mut:rr_eng_wo_filter (rows), mut:rr_eng_mask (privacy), mut:rr_eng_cost.
 begin;
 create extension if not exists pgtap;
-select plan(9);
+select plan(16);
+
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values ('28160000-0000-0000-0000-0000000000c1', 'Cost read', 'IDR', true);
-insert into auth.users (id, email) values ('28160000-0000-0000-0000-0000000000c2', 'cost-eng@example.com'), ('28160000-0000-0000-0000-0000000000c3', 'cost-store@example.com'), ('28160000-0000-0000-0000-0000000000c4', 'cost-site@example.com');
+insert into auth.users (id, email) values
+  ('28160000-0000-0000-0000-0000000000c2', 'cost-eng@example.com'),
+  ('28160000-0000-0000-0000-0000000000c3', 'cost-store@example.com'),
+  ('28160000-0000-0000-0000-0000000000c4', 'cost-site@example.com'),
+  ('28160000-0000-0000-0000-0000000000c7', 'cost-fin@example.com'),
+  ('28160000-0000-0000-0000-0000000000c8', 'cost-pm@example.com'),
+  ('28160000-0000-0000-0000-0000000000c9', 'cost-crew-eng@example.com'),
+  ('28160000-0000-0000-0000-0000000000d2', 'cost-w1@example.com'),
+  ('28160000-0000-0000-0000-0000000000d3', 'cost-w2@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
- ('28160000-0000-0000-0000-0000000000c2', '28160000-0000-0000-0000-0000000000c1', 'Engineer', 'cost-eng@example.com', 'Engineer', 'active', 'engineer'),
- ('28160000-0000-0000-0000-0000000000c3', '28160000-0000-0000-0000-0000000000c1', 'Store', 'cost-store@example.com', 'Engineer', 'active', 'storekeeper'),
- ('28160000-0000-0000-0000-0000000000c4', '28160000-0000-0000-0000-0000000000c1', 'Site', 'cost-site@example.com', 'Engineer', 'active', 'site_supervisor');
-insert into projects (id, org_id, name, status) values ('28160000-0000-0000-0000-0000000000c5', '28160000-0000-0000-0000-0000000000c1', 'Site', 'Ongoing Project');
+  ('28160000-0000-0000-0000-0000000000c2', '28160000-0000-0000-0000-0000000000c1', 'Engineer', 'cost-eng@example.com', 'Engineer', 'active', 'engineer'),
+  ('28160000-0000-0000-0000-0000000000c3', '28160000-0000-0000-0000-0000000000c1', 'Store', 'cost-store@example.com', 'Engineer', 'active', 'storekeeper'),
+  ('28160000-0000-0000-0000-0000000000c4', '28160000-0000-0000-0000-0000000000c1', 'Site', 'cost-site@example.com', 'Engineer', 'active', 'site_supervisor'),
+  ('28160000-0000-0000-0000-0000000000c7', '28160000-0000-0000-0000-0000000000c1', 'Fin', 'cost-fin@example.com', 'Finance', 'active', null),
+  ('28160000-0000-0000-0000-0000000000c8', '28160000-0000-0000-0000-0000000000c1', 'PM', 'cost-pm@example.com', 'Project Manager', 'active', null),
+  ('28160000-0000-0000-0000-0000000000c9', '28160000-0000-0000-0000-0000000000c1', 'Crew engineer', 'cost-crew-eng@example.com', 'Engineer', 'active', 'engineer'),
+  ('28160000-0000-0000-0000-0000000000d2', '28160000-0000-0000-0000-0000000000c1', 'W1', 'cost-w1@example.com', 'Engineer', 'active', null),
+  ('28160000-0000-0000-0000-0000000000d3', '28160000-0000-0000-0000-0000000000c1', 'W2', 'cost-w2@example.com', 'Engineer', 'active', null);
+-- P1: the engineer's work order (A) and one they do not work on (B). P2: no work order of theirs. P3: the crew engineer's.
+insert into projects (id, org_id, name, status, currency, project_manager_id) values
+  ('28160000-0000-0000-0000-0000000000e1', '28160000-0000-0000-0000-0000000000c1', 'P1', 'Ongoing Project', 'IDR', '28160000-0000-0000-0000-0000000000c8'),
+  ('28160000-0000-0000-0000-0000000000e2', '28160000-0000-0000-0000-0000000000c1', 'P2', 'Ongoing Project', 'IDR', '28160000-0000-0000-0000-0000000000c8'),
+  ('28160000-0000-0000-0000-0000000000e3', '28160000-0000-0000-0000-0000000000c1', 'P3', 'Ongoing Project', 'IDR', '28160000-0000-0000-0000-0000000000c8');
+insert into work_orders (id, org_id, project_id, wo_number, title, status, order_value, tax_treatment, tax_amount, currency) values
+  ('28160000-0000-0000-0000-000000000a01', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-0000000000e1', 'WO-A', 'A', 'Issued', 10000, 'exclusive', 0, 'IDR'),
+  ('28160000-0000-0000-0000-000000000a02', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-0000000000e1', 'WO-B', 'B', 'Issued', 10000, 'exclusive', 0, 'IDR'),
+  ('28160000-0000-0000-0000-000000000a03', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-0000000000e2', 'WO-C', 'C', 'Issued', 10000, 'exclusive', 0, 'IDR'),
+  ('28160000-0000-0000-0000-000000000a04', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-0000000000e3', 'WO-D', 'D', 'Issued', 10000, 'exclusive', 0, 'IDR');
+update work_orders set responsible_person_id = '28160000-0000-0000-0000-0000000000c2' where id = '28160000-0000-0000-0000-000000000a01';
+-- the crew engineer works on WO-D through a crew assigned to it
+insert into cost_disciplines (id, org_id, code, name) values ('28160000-0000-0000-0000-000000000501', '28160000-0000-0000-0000-0000000000c1', 'CIV', 'Civil');
+insert into crews (id, org_id, code, name, discipline_id) values ('28160000-0000-0000-0000-000000000c01', '28160000-0000-0000-0000-0000000000c1', 'CR-1', 'Crew 1', '28160000-0000-0000-0000-000000000501');
+insert into people (id, org_id, kind, code, name, profile_id) values
+  ('28160000-0000-0000-0000-000000000f01', '28160000-0000-0000-0000-0000000000c1', 'own', 'P-CE', 'Crew engineer', '28160000-0000-0000-0000-0000000000c9');
+insert into crew_members (org_id, crew_id, worker_id, valid_from) values ('28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000c01', '28160000-0000-0000-0000-000000000f01', '2026-01-01');
+insert into work_order_crews (org_id, work_order_id, crew_id, valid_from) values ('28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000a04', '28160000-0000-0000-0000-000000000c01', '2026-01-01');
+-- labour: the switch on, two classes, a role rate and a person rate, approved hours on WO-A (two workers) and WO-B (one)
+insert into public.labour_cost_settings (org_id, enabled) values ('28160000-0000-0000-0000-0000000000c1', true);
+insert into public.labour_cost_classes (id, org_id, code, name) values
+  ('28160000-0000-0000-0000-00000000c001', '28160000-0000-0000-0000-0000000000c1', 'direct', 'Direct'),
+  ('28160000-0000-0000-0000-00000000c002', '28160000-0000-0000-0000-0000000000c1', 'guard', 'Guard');
+insert into public.labour_cost_rates (org_id, subject_kind, role_key, class_id, basis, amount, effective_from) values
+  ('28160000-0000-0000-0000-0000000000c1', 'role', 'Engineer', '28160000-0000-0000-0000-00000000c001', 'hourly', 50000, '2026-11-01');
+insert into public.labour_cost_rates (org_id, subject_kind, person_id, class_id, basis, amount, day_hours, effective_from) values
+  ('28160000-0000-0000-0000-0000000000c1', 'person', '28160000-0000-0000-0000-0000000000d3', '28160000-0000-0000-0000-00000000c002', 'daily', 800000, 8, '2026-11-01');
+set local session_replication_role = replica;
+insert into timesheets (id, org_id, user_id, week_start_date, status) values
+  ('28160000-0000-0000-0000-000000000701', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-0000000000d2', '2026-11-02', 'Approved'),
+  ('28160000-0000-0000-0000-000000000702', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-0000000000d3', '2026-11-02', 'Approved');
+insert into timesheet_entries (id, org_id, timesheet_id, project_id, work_order_id, entry_date, hours) values
+  ('28160000-0000-0000-0000-000000000711', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000701', '28160000-0000-0000-0000-0000000000e1', '28160000-0000-0000-0000-000000000a01', '2026-11-02', 8),
+  ('28160000-0000-0000-0000-000000000712', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000701', '28160000-0000-0000-0000-0000000000e1', '28160000-0000-0000-0000-000000000a01', '2026-11-03', 6),
+  ('28160000-0000-0000-0000-000000000721', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000702', '28160000-0000-0000-0000-0000000000e1', '28160000-0000-0000-0000-000000000a01', '2026-11-02', 4),
+  ('28160000-0000-0000-0000-000000000731', '28160000-0000-0000-0000-0000000000c1', '28160000-0000-0000-0000-000000000701', '28160000-0000-0000-0000-0000000000e1', '28160000-0000-0000-0000-000000000a02', '2026-11-04', 5);
+set local session_replication_role = origin;
+
+create or replace function pg_temp.act_as(p_uid uuid) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+$$;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"28160000-0000-0000-0000-0000000000c2","role":"authenticated"}', true);
-select lives_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000c5')$$, 'AC-RR-004 engineer reads the work order cost amounts');
-select throws_ok($$select get_project_finances('28160000-0000-0000-0000-0000000000c5')$$, '42501', 'not authorized', 'engineer cannot read the project finances directly');
-select throws_ok($$select * from project_finance_actuals('28160000-0000-0000-0000-0000000000c5')$$, '42501', 'not authorized', 'engineer cannot read the project actuals directly');
-select set_config('request.jwt.claims', '{"sub":"28160000-0000-0000-0000-0000000000c3","role":"authenticated"}', true);
-select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000c5')$$, '42501', 'not authorized', 'storekeeper still refused');
-select set_config('request.jwt.claims', '{"sub":"28160000-0000-0000-0000-0000000000c4","role":"authenticated"}', true);
-select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000c5')$$, '42501', 'not authorized', 'site supervisor still refused');
+
+-- controls: Finance reads both work orders; the Project Manager reads the labour in aggregate
+select pg_temp.act_as('28160000-0000-0000-0000-0000000000c7');
+create temp table fin_cost as select * from public.work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1');
+grant select on fin_cost to authenticated;
+select is((select count(*)::int from fin_cost where work_order_id = '28160000-0000-0000-0000-000000000a02'), 1,
+  'control: Finance reads the work order the engineer does not work on');
+select pg_temp.act_as('28160000-0000-0000-0000-0000000000c8');
+create temp table pm_cost as select * from public.work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1');
+grant select on pm_cost to authenticated;
+
+-- the engineer (responsible person of WO-A)
+select pg_temp.act_as('28160000-0000-0000-0000-0000000000c2');
+create temp table eng_cost as select * from public.work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1');
+grant select on eng_cost to authenticated;
+select ok((select count(*) from eng_cost where work_order_id = '28160000-0000-0000-0000-000000000a01') > 0,
+  'AC-RR-004 the engineer reads the cost of the work order they are responsible for');
+select is((select count(*)::int from eng_cost where work_order_id is distinct from '28160000-0000-0000-0000-000000000a01'), 0,
+  'AC-RR-004 the engineer reads no other work order of the project');
+select is((select count(*)::int from eng_cost where source = 'timesheet_entry' and (person_id is not null or record_id is not null or occurred_on is not null)), 0,
+  'AC-RR-004 the engineer''s labour rows carry no person, record or date (masked as a Project Manager''s read is)');
+select is((select count(*)::int from eng_cost where source = 'timesheet_entry'),
+          (select count(*)::int from pm_cost where source = 'timesheet_entry' and work_order_id = '28160000-0000-0000-0000-000000000a01'),
+  'AC-RR-004 the engineer''s labour is the same summed rows a Project Manager reads (one per class)');
+select is((select sum(amount::numeric) from eng_cost where source = 'timesheet_entry'),
+          (select sum(amount::numeric) from fin_cost where source = 'timesheet_entry' and work_order_id = '28160000-0000-0000-0000-000000000a01'),
+  'AC-RR-004 the summed labour equals what Finance reads for that work order');
+select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000e2')$$, '42501', 'not authorized',
+  'AC-RR-004 a project with no work order of theirs is refused');
+select throws_ok($$select * from stock_issue_cost_lines('28160000-0000-0000-0000-0000000000e2')$$, '42501', 'not authorized',
+  'AC-RR-004 the stock cost lines of a project outside their work orders are refused too');
+select throws_ok($$select get_project_finances('28160000-0000-0000-0000-0000000000e1')$$, '42501', 'not authorized', 'engineer cannot read the project finances directly');
+select throws_ok($$select * from project_finance_actuals('28160000-0000-0000-0000-0000000000e1')$$, '42501', 'not authorized', 'engineer cannot read the project actuals directly');
+
+-- the crew engineer (member of a crew assigned to WO-D)
+select pg_temp.act_as('28160000-0000-0000-0000-0000000000c9');
+select lives_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000e3')$$, 'AC-RR-004 a crew member reads the project of the work order their crew is assigned to');
+select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1')$$, '42501', 'not authorized', 'the crew member reads nothing on the other project');
+
+-- roles that are not the engineer stay refused
+select pg_temp.act_as('28160000-0000-0000-0000-0000000000c3');
+select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1')$$, '42501', 'not authorized', 'storekeeper still refused');
+select pg_temp.act_as('28160000-0000-0000-0000-0000000000c4');
+select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1')$$, '42501', 'not authorized', 'site supervisor still refused');
+
+-- the price-hiding rule decides for the engineer
 reset role;
 update organizations set hide_prices_from_requesters = true where id = '28160000-0000-0000-0000-0000000000c1';
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"28160000-0000-0000-0000-0000000000c2","role":"authenticated"}', true);
-select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000c5')$$, '42501', 'not authorized', 'with prices hidden the engineer is refused again');
-select ok(not wo_cost_engineer_read(), 'the price-hiding rule decides for the engineer');
-reset role;
-update organizations set hide_prices_from_requesters = false where id = '28160000-0000-0000-0000-0000000000c1';
-set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"28160000-0000-0000-0000-0000000000c2","role":"authenticated"}', true);
-select ok(wo_cost_engineer_read(), 'with prices shown the engineer holds the read');
-select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000c6')$$, 'P0002', 'project not found', 'an unknown project reads as not found');
+select pg_temp.act_as('28160000-0000-0000-0000-0000000000c2');
+select throws_ok($$select * from work_order_cost_amounts('28160000-0000-0000-0000-0000000000e1')$$, '42501', 'not authorized', 'with prices hidden the engineer is refused again');
+select ok(not wo_cost_engineer_read('28160000-0000-0000-0000-0000000000e1'), 'the price-hiding rule decides for the engineer');
 select * from finish();
 rollback;

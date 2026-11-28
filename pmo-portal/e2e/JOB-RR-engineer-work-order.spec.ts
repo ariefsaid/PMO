@@ -17,6 +17,8 @@ test('AC-RR-002/003/004 engineer reads the catalogue, sets the check-in point an
     const fx = await projectWithWorkOrders(admin, run, ['Pipe laying']);
     projectId = fx.projectId; woIds = fx.workOrders.map((w) => w.id);
     const wo = fx.workOrders[0];
+    // the engineer reads cost only for the work orders they work on: this one names them its responsible person
+    ok('responsible person', await admin.from('work_orders').update({ responsible_person_id: engineer.id }).eq('id', wo.id));
     itemId = need('item', await admin.from('rate_catalogue_items').insert({ org_id: ORG_ID, project_id: projectId, item_code: `${run}-RATE`, description: 'Pipe laying rate', unit: 'm' }).select('id').single()).id;
     variantId = need('variant', await admin.from('rate_catalogue_variants').insert({ org_id: ORG_ID, project_id: projectId, name: 'Remote location' }).select('id').single()).id;
     ok('rate', await admin.from('rate_catalogue_rates').insert({ org_id: ORG_ID, item_id: itemId, variant_id: variantId, rate: 120, effective_from: '2026-01-01' }));

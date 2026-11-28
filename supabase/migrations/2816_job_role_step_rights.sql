@@ -9,10 +9,11 @@
 -- Restated from the latest bodies, every line kept: set_work_order_area_group (1384), set_work_order_check_in_area (1550), set_work_order_plan (1170),
 -- check_task_work_order, enforce_assignee_status_only (1152), and the five claim read-scope policies as 2044 left them.
 -- Rollback: rollback/2816_job_role_step_rights_down.sql
--- drops: expiry_document_object_writable(text) | "when 'equipment' then public.auth_role() in ('Admin', 'Project Manager')" | the equipment officer may write equipment attachments too, so the test also asks who holds that key
 -- drops: check_task_work_order() | "and (new.work_order_id is not null or new.proof_required)" | the planner may name a work order on a new task, so the test also asks who holds the planner key
 -- drops: work_order_cost_amounts_unrounded(uuid) | "or public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') then" | the engineer, reading through the masked wrapper, passes the gate
 -- drops: work_order_cost_amounts(uuid) | "or public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') then" | the engineer passes the gate
+-- drops: work_order_cost_amounts(uuid) | "return query" | the query is wrapped so an engineer reads only the work orders they work on
+-- drops: work_order_cost_amounts(uuid) | "group by x.work_order_id, x.discipline_id, x.class_id;" | the same query continues into its wrapper (the group by is kept, the semicolon moves after the filter)
 -- drops: work_order_cost_amounts(uuid) | "v_pm := public.auth_role() = 'Project Manager';" | the engineer is masked like a Project Manager
 -- drops: get_project_finances(uuid) | "if v_role is null or v_role not in ('Admin','Finance','Executive','Project Manager') then" | the engineer passes only inside the cost read (never when it calls this directly)
 -- drops: project_finance_actuals(uuid) | "if v_role is null or v_role not in ('Admin','Finance','Executive','Project Manager') then" | the engineer passes only inside the cost read (never when it calls this directly)
@@ -538,34 +539,58 @@ begin
   return new;
 end $$;
 
--- Attachments: the officer writes (and so reads) equipment files, the new version of a renewal. A person's files are unchanged.
-create or replace function public.expiry_document_object_writable(p_name text) returns boolean
-  language sql stable set search_path = public, pg_temp as $$
+-- Attachments: the equipment officer reads equipment files and uploads the new file of a renewal. No overwrite and no delete: those stay
+-- with Admin and Project Manager through expiry_document_object_writable, which is left exactly as it was. A person's files are unchanged.
+create function public.expiry_document_object_renewable(p_name text) returns boolean
+  language sql stable security invoker set search_path = public, pg_temp as $$
   select split_part(p_name, '/', 1) = public.auth_org_id()::text
      and array_length(string_to_array(p_name, '/'), 1) = 5
      and public.is_active_member()
-     and case split_part(p_name, '/', 2)
-           when 'equipment' then (public.auth_role() in ('Admin', 'Project Manager')
-                                  or public.actor_holds_job_role('equipment_officer'))                  -- mut:rr_eo_doc_file
-             and exists (select 1 from public.equipment_assets a where a.id::text = split_part(p_name, '/', 3) and a.org_id = public.auth_org_id())
-           when 'person' then (public.auth_role() = 'Admin'
-                               or (public.actor_has_person_documents_access()
-                                   and not public.expiry_document_object_is_medical(p_name)))          -- mut:medical_object
-             and exists (select 1 from public.people p where p.id::text = split_part(p_name, '/', 3) and p.org_id = public.auth_org_id())
-           else false end;
+     and split_part(p_name, '/', 2) = 'equipment'
+     and public.actor_holds_job_role('equipment_officer')                                              -- mut:rr_eo_doc_file
+     and exists (select 1 from public.equipment_assets a where a.id::text = split_part(p_name, '/', 3) and a.org_id = public.auth_org_id())
 $$;
+revoke all on function public.expiry_document_object_renewable(text) from public, anon;
+grant execute on function public.expiry_document_object_renewable(text) to authenticated;
+create policy storage_objects_expiry_doc_officer_read on storage.objects for select to authenticated
+  using (bucket_id = 'expiry-documents' and public.expiry_document_object_renewable(name));
+create policy storage_objects_expiry_doc_officer_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'expiry-documents' and public.expiry_document_object_renewable(name));
 
 -- ── engineer reads the work order cost amounts (money visibility change) ───────────────────────────────────────────────────────
 -- The plan block pairs the plan with cost actuals; without them the engineer's plan has no screen. Read only. The engineer holds
 -- the key AND is shown prices (the organisation's price-hiding rule decides, as for every other reader). The cost lines come masked as a
 -- Project Manager's do (no person, no class rate). get_project_finances admits the engineer only inside this read (money_read_is_internal),
 -- never when the engineer calls it directly. Restated from 2768, every other line kept.
-create function public.wo_cost_engineer_read() returns boolean
+-- The engineer reads cost and revenue only for the work orders they work on: the work order's responsible person, or a member of a crew
+-- assigned to it today. Everywhere else they read nothing. A work-order-level scope (not the project-level actor_money_projects used for a
+-- Project Manager), because that rule would hand an engineer every work order of a project they only touch through one; the project itself
+-- is in scope only when at least one of its work orders is. Internal: called by the definer reads, never by a client.
+create function public.actor_engineer_work_orders() returns setof uuid
   language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(public.actor_holds_job_role('engineer') and public.actor_shown_prices(), false)
+  select w.id from public.work_orders w
+   where public.assert_not_light() and public.is_active_member() and w.org_id = public.auth_org_id()
+     and (w.responsible_person_id = auth.uid()                                                         -- mut:rr_eng_scope_resp
+          or exists (select 1 from public.work_order_crews c
+                       join public.crew_members m on m.crew_id = c.crew_id and m.org_id = c.org_id
+                       join public.people pe on pe.id = m.worker_id and pe.org_id = m.org_id
+                      where c.work_order_id = w.id and pe.profile_id = auth.uid() and pe.archived_at is null
+                        and c.valid_from <= public.native_org_today(w.org_id)
+                        and (c.valid_to is null or c.valid_to >= public.native_org_today(w.org_id))
+                        and m.valid_from <= public.native_org_today(w.org_id)
+                        and (m.valid_to is null or m.valid_to >= public.native_org_today(w.org_id))))  -- mut:rr_eng_scope_crew
 $$;
-revoke all on function public.wo_cost_engineer_read() from public, anon;
-grant execute on function public.wo_cost_engineer_read() to authenticated, service_role;
+revoke all on function public.actor_engineer_work_orders() from public, anon, authenticated;
+grant execute on function public.actor_engineer_work_orders() to service_role;
+
+create function public.wo_cost_engineer_read(p_project uuid) returns boolean
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce(public.actor_holds_job_role('engineer') and public.actor_shown_prices()
+                  and exists (select 1 from public.work_orders w
+                               where w.project_id = p_project and w.id in (select public.actor_engineer_work_orders())), false)   -- mut:rr_eng_scope
+$$;
+revoke all on function public.wo_cost_engineer_read(uuid) from public, anon;
+grant execute on function public.wo_cost_engineer_read(uuid) to authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.work_order_cost_amounts_unrounded(p_project_id uuid)
  RETURNS TABLE(source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid, occurred_on date, reference text, currency text, amount text, reason text, quantity numeric, quantity_unit text, person_id uuid)
@@ -581,7 +606,7 @@ declare
   v_erp boolean;
 begin
   if not public.is_active_member() or public.auth_role() is null
-     or (public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') and not public.wo_cost_engineer_read()) then   -- mut:rr_eng_cost
+     or (public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') and not public.wo_cost_engineer_read(p_project_id)) then   -- mut:rr_eng_cost
     raise exception 'not authorized' using errcode = '42501';
   end if;
   if not exists (select 1 from public.projects p where p.id = p_project_id and p.org_id = v_org) or not public.project_money_in_scope(p_project_id) then
@@ -777,19 +802,22 @@ declare
   v_org uuid := public.auth_org_id();
   v_cur text;
   v_pm boolean;
+  v_eng boolean;
 begin
   perform public.assert_not_light();
   if not public.is_active_member() or public.auth_role() is null
-     or (public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') and not public.wo_cost_engineer_read()) then
+     or (public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') and not public.wo_cost_engineer_read(p_project_id)) then
     raise exception 'not authorized' using errcode = '42501';
   end if;
   if not exists (select 1 from public.projects p where p.id = p_project_id and p.org_id = v_org) or not public.project_money_in_scope(p_project_id) then
     raise exception 'project not found' using errcode = 'P0002';
   end if;
   select o.default_currency into v_cur from public.organizations o where o.id = v_org;
-  v_pm := public.auth_role() = 'Project Manager' or public.auth_role() not in ('Admin', 'Executive', 'Finance');   -- the engineer reads masked, like a Project Manager
+  v_pm := public.auth_role() = 'Project Manager' or public.auth_role() not in ('Admin', 'Executive', 'Finance');   -- the engineer reads masked, like a Project Manager   -- mut:rr_eng_mask
+  v_eng := public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager');   -- reaching here through the engineer key only
 
-  return query
+  -- the engineer reads only the work orders they work on (the project-wide and unattributed lines stay out of their read)
+  return query select q.* from (
   with priced as (select * from public.labour_cost_priced_lines(p_project_id))
   , cls as (select * from public.labour_cost_class_lines(p_project_id))
   -- 1721: class-priced labour lines (costed attendance days). Per row, except a Project Manager's priced money.
@@ -822,7 +850,9 @@ begin
          sum(x.amount)::text, 'counted', sum(x.hours), 'hours', null::uuid, x.class_id
     from priced x
    where v_pm
-   group by x.work_order_id, x.discipline_id, x.class_id;
+   group by x.work_order_id, x.discipline_id, x.class_id
+  ) q
+  where not v_eng or q.work_order_id in (select public.actor_engineer_work_orders());   -- mut:rr_eng_wo_filter
 end $function$;
 
 CREATE OR REPLACE FUNCTION public.get_project_finances(p_project_id uuid)
@@ -836,7 +866,7 @@ begin
   if not public.is_active_member() then
     raise exception 'your account is not an active member of this organisation' using errcode = '42501';
   end if;
-  if v_role is null or (v_role not in ('Admin','Finance','Executive','Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read())) then   -- mut:rr_eng_fin
+  if v_role is null or (v_role not in ('Admin','Finance','Executive','Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read(p_project_id))) then   -- mut:rr_eng_fin
     raise exception 'not authorized' using errcode = '42501';
   end if;
   if not exists(select 1 from public.projects p where p.id = p_project_id and p.org_id = public.auth_org_id()) or not public.project_money_in_scope(p_project_id) then
@@ -1208,7 +1238,7 @@ begin
   if not public.is_active_member() then
     raise exception 'your account is not an active member of this organisation' using errcode = '42501';
   end if;
-  if v_role is null or (v_role not in ('Admin','Finance','Executive','Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read())) then   -- mut:rr_eng_actuals
+  if v_role is null or (v_role not in ('Admin','Finance','Executive','Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read(p_project_id))) then   -- mut:rr_eng_actuals
     raise exception 'not authorized' using errcode = '42501';
   end if;
   if not exists(select 1 from public.projects p where p.id = p_project_id and p.org_id = public.auth_org_id()
@@ -1307,7 +1337,7 @@ begin
   if not public.is_active_member() then
     raise exception 'your account is not an active member of this organisation' using errcode = '42501';
   end if;
-  if public.auth_role() is null or (public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read())) then   -- mut:rr_eng_unpriced
+  if public.auth_role() is null or (public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read(p_project_id))) then   -- mut:rr_eng_unpriced
     raise exception 'not authorized' using errcode = '42501';
   end if;
   if not exists (select 1 from public.projects p where p.id = p_project_id and p.org_id = v_org) then
@@ -1382,7 +1412,7 @@ returns table(record_id uuid, work_order_id uuid, discipline_id uuid, occurred_o
 language plpgsql stable security definer set search_path=public,pg_temp as $$
 begin
  perform public.assert_not_light();
- if not public.is_active_member() or public.auth_role() is null or (public.auth_role() not in ('Admin','Executive','Finance','Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read())) then   -- mut:rr_eng_stock
+ if not public.is_active_member() or public.auth_role() is null or (public.auth_role() not in ('Admin','Executive','Finance','Project Manager') and not (public.money_read_is_internal() and public.wo_cost_engineer_read(p_project))) then   -- mut:rr_eng_stock
    raise exception 'not authorized' using errcode='42501';
  end if;
  if not exists(select 1 from public.projects p where p.id=p_project and p.org_id=public.auth_org_id()) then
@@ -1400,6 +1430,8 @@ begin
  where d.org_id=public.auth_org_id() and d.status='Posted'
    and ((d.kind in ('issue','return') and d.project_id=p_project)
         or (d.kind='count' and d.work_order_id is not null and wo.project_id=p_project))
+ and (public.auth_role() in ('Admin','Executive','Finance','Project Manager')
+        or d.work_order_id in (select public.actor_engineer_work_orders()))   -- mut:rr_eng_stock_filter
  group by d.id,p.currency,o.default_currency;
 end $$;
 revoke all on function public.stock_issue_cost_lines_core(uuid) from public, anon, authenticated;   -- unchanged: internal, reached only through the definer cost reads

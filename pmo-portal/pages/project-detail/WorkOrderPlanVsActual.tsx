@@ -5,6 +5,7 @@ import { Button, Card, CardHead, CardPad, Drawer, Icon, ListState } from '@/src/
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { RowOpenControl } from '@/src/components/ui/RowOpenControl';
 import { usePermission } from '@/src/auth/usePermission';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
@@ -36,7 +37,8 @@ interface Props { projectId: string }
 const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
   const { t } = useTranslation('workOrderPva');
   const may = usePermission();
-  const canView = may('view', 'workOrderPlan');
+  const maySeePrices = useMaySeePrices();
+  const canView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
   const canPlan = may('manage', 'workOrderPlan');
   const canSplit = may('manage', 'sharedCostSplit');
   const query = useProjectPlanVsActual(projectId, canView);

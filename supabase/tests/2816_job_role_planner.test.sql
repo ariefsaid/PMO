@@ -16,7 +16,7 @@ select set_config('request.jwt.claims', '{"sub":"28030000-0000-0000-0000-0000000
 select lives_ok($$update tasks set work_order_id = '28030000-0000-0000-0000-0000000000e2' where id = '28030000-0000-0000-0000-0000000000f1'$$, 'AC-RR-006 planner links a task');
 select is((select work_order_id from tasks where id = '28030000-0000-0000-0000-0000000000f1'), '28030000-0000-0000-0000-0000000000e2'::uuid, 'task link persists');
 select lives_ok($$insert into task_dependencies (task_id, depends_on_id) values ('28030000-0000-0000-0000-0000000000f1', '28030000-0000-0000-0000-0000000000f2')$$, 'AC-RR-006 planner adds dependency');
-select throws_ok($$update tasks set name = 'Renamed' where id = '28030000-0000-0000-0000-0000000000f2'$$, '42501', 'only the task status may be changed by its assignee', 'planner changes the link and nothing else on a task');
+select throws_ok($$update tasks set name = 'Renamed' where id = '28030000-0000-0000-0000-0000000000f2'$$, '42501', 'only the task status may be changed by its assignee', 'planner may not change anything on a task but its work order link');
 select lives_ok($$insert into tasks (project_id, name, status, work_order_id) values ('28030000-0000-0000-0000-0000000000e1', 'Born linked', 'To Do', '28030000-0000-0000-0000-0000000000e2')$$, 'AC-RR-006 planner creates a task already linked');
 select throws_ok($$insert into tasks (project_id, name, status, work_order_id, proof_required) values ('28030000-0000-0000-0000-0000000000e1', 'Needs proof', 'To Do', '28030000-0000-0000-0000-0000000000e2', true)$$, '42501', null, 'planner does not set proof_required');
 select set_config('request.jwt.claims', '{"sub":"28030000-0000-0000-0000-0000000000d2","role":"authenticated"}', true);

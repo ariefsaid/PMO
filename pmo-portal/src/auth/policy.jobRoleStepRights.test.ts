@@ -25,6 +25,12 @@ describe('job role step rights', () => {
     expect(can('manage', 'workOrderPlan', other)).toBe(false);
   });
 
+  it('AC-RR-004 hides the engineer\'s plan block while the organisation hides prices from them (the database refuses the cost read)', () => {
+    expect(can('view', 'workOrderPlan', { ...engineer, record: { pricesHidden: true } })).toBe(false);
+    expect(can('view', 'workOrderPlan', { ...engineer, record: { pricesHidden: false } })).toBe(true);
+    expect(can('view', 'workOrderPlan', { realRole: 'Finance', record: { pricesHidden: true } })).toBe(true);
+  });
+
   it('AC-RR-005 lets engineers read claims and billing stages without changing them', () => {
     expect(can('view', 'progressClaim', engineer)).toBe(true);
     expect(can('view', 'billingStage', engineer)).toBe(true);

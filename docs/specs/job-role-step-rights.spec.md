@@ -7,13 +7,13 @@ The job roles performing work order preparation, scheduling, reporting and atten
 - FR-001: When an engineer captures or edits a work order, the system shall permit the action only while it is a Draft and shall preserve the existing issuance rule.
 - FR-002: When an engineer opens a rate catalogue, the system shall permit its read subject to the organisation's price visibility rule.
 - FR-003: When an engineer sets a work order's area or check-in point, the system shall save valid values for that organisation.
-- FR-004: When an engineer plans a work order, the system shall permit reading and writing its plan figures and reading the project's work-order cost amounts (a money-visibility change: read only, masked as a Project Manager's read is, refused while the organisation hides prices from a person who may not see them).
+- FR-004: When an engineer plans a work order, the system shall permit reading and writing its plan figures and reading the cost and revenue amounts of the work orders they work on, meaning the work order's responsible person or a member of a crew assigned to it (a money-visibility change: read only, masked as a Project Manager's read is, refused for every other work order and project, and refused while the organisation hides prices from a person who may not see them).
 - FR-005: When an engineer reviews billing, the system shall permit reading progress claims and billing steps without granting a write action.
 - FR-006: When a planner schedules work, the system shall permit linking tasks to work orders and managing task dependencies.
 - FR-007: When an HR officer reviews attendance, the system shall permit reading crew attendance without granting recording or approval.
 - FR-008: When a project administrator reviews equipment hours, the system shall permit reading work-order usage.
 - FR-009: When a project administrator schedules progress or summary emails, the system shall permit managing schedules created by that role, subject to recipient eligibility.
-- FR-010: When an equipment officer reviews expiring equipment documents, the system shall permit reading them and renewing them (new date, number, place, file) without permitting adding, archiving or any person's document.
+- FR-010: When an equipment officer reviews expiring equipment documents, the system shall permit reading them and renewing them (new date, number, place, file) without permitting adding, archiving or any person's document, and without permitting overwriting or deleting a stored file.
 - NFR-001: The system shall retain active membership, organisation isolation, field-account restrictions and existing separation of duties.
 
 ## Acceptance criteria
