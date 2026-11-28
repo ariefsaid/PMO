@@ -88,6 +88,7 @@ export interface SupabaseLike {
 
 /** Deputy context — always carries the caller-JWT supabase client. NEVER service_role. */
 export interface DeputyContext {
+  approvalId?: string;
   jwt: string;
   userId: string;
   orgId: string;
@@ -129,7 +130,7 @@ export interface AgentAction {
   needsApproval?: (input: unknown, ctx: DeputyContext) => boolean;
   /**
    * ADR-0079 §2: optional async resolution of a confirm action's proposal, run under the deputy context AFTER
-   * `validate` and BEFORE the chip. An action with `prepare` ALWAYS shows the chip.
+   * `validate` and BEFORE the chip. Prepared catalog actions can auto-approve only when explicitly configured.
    */
   prepare?: (input: unknown, ctx: DeputyContext) => Promise<PrepareResult>;
   /** ADR-0079 §2: validates the REPLAYED prepared value on approve (an allow-list rebuild of `prepare`'s value). */

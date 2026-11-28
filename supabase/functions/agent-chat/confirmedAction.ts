@@ -11,6 +11,7 @@ import { isDestructiveDeleteAction } from './actions.ts';
 import { hashToolArgs } from './persistence.ts';
 import { findJournaledWrite } from './turnPersistence.ts';
 import type { HandlerDeps, HandlerSupabaseLike, PersistenceRuntime, JournaledWrite } from './handlerTypes.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
 
 // ── Dispatch helpers (A3/NFR-AW-SEC-001) ─────────────────────────────────────
 
@@ -66,8 +67,13 @@ export function resolveNeedsApproval(
  */
 export function getPermissionCheck(
   actionName: string,
+  input?: unknown,
 ): { action: string; entity: string } | null {
   switch (actionName) {
+    case 'act': {
+      const name = (input as { name?: unknown } | null)?.name;
+      return CATALOG.actions.find((entry) => entry.name === name)?.can ?? null;
+    }
     case 'create_activity':
       return { action: 'create', entity: 'contactActivity' };
     case 'update_task_status':

@@ -1,0 +1,72 @@
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { actAction } from './actAction.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
+import type { CatalogAction } from './catalog/types.ts';
+import type { DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
+import { PLAN_UNVERIFIED_ERROR } from './featureSwitches.ts';
+import { agentChatHandler } from './handler.ts';
+import { BASE_ACTION_BY_NAME } from './actionCatalog.ts';
+
+Deno.test('AC-ACG-021 rejects an unknown catalog action', () => {
+  assertEquals(actAction.validate?.({ name: 'unknown', args: {} }).ok, false);
+});
+
+Deno.test('AC-ACG-021 shipped handler proposes the server summary without a write', async () => {
+  const action = { name: 'draft_test', args: [{ name: 'title', type: 'string', required: true }], fixed: {}, kind: 'insert', target: 'test', summary: { en: 'Save {title}', id: 'Simpan {title}' } } as unknown as CatalogAction;
+  CATALOG.actions.push(action);
+  BASE_ACTION_BY_NAME.set('act', actAction);
+  let writes = 0;
+  const client = {
+    from: (table: string) => {
+      if (table === 'profiles') return { select: () => ({ eq: () => ({ single: async () => ({ data: { org_id: 'org-1', role: 'Engineer' }, error: null }) }) }) };
+      return { select: () => ({ limit: async () => ({ data: [], error: null }) }), insert: () => { writes++; throw new Error('unexpected write'); } };
+    },
+    rpc: async () => ({ data: [], error: null }),
+  };
+  const create = async () => ({ finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'tc-1', type: 'function', function: { name: 'act', arguments: JSON.stringify({ name: 'draft_test', args: { title: 'Test' } }) } }] }, usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 }, model: 'test' }) as never;
+  const events = [];
+  try {
+    for await (const event of agentChatHandler({ messages: [{ role: 'user', content: 'Save a draft' }] }, { modelClient: { create } as never, model: 'test', supabase: client as never, userId: 'user-1', verifyAnswer: false })) events.push(event);
+    const proposal = events.find((event) => event.type === 'status' && (event.payload as { status?: string })?.status === 'needs-approval');
+    assert(proposal);
+    assertEquals((proposal.payload as { humanSummary: string }).humanSummary, 'Save Test');
+    assertEquals(writes, 0);
+  } finally { BASE_ACTION_BY_NAME.delete('act'); CATALOG.actions.pop(); }
+});
+
+Deno.test('AC-ACG-022 validates arguments before a proposal', () => {
+  const action = { name: 'draft_test', args: [{ name: 'title', type: 'string', required: true }], fixed: {}, kind: 'insert', target: 'test' } as unknown as CatalogAction;
+  CATALOG.actions.push(action);
+  try {
+    assertEquals(actAction.validate({ name: action.name, args: { title: 'ok', extra: true } }).ok, false);
+    assertEquals(actAction.validate({ name: action.name, args: { title: 'ok' } }).ok, true);
+  } finally { CATALOG.actions.pop(); }
+});
+
+Deno.test('AC-ACG-025 prepares without writing and fails closed on plan changes', async () => {
+  const action = { name: 'draft_test', args: [{ name: 'title', type: 'string', required: true }], fixed: {}, kind: 'insert', target: 'test', planKey: 'stock', roles: ['Engineer'], summary: { en: 'Save {title}', id: 'Simpan {title}' } } as unknown as CatalogAction;
+  CATALOG.actions.push(action);
+  let writes = 0;
+  const ctx = { role: 'Engineer', featureSwitches: { stock: true }, supabase: { from: () => { writes++; throw new Error('unexpected write'); } } } as unknown as DeputyContext;
+  try {
+    const prepared = await actAction.prepare!({ name: action.name, args: { title: 'Test' } }, ctx);
+    assert(prepared.ok);
+    assertEquals(prepared.summary, 'Save Test');
+    assertEquals(writes, 0);
+    assertEquals(await actAction.run(prepared.value, { ...ctx, featureSwitches: null }), { error: PLAN_UNVERIFIED_ERROR, code: 'PLAN_UNVERIFIED' });
+    assertEquals((await actAction.run(prepared.value, { ...ctx, featureSwitches: { stock: false } }) as { code?: string }).code, 'FEATURE_OFF');
+    assertEquals(writes, 0);
+    assertEquals(actAction.validatePrepared!({ name: action.name, args: { title: 'Test', other: true } }).ok, false);
+  } finally { CATALOG.actions.pop(); }
+});
+
+Deno.test('AC-ACG-024 summary resolves project label in the requested language', async () => {
+  const action = { name: 'draft_test', args: [{ name: 'project', type: 'uuid', required: true }], fixed: {}, kind: 'insert', target: 'test', summary: { en: 'Save for {project}', id: 'Simpan untuk {project}' } } as unknown as CatalogAction;
+  CATALOG.actions.push(action);
+  const ctx = { role: 'Engineer', language: 'id', supabase: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { name: 'Example project' }, error: null }) }) }) }) } } as unknown as DeputyContext;
+  try {
+    const prepared = await actAction.prepare!({ name: action.name, args: { project: '00000000-0000-0000-0000-000000000001' } }, ctx);
+    assert(prepared.ok);
+    assertEquals(prepared.summary, 'Simpan untuk Example project');
+  } finally { CATALOG.actions.pop(); }
+});

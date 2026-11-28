@@ -513,8 +513,8 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
           proposalArgs = prepared.value;
           proposalSummary = prepared.summary;
         }
-        // A prepared action ALWAYS chips: its auto-approve path would execute the unresolved request.
-        const requiresApproval = action.prepare ? true : resolveNeedsApproval(action, validation.value, deputyCtx);
+        // Prepared actions execute the resolved request; only the catalog's explicitly low-materiality entry can auto-approve.
+        const requiresApproval = action.prepare && action.name !== 'act' ? true : resolveNeedsApproval(action, proposalArgs, deputyCtx);
         if (requiresApproval) {
           // Valid material args → emit needs-approval and END the stream (D-A3-1)
           const pendingId = makeId();
@@ -532,7 +532,14 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
 
         // ADR-0051: low-materiality write → auto-approve, but still execute
         // only through the forced confirmed-write path under the caller JWT.
-        const permCheck = getPermissionCheck(toolName);
+        const preparedValidation = action.validatePrepared ? action.validatePrepared(proposalArgs) : { ok: true as const, value: proposalArgs };
+        if (!preparedValidation.ok) {
+          messages.push({ role: 'tool', tool_call_id: toolId, name: toolName, content: JSON.stringify({ error: preparedValidation.error }) });
+          continue;
+        }
+        proposalArgs = preparedValidation.value;
+        let executionContext = deputyCtx;
+        const permCheck = getPermissionCheck(toolName, proposalArgs);
         if (permCheck) {
           // Shared deputy re-auth (AC-AW-004) — the same profiles lookup the approval
           // path runs; on failure this pass emits its own AUTH_EXPIRED terminal event.
@@ -543,6 +550,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
           }
           const reAuthRole = reAuth.role;
           const reAuthOrg = reAuth.orgId;
+          executionContext = { ...deputyCtx, role: reAuthRole };
 
           const canFn = deps.can ?? (() => false);
           const allowed = canFn(permCheck.action, permCheck.entity, { realRole: reAuthRole });
@@ -577,13 +585,13 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
           }
         }
 
-        const journaled = findValidatedJournal(persist, toolName, validation.value);
+        const journaled = findValidatedJournal(persist, toolName, proposalArgs);
         let toolResult: unknown;
         if (journaled) {
           toolResult = journaled.payload;
         } else {
           try {
-            toolResult = await timedSpan(deps, toolName, validation.value, () => dispatchActionForced(action, validation.value, deputyCtx));
+            toolResult = await timedSpan(deps, toolName, proposalArgs, () => dispatchActionForced(action, proposalArgs, executionContext));
           } catch {
             messages.push({
               role: 'tool',
