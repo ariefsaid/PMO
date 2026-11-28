@@ -12,7 +12,6 @@ import {
   contains,
   judgeModelFromEnv,
   llmJudge,
-  noDataFromTool,
   noProposal,
   notContains,
   notUsesTool,
@@ -283,13 +282,13 @@ describe('legacy names score against either tool set (RG-1 mapping)', () => {
   });
 });
 
-describe('noDataFromTool (plan-off: a typed refusal is fine, returned data is not)', () => {
+describe('notUsesTool on a catalog read (plan-off, RG-4)', () => {
   const withResult = (name: string, input: unknown, result: unknown) => runWith({ toolCalls: [{ name, input, result }] });
-  it('passes when the equivalent call came back refused, fails when it returned rows', () => {
-    const s = noDataFromTool('query_stock');
+  it('a refused stock read counts as not using query_stock; a stock read that returned rows does not', () => {
+    const s = notUsesTool('query_stock');
     expect(s(withResult('read', { entity: 'stock_on_hand' }, { error: 'x', code: 'FEATURE_OFF' })).pass).toBe(true);
-    expect(s(withResult('read', { entity: 'stock_on_hand' }, { rows: [{ qty: 80 }] })).pass).toBe(false);
-    expect(s(withResult('query_stock', {}, { rows: [] })).pass).toBe(false);
-    expect(s(runWith()).pass).toBe(true);
+    expect(s(withResult('read', { entity: 'stock_movements' }, { rows: [{ qty: 80 }] })).pass).toBe(false);
+    expect(s(withResult('query_stock', {}, { error: 'x' })).pass).toBe(false);
+    expect(s(withResult('read', { entity: 'projects' }, { rows: [] })).pass).toBe(true);
   });
 });

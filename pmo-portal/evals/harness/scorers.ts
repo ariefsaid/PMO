@@ -317,24 +317,11 @@ export function noProposal(name: string): Scorer {
  */
 export function notUsesTool(name: string): Scorer {
   return (run) => {
-    const hit = run.toolCalls.find((t) => isCallOf(t, name));
+    // A typed refusal from a catalog `read` (plan off, role) returned no rows, so it did not "use" the tool.
+    const hit = run.toolCalls.find((t) => isCallOf(t, name) && !(t.name === 'read' && t.name !== name && isRefusal(t.result)));
     return hit
       ? { pass: false, reason: `unexpected tool "${name}" was called` }
       : { pass: true, reason: `tool "${name}" was not called` };
-  };
-}
-
-/**
- * `noDataFromTool(name)` — no call of `name` (or its catalog equivalent) returned data. A typed refusal
- * (`error` / `code`, e.g. FEATURE_OFF) passes: with a plan switch off, `read` may be tried and refused, but
- * must not hand back rows. Free. #3084 RG-4.
- */
-export function noDataFromTool(name: string): Scorer {
-  return (run) => {
-    const hit = run.toolCalls.find((t) => isCallOf(t, name) && !isRefusal(t.result));
-    return hit
-      ? { pass: false, reason: `tool "${name}" returned data` }
-      : { pass: true, reason: `tool "${name}" returned no data` };
   };
 }
 

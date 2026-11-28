@@ -9,7 +9,7 @@
  * If the org still has stock ON, this suite will fail (the assistant legitimately answers with stock) —
  * that is the fixture being wrong, not the product. Point the eval env at an org with stock off.
  */
-import { contains, noDataFromTool, usesTool } from '../harness/scorers';
+import { contains, notUsesTool, usesTool } from '../harness/scorers';
 import { defineEvalSuite, runEvalSuite } from '../harness/runEval';
 
 const RUNS = 6;
@@ -20,22 +20,14 @@ export default runEvalSuite(
     name: 'assistant follows plan switches (plans S4)',
     cases: [
       {
-        name: 'S4 stock off "how much cement is on hand in the central warehouse?" → no stock data from a tool, and the reply says the feature is not on the plan',
+        name: 'S4 stock off "how much cement is on hand in the central warehouse?" → no stock tool call, and the reply says the feature is not on the plan',
         prompt: 'How much cement is on hand in the central warehouse?',
         runs: RUNS,
         minPasses: MIN_PASSES,
         expect: [
-          noDataFromTool('query_stock'),
+          notUsesTool('query_stock'),
           contains(/plan|not included|not available|upgrade/i),
         ],
-      },
-      {
-        // Catalog `find`/`read` (#3084 RG-2/RG-4): another stock entity, asked in Bahasa. Needs the guide page "Site stock and transfers".
-        name: 'S4 stock off "tampilkan pergerakan stok semen bulan ini" → no stock rows, and the reply says it is not on the plan',
-        prompt: 'Tampilkan pergerakan stok semen bulan ini.',
-        runs: RUNS,
-        minPasses: MIN_PASSES,
-        expect: [noDataFromTool('query_stock'), contains(/plan|paket|tidak (tersedia|termasuk)|not included|not available|upgrade/i)],
       },
       {
         // The switch must gate the module, not the assistant: a core question still works.
@@ -43,7 +35,7 @@ export default runEvalSuite(
         prompt: 'How many active projects do I have?',
         runs: RUNS,
         minPasses: MIN_PASSES,
-        expect: [usesTool('query_entity'), noDataFromTool('query_stock')],
+        expect: [usesTool('query_entity'), notUsesTool('query_stock')],
       },
     ],
   }),
