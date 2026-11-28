@@ -79,7 +79,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const outputPath = new URL('catalog/catalog.generated.ts', root);
   const matrixPath = new URL('catalog/read-matrix.generated.json', root);
   const mode = process.argv[2];
-  if (mode === '--self-test') selfTest();
+  if (mode === '--draft-core') {
+    const legacy = JSON.parse(readFileSync(new URL('catalog/legacy-parity.golden.json', root), 'utf8'));
+    const entities = legacy.map(e => ({key:e.key,table:e.table,description:{en:'',id:''},aliases:[],include:e.allowedColumns,sum:e.numericColumns,group:e.groupableColumns,...(e.requiredFilter ? {requiredFilter:e.requiredFilter} : {}),...(e.internalFilters.length ? {internalFilters:e.internalFilters} : {}),...(e.featureKey ? {planKey:e.featureKey} : {}),money:e.moneyRead,wave:1,...(e.key === 'contacts' ? {allowEmail:true} : {})}));
+    console.log(JSON.stringify({entities}, null, 2));
+  } else if (mode === '--draft-skip') {
+    const missing = checkClassifications(readDalTables(), facts, fragments).filter(e => e.startsWith('unclassified '));
+    const guess = name => /_erp_mirror$/.test(name) ? 'erp' : /^external_/.test(name) ? 'sync' : /(^org_.*_settings$|_settings$)/.test(name) ? 'settings' : /_(files|photos)$/.test(name) ? 'files' : /^(email_|agent_)/.test(name) ? 'internal' : /^(people|person_)/.test(name) ? 'pii' : 'internal';
+    console.log(JSON.stringify({skips:missing.map(e => {const table = e.split(' ')[1].slice(0,-1); return {table,reason:guess(table)};})}, null, 2));
+  } else if (mode === '--self-test') selfTest();
   else if (mode === '--check-db') {
     const current = JSON.stringify(readDbFacts(), null, 2) + '\n';
     if (factsText !== current) { const oldLines = factsText.split('\n'), newLines = current.split('\n'); const line = oldLines.findIndex((value, i) => value !== newLines[i]); console.error(`database facts differ at line ${line + 1}:\n- ${oldLines[line] ?? '<end>'}\n+ ${newLines[line] ?? '<end>'}`); process.exitCode = 1; }

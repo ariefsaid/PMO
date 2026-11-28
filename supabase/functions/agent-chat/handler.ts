@@ -54,6 +54,15 @@ import type { PersistenceRuntime } from './handlerTypes.ts';
 /** Final-answer verification is on unless explicitly disabled (answerVerificationEnabled). */
 export const answerVerificationEnabled = (value: string | undefined): boolean => value !== 'false';
 
+/**
+ * FR-ACG-054 / AC-ACG-033: the run context's language, validated here — the one place the server
+ * trusts it. Anything that is not exactly `'id'` (missing, unknown, the wrong type) is English, so a
+ * client that sends nothing or sends nonsense gets the default rather than an untranslated prompt.
+ */
+export function requestLanguage(context: { language?: unknown } | undefined | null): 'en' | 'id' {
+  return context?.language === 'id' ? 'id' : 'en';
+}
+
 // ── Handler ───────────────────────────────────────────────────────────────────
 
 /**
@@ -235,6 +244,8 @@ async function* agentChatHandlerInner(
     role: initialRole,
     supabase: deps.supabase as unknown as import('../../../pmo-portal/src/lib/agent/runtime/port.ts').SupabaseLike,
     featureSwitches,
+    // FR-ACG-054: validated once per request and carried for every action and continuation.
+    language: requestLanguage(req.context),
   };
 
   // ── A3: Decision branch (req.decision present → approve/reject a pending write) ──

@@ -28,10 +28,14 @@ export function checkActionAgainstFacts(action, facts) {
 export function buildCatalog(facts, fragments, guide = []) {
   const entities = (fragments.entities ?? []).map(entity => {
     checkDescription(entity.description, entity.key);
+    if (typeof entity.key !== 'string' || !entity.key || typeof entity.table !== 'string') throw new Error('entity key and table required');
+    if (!Array.isArray(entity.aliases) || entity.aliases.some(a => typeof a !== 'string')) throw new Error(`${entity.key}: invalid aliases`);
+    for (const key of ['include','sum','group','hidden']) if (entity[key] != null && (!Array.isArray(entity[key]) || entity[key].some(c => typeof c !== 'string'))) throw new Error(`${entity.key}: invalid ${key}`);
     if (entity.allowEmail && EMAIL_PARITY_ENTITIES.get(entity.key) !== entity.table) throw new Error(`${entity.key}: email exception not permitted`);
     const table = facts.tables.find(t => t.name === entity.table);
     if (!table && entity.kind !== 'recipe') throw new Error(`missing table ${entity.table}`);
     const include = entity.include ?? entity.columns?.include;
+    if (include) for (const name of include) if (!table?.columns.some(c => c.name === name && c.select)) throw new Error(`${entity.key}: missing or inaccessible column ${name}`);
     const columns = (table?.columns ?? []).filter(c => c.select && (!include || include.includes(c.name)) && !(entity.hidden ?? []).includes(c.name) && (!GLOBAL_DENY_COLUMN.test(c.name) || (entity.allowEmail && c.name === 'email'))).map(c => ({ name:c.name, type:catalogType(c.udt_name), numeric:numericTypes.has(c.udt_name) && (entity.sum ?? []).includes(c.name), groupable:(entity.group ?? []).includes(c.name) }));
     return { key:entity.key, kind:entity.kind ?? 'table', table:entity.table, ...(entity.recipe ? {recipe:entity.recipe} : {}), description:entity.description, aliases:entity.aliases ?? [], columns, ...(entity.group === null ? { groupUnrestricted:true } : {}), ...(entity.requiredFilter ? {requiredFilter:entity.requiredFilter} : {}), ...(entity.internalFilters?.length ? {internalFilters:entity.internalFilters} : {}), ...(entity.planKey ? {planKey:entity.planKey} : {}), ...(entity.readRoles ? {readRoles:entity.readRoles} : {}), money:entity.money ?? false, wave:entity.wave ?? 1, ...(entity.link ? {link:entity.link} : {}) };
   }).sort((a,b) => a.key.localeCompare(b.key));

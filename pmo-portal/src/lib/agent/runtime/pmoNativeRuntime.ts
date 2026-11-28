@@ -13,8 +13,10 @@
  */
 
 import type { AgentRun, AgentRuntime, AgentEvent, RunContext, NeedsApprovalPayload, QuestionPayload, AgentAnswer } from './port';
+import i18next from 'i18next';
 import {
   decodeSseStream,
+  languageFromLocale,
   type AgentChatRequest,
   type AgentDecision,
   type ConversationMessage,
@@ -298,7 +300,9 @@ export class PmoNativeRuntime implements AgentRuntime {
       runId,
       ...(state.threadId ? { threadId: state.threadId } : {}),
       messages: state.messages,
-      context: state.context,
+      // FR-ACG-054: the language is read at POST time, not at run creation, so switching the app
+      // language applies to the very next message. The server validates it again.
+      context: { ...state.context, language: languageFromLocale(i18next.resolvedLanguage ?? i18next.language) },
       ...(attachmentIds ? { attachmentIds } : {}),
       // A3: include decision on re-POST if present
       ...(decision ? { decision } : {}),

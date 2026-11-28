@@ -18,7 +18,7 @@ test('AC-ACG-001/005/006 deterministic, bilingual, denied columns with legacy ex
   assert.deepEqual(catalog.entities[0].columns.map(c=>c.name), ['id','email']);
   assert.throws(() => buildCatalog(facts, {entities:[{...contact,description:{en:'Contacts'}}],actions:[]}), /description/);
   assert.throws(() => buildCatalog(facts, {entities:[{...contact,key:'other',table:'other'}],actions:[]}), /exception/);
-  assert.deepEqual(buildCatalog(facts, {entities:[{...contact,key:'other',table:'other',allowEmail:false}],actions:[]}).entities[0].columns, []);
+  assert.deepEqual(buildCatalog(facts, {entities:[{...contact,key:'other',table:'other',include:['email'],allowEmail:false}],actions:[]}).entities[0].columns, []);
   assert.doesNotMatch(renderCatalog(catalog), /^import (?!type )/m);
 });
 test('AC-ACG-003 action arguments must exist in executable function', () => {
@@ -38,9 +38,14 @@ test('stale generated output is rejected', () => {
   assert.equal(checkOutput('new','new'), undefined);
 });
 
+test('fragment schema rejects invalid entity data', () => {
+  assert.throws(() => buildCatalog(facts, {entities:[{...contact, aliases:'bad'}], actions:[]}), /aliases/);
+  assert.throws(() => buildCatalog(facts, {entities:[{...contact, include:['unknown']}], actions:[]}), /column/);
+});
+
 test('AC-ACG-007 matrix contains only generated table keys, tables, columns and money', async () => {
   const generator = await import('./lib/assistant-catalog.mjs');
   assert.equal(typeof generator.renderReadMatrix, 'function');
-  const catalog = buildCatalog(facts, { entities: [contact, { key:'recipe', kind:'recipe', table:'', recipe:'stock_on_hand', description:{en:'Stock',id:'Stok'} }], actions: [] });
+  const catalog = buildCatalog(facts, { entities: [contact, { key:'recipe', kind:'recipe', table:'', recipe:'stock_on_hand', aliases:[], description:{en:'Stock',id:'Stok'} }], actions: [] });
   assert.deepEqual(JSON.parse(generator.renderReadMatrix(catalog)), [{ key:'contacts', table:'contacts', columns:['id','email'], money:false }]);
 });
