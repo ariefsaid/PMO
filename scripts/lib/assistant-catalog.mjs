@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { GLOBAL_DENY_COLUMN, MAX_DESC, checkActionTarget } from '../../supabase/functions/agent-chat/catalog/rules.ts';
+import { CLOSED_ACTION_PATTERNS, GLOBAL_DENY_COLUMN, MAX_DESC, checkActionTarget } from '../../supabase/functions/agent-chat/catalog/rules.ts';
 import { ADMIN_RPCS, LOAD_RPCS, OPERATOR_ORG_RPCS } from '../pmo.mjs';
 
 // AC-ACG-014: retain the legacy business contact column, and no other email exception.
@@ -54,6 +54,7 @@ export function buildCatalog(facts, fragments, guide = []) {
   }).sort((a,b) => a.key.localeCompare(b.key));
   const actions = (fragments.actions ?? []).map(action => {
     checkDescription(action.description, action.name);
+    if (typeof action.name !== 'string' || CLOSED_ACTION_PATTERNS.some(pattern => pattern.test(action.name))) throw new Error(`closed action name: ${action.name}`);
     for (const arg of action.args ?? []) checkDescription(arg.description, `${action.name}.${arg.name}`);
     const error = checkActionTarget(action, [...ADMIN_RPCS, ...LOAD_RPCS, ...OPERATOR_ORG_RPCS]);
     if (error) throw new Error(error);
