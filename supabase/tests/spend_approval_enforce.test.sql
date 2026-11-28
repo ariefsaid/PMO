@@ -53,8 +53,6 @@ insert into projects (id, org_id, name, status) values
   ('02343000-0000-0000-0000-000000000111','02343000-0000-0000-0000-00000000000a','Enf Project S','Ongoing Project'),
   ('02343000-0000-0000-0000-000000000112','02343000-0000-0000-0000-00000000000a','Enf Project T','Ongoing Project'),
   ('02343000-0000-0000-0000-000000000113','02343000-0000-0000-0000-00000000000a','Enf Project U','Ongoing Project');
--- A purchase with no named approver now goes to its project's manager (default approvers); org C's manager is its PM.
-update projects set project_manager_id = '02343000-0000-0000-0000-0000000000c1' where id = '02343000-0000-0000-0000-000000000103';
 -- budget_line_items_draft_guard: lines only land on a Draft version, so seed Draft → lines → Active.
 -- OD-BUDGET-6: a second person activates — PM B drafted what PM A activates below, and vice versa.
 insert into budget_versions (id, org_id, project_id, name, version, status, created_by) values
@@ -195,14 +193,14 @@ set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a0","r
 select lives_ok($$ select transition_procurement('02343000-0000-0000-0000-000000000406','Approved') $$,
   'AC-APR-014: an Admin may still decide a routed request (OD-PROC-1 break-glass)');
 
--- Org C: nothing configured → the project's own manager (default approver).
+-- Org C: nothing configured → flat matrix.
 set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000c1","role":"authenticated"}';
 select lives_ok($$ select transition_procurement('02343000-0000-0000-0000-000000000407','Approved') $$,
-  'AC-APR-008: with no named approver the project''s own manager approves (default approver)');
+  'AC-APR-008: with no configuration any PM approves (flat matrix)');
 set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000c3","role":"authenticated"}';
 select throws_ok($$ select transition_procurement('02343000-0000-0000-0000-000000000408','Approved') $$,
-  '42501', null,
-  'AC-APR-008: an Engineer is still refused (by the route, which names the project manager, or by the role matrix)');
+  '42501', 'not authorized for transition Requested -> Approved',
+  'AC-APR-008: the role matrix still refuses an Engineer');
 
 -- Org D (DD-APR-4): a senior set is configured but one member is disabled and the other demoted → Admin only.
 set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000d1","role":"authenticated"}';

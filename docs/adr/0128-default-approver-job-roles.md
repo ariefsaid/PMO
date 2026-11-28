@@ -14,14 +14,17 @@ empty (who orders, who reviews a quantity change), so the feature worked only af
 
 ## Decision
 
-1. **When no approver is named, the default is a job role by purchase kind.** Goods: the project's deputy, else its
-   project manager. Services and rentals: the active holders of the Procurement Manager job role. A deputy who is
-   inactive, below the deciding level or the requester gives way to the project manager, then to an Admin.
-2. **Senior-first stays.** Named approvers win; an over-budget or unknown-figure purchase still goes to the senior set
-   first. The default fills the place the project's named approvers would have held, in the within-budget route and in
-   the fallback used when no senior set exists. It is the same answer for what follows the purchase (a billed-amount
-   top-up, a variation) and for who is notified.
-3. **The requester never decides**, whoever the default names. With nobody eligible the route is the Admin route.
+1. **When no approver is named, the default approver is a job role by purchase kind.** Goods: the project's deputy, else
+   its project manager. Services and rentals: the active holders of the Procurement Manager job role. A deputy who is
+   inactive, below the deciding level or the requester gives way to the project manager.
+2. **The default adds an approver; it never takes a decision away.** Where the route on dev is open to everyone
+   (flat) it stays open, so Finance, an Executive and any Project Manager still decide, and the default approver is
+   named and notified on it. Where the route on dev would be Admin-only, the default approver decides. Named
+   approvers and the senior set are untouched, and senior-first stays. The same holds for what follows a purchase (a
+   billed-amount top-up, a variation) and for who is notified. Narrowing a route to the default approver alone is
+   out of scope: a future "only the named approver decides" setting, not a default.
+3. **The requester never decides**, whoever the default names, nor the person who raised a variation, nor the
+   purchase's own requester on a variation or top-up on it. With nobody eligible the route is as on dev.
 4. **Purchases only.** Expense claims, imprest and projectless purchases keep today's routing.
 5. **Settings ship working.** Unset ordering roles mean Buyer (an explicit empty list means nobody and Admin can reset
    to the default); Project Control Manager reviews quantity changes by default. The job-role defaults apply only
@@ -33,9 +36,9 @@ empty (who orders, who reviews a quantity change), so the feature worked only af
 
 - Every restated route caller passes the purchase id (`p_procurement`); a later restatement of
   `transition_procurement`, `approve_procurement_amount`, `decide_po_variation` or `procurement_amount_eligibility` must
-  keep it, or the default silently turns back to "any Project Manager". `default_purchase_routes` and
+  keep it, or the default approver is silently no longer named where the route on dev is Admin-only. `default_purchase_routes` and
   `default_purchase_followups` call each decision, so they go red.
-- An organisation with no deputy and no project manager on a project sends its goods purchases to Admin until one is named.
+- A default approver must hold the access level that can decide a spend: a deputy below it would approve blind, so is not named.
 - A person who holds the Procurement Manager job role can decide every service and rental purchase in the organisation.
 - Deferred: a per-type setting of the answering job role, and an Admin control for `is_service`; the rule is fixed in
   `purchase_default_approver_ids` until a client needs another mapping.

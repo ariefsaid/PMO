@@ -36,9 +36,6 @@ insert into projects (id, org_id, name, status, project_manager_id) values
   ('15130000-0000-0000-0000-0000000000d1', '15130000-0000-0000-0000-00000000000a', 'SCA Site',  'Ongoing Project', '15130000-0000-0000-0000-0000000000a4'),
   ('15130000-0000-0000-0000-0000000000d2', '15130000-0000-0000-0000-00000000000a', 'SCA Site Two', 'Ongoing Project', '15130000-0000-0000-0000-0000000000a4'),
   ('15130000-0000-0000-0000-0000000000d9', '15130000-0000-0000-0000-00000000000c', 'SCA Solo Site', 'Ongoing Project', null);
--- Default approvers (a purchase's variation follows its project's deputy, else its manager): Fin2 is named deputy where Fin2 decides.
-update projects set deputy_manager_id = '15130000-0000-0000-0000-0000000000a3' where id in ('15130000-0000-0000-0000-0000000000d1', '15130000-0000-0000-0000-0000000000d2');
-update projects set deputy_manager_id = '15130000-0000-0000-0000-0000000000c1' where id = '15130000-0000-0000-0000-0000000000d9';
 -- Client BoQ items: L1 (100 m3), L2 (50 m) on project d1; L9 on the solo project.
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate) values
   ('15130000-0000-0000-0000-0000000000e1', '15130000-0000-0000-0000-00000000000a', '15130000-0000-0000-0000-0000000000d1', 'L1', 'Excavation', 'm3', 100, 150000),
@@ -291,13 +288,13 @@ select is((select total_value from procurements where id = '15130000-0000-0000-0
   'PQ-5 the totals survive a later bill insert (no refresh rewrites them)');
 rollback to savepoint s3;
 
--- FR-SCA-031: a variation that fits the headroom routes to the project's default approver (no project approvers configured).
+-- FR-SCA-031: a variation that fits the headroom routes flat (no project approvers configured).
 savepoint s31;
 select pg_temp.act_as('15130000-0000-0000-0000-0000000000a4');
 select request_po_variation('15130000-0000-0000-0000-000000000101', 'pre_work',
   '[{"boq_item_id":"15130000-0000-0000-0000-0000000000e1","additional_quantity":5}]', 'Small change');
-select is((select route || '/' || reason from po_variation_route(pg_temp.vid('Small change'))), 'project/within_budget',
-  'FR-SCA-031 a 500,000 variation fits the budget line and routes to the project default approver');
+select is((select route || '/' || reason from po_variation_route(pg_temp.vid('Small change'))), 'flat/within_budget',
+  'FR-SCA-031 a 500,000 variation fits the budget line and routes flat');
 rollback to savepoint s31;
 
 -- FR-SCA-032: a revision never exceeds the approved amount.
@@ -528,7 +525,7 @@ select request_po_variation('15130000-0000-0000-0000-000000000101', 'pre_work',
   '[{"boq_item_id":"15130000-0000-0000-0000-0000000000e1","additional_quantity":1}]', 'Payer two');
 select pg_temp.act_as('15130000-0000-0000-0000-0000000000a3');
 select decide_po_variation(pg_temp.vid('Payer one'), true, null);
-select pg_temp.act_as('15130000-0000-0000-0000-0000000000a1');
+select pg_temp.act_as('15130000-0000-0000-0000-0000000000a6');
 select decide_po_variation(pg_temp.vid('Payer two'), true, null);
 select pg_temp.act_as('15130000-0000-0000-0000-0000000000a3');
 select throws_like($$ select transition_procurement('15130000-0000-0000-0000-0000000000f1', 'Paid') $$,
@@ -539,7 +536,7 @@ select is(procurement_create_refusal('15130000-0000-0000-0000-00000000000a', '15
   'PQ-5 the queued payment refuses a variation approver');
 select is(procurement_amount_approver('15130000-0000-0000-0000-0000000000f1', '15130000-0000-0000-0000-0000000000a3'), true,
   'PQ-5 the first variation approver is an amount approver');
-select is(procurement_amount_approver('15130000-0000-0000-0000-0000000000f1', '15130000-0000-0000-0000-0000000000a1'), true,
+select is(procurement_amount_approver('15130000-0000-0000-0000-0000000000f1', '15130000-0000-0000-0000-0000000000a6'), true,
   'PQ-5 the second variation approver is an amount approver');
 select is(procurement_amount_approver('15130000-0000-0000-0000-0000000000f1', '15130000-0000-0000-0000-0000000000a2'), false,
   'PQ-5 someone who approved nothing is not an amount approver');

@@ -448,10 +448,10 @@ insert into procurements (id, org_id, title, status, total_value, project_id, cu
 set local role authenticated;
 select pg_temp.act_as('a0923000-0000-0000-0000-0000000000f2');
 select is((select string_agg(g.route || '/' || g.reason, ',' order by g.route || '/' || g.reason) from get_procurement_approval_routes(array(select id from procurements where title like 'eq D %')) g),
-  'project/exceeds_line,project/exceeds_line,project/spending_unknown', 'AC-APR-055: the list read returns the same routes (a purchase with no named approver goes to its project manager)');
+  'flat/exceeds_line,project/exceeds_line,project/spending_unknown', 'AC-APR-055: the list read returns the same routes');
 select is((select count(*)::int from get_procurement_approval_routes(array(select id from procurements where title like 'eq D %')) g
-            where g.route = 'project' and g.approvers = '[{"id":"a0923000-0000-0000-0000-0000000000f2","full_name":"SRS PM D"}]'::jsonb), 3,
-  'AC-APR-055: and names the named approver, or the project manager when none is named');
+            where g.route = 'project' and g.approvers = '[{"id":"a0923000-0000-0000-0000-0000000000f2","full_name":"SRS PM D"}]'::jsonb), 2,
+  'AC-APR-055: and names the named approver');
 
 -- ── Structure: the figure readers and the logic are reached only from the route and the two list RPCs.
 reset role;
@@ -473,7 +473,7 @@ select is((select count(*)::int from pg_proc where pronamespace = 'public'::regn
 select is((select bool_or(has_function_privilege('anon', oid, 'execute')) from pg_proc
             where pronamespace = 'public'::regnamespace and proname in ('spend_approval_route_from_figures', 'spend_approval_project_figures', 'spend_approval_line_figures')),
   false, 'AC-APR-054: anonymous callers cannot execute the figure functions');
-select ok((select obj_description('public.spend_approval_route_from_figures(uuid,uuid,public.budget_category,numeric,text,uuid,uuid,timestamptz,jsonb,uuid)'::regprocedure, 'pg_proc')) like 'DISPLAY ONLY%spend_approval_route%',
+select ok((select obj_description('public.spend_approval_route_from_figures(uuid,uuid,public.budget_category,numeric,text,uuid,uuid,timestamptz,jsonb)'::regprocedure, 'pg_proc')) like 'DISPLAY ONLY%spend_approval_route%',
   'AC-APR-054: the logic is documented as display only and names the route every decision uses');
 
 
