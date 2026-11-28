@@ -128,14 +128,14 @@ const TASK_STATUS_OPTIONS: TaskStatus[] = ['To Do', 'In Progress', 'Done', 'Bloc
  */
 const ROW_BELOW_FOLD = '[content-visibility:auto] [contain-intrinsic-size:auto_5rem]';
 
-/** N10: the rows drawn at once on open, and the slice added per idle step until the whole queue is on screen. */
+/** N10: the rows drawn at once on open, and the slice added per setTimeout(0) step until the whole queue is on screen. */
 const FIRST_ROWS = 24;
 const ROW_SLICE = 24;
 
 /**
  * How many rows of a long queue to draw now. A 250-row queue drawn in one commit blocks the page for 0.4 s at full speed
- * and 2 s on a slow phone; the first screenful is drawn at once and the rest in idle slices (interruptible, so a tap or
- * a scroll is never kept waiting). Every row ends up in the page, so find-in-page, Tab and screen readers reach them.
+ * and 2 s on a slow phone; the first screenful is drawn at once and the rest in setTimeout(0) slices (each a separate
+ * task, so a tap or a scroll is never kept waiting). Every row ends up in the page, so find-in-page, Tab and screen readers reach them.
  */
 function useRowBudget(total: number): number {
   const [budget, setBudget] = React.useState(FIRST_ROWS);

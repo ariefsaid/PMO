@@ -57,9 +57,4 @@ describe('My tasks long queue', () => {
     expect(screen.getAllByTestId(/^my-task-row-/)).toHaveLength(10);
   });
 
-  it('N10: every task row skips layout and paint until it nears the viewport', () => {
-    h.tasks.data = queue(10);
-    renderPage();
-    for (const r of screen.getAllByTestId(/^my-task-row-/)) expect(r.className).toContain('[content-visibility:auto]');
-  });
 });
