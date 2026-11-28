@@ -14,7 +14,10 @@ const MINUTES = Array.from({ length: 60 }, (_, m) => ({ value: pad(m), label: pa
 export const DateTime24Field: React.FC<{ label: string; value: string; onChange: (value: string) => void; required?: boolean }> = ({ label, value, onChange, required }) => {
   const { t } = useTranslation();
   const [day = '', time = ''] = value.split('T');
-  const [hour = '00', minute = '00'] = time.split(':');
+  // `||`, not a destructuring default: an empty time splits to [''], which a default would keep.
+  const [h = '', m = ''] = time.split(':');
+  const hour = h || '00';
+  const minute = m || '00';
   const emit = (d: string, h: string, m: string) => onChange(d ? `${d}T${h}:${m}` : '');
   return (
     <fieldset className="grid gap-2">
