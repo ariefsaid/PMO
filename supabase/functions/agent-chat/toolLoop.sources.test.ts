@@ -60,7 +60,7 @@ Deno.test('AC-ACG-046 record titles follow the language, and a turn with no sour
   const events = await drive([call('c1', 'read', { entity: 'projects', limit: 5 })], 'id');
   const answer = events.filter((e) => e.type === 'assistant').at(-1)!;
   assertEquals(answer.sources?.[0].title, CATALOG.entities.find((e) => e.key === 'projects')!.description.id);
-  const none = await drive([call('c1', 'find', { query: 'projects' })]);
+  const none = await drive([call('c1', 'find', { query: 'projects', kind: 'record' })]); // records only: the live guide index now has pages matching 'projects'
   assertEquals('sources' in none.filter((e) => e.type === 'assistant').at(-1)!, false);
 });
 
