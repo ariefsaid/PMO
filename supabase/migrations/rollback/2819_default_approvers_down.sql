@@ -651,7 +651,7 @@ begin
                       and not coalesce(v_uid = any (v_route.approver_ids), false))));
 end; $$;
 
-create function public.procurement_amount_eligibility(p_procurement_id uuid, p_amount numeric)
+create or replace function public.procurement_amount_eligibility(p_procurement_id uuid, p_amount numeric)
 returns text language plpgsql stable security definer set search_path = public, pg_catalog as $$
 declare
   v_uid uuid := auth.uid();
