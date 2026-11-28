@@ -72,8 +72,10 @@ insert into stock_warehouse_keepers (org_id, warehouse_id, user_id) values
   ('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-0000000000b5');
 
 -- ── two-step transfers: one addressed to a keepered destination, one to a keeperless one ─────────────────────
+select set_config('pmo.stock_system_write', 'on', true);
 insert into stock_warehouses (id, org_id, code, name, kind) values
   ('28030000-0000-0000-0000-000000000223', '28030000-0000-0000-0000-0000000000a1', 'RSD-T', 'Transit A', 'transit');
+select set_config('pmo.stock_system_write', 'off', true);
 insert into stock_transfers (org_id, number, from_warehouse_id, to_warehouse_id, transit_warehouse_id, status, sent_by) values
   ('28030000-0000-0000-0000-0000000000a1', 'TST-RSD-A', '28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-000000000223', 'Sent', '28030000-0000-0000-0000-0000000000b3'),
   ('28030000-0000-0000-0000-0000000000a1', 'TST-RSD-B', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-000000000223', 'Sent', '28030000-0000-0000-0000-0000000000b3');
