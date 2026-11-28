@@ -227,3 +227,18 @@ test('--write then --check passes, and a page edit makes --check fail', () => {
   assert.equal(checkStale.status, 1, 'a drifted index must fail --check');
   assert.match(checkStale.stderr + checkStale.stdout, /out of date|differs/i);
 });
+
+test('a page is tagged with its folder’s plan key and its read roles; other pages stay untagged', async () => {
+  const { planKeyFor, PAGE_READ_ROLES, PAGE_PLAN_KEYS } = await import('./gen-guide-index.mjs');
+  assert.equal(planKeyFor('stock/site-stock-and-transfers.md'), 'stock');
+  assert.equal(planKeyFor('office/three-way-match.md'), 'procurement_full');
+  assert.equal(planKeyFor('equipment/equipment-daily-status.md'), undefined);
+  const stock = parsePage(PAGE, 'stock/x.md').chunks;
+  assert.ok(stock.length > 0 && stock.every((c) => c.planKey === 'stock'));
+  assert.ok(parsePage(PAGE, 'material-requests/x.md').chunks.every((c) => c.planKey === undefined && c.readRoles === undefined));
+  const rolePage = parsePage(PAGE, 'office/plan-vs-actual.md').chunks;
+  assert.deepEqual(rolePage[0].readRoles, PAGE_READ_ROLES['office/plan-vs-actual.md']);
+  // every mapped page exists, so a rename cannot silently drop its tag
+  const { pages } = readGuideDir(path.join(scriptsDir, '..', 'docs', 'user-guide'));
+  for (const page of [...Object.keys(PAGE_READ_ROLES), ...Object.keys(PAGE_PLAN_KEYS)]) assert.ok(page in pages, `${page} exists`);
+});

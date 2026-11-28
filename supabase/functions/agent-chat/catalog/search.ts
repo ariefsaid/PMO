@@ -18,7 +18,7 @@
  * tokenisation, not catalog parsing, on every request (NFR-ACG-004).
  */
 import type { Catalog, CatalogAction, CatalogEntity, GuideChunk, Lang } from './types.ts';
-import { actionVisible, entityVisible, type VisCtx } from './visible.ts';
+import { actionVisible, entityVisible, guideVisible, type VisCtx } from './visible.ts';
 import type { FindOptions, FindReply, FindResult, ResultKind } from './findTypes.ts';
 import { CATALOG } from './catalog.generated.ts';
 import { GUIDE, GUIDE_TERMS } from './guide.generated.ts';
@@ -212,6 +212,7 @@ function idf(index: LangIndex, q: string): number {
 function isVisible(doc: Doc, ctx: VisCtx): boolean {
   if (doc.kind === 'record') return entityVisible(doc.item as CatalogEntity, ctx);
   if (doc.kind === 'action') return actionVisible(doc.item as CatalogAction, ctx);
+  if (doc.kind === 'guide') return guideVisible(doc.item as GuideChunk, ctx);
   return true;
 }
 

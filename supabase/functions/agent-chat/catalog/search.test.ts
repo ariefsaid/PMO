@@ -210,3 +210,33 @@ Deno.test('the shipped catalog and guide index are searchable together', () => {
   // …and it is the guide index, not the fixture.
   assert(GUIDE.length > 0 && CATALOG.entities.length > 0);
 });
+
+const STOCK_GUIDE_SOURCE: FindSource = {
+  ...FIXTURE,
+  guide: [
+    ...FIXTURE.guide,
+    { id: 'stock/site-stock-and-transfers.md#overview:en', page: 'stock/site-stock-and-transfers.md', title: 'Site stock and transfers', section: 'Site stock and transfers', lang: 'en', roles: 'a warehouse keeper', text: 'Receive, transfer and issue warehouse stock.', planKey: 'stock' },
+    { id: 'office/plan-vs-actual.md#overview:en', page: 'office/plan-vs-actual.md', title: 'Plan vs actual', section: 'Plan vs actual', lang: 'en', roles: 'Admin, Executive, Finance, Project Manager', text: 'Compare planned figures with actual spend.', readRoles: ['Admin', 'Executive', 'Finance', 'Project Manager'] },
+  ],
+};
+
+Deno.test('guide chunks follow the plan switch: with stock off the stock guide is not found', () => {
+  const on = findCatalog({ query: 'warehouse stock transfer', lang: 'en', kind: 'guide' }, { role: 'Admin', switches: { stock: true } }, STOCK_GUIDE_SOURCE);
+  assert(on.results.some((r) => r.kind === 'guide' && r.path === 'stock/site-stock-and-transfers.md'), 'stock guide is found while stock is on');
+  const off = findCatalog({ query: 'warehouse stock transfer', lang: 'en', kind: 'guide' }, { role: 'Admin', switches: { stock: false } }, STOCK_GUIDE_SOURCE);
+  assert(!off.results.some((r) => r.kind === 'guide' && r.path.startsWith('stock/')), 'stock guide is hidden while stock is off');
+  assertEquals(off.matched, 0, 'a hidden guide page is not counted');
+});
+
+Deno.test('guide chunks follow the role hint: a role outside it is not shown the page', () => {
+  const q = { query: 'plan figures actual spend', lang: 'en' as const, kind: 'guide' as const };
+  assert(findCatalog(q, { role: 'Finance', switches: null }, STOCK_GUIDE_SOURCE).results.some((r) => r.kind === 'guide' && r.path === 'office/plan-vs-actual.md'), 'a listed role sees the page');
+  assertEquals(findCatalog(q, { role: 'Engineer', switches: null }, STOCK_GUIDE_SOURCE).results.length, 0);
+});
+
+Deno.test('the shipped guide index tags stock pages with the stock plan key', () => {
+  const stock = GUIDE.filter((c) => c.page.startsWith('stock/'));
+  assert(stock.length > 0 && stock.every((c) => c.planKey === 'stock'), 'every stock chunk carries planKey stock');
+  const off = findCatalog({ query: 'warehouse transfer receive issue stock', lang: 'en', kind: 'guide' }, { role: 'Admin', switches: { stock: false } });
+  assert(!off.results.some((r) => r.kind === 'guide' && r.path.startsWith('stock/')), 'shipped stock guide hidden with stock off');
+});

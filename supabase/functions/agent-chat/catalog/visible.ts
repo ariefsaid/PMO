@@ -9,7 +9,7 @@
  * A hidden entry is not returned, not counted and not hinted at — `find` composes on this module, so
  * there is one definition of "visible" for entities, actions and their search results.
  */
-import type { Catalog, CatalogAction, CatalogEntity } from './types.ts';
+import type { Catalog, CatalogAction, CatalogEntity, GuideChunk } from './types.ts';
 import { isKeyEnabled } from '../featureSwitches.ts';
 import { entityVisible, roleOk, type VisCtx } from './entityVisible.ts';
 import { BASE_ACTION_BY_NAME } from '../actionCatalog.ts';
@@ -23,6 +23,10 @@ export { entityVisible, type VisCtx } from './entityVisible.ts';
 export const actionVisible = (a: CatalogAction, c: VisCtx): boolean =>
   isKeyEnabled(a.planKey, c.switches) && roleOk(a.roles, c.role) &&
   (!MIGRATED_TARGETS.includes(a.target) || BASE_ACTION_BY_NAME.has(a.target));
+
+/** May this guide chunk be shown? Same plan-switch and role-hint rule as the records it describes. */
+export const guideVisible = (g: GuideChunk, c: VisCtx): boolean =>
+  isKeyEnabled(g.planKey, c.switches) && roleOk(g.readRoles, c.role);
 
 export const visibleEntities = (cat: Catalog, c: VisCtx): CatalogEntity[] =>
   cat.entities.filter((e) => entityVisible(e, c));

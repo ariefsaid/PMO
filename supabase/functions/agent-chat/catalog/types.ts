@@ -52,5 +52,5 @@ export interface CatalogAction {
   group: 'everyone' | 'site' | 'office' | 'finance';
 }
 
-export interface GuideChunk { id: string; page: string; title: string; section: string; lang: Lang; roles: string; text: string }
+export interface GuideChunk { id: string; page: string; title: string; section: string; lang: Lang; roles: string; text: string; planKey?: string; readRoles?: BaseRole[] }
 export interface Catalog { version: string; entities: CatalogEntity[]; actions: CatalogAction[]; terms: { key: string; lang: Lang; text: string }[] }
