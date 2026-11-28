@@ -1,4 +1,4 @@
--- 2803_role_setting_defaults_down.sql — reverse of 2803_role_setting_defaults.sql (RR-3 who-acts defaults).
+-- 2817_role_setting_defaults_down.sql — reverse of 2817_role_setting_defaults.sql (RR-3 who-acts defaults).
 -- Restates each body from the migration 2803 replaced it with (the pre-2803 latest definitions) and drops the two
 -- helpers. No data was seeded, so nothing else is removed.
 

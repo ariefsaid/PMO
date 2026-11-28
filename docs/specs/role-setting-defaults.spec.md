@@ -74,7 +74,7 @@ inclusion; orgs that assign keys get exact routing.
 
 ## Layering (ADR-0010)
 
-Every AC is owned by one pgTAP proof (`supabase/tests/2803_role_setting_defaults.test.sql`, mutation-checked per
+Every AC is owned by one pgTAP proof (`supabase/tests/2817_role_setting_defaults.test.sql`, mutation-checked per
 the mut: notes in that file). The role-job screen tests: quantity_surveyor validates on the daily-report screen, a
 storekeeper moves stock on the stock screen, a site_supervisor reports on the crew-tools screen, a
 material_coordinator decides on the request screen (its chain set as an Admin would, restored after — content is

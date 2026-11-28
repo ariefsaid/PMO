@@ -1,6 +1,6 @@
--- 2803_role_setting_defaults.sql — working defaults for WHO ACTS (RR-3, owner ruling 28 Nov 2026).
+-- 2817_role_setting_defaults.sql — working defaults for WHO ACTS (RR-3, owner ruling 28 Nov 2026).
 -- Spec docs/specs/role-setting-defaults.spec.md (FR-RSD-003, 006, 007, 008). Proven by
--- supabase/tests/2803_role_setting_defaults.test.sql. Rollback: rollback/2803_role_setting_defaults_down.sql
+-- supabase/tests/2817_role_setting_defaults.test.sql. Rollback: rollback/2817_role_setting_defaults_down.sql
 --
 -- Owner ruling (revised): only WHO-ACTS defaults ship for every organisation. A process's CONTENT — which checks,
 -- which close-out items, which request-chain steps, which billing template — is organisation data, never seeded:
