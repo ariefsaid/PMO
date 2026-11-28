@@ -92,10 +92,17 @@ export const ProcurementStageTracker: React.FC<ProcurementStageTrackerProps> = (
     receive: null,
     pay: totalAmount(invoices.length > 0 ? invoices : payments),
   };
-  // The latest receipt decides: a Complete receipt after a Partial one means the order has arrived.
-  const latestReceipt = [...procurement.receipts].sort((a, b) =>
-    `${a.receipt_date ?? ''}|${a.created_at ?? ''}`.localeCompare(`${b.receipt_date ?? ''}|${b.created_at ?? ''}`)).at(-1);
-  const partialReceive = latestReceipt?.status === 'Partial';
+  // Per order, its latest live receipt decides: a Complete receipt after a Partial one means that order has
+  // arrived, but another order on the same purchase may still be owed. Receipts cancelled in the ERP are skipped.
+  const latestByOrder = new Map<string, (typeof procurement.receipts)[number]>();
+  for (const receipt of procurement.receipts) {
+    if (receipt.erp_docstatus === 2 || receipt.erp_cancelled_at != null) continue;
+    const key = receipt.po_id ?? '';
+    const held = latestByOrder.get(key);
+    const stamp = `${receipt.receipt_date ?? ''}|${receipt.created_at ?? ''}`;
+    if (!held || stamp.localeCompare(`${held.receipt_date ?? ''}|${held.created_at ?? ''}`) >= 0) latestByOrder.set(key, receipt);
+  }
+  const partialReceive = [...latestByOrder.values()].some((receipt) => receipt.status === 'Partial');
 
   return (
     // Header band content: it sits on the header panel's inset, so it has no frame of its own.
