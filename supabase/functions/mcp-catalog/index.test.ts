@@ -54,6 +54,8 @@ Deno.test("authenticated client discovers catalog tools", async () => {
     }
     const names = tools.map((t: { name: string }) => t.name).sort();
     if (names.join(",") !== "act,confirm_act,find,read") throw new Error(`unexpected tools: ${names}`);
+    const missing = await client.callTool({ name: "read", arguments: { entity: "not_an_entity" } });
+    if (!missing.isError) throw new Error("read errors must be marked for the client");
     const result = await client.callTool({ name: "read", arguments: { entity: "projects", columns: ["id"] } });
     if (result.isError || !JSON.stringify(result.content).includes("visible")) throw new Error("read did not return caller-visible rows");
     const closed = await client.callTool({ name: "act", arguments: { name: "draft_invoice", args: {} } });

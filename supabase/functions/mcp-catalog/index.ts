@@ -69,7 +69,8 @@ export async function handleMcpCatalogRequest(req: Request): Promise<Response> {
   } }, async (input: unknown) => {
     try {
       const result = await readAction.run(input, await context());
-      return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+      const failed = !!result && typeof result === "object" && "error" in result;
+      return { content: [{ type: "text" as const, text: JSON.stringify(result) }], ...(failed ? { isError: true } : {}) };
     } catch { return { content: [{ type: "text" as const, text: "Unable to read records." }], isError: true }; }
   });
   server.registerTool("act", { inputSchema: { name: z.string(), args: z.record(z.string(), z.unknown()) } }, async (input: { name: string; args: Record<string, unknown> }) => {
