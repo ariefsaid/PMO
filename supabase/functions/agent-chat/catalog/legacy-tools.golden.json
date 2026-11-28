@@ -1,0 +1,46 @@
+[
+  {
+    "name": "query_entity",
+    "parametersHash": "e10fd2a1a5725c16be8c690c27b35d0d847b392e133aed80b9e76ccfcb1b5df3"
+  },
+  {
+    "name": "query_stock",
+    "parametersHash": "bd93b1ceba1388d5b66cc77944ca33e35f78419c229647430ce60a9832166d9e"
+  },
+  {
+    "name": "whats_overdue",
+    "parametersHash": "b6d8808516f0e15a9e9f2f849256eaf9021ae60658937145ec576b558c4a11bc"
+  },
+  {
+    "name": "create_activity",
+    "parametersHash": "88fbe26f370f7db3ed3b591b544252819fdab5c8cccfb1d2d49080ecf4fd1009"
+  },
+  {
+    "name": "update_task_status",
+    "parametersHash": "df4975e1b259be069ea37aff6fab18fdb0bbc955a0518489abf72c0fd18e4342"
+  },
+  {
+    "name": "draft_invoice",
+    "parametersHash": "e7b864102a9de022d7eea0a5e833254b5a7d3dd6a25ea5cffd36373bd8cec464"
+  },
+  {
+    "name": "remind_overdue",
+    "parametersHash": "5c2b221c61f89bda996e71cd99a94b5cfc6c6aec5a5dc9d0b62d229d7915c987"
+  },
+  {
+    "name": "notify",
+    "parametersHash": "f6bac46e27f1eb5478dafa5b2c5faaa9a49a382157517ae96c54bae606e1be83"
+  },
+  {
+    "name": "create_automation",
+    "parametersHash": "c512f168844602b3f12671d0493da7c26236e5576178bb240b7bec135c98bc44"
+  },
+  {
+    "name": "ask_user",
+    "parametersHash": "cfae05c13cdd4382d05f0c1fffa68d33db029cc5cc58107fb02fd03ac8ce8f95"
+  },
+  {
+    "name": "compose_view",
+    "parametersHash": "9e13705e83b25dc8d04af4c2dfe92e4aa76ea49c2998d15c1f1e37fafb197433"
+  }
+]

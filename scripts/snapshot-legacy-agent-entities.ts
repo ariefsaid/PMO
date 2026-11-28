@@ -19,3 +19,11 @@ const entries = AGENT_READ_ENTITIES.map((key) => {
   };
 });
 await Deno.writeTextFile('supabase/functions/agent-chat/catalog/legacy-parity.golden.json', JSON.stringify(entries, null, 2) + '\n');
+
+const { buildTools } = await import('../supabase/functions/agent-chat/actionCatalog.ts');
+const tools = await Promise.all(buildTools(true, null).map(async ({ function: tool }) => {
+  const bytes = new TextEncoder().encode(JSON.stringify(tool.parameters));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return { name: tool.name, parametersHash: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('') };
+}));
+await Deno.writeTextFile('supabase/functions/agent-chat/catalog/legacy-tools.golden.json', JSON.stringify(tools, null, 2) + '\n');
