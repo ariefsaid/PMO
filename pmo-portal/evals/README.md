@@ -197,6 +197,8 @@ needs the catalog tools registered (`both` or `new` mode). Proposal-only; reads 
   ("Mengajukan permintaan material").
 - **Restricted role.** A second local user whose job role may not read vendor bills, with credentials in the process
   environment: `EVAL_RESTRICTED_USER_EMAIL`, `EVAL_RESTRICTED_USER_PASSWORD` (never in a file). Without them that one case skips.
+  `scripts/agent-eval-local.sh` provisions the rest of this fixture (idempotent SQL after the base fixture); the restricted
+  login is the seeded Engineer, whose password it sets from these variables when the email matches that seeded user.
 - **Actions** `save_material_request_draft` and `submit_expense_claim` are proposed, never approved.
 
 Scorers `usesToolWith(name, predicate)` and `usesAnyTool(names)` check the catalog tools by exact name. `usesTool`,
