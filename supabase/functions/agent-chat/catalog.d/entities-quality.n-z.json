@@ -1,0 +1,32 @@
+{
+  "entities": [
+    {
+      "key": "third_party_inspections",
+      "table": "third_party_inspections",
+      "description": {
+        "en": "Third-party inspections: planned and executed tests, their result and status.",
+        "id": "Inspeksi pihak ketiga: pengujian terencana dan terlaksana, hasil, dan statusnya."
+      },
+      "aliases": ["inspection", "third party inspection", "test", "inspeksi", "inspeksi pihak ketiga", "uji"],
+      "include": ["id", "work_order_id", "project_id", "title", "test_kind", "planned_date", "vendor_id", "status", "result", "executed_on", "note"],
+      "sum": [],
+      "group": ["project_id", "work_order_id", "status", "result"],
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "survey_records",
+      "table": "survey_records",
+      "description": {
+        "en": "Survey records: measured and quality-ready quantities per work order line.",
+        "id": "Catatan survei: kuantitas terukur dan siap mutu per baris perintah kerja."
+      },
+      "aliases": ["survey", "survey record", "measurement", "survei", "pengukuran", "opname"],
+      "include": ["id", "project_id", "work_order_id", "boq_item_id", "survey_date", "surveyed_quantity", "quality_ready_quantity", "status", "note", "confirmed_at"],
+      "sum": ["surveyed_quantity", "quality_ready_quantity"],
+      "group": ["project_id", "work_order_id", "boq_item_id", "status"],
+      "money": false,
+      "wave": 2
+    }
+  ]
+}

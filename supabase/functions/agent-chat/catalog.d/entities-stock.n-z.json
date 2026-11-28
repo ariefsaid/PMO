@@ -1,0 +1,35 @@
+{
+  "entities": [
+    {
+      "key": "stock_transfers",
+      "table": "stock_transfers",
+      "description": {
+        "en": "Stock transfers: number, warehouses, work order and status of each transfer.",
+        "id": "Transfer stok: nomor, gudang, perintah kerja, dan status tiap transfer."
+      },
+      "aliases": ["stock transfer", "transfer", "transfer stok", "pindah barang", "kirim barang"],
+      "include": ["id", "number", "from_warehouse_id", "to_warehouse_id", "transit_warehouse_id", "work_order_id", "status", "note", "sent_at", "received_at", "cancelled_at"],
+      "sum": [],
+      "group": ["status", "from_warehouse_id", "to_warehouse_id", "work_order_id"],
+      "planKey": "stock",
+      "money": false,
+      "wave": 1,
+      "link": "/stock/transfers/:id"
+    },
+    {
+      "key": "stock_reservations",
+      "table": "stock_reservations",
+      "description": {
+        "en": "Stock reservations: quantity reserved per item and work order, and what is left.",
+        "id": "Reservasi stok: kuantitas yang direservasi per item dan perintah kerja, serta sisanya."
+      },
+      "aliases": ["reservation", "stock reservation", "reserved stock", "reservasi stok", "stok direservasi"],
+      "include": ["id", "work_order_id", "item_id", "warehouse_id", "quantity", "consumed_qty", "released_qty", "status", "expires_on", "note"],
+      "sum": ["quantity", "consumed_qty", "released_qty"],
+      "group": ["status", "warehouse_id", "work_order_id", "item_id"],
+      "planKey": "stock",
+      "money": false,
+      "wave": 1
+    }
+  ]
+}

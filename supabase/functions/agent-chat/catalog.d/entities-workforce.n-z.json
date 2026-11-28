@@ -1,0 +1,19 @@
+{
+  "entities": [
+    {
+      "key": "person_clearances",
+      "table": "person_clearances",
+      "description": {
+        "en": "Person clearances: the clearance item each person holds and when it expires.",
+        "id": "Kelayakan personel: item kelayakan yang dimiliki tiap orang dan tanggal kedaluwarsanya."
+      },
+      "aliases": ["clearance", "person clearance", "certification", "kelayakan", "sertifikasi personel", "kelayakan personel"],
+      "include": ["id", "person_id", "item_id", "done_on", "expires_on", "note"],
+      "sum": [],
+      "group": ["item_id"],
+      "readRoles": ["Admin", "Executive", "Project Manager", "Finance"],
+      "money": false,
+      "wave": 2
+    }
+  ]
+}

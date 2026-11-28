@@ -5,7 +5,9 @@ import { AGENT_MONEY_READ_ROLES } from '../../auth/agentRoles';
 
 describe('AC-ACG-014 legacy catalog parity', () => {
   it('retains every entity and its read rules', () => {
-    expect(CATALOG.entities).toHaveLength(golden.length);
+    // T1.7 adds the spec §7 record types, so the catalog holds more than the legacy 28;
+    // this proof still covers every legacy entity and its read rules cell by cell.
+    expect(CATALOG.entities.length).toBeGreaterThanOrEqual(golden.length);
     for (const expected of golden) {
       const entity = CATALOG.entities.find((item) => item.key === expected.key);
       expect(entity, expected.key).toBeDefined();
