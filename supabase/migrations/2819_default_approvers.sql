@@ -101,6 +101,8 @@ begin
             select pf.id, pf.built_in_role from public.profiles pf
              where p_org = public.auth_org_id() and pf.org_id = p_org and pf.status = 'active'
                and pf.id is distinct from p_requester
+               -- the purchase's own requester never decides a variation or top-up on it (p_requester is the variation's author there)
+               and pf.id is distinct from (select pr0.requested_by_id from public.procurements pr0 where pr0.id = p_procurement)
                and public.holds_spend_approval_authority(pf.role)),
           pj as (select j.deputy_manager_id d, j.project_manager_id m from public.projects j where j.id = p_project and j.org_id = p_org),
           svc as (select exists (select 1 from public.procurements pr join public.purchase_types t on t.id = pr.purchase_type_id

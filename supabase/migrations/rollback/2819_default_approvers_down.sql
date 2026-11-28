@@ -42,7 +42,7 @@ begin
   return v_keys;
 end $$;
 create or replace function public.actor_may_order_purchases() returns boolean
-  language sql stable security definer set search_path = pg_catalog, public as $$
+  language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select coalesce((
     select bool_or(public.holds_job_role(auth.uid(), k)
                    and public.actor_built_in_role() is not distinct from k)                             -- mut:order_holds_key
@@ -562,7 +562,7 @@ alter table public.purchase_types drop column is_service;
 
 -- The earlier bodies of what follows a purchase.
 create or replace function public.approve_procurement_amount(p_procurement_id uuid, p_amount numeric)
-returns void language plpgsql security definer set search_path = public, pg_catalog as $$
+returns void language plpgsql security definer set search_path = public, pg_catalog, pg_temp as $$
 declare
   v_uid      uuid := auth.uid();
   v_role     public.user_role := public.auth_role();
@@ -653,7 +653,7 @@ begin
 end; $$;
 
 create or replace function public.procurement_amount_eligibility(p_procurement_id uuid, p_amount numeric)
-returns text language plpgsql stable security definer set search_path = public, pg_catalog as $$
+returns text language plpgsql stable security definer set search_path = public, pg_catalog, pg_temp as $$
 declare
   v_uid uuid := auth.uid();
   v_role public.user_role := public.auth_role();
@@ -694,7 +694,7 @@ begin
 end; $$;
 
 create or replace function public.decide_po_variation(p_id uuid, p_approve boolean, p_notes text default null)
-  returns void language plpgsql security definer set search_path = public as $$
+  returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare v public.po_variations; v_proc public.procurements; v_route record; v_uid uuid := auth.uid();
         v_role user_role := public.auth_role(); v_is_admin boolean := (v_role = 'Admin');
 begin
