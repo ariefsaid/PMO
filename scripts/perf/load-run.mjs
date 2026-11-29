@@ -3,7 +3,7 @@
 // users replay the PostgREST/RPC call set a page load makes (scripts/perf/load-routes.json, from load-capture.mjs),
 // all calls of a page in parallel as the browser does, for D seconds with think time.
 // usage: scripts/with-db-lock.sh node scripts/perf/load-run.mjs [--users 50] [--duration 60] [--routes a,b] [--think 1000]
-//        [--url http://127.0.0.1:54321] [--no-db-stats] [--allow-remote]
+//        [--url http://127.0.0.1:54321] [--fixture file.json] [--no-db-stats] [--allow-remote]
 // Output: markdown table, per route: pages, whole-page p50/p95/p99 (ms), failed calls, then DB top statements.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 export function parseArgs(argv) {
-  const o = { users: 50, duration: 60, think: 1000, routes: null, url: 'http://127.0.0.1:54321', dbStats: true, allowRemote: false };
+  const o = { users: 50, duration: 60, think: 1000, routes: null, fixture: null, url: 'http://127.0.0.1:54321', dbStats: true, allowRemote: false };
   const num = (k, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) throw new Error(`--${k} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -21,6 +21,7 @@ export function parseArgs(argv) {
     else if (a === '--think') o.think = num('think', argv[++i]);
     else if (a === '--routes') o.routes = String(argv[++i] ?? '').split(',').filter(Boolean);
     else if (a === '--url') o.url = argv[++i];
+    else if (a === '--fixture') o.fixture = argv[++i];
     else if (a === '--no-db-stats') o.dbStats = false;
     else if (a === '--allow-remote') o.allowRemote = true;
     else throw new Error(`unknown argument ${a}`);
@@ -76,7 +77,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function main() {
   const o = parseArgs(process.argv.slice(2));
   const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-  const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/perf/load-routes.json'), 'utf8'));
+  const fixture = JSON.parse(fs.readFileSync(o.fixture ?? path.join(ROOT, 'scripts/perf/load-routes.json'), 'utf8'));
   const keys = o.routes ?? Object.keys(fixture);
   for (const k of keys) if (!fixture[k]) throw new Error(`unknown route ${k}; have ${Object.keys(fixture).join(', ')}`);
   const anon = process.env.SUPABASE_ANON_KEY || (spawnSync('supabase', ['status', '-o', 'env'], { cwd: ROOT, encoding: 'utf8' }).stdout.match(/ANON_KEY="([^"]+)"/) || [])[1];
