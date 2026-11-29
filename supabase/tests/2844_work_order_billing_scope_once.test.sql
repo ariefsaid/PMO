@@ -34,6 +34,7 @@ insert into projects (id, org_id, name, status, project_manager_id, deputy_manag
 insert into approval_stand_ins (org_id, delegator_id, stand_in_id, starts_on, ends_on, created_by, revoked_at) values
   ('28440000-0000-0000-0000-00000000000a', '28440000-0000-0000-0000-0000000000a4', '28440000-0000-0000-0000-0000000000b2', native_org_today('28440000-0000-0000-0000-00000000000a') - 1, native_org_today('28440000-0000-0000-0000-00000000000a') + 1, '28440000-0000-0000-0000-0000000000a1', null),
   ('28440000-0000-0000-0000-00000000000a', '28440000-0000-0000-0000-0000000000a4', '28440000-0000-0000-0000-0000000000b3', native_org_today('28440000-0000-0000-0000-00000000000a') - 1, native_org_today('28440000-0000-0000-0000-00000000000a') + 1, '28440000-0000-0000-0000-0000000000a1', now());
+set local session_replication_role = replica;
 insert into work_orders (id, org_id, project_id, wo_number, title, status, order_value, tax_treatment, tax_amount, currency) values
   ('28440000-0000-0000-0000-000000000401', '28440000-0000-0000-0000-00000000000a', '28440000-0000-0000-0000-0000000000d1', 'WO-A1', 'WS WO A1', 'Issued', 900, 'exclusive', 0, 'IDR'),
   ('28440000-0000-0000-0000-000000000402', '28440000-0000-0000-0000-00000000000a', '28440000-0000-0000-0000-0000000000d1', 'WO-A2', 'WS WO A2', 'Issued', 700, 'inclusive', 70, 'IDR'),
@@ -42,6 +43,8 @@ insert into work_orders (id, org_id, project_id, wo_number, title, status, order
 -- A claim on A1 so a billed figure travels with the row.
 insert into progress_claims (id, org_id, project_id, work_order_id, kind, currency, gross_amount, created_by) values
   ('28440000-0000-0000-0000-000000000a01', '28440000-0000-0000-0000-00000000000a', '28440000-0000-0000-0000-0000000000d1', '28440000-0000-0000-0000-000000000401', 'progress', 'IDR', 400, '28440000-0000-0000-0000-0000000000a3');
+
+set local session_replication_role = origin;
 
 create or replace function pg_temp.act_as(p_uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
@@ -53,7 +56,6 @@ begin
             from (select wo.wo_number from public.work_order_billing b join public.work_orders wo on wo.id = b.work_order_id) s);
 end $$;
 grant execute on function pg_temp.act_as(uuid), pg_temp.seen(uuid) to authenticated;
-grant usage on schema pg_temp to authenticated;
 set local role authenticated;
 
 select is(pg_temp.seen('28440000-0000-0000-0000-0000000000a3'), 'WO-A1,WO-A2', 'WS the manager of A sees A''s work orders and not B''s');
@@ -72,6 +74,44 @@ select pg_temp.act_as('28440000-0000-0000-0000-0000000000a3');
 select is((select order_net::text || '/' || pending::text || '/' || remaining::text from public.work_order_billing where work_order_id = '28440000-0000-0000-0000-000000000401'),
           '900/400/500', 'WS the figures of a work order in scope are unchanged (net, not yet submitted, remaining)');
 select is((select order_net from public.work_order_billing where work_order_id = '28440000-0000-0000-0000-000000000402'), 630::numeric, 'WS an inclusive-tax work order is read net of tax');
+
+-- Row identity: every reader sees exactly the rows (and figures) the 2769 view gave, because 2844 inlines a money-scope rule.
+-- wob_2769 is the 2769 view body verbatim, kept in this transaction only.
+reset role;
+create view public.wob_2769 with (security_invoker = true) as
+  select wo.id as work_order_id, wo.org_id, wo.project_id, wo.status, wo.wo_number, wo.title, wo.closed_at, wo.currency,
+         coalesce(wo.closing_value,case when wo.tax_treatment='inclusive' then wo.order_value-wo.tax_amount else wo.order_value end) as order_net,
+         coalesce(sum(l.billed) filter(where l.submitted),0) as invoiced,
+         coalesce(sum(l.billed) filter(where not l.submitted),0) as pending,
+         coalesce(sum(l.billed) filter(where l.paid),0) as paid,
+         coalesce(wo.closing_value,case when wo.tax_treatment='inclusive' then wo.order_value-wo.tax_amount else wo.order_value end)-coalesce(sum(l.billed),0) as remaining,
+         coalesce(bool_and(l.billed is not null and l.currency=wo.currency) filter(where l.record_id is not null),true) as figures_complete,
+         count(l.record_id)::int as line_count,(count(l.record_id) filter(where l.submitted and not l.paid))::int as unpaid_count
+    from public.work_orders wo left join public.work_order_billing_lines l on l.work_order_id=wo.id and l.org_id=wo.org_id
+   where (select public.money_read_is_internal()) or public.project_money_in_scope(wo.project_id)
+   group by wo.id;
+grant select on public.wob_2769 to authenticated;
+create or replace function pg_temp.same_rows(p_uid uuid) returns text language plpgsql as $$
+declare v_extra int; v_missing int; v_n int;
+begin
+  perform pg_temp.act_as(p_uid);
+  select count(*) into v_extra   from (select * from public.work_order_billing except all select * from public.wob_2769) x;
+  select count(*) into v_missing from (select * from public.wob_2769 except all select * from public.work_order_billing) x;
+  select count(*) into v_n from public.work_order_billing;
+  return v_extra || ' extra, ' || v_missing || ' missing, ' || v_n || ' rows';
+end $$;
+grant execute on function pg_temp.same_rows(uuid) to authenticated;
+set local role authenticated;
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000a1'), '0 extra, 0 missing, 3 rows', 'WS identity: Admin');
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000a2'), '0 extra, 0 missing, 3 rows', 'WS identity: Finance');
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000a3'), '0 extra, 0 missing, 2 rows', 'WS identity: manager of A');
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000a4'), '0 extra, 0 missing, 1 rows', 'WS identity: manager of B');
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000a5'), '0 extra, 0 missing, 2 rows', 'WS identity: deputy of A');
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000a6'), '0 extra, 0 missing, 3 rows', 'WS identity: Executive');
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000b1'), '0 extra, 0 missing, 3 rows', 'WS identity: Project Control Manager');
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000b2'), '0 extra, 0 missing, 1 rows', 'WS identity: stand-in for B''s manager');
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000b3'), '0 extra, 0 missing, 0 rows', 'WS identity: revoked stand-in');
+select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000c1'), '0 extra, 0 missing, 1 rows', 'WS identity: another organisation''s manager');
 
 -- The plan guard: the scope is read once per statement, never by a per-row call to the function that cannot be folded in.
 reset role;
