@@ -8,6 +8,15 @@
 --   * an accounting-ledger organisation keeps project_budget_positions and the availability helper unchanged.
 -- The positions and allocation engines are not modified. Scope, role, money-scope and hidden-price rules are the
 -- ones of 2837 (supabase/tests/2838_project_list_health_cost.test.sql proves old body = new body per role and basis).
+-- drops: project_list_health() | "public.is_active_member() active, public.actor_money_scoped() money_scoped" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
+-- drops: project_list_health() | "select * from public.project_list_money_availability((select coalesce(array_agg(id), '{}'::uuid[]) from scoped))" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
+-- drops: project_list_health() | "(m.input_pct is not null or count(t.id) > 0) has_signal" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
+-- drops: project_list_health() | "left join public.tasks t on (t.milestone_id = m.id or exists (" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
+-- drops: project_list_health() | "select 1 from public.task_groups g where g.id = t.task_group_id and g.milestone_id = m.id and g.archived_at is null))" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
+-- drops: project_list_health() | "and t.archived_at is null and not exists (" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
+-- drops: project_list_health() | "select 1 from public.tasks child where child.parent_task_id = t.id and child.archived_at is null and child.tombstoned_at is null)" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
+-- drops: project_list_health() | "group by m.id" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
+-- drops: project_list_health() | "select x.* from public.project_budget_positions((select coalesce(array_agg(id), '{}'::uuid[]) from scoped)) x" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
 -- Reverse: rollback/2838_project_list_health_cost_down.sql (the 2837 body verbatim).
 
 create or replace function public.project_list_health()
