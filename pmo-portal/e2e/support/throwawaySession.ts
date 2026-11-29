@@ -33,7 +33,7 @@ export async function throwawayLike(seedEmail: string, opts: { operator?: boolea
     cleanup,
     async signIn(page: Page) {
       await page.goto('/login');
-      await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+      await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); history.replaceState(null, '', location.href); });
       await page.reload();
       await page.getByLabel(/email/i).fill(email);
       await page.getByLabel(/password/i).fill(password);
