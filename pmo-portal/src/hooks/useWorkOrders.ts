@@ -144,12 +144,12 @@ export function useAllWorkOrders(enabled = true) {
 }
 
 /** The five newest open work orders visible to the home tile's reader. */
-export function useOpenWorkOrdersForHome() {
+export function useOpenWorkOrdersForHome(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: ['work-orders', orgId, 'home-open', currentUser?.id, currentUser?.role, currentUser?.manager_id],
     queryFn: () => repositories.workOrder.listOpenForHome(),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
 }

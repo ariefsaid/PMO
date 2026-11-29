@@ -5,6 +5,8 @@ import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { repositories } from '@/src/lib/repositories';
 import type { GetOdooStatementInput, SwitchOdooLedgerBasisInput } from '@/src/lib/db/odooLedger';
 import { invalidateAfterOrgCostSetting } from '@/src/lib/invalidateOrgSettings';
+import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
+import { useOdooConnection } from './useOdoo';
 
 const ROOT = 'odoo-ledger';
 
@@ -22,9 +24,11 @@ function useScope() {
  */
 export function useOdooLedgerMode(enabled = true) {
   const s = useScope();
-  const conn = useQuery({ queryKey: [...s.key, 'tier'], queryFn: () => repositories.odoo.getConnection(), enabled: s.ready && enabled });
+  // The org's connection under the one key every Odoo screen reads (3060); this screen only needs to know whether it is connected, so it starts no poll.
+  const conn = useOdooConnection(s.ready && enabled, { poll: false });
   const odoo = conn.data ? conn.data.status === 'active' && conn.data.activated : false;
-  const basis = useQuery({ queryKey: [...s.key, 'basis'], queryFn: () => repositories.revenue.getOrgReadsErpLedger(), enabled: s.ready && enabled && odoo });
+  // Same key as the committed-spend read (useProjectCommittedSpend), so the basis is read once per org.
+  const basis = useQuery({ queryKey: ['org-reads-erp-ledger', s.orgId ?? undefined], queryFn: () => repositories.revenue.getOrgReadsErpLedger(), enabled: s.ready && enabled && odoo });
   return {
     odoo,
     onLedger: odoo && basis.data === true,
@@ -44,7 +48,8 @@ export function useOdooLedgerHealth(projectId: string | undefined, enabled = tru
     queryKey: [...s.key, 'health', projectId ?? 'org'],
     queryFn: () => repositories.odooLedger.health(projectId),
     enabled: s.ready && enabled,
-    refetchInterval: 60_000,
+    refetchInterval: pollWhileActive(60_000),
+    meta: POLLED_META,
   });
 }
 

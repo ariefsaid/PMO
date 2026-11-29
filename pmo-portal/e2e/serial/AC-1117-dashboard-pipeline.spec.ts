@@ -43,6 +43,8 @@ test('AC-1117: dashboard shows dual-lens KPIs and Sales Pipeline renders weighte
   // pipeline_weighted_value = 800,000; the forecast margin is drawn only when it is computable.
   const salesHeading = page.getByRole('heading', { name: 'Sales', exact: true });
   await expect(salesHeading).toBeVisible();
+  // The Sales card is below the first screen and reads when it comes near the viewport (#3180): scroll to it, as a person would.
+  await page.getByTestId('sales-overview').scrollIntoViewIfNeeded();
   const salesCard = page.getByText('Weighted pipeline', { exact: true }).locator('xpath=..');
   await expect(salesCard).toContainText('$');
   // #2055: the pipeline reads as a funnel of open stages (count on each), not a stage table; each stage bar is a
