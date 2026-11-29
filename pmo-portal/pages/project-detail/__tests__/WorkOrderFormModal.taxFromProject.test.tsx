@@ -52,6 +52,13 @@ describe('work-order form: tax basis from the project (#3175)', () => {
     });
   });
 
+  it('sends the project\'s currency, so a project in another currency than the organisation\'s can take a work order', async () => {
+    open([PPN], 'p1');
+    await userEvent.type(screen.getByLabelText(/Title/), 'Phase 1');
+    await userEvent.type(screen.getByTestId('wo-order-value'), '1000');
+    expect(await create()).toMatchObject({ currency: 'IDR' });
+  });
+
   it('inclusive: the tax is extracted from the value at the project rate', async () => {
     open([FLAT], 'p2');
     expect(screen.getByTestId('wo-tax-treatment')).toHaveValue('inclusive');

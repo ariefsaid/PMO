@@ -265,6 +265,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
           endDate: blankToNull(values.endDate),
           ...(showAreas ? { areaId: blankToNull(values.areaId) } : {}),
           ...(showGroups ? { groupId: blankToNull(values.groupId) } : {}),
+          ...(chosenProject ? { currency: chosenProject.currency } : {}),
         };
         if (needsProject) await onCreate?.(input, values.projectId);
         else await onCreate?.(input);
