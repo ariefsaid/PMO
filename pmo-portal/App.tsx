@@ -62,13 +62,12 @@ import { LightShell } from '@/src/components/shell/LightShell';
 import { DocumentViewerProvider } from '@/src/components/documents/DocumentViewerProvider';
 import { FeatureRoute } from '@/src/components/FeatureRoute';
 import { useFeature } from '@/src/auth/useFeature';
-import { FEATURE_ENV_DEFAULT, type EntitleableKey } from '@/src/lib/features';
+import type { EntitleableKey } from '@/src/lib/features';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
-import type { Role } from '@/src/auth/AuthContext';
 import { contextualListReturnNavigation } from '@/src/lib/listReturnContext';
 import { useReturnNavigate } from '@/src/hooks/useListReturn';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
-import { i18next, preloadNamespaces } from '@/src/lib/i18n';
+import { preloadNamespaces } from '@/src/lib/i18n';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
 import { PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 // A2 (ADR-0040): AssistantPanel + provider + hotkey — flag-gated, absent when off.
@@ -740,23 +739,36 @@ export const AppRoutes: React.FC = React.memo(function AppRoutes() {
 
 // ── Shell chrome (inside the workspace provider + AgentRuntimeProvider) ───────
 /**
- * #3041: the palette is its own chunk. Fetch it once the opening screen's data has settled and the browser is idle, so the shortcut
- * still opens it at once without the download competing with the first screen on a slow link.
+ * #3041: the palette is its own chunk. Once the opening screen's data has settled, fetch it on the person's first sign of presence
+ * (pointer, touch, scroll or key) or after a long quiet, whichever is first, and only when the browser is idle. The download never
+ * competes with the first screen on a slow link, and the shortcut still finds the chunk ready. (If the shortcut itself is first,
+ * opening the palette starts the same download.)
  */
-const PALETTE_PREFETCH_DELAY_MS = 2500;
+const PALETTE_PREFETCH_QUIET_MS = 8000;
+const PALETTE_PRESENCE_EVENTS = ['pointermove', 'pointerdown', 'touchstart', 'scroll', 'keydown'] as const;
 const PalettePrefetch: React.FC = () => {
   const settled = useAfterFirstData();
   useEffect(() => {
     if (!settled) return;
-    const warm = () => { void CommandPaletteHost.preload(); };
     let idle: number | undefined;
-    // The gate can open at the first quiet gap, so wait a little longer than the data does before spending bandwidth.
-    const timer = window.setTimeout(() => {
+    let done = false;
+    const warm = () => { void CommandPaletteHost.preload(); };
+    const start = () => {
+      if (done) return;
+      done = true;
+      cleanupListeners();
       if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(warm, { timeout: 5000 });
       else warm();
-    }, PALETTE_PREFETCH_DELAY_MS);
-    return () => {
+    };
+    const cleanupListeners = () => {
+      for (const type of PALETTE_PRESENCE_EVENTS) window.removeEventListener(type, start, true);
       window.clearTimeout(timer);
+    };
+    for (const type of PALETTE_PRESENCE_EVENTS) window.addEventListener(type, start, { capture: true, passive: true, once: true });
+    const timer = window.setTimeout(start, PALETTE_PREFETCH_QUIET_MS);
+    return () => {
+      done = true;
+      cleanupListeners();
       if (idle !== undefined) window.cancelIdleCallback(idle);
     };
   }, [settled]);
@@ -782,7 +794,6 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     preloadForPath(href, orgId && currentUser ? { orgId, client: queryClient, canViewWorkOrderPlan, canReadClaims, canViewBilling, viewer: currentUser, overviewAccess: !loading && session && priceVisibilityReady && currentPriceAnswer ? { may, realRole } : undefined } : undefined);
   }, [orgId, canViewWorkOrderPlan, canReadClaims, canViewBilling, currentUser, may, realRole, loading, session, priceVisibilityReady]);
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteSeen, setPaletteSeen] = useState(false);
   useEffect(() => { if (paletteOpen) setPaletteSeen(true); }, [paletteOpen]);
