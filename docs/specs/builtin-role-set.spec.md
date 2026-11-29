@@ -53,12 +53,13 @@ approval rights) is Engineer base. Deputy Project Manager is a manager (stands i
 | 26 | `hr_manager` | manager | hr | Project Manager |
 | 27 | `hr_officer` | officer | hr | Engineer |
 | 28 | `field_user` | field | field | Engineer |
+| 75 (sort order) | `lead_engineer` | officer | project_control | Engineer |
 
-12 managers, 14 officers, 2 field. Default English and Bahasa Indonesia names are in migration 1200 and `builtInRoles.ts`.
+(`lead_engineer` was added after the original 28, migration 2837; docs/specs/lead-engineer-role.spec.md.) 12 managers, 15 officers, 2 field. Default English and Bahasa Indonesia names are in migration 1200 and `builtInRoles.ts`.
 
 ## 3. Requirements (EARS)
 
-- **FR-001** The system shall provide a catalogue of exactly 28 built-in roles, each with a stable key, one base access level, one
+- **FR-001** The system shall provide a catalogue of exactly 29 built-in roles, each with a stable key, one base access level, one
   tier, one function, and default English and Bahasa Indonesia names; keys never change, names are defaults a client may rename (#2712).
 - **FR-002** The system shall resolve a role key to its base level through one SQL function, `built_in_role_base(key)`, and one
   frontend mirror, `baseLevelOf(key)`; an unknown or NULL key resolves to NULL (never to a level).

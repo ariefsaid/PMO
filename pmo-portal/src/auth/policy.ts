@@ -416,7 +416,9 @@ export const projectMoneyInScope = (
   || (!!userId && (project.project_manager_id === userId || project.deputy_manager_id === userId))
   || Boolean(ownProjectIds?.includes(project.id));
 /** Mirrors actor_holds_job_role (2040): the person holds this job role by key. A person with no job role holds none. */
-const holds = (ctx: PolicyContext, key: string): boolean => ctx.builtInRoleKey === key;
+// A Lead Engineer holds every right the engineer key holds (2837, actor_holds_job_role).
+const holds = (ctx: PolicyContext, key: string): boolean =>
+  ctx.builtInRoleKey === key || (key === 'engineer' && ctx.builtInRoleKey === 'lead_engineer');
 
 /** WON / on-hand statuses for the contract_value SoD (ADR-0019). A value on any of
  *  these is past the pre-win boundary and edits require money authority (Exec/Finance).

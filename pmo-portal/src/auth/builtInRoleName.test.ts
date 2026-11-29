@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { BUILT_IN_ROLES, builtInRoleName, baseLevelOf } from './builtInRoles';
 
 describe('builtInRoleName', () => {
-  it('defaults to the catalogue name in each language with no overrides (all 28 roles)', () => {
+  it('defaults to the catalogue name in each language with no overrides (all 29 roles)', () => {
     for (const r of BUILT_IN_ROLES) {
       expect(builtInRoleName(r.key, 'en')).toBe(r.nameEn);
       expect(builtInRoleName(r.key, 'id-ID')).toBe(r.nameId);
