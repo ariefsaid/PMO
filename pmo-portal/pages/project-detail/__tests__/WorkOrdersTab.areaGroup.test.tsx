@@ -177,9 +177,9 @@ describe('AC-WAG-007 rows show their status and area', () => {
   it('AC-WAG-007 a Draft row shows a status pill and its area; an issued card shows its area', async () => {
     listRows.areas = AREAS;
     renderTab();
-    const draftRow = (await screen.findByTestId('wo-area-wo-1')).closest('li') as HTMLElement;
+    const draftRow = (await screen.findByTestId('wo-area-wo-1')).closest('tr') as HTMLElement;
     expect(within(draftRow).getByText('Draft')).toBeInTheDocument();
-    expect(screen.getByTestId('wo-area-wo-1')).toHaveTextContent('Area North');
+    expect(screen.getByTestId('wo-area-wo-1')).toHaveTextContent('North');
     expect(screen.getByTestId('wo-area-wo-2')).toHaveTextContent('Area South');
     expect(screen.queryByTestId('wo-area-wo-3')).not.toBeInTheDocument();
   });

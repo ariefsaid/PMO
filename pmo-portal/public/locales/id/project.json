@@ -1366,6 +1366,7 @@
         "openDetails": "Lihat detail {{order}}",
         "editOrder": "Ubah pesanan",
         "orderMenuLabel": "Tindakan untuk {{order}}",
+        "columnActions": "Tindakan",
         "viewPo": "Lihat PO pelanggan",
         "cancelGeneric": "Batal",
         "import": "Impor perintah kerja",
