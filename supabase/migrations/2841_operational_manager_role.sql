@@ -12,6 +12,9 @@
 --   * read-only on projects it does not manage (below): no write to the project, its budget lines, its procurements or what is
 --     recorded against them, and never who manages a project.
 -- Other roles read and write exactly as before.
+-- drops: guard_project_people_fields() | "if public.money_read_is_internal() or not public.actor_money_scoped() then return new; end if;" | The guard now also covers the Operational Manager (same test, one more role).
+-- drops: project_money_in_scope(uuid) | "select p_project is null or not (select public.actor_money_scoped())" | A record tied to no project follows the spending rule (actor_sees_spend); the project arm is unchanged.
+-- drops: project_money_in_scope(uuid) | "or p_project in (select public.actor_money_projects())" | Same arm, rewritten as one condition with the line above.
 -- Rollback: rollback/2841_operational_manager_role_down.sql
 
 -- mut:opm_role — delete the next row and supabase/tests/2841_operational_manager_role.test.sql AC-OPM-001 goes red.
