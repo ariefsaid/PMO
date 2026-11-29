@@ -50,25 +50,25 @@ export interface WinRateRange {
  * queryKey is ['win-rate', orgId, range.key] — changing the period only invalidates this query,
  * not the heavy dashboard query (ADR-0014 DD-1).
  */
-export function useWinRate(range: WinRateRange) {
+export function useWinRate(range: WinRateRange, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<WinRate>({
     queryKey: ['win-rate', orgId, range.key],
     queryFn: () => repositories.dashboard.winRate(range.from, range.to),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
     ...MONEY_QUERY_OPTIONS,
   });
 }
 
 /** Loss breakdown for the tile's period (#1577); same cache-key shape as useWinRate, own query. */
-export function useLossBreakdown(range: WinRateRange) {
+export function useLossBreakdown(range: WinRateRange, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<LossBreakdown>({
     queryKey: ['loss-breakdown', orgId, range.key],
     queryFn: () => repositories.dashboard.lossBreakdown(range.from, range.to),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
     ...MONEY_QUERY_OPTIONS,
   });
 }

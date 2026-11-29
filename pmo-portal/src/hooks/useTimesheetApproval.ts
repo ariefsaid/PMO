@@ -4,6 +4,7 @@ import type { TimesheetAwaitingApproval, ReopenableApprovedTimesheet } from '@/s
 import { repositories } from '@/src/lib/repositories';
 import { awaitingApprovalKey } from './approvalsQueryKeys';
 import { timesheetApprovalRouteScope } from './useTimesheetApprovalRoute';
+import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
 
 export { awaitingApprovalKey } from './approvalsQueryKeys';
 import type { PushNeedingAttention, TimesheetPushState } from '@/src/lib/db/timesheetPush';
@@ -64,7 +65,8 @@ export function useTimesheetsAwaitingApproval() {
   return useQuery<TimesheetAwaitingApproval[]>({
     queryKey: awaitingApprovalKey(orgId, userId, role),
     queryFn: () => repositories.timesheet.listAwaitingApproval(userId!, role),
-    refetchInterval: ELIGIBILITY_REFRESH_MS,
+    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
+    meta: POLLED_META,
     enabled: Boolean(orgId && userId),
   });
 }
@@ -81,7 +83,8 @@ export function useHasTimesheetApprovalWork() {
   return useQuery<boolean>({
     queryKey: ['timesheet-approval-work', orgId, userId, role],
     queryFn: () => repositories.timesheet.hasApprovalWork(userId!, role),
-    refetchInterval: ELIGIBILITY_REFRESH_MS,
+    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
+    meta: POLLED_META,
     enabled: Boolean(orgId && userId),
   });
 }
@@ -104,7 +107,8 @@ export function useReopenableApprovedTimesheets() {
   return useQuery<ReopenableApprovedTimesheet[]>({
     queryKey: reopenableApprovedKey(orgId, userId, role),
     queryFn: () => repositories.timesheet.listReopenableApproved(userId!, role),
-    refetchInterval: ELIGIBILITY_REFRESH_MS,
+    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
+    meta: POLLED_META,
     enabled: Boolean(orgId && userId),
   });
 }

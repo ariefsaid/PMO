@@ -5,6 +5,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { waitingForText } from '@/src/lib/approvals/waitingFor';
 import type { InvoiceApprovalRoute } from '@/src/lib/db/invoiceApprovalRoute';
 import { invoiceApprovalRouteRepository } from '@/src/lib/repositories/invoiceApprovalRoute';
+import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
 
 // Chrome-adjacent read: outside a query provider or a session, and until enabled, it is simply off.
 const IDLE_CLIENT = new QueryClient();
@@ -39,7 +40,8 @@ export function useInvoiceApprovalRoute(invoiceId: string | null | undefined) {
     // A query provider is required for the read; without one (some page suites) it stays off rather
     // than reaching the network. `invoiceId` alone decides the one-invoice scope.
     enabled: Boolean(qc && orgId && userId && invoiceId),
-    refetchInterval: ELIGIBILITY_REFRESH_MS,
+    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
+    meta: POLLED_META,
     retry: false,
   }, qc ?? IDLE_CLIENT);
 }

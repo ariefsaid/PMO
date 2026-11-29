@@ -80,6 +80,8 @@ test('AC-LR-017 / AC-LR-018 Executive marks deal lost with reason: picker requir
   // ux/1110 draws "Why deals were lost" as one chart (the per-reason list items are gone), so the
   // reason and its count are read from the chart's accessible name: "… Price: 1".
   await page.goto('/');
+  // The Sales card is below the first screen and reads when it comes near the viewport (#3180): scroll to it, as a person would.
+  await page.getByTestId('sales-overview').scrollIntoViewIfNeeded();
   const lossReasons = page.getByRole('img', { name: /Why deals were lost/i });
   await expect(lossReasons).toBeVisible({ timeout: 20_000 });
   await expect(lossReasons).toHaveAccessibleName(/Price: [1-9]\d*/);

@@ -134,7 +134,7 @@ export const repositories: Repositories = {
   stockOpening: lazyRepository(() => import('./stockOpening').then((module) => module.stockOpeningRepository),
     { preview: true, load: true }),
   workOrderAcceptance: lazyRepository(() => import('./workOrders').then((module) => module.workOrderAcceptanceRepository),
-    { listByProject: true, listByWorkOrder: true, listAwaitingConfirmation: true, listLines: true, listProjectLines: true, createLine: true, updateLine: true, deleteLine: true, prepare: true, withdraw: true, confirm: true }),
+    { listByProject: true, listByWorkOrder: true, listAwaitingConfirmation: true, listLines: true, listBoq: true, listProjectLines: true, createLine: true, updateLine: true, deleteLine: true, prepare: true, withdraw: true, confirm: true }),
   procurementFiles: lazyRepository(() => import('./procurement').then((module) => module.procurementFilesRepository),
     { list: true, listForParents: true, prepareUpload: true, confirmUpload: true, confirmMicrosoftUpload: true, archive: true, getSignedUrl: true, cleanupObject: true }),
   expenseClaim: lazyRepository(() => import('./expenses').then((module) => module.expenseClaimRepository),

@@ -11,7 +11,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 import {
-  confirmWorkOrderAcceptance, createWorkOrderLine, deleteWorkOrderLine, listAcceptancesAwaitingConfirmation, listProjectAcceptances, listWorkOrderAcceptances, listWorkOrderLines,
+  confirmWorkOrderAcceptance, createWorkOrderLine, deleteWorkOrderLine, listAcceptancesAwaitingConfirmation, listProjectAcceptances, listWorkOrderAcceptances, listWorkOrderBoq, listWorkOrderLines,
   prepareWorkOrderAcceptance, updateWorkOrderLine, withdrawWorkOrderAcceptance,
 } from './workOrderAcceptances';
 
@@ -190,5 +190,32 @@ describe('one work order\'s acceptances', () => {
     expect(h.chain.select).toHaveBeenCalledWith('*, lines:work_order_acceptance_lines(*)');
     expect(h.chain.eq.mock.calls).toEqual([['project_id', 'p1'], ['work_order_id', 'wo-1']]);
     expect(h.chain.order.mock.calls).toEqual([['prepared_at', { ascending: false }], ['id', { ascending: false }]]);
+  });
+});
+
+describe("one work order's contract lines (#3063)", () => {
+  it('reads the order\'s BoQ through its allocation join — work-order filter, never a project-wide read', async () => {
+    h.result.data = [{ boq_items: { id: 'b1', rate: 100, item_code: 'A1' } }, { boq_items: null }];
+    expect(await listWorkOrderBoq('wo-1')).toEqual([{ id: 'b1', rate: 100, item_code: 'A1' }]);
+    expect(h.from).toHaveBeenCalledWith('work_order_lines');
+    expect(h.chain.select).toHaveBeenCalledWith('boq_items(*)');
+    expect(h.chain.eq.mock.calls).toEqual([['work_order_id', 'wo-1']]);
+    expect(h.chain.order.mock.calls).toEqual([['created_at', { ascending: true }], ['id', { ascending: true }]]);
+  });
+
+  it('an allocation whose contract line RLS hides contributes no row, not a broken line', async () => {
+    h.result.data = [{ boq_items: null }, { boq_items: { id: 'b2' } }];
+    expect(await listWorkOrderBoq('wo-1')).toEqual([{ id: 'b2' }]);
+  });
+
+  it('refuses a saturated allocation list', async () => {
+    h.result.data = Array.from({ length: 1000 }, () => ({ boq_items: { id: 'b' } }));
+    await expect(listWorkOrderBoq('wo-1')).rejects.toMatchObject({ code: 'list-saturated' });
+  });
+
+  it('propagates the database error', async () => {
+    h.result.data = null;
+    h.result.error = { message: 'boom', code: '42P01' };
+    await expect(listWorkOrderBoq('wo-1')).rejects.toMatchObject({ message: 'boom', code: '42P01' });
   });
 });

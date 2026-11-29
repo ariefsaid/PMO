@@ -44,11 +44,14 @@ const ONLY = args.find((a) => a.startsWith('--only='))?.slice(7).split(',');
 const ALL_ROUTES = MIX ? MIX_ROUTES : [
   { key: 'dashboard-exec', email: 'exec@acme.test', path: '/' },
   { key: 'dashboard-pm', email: 'pm@acme.test', path: '/' },
+  { key: 'dashboard-admin', email: 'admin@acme.test', path: '/' },
+  { key: 'dashboard-finance', email: 'finance@acme.test', path: '/' },
   { key: 'project', email: 'exec@acme.test', path: '/projects/:id' },
   { key: 'procurement', email: 'exec@acme.test', path: '/procurement' },
   { key: 'receivables', email: 'exec@acme.test', path: '/finance/receivables' },
 ];
-const OUT = path.join(ROOT, MIX ? 'scripts/perf/load-mix-routes.json' : 'scripts/perf/load-routes.json');
+// --out=<file> writes elsewhere (a before/after comparison keeps the old capture); --only then reads that file too.
+const OUT = args.find((a) => a.startsWith('--out='))?.slice(6) ?? path.join(ROOT, MIX ? 'scripts/perf/load-mix-routes.json' : 'scripts/perf/load-routes.json');
 const ROUTES = ONLY ? ALL_ROUTES.filter((r) => ONLY.includes(r.key)) : ALL_ROUTES;
 
 // Stored calls carry placeholders, never the capturing user's ids or capture-time dates (public repo): load-run.mjs
