@@ -50,7 +50,7 @@ select is(pg_temp._fills('18400000-0000-0000-0000-0000000000a3'),
 select is(pg_temp._fills('18400000-0000-0000-0000-0000000000a4'),
   pg_temp._sorted(array['project_administrator','engineer','planner','quantity_surveyor','site_supervisor','foreman',
                         'material_coordinator','storekeeper','buyer','quality_inspector','safety_officer','equipment_officer',
-                        'hr_officer','field_user']),
+                        'hr_officer','field_user','lead_engineer']),
   'AC-RTD-001 a no-job-role Engineer fills the job roles built on Engineer');
 select is(pg_temp._fills('18400000-0000-0000-0000-0000000000a5'),
   pg_temp._sorted(array['billing_officer','finance_manager','finance_officer']),
@@ -64,7 +64,7 @@ select is(pg_temp._fills('18400000-0000-0000-0000-0000000000a8'), '', 'AC-RTD-00
 select is(public.holds_job_role('18400000-0000-0000-0000-0000000000a4', null), false, 'AC-RTD-001 a null job role is false');
 select is(public.holds_job_role('18400000-0000-0000-0000-0000000000a4', 'nope'), false, 'AC-RTD-001 an unknown job role is false');
 select is(public.holds_job_role('18400000-0000-0000-0000-0000000000ff', 'engineer'), false, 'AC-RTD-001 an unknown person is false');
-select is((select count(*)::int from public.built_in_roles), 28, 'AC-RTD-001 the case table covers the whole catalogue');
+select is((select count(*)::int from public.built_in_roles), 29, 'AC-RTD-001 the case table covers the whole catalogue');
 
 set local role authenticated;
 select set_config('request.jwt.claims', json_build_object('sub', '18400000-0000-0000-0000-0000000000a2', 'role', 'authenticated')::text, true);

@@ -1228,7 +1228,7 @@ sixteen fixed terms: work order, project, client-supplied stock, purchase reques
 contract item, day revenue, accepted quantity, cost variation, delivery note, stock count, imprest, stand-in, progress claim (#2712). It changes
 the wording shown, never the data or the code identifier. Generic terms are not overridable. A term whose word is ordinary language elsewhere
 (stand-in) is rewritten only inside its own screens' namespaces.
-**Role name override** — an org Admin's own display name, per language, for one of the 28 built-in roles (#2712). Display only: the role key,
+**Role name override** — an org Admin's own display name, per language, for one of the 29 built-in roles (#2712). Display only: the role key,
 access level and stored data never change; with none, the catalogue default name shows.
 **Usage standard** — an organisation rule of how much of a consumable stock item one unit of planned work uses (for example welding rod per dia-inch), matched on the contract line's unit, with an optional code prefix and a waste margin (#2577).
 
@@ -1292,13 +1292,15 @@ copies it when opened, and every check there has an owner, a target date, a resu
 **Close-out checklist** — the ordered list of items a work order must complete before it closes (certificates, close-out documents and
 the material close-out: joint count, loss report, material completion report). The closer is recorded.
 
-**Built-in role** — one of 28 stable roles (key such as `storekeeper`) in three tiers, offered once an organization turns the set on. Each starts from exactly one **base access level** and adds only the narrower rules listed for it as **role capabilities**. A person with no built-in role behaves exactly as before. Names are defaults a client may rename. (#2709, `docs/specs/builtin-role-set.spec.md`.)
+**Built-in role** — one of 29 stable roles (key such as `storekeeper`) in three tiers, offered once an organization turns the set on. Each starts from exactly one **base access level** and adds only the narrower rules listed for it as **role capabilities**. A person with no built-in role behaves exactly as before. Names are defaults a client may rename. (#2709, `docs/specs/builtin-role-set.spec.md`.)
 
 **Base access level** — one of today's five levels (Executive, Project Manager, Finance, Engineer, Admin) that every existing rule reads from `profiles.role`. While a person holds a built-in role it is set to that role's base level and moves only with it.
 
 **Fills a built-in role** — an active person who holds the built-in role, or who holds no built-in role and whose access level
 is the one the role is built on. A person who holds a built-in role is judged by it alone. Decided by one database function,
 `holds_job_role` (docs/specs/roles-that-decide.spec.md); approval steps and ordering read it. "Job role" in specs means built-in role.
+
+**Lead Engineer** (*Insinyur Utama*) — the built-in role (`lead_engineer`, Engineer level, project control) that holds every right of the Engineer role plus the price right, so it alone among engineers sees contract line and rate catalogue rates in an organisation that hides prices. Checks a draft work order's contract lines against the rate catalogue (docs/specs/lead-engineer-role.spec.md).
 
 **Roles that order** — the built-in roles an organisation names (Administration › Accounting, "Who can order purchases") whose
 holders (holding the role, not only an access level it is built on) may also raise and send purchase orders, for approved purchases only, beside the four levels that always can. Empty by
