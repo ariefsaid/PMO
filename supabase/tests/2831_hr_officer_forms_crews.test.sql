@@ -62,7 +62,7 @@ select is((select valid_to from crew_members where id = '28310000-0000-0000-0000
   'HRC-03 the HR Officer ends a placement (stored)');
 
 -- ── archive stays with the crew managers ─────────────────────────────────────────────────────────────────────────────────────────
-select pg_temp.err('a2', $$update crews set archived_at = now() where id = '28310000-0000-0000-0000-000000000c01'$$);
+do $do$ begin perform pg_temp.err('a2', $$update crews set archived_at = now() where id = '28310000-0000-0000-0000-000000000c01'$$); end $do$;
 select is((select archived_at from crews where id = '28310000-0000-0000-0000-000000000c01'), null::timestamptz,
   'HRC-04 the HR Officer cannot archive a crew');
 
@@ -74,10 +74,10 @@ select is(pg_temp.err('a5', pg_temp.place('51')), '42501 new row violates row-le
 select is(pg_temp.err('a4', pg_temp.crew('HRC-6')), '42501 new row violates row-level security policy for table "crews"',
   'HRC-06 a Storekeeper at the same access level cannot form a crew');
 update crew_members set valid_to = null where id = '28310000-0000-0000-0000-000000000e01';
-select pg_temp.err('a5', pg_temp.end_placement());
+do $do$ begin perform pg_temp.err('a5', pg_temp.end_placement()); end $do$;
 select is((select valid_to from crew_members where id = '28310000-0000-0000-0000-000000000e01'), null::date,
   'HRC-05 an Engineer with no job role still cannot end a placement');
-select pg_temp.err('b2', pg_temp.end_placement());
+do $do$ begin perform pg_temp.err('b2', pg_temp.end_placement()); end $do$;
 select is((select valid_to from crew_members where id = '28310000-0000-0000-0000-000000000e01'), null::date,
   'HRC-07 an HR Officer of another organisation cannot end this organisation''s placement');
 select isnt(pg_temp.err('b2', pg_temp.place('51')), 'ok', 'HRC-07 an HR Officer of another organisation cannot add to this organisation''s crew');
