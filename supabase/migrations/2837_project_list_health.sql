@@ -68,7 +68,8 @@ returns jsonb
 language sql stable security invoker set search_path = public, pg_temp as $$
   with caller as materialized (
     select public.auth_org_id() org_id, public.auth_role()::text role,
-           public.is_active_member() active, public.actor_money_scoped() money_scoped
+           public.is_active_member() active, public.actor_money_scoped() money_scoped,
+           public.actor_shown_prices() shown, public.actor_is_light() light
   ), money_projects as materialized (
     select public.actor_money_projects() id where (select money_scoped from caller)
   ), visible as materialized (
@@ -80,9 +81,10 @@ language sql stable security invoker set search_path = public, pg_temp as $$
     select p.* from visible p cross join caller c
     where c.role in ('Admin','Executive','Project Manager','Finance')
       and (not c.money_scoped or p.id in (select id from money_projects))
-      and (select public.actor_is_light()) is not true
+      and c.light is not true and c.shown
   ), availability as materialized (
-    select * from public.project_list_money_availability((select coalesce(array_agg(id), '{}'::uuid[]) from scoped))
+    select a.* from caller c cross join lateral public.project_list_money_availability((select coalesce(array_agg(id), '{}'::uuid[]) from scoped)) a
+    where c.light is not true
   ), milestone_signal as (
     select m.id, m.project_id, m.weight,
       (m.input_pct is not null or count(t.id) > 0) has_signal

@@ -1,7 +1,7 @@
 -- 2838: the cheaper project_list_health returns exactly what the 2837 body returned, per role and per ledger basis.
 -- The previous body is copied into pg_temp below and compared on the same fixture.
 begin;
-select plan(27);
+select plan(34);
 
 insert into organizations (id, name, default_currency) values ('28380000-0000-0000-0000-000000000001', 'Other org', 'USD');
 insert into auth.users (id, email) values ('28380000-0000-0000-0000-000000000002', 'cost-other@example.test');
@@ -199,6 +199,28 @@ select ok(public.project_list_health() <> '{}'::jsonb and not exists (
       or (e.value->>'restricted')::boolean or (e.value->>'at_risk')::boolean or (e.value->>'over_budget')::boolean
       or e.value->>'currency' is not null), 'Hidden-price document basis: the list read gives no money availability or figures');
 select is((select count(*)::integer from public.project_list_money_availability(array['28380000-0000-0000-0000-000000000011'::uuid, '28380000-0000-0000-0000-000000000016'::uuid])), 0, 'Hidden-price document basis: the availability helper returns nothing');
+reset role;
+-- A field (light) account in a money role: the profile role stays Admin, the built-in role is the light foreman.
+reset role;
+set local session_replication_role = replica;
+update profiles set built_in_role = 'foreman' where id = '00000000-0000-0000-0000-0000000000a5';
+set local session_replication_role = origin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a5","role":"authenticated"}';
+select is(public.actor_is_light(), true, 'Light: the Admin-role caller is a field account');
+select ok(not exists (
+  select 1 from jsonb_each(public.project_list_health()) e
+   where (e.value->>'has_budget')::boolean or (e.value->>'has_budget_used')::boolean or (e.value->>'has_actual')::boolean
+      or (e.value->>'restricted')::boolean or (e.value->>'at_risk')::boolean or (e.value->>'over_budget')::boolean
+      or e.value->>'currency' is not null), 'Light: the list read gives a field account no money availability or figures');
+select throws_ok($$select * from public.project_list_money_availability(array['28380000-0000-0000-0000-000000000011'::uuid])$$, '42501', null, 'Light: the availability helper refuses a field account');
+-- anon
+reset role;
+select is(has_function_privilege('anon', 'public.project_list_health()', 'execute'), false, 'Anon cannot execute the list read');
+select is(has_function_privilege('anon', 'public.project_list_money_availability(uuid[])', 'execute'), false, 'Anon cannot execute the availability helper');
+set local role anon;
+select throws_ok($$select public.project_list_health()$$, '42501', null, 'Anon is refused by the list read');
+select throws_ok($$select * from public.project_list_money_availability(array['28380000-0000-0000-0000-000000000011'::uuid])$$, '42501', null, 'Anon is refused by the availability helper');
 reset role;
 select * from finish();
 rollback;
