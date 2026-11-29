@@ -64,6 +64,12 @@ async function chooseLibrary() {
 }
 
 describe('M365DefaultLibraryCard choose', () => {
+  it('shows the saved library while Microsoft connection status is still loading', () => {
+    mock.docs = docs({ defaultLibrary: library, connection: undefined, isPending: true, defaultPending: false });
+    view();
+    expect(screen.getByTestId('m365-default-library-current')).toHaveTextContent('Synthetic site / Synthetic library');
+    expect(screen.getByRole('button', { name: 'Choose default library' })).toBeDisabled();
+  });
   it('AC-M365DOC-055 an active Admin picks a site and a library and saves exactly the four-field value', async () => {
     view();
     expect(screen.getByText('No default library is set.')).toBeInTheDocument();

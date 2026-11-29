@@ -32,6 +32,18 @@ beforeEach(() => {
 });
 
 describe('useMicrosoftDocuments', () => {
+  it('loads the default before starting the deferred Microsoft connection status', async () => {
+    let resolveDefault!: (value: typeof library) => void;
+    mock.defaultLibrary.mockReturnValue(new Promise((resolve) => { resolveDefault = resolve; }));
+    mock.status.mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(() => useMicrosoftDocuments({ deferConnectionUntilDefault: true }), { wrapper: wrapperFor(newClient()) });
+    expect(mock.status).not.toHaveBeenCalled();
+    await act(async () => { resolveDefault(library); });
+    await waitFor(() => expect(result.current.defaultLibrary).toEqual(library));
+    await waitFor(() => expect(mock.status).toHaveBeenCalledTimes(1));
+    expect(result.current.defaultPending).toBe(false);
+    expect(result.current.isPending).toBe(true);
+  });
   it('AC-M365DOC-014 uses caller-specific connection and org-scoped default keys; a settings failure stays distinct from "no default"', async () => {
     mock.status.mockResolvedValue({ connected: true, status: 'active' });
     mock.defaultLibrary.mockRejectedValue(new Error('settings unavailable'));
