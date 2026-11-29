@@ -527,14 +527,14 @@ reset role;
 -- A Project Manager sees work orders on projects they do not manage but reads money only on their own: a null list must
 -- answer for their own projects, not fail the whole read because one visible project is out of money scope.
 insert into projects (id, org_id, name, status, project_manager_id, currency) values
-  ('25190000-0000-0000-0000-0000000000d3', '25190000-0000-0000-0000-00000000000a', 'WPVA Site Three', 'Ongoing Project', '25190000-0000-0000-0000-0000000000a2', 'IDR');
+  ('25190000-0000-0000-0000-0000000000d4', '25190000-0000-0000-0000-00000000000a', 'WPVA Site Three', 'Ongoing Project', '25190000-0000-0000-0000-0000000000a2', 'IDR');
 insert into work_orders (id, org_id, project_id, wo_number, title, status, order_value, tax_treatment, tax_amount, currency) values
-  ('25190000-0000-0000-0000-000000000405', '25190000-0000-0000-0000-00000000000a', '25190000-0000-0000-0000-0000000000d3', 'WO-Y', 'WPVA WO not mine', 'Issued', 10000, 'exclusive', 0, 'IDR');
+  ('25190000-0000-0000-0000-000000000406', '25190000-0000-0000-0000-00000000000a', '25190000-0000-0000-0000-0000000000d4', 'WO-Y', 'WPVA WO not mine', 'Issued', 10000, 'exclusive', 0, 'IDR');
 set local role authenticated;
 select pg_temp.act_as('25190000-0000-0000-0000-0000000000a3');
 select is(
   (select jsonb_agg(row ->> 'workOrderId' order by row ->> 'workOrderId') from jsonb_array_elements(public.work_order_dashboard_costs(null)) row),
-  '["25190000-0000-0000-0000-000000000401","25190000-0000-0000-0000-000000000402","25190000-0000-0000-0000-000000000404"]'::jsonb,
+  '["25190000-0000-0000-0000-000000000401","25190000-0000-0000-0000-000000000402","25190000-0000-0000-0000-000000000403","25190000-0000-0000-0000-000000000404"]'::jsonb,
   '2874 a Project Manager''s null list answers for their own projects and leaves out a visible project outside their money scope');
 reset role;
 
