@@ -30,7 +30,7 @@ insert into procurement_items (org_id,procurement_id,name) values ('ac000000-000
 insert into procurement_quotations (org_id,procurement_id,vendor_id,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','ac000000-0000-0000-0000-000000000202','USD');
 insert into procurement_documents (org_id,procurement_id,type) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Matrix');
 insert into procurement_receipts (org_id,procurement_id,status) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Partial');
-insert into procurement_invoices (org_id,procurement_id,status,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Received','USD');
+insert into procurement_invoices (org_id,procurement_id,status,currency,tax_treatment,tax_amount) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Received','USD','inclusive',0);
 insert into procurement_status_events (org_id,procurement_id,to_status) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','Draft');
 insert into purchase_requests (org_id,procurement_id,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','USD');
 insert into purchase_orders (org_id,procurement_id,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','USD');
@@ -38,7 +38,8 @@ insert into rfqs (org_id,procurement_id,currency) values ('ac000000-0000-0000-00
 insert into payments (org_id,procurement_id,currency) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000203','USD');
 insert into budget_versions (id,org_id,project_id,version,name,currency) values ('ac000000-0000-0000-0000-000000000208','ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000201',1,'Matrix budget','USD');
 insert into budget_line_items (org_id,budget_version_id,category) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000208','Labor');
-insert into project_documents (org_id,project_id,category,title) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000201','Matrix','Matrix document');
+insert into document_categories (id,org_id,name) values ('ac000000-0000-0000-0000-000000000210','ac000000-0000-0000-0000-000000000002','Matrix');
+insert into project_documents (org_id,project_id,category,category_id,title) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000201','Matrix','ac000000-0000-0000-0000-000000000210','Matrix document');
 insert into tasks (org_id,project_id,name) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000201','Matrix task');
 insert into timesheets (org_id,user_id,week_start_date) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000106','2026-11-23');
 insert into stock_units (id,org_id,code,name) values ('ac000000-0000-0000-0000-000000000204','ac000000-0000-0000-0000-000000000002','MAT','Matrix unit');
@@ -49,14 +50,14 @@ insert into stock_document_lines (org_id,document_id,line_no,item_id,quantity) v
 insert into stock_reorder_levels (org_id,item_id,warehouse_id,reorder_level,set_by) values ('ac000000-0000-0000-0000-000000000002','ac000000-0000-0000-0000-000000000205','ac000000-0000-0000-0000-000000000206',1,'ac000000-0000-0000-0000-000000000106');
 -- Same-tenant money rows make the Engineer refusal test non-vacuous.
 insert into procurements (id,org_id,title,requested_by_id,currency) values ('ac000000-0000-0000-0000-000000000301','ac000000-0000-0000-0000-000000000001','Matrix local request','ac000000-0000-0000-0000-000000000100','USD');
-insert into procurement_invoices (org_id,procurement_id,status,currency) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301','Received','USD');
+insert into procurement_invoices (org_id,procurement_id,status,currency,tax_treatment,tax_amount) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301','Received','USD','inclusive',0);
 insert into payments (org_id,procurement_id,currency) values ('ac000000-0000-0000-0000-000000000001','ac000000-0000-0000-0000-000000000301','USD');
 -- ── Every catalog table entity: a same-org and an other-org fixture row (AC-ACG-017) ─────────────────────────────────────────
 -- The entity list below is the generated read matrix (supabase/functions/agent-chat/catalog/read-matrix.generated.json);
 -- scripts/gen-assistant-catalog.test.mjs fails when this list and the matrix differ.
-insert into projects (id,org_id,name,status,project_manager_id,currency) values
-  ('ac000000-0000-0000-0000-000000000401','ac000000-0000-0000-0000-000000000001','Matrix own project','Ongoing Project','ac000000-0000-0000-0000-000000000102','USD'),
-  ('ac000000-0000-0000-0000-000000000402','ac000000-0000-0000-0000-000000000001','Matrix other project','Ongoing Project','ac000000-0000-0000-0000-000000000100','USD');
+insert into projects (id,org_id,name,status,project_manager_id,currency,pmo_project_number) values
+  ('ac000000-0000-0000-0000-000000000401','ac000000-0000-0000-0000-000000000001','Matrix own project','Ongoing Project','ac000000-0000-0000-0000-000000000102','USD','PRJ-26-9401'),
+  ('ac000000-0000-0000-0000-000000000402','ac000000-0000-0000-0000-000000000001','Matrix other project','Ongoing Project','ac000000-0000-0000-0000-000000000100','USD','PRJ-26-9402');
 create temporary table matrix_entities (entity text primary key, tbl text not null, base text not null, kind text not null);
 insert into matrix_entities values
   ('absence_reports','absence_reports','absence_reports','table'),
@@ -157,11 +158,31 @@ begin
     execute format('select %I::text from public.%I where org_id = %L limit 1', p_want, p_base, p_org) into got;
     if got is not null then return got; end if;
   end if;
+  -- Columns a check constraint ties together get a valid pair; foreign keys are not enforced under replica mode.
+  if p_ovr = '{}'::jsonb then
+    p_ovr := case p_base
+      when 'attendance_days' then '{"status":"present","hours":"8"}'::jsonb
+      when 'fx_rates' then '{"rate":"1500"}'::jsonb
+      when 'po_variations' then '{"origin":"pre_work"}'::jsonb
+      when 'progress_claims' then '{"kind":"progress"}'::jsonb
+      when 'quantity_change_requests' then jsonb_build_object('author_id', owner_id, 'editor_ids', '{' || owner_id || '}')
+      when 'vendor_withholding_slip_bills' then (select jsonb_build_object('invoice_id', i.id, 'procurement_id', i.procurement_id) from public.procurement_invoices i where i.org_id = p_org limit 1)
+      when 'equipment_plans' then '{"plan_month":"2026-11-01"}'::jsonb
+      when 'imprest_plans' then '{"month":"2026-11-01"}'::jsonb
+      when 'work_orders' then '{"order_value":"100"}'::jsonb
+      when 'safety_fitness_checks' then '{"visitor_name":"Matrix visitor"}'::jsonb
+      when 'stock_document_lines' then '{"quantity":"1"}'::jsonb
+      when 'stock_transfers' then jsonb_build_object('to_warehouse_id', gen_random_uuid())
+      when 'subcontract_certificates' then '{"period_start":"2026-11-01","period_end":"2026-11-30"}'::jsonb
+      when 'timesheets' then '{"week_start_date":"2026-11-23"}'::jsonb
+      else '{}'::jsonb end;
+  end if;
   for a in
     select att.attname, att.attnum, att.atttypid, format_type(att.atttypid, att.atttypmod) as typ, t.typcategory, t.typname, t.typtype
       from pg_attribute att join pg_type t on t.oid = att.atttypid
      where att.attrelid = rel and att.attnum > 0 and not att.attisdropped and att.attgenerated = '' and att.attidentity = ''
-       and (att.attname = 'org_id' or p_ovr ? att.attname or (att.attnotnull and not att.atthasdef))
+       and (att.attname = 'org_id' or p_ovr ? att.attname or (att.attnotnull and (not att.atthasdef or att.attname = 'currency'
+            or exists (select 1 from pg_attrdef d where d.adrelid = att.attrelid and d.adnum = att.attnum and pg_get_expr(d.adbin, d.adrelid) like '%auth.uid()%'))))
   loop
     v := null;
     if p_ovr ? a.attname then
@@ -187,6 +208,7 @@ begin
       end if;
     elsif a.typtype = 'e' then
       select quote_literal(enumlabel) into v from pg_enum where enumtypid = a.atttypid order by enumsortorder limit 1;
+    elsif a.attname = 'currency' then v := quote_literal('USD');   -- trigger-stamped in life; replica mode skips triggers
     elsif a.typcategory = 'S' then
       select (regexp_match(pg_get_constraintdef(c.oid), '''([^'']+)''::text'))[1] into lit
         from pg_constraint c where c.conrelid = rel and c.contype = 'c' and a.attnum = any (c.conkey) limit 1;
@@ -207,8 +229,8 @@ begin
   return got;
 end $f$;
 -- Money entities whose rows are bound to a project carry one row in the Project Manager's own project and one in another.
-select pg_temp.matrix_seed_row('progress_claims', 'ac000000-0000-0000-0000-000000000001', '{"project_id":"ac000000-0000-0000-0000-000000000401"}'::jsonb, 0, 'id');
-select pg_temp.matrix_seed_row('progress_claims', 'ac000000-0000-0000-0000-000000000001', '{"project_id":"ac000000-0000-0000-0000-000000000402"}'::jsonb, 0, 'id');
+select pg_temp.matrix_seed_row('progress_claims', 'ac000000-0000-0000-0000-000000000001', '{"kind":"progress","project_id":"ac000000-0000-0000-0000-000000000401"}'::jsonb, 0, 'id');
+select pg_temp.matrix_seed_row('progress_claims', 'ac000000-0000-0000-0000-000000000001', '{"kind":"progress","project_id":"ac000000-0000-0000-0000-000000000402"}'::jsonb, 0, 'id');
 select pg_temp.matrix_seed_row('tm_claims', 'ac000000-0000-0000-0000-000000000001', '{"project_id":"ac000000-0000-0000-0000-000000000401"}'::jsonb, 0, 'id');
 select pg_temp.matrix_seed_row('tm_claims', 'ac000000-0000-0000-0000-000000000001', '{"project_id":"ac000000-0000-0000-0000-000000000402"}'::jsonb, 0, 'id');
 do $seed$
