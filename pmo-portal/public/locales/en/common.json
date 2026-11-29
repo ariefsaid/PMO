@@ -266,57 +266,6 @@
     "projectReferencesFor": "More project references for {{name}}",
     "contractReference": "Customer contract reference"
   },
-  "uxs10": {
-    "rowOptions": "Account options",
-    "countOnlyAccounts": "{{count}} more, actuals only",
-    "proposalsLabel": "Suggested posting accounts",
-    "proposalsTitle": "Review suggested posting accounts",
-    "proposalsHelp": "Suggestions use direct-cost ledger accounts; existing choices are kept.",
-    "reviewProposals_one": "Review {{count}} proposal",
-    "reviewProposals_other": "Review {{count}} proposals",
-    "catalogueLoading": "Loading the account chart…",
-    "catalogueError": "The account chart is unavailable.",
-    "catalogueFallback": "The saved account chart is empty; choices come from the current ERP chart.",
-    "noProposal": "No clear direct-cost match. Resolve it with your operator.",
-    "proposalPartial": "Some proposals were not saved ({{categories}}). Existing choices remain unchanged; review those categories and try again.",
-    "proposalSaved": "Posting map confirmed",
-    "proposalSavedDetail_one": "{{count}} category choice was saved.",
-    "proposalSavedDetail_other": "{{count}} category choices were saved.",
-    "confirmTitle": "Confirm proposed posting accounts?",
-    "confirmDescription": "This will set the proposed direct-cost account for: {{choices}}. Your existing mappings will not change.",
-    "confirmAction": "Confirm proposals",
-    "accountSearch": "Search account name or number",
-    "accountNoun": "account",
-    "noPostingAccounts": "No unused direct-cost ledger accounts are available.",
-    "countOnlyHelp": "Counts toward actuals; budgets are never posted here.",
-    "proposalRetry": "Try again"
-  },
-  "uxs08": {
-    "reviewTitle": "Business setup review",
-    "reviewDescription": "Completed links stay in place; only items needing attention need a decision.",
-    "dataHeading": "Keep business information up to date",
-    "domainsLabel": "Information updated from ERPNext",
-    "domainsAction": "Choose information to keep updated",
-    "companyLabel": "Company settings",
-    "companyAction": "Review company settings",
-    "activityLabel": "Work and customer billing settings",
-    "activityAction": "Review work and billing settings",
-    "budgetLabel": "Budget account setup",
-    "budgetAction": "Review budget account setup",
-    "employeeLabel": "Team members who record time",
-    "employeeMissing": "People who record time still needing an ERP employee link: {{count}}",
-    "projectLabel": "Project connections",
-    "setupComplete": "Setup is complete.",
-    "defaultsDialog": "Work and billing settings",
-    "domainDialog": "Information to keep updated",
-    "domainSubmit": "Save information choices",
-    "activityField": "Work category",
-    "activityHelp": "Choose the enabled work category used when time is recorded.",
-    "receivableField": "Customer billing account",
-    "receivableHelp": "Choose the account used to record customer invoices for this company.",
-    "domainHelp": "The connected service will maintain this type of business information. Review existing records and access before continuing.",
-    "domainField": "Business information"
-  },
   "uxs02": {
     "activeBudget": "Active budget",
     "noActiveBudget": "No active budget",
@@ -329,30 +278,6 @@
   },
   "toast": {
     "dismiss": "Dismiss notification"
-  },
-  "efaktur": {
-    "title": "Record e-Faktur details",
-    "number": "e-Faktur number",
-    "date": "e-Faktur date",
-    "column": "e-Faktur",
-    "record": "Record e-Faktur",
-    "subtitle": "Record the number and its date together, or leave both empty for a non-VAT document.",
-    "issuedSalesInvoice": "Issued sales invoice number",
-    "invalidNumber": "Use up to 32 digits, dots, or dashes.",
-    "numberMissing": "Enter the e-Faktur number as well, or clear the date.",
-    "dateMissing": "Enter the e-Faktur date as well, or clear the number.",
-    "futureDate": "The e-Faktur date cannot be in the future.",
-    "invalidDate": "Enter a valid date.",
-    "disabledReason": "Fix the highlighted e-Faktur value to save.",
-    "notSaved": "e-Faktur not saved",
-    "refusedIncomplete": "Record the e-Faktur number and its date together.",
-    "refusedCancelled": "This invoice has been cancelled, so its e-Faktur can no longer be recorded. The list has been refreshed.",
-    "cancel": "Cancel",
-    "discardTitle": "Discard these e-Faktur details?",
-    "discardDescription": "The number and date you entered will not be saved.",
-    "discard": "Discard",
-    "keepEditing": "Keep editing",
-    "saved": "e-Faktur details saved"
   },
   "budget": {
     "category": {
@@ -1389,32 +1314,6 @@
     "error": {
       "sub": "Something went wrong fetching your procurement cases.",
       "title": "Couldn't load procurements"
-    }
-  },
-  "procurementLedger": {
-    "title": "Case documents",
-    "filter": {
-      "label": "Filter records",
-      "all": "All",
-      "financial": "Financial",
-      "hasFile": "Has file"
-    },
-    "date": "Date",
-    "typeHeader": "Type",
-    "systemNumber": "System #",
-    "externalRef": "External ref",
-    "amount": "Amount",
-    "status": "Status",
-    "file": "File",
-    "types": {
-      "purchaseRequest": "Purchase Request",
-      "purchaseOrder": "Purchase Order",
-      "payment": "Payment",
-      "rfq": "RFQ"
-    },
-    "capture": {
-      "action": "Capture {{record}}",
-      "next": "+ Capture {{record}}: the next record for this phase."
     }
   },
   "procurementDetail": {
@@ -3615,54 +3514,6 @@
     "discard": "Discard",
     "keepEditing": "Keep editing"
   },
-  "projectFinances": {
-    "title": "Project finances",
-    "invoiced": "Invoiced",
-    "settled": "Settled",
-    "outstanding": "Outstanding",
-    "settlementNote": "Settled against invoices (cash, withholding and credits), not cash received.",
-    "margin": "Margin",
-    "restricted": "Some spending is hidden by your access.",
-    "category": "Category",
-    "unavailable": "Unavailable",
-    "loading": "Loading project finances…",
-    "error": "Couldn't load project finances.",
-    "retry": "Retry",
-    "mixedTaxBases": "Mixed tax bases",
-    "contractInvoiced": "Invoiced against contract",
-    "remaining": "Remaining to invoice"
-  },
-  "uxs01": {
-    "recordedSpending": "Recorded spending",
-    "pmoPurchaseOrders": "PMO purchase orders",
-    "actualUnavailable": "Actual spending is still being confirmed.",
-    "actualLoading": "Loading Actual…",
-    "actualPartial": "Incomplete: see spending details",
-    "completeCoverage": "Complete category coverage",
-    "partialCoverage": "Partial coverage · {{mapped}} of {{total}} categories recorded",
-    "coverageUnavailable": "Spending coverage unavailable",
-    "updated": "Updated {{date}}",
-    "showCategoryDetails": "Show category details",
-    "categoryDetails": "Recorded spending by category",
-    "contractRemainingAfterCost": "Contract remaining after cost",
-    "cashReceived": "Cash received",
-    "cashReceivedScope": "Receipt cash linked to this project's invoices"
-  },
-  "invoiceProject": {
-    "assign": "Assign project",
-    "change": "Change project",
-    "project": "Project",
-    "save": "Save project",
-    "scope": "PMO attribution only; the ERP invoice is unchanged.",
-    "required": "Select a project.",
-    "current": "Current project",
-    "fromTo": "From {{old}} to {{new}}. PMO attribution only; the ERP invoice is unchanged.",
-    "discardTitle": "Discard project selection?",
-    "discardDetail": "The selected project will not be saved.",
-    "discard": "Discard",
-    "keep": "Keep editing",
-    "unassignedFilter": "Unassigned invoices"
-  },
   "uxs28": {
     "nav": {
       "label": "Timesheet views",
@@ -3696,24 +3547,6 @@
       "cardUnknown": "Couldn't check whether this claim will reach accounting."
     }
   },
-  "uxs13": {
-    "projectDetailsAndActions": "Project details and actions",
-    "overdueTargetDateWithYear": "Target {{date}}, {{year}}"
-  },
-  "uxs18": {
-    "bulk": {
-      "scopeAll": "All {{count}} timesheets in this queue can be approved together.",
-      "scopeOne": "The 1 timesheet in this queue can be approved.",
-      "scopeSome": "{{eligible}} of {{total}} timesheets in this queue can be approved together."
-    }
-  },
-  "uxs31": {
-    "projectNumberPattern": {
-      "preview": "Preview:",
-      "previewNote": "Illustrative only; the actual number is assigned when a project is created."
-    },
-    "accounting": {}
-  },
   "uxs32": {
     "roleList": "{{first}}, {{second}}, {{third}} or {{fourth}}",
     "holdersNone": "Nobody active holds these roles right now.",
@@ -3723,50 +3556,6 @@
     "escalate": "Nobody listed can approve right now. The overhead approvers decide.",
     "peopleLoadError": "Couldn't read the people this screen checks",
     "peopleLoadErrorSub": "Who can approve now could not be verified. The approver lists below are unaffected."
-  },
-  "uxs38": {
-    "emptyScope": "Accounting records never change.",
-    "emptyNeedRole": "Admin or Finance can upload them.",
-    "pageSummary": "Dates from {{first}} to {{last}}: {{count}} with rates",
-    "pageGaps": "No rate for {{dates}}",
-    "moreEarlier": "earlier rates on the next pages",
-    "previewCoverage": "Dates from {{first}} to {{last}}: {{count}} with rates",
-    "previewGaps": "No rate for {{dates}}",
-    "previewGapSummary_one": "{{dates}} dates without rates across {{count}} gap",
-    "previewGapSummary_other": "{{dates}} dates without rates across {{count}} gaps"
-  },
-  "uxs17": {
-    "receivedByClient": "Received by client",
-    "readyToSend": "Ready to send",
-    "receivedDateSummary": "Client receipt was recorded for {{date}}.",
-    "manualHandoffHelp": "Download the PDF and send it to your client yourself.",
-    "preparingPdf": "Preparing PDF…",
-    "downloadApprovedPdf": "Download approved PDF",
-    "invoiceDate": "Invoice date",
-    "dueDate": "Due date",
-    "dateNotRecorded": "Not recorded",
-    "dueDateUnavailable": "Due date not available",
-    "overdue": "Overdue",
-    "daysOverdue": "{{count}} days overdue",
-    "billEvidence": "Bill evidence",
-    "evidenceLoading": "Loading invoice evidence…",
-    "evidenceRetry": "Retry invoice evidence",
-    "invoiceLines": "Invoice lines",
-    "linesUnknown": "Line details are not available.",
-    "lineDescriptionUnavailable": "Description not available",
-    "billingContact": "Billing contact",
-    "appliedReceipts": "Applied receipts",
-    "receiptsUnavailable": "Applied receipt details are unavailable.",
-    "receiptReferenceUnavailable": "Receipt reference not recorded",
-    "allocationAmountUnavailable": "Applied amount not available",
-    "receiptsCoverageUnknown": "Receipt allocations have not all been reported."
-  },
-  "uxCorrectness": {
-    "projectNumberPattern": {
-      "timezonePending": "Checking organisation year…",
-      "previewUnavailable": "Preview unavailable",
-      "retryPreview": "Retry preview"
-    }
   },
   "uxs06": {
     "statusReceived": "Received",
@@ -3783,16 +3572,6 @@
     "invoiceNotInPmo": "This invoice is not in PMO yet.",
     "receiptNotFound": "We couldn't find this receipt",
     "receiptNotFoundBody": "It may have been removed, or you may not have access to it."
-  },
-  "uxs23": {
-    "history": {
-      "summaryCreated": "{{kind}} created",
-      "summaryStatusChanged": "Status changed",
-      "summaryUpdated": "{{kind}} updated",
-      "summaryRecorded": "History event",
-      "viewDetails": "View details",
-      "groupSummary": "{{what}} · {{count}} records"
-    }
   },
   "uxs27": {
     "amountSettled": "Amount settled",
@@ -3823,17 +3602,6 @@
     "phoneList": "Projects in selected pipeline stage",
     "stageEmptyTitle": "No projects in this stage",
     "stageEmptyBody": "Choose another stage or clear filters to see more projects."
-  },
-  "uxs16": {
-    "invoiceDraftReview": "Invoice draft review",
-    "subtotal": "Subtotal",
-    "tax": "Tax",
-    "total": "Total",
-    "invoiceLineQuantityValid": "Line {{line}}: Quantity must be positive with no more than 3 decimal places.",
-    "currencyUnavailable": "Currency is unavailable, so draft totals cannot be displayed.",
-    "completeLinesForReview": "Enter valid line details, quantities, and rates to review totals.",
-    "projectTaxUnavailable": "Project tax details are unavailable, so tax and final total cannot be previewed yet.",
-    "reviewProjectTax": "Review project tax settings"
   },
   "uxs39": {
     "showTaxDetails": "Show tax details",
@@ -3870,9 +3638,6 @@
       "retryReceipt": "Retry receipt",
       "openSavedDraft": "Open saved draft"
     }
-  },
-  "v024Polish": {
-    "accountDraftUnavailable": "This unsaved choice is no longer available in the current chart. Choose another account or clear this field."
   },
   "uxs26": {
     "invoiceEmptyProjectManager": "Finance manages invoice creation.",
