@@ -53,6 +53,7 @@ describe('appFileCache build step (#3027)', () => {
   it('AC-PWA-002: the build stamps the worker, so each release is a different worker file, and writes the version signal', () => {
     const root = fakeBuild();
     const plugin = appFileCache(root);
+    (plugin.configResolved as (c: unknown) => void)({ root, build: { outDir: 'dist' } });
     const close = plugin.closeBundle as { handler: () => void };
     close.handler();
     const sw = fs.readFileSync(path.join(root, 'dist/sw.js'), 'utf8');

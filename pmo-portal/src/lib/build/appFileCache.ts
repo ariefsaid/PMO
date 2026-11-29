@@ -76,14 +76,18 @@ export interface VersionSignal {
 }
 
 export function appFileCache(root: string): Plugin {
+  // The build may write to another folder (the consent lane builds to dist-consent): stamp the folder written.
+  let outDir = path.join(root, 'dist');
   return {
     name: 'app-file-cache',
     apply: 'build',
     enforce: 'post',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
     closeBundle: {
       order: 'post',
       handler() {
-        const outDir = path.join(root, 'dist');
         const swPath = path.join(outDir, 'sw.js');
         if (!fs.existsSync(swPath)) return;
         const files = collectPrecacheFiles(outDir);
