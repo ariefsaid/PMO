@@ -64,7 +64,7 @@ export const repositories: Repositories = {
   projectOverview: lazyRepository(() => import('./projectOverview').then((module) => module.projectOverviewRepository),
     { read: true }),
   dashboard: lazyRepository(() => import('./dashboard').then((module) => module.dashboardRepository),
-    { executive: true, pmProjects: true, winRate: true, lossBreakdown: true, salesPipeline: true, financeBudgetReview: true }),
+    { executive: true, pmProjects: true, winRate: true, lossBreakdown: true, salesPipeline: true, financeBudgetReview: true, dealProjects: true }),
   agentRun: lazyRepository(() => import('./agentRuns').then((module) => module.agentRunRepository),
     { listEvents: true, getHeartbeat: true, listThreads: true, rateEvent: true }),
   notification: lazyRepository(() => import('./notifications').then((module) => module.notificationRepository),

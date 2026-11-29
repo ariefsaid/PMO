@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import {
   repositories,
   type ExecutiveDashboard, type PMDashboardProject, type WinRate, type LossBreakdown, type SalesPipeline,
-  type PipelineProject, type BudgetReviewRow, type ProjectWithRefs, type ProjectStatus,
+  type PipelineProject, type BudgetReviewRow, type ProjectStatus,
 } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import type { DealProjectRow } from '@/src/lib/db/dashboard';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
 import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 
@@ -88,7 +89,7 @@ export function useSalesPipeline(opts?: { enabled?: boolean }) {
 }
 
 /** Keep terminal rows aligned with the pipeline RPC projection when they come from the project DAL. */
-function toPipelineProject(row: ProjectWithRefs, winProbability: number): PipelineProject {
+function toPipelineProject(row: DealProjectRow, winProbability: number): PipelineProject {
   // Once a won opportunity enters delivery, its stage is still an on-hand won outcome.
   // Its legacy stage default is irrelevant; keep the pipeline projection at 100% Go/Get.
   const isWon = ON_HAND_STATUSES.includes(row.status);
@@ -160,7 +161,7 @@ export function useLostDeals() {
     queryKey: ['lost-deals', orgId],
     queryFn: async () => {
       // 'Declined' is a terminal pre-award outcome that lives in the same Lost column/scope (#774).
-      const rows = [...(await repositories.project.list({ statuses: ['Loss Tender', 'Declined'] }))];
+      const rows = [...(await repositories.dashboard.dealProjects(['Loss Tender', 'Declined']))];
       rows.sort((a, b) => (b.last_update ?? '').localeCompare(a.last_update ?? '')); // most recent first
       return rows.map((row) => toPipelineProject(row, 0));
     },
@@ -181,9 +182,7 @@ export function useWonDeals() {
     queryKey: ['won-deals', orgId],
     queryFn: async () => {
       const rows = [
-        ...(await repositories.project.list({
-          statuses: [...ON_HAND_STATUSES] as ProjectStatus[],
-        })),
+        ...(await repositories.dashboard.dealProjects(ON_HAND_STATUSES as readonly ProjectStatus[])),
       ];
       rows.sort((a, b) => (b.last_update ?? '').localeCompare(a.last_update ?? ''));
       return rows.map((row) => toPipelineProject(row, 1));

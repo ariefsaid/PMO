@@ -6,7 +6,9 @@ import type {
   LossBreakdown,
   SalesPipeline,
   BudgetReviewRow,
+  DealProjectRow,
 } from '@/src/lib/db/dashboard';
+import type { ProjectStatus } from '@/src/lib/db/projects';
 
 export interface DashboardRepository {
   executive(): Promise<ExecutiveDashboard>;
@@ -17,4 +19,6 @@ export interface DashboardRepository {
   lossBreakdown(from?: Date, to?: Date): Promise<LossBreakdown>;
   salesPipeline(): Promise<SalesPipeline>;
   financeBudgetReview(): Promise<BudgetReviewRow[]>;
+  /** Unarchived projects in these statuses, narrowed to what a Won or Lost deal card shows. */
+  dealProjects(statuses: readonly ProjectStatus[]): Promise<DealProjectRow[]>;
 }
