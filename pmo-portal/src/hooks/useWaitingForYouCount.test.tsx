@@ -1,0 +1,80 @@
+/**
+ * #3043: the badge's ONE count read. One request serves every badge mount (rail + phone bar dedupe to
+ * one key), a gated call requests nothing, a failed read is an error (never a fabricated 0), and the
+ * count moves exactly when the waiting facts move: an invalidation of any counted query refetches it,
+ * an invalidation of an unrelated query does not.
+ */
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const h = vi.hoisted(() => ({ calls: 0, value: 7 as number, fail: false }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' }, role: 'Admin' }) }));
+vi.mock('@/src/hooks/useOrgId', () => ({ useOrgId: () => 'org-1' }));
+vi.mock('@/src/lib/db/waitingDecisions', () => ({
+  readWaitingForYouCount: async () => {
+    h.calls += 1;
+    if (h.fail) throw new Error('boom');
+    return h.value;
+  },
+}));
+
+import { useWaitingForYouCount, waitingForYouCountKey } from './useWaitingForYouCount';
+
+const makeWrapper = (client: QueryClient) => ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+);
+
+afterEach(() => { cleanup(); h.calls = 0; h.value = 7; h.fail = false; });
+
+describe('useWaitingForYouCount', () => {
+  it('reads the count once for the signed-in viewer', async () => {
+    const client = new QueryClient();
+    const { result } = renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+    await waitFor(() => expect(result.current.data).toBe(7));
+    expect(h.calls).toBe(1);
+  });
+
+  it('a gated call requests nothing (the badge mounts it after the first screen settles)', async () => {
+    const client = new QueryClient();
+    renderHook(() => useWaitingForYouCount(false), { wrapper: makeWrapper(client) });
+    await act(async () => {});
+    expect(h.calls).toBe(0);
+  });
+
+  it('a bare render (no provider) is inert: no request, no throw', () => {
+    const { result } = renderHook(() => useWaitingForYouCount());
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isPending).toBe(false);
+    expect(h.calls).toBe(0);
+  });
+
+  it('a failed read is an error, never a number', async () => {
+    h.fail = true;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
+  });
+
+  it('invalidating a counted query refetches the count; an unrelated invalidation does not', async () => {
+    const client = new QueryClient();
+    const { result } = renderHook(() => useWaitingForYouCount(), { wrapper: makeWrapper(client) });
+    await waitFor(() => expect(result.current.data).toBe(7));
+    expect(h.calls).toBe(1);
+
+    // An unrelated fact: the badge must not move.
+    client.setQueryData(['projects', 'org-1'], []);
+    await act(async () => { await client.invalidateQueries({ queryKey: ['projects'] }); });
+    expect(h.calls).toBe(1);
+
+    // A counted fact (a decision taken, a list invalidated): the badge follows.
+    client.setQueryData(['procurements', 'org-1', 'requested'], []);
+    await act(async () => { await client.invalidateQueries({ queryKey: ['procurements', 'org-1'] }); });
+    await waitFor(() => expect(h.calls).toBe(2));
+    client.setQueryData(['waiting-decisions', 'org-1', 'me'], []);
+    await act(async () => { await client.invalidateQueries({ queryKey: ['waiting-decisions', 'org-1', 'me'] }); });
+    await waitFor(() => expect(h.calls).toBe(3));
+  });
+});

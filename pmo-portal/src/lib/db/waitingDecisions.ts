@@ -23,3 +23,17 @@ export async function hasDecisionStanding(): Promise<boolean> {
   if (error) throw new AppError(error.message, error.code);
   return data === true;
 }
+
+/**
+ * `my_waiting_for_you_count()` (2838): the Approvals badge's ONE read — the same population the Approvals
+ * inbox builds from its list reads (`useWaitingForYou`), summed by the database instead of downloaded.
+ * The arms mirror the inbox per kind; the transition RPCs stay the authority (ADR-0016). A light account
+ * or an inactive member makes the call FAIL, as their list reads do — never a quiet 0.
+ */
+export async function readWaitingForYouCount(): Promise<number> {
+  const { data, error } = await supabase.rpc('my_waiting_for_you_count');
+  if (error) throw new AppError(error.message, error.code);
+  const value = typeof data === 'number' ? data : Number(data);
+  if (!Number.isFinite(value)) throw new AppError('my_waiting_for_you_count returned no number', 'PGRST103');
+  return value;
+}
