@@ -35,7 +35,7 @@ export default function MasterDataPage() {
   }, [typed]);
   useEffect(() => { setPage(1); setTyped(''); setSearch(''); }, [kind]);
 
-  const conn = useOdooConnection().data;
+  const conn = useOdooConnection(true, { poll: false }).data;
   // The mirror read runs whatever the connection state, as on dev: a disconnected org still holds its last-synced rows (see the report's carve-out evidence).
   const connected = conn?.status === 'active' && conn.activated;
   const readable = !conn || connected;

@@ -39,6 +39,15 @@ describe('useFinancePosition source states', () => {
     expect(state.procurementCalls).toEqual([{ lean: true, enabled: true }]);
   });
 
+  it('#3180 a client-side screen (overdue, ageing) asks for no purchase rows and does not wait on them', () => {
+    state.procurementCalls.length = 0;
+    state.procurements.isPending = true;
+    state.procurements.isError = true;
+    const { result } = renderHook(() => useFinancePosition(true, { purchases: false }));
+    expect(state.procurementCalls).toEqual([{ lean: true, enabled: false }]);
+    expect(result.current).toMatchObject({ procurementsPending: false, procurementsError: false, isPending: false, isError: false });
+  });
+
   it('exposes source-specific pending and error flags alongside the legacy unions', () => {
     state.invoices.isPending = true;
     state.payments.isError = true;

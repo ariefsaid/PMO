@@ -1,7 +1,4 @@
-import React, { useCallback, useContext, useMemo, useState, useEffect } from 'react';
-import { QueryClientContext } from '@tanstack/react-query';
-import { AuthContext } from '@/src/auth/AuthContext';
-import { preloadProjectOrders } from '@/src/lib/routeData';
+import React, { useCallback, useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, ListState, MobileActionBar, SelectField, Tabs, Tooltip, tabId, tabPanelId, WhenNearViewport, type TabItem } from '@/src/components/ui';
@@ -232,9 +229,6 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, overviewPending = false }) => {
   const { t } = useTranslation('project');
   const labels = useAreaLabels();
-  const client = useContext(QueryClientContext);
-  const viewer = useContext(AuthContext)?.currentUser;
-  const may = usePermission();
   const sectionsLabel = t('projectDetail.tabs.ariaLabel', 'Project sections');
   const areas = useVisibleAreas(isPipeline).filter((a) => a !== 'activity');
   const [loadedCounts, setLoadedCounts] = useState<{ projectId: string; values: ProjectTabCounts }>(() => ({ projectId: project.id, values: {} }));
@@ -280,9 +274,6 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     if (!tab || !tab.id.startsWith(prefix)) return;
     const next = tab.id.slice(prefix.length) as Area;
     preloadProjectTab(next);
-    if (next === 'orders' && client && viewer?.org_id) {
-      preloadProjectOrders(client, viewer.org_id, project.id, may('view', 'workOrderPlan'), viewer);
-    }
   };
   return (
     <>
