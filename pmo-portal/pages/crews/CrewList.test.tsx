@@ -9,6 +9,7 @@ vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
   return { usePermission: () => (action: never, entity: never, ctx = {}) => can(action, entity, { realRole: h.role as never, builtInRoleKey: h.jobRole, ...ctx }) };
 });
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: h.users }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useVendorOptions: () => ({ data: [] }) }));
@@ -51,6 +52,24 @@ describe('crew master', () => {
       expect(h.retryWorkers).toHaveBeenCalledOnce();
     } finally {
       h.workersFailed = false;
+    }
+  });
+  it('the HR Officer names a colleague as field controller or none, never themselves; a crew manager may name themselves', async () => {
+    const users = h.users;
+    h.users = [...users, { id: 'me', full_name: 'Signed-in user', email: null, status: 'active' }];
+    try {
+      h.role = 'Engineer'; h.jobRole = 'hr_officer';
+      const { unmount } = render(<ToastProvider><CrewList creating onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+      const picker = screen.getByRole('combobox', { name: 'Field controller' });
+      expect(within(picker).getByRole('option', { name: 'Field user' })).toBeInTheDocument();
+      expect(within(picker).getByRole('option', { name: 'No field controller' })).toBeInTheDocument();
+      expect(within(picker).queryByRole('option', { name: 'Signed-in user' })).toBeNull();
+      unmount();
+      h.role = 'Project Manager'; h.jobRole = null;
+      render(<ToastProvider><CrewList creating onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+      expect(within(screen.getByRole('combobox', { name: 'Field controller' })).getByRole('option', { name: 'Signed-in user' })).toBeInTheDocument();
+    } finally {
+      h.users = users;
     }
   });
   it('creates a crew with the selected discipline', async () => {

@@ -4,9 +4,10 @@
 --   mut:hr_crew_roles ... 'HRC-01 the HR Officer forms a crew with its roles'
 --   mut:hr_crew_place ... 'HRC-02 the HR Officer adds a person to the crew'
 --   mut:hr_crew_end ..... 'HRC-03 the HR Officer ends a placement' (and its stored check)
+--   mut:hr_crew_self .... 'HRC-09 the HR Officer cannot name themselves the crew''s field controller' (remove the field_controller_id clause)
 begin;
 create extension if not exists pgtap;
-select plan(14);
+select plan(17);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('28310000-0000-0000-0000-00000000000a', 'HRC Org', 'IDR', 'UTC', true),
@@ -43,6 +44,9 @@ end $$;
 create function pg_temp.crew(p_code text) returns text language sql as $$
   select format($f$select public.create_crew_with_roles('{"code":%s,"name":"Crew %s","kind":"own"}'::jsonb, '[{"name":"Welder","headcount":2}]'::jsonb)$f$,
                 to_json(p_code)::text, p_code) $$;
+create function pg_temp.crew_led(p_code text, p_controller text) returns text language sql as $$
+  select format($f$select public.create_crew_with_roles('{"code":%s,"name":"Crew %s","kind":"own","field_controller_id":"28310000-0000-0000-0000-0000000000%s"}'::jsonb, '[]'::jsonb)$f$,
+                to_json(p_code)::text, p_code, p_controller) $$;
 create function pg_temp.place(p_worker text) returns text language sql as $$
   select format('insert into crew_members (crew_id, worker_id, valid_from) values (%L, %L, %L)',
                 '28310000-0000-0000-0000-000000000c01', '28310000-0000-0000-0000-0000000000' || p_worker, '2026-11-10') $$;
@@ -81,6 +85,13 @@ do $do$ begin perform pg_temp.err('b2', pg_temp.end_placement()); end $do$;
 select is((select valid_to from crew_members where id = '28310000-0000-0000-0000-000000000e01'), null::date,
   'HRC-07 an HR Officer of another organisation cannot end this organisation''s placement');
 select isnt(pg_temp.err('b2', pg_temp.place('51')), 'ok', 'HRC-07 an HR Officer of another organisation cannot add to this organisation''s crew');
+
+-- ── the HR Officer names a colleague as field controller, or none, never themselves ───────────────────────────────────────────
+select is(pg_temp.err('a2', pg_temp.crew_led('HRC-9', 'a2')), '42501 new row violates row-level security policy for table "crews"',
+  'HRC-09 the HR Officer cannot name themselves the crew''s field controller');
+select is(pg_temp.err('a2', pg_temp.crew_led('HRC-10', 'a5')), 'ok', 'HRC-09 the HR Officer names a colleague as field controller');
+select is((select field_controller_id from crews where code = 'HRC-10'), '28310000-0000-0000-0000-0000000000a5'::uuid,
+  'HRC-09 the colleague is stored as field controller');
 
 -- ── unchanged: the Project Manager forms a crew as before ────────────────────────────────────────────────────────────────────────
 select is(pg_temp.err('a7', pg_temp.crew('HRC-7')), 'ok', 'HRC-08 a Project Manager still forms a crew');

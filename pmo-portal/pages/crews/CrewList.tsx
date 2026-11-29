@@ -6,6 +6,7 @@ import {
 } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { useAuth } from '@/src/auth/useAuth';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
@@ -36,8 +37,12 @@ const NewCrewModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     requiredFields: ['code', 'name'],
     validate: (v) => (v.kind === 'vendor' && !v.vendor ? { vendor: t('crews:vendorRequired', 'Choose the vendor company') } : {}),
   });
+  // Forming a crew through the HR Officer job role (not as a crew manager), you name a colleague or none, never yourself (2831).
+  const may = usePermission();
+  const { currentUser } = useAuth();
+  const selfId = may('manage', 'crew') ? null : currentUser?.id;
   const userOptions = useMemo(() => [{ value: '', label: t('crews:noController', 'No field controller') },
-    ...(users.data ?? []).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))], [users.data, t]);
+    ...(users.data ?? []).filter((u) => u.id !== selfId).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))], [users.data, selfId, t]);
   const loadVendors = useCallback(async () => vendors.data ?? [], [vendors.data]);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
