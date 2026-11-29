@@ -24,6 +24,7 @@ vi.mock('@/src/hooks/useClientRequisitions', () => ({
   useWorkOrderClientMaterial: () => h.query, useClientRequisitionMutations: () => h.mutations,
 }));
 const ok = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
+vi.mock('@/src/lib/db/dsrStockIssue', () => ({ getWorkOrderSiteLocation: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockItems: (...args: unknown[]) => {
     h.stockItemsArgs.push(args);
