@@ -3,7 +3,7 @@
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   delete the sees_prices row (mut:len_sees_prices) ........................ AC-LEN-003 (rates read, price right)
 --   drop the lead_engineer arm (mut:len_holds_engineer) ..................... AC-LEN-002 (holds the engineer key, drafts a work order)
---   drop "and public.actor_built_in_role() is not distinct from k.key" ....... AC-LEN-002 a planner/engineer still hold only their own key
+--   drop "and public.actor_built_in_role() is not distinct from k.key" ....... bound by 2040_material_coordinator_rights.test.sql (a held-only key: the caller holds only its own job role)
 begin;
 create extension if not exists pgtap;
 select no_plan();

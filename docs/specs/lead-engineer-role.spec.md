@@ -8,7 +8,7 @@ Out of scope: any change to the Engineer role (it still sees no rates while pric
 ## Requirements
 
 - FR-LEN-001: The system shall provide a built-in role `lead_engineer` with base level Engineer, tier officer, function project control, and default English and Bahasa Indonesia names.
-- FR-LEN-002: The Lead Engineer shall hold every capability row the Engineer role holds, so the two stay identical, and every rule that admits a holder of the engineer role shall admit a Lead Engineer; no other role gains anything.
+- FR-LEN-002: The Lead Engineer shall hold every capability row the Engineer role holds, so the two stay identical, and every fixed rule written against the engineer key shall admit a Lead Engineer; no other role gains anything. Role lists an organisation configures (the billing step owner, the close-out owner, approval and material-request job-role steps, roles that may order, attendance and daily-report lists) do not inherit: they must name Lead Engineer itself.
 - FR-LEN-003: **Money-visibility change for every organisation:** the Lead Engineer holds the price right (`sees_prices`). Where an organisation hides prices from requesters, a Lead Engineer is shown rates (contract line and rate catalogue) and an Engineer is not; with hide-prices off nothing changes.
 - FR-LEN-004: If a person of another organisation asks for these rates, then the system shall refuse, whatever the role.
 

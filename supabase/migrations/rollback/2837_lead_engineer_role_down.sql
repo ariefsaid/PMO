@@ -1,5 +1,5 @@
 create or replace function public.actor_holds_job_role(p_key text) returns boolean
-  language sql stable security definer set search_path = pg_catalog, public as $$
+  language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select coalesce(public.holds_job_role(auth.uid(), p_key)
                   and public.actor_built_in_role() is not distinct from p_key, false)                     -- mut:rr_held_only
 $$;
