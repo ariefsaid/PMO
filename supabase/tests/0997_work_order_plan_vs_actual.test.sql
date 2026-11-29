@@ -8,7 +8,7 @@
 -- Every denial asserts the errcode AND the message.
 begin;
 create extension if not exists pgtap;
-select plan(83);
+select plan(88);
 
 -- ── Fixtures: org A (several roles), org B (another tenant). Written as the table owner. ─────────────────
 insert into organizations (id, name, default_currency) values
@@ -503,6 +503,39 @@ select is(
 select pg_temp.act_as('25190000-0000-0000-0000-0000000000a4');
 select throws_ok($$select public.work_order_dashboard_costs(array['25190000-0000-0000-0000-0000000000d1']::uuid[])$$,
   '42501', 'not authorized', 'AC-2826-003 a reader without the plan right receives no money');
+
+-- 2874: a null project list is every work order the caller's row access shows (the board starts this read with its list).
+select pg_temp.act_as('25190000-0000-0000-0000-0000000000a2');
+select is(
+  (select jsonb_agg(row order by row ->> 'workOrderId') from jsonb_array_elements(public.work_order_dashboard_costs(null)) row),
+  (select jsonb_agg(row order by row ->> 'workOrderId') from jsonb_array_elements(public.work_order_dashboard_costs(
+    (select array_agg(id) from public.projects))) row),
+  '2874 a null project list equals the list of every project the caller sees');
+select ok(
+  (select count(*) from jsonb_array_elements(public.work_order_dashboard_costs(null)) row) >= 2,
+  '2874 a null project list returns the organisation''s work orders');
+select pg_temp.act_as('25190000-0000-0000-0000-0000000000b1');
+select is(
+  (select count(*) from jsonb_array_elements(public.work_order_dashboard_costs(null)) row
+    where row ->> 'workOrderId' in ('25190000-0000-0000-0000-000000000401', '25190000-0000-0000-0000-000000000402',
+      '25190000-0000-0000-0000-000000000403', '25190000-0000-0000-0000-000000000404')),
+  0::bigint, '2874 another organisation''s admin gets none of this organisation''s work orders with a null list (held by work_orders row security under security invoker, not by the explicit org filter)');
+select pg_temp.act_as('25190000-0000-0000-0000-0000000000a4');
+select throws_ok($$select public.work_order_dashboard_costs(null)$$,
+  '42501', 'not authorized', '2874 a reader without the plan right is refused a null list too');
+reset role;
+-- A Project Manager sees work orders on projects they do not manage but reads money only on their own: a null list must
+-- answer for their own projects, not fail the whole read because one visible project is out of money scope.
+insert into projects (id, org_id, name, status, project_manager_id, currency) values
+  ('25190000-0000-0000-0000-0000000000d4', '25190000-0000-0000-0000-00000000000a', 'WPVA Site Three', 'Ongoing Project', '25190000-0000-0000-0000-0000000000a2', 'IDR');
+insert into work_orders (id, org_id, project_id, wo_number, title, status, order_value, tax_treatment, tax_amount, currency) values
+  ('25190000-0000-0000-0000-000000000406', '25190000-0000-0000-0000-00000000000a', '25190000-0000-0000-0000-0000000000d4', 'WO-Y', 'WPVA WO not mine', 'Issued', 10000, 'exclusive', 0, 'IDR');
+set local role authenticated;
+select pg_temp.act_as('25190000-0000-0000-0000-0000000000a3');
+select is(
+  (select jsonb_agg(row ->> 'workOrderId' order by row ->> 'workOrderId') from jsonb_array_elements(public.work_order_dashboard_costs(null)) row),
+  '["25190000-0000-0000-0000-000000000401","25190000-0000-0000-0000-000000000402","25190000-0000-0000-0000-000000000403","25190000-0000-0000-0000-000000000404"]'::jsonb,
+  '2874 a Project Manager''s null list answers for their own projects and leaves out a visible project outside their money scope');
 reset role;
 
 -- Mutation check: a wrong project total must be distinguishable from the authoritative read.

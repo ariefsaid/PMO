@@ -21,6 +21,8 @@ import { buildTaskRenderOrder, type TaskRollup } from '@/src/lib/tasks/taskTree'
 // (it also covers doc status, procurement stages and pipeline stages) -- not this file's.
 export type ViewMode = 'list' | 'board' | 'timeline' | 'calendar';
 export type TaskScope = 'mine' | 'all';
+/** How the project's task list is grouped (#3192). */
+export type GroupMode = 'phase' | 'workOrder';
 export type BulkAction = 'status' | 'assignee' | 'due' | 'archive' | null;
 
 export const STATUSES: TaskStatus[] = ['To Do', 'In Progress', 'Done', 'Blocked'];

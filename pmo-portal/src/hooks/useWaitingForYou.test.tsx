@@ -10,6 +10,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const idle = { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() };
 const h = vi.hoisted(() => ({
   role: 'Admin' as string,
+  expenseAsked: [] as Array<boolean | undefined>,
+  imprestAsked: [] as Array<boolean | undefined>,
   procurements: { data: [] as unknown[], isPending: false, isError: false, refetch: () => undefined } as Record<string, unknown>,
   timesheets: { data: [] as unknown[], isPending: false, isError: false, refetch: () => undefined } as Record<string, unknown>,
   expenses: { data: [] as unknown[], isPending: false, isError: false, refetch: () => undefined } as Record<string, unknown>,
@@ -25,12 +27,12 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me'
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: h.role, realRole: h.role }) }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => h.procurements }));
 vi.mock('@/src/hooks/useTimesheetApproval', () => ({ useTimesheetsAwaitingApproval: () => h.timesheets, useHasTimesheetApprovalWork: () => idle }));
-vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaimsAwaitingDecision: () => h.expenses }));
+vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaimsAwaitingDecision: (enabled?: boolean) => { h.expenseAsked.push(enabled); return h.expenses; } }));
 vi.mock('@/src/hooks/useInvoicesAwaitingViewer', () => ({ useInvoicesAwaitingViewer: () => h.invoices }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({ useWaitingForMe: () => h.material }));
 vi.mock('@/src/hooks/useMedicalRelease', () => ({ useMedicalReleases: () => h.release }));
 vi.mock('@/src/hooks/useLeave', () => ({ useLeaveRequests: () => h.leave }));
-vi.mock('@/src/hooks/useImprest', () => ({ useImprestAwaiting: () => h.imprest }));
+vi.mock('@/src/hooks/useImprest', () => ({ useImprestAwaiting: (canDecide?: boolean) => { h.imprestAsked.push(canDecide); return h.imprest; } }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useAcceptancesAwaitingConfirmation: () => h.bast }));
 vi.mock('@/src/hooks/useWaitingDecisions', () => ({ useDatabaseWaiting: () => h.database, useDecisionStanding: () => ({ data: false, isPending: false, isError: false }) }));
 
@@ -41,6 +43,8 @@ const dbRow = (kind: string, id: string, createdAt: string) => ({ kind, recordId
 
 beforeEach(() => {
   h.role = 'Admin';
+  h.expenseAsked = [];
+  h.imprestAsked = [];
   h.procurements = { data: [{ id: 'p1', status: 'Requested', requested_by_id: 'other', created_at: '2026-11-01T00:00:00Z', approvalRoute: null }], isPending: false, isError: false, refetch: () => undefined };
   h.timesheets = { data: [{ id: 't1', week_start_date: '2026-11-02' }], isPending: false, isError: false, refetch: () => undefined };
   h.expenses = { data: [], isPending: false, isError: false, refetch: () => undefined };
@@ -62,6 +66,27 @@ describe('useWaitingForYou', () => {
     expect(result.current.count).toBe(result.current.entries.length);
     expect(result.current.countFor('material')).toBe(1);
     expect(result.current.countFor('leave')).toBe(1);
+  });
+
+  it('PERF-3182 the expense-claim read is requested only for a role that can decide claims', () => {
+    renderHook(() => useWaitingForYou(), { wrapper });
+    expect(h.expenseAsked.every((on) => on === true)).toBe(true);
+    h.expenseAsked = [];
+    h.role = 'Engineer';
+    renderHook(() => useWaitingForYou(), { wrapper });
+    expect(h.expenseAsked.length).toBeGreaterThan(0);
+    expect(h.expenseAsked.every((on) => on === false)).toBe(true);
+  });
+
+  it('PERF-3182 the site-cash read is requested only for a role that can ever decide site cash', () => {
+    h.imprestAsked = [];
+    renderHook(() => useWaitingForYou(), { wrapper });
+    expect(h.imprestAsked.length).toBeGreaterThan(0);
+    expect(h.imprestAsked.every((on) => on === true)).toBe(true);
+    h.imprestAsked = [];
+    h.role = 'Engineer';
+    renderHook(() => useWaitingForYou(), { wrapper });
+    expect(h.imprestAsked.every((on) => on === false)).toBe(true);
   });
 
   it('AC-WAIT-051 a material-request step counts whatever the organisation\'s notification setting says (the hook never reads it)', () => {

@@ -18,7 +18,7 @@ vi.mock('@/src/hooks/useCrews', () => ({
   useCrews: () => ({ data: h.crews, isPending: false, isError: false }),
   useCrewMutations: () => ({ createCrew: { mutateAsync: h.create }, archiveCrew: { mutateAsync: vi.fn() }, placeNewWorker: { mutateAsync: h.placeNew }, place: { mutateAsync: vi.fn() }, setPlacementRole: { mutateAsync: h.setRole, isPending: false } }),
   useCrewMembers: () => ({ data: h.members, isPending: false, isError: false }),
-  useCrewRoles: () => ({ data: h.roles }), useCrewWorkers: () => ({ data: h.workers, isError: h.workersFailed, refetch: h.retryWorkers }),
+  useCrewRoles: () => ({ data: h.roles }), useCrewWorkers: () => ({ data: h.workers, isError: h.workersFailed, refetch: h.retryWorkers }), useCrewWorkersByIds: () => ({ data: h.workers }),
 }));
 import { CrewList } from './CrewList';
 

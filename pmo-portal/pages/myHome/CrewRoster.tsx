@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/ui';
-import { useAttendanceDay, useWorkOrderRoster } from '@/src/hooks/useCrews';
+import { useAttendanceDay, useCrewPlacementsOn, useWorkOrderRoster } from '@/src/hooks/useCrews';
 import { TickForm } from '@/pages/crews/AttendanceTick';
 import type { MyHomeWorkOrder } from '@/src/lib/repositories/myHome';
 import { MySection } from '@/src/components/my/MySection';
@@ -10,6 +10,7 @@ const OneRoster: React.FC<{ wo: MyHomeWorkOrder; today: string }> = ({ wo, today
   const { t } = useTranslation('myHome');
   const roster = useWorkOrderRoster(wo.work_order_id, today);
   const day = useAttendanceDay(wo.work_order_id, today);
+  useCrewPlacementsOn(today, true); // the tick form lists these people; asking here starts the read with the roster, not after it
   const crew = roster.data?.find((c) => c.crew_id === wo.crew_id);
   return (
     <div className="rounded-md border border-border p-3 [&_[data-mobile-action-bar]]:static! [&_[data-mobile-action-bar]]:mt-4">

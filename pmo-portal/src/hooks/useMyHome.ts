@@ -1,5 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { myHomeRepository } from '@/src/lib/repositories/myHome';
+import { repositories } from '@/src/lib/repositories';
+import type { NotificationCursor } from '@/src/lib/db/notifications';
 import { useAuth } from '@/src/auth/useAuth';
 
 export const MY_HOME_KEY = 'my-home';
@@ -7,6 +9,19 @@ export const MY_HOME_KEY = 'my-home';
 export function useMyHome() {
   const { currentUser } = useAuth();
   return useQuery({ queryKey: [MY_HOME_KEY, currentUser?.id], queryFn: () => myHomeRepository.get(), enabled: Boolean(currentUser?.id) });
+}
+
+/** The notices sent to the person, newest first (the shell bell's data path). The page calls this beside `useMyHome` so the read starts with
+ *  the home read; the Notices section reads the same query, so it never waits for the home to answer first. */
+export function useMyNotices() {
+  const { currentUser } = useAuth();
+  return useInfiniteQuery({
+    queryKey: ['my-notices', currentUser?.id],
+    queryFn: ({ pageParam }) => repositories.notification.listPage(pageParam ? { cursor: pageParam } : undefined),
+    initialPageParam: null as NotificationCursor | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: Boolean(currentUser?.id),
+  });
 }
 
 /** Transfers sent to the person, waiting for their count (the same list on the full home and on the phone home). */

@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { Button } from '@/src/components/ui';
 import { useImprestRequesterRoute } from '@/src/hooks/useImprest';
 import { waitingForText, waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
-import { useRoleLabels } from '@/pages/admin-users/roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type {
   ImprestRequesterAction, ImprestRequesterApprover, ImprestRequesterRoute, ImprestRequesterRouteKind,
 } from '@/src/lib/db/imprest';

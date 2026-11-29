@@ -36,6 +36,22 @@ it('starts overview reads from route navigation with resolved hook access', () =
   client.clear();
 });
 
+it.each(['activity', 'procurement', 'tasks', 'documents', 'budget', 'contract', 'orders'])(
+  'PERF-1129: a deep link to /projects/:id/%s starts the page project, overview and budget-position reads at route entry',
+  (tab) => {
+    setHidePricesActive(false);
+    setPricesHidden(false, true);
+    const client = new QueryClient();
+    const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+    preloadForPath(`/projects/p1/${tab}`, { orgId: 'org', client, overviewAccess: { may: () => true, realRole: 'Finance' } });
+    const keys = prefetch.mock.calls.map(([query]) => query.queryKey);
+    expect(keys).toContainEqual(['project-overview-read', 'org', 'p1', { money: true, commitments: true, budget: true }]);
+    expect(keys).toContainEqual(['project-budget-positions', 'org', 'p1']);
+    expect(keys.filter((key) => key[0] === 'project-overview-read')).toHaveLength(1);
+    client.clear();
+  },
+);
+
 it('#2972 keeps the chart out of navigation preloads', () => {
   for (const tab of ['documents', 'tasks', 'budget', 'contract', 'orders', 'activity']) {
     expect(preloadsForPath(`/projects/p1/${tab}`)).not.toContain(ProjectSCurve);
