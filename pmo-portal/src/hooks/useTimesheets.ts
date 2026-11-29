@@ -42,6 +42,8 @@ export function useTimesheets(enabled = true, windowWeek?: string, windowWeeks: 
       ? repositories.timesheet.list(userId as string, { fromWeek })
       : repositories.timesheet.list(userId as string)),
     enabled: enabled && Boolean(orgId && userId),
+    // Seeds the week's hours editor once per sheet: never from the device copy (ADR-0129).
+    meta: { persist: false },
   });
 }
 

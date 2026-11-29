@@ -57,6 +57,13 @@ refresh in the background. This puts business data, money figures included, at r
 - The reopen still waits for the sign-in bootstrap (one request): the copy is keyed by organisation, which it returns.
 - A new query that returns a credential or answers an access question must opt out (`meta: { persist: false }`) or be
   added to the list; the value scan is the backstop, not the rule.
+- **No editor or form starts from the copy.** A read that seeds a draft once and does not follow a later answer
+  carries `meta: { persist: false }`: a meeting (minutes editor), a material request (draft edit form), the person's
+  own timesheets (week's hours editor). Keeping them off, rather than holding each draft until its fresh read lands,
+  is one line per read and cannot be forgotten by a later editor on the same read; the cost is that those screens
+  wait for the network on reopen. A new read that seeds a draft once must carry the marker
+  (`src/hooks/draftSeedQueries.persist.test.tsx` lists them). A draft that follows the fresh answer while untouched,
+  or a form opened by a click after the screen's fresh read, needs none.
 - A read with `refetchOnMount: false` would not re-read a restored copy on its own; such a read must share its key with
   one that does on the same screen.
 - Anyone with the unlocked device and its browser profile can read the copy, as they could read the open screen.

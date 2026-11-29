@@ -57,6 +57,8 @@ export function useMeeting(id: string | undefined) {
     queryKey: ['meeting', orgId, id],
     queryFn: () => repositories.meeting.get(id!),
     enabled: Boolean(orgId && id),
+    // Seeds the minutes editor once: never from the device copy (ADR-0129).
+    meta: { persist: false },
   });
 }
 

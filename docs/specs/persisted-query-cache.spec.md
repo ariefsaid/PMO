@@ -28,7 +28,8 @@ and to see that it is updating, so I can start work without waiting for every re
 - **FR-PQC-004** The app shall never write, and never restore: a query whose key root is `may-see-prices`,
   `org-hide-prices-enabled`, `may-order-purchases`, `org-lifecycle-state`, `money-projects`, `orgFeatures`,
   `operator`, `usage`, `field-login-link`, `stock-handover-photo`, `integrations` or `odoo`, or starts with `m365-`,
-  `agent` or `assistant`; a query with `meta: { persist: false }` (the scheduled-reports access switch carries it); a
+  `agent` or `assistant`; a query with `meta: { persist: false }` (the scheduled-reports access switch carries it, and
+  so does every read that seeds an editor or form once, FR-PQC-012); a
   result older than 24 h; a result holding, anywhere in it, a file body, a signed or token-bearing link (also
   percent-encoded), a token-shaped string or a field named like a token, secret, password or API key; any mutation.
 - **FR-PQC-005** While a view-as preview is active, the app shall write nothing and delete the stored copy; when it
@@ -41,6 +42,11 @@ and to see that it is updating, so I can start work without waiting for every re
   fresh once on mount. If a restored query's fresh read fails, the app shall drop its restored result.
 - **FR-PQC-011** When the first confirmed price answer says prices are hidden from the person and the restored copy was
   written while they were not, the app shall drop every restored result and read it again.
+- **FR-PQC-012** The app shall never start an editor or form from the device copy. A read whose result seeds a draft
+  once and does not follow a later answer carries `meta: { persist: false }`: a meeting (its minutes editor), a
+  material request (its draft edit form) and the person's own timesheets (the week's hours editor). A draft that
+  follows the fresh answer while untouched, and a form opened by a click after the screen's own fresh read, need no
+  marker.
 - **FR-PQC-009** While a screen shows restored data and its fresh read is in flight or waiting for the network, the
   shell shall show a quiet
   "Refreshing…" status (`role="status"`), in the full shell's top bar and the light shell's header.
@@ -71,6 +77,9 @@ and to see that it is updating, so I can start work without waiting for every re
 - **AC-PQC-011** Given a copy written while prices were visible, When the first price answer says they are hidden, Then
   every restored result is dropped; a copy written while hidden is kept.
 
+- **AC-PQC-012** Given a meeting, a material request or the person's timesheets was read, When the cache is written,
+  Then that read is not in the copy, so after a reload its editor opens from the fresh answer.
+
 ## Traceability
 
 | AC | Owning test |
@@ -78,6 +87,7 @@ and to see that it is updating, so I can start work without waiting for every re
 | AC-PQC-001, AC-PQC-002 | `pmo-portal/e2e/AC-PQC-001-device-copy.spec.ts` |
 | AC-PQC-003 to AC-PQC-008, AC-PQC-010 | `pmo-portal/src/lib/queryPersistence.test.ts` |
 | AC-PQC-009 | `pmo-portal/src/auth/AuthProvider.persistence.test.tsx` |
+| AC-PQC-012 | `pmo-portal/src/hooks/draftSeedQueries.persist.test.tsx`; journey `pmo-portal/e2e/AC-MTG-060-meeting-minute-action.spec.ts` |
 | AC-PQC-011 | `pmo-portal/src/lib/queryPersistence.test.ts` (the rule), `pmo-portal/src/hooks/useHidePrices.test.tsx` (the trigger) |
 
 ## Out of scope

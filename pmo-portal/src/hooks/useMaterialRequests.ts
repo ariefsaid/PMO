@@ -17,7 +17,9 @@ export function useMaterialRequests(filter: MaterialRequestFilter, enabled = tru
 
 export function useMaterialRequest(id: string | undefined) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'one', id], queryFn: () => repo.get(id as string), enabled: Boolean(orgId) && Boolean(id) });
+  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'one', id], queryFn: () => repo.get(id as string), enabled: Boolean(orgId) && Boolean(id),
+    // Seeds the draft edit form once: never from the device copy (ADR-0129).
+    meta: { persist: false } });
 }
 
 /** The headers of the given requests in one batched read (the approvals inbox). */
