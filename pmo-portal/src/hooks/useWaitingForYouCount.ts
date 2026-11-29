@@ -1,5 +1,5 @@
 import { useContext, useEffect } from 'react';
-import { QueryClientContext, useQuery, type QueryClient } from '@tanstack/react-query';
+import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { readWaitingForYouCount } from '@/src/lib/db/waitingDecisions';

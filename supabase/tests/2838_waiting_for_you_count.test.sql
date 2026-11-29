@@ -74,9 +74,9 @@ insert into leave_requests (id, org_id, person_id, leave_type_id, start_date, en
 insert into medical_releases (id, org_id, person_id, release_date, status, entered_by, decider_id) values
   ('28380000-0000-0000-0000-0000000000d8','28380000-0000-0000-0000-00000000000a','28380000-0000-0000-0000-0000000000d1','2026-12-01','Pending','28380000-0000-0000-0000-0000000000a5','28380000-0000-0000-0000-0000000000a3'),
   ('28380000-0000-0000-0000-0000000000d9','28380000-0000-0000-0000-00000000000a','28380000-0000-0000-0000-0000000000d2','2026-12-01','Approved','28380000-0000-0000-0000-0000000000a5','28380000-0000-0000-0000-0000000000a3');
--- site cash: one float custodied by Finance
+-- site cash: one float custodied by the Executive (so Finance's pay arm is exercised, not custodian-blocked)
 insert into imprest_floats (id, org_id, project_id, custodian_id, float_amount, currency, created_by) values
-  ('28380000-0000-0000-0000-0000000000f1','28380000-0000-0000-0000-00000000000a','28380000-0000-0000-0000-00000000000c','28380000-0000-0000-0000-0000000000a4',1000,'USD','28380000-0000-0000-0000-0000000000a1');
+  ('28380000-0000-0000-0000-0000000000f1','28380000-0000-0000-0000-00000000000a','28380000-0000-0000-0000-00000000000c','28380000-0000-0000-0000-0000000000a2',1000,'USD','28380000-0000-0000-0000-0000000000a1');
 insert into imprest_plans (id, org_id, float_id, month, status, author_id, submitted_at) values
   ('28380000-0000-0000-0000-0000000000e5','28380000-0000-0000-0000-00000000000a','28380000-0000-0000-0000-0000000000f1','2026-12-01','Submitted','28380000-0000-0000-0000-0000000000a5','2026-11-20 08:00Z'),
   ('28380000-0000-0000-0000-0000000000e6','28380000-0000-0000-0000-00000000000a','28380000-0000-0000-0000-0000000000f1','2026-11-01','Submitted','28380000-0000-0000-0000-0000000000a1','2026-11-21 08:00Z'),  -- the Admin's own plan
@@ -120,9 +120,10 @@ select public.seed_purchase_types('28380000-0000-0000-0000-00000000000c');
 insert into projects (id, org_id, name, status, currency, deputy_manager_id) values
   ('28380000-0000-0000-0000-00000000000d','28380000-0000-0000-0000-00000000000c','2838 C project','Ongoing Project','USD','28380000-0000-0000-0000-0000000000c3');
 insert into budget_versions (id, org_id, project_id, version, name, status, currency) values
-  ('28380000-0000-0000-0000-0000000000bd','28380000-0000-0000-0000-00000000000c','28380000-0000-0000-0000-00000000000d',1,'budget','Active','USD');
+  ('28380000-0000-0000-0000-0000000000bd','28380000-0000-0000-0000-00000000000c','28380000-0000-0000-0000-00000000000d',1,'budget','Draft','USD');
 insert into budget_line_items (org_id, budget_version_id, category, budgeted_amount) values
   ('28380000-0000-0000-0000-00000000000c','28380000-0000-0000-0000-0000000000bd','Materials',1000);
+update budget_versions set status = 'Active' where id = '28380000-0000-0000-0000-0000000000bd';
 insert into procurements (id, org_id, title, status, total_value, project_id, currency, budget_category, requested_by_id, purchase_type_id)
 select x.id::uuid, '28380000-0000-0000-0000-00000000000c', x.title, 'Requested', x.amount, x.project::uuid, 'USD', 'Materials', x.requester::uuid, t.id
   from (values
@@ -145,68 +146,68 @@ set local role authenticated;
 --   Finance:expense 3 + imprest 1 (r2's pay) + invoice 2 + BAST 1
 --   Engineer: nothing (requester/author/claimant SoD everywhere + rank gates)
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(),
+select is(public.my_waiting_for_you_count()::bigint,
   2 + 2 + 3 + 1 + 1 + (select count(*) from public.leave_requests_visible() where can_decide),
   'Admin: queue + rank + SoD arms plus the leave read''s own can_decide rows');
 
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000a2","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(), 1 + 3 + 2, 'Executive: unmanaged timesheet + flat claims + plans; no replenishments, no invoices, no BAST, no queue-own sheets');
+select is(public.my_waiting_for_you_count()::bigint, (1 + 3 + 0)::bigint, 'Executive: unmanaged timesheet + flat claims; the float they custody keeps every site-cash row away');
 
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000a3","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(), 1 + 3 + 2 + 1, 'PM: line-manager queue + claims + plans + the medical release they decide');
+select is(public.my_waiting_for_you_count()::bigint, (1 + 3 + 2 + 1)::bigint, 'PM: line-manager queue + claims + plans + the medical release they decide');
 
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000a4","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(), 3 + 1 + 2 + 1, 'Finance: claims + r2 pay + native drafts + BAST; custodied float keeps i1/i2/r1 away');
+select is(public.my_waiting_for_you_count()::bigint, (3 + 4 + 2 + 1)::bigint, 'Finance: claims + both plans + r1 + r2 pay + native drafts + BAST; their own claim e3 and r3 stay away');
 
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000a5","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(),
+select is(public.my_waiting_for_you_count()::bigint,
   (select count(*) from public.leave_requests_visible() where can_decide),
   'Engineer: own requests, claims and sheets never count; rank keeps the rest away');
 
 -- Org B: the 200-row expense cap holds and the ERP tier owns the invoice arm.
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(), 200 + 1, 'Org B Admin: 201 claims cap at the list''s 200; the Odoo draft counts, the PMO copy does not');
+select is(public.my_waiting_for_you_count()::bigint, (200 + 1)::bigint, 'Org B Admin: 201 claims cap at the list''s 200; the Odoo draft counts, the PMO copy does not');
 
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000b3","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(), 200, 'Org B PM: same cap, no invoice role');
+select is(public.my_waiting_for_you_count()::bigint, 200::bigint, 'Org B PM: same cap, no invoice role');
 
 -- Org C: the procurement mirror. For each caller, the arm equals the route read's own predicate —
 -- the rank gate, the requester SoD and the route kinds — with the route read called under the same
 -- JWT. An Engineer never counts a procurement at all.
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000c1","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(), (
+select is(public.my_waiting_for_you_count()::bigint, (
   with wanted as (
     select p.id from public.procurements p
      where p.org_id = '28380000-0000-0000-0000-00000000000c'
        and p.status = 'Requested' and p.requested_by_id <> '28380000-0000-0000-0000-0000000000c1'
      order by p.id),
   routes as (select r.* from public.get_procurement_approval_routes(array(select id from wanted)) r)
-  select count(*)::int from wanted w left join routes rr on rr.procurement_id = w.id
+  select count(*)::bigint from wanted w left join routes rr on rr.procurement_id = w.id
    where rr.route is null or rr.route = 'flat'
       or (rr.route = 'admin' and exists (select 1 from jsonb_array_elements(rr.approvers) a where a->>'id' = '28380000-0000-0000-0000-0000000000c1'))
       or (rr.route in ('project','org') and exists (select 1 from jsonb_array_elements(rr.approvers) a where a->>'id' = '28380000-0000-0000-0000-0000000000c1'))
 ), 'Org C Admin: the count equals the route read''s predicate (routing + requester SoD)');
 
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000c3","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(), (
+select is(public.my_waiting_for_you_count()::bigint, (
   with wanted as (
     select p.id from public.procurements p
      where p.org_id = '28380000-0000-0000-0000-00000000000c'
        and p.status = 'Requested' and p.requested_by_id <> '28380000-0000-0000-0000-0000000000c3'
      order by p.id),
   routes as (select r.* from public.get_procurement_approval_routes(array(select id from wanted)) r)
-  select count(*)::int from wanted w left join routes rr on rr.procurement_id = w.id
+  select count(*)::bigint from wanted w left join routes rr on rr.procurement_id = w.id
    where rr.route is null or rr.route = 'flat'
       or (rr.route = 'admin' and exists (select 1 from jsonb_array_elements(rr.approvers) a where a->>'id' = '28380000-0000-0000-0000-0000000000c3'))
       or (rr.route in ('project','org') and exists (select 1 from jsonb_array_elements(rr.approvers) a where a->>'id' = '28380000-0000-0000-0000-0000000000c3'))
 ), 'Org C PM: same mirror for a named deputy; their own request never counts');
 
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000c2","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(), 0, 'Org C Engineer: the badge never counts procurement for a role that cannot raise or decide it');
+select is(public.my_waiting_for_you_count()::bigint, 0::bigint, 'Org C Engineer: the badge never counts procurement for a role that cannot raise or decide it');
 
 -- Isolation: org A's rows never reach org B or C.
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(public.my_waiting_for_you_count(), 201, 'Org B Admin: exactly org B''s 200 capped claims + 1 ERP draft — no org A kind leaks in');
+select is(public.my_waiting_for_you_count()::bigint, 201::bigint, 'Org B Admin: exactly org B''s 200 capped claims + 1 ERP draft — no org A kind leaks in');
 set local request.jwt.claims = '{"sub":"28380000-0000-0000-0000-0000000000c1","role":"authenticated"}';
 select ok(public.my_waiting_for_you_count() <= 4, 'Org C''s number comes from org C''s procurements alone');
 

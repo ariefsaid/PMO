@@ -20,7 +20,7 @@ vi.mock('@/src/lib/db/waitingDecisions', () => ({
   },
 }));
 
-import { useWaitingForYouCount, waitingForYouCountKey } from './useWaitingForYouCount';
+import { useWaitingForYouCount } from './useWaitingForYouCount';
 
 const makeWrapper = (client: QueryClient) => ({ children }: { children: React.ReactNode }) => (
   <QueryClientProvider client={client}>{children}</QueryClientProvider>

@@ -35387,6 +35387,7 @@ export type Database = {
           title: string
         }[]
       }
+      my_waiting_for_you_count: { Args: never; Returns: number }
       my_waiting_work_order_steps: {
         Args: never
         Returns: {

@@ -23,8 +23,11 @@ declare
 begin
   -- A light account or an inactive member sees no waiting list (1209, 2765): the reads behind the
   -- badge fail for them today, so the count fails too — never a quiet 0 where today there is none.
-  perform public.assert_is_active_member();
-  perform public.assert_not_light();
+  -- (The assert_* helpers are definer-only; this invoker read checks the same facts directly.)
+  if not public.is_active_member() or public.actor_is_light() then
+    raise exception 'the waiting count is only readable by an active, full member of their organisation'
+      using errcode = '42501';
+  end if;
   if v_org is null or v_uid is null or v_role is null then return 0; end if;
 
   -- material requests: one open step the viewer may act on (requester excluded, stand-ins, pins,
