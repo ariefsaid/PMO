@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ preloadForPath: vi.fn(), render: vi.fn() }));
 vi.mock('./index.css', () => ({}));
-vi.mock('./App', () => ({ default: () => null, createAppRouter: () => ({}), preloadForPath: h.preloadForPath }));
+vi.mock('./App', () => ({ default: () => null, createAppRouter: () => ({ subscribe: () => () => {} }), preloadForPath: h.preloadForPath }));
 vi.mock('@/src/lib/chunkReload', () => ({ installChunkReloadGuard: () => {} }));
 vi.mock('react-dom/client', () => ({ default: { createRoot: () => ({ render: h.render }) }, createRoot: () => ({ render: h.render }) }));
 

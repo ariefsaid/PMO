@@ -1,4 +1,4 @@
-// @e2e-isolation: read-only — signs in as a seed user, reloads, signs out; writes nothing to the database.
+// @e2e-isolation: self-isolated — signs in and out as its own throwaway Project Manager (global sign-out must not touch shared fixture sessions, #3186).
 /**
  * AC-PWA-020 (#3027) — the installed app keeps its own build files on the device and nothing else.
  * Registers the worker, reloads, and asserts the second open serves the app's scripts from the device and the
@@ -6,7 +6,7 @@
  * Needs a production build (E2E_SERVER=build — what CI serves): the dev server's worker is unstamped and keeps nothing.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from './helpers';
+import { throwawayLike } from './support/throwawaySession';
 
 const BUILD_FILE = /^\/(assets\/[^/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+|catalogues\/[0-9a-f]{12}\/[^/]+\/[^/]+\.json|index\.html)$/;
 
@@ -22,7 +22,9 @@ async function keptUrls(page: Page): Promise<string[]> {
 }
 
 test('AC-PWA-020 second open serves scripts from the device and data from the network; only build files are kept; sign-out leaves only build files', async ({ page }) => {
-  await signIn(page, 'pm@acme.test');
+  const pm = await throwawayLike('pm@acme.test');
+  try {
+  await pm.signIn(page);
 
   // First open: the worker installs in the background and keeps the shell's files.
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
@@ -54,4 +56,5 @@ test('AC-PWA-020 second open serves scripts from the device and data from the ne
   await expect(page).toHaveURL(/\/login$/);
   await expect.poll(async () => (await keptUrls(page)).filter((e) => !BUILD_FILE.test(new URL(e.split(' ')[1]).pathname)), { timeout: 10_000 }).toEqual([]);
   expect((await keptUrls(page)).length, 'build files stay for the next open').toBeGreaterThan(5);
+  } finally { await pm.cleanup(); }
 });
