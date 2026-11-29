@@ -24,6 +24,8 @@ import { TranscriptItem } from './TranscriptItem';
 import { Chat } from './Chat';
 import { ArtifactSlot } from './ArtifactSlot';
 import { Thinking } from './Thinking';
+import { ContextCard } from './widgets/ContextCard';
+import { RecordsTable } from './widgets/RecordsTable';
 import { BahasaProvider } from '@/test/bahasa';
 
 const listThreads = vi.fn();
@@ -68,7 +70,7 @@ const ENGLISH_WORDS = new Set(
     "attachments uploading upload attach what went wrong inaccurate helpful slow too resize assistant activity " +
     "credits used contact more load loading developer write awaits await question questions bigger longer than usual " +
     "taking little try again good bad dock overlay history new close message ask something sees see only " +
-    "read-only now general response responses limit reached follow continue failed failure file image " +
+    "read-only now general response responses limit reached follow continue failed failure file image chunk chunks character characters card cards record records table " +
     "different process you've i've"
   ).split(/\s+/),
 );
@@ -179,7 +181,7 @@ describe('#2047 Bahasa dump — panel states', () => {
     expectBahasa('tool call + answer');
     const down = screen.getAllByRole('button').find((b) => /buruk/i.test(b.getAttribute('aria-label') ?? ''));
     await user.click(down!);
-    expect(screen.getByRole('group')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /apa yang salah/i })).toBeInTheDocument();
     expectBahasa('feedback reasons');
   });
 
@@ -205,7 +207,7 @@ describe('#2047 Bahasa dump — panel states', () => {
 });
 
 describe('#2047 Bahasa dump — components in every state', () => {
-  it.each(['pending', 'approving', 'approved', 'denied'] as const)('ApprovalChip %s', (state) => {
+  it.each(['pending', 'approving', 'approved', 'denied', 'refused'] as const)('ApprovalChip %s', (state) => {
     inBahasa(<ApprovalChip humanSummary="Catat panggilan" state={state} onApprove={() => {}} onDeny={() => {}} />);
     expectBahasa(`approval ${state}`);
   });
@@ -239,6 +241,22 @@ describe('#2047 Bahasa dump — components in every state', () => {
       { id: '2', label: 'Double-checking the answer…', done: false },
     ] as never} />);
     expectBahasa('activity trail');
+  });
+
+  it('Context Cards and Records Table strings are localized', () => {
+    const cards = inBahasa(<ContextCard widget={{
+      kind: 'context_cards',
+      totalChunks: 1,
+      cards: [{ title: 'Panduan', characterCount: 7, excerpt: 'Langkah awal.', sourceType: 'Dokumen', sourceName: 'Panduan umum' }],
+    }} />);
+    expectBahasa('context cards');
+    cards.unmount();
+    inBahasa(<RecordsTable widget={{
+      kind: 'records_table',
+      columns: [{ key: 'name', label: 'Nama' }, { key: 'status', label: 'Status' }],
+      rows: [{ name: 'Proyek utama', status: 'Aktif' }],
+    }} />);
+    expectBahasa('records table');
   });
 
   it('ThreadList with pinned thread, and empty', () => {

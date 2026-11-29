@@ -40,6 +40,7 @@ import { runToolLoop } from './toolLoop.ts';
 import { handleAnswer, handleDecision, isCreditExhausted } from './turnContinuations.ts';
 import { loadOrgFeatureSwitches } from './featureResolution.ts';
 import { isAssistantEnabled } from './featureSwitches.ts';
+import { modeOf } from './toolMode.ts';
 import { createAiRunTelemetry, type AiRunTelemetry } from './aiTelemetry.ts';
 import type { AgentEvent, AgentRunStatus } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 import type { AgentChatRequest } from '../../../pmo-portal/src/lib/agent/runtime/transport.ts';
@@ -53,6 +54,15 @@ import type { PersistenceRuntime } from './handlerTypes.ts';
 
 /** Final-answer verification is on unless explicitly disabled (answerVerificationEnabled). */
 export const answerVerificationEnabled = (value: string | undefined): boolean => value !== 'false';
+
+/**
+ * FR-ACG-054 / AC-ACG-033: the run context's language, validated here — the one place the server
+ * trusts it. Anything that is not exactly `'id'` (missing, unknown, the wrong type) is English, so a
+ * client that sends nothing or sends nonsense gets the default rather than an untranslated prompt.
+ */
+export function requestLanguage(context: { language?: unknown } | undefined | null): 'en' | 'id' {
+  return context?.language === 'id' ? 'id' : 'en';
+}
 
 // ── Handler ───────────────────────────────────────────────────────────────────
 
@@ -115,15 +125,16 @@ export async function* agentChatHandler(
     });
   }
 
+  const toolMode = modeOf(deps);
   const ai = createAiRunTelemetry({
-    runId, threadId: req.threadId, action: deps.usageAction ?? 'chat', userId: deps.userId,
+    runId, toolMode, threadId: req.threadId, action: deps.usageAction ?? 'chat', userId: deps.userId,
     analytics: req.analytics, modelClient: deps.modelClient, model: deps.model,
     // S4 (FR-PLN-009): the route the turn came from rides along for the missing-tool signal (templated
     // before it is sent). ADR-0045 §3 already carries it on the wire; it is a grouping hint only.
     ...(req.context?.route ? { route: req.context.route } : {}),
   });
   const creditHolds: string[] = [];
-  const aiDeps = { ...deps, ai, creditHolds };
+  const aiDeps = { ...deps, ai, creditHolds, toolMode };
   try {
     yield* withAiTrace(withPersistence(agentChatHandlerInner(req, aiDeps, runId, persist), persist, runId), ai);
   } finally {
@@ -235,6 +246,8 @@ async function* agentChatHandlerInner(
     role: initialRole,
     supabase: deps.supabase as unknown as import('../../../pmo-portal/src/lib/agent/runtime/port.ts').SupabaseLike,
     featureSwitches,
+    // FR-ACG-054: validated once per request and carried for every action and continuation.
+    language: requestLanguage(req.context),
   };
 
   // ── A3: Decision branch (req.decision present → approve/reject a pending write) ──
@@ -294,7 +307,7 @@ async function* agentChatHandlerInner(
     automationsEnabled: AUTOMATIONS_ENABLED,
     invoiceDraftsEnabled: INVOICE_DRAFTS_ENABLED,
     remindersEnabled: REMINDERS_ENABLED,
-  }, true) + buildGroundingHint(req.context?.entity);
+  }, true, modeOf(deps)) + buildGroundingHint(req.context?.entity);
 
   // The full conversation messages for the model call — system prompt is
   // messages[0] (FR-MC-003), replacing Anthropic's top-level `system` field.

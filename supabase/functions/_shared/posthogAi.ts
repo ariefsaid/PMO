@@ -21,6 +21,8 @@ export interface AiGenerationProps {
   inputTokens: number; outputTokens: number; costUsd: number; latencySeconds: number;
   isError: boolean; httpStatus: number; action: AiAction; orgId: string;
   cachedTokens?: number; reasoningTokens?: number; errorCode?: string;
+  /** Assistant catalog content hash and tool-set mode (FR-ACG-009): codes only, never text. */
+  catalogVersion?: string; toolMode?: string;
   text?: { input?: AiMessage[]; output?: AiMessage[] };
   link?: AiLink;
 }
@@ -31,6 +33,7 @@ export function emitAiGeneration(fn: EdgeFunctionName, p: AiGenerationProps): Pr
     $ai_total_cost_usd: p.costUsd, $ai_latency: p.latencySeconds, $ai_is_error: p.isError,
     $ai_http_status: p.httpStatus, action: p.action, org_id: p.orgId,
     cached_tokens: p.cachedTokens, reasoning_tokens: p.reasoningTokens, error_code: p.errorCode,
+    catalog_version: p.catalogVersion, tool_mode: p.toolMode,
     $ai_input: p.text?.input, $ai_output_choices: p.text?.output, ...linkProps(p.link),
   }, { allowText: p.text !== undefined });
 }
@@ -50,11 +53,13 @@ export function emitAiSpan(fn: EdgeFunctionName, p: AiSpanProps): Promise<void> 
 export interface AiTraceProps {
   traceId: string; sessionId?: string; latencySeconds: number; isError: boolean; errorCode?: string;
   orgId: string; action?: AiAction; text?: { input?: string; output?: string }; link?: AiLink;
+  catalogVersion?: string; toolMode?: string;
 }
 export function emitAiTrace(fn: EdgeFunctionName, p: AiTraceProps): Promise<void> {
   return emitServerEvent('$ai_trace', fn, {
     $ai_trace_id: p.traceId, $ai_session_id: p.sessionId, $ai_latency: p.latencySeconds,
     $ai_is_error: p.isError, error_code: p.errorCode, org_id: p.orgId, action: p.action,
+    catalog_version: p.catalogVersion, tool_mode: p.toolMode,
     $ai_input_state: p.text?.input, $ai_output_state: p.text?.output, ...linkProps(p.link),
   }, { allowText: p.text !== undefined });
 }

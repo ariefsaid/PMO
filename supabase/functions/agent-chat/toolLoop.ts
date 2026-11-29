@@ -14,7 +14,9 @@ import { keyForTool, isToolAllowed, isKeyEnabled, notOnPlanError, type FeatureSw
 import { runComposeView } from './actions.ts';
 import { heartbeat } from './persistence.ts';
 import { recordErrorEvent } from '../_shared/errorEvent.ts';
-import { buildTools, BASE_ACTION_BY_NAME } from './actionCatalog.ts';
+import { buildTools, actionForMode } from './actionCatalog.ts';
+import { modeOf } from './toolMode.ts';
+import { makeSourceCollector } from './answerSources.ts';
 import { stepLabel, buildDataTableWidgetFromQueryResult, isRenderedAnswer, timedSpan, makeId } from './turnPresentation.ts';
 import {
   dispatchAction,
@@ -124,6 +126,8 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
       await recordUsage({ supabase: deps.usage.supabase, runId: runIdForUsage, orgId }, response, deps.usageAction ?? 'chat', durationMs);
     }
   };
+  const lang = deputyCtx.language === 'id' ? 'id' : 'en';
+  const sources = makeSourceCollector(lang);
   const emitFinalDraft = async function* (draft: string, transcript: ModelMessage[]): AsyncGenerator<AgentEvent> {
     let finalText = draft;
     if (deps.verifyAnswer !== false && Date.now() - turnStartedAt <= TURN_CHECK_BUDGET_MS) {
@@ -153,14 +157,20 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
         await recordModelUsage(checkResp, Date.now() - checkStartedAt, transcript);
       }
     }
-    yield emit('assistant', { text: finalText });
+    yield emit('assistant', { text: finalText, ...sources.fields() });
   };
 
-  const tools = buildTools(allowCompose ? deps.composeEnabled : false, deputyCtx.featureSwitches);
+  const mode = modeOf(deps);
+  const tools = buildTools(allowCompose ? deps.composeEnabled : false, deputyCtx.featureSwitches, mode);
   deps.ai?.setTools(tools.map((t) => `${t.function.name}: ${t.function.description.split('.')[0].slice(0, 120)}`));
   // compose_view is dispatched separately (divergence 1); the base lookup is the shared
   // module-level map — rebuilt per call it would duplicate BASE_ACTION_BY_NAME exactly.
-  const actionByName = BASE_ACTION_BY_NAME;
+  // In `both`/`new` a model-called tool must be one this turn OFFERED, so a legacy tool the `new` set dropped
+  // is "unknown action" even though an approval raised before the switch can still resolve it (turnContinuations).
+  // `legacy` keeps the shipped lookup untouched.
+  const offeredTools = new Set(tools.map((t) => t.function.name));
+  const lookup = (name: string) => (mode === 'legacy' || offeredTools.has(name) ? actionForMode(name, mode) : undefined);
+  const actionByName = { get: lookup, has: (name: string) => lookup(name) !== undefined };
 
   /** Safe JSON parse for tool args — undefined signals a parse failure (JSON.parse never yields undefined). */
   const parseArgs = (raw: string): unknown => {
@@ -176,7 +186,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
    * gate would let it (and any future confirm:false side-effecting action) inherit parallelizability.
    * An action must be on THIS list to parallelize; everything else stays serial.
    */
-  const PARALLELIZABLE_READ_ACTIONS = new Set<string>(['query_entity', 'query_stock']);
+  const PARALLELIZABLE_READ_ACTIONS = new Set<string>(['query_entity', 'query_stock', 'find', 'read']);
   /**
    * #5: a tool call safe to execute CONCURRENTLY with the other reads in the same round — a
    * whitelisted pure-READ action with parseable args. Writes are NEVER parallelized: they go through
@@ -287,7 +297,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
         lastRoundMalformed = false;
         // Announce every read up-front (present-tense step trail), then dispatch all concurrently.
         for (const tc of toolCalls) {
-          yield emit('status', { payload: { kind: 'step', label: stepLabel(tc.function.name, parseArgs(tc.function.arguments)) } });
+          yield emit('status', { payload: { kind: 'step', label: stepLabel(tc.function.name, parseArgs(tc.function.arguments), lang) } });
         }
         const settled = await Promise.all(
           toolCalls.map(async (tc) => {
@@ -300,7 +310,8 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
         // Emit widget/tool events + append every tool result IN ORDER (deterministic transcript;
         // each tool_call_id in the assistant message gets exactly one matching result).
         for (const { tc, input, result } of settled) {
-          if (tc.function.name === 'query_entity') {
+          sources.record(tc.function.name, input, result);
+          if (tc.function.name === 'query_entity' || tc.function.name === 'read') {
             const widget = buildDataTableWidgetFromQueryResult(input, result);
             if (widget) yield emit('artifact', { payload: { kind: 'widget', widget } });
           }
@@ -372,7 +383,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
       // static "Working…" for the current action while it executes. {kind:'step'} rides the
       // existing `status` channel (mirrors {kind:'question'}) and is NEVER persisted
       // (withPersistence skips it) — it must not reappear on a durable-resume reload.
-      yield emit('status', { payload: { kind: 'step', label: stepLabel(toolName, toolInput) } });
+      yield emit('status', { payload: { kind: 'step', label: stepLabel(toolName, toolInput, lang) } });
 
       // ── A4: compose_view dispatch branch (ADR-0041 model-calling-action seam) ──
       // Divergence 1: only reachable when allowCompose (main pass).
@@ -513,8 +524,8 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
           proposalArgs = prepared.value;
           proposalSummary = prepared.summary;
         }
-        // A prepared action ALWAYS chips: its auto-approve path would execute the unresolved request.
-        const requiresApproval = action.prepare ? true : resolveNeedsApproval(action, validation.value, deputyCtx);
+        // Prepared actions execute the resolved request; only the catalog's explicitly low-materiality entry can auto-approve.
+        const requiresApproval = action.prepare && action.name !== 'act' ? true : resolveNeedsApproval(action, proposalArgs, deputyCtx);
         if (requiresApproval) {
           // Valid material args → emit needs-approval and END the stream (D-A3-1)
           const pendingId = makeId();
@@ -532,7 +543,14 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
 
         // ADR-0051: low-materiality write → auto-approve, but still execute
         // only through the forced confirmed-write path under the caller JWT.
-        const permCheck = getPermissionCheck(toolName);
+        const preparedValidation = action.validatePrepared ? action.validatePrepared(proposalArgs) : { ok: true as const, value: proposalArgs };
+        if (!preparedValidation.ok) {
+          messages.push({ role: 'tool', tool_call_id: toolId, name: toolName, content: JSON.stringify({ error: preparedValidation.error }) });
+          continue;
+        }
+        proposalArgs = preparedValidation.value;
+        let executionContext = deputyCtx;
+        const permCheck = getPermissionCheck(toolName, proposalArgs);
         if (permCheck) {
           // Shared deputy re-auth (AC-AW-004) — the same profiles lookup the approval
           // path runs; on failure this pass emits its own AUTH_EXPIRED terminal event.
@@ -543,6 +561,7 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
           }
           const reAuthRole = reAuth.role;
           const reAuthOrg = reAuth.orgId;
+          executionContext = { ...deputyCtx, role: reAuthRole };
 
           const canFn = deps.can ?? (() => false);
           const allowed = canFn(permCheck.action, permCheck.entity, { realRole: reAuthRole });
@@ -577,13 +596,13 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
           }
         }
 
-        const journaled = findValidatedJournal(persist, toolName, validation.value);
+        const journaled = findValidatedJournal(persist, toolName, proposalArgs);
         let toolResult: unknown;
         if (journaled) {
           toolResult = journaled.payload;
         } else {
           try {
-            toolResult = await timedSpan(deps, toolName, validation.value, () => dispatchActionForced(action, validation.value, deputyCtx));
+            toolResult = await timedSpan(deps, toolName, proposalArgs, () => dispatchActionForced(action, proposalArgs, executionContext));
           } catch {
             messages.push({
               role: 'tool',
@@ -617,7 +636,8 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
       // ADR-0045 §1/DEC-2: query_entity's `as:'table'` hint → an inline
       // data_table widget artifact, ALONGSIDE the normal tool event (never
       // instead of it — the model still needs the tool_result to continue).
-      if (toolName === 'query_entity') {
+      sources.record(toolName, toolInput, toolResult);
+      if (toolName === 'query_entity' || toolName === 'read') {
         const widget = buildDataTableWidgetFromQueryResult(toolInput, toolResult);
         if (widget) {
           yield emit('artifact', { payload: { kind: 'widget', widget } });

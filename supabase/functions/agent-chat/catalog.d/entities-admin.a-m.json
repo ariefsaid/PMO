@@ -1,0 +1,77 @@
+{
+  "entities": [
+    {
+      "key": "approval_chain_steps",
+      "table": "approval_chain_steps",
+      "description": {
+        "en": "Approval chain steps: position, role, label and job role that decides",
+        "id": "Langkah rantai persetujuan: urutan, peran, label, dan peran kerja penentu"
+      },
+      "include": [
+        "id",
+        "position",
+        "role",
+        "label",
+        "only_over_plan",
+        "job_role",
+        "created_at"
+      ],
+      "sum": [
+        "position"
+      ],
+      "group": [
+        "role",
+        "label",
+        "job_role"
+      ],
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "cost_disciplines",
+      "table": "cost_disciplines",
+      "description": {
+        "en": "Cost disciplines: code and name, archived when retired",
+        "id": "Disiplin biaya: kode dan nama, diarsipkan saat tidak dipakai"
+      },
+      "include": [
+        "id",
+        "code",
+        "name",
+        "created_at",
+        "archived_at"
+      ],
+      "sum": [],
+      "group": [
+        "code"
+      ],
+      "wave": 2,
+      "aliases": []
+    },
+    {
+      "key": "document_categories",
+      "table": "document_categories",
+      "description": {
+        "en": "Document categories: name, order and system flag",
+        "id": "Kategori dokumen: nama, urutan, dan penanda sistem"
+      },
+      "include": [
+        "id",
+        "name",
+        "sort_order",
+        "is_system",
+        "archived_at",
+        "created_at"
+      ],
+      "sum": [
+        "sort_order"
+      ],
+      "group": [
+        "name",
+        "is_system"
+      ],
+      "wave": 2,
+      "aliases": []
+    }
+  ]
+}

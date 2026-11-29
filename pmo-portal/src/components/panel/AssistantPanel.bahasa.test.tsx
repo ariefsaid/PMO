@@ -23,7 +23,13 @@ vi.mock('@/src/lib/db/agentRuns', () => ({
 }));
 
 const MODE_KEY = 'pmo.agentPanel.mode';
-const ENGLISH = [/\bGood\b/, /\bBad\b/, /\bDock\b/, /\bHistory\b/, /\bNew conversation\b/, /\bClose\b/, /\bAgent assistant\b/, /Assistant:/];
+const ENGLISH = [
+  /\bGood\b/, /\bBad\b/, /\bDock\b/, /\bHistory\b/, /\bNew conversation\b/, /\bClose\b/, /\bOptions\b/,
+  /\bAgent assistant\b/, /Assistant:/, /\bAnswer needed\b/, /\bQuestion \d+ of \d+\b/, /\bContinue\b/,
+  /\bSkip\b/, /\bSomething else\b/, /\bDecision required\b/, /\bApprove\b/, /\bDeny\b/,
+  /\bDismiss approval card\b/, /\bReview\b/, /\bShow steps\b/, /\bFailed\b/, /\bStill working\b/, /\bThought for\b/,
+  /\btool calls?\b/, /\bSearching\b/, /\bReading\b/, /\bPreparing\b/, /\bIn progress\b/,
+];
 
 const ev = (type: AgentEvent['type'], o: Partial<AgentEvent> = {}): AgentEvent => ({
   id: crypto.randomUUID(), runId: 'r1', type, createdAt: new Date().toISOString(), ...o,
@@ -74,8 +80,19 @@ const expectNoEnglish = () => {
 const SCENARIOS: Record<string, AgentEvent[]> = {
   empty: [],
   streaming: [ev('assistant', { text: 'Jawaban sebagian' })],
+  thinking: [
+    ev('status', { payload: { kind: 'step', label: 'Looking up projects…' } }),
+    ev('tool', { payload: { name: 'read', entity: 'projects', rowCount: 2 } }),
+    ev('assistant', { text: 'Ada dua proyek.' }),
+  ],
   'tool call': [ev('tool', { payload: { entity: 'projects', rowCount: 5 } }), ev('assistant', { text: 'Ada 5 proyek.' }), ev('status', { payload: { status: 'completed' } })],
   error: [ev('status', { payload: { status: 'errored', error: 'UPSTREAM_ERROR' } })],
+  approval: [ev('status', { payload: { status: 'needs-approval', pendingId: 'p1', actionName: 'create_activity', humanSummary: 'Catat panggilan', structuredArgs: { project: 'Proyek aktif' } } })],
+  question: [ev('status', { payload: { kind: 'question', questionId: 'q1', prompt: 'Proyek mana?', options: [{ id: 'one', label: 'Proyek utama' }] } })],
+  refused: [
+    ev('status', { payload: { status: 'needs-approval', pendingId: 'p2', actionName: 'create_activity', humanSummary: 'Catat aktivitas', structuredArgs: {} } }),
+    ev('status', { payload: { status: 'errored', error: 'APPROVAL_REFUSED', kind: 'approval-refused', pendingId: 'p2', message: 'Perubahan ditolak oleh basis data.' } }),
+  ],
 };
 
 describe.each(['overlay', 'docked'])('AssistantPanel under Bahasa (%s)', (mode) => {

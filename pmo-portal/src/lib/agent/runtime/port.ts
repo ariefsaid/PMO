@@ -33,6 +33,19 @@ export type AgentEventType =
   | 'status'
   | 'system';
 
+/**
+ * One source of a final answer (FR-ACG-085): a record type read or a guide page found in the turn. Titles are
+ * the type's own description or the page's title — never a record's title or any row value.
+ */
+export interface AnswerSource {
+  kind: 'record' | 'guide';
+  /** Record-type key, or the guide page path. */
+  key: string;
+  title: string;
+  /** In-app path of a guide page. */
+  path?: string;
+}
+
 export interface AgentEvent {
   id: string;
   runId: string;
@@ -40,12 +53,19 @@ export interface AgentEvent {
   text?: string;
   /** tool input/result, terminal { status: AgentRunStatus } — narrowed by type */
   payload?: unknown;
+  /** FR-ACG-085: on a final `assistant` answer, the record types read and guide pages found this turn. No row data. */
+  sources?: AnswerSource[];
   /** ISO-8601 */
   createdAt: string;
 }
 
 export interface RunContext {
   route?: string;
+  /**
+   * FR-ACG-054: the app language the user reads (`'id'` for Bahasa Indonesia). The server validates
+   * it and treats a missing or unknown value as English; `find` ranks this language first.
+   */
+  language?: 'en' | 'id';
   /** @deprecated use entity.id — retained dormant (no caller populates it, DEC-4). */
   entityId?: string;
   /** ADR-0045 §2/§3 — the entity currently in view; a grounding hint, never an authorization signal. */
@@ -88,6 +108,7 @@ export interface SupabaseLike {
 
 /** Deputy context — always carries the caller-JWT supabase client. NEVER service_role. */
 export interface DeputyContext {
+  approvalId?: string;
   jwt: string;
   userId: string;
   orgId: string;
@@ -104,6 +125,12 @@ export interface DeputyContext {
    * write path remain it). Only an explicit `false` is off.
    */
   featureSwitches?: Readonly<Record<string, boolean>> | null;
+  /**
+   * FR-ACG-054 / AC-ACG-033: the user's app language, validated by the handler (`'en'` or `'id'`;
+   * anything else becomes `'en'`). `find` ranks this language first and the prompt tells the model
+   * to answer in it. Absent means English, so an older client keeps working.
+   */
+  language?: 'en' | 'id';
 }
 
 /** ADR-0079 §2: what an async `prepare` returns. `value` becomes the chip's structuredArgs; `summary` its text. */
@@ -129,7 +156,7 @@ export interface AgentAction {
   needsApproval?: (input: unknown, ctx: DeputyContext) => boolean;
   /**
    * ADR-0079 §2: optional async resolution of a confirm action's proposal, run under the deputy context AFTER
-   * `validate` and BEFORE the chip. An action with `prepare` ALWAYS shows the chip.
+   * `validate` and BEFORE the chip. Prepared catalog actions can auto-approve only when explicitly configured.
    */
   prepare?: (input: unknown, ctx: DeputyContext) => Promise<PrepareResult>;
   /** ADR-0079 §2: validates the REPLAYED prepared value on approve (an allow-list rebuild of `prepare`'s value). */
@@ -224,6 +251,8 @@ export interface QuestionPayload {
   prompt: string;
   options: { id: string; label: string }[];
   allowFreeText?: boolean;
+  stepNumber?: number;
+  stepCount?: number;
 }
 
 /** The answer wire shape carried on a re-POST resolving a pending question (DEC-1). */

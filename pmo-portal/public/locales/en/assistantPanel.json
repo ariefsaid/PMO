@@ -1,7 +1,7 @@
 {
   "title": "Ask your agent",
   "visibility": "I only see what you can see.",
-  "readOnly": "Answers are read-only for now.",
+  "capability": "I can find and read your data, draft requests, and submit them after you confirm.",
   "examples": {
     "projectSchedule": "Which of my projects are behind schedule?",
     "openOpportunities": "How many open opportunities do I have this quarter?",
@@ -31,15 +31,15 @@
   "working": "Working on your answer",
   "errorTitle": "Something went wrong",
   "errorBody": "Couldn't get an answer. Retry sends your question again.",
-  "sendLabel": "Send message",
+  "sendLabel": "Send",
   "stopLabel": "Stop generating",
   "askLabel": "Ask a question",
   "dock": "Dock",
   "overlay": "Overlay",
-  "dockLabel": "Dock assistant panel",
-  "overlayLabel": "Switch to overlay",
   "history": "History",
   "newConversation": "New conversation",
+  "options": "Options",
+  "panelOptions": "Assistant options",
   "close": "Close assistant",
   "panelLabel": "Agent assistant",
   "good": "Good",
@@ -81,6 +81,30 @@
   "answerPlaceholder": "Type an answer…",
   "submit": "Submit",
   "approval": {
+    "dismiss": "Dismiss approval card",
+    "reopen": "Review",
+    "refusedFallback": "The change could not be completed.",
+    "detailIndex": "Detail {{index}}",
+    "details": "Details",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "yes": "Yes",
+    "no": "No",
+    "emptyValue": "—",
+    "fields": {
+      "project": "Project",
+      "workOrder": "Work order",
+      "neededBy": "Needed by",
+      "category": "Category",
+      "title": "Title",
+      "date": "Date",
+      "amount": "Amount",
+      "type": "Type",
+      "status": "Status",
+      "note": "Note",
+      "reason": "Reason",
+      "lines": "Lines"
+    },
     "label": "Action approval required",
     "required": "Decision required",
     "approve": "Approve",
@@ -99,6 +123,16 @@
     "slower": "This is taking a little longer than usual — you can keep waiting, or stop and try again."
   },
   "toolChips": {
+    "callCount_one": "{{count}} tool call",
+    "callCount_other": "{{count}} tool calls",
+    "listLabel": "Tool calls",
+    "more": "+{{count}} more",
+    "searching": "Searching",
+    "reading": "Reading",
+    "lookingUp": "Looking up",
+    "preparing": "Preparing",
+    "rowCount_one": "{{count}} row",
+    "rowCount_other": "{{count}} rows",
     "lookedUp": "Looked up {{entity}}",
     "lookedUpRows": "Looked up {{entity}} · {{count}} rows",
     "checking": "Checking your data…"
@@ -112,6 +146,9 @@
     "too_slow": "Too slow"
   },
   "activity": {
+    "searchCatalog": "Searching the catalog",
+    "readingWorkOrders": "Reading work orders",
+    "preparingMaterialRequest": "Preparing a material request",
     "doubleChecking": "Double-checking the answer",
     "lookingUp": "Looking up {{entity}}",
     "projects": "Checking your projects",
@@ -128,6 +165,18 @@
     "generic": "{{label}}"
   },
   "entities": {
+    "catalog": "catalog",
+    "change": "change",
+    "work_orders": "work orders",
+    "material_requests": "material requests",
+    "daily_site_reports": "daily site reports",
+    "expense_claims": "expense claims",
+    "timesheets": "timesheets",
+    "stock_items": "stock items",
+    "overdue_work": "overdue work",
+    "stock_on_hand": "stock on hand",
+    "stock_movements": "stock movements",
+    "record": "records",
     "projects": "projects",
     "tasks": "tasks",
     "companies": "companies",
@@ -158,5 +207,42 @@
   "loadFailed": "The assistant could not load.",
   "widgetFallback": "This result couldn't be displayed.",
   "widgetNoun": "items",
-  "elapsedSeconds": "{{count}}s"
+  "elapsedSeconds": "{{count}}s",
+  "thinking": {
+    "thoughtFor_one": "Thought for {{count}} second",
+    "thoughtFor_other": "Thought for {{count}} seconds"
+  },
+  "activityRow": {
+    "done": "Done",
+    "inProgress": "In progress",
+    "failed": "Failed",
+    "found_one": "{{count}} result",
+    "found_other": "{{count}} results"
+  },
+  "error": {
+    "showSteps": "Show steps"
+  },
+  "question": {
+    "step": "{{current}}/{{total}}",
+    "skip": "Skip",
+    "skipAnswer": "Skip",
+    "continue": "Continue",
+    "somethingElse": "Something else…"
+  },
+  "contextCards": {
+    "label": "Context cards",
+    "allChunks": "All chunks {{count}}",
+    "characterCount_one": "{{count}} character",
+    "characterCount_other": "{{count}} characters"
+  },
+  "recordsTable": {
+    "label": "Records table",
+    "rowNumber": "#",
+    "value": "Record"
+  },
+  "turnSummary": {
+    "toolCalls_one": "{{count}} tool call",
+    "toolCalls_other": "{{count}} tool calls",
+    "duration": "{{count}}s"
+  }
 }

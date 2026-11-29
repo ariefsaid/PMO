@@ -1,0 +1,80 @@
+{
+  "entities": [
+    {
+      "key": "work_orders",
+      "table": "work_orders",
+      "description": {
+        "en": "Work orders (client jobs): number, title, status, dates and order value.",
+        "id": "Perintah kerja (pekerjaan klien): nomor, judul, status, tanggal, dan nilai pesanan."
+      },
+      "aliases": ["work order", "work orders", "wo", "client work order", "perintah kerja", "spk", "surat perintah kerja", "pekerjaan klien"],
+      "include": ["id", "project_id", "wo_number", "title", "status", "order_date", "start_date", "end_date", "order_value", "currency", "closing_value", "responsible_person_id"],
+      "sum": ["order_value", "closing_value"],
+      "group": ["project_id", "status", "currency"],
+      "money": false,
+      "wave": 1,
+      "link": "/work-orders/:id"
+    },
+    {
+      "key": "work_order_lines",
+      "table": "work_order_lines",
+      "description": {
+        "en": "Work order scope lines: the contract quantity of each bill-of-quantities item.",
+        "id": "Baris lingkup perintah kerja: kuantitas kontrak tiap item bill of quantities."
+      },
+      "aliases": ["work order line", "work order lines", "scope line", "contract quantity", "boq line", "baris perintah kerja", "kuantitas kontrak", "lingkup pekerjaan"],
+      "include": ["id", "work_order_id", "boq_item_id", "quantity", "created_at"],
+      "sum": ["quantity"],
+      "group": ["work_order_id", "boq_item_id"],
+      "readRoles": ["Admin", "Executive", "Project Manager", "Finance"],
+      "money": true,
+      "wave": 1
+    },
+    {
+      "key": "work_order_acceptances",
+      "table": "work_order_acceptances",
+      "description": {
+        "en": "Work order acceptances: when the client confirmed work, final or partial.",
+        "id": "Berita acara perintah kerja: kapan klien mengonfirmasi pekerjaan, final atau sebagian."
+      },
+      "aliases": ["acceptance", "work order acceptance", "berita acara", "bap", "serah terima", "konfirmasi pekerjaan"],
+      "include": ["id", "project_id", "work_order_id", "acceptance_date", "is_final", "status", "note", "confirmed_at", "withdrawn_at"],
+      "sum": [],
+      "group": ["project_id", "work_order_id", "status", "is_final"],
+      "readRoles": ["Admin", "Executive", "Project Manager", "Finance"],
+      "money": true,
+      "wave": 1
+    },
+    {
+      "key": "quantity_change_requests",
+      "table": "quantity_change_requests",
+      "description": {
+        "en": "Quantity change requests: contract quantity changes and where each one stands.",
+        "id": "Permintaan perubahan kuantitas: perubahan kuantitas kontrak dan statusnya."
+      },
+      "aliases": ["quantity change", "quantity change request", "qcr", "perubahan kuantitas", "permintaan perubahan kuantitas", "tambah kurang"],
+      "include": ["id", "project_id", "work_order_id", "status", "note", "sent_date", "client_reference", "decision_date", "created_at"],
+      "sum": [],
+      "group": ["project_id", "work_order_id", "status"],
+      "readRoles": ["Admin", "Executive", "Project Manager", "Finance"],
+      "money": false,
+      "wave": 1,
+      "link": "/quantity-changes/:id"
+    },
+    {
+      "key": "project_stage_entries",
+      "table": "project_stage_entries",
+      "description": {
+        "en": "Project pipeline stage history: each stage a project entered and its date.",
+        "id": "Riwayat tahap pipeline proyek: setiap tahap yang dimasuki proyek dan tanggalnya."
+      },
+      "aliases": ["stage history", "project stage", "pipeline stage", "riwayat tahap", "tahap proyek", "pipeline"],
+      "include": ["id", "project_id", "stage", "entered_on", "position", "source"],
+      "sum": [],
+      "group": ["project_id", "stage", "source"],
+      "planKey": "sales_pipeline",
+      "money": false,
+      "wave": 2
+    }
+  ]
+}

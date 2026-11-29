@@ -1,7 +1,7 @@
 {
   "title": "Tanya asisten Anda",
   "visibility": "Saya hanya dapat melihat data yang dapat Anda lihat.",
-  "readOnly": "Untuk saat ini, jawaban hanya dapat dibaca.",
+  "capability": "Saya dapat mencari dan membaca data, menyiapkan draf permintaan, dan mengirimkannya setelah Anda menyetujui.",
   "examples": {
     "projectSchedule": "Proyek saya mana yang terlambat dari jadwal?",
     "openOpportunities": "Berapa peluang terbuka yang saya miliki pada kuartal ini?",
@@ -31,15 +31,15 @@
   "working": "Sedang menyiapkan jawaban",
   "errorTitle": "Terjadi kesalahan",
   "errorBody": "Tidak dapat memperoleh jawaban. Coba lagi akan mengirim ulang pertanyaan Anda.",
-  "sendLabel": "Kirim pesan",
+  "sendLabel": "Kirim",
   "stopLabel": "Berhenti membuat jawaban",
   "askLabel": "Ajukan pertanyaan",
   "dock": "Sematkan",
   "overlay": "Melayang",
-  "dockLabel": "Sematkan panel asisten",
-  "overlayLabel": "Ubah ke mode melayang",
   "history": "Riwayat",
   "newConversation": "Percakapan baru",
+  "options": "Opsi",
+  "panelOptions": "Opsi asisten",
   "close": "Tutup asisten",
   "panelLabel": "Asisten agen",
   "good": "Bagus",
@@ -80,6 +80,30 @@
   "answerPlaceholder": "Ketik jawaban…",
   "submit": "Kirim",
   "approval": {
+    "dismiss": "Tutup kartu persetujuan",
+    "reopen": "Tinjau",
+    "refusedFallback": "Perubahan tidak dapat diselesaikan.",
+    "detailIndex": "Rincian {{index}}",
+    "details": "Rincian",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} item",
+    "yes": "Ya",
+    "no": "Tidak",
+    "emptyValue": "—",
+    "fields": {
+      "project": "Proyek",
+      "workOrder": "Perintah kerja",
+      "neededBy": "Dibutuhkan pada",
+      "category": "Kategori",
+      "title": "Judul",
+      "date": "Tanggal",
+      "amount": "Jumlah",
+      "type": "Jenis",
+      "status": "Status",
+      "note": "Catatan",
+      "reason": "Alasan",
+      "lines": "Baris"
+    },
     "label": "Persetujuan tindakan diperlukan",
     "required": "Keputusan diperlukan",
     "approve": "Setujui",
@@ -98,6 +122,16 @@
     "biggerLast_one": "Ini pertanyaan yang lebih besar — {{count}} langkah selesai sejauh ini (terakhir: {{last}}). Anda dapat menunggu atau berhenti."
   },
   "toolChips": {
+    "callCount_one": "{{count}} panggilan alat",
+    "callCount_other": "{{count}} panggilan alat",
+    "listLabel": "Panggilan alat",
+    "more": "+{{count}} lainnya",
+    "searching": "Mencari",
+    "reading": "Membaca",
+    "lookingUp": "Memeriksa",
+    "preparing": "Menyiapkan",
+    "rowCount_one": "{{count}} baris",
+    "rowCount_other": "{{count}} baris",
     "lookedUp": "Memeriksa {{entity}}",
     "lookedUpRows": "Memeriksa {{entity}} · {{count}} baris",
     "checking": "Memeriksa data Anda…"
@@ -111,6 +145,9 @@
     "too_slow": "Terlalu lambat"
   },
   "activity": {
+    "searchCatalog": "Mencari di katalog",
+    "readingWorkOrders": "Membaca perintah kerja",
+    "preparingMaterialRequest": "Menyiapkan permintaan material",
     "doubleChecking": "Memeriksa ulang jawaban",
     "lookingUp": "Memeriksa {{entity}}",
     "projects": "Memeriksa proyek Anda",
@@ -127,6 +164,18 @@
     "generic": "Sedang bekerja"
   },
   "entities": {
+    "catalog": "katalog",
+    "change": "perubahan",
+    "work_orders": "perintah kerja",
+    "material_requests": "permintaan material",
+    "daily_site_reports": "laporan harian lokasi",
+    "expense_claims": "klaim biaya",
+    "timesheets": "lembar waktu",
+    "stock_items": "barang stok",
+    "overdue_work": "pekerjaan terlambat",
+    "stock_on_hand": "stok tersedia",
+    "stock_movements": "pergerakan stok",
+    "record": "catatan",
     "projects": "proyek",
     "tasks": "tugas",
     "companies": "perusahaan",
@@ -158,5 +207,42 @@
   "widgetFallback": "Hasil ini tidak dapat ditampilkan.",
   "widgetNoun": "butir",
   "attachmentsReady_one": "{{count}} lampiran siap",
-  "elapsedSeconds": "{{count}} dtk"
+  "elapsedSeconds": "{{count}} dtk",
+  "thinking": {
+    "thoughtFor_one": "Berpikir selama {{count}} detik",
+    "thoughtFor_other": "Berpikir selama {{count}} detik"
+  },
+  "activityRow": {
+    "done": "Selesai",
+    "inProgress": "Sedang berlangsung",
+    "failed": "Gagal",
+    "found_one": "{{count}} hasil",
+    "found_other": "{{count}} hasil"
+  },
+  "error": {
+    "showSteps": "Tampilkan langkah"
+  },
+  "question": {
+    "step": "{{current}}/{{total}}",
+    "skip": "Lewati",
+    "skipAnswer": "Lewati",
+    "continue": "Lanjutkan",
+    "somethingElse": "Lainnya…"
+  },
+  "contextCards": {
+    "label": "Kartu konteks",
+    "allChunks": "Semua potongan {{count}}",
+    "characterCount_one": "{{count}} karakter",
+    "characterCount_other": "{{count}} karakter"
+  },
+  "recordsTable": {
+    "label": "Tabel catatan",
+    "rowNumber": "#",
+    "value": "Catatan"
+  },
+  "turnSummary": {
+    "toolCalls_one": "{{count}} panggilan alat",
+    "toolCalls_other": "{{count}} panggilan alat",
+    "duration": "{{count}} dtk"
+  }
 }

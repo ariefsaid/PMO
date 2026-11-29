@@ -85,7 +85,7 @@ const STRUCTURAL_ALLOW = [
   { path: 'pmo-portal/src/components/integrations/TaskListMatchReview.tsx', rule: 'raw-control', count: 2, reason: 'Existing integration review controls are outside A1 ownership and are retained as shipped.' },
   { path: 'pmo-portal/src/components/legal/AnalyticsOptOutToggle.tsx', rule: 'raw-control', count: 1, reason: 'The native toggle input supplies the existing consent control semantics; this is outside A1 ownership.' },
   { path: 'pmo-portal/src/components/panel/ArtifactSlot.tsx', rule: 'raw-control', count: 1, reason: 'Existing artifact input is outside A1 ownership and is retained as shipped.' },
-  { path: 'pmo-portal/src/components/panel/QuestionChips.tsx', rule: 'raw-control', count: 1, reason: 'Existing question entry control is outside A1 ownership and is retained as shipped.' },
+  { path: 'pmo-portal/src/components/panel/QuestionChips.tsx', rule: 'raw-control', count: 3, reason: 'The question card owns its native option radios and free-text answer field; there is no shared radio-field primitive.' },
   { path: 'pmo-portal/src/components/ui/DataTableDesktop.tsx', rule: 'raw-control', count: 1, reason: 'The shared table owns its native selection control to preserve the browser checkbox semantics.' },
   { path: 'pmo-portal/src/components/ui/DateField.tsx', rule: 'raw-control', count: 2, reason: 'DateField owns the typed input and the coarse-pointer native date input that implement the shared date field.' },
   { path: 'pmo-portal/src/components/ui/FormFields.tsx', rule: 'raw-control', count: 6, reason: 'FormFields owns the native input, select and textarea elements that implement the shared field primitives.' },

@@ -458,6 +458,9 @@ verify_jwt = false
 [functions.agent-chat]
 verify_jwt = false
 
+[functions.mcp-catalog]
+verify_jwt = false
+
 # ── Edge Function: agent-dispatch ─────────────────────────────────────────────
 # verify_jwt = false: this endpoint is invoked once per minute by the pg_cron job (migration
 # 0048) via net.http_post — the caller is Postgres, not a browser/end-user JWT. The handler
