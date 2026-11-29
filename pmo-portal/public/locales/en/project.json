@@ -1258,6 +1258,7 @@
       "openCountTooltip": "Count of visible tasks in this phase whose status is not Done. Source: current project task list and filters.",
       "openCount": "{{count}} open",
       "noFilteredTasksInGroup": "No tasks in this phase match the current filters.",
+      "noFilteredTasksInWorkOrder": "No tasks in this work order match the current filters.",
       "doneCount": "{{count}} done",
       "openFullRecord": "Open full page",
       "drawer": {
@@ -1347,6 +1348,8 @@
         "moved": "Task moved"
       },
       "addGrouping": "Add group",
+      "groupBy": { "label": "Group by", "phase": "Group by: Phase and task group", "workOrder": "Group by: Work order" },
+      "noWorkOrder": "No work order",
       "newTaskGroup": "Task group",
       "newPhase": "Phase"
     },

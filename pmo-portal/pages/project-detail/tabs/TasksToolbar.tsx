@@ -13,7 +13,7 @@ import {
   ViewToggle,
 } from '@/src/components/ui';
 import type { TaskStatus } from '@/src/lib/db/tasks';
-import { STATUSES, STATUS_OPTIONS, type ViewMode, type TaskScope, type BulkAction } from './taskViewModel';
+import { STATUSES, STATUS_OPTIONS, type GroupMode, type ViewMode, type TaskScope, type BulkAction } from './taskViewModel';
 import type { ProfileRow } from '@/src/lib/db/profiles';
 import { DateField } from '@/src/components/ui/DateField';
 
@@ -39,6 +39,9 @@ const TasksToolbar: React.FC<{
   workOrderFilter: string;
   onWorkOrderFilter: (value: string) => void;
   workOrderOptions: { value: string; label: string }[];
+  /** #3192: how the list is grouped; the control shows only on the list view. */
+  groupMode: GroupMode;
+  onGroupMode: (mode: GroupMode) => void;
   statusFilter: TaskStatus | 'all';
   onStatusFilter: (value: TaskStatus | 'all') => void;
   assigneeFilter: string;
@@ -85,6 +88,8 @@ const TasksToolbar: React.FC<{
   workOrderFilter,
   onWorkOrderFilter,
   workOrderOptions,
+  groupMode,
+  onGroupMode,
   statusFilter,
   onStatusFilter,
   assigneeFilter,
@@ -223,6 +228,14 @@ const TasksToolbar: React.FC<{
               ]}
             />
           </div>
+          {view === 'list' && <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+            <SelectField id="tasks-group-by" hideLabel
+              label={t('projectDetail.tasks.groupBy.label', 'Group by')} value={groupMode} onChange={(value) => onGroupMode(value as GroupMode)}
+              options={[
+                { value: 'phase', label: t('projectDetail.tasks.groupBy.phase', 'Group by: Phase and task group') },
+                { value: 'workOrder', label: t('projectDetail.tasks.groupBy.workOrder', 'Group by: Work order') },
+              ]} />
+          </div>}
           <div className="min-w-0 basis-full xl:basis-auto xl:flex-1">
             {/* F6: the shared list-toolbar search (SearchMini) — same shell, magnifier and
                 searchbox role the FilterBar/DataTable toolbars give. TextField has no leading
