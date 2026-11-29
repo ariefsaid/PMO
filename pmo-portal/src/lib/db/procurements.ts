@@ -32,7 +32,8 @@ export type ProcurementWithRefs = ProcurementRow & {
 
 /** Every non-empty external reference on a case's PR / PO / vendor-invoice records, in that order. */
 export function externalRefsOf(p: ProcurementWithRefs): string[] {
-  return [...(p.pr_refs ?? []), ...(p.po_refs ?? []), ...(p.vi_refs ?? [])]
+  // PERF-1130: the company list does not read the three reference embeds; the nested PR / PO / invoice rows it already reads carry the same field.
+  return [...(p.pr_refs ?? p.purchase_requests ?? []), ...(p.po_refs ?? p.purchase_orders ?? []), ...(p.vi_refs ?? p.procurement_invoices ?? [])]
     .map((r) => r.external_ref)
     .filter((v): v is string => !!v);
 }
@@ -41,7 +42,7 @@ const SELECT =
   '*, project:projects(name,short_name,code), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name), open_commitment:procurement_open_commitment';
 
 /** The shared list's open commitment is NOT embedded: the per-row SQL function costs ~4.6 ms a row, so
- *  `attachOpenCommitments` reads it for every listed row in one set-based call (`procurement_open_commitments`). */
+ *  `attachOpenCommitments` reads it for a project's rows in one set-based call (`procurement_open_commitments`). */
 const SELECT_SHARED_LIST =
   '*, project:projects(name,short_name,code,project_manager_id), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name)';
 
@@ -70,6 +71,14 @@ const SELECT_LEAN_DETAILS =
 
 const SELECT_WITH_SHARED_DETAILS =
   `${SELECT_SHARED_LIST}, ${PROCUREMENT_LIST_DETAILS}, pr_refs:purchase_requests(external_ref), po_refs:purchase_orders(external_ref), vi_refs:procurement_invoices(external_ref)`;
+
+/**
+ * PERF-1130: the company procurement list (table, board, grouped view, KPI tiles, export, drawer) reads exactly these
+ * columns of a purchase; the other 26 are null on most rows and were ~60% of every page. The record page reads its own
+ * detail. The PR / PO / invoice references come from the nested rows below, not from three more embeds of the same tables.
+ */
+const COMPANY_LIST_COLUMNS = 'id,title,code,pr_number,status,currency,total_value,created_at,updated_at,project_id,vendor_id,requested_by_id,budget_category';
+const COMPANY_LIST_SELECT = `${COMPANY_LIST_COLUMNS}, ${SELECT_SHARED_LIST.replace(/^\*, /, '')}, ${PROCUREMENT_LIST_DETAILS}`;
 
 /** The shared project list carries the same finance and stage inputs as the company-wide list. */
 const PROJECT_DETAIL_SELECT = `${SELECT_WITH_SHARED_DETAILS}`;
@@ -257,11 +266,7 @@ export async function listProcurements(
   opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
 ): Promise<ProcurementWithRefs[]> {
   const scopeFilter = opts?.scope ? await ownAndManagedFilter(opts.scope.userId) : null;
-  const selection = opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? SELECT_WITH_SHARED_DETAILS : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
-  // PERF-1129: a page's open commitments need only that page's ids, so each read starts as the page arrives and
-  // runs while the next page loads (the upload and the download are separate links on a phone); the approval
-  // routes are read beside them, not after. Same rows and figures as the read-everything-then-attach order.
-  const pending: Promise<Map<string, number | null>>[] = [];
+  const selection = opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? COMPANY_LIST_SELECT : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
   const filtered = <Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q): Q => {
     let q = query;
     if (opts?.status) q = q.eq('status', opts.status);
@@ -278,18 +283,10 @@ export async function listProcurements(
     },
     // The same filters as the pages: RLS and the scope decide which rows exist for the probe, exactly as they do for a page.
     (offset) => filtered(supabase.from(priceSource('procurements') as 'procurements').select('id')).order('id', { ascending: true }).range(offset, offset) as unknown as PromiseLike<{ data: { id: string }[] | null; error: { message: string; code?: string } | null }>,
-    selection === SELECT_WITH_SHARED_DETAILS ? (page) => {
-      if (page.length === 0) return;
-      const read = readOpenCommitments(page.map((r) => r.id));
-      read.catch(() => undefined); // surfaced by the await below; a failed page scan must not leave this one unhandled
-      pending.push(read);
-    } : undefined,
   );
-  const [maps, routed] = await Promise.all([Promise.all(pending), attachApprovalRoutes(data)]);
-  if (maps.length === 0) return routed;
-  const byId = new Map<string, number | null>();
-  for (const part of maps) for (const [id, amount] of part) byId.set(id, amount);
-  return withOpenCommitments(routed, byId);
+  // PERF-1130: no list screen reads `open_commitment` (budget and project money read the project's own list), so the
+  // company list no longer asks the server for it: five 1,000-id uploads and replies on a 5,000-purchase organisation.
+  return attachApprovalRoutes(data);
 }
 
 /**
