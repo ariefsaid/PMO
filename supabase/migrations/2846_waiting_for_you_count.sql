@@ -100,14 +100,15 @@ begin
   -- expense claims: Submitted, the viewer outranks them (Admin·Executive·PM·Finance), they are not
   -- the claimant, and the route says the viewer decides (`isAwaitingViewer`). An `admin` route waits
   -- for an Admin ONLY (DD-APR-5) — deliberately narrower than the procurement arm above. The inbox
-  -- list reads the newest 200 claims; the same cap and order here keep the two counts equal.
+  -- caps the claimant-agnostic list at the newest 200 FIRST and excludes the viewer's own claims
+  -- only after (expenseClaims.list + claimsAwaitingViewer), so the cap here excludes nobody: the
+  -- self-SoD sits outside the limit, exactly one step behind it.
   v_total := v_total + (
     with wanted as (
-      select e.id
+      select e.id, e.claimant_id
         from public.expense_claims e
        where e.org_id = v_org
          and e.status = 'Submitted'
-         and e.claimant_id <> v_uid
        order by e.created_at desc, e.id desc
        limit 200
     ), routes as (
@@ -116,7 +117,8 @@ begin
     select count(*)
       from wanted w
       left join routes r on r.claim_id = w.id
-     where v_role in ('Admin', 'Executive', 'Project Manager', 'Finance')
+     where w.claimant_id <> v_uid
+       and v_role in ('Admin', 'Executive', 'Project Manager', 'Finance')
        and (r.route is null
             or r.route = 'flat'
             or (r.route = 'admin' and v_role = 'Admin')

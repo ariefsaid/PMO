@@ -7,7 +7,7 @@
 -- here their wiring into the sum is proven, and the client-mirrored arms (timesheets, expense,
 -- invoice, imprest, procurement) are proven rule by rule.
 begin;
-select plan(14);
+select plan(17);
 
 -- ── organisations and people ──────────────────────────────────────────────
 insert into organizations (id, name, default_currency, leave_requests_enabled, leave_approver_role) values
@@ -56,11 +56,13 @@ insert into projects (id, org_id, name, status, currency) values
   ('28460000-0000-0000-0000-00000000000c','28460000-0000-0000-0000-00000000000a','2838 project','Ongoing Project','USD');
 
 -- ── org A seeds ───────────────────────────────────────────────────────────
--- timesheets: the manager queue
+-- timesheets: the manager queue — plus the ADMIN'S OWN Submitted sheet (d8), so the arm's
+-- self-exclusion is provable: deleting `user_id <> v_uid` turns the Admin assertion red (11 vs 10).
 insert into timesheets (id, org_id, user_id, week_start_date, status) values
   ('28460000-0000-0000-0000-0000000000d5','28460000-0000-0000-0000-00000000000a','28460000-0000-0000-0000-0000000000a5','2026-11-23','Submitted'),  -- PM's report; Admin too; Exec not
   ('28460000-0000-0000-0000-0000000000d6','28460000-0000-0000-0000-00000000000a','28460000-0000-0000-0000-0000000000a3','2026-11-23','Submitted'),  -- unmanaged; Executive's queue; never the PM's own
-  ('28460000-0000-0000-0000-0000000000d7','28460000-0000-0000-0000-00000000000a','28460000-0000-0000-0000-0000000000a5','2026-11-16','Approved');     -- decided; nobody's queue
+  ('28460000-0000-0000-0000-0000000000d7','28460000-0000-0000-0000-00000000000a','28460000-0000-0000-0000-0000000000a5','2026-11-16','Approved'),     -- decided; nobody's queue
+  ('28460000-0000-0000-0000-0000000000d8','28460000-0000-0000-0000-00000000000a','28460000-0000-0000-0000-0000000000a1','2026-11-23','Submitted');  -- the Admin's own sheet: queued, yet never in their count
 -- expense claims: flat routes (no project), rank + claimant SoD
 insert into expense_claims (id, org_id, title, claimant_id, status) values
   ('28460000-0000-0000-0000-0000000000a8','28460000-0000-0000-0000-00000000000a','e1','28460000-0000-0000-0000-0000000000a5','Submitted'),
@@ -102,11 +104,17 @@ insert into work_orders (id, org_id, project_id, title, status, tax_treatment, t
 insert into work_order_acceptances (id, org_id, project_id, work_order_id, acceptance_date, status, prepared_by) values
   ('28460000-0000-0000-0000-000000000dc1','28460000-0000-0000-0000-00000000000a','28460000-0000-0000-0000-00000000000c','28460000-0000-0000-0000-0000000000db','2026-11-27','Draft','28460000-0000-0000-0000-0000000000a5');
 
--- ── org B seeds: the 200-cap and Odoo-owned revenue ───────────────────────
-insert into expense_claims (id, org_id, title, claimant_id, status)
+-- ── org B seeds: the 200-cap, the cap/self order, and Odoo-owned revenue ─────────────
+-- 201 Submitted claims by b2 (oldest first) PLUS the Admin's own claim as the NEWEST row: the
+-- inbox caps the claimant-agnostic list at 200 FIRST, so the Admin's own claim sits INSIDE the cap
+-- and one of b2's claims falls out; the self-SoD applies only after. 199 others for the Admin —
+-- never 200.
+insert into expense_claims (id, org_id, title, claimant_id, status, created_at)
 select ('28460000-0000-0000-0000-0000000b' || lpad(g::text, 4, '0'))::uuid, '28460000-0000-0000-0000-00000000000b', 'cap ' || g,
-       '28460000-0000-0000-0000-0000000000b2', 'Submitted'
+       '28460000-0000-0000-0000-0000000000b2', 'Submitted', '2026-01-01 00:00Z'::timestamptz + (g || ' minutes')::interval
   from generate_series(1, 201) g;
+insert into expense_claims (id, org_id, title, claimant_id, status, created_at) values
+  ('28460000-0000-0000-0000-0000000000bf','28460000-0000-0000-0000-00000000000b','own newest','28460000-0000-0000-0000-0000000000b1','Submitted','2026-03-01 00:00Z');
 insert into external_domain_ownership (org_id, domain, external_tier) values
   ('28460000-0000-0000-0000-00000000000b','revenue','odoo');
 insert into sales_invoices (id, org_id, status, pmo_native, author_user_id, tax_treatment, tax_amount, amount, currency, native_lines) values
@@ -135,23 +143,29 @@ select x.id::uuid, '28460000-0000-0000-0000-00000000000c', x.title, 'Requested',
   join purchase_types t on t.org_id = '28460000-0000-0000-0000-00000000000c' and t.name = 'Goods';
 
 -- ── the calls ─────────────────────────────────────────────────────────────
+-- The grants: exactly authenticated may execute this read — never anon, never the public role.
+-- (Privilege inspection of another role needs the connection owner, so this runs before the JWT blocks.)
+select is(has_function_privilege('anon', 'public.my_waiting_for_you_count()', 'execute'), false, 'anon cannot execute the waiting count');
+select is(has_function_privilege('authenticated', 'public.my_waiting_for_you_count()', 'execute'), true, 'authenticated can execute the waiting count');
+
 set local role authenticated;
 
--- Org A: every arm's rule holds, per role. Expected sums:
---   Admin:  timesheets 2 (queue + unmanaged) + expense 2 (rank; own e3 excluded) + imprest 3
---           (i1 + both replenishments; own i2 and r2's pay excluded) + invoice 1 (v1; v2 own, v3
---           unattributable, v4 in the author set) + BAST 1 + leave can_decide (the read's own rule)
---   Exec:   timesheets 1 + expense 3 + imprest 2
---   PM:     timesheets 1 + expense 3 + imprest 2 + medical 1
---   Finance:expense 3 + imprest 1 (r2's pay) + invoice 2 + BAST 1
+-- Org A: every arm's rule holds, per role. Expected sums (float custodied by the Executive):
+--   Admin:  timesheets 2 (t1 + unmanaged t2; own d8 sheet excluded) + expense 2 (rank; own e3
+--           excluded) + imprest 3 (i1 + r1 + r3; own i2 and r2's pay excluded) + invoice 1 (v1; v2
+--           own, v3 unattributable, v4 in the author set) + BAST 1 + leave can_decide (the read's
+--           own rule)
+--   Exec:   timesheets 2 (the unmanaged owners t2 and t4) + expense 3 + imprest 0 (they custody the float)
+--   PM:     timesheets 1 (t1; own t2 excluded) + expense 3 + imprest 2 + medical 1
+--   Finance:expense 3 + imprest 4 (i1, i2, r1, r2 pay) + invoice 2 + BAST 1
 --   Engineer: nothing (requester/author/claimant SoD everywhere + rank gates)
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is(public.my_waiting_for_you_count()::bigint,
   2 + 2 + 3 + 1 + 1 + (select count(*) from public.leave_requests_visible() where can_decide),
-  'Admin: queue + rank + SoD arms plus the leave read''s own can_decide rows');
+  'Admin: queue + rank + SoD arms plus the leave read''s own can_decide rows — their own queued sheet d8 never counts');
 
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000a2","role":"authenticated"}';
-select is(public.my_waiting_for_you_count()::bigint, (1 + 3 + 0)::bigint, 'Executive: unmanaged timesheet + flat claims; the float they custody keeps every site-cash row away');
+select is(public.my_waiting_for_you_count()::bigint, (2 + 3 + 0)::bigint, 'Executive: both unmanaged sheets + flat claims; the float they custody keeps every site-cash row away');
 
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000a3","role":"authenticated"}';
 select is(public.my_waiting_for_you_count()::bigint, (1 + 3 + 2 + 1)::bigint, 'PM: line-manager queue + claims + plans + the medical release they decide');
@@ -166,10 +180,10 @@ select is(public.my_waiting_for_you_count()::bigint,
 
 -- Org B: the 200-row expense cap holds and the ERP tier owns the invoice arm.
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(public.my_waiting_for_you_count()::bigint, (200 + 1)::bigint, 'Org B Admin: 201 claims cap at the list''s 200; the Odoo draft counts, the PMO copy does not');
+select is(public.my_waiting_for_you_count()::bigint, (199 + 1)::bigint, 'Org B Admin: cap FIRST (claimant-agnostic 200 newest), own newest claim dropped after — 199 of 201 others + the Odoo draft, never the PMO copy');
 
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000b3","role":"authenticated"}';
-select is(public.my_waiting_for_you_count()::bigint, 200::bigint, 'Org B PM: same cap, no invoice role');
+select is(public.my_waiting_for_you_count()::bigint, 200::bigint, 'Org B PM: the cap includes the Admin''s own claim (claimant-agnostic), no invoice role');
 
 -- Org C: the procurement mirror. For each caller, the arm equals the route read's own predicate —
 -- the rank gate, the requester SoD and the route kinds — with the route read called under the same
@@ -207,7 +221,7 @@ select is(public.my_waiting_for_you_count()::bigint, 0::bigint, 'Org C Engineer:
 
 -- Isolation: org A's rows never reach org B or C.
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(public.my_waiting_for_you_count()::bigint, 201::bigint, 'Org B Admin: exactly org B''s 200 capped claims + 1 ERP draft — no org A kind leaks in');
+select is(public.my_waiting_for_you_count()::bigint, 200::bigint, 'Org B Admin: exactly org B''s 199 capped claims + 1 ERP draft — no org A kind leaks in');
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000c1","role":"authenticated"}';
 select ok(public.my_waiting_for_you_count() <= 4, 'Org C''s number comes from org C''s procurements alone');
 
@@ -216,5 +230,13 @@ set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000a7","r
 select throws_ok('select public.my_waiting_for_you_count()', '42501');
 set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000a6","role":"authenticated"}';
 select throws_ok('select public.my_waiting_for_you_count()', '42501');
+
+-- Module-disabled parity: with leave switched off, the read it mirrors returns nothing, so the
+-- count's leave arm adds nothing — the Admin's number drops to the non-leave arms alone.
+reset role;  -- the settings write is an operator action; organizations RLS keeps members read-only
+update organizations set leave_requests_enabled = false where id = '28460000-0000-0000-0000-00000000000a';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"28460000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is(public.my_waiting_for_you_count()::bigint, 9::bigint, 'Leave off: the module-disabled arm adds nothing — 2+2+3+1+1, no leave rows');
 
 rollback;
