@@ -25,6 +25,8 @@ export const DEFAULT_MAX_CLIENT_AGE_DAYS = 7;
 export const JUST_OPENED_MS = 15_000;
 /** Navigation and tab-return checks are spaced out so a busy session does not poll the server. */
 export const UPDATE_CHECK_MIN_GAP_MS = 60_000;
+/** The first server check waits until the opening screen has had its data requests; the browser already checks the worker file on every navigation. */
+export const INITIAL_CHECK_DELAY_MS = 3_000;
 export const VERSION_SIGNAL_URL = '/version.json';
 export const APP_CACHE_PREFIX = 'pmo-app-';
 
@@ -105,14 +107,16 @@ async function readVersionSignal(): Promise<{ minBuiltAt?: string; maxAgeDays?: 
 }
 
 /** Looks for a newer release and re-reads the server's minimum. Spaced by UPDATE_CHECK_MIN_GAP_MS unless forced. */
-export async function checkForAppUpdate(force = false): Promise<void> {
+export async function checkForAppUpdate(force = false, { lookForWorker = true } = {}): Promise<void> {
   const now = Date.now();
   if (!force && now - lastCheck < UPDATE_CHECK_MIN_GAP_MS) return;
   lastCheck = now;
-  try {
-    await registration?.update();
-  } catch {
-    // Offline or blocked: keep what is running.
+  if (lookForWorker) {
+    try {
+      await registration?.update();
+    } catch {
+      // Offline or blocked: keep what is running.
+    }
   }
   const signal = await readVersionSignal();
   required = isClientTooOld(__BUILD_TIME__, Date.now(), signal);
@@ -174,8 +178,11 @@ export function registerServiceWorker(): void {
           document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') void checkForAppUpdate();
           });
+          // The age rule needs no network: decide it now. The server's minimum is read once the opening screen is up.
+          required = isClientTooOld(__BUILD_TIME__, Date.now(), null);
+          lastCheck = Date.now(); // the open counts as a check; navigations right after it do not repeat it
           refreshStatus();
-          void checkForAppUpdate(true);
+          setTimeout(() => void checkForAppUpdate(true, { lookForWorker: false }), INITIAL_CHECK_DELAY_MS);
         })
         .catch(() => {
           // Silently swallow registration failures in restricted or unsupported contexts

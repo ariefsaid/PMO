@@ -148,7 +148,7 @@ describe('app update path (#3027)', () => {
     pwa.registerServiceWorker();
     await flush();
     expect(pwa.getAppUpdateState().status).toBe('ready');
-    expect(reg.update).toHaveBeenCalled();
+    expect(reg.update).not.toHaveBeenCalled(); // the browser already checks the worker file on open
     expect(pwa.applyAppUpdate()).toBe(true);
     expect(posted).toEqual([{ type: 'SKIP_WAITING' }]);
     expect(reload).not.toHaveBeenCalled();
@@ -205,13 +205,17 @@ describe('app update path (#3027)', () => {
     expect(posted).toEqual([{ type: 'SKIP_WAITING' }]);
   });
 
-  it('AC-PWA-016: the server naming a newer minimum makes the update required even for a young client', async () => {
+  it('AC-PWA-016: the server naming a newer minimum makes the update required even for a young client (read once the opening screen is up)', async () => {
+    vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ minBuiltAt: new Date(Date.now() + 60_000).toISOString() }) }));
     installFakeWorker({ waiting: true });
     const pwa = await import('./pwa');
     pwa.registerServiceWorker();
     await flush();
+    expect(pwa.getAppUpdateState().status).toBe('ready');
+    await vi.advanceTimersByTimeAsync(3100);
     expect(pwa.getAppUpdateState().status).toBe('required');
+    vi.useRealTimers();
   });
 
   it('AC-PWA-016: an old client with unsaved edits is NOT switched under them', async () => {
