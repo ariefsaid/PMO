@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
+import { visibleToast } from './helpers';
 
 test.setTimeout(180_000);
 
@@ -39,7 +40,7 @@ test('JOB-RSD the site supervisor reports a tool for a crew that names no field 
     await sheet.getByLabel(/^Quantity/).fill('1');
     await sheet.getByLabel(/^Note/).fill('Not returned from the site store');
     await sheet.getByRole('button', { name: 'Send report' }).click();
-    await expect(page.getByText('Reported. The equipment coordinator has a task.')).toBeVisible({ timeout: 15_000 });
+    await expect(visibleToast(page, 'Reported. The equipment coordinator has a task.')).toBeVisible({ timeout: 15_000 });
 
     // 2. The open report reads back with the supervisor as its reporter.
     const reportRow = page.getByRole('row', { name: new RegExp(`${run} hammer x1`) });
