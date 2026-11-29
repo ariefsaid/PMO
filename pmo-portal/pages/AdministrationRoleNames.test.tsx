@@ -20,6 +20,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 
 
 import { listOrgRoleNames } from '@/src/lib/db/orgRoleNames';
 import AdministrationRoleNames from './AdministrationRoleNames';
+import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
 
 const wrap = () =>
   render(
@@ -47,11 +48,11 @@ describe('AC-TX-008 role names screen', () => {
     expect(english).toHaveValue('Yard Supervisor');
     expect(saveButton).toBeDisabled();
   });
-  it('lists all 28 roles with both languages', async () => {
+  it('lists every built-in role with both languages', async () => {
     wrap();
     await screen.findByTestId('role-name-card-storekeeper');
-    expect(screen.getAllByTestId(/^role-name-card-/)).toHaveLength(28);
-    expect(screen.getAllByTestId(/^role-name-row-/)).toHaveLength(56);
+    expect(screen.getAllByTestId(/^role-name-card-/)).toHaveLength(BUILT_IN_ROLES.length);
+    expect(screen.getAllByTestId(/^role-name-row-/)).toHaveLength(BUILT_IN_ROLES.length * 2);
   });
   it('shows an override, saves an edit with key, language and name', async () => {
     wrap();

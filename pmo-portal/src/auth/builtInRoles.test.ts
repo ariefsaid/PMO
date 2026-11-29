@@ -24,12 +24,18 @@ const jobCaps = [...jobRights.matchAll(/^\('([a-z_]+)','(billing_steps_[a-z]+)'\
 // Migration 2823 gives the equipment officer the price right (money-visibility change, owner ruling 2026-11-28).
 const vendorBill = readFileSync(resolve(__dirname, '../../../supabase/migrations/2823_vendor_bill_job_roles.sql'), 'utf8');
 const vendorBillCaps = [...vendorBill.matchAll(/^\('([a-z_]+)','(sees_prices)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
-const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps, ...vendorBillCaps];
+// Migration 2837 adds the Lead Engineer role (one catalogue row, two capability rows).
+const leadEngineer = readFileSync(resolve(__dirname, '../../../supabase/migrations/2837_lead_engineer_role.sql'), 'utf8');
+const leadRoles = [...leadEngineer.matchAll(/^\('([a-z_]+)','([^']+)','(\w+)','(\w+)',(\d+),'([^']+)','([^']+)'\)[,;]$/gm)]
+  .map((m) => ({ key: m[1], base: m[2], tier: m[3], functionKey: m[4], sortOrder: Number(m[5]), nameEn: m[6], nameId: m[7] }));
+const leadCaps = [...leadEngineer.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
+const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps, ...vendorBillCaps, ...leadCaps];
 
 describe('AC-003 built-in roles: frontend table equals the database seed (migration 1200)', () => {
-  it('has the same 28 roles, base levels, tiers, functions and names', () => {
+  it('has the same 29 roles, base levels, tiers, functions and names', () => {
     expect(sqlRoles).toHaveLength(28);
-    expect([...BUILT_IN_ROLES]).toEqual(sqlRoles);
+    expect(leadRoles).toHaveLength(1);
+    expect([...BUILT_IN_ROLES]).toEqual([...sqlRoles, ...leadRoles]);
   });
   it('has the same capabilities', () => {
     expect(pruned).toHaveLength(5);
@@ -44,7 +50,7 @@ describe('AC-001/AC-002 mapping', () => {
     for (const role of BUILT_IN_ROLES) {
       expect(['Executive', 'Project Manager', 'Finance', 'Engineer', 'Admin']).toContain(baseLevelOf(role.key));
     }
-    expect(new Set(BUILT_IN_ROLES.map((r) => r.key)).size).toBe(28);
+    expect(new Set(BUILT_IN_ROLES.map((r) => r.key)).size).toBe(29);
   });
   it('spot values and fail-closed unknowns', () => {
     expect(baseLevelOf('billing_officer')).toBe('Finance');
@@ -53,9 +59,9 @@ describe('AC-001/AC-002 mapping', () => {
     expect(baseLevelOf(null)).toBeNull();
     expect(baseLevelOf('nonsense')).toBeNull();
   });
-  it('splits 12 managers, 14 officers, 2 field', () => {
+  it('splits 12 managers, 15 officers, 2 field', () => {
     const count = (tier: string) => BUILT_IN_ROLES.filter((r) => r.tier === tier).length;
-    expect([count('manager'), count('officer'), count('field')]).toEqual([12, 14, 2]);
+    expect([count('manager'), count('officer'), count('field')]).toEqual([12, 15, 2]);
   });
 });
 
@@ -87,6 +93,15 @@ describe('AC-007/008 capabilities and prices', () => {
     expect(roleSeesPrices('equipment_officer')).toBe(true);
     expect(roleSeesPrices('storekeeper')).toBe(false);
     expect(roleSeesPrices('nonsense')).toBe(false);
+  });
+  it('AC-LEN-001 the Lead Engineer holds exactly the Engineer rows plus the price right', () => {
+    const rows = (key: string) => ROLE_CAPABILITIES.filter(([k]) => k === key).map(([, c]) => c).sort();
+    expect(rows('lead_engineer')).toEqual([...rows('engineer'), 'sees_prices'].sort());
+    expect(roleSeesPrices('lead_engineer')).toBe(true);
+    expect(roleSeesPrices('engineer')).toBe(false);
+    expect(baseLevelOf('lead_engineer')).toBe('Engineer');
+    expect(builtInRoleName('lead_engineer', 'en')).toBe('Lead Engineer');
+    expect(builtInRoleName('lead_engineer', 'id')).toBe('Insinyur Utama');
   });
   it('names follow the language, defaulting to English', () => {
     expect(builtInRoleName('storekeeper', 'en')).toBe('Storekeeper');

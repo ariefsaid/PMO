@@ -141,6 +141,13 @@ describe('job-role rights (2040–2047)', () => {
   });
 });
 
+it('AC-LEN-002 a Lead Engineer does every job the Engineer does, other roles still do not', () => {
+  expect(can('generate', 'consumablePlan', as('Engineer', 'lead_engineer'))).toBe(true);
+  expect(can('view', 'rateCatalogue', as('Engineer', 'lead_engineer'))).toBe(true);
+  expect(can('create', 'workOrder', as('Engineer', 'lead_engineer'))).toBe(true);
+  expect(can('view', 'rateCatalogue', as('Engineer', 'planner'))).toBe(false);
+});
+
 it('AC-SITE-017 supervisor adds issue tasks only when the database scope read permits it',()=>{
  const record={project_id:'project',status:'Open',mayTaskIssue:true};
  expect(can('act','incident',as('Engineer','site_supervisor',{record}))).toBe(true);
