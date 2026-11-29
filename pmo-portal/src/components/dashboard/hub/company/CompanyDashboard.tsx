@@ -21,7 +21,8 @@ import { can } from '@/src/auth/policy';
 import { useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useProjects } from '@/src/hooks/useProjects';
-import { useNearViewport } from '@/src/hooks/useNearViewport';
+import { useIsFetching } from '@tanstack/react-query';
+import { useNearViewport, whenBrowserIdle } from '@/src/hooks/useNearViewport';
 import { useProjectManagementOverview, useProjectsDelivery, useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
 import { useFinancePosition } from '@/src/hooks/useFinancePosition';
 import { useErpPurchases } from '@/src/hooks/useErpPurchases';
@@ -87,12 +88,23 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [workInHandRef, workInHandNear] = useNearViewport();
   const [portfolioRef, portfolioNear] = useNearViewport();
   const [readyRef, readyNear] = useNearViewport();
-  const near = (seen: boolean) => !overview || seen;
-  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear), trend: near(billingNear), sales: near(salesNear) });
+  // Sections below the first screen also start once the first screen has settled and the browser is idle, so the page
+  // settles without a scroll; the burst stays in two parts (first screen, then the rest).
+  const [afterFirstScreen, setAfterFirstScreen] = React.useState(false);
+  const near = (seen: boolean) => !overview || seen || afterFirstScreen;
+  // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
+  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) });
   // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
   const financeNear = near(billingNear) || figures.mayBeEmpty;
   const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;
   const needs = useNeedsYou(role);
+  const fetching = useIsFetching();
+  // The executive dashboard read and the waits-on-you reads are the first screen's on any size of screen; nothing else is in flight.
+  const firstScreenSettled = !figures.dashboardPending && !needs.isPending && fetching === 0;
+  React.useEffect(() => {
+    if (!overview || afterFirstScreen || !firstScreenSettled) return;
+    return whenBrowserIdle(() => setAfterFirstScreen(true));
+  }, [overview, afterFirstScreen, firstScreenSettled]);
   // The portfolio table is the only overview reader of the project list, and only with management views on.
   const projectsWanted = managementViewsEnabled && (near(portfolioNear) || figures.mayBeEmpty) || !overview;
   const projects = useProjects({ enabled: projectsWanted });
@@ -545,10 +557,10 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             {billingBand}
             {lowerRows}
             <div ref={workOrdersRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-10')}>
-              <WorkOrdersTile enabled={workOrdersNear} />
+              <WorkOrdersTile enabled={near(workOrdersNear)} />
             </div>
             <div ref={workInHandRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-11')}>
-              <WorkInHandSummary testId="dashboard-work-in-hand" enabled={workInHandNear} />
+              <WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} />
             </div>
           </div>
           {portfolio && <div ref={portfolioRef}>{portfolio}</div>}
