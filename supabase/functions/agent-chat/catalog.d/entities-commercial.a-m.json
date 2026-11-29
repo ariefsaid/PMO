@@ -1,0 +1,136 @@
+{
+  "entities": [
+    {
+      "key": "claim_billing_stages",
+      "table": "claim_billing_stages",
+      "description": {
+        "en": "Billing stages of a progress claim: name, dates, owner role and completion",
+        "id": "Tahap penagihan klaim progres: nama, tanggal, peran penanggung jawab, dan penyelesaian"
+      },
+      "include": [
+        "id",
+        "claim_id",
+        "project_id",
+        "position",
+        "name",
+        "client_side",
+        "started_on",
+        "completed_on",
+        "client_reference",
+        "note",
+        "completed_at",
+        "target_days",
+        "optional",
+        "skipped_on",
+        "skipped_reason",
+        "owner_role",
+        "target_on",
+        "invoice_step"
+      ],
+      "sum": [
+        "target_days",
+        "position"
+      ],
+      "group": [
+        "claim_id",
+        "owner_role",
+        "optional",
+        "client_side",
+        "invoice_step"
+      ],
+      "readRoles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ],
+      "wave": 1,
+      "aliases": []
+    },
+    {
+      "key": "claim_retention",
+      "table": "claim_retention",
+      "kind": "table",
+      "description": {
+        "en": "Retention per progress claim: percent, amount, scheduled, released and held",
+        "id": "Retensi per klaim progres: persen, nilai, terjadwal, dilepas, dan ditahan"
+      },
+      "include": [
+        "claim_id",
+        "project_id",
+        "work_order_id",
+        "retention_pct",
+        "retention_amount",
+        "scheduled",
+        "released",
+        "held"
+      ],
+      "sum": [
+        "retention_pct",
+        "retention_amount",
+        "scheduled",
+        "released",
+        "held"
+      ],
+      "group": [
+        "project_id",
+        "work_order_id"
+      ],
+      "money": true,
+      "planKey": "sales_invoices",
+      "readRoles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ],
+      "wave": 2,
+      "aliases": []
+    },
+    {
+      "key": "incoming_payments",
+      "table": "incoming_payments",
+      "description": {
+        "en": "Incoming customer payments: number, date, amount, received and withheld",
+        "id": "Pembayaran masuk dari pelanggan: nomor, tanggal, nilai, diterima, dan dipotong"
+      },
+      "include": [
+        "id",
+        "customer_id",
+        "sales_invoice_id",
+        "ip_number",
+        "pmo_number",
+        "reference_number",
+        "date",
+        "amount",
+        "received_amount",
+        "withheld_amount",
+        "currency",
+        "status",
+        "pmo_native",
+        "created_at",
+        "cancelled_at"
+      ],
+      "sum": [
+        "amount",
+        "received_amount",
+        "withheld_amount"
+      ],
+      "group": [
+        "status",
+        "currency",
+        "customer_id"
+      ],
+      "money": true,
+      "planKey": "revenue",
+      "readRoles": [
+        "Admin",
+        "Executive",
+        "Project Manager",
+        "Finance"
+      ],
+      "wave": 1,
+      "aliases": []
+    }
+  ]
+}

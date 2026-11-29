@@ -781,3 +781,10 @@ test('#1783 D17 an unmapped key without a read path still fails — the exemptio
   const errors = check(input);
   assert.ok(has(errors, 'switch key ghost: no assistant read path'), errors.join('\n'));
 });
+
+test('catalog-backed assistant inventory uses generated table entries', () => {
+  const files = [{name:'catalog/catalog.generated.ts', text:'export const CATALOG: Catalog = {"entities":[{"key":"procurements","kind":"table"},{"key":"stock_on_hand","kind":"recipe"}]} as const;'}];
+  const assistant = parseAssistant(files);
+  assert.equal(assistant.entities.has('procurements'), true);
+  assert.equal(assistant.entities.has('stock_on_hand'), false);
+});

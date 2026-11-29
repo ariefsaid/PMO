@@ -36,9 +36,13 @@ const KNOWN_ENTITIES: Record<string, string> = {
 export function friendlyActivity(rawLabel: string, t?: ActivityT): string {
   const tr = (key: string, def: string, vars: Record<string, unknown> = {}) =>
     t ? t(key, { defaultValue: def, ...vars }) : def.replace(/\{\{(\w+)\}\}/g, (_, k) => String(vars[k] ?? ''));
-  if (rawLabel === 'Double-checking the answer…') return tr('activity.doubleChecking', 'Double-checking the answer');
-  // rawLabel is like "Looking up projects…", "Looking up crm activities…", "Logging an activity…".
-  const m = rawLabel.match(/^Looking up (.+?)…$/);
+  const label = rawLabel.replace(/…$/, '');
+  if (label === 'Double-checking the answer') return tr('activity.doubleChecking', 'Double-checking the answer');
+  if (label === 'Searching the catalog') return tr('activity.searchCatalog', 'Searching the catalog');
+  if (label === 'Reading work orders') return tr('activity.readingWorkOrders', 'Reading work orders');
+  if (label === 'Preparing a material request') return tr('activity.preparingMaterialRequest', 'Preparing a material request');
+  // Raw labels include "Looking up projects", "Looking up crm activities", and "Logging an activity".
+  const m = label.match(/^Looking up (.+)$/);
   if (m) {
     const e = m[1];
     const known = KNOWN_ENTITIES[e];
@@ -46,5 +50,5 @@ export function friendlyActivity(rawLabel: string, t?: ActivityT): string {
     return tr('activity.lookingUp', 'Looking up {{entity}}', { entity: tr(`entities.${e}`, e) });
   }
   // Outside the mapped set: English keeps the (trimmed) backend label; other languages show one generic line.
-  return tr('activity.generic', '{{label}}', { label: rawLabel.replace(/…$/, '') });
+  return tr('activity.generic', '{{label}}', { label });
 }

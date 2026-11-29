@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { WIDGET_PAYLOAD_SCHEMA } from '@/src/lib/agent/widgets/schema';
 import { WidgetSlot } from './WidgetSlot';
 
 function renderSlot(widget: unknown) {
@@ -41,6 +42,15 @@ describe('WidgetSlot (FR-ATC-004/005/006, NFR-ATC-SEC-002)', () => {
       rows: [{ name: 'Alpha' }],
     });
 
-    expect(screen.getByRole('cell', { name: 'Alpha' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Alpha' })).toBeInTheDocument();
+  });
+
+  it('memoizes schema validation while the widget payload identity stays stable', () => {
+    const widget = { kind: 'data_table', columns: [{ key: 'name', label: 'Project' }], rows: [{ name: 'Alpha' }] };
+    const parse = vi.spyOn(WIDGET_PAYLOAD_SCHEMA, 'safeParse');
+    const { rerender } = renderSlot(widget);
+    rerender(<MemoryRouter><WidgetSlot widget={widget} /></MemoryRouter>);
+    expect(parse).toHaveBeenCalledTimes(1);
+    parse.mockRestore();
   });
 });

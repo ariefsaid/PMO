@@ -145,8 +145,8 @@ select is(array(select tablename||':'||policyname||':'||cmd from cat_policies
  where coalesce(qual,'')||coalesce(with_check,'') ~* $re$actor_holds_job_role[[:space:]]*\([[:space:]]*'equipment_officer'$re$ order by tablename,policyname,cmd),
  array['equipment_assets:equipment_officer_insert:INSERT','equipment_assets:equipment_officer_update:UPDATE',
  'equipment_rental_terms:equipment_rental_terms_select:SELECT',
- 'expiry_documents:expiry_documents_select:SELECT','expiry_documents:expiry_documents_update:UPDATE'],
- 'AC-SRCAT-OFFICER only asset-register insert/update, the rental-terms read and equipment-document read/renew (2822) admit Officer');
+ 'expiry_documents:expiry_documents_insert:INSERT','expiry_documents:expiry_documents_select:SELECT','expiry_documents:expiry_documents_update:UPDATE'],
+ 'AC-SRCAT-OFFICER only asset-register insert/update, the rental-terms read and equipment-document add/read/renew (2822, 2836) admit Officer');
 select ok(exists(select 1 from cat_policies where tablename='work_order_revenue_plan'
  and cmd='SELECT' and qual like '%dsr_may_see_revenue%'),
  'AC-SRCAT-PLANNER direct plan table still uses the general revenue gate');

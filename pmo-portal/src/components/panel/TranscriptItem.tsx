@@ -15,15 +15,20 @@ import type { ArtifactSlotPayload } from './ArtifactSlot';
 import { FeedbackControl } from './FeedbackControl';
 import { WidgetSlot } from './widgets/WidgetSlot';
 import { QuestionChips } from './QuestionChips';
-import type { TranscriptEntry, ChipStateMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
+import type { TranscriptEntry, ChipStateMap, ChipMessageMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
 import { isFeatureEnabled } from '@/src/lib/features';
 
 // Module-level empty defaults: a fresh `{}` per render would defeat the memo below.
 const NO_CHIPS: ChipStateMap = {};
+const NO_CHIP_MESSAGES: ChipMessageMap = {};
 const NO_ANSWERS: AnsweredMap = {};
 
 interface TranscriptItemProps {
   entry: TranscriptEntry;
+  /** Summary for a tool run immediately before this assistant turn. */
+  toolCount?: number;
+  toolLabel?: string;
+  durationSeconds?: number;
   /** True for the assistant row whose answer is still arriving (shows the caret). */
   streaming?: boolean;
   /**
@@ -31,6 +36,7 @@ interface TranscriptItemProps {
    * Each needs-approval chip looks up its own state by pendingId.
    */
   chipStateMap?: ChipStateMap;
+  chipMessageMap?: ChipMessageMap;
   /**
    * Review-remediation item 3 (F3): resolved ask-user answers keyed by questionId.
    * A question whose id is present renders its chips disabled with the chosen
@@ -62,8 +68,12 @@ interface TranscriptItemProps {
 /** Memoised (#2047 performance audit): a streamed frame re-renders only the row that changed. */
 export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
   entry,
+  toolCount,
+  toolLabel,
+  durationSeconds,
   streaming = false,
   chipStateMap = NO_CHIPS,
+  chipMessageMap = NO_CHIP_MESSAGES,
   answeredMap = NO_ANSWERS,
   phase,
   onApprove,
@@ -73,6 +83,13 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
 }) => {
   const { t } = useTranslation('assistantPanel');
   const { event } = entry;
+  const summarySourceKey = toolLabel === 'query_entity' || toolLabel === 'read'
+    ? 'record'
+    : toolLabel === 'find'
+      ? 'catalog'
+      : toolLabel === 'act'
+        ? 'change'
+        : toolLabel ?? '';
 
   switch (event.type) {
     case 'user':
@@ -90,6 +107,17 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
     case 'assistant':
       return (
         <div data-transcript-item className="max-w-[90%]">
+          {toolCount !== undefined && (
+            <p data-testid="turn-summary" className="mb-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              <span>{t('turnSummary.toolCalls', { count: toolCount, defaultValue: '{{count}} tool calls' })}</span>
+              {toolLabel && (
+                <span>{t(`entities.${summarySourceKey}`, { defaultValue: summarySourceKey })}</span>
+              )}
+              {durationSeconds !== undefined && (
+                <span className="tabular-nums">{t('turnSummary.duration', { count: durationSeconds, defaultValue: '{{count}}s' })}</span>
+              )}
+            </p>
+          )}
           <div data-testid="assistant-bubble" className="text-sm text-foreground">
             <span className="sr-only">{t('assistantSaid', 'Assistant: ')}</span>
             <StreamingText text={event.text ?? ''} streaming={streaming} />
@@ -123,6 +151,8 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
               prompt={q.prompt}
               options={q.options}
               allowFreeText={q.allowFreeText}
+              stepNumber={q.stepNumber}
+              stepCount={q.stepCount}
               onAnswer={({ optionId, freeText }) => onAnswer?.(q.questionId, optionId, freeText)}
               disabled={phase === 'out-of-credits'}
               selectedOptionId={answered?.optionId}
@@ -146,6 +176,8 @@ export const TranscriptItem: React.FC<TranscriptItemProps> = React.memo(({
           <ApprovalChip
             humanSummary={naPayload.humanSummary}
             state={chipState}
+            structuredArgs={naPayload.structuredArgs}
+            refusalMessage={chipMessageMap[naPayload.pendingId]}
             onApprove={onApprove ?? (() => {})}
             onDeny={onDeny ?? (() => {})}
           />

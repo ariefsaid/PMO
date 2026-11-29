@@ -360,7 +360,9 @@ const DSR_VALIDATE: Role[] = ['Admin', 'Finance'];
  *  2825 RR-3: while the Admin set no validator roles, quantity_surveyor and project_control_manager validate by default
  *  (fillsRole — held key, or no key and the base level). An Admin list admits key holders only. */
 const dsrDefaultFills = (ctx: PolicyContext): boolean =>
-  !ctx.dailyReportValidateRoles?.length && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager'));
+  ctx.dailyReportValidateRoles
+    ? !ctx.dailyReportValidateRoles.length && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager'))
+    : ctx.builtInRoleKey === 'project_control_manager'; // 2835: setting not loaded, the held job role only
 /** The shipped correct audience: Admin, Finance and the project's own manager — their correction right (1041's
  *  dsr_correct admits them, their own reports included) predates this round and is untouched by it. */
 const dsrShippedValidator = (role: Role | null, ctx: PolicyContext): boolean =>
@@ -458,7 +460,7 @@ const expiryDocumentWrite: Predicate = (role, ctx) => {
   if (kind === 'person' && ctx.record?.medical === true) return holds(ctx, 'hr_officer') || holds(ctx, 'hr_manager');
   return kind === 'person' && ctx.record?.medical !== true && roleHasCapability(ctx.builtInRoleKey, 'people_documents_view');
 };
-/** The equipment officer renews an equipment document (2822); adding and archiving stay with Admin and Project Manager. */
+/** The equipment officer adds and renews an equipment document (2822, 2836); archiving and a person's document stay with Admin, Project Manager and the HR rights. */
 const expiryDocumentRenew: Predicate = (role, ctx) =>
   expiryDocumentWrite(role, ctx) || (ctx.record?.viewOnly !== true && ctx.record?.kind === 'equipment' && holds(ctx, 'equipment_officer'));
 const allowUnlessViewOnly = (set: Role[]): Predicate => (role, ctx) => has(set, role) && ctx.record?.viewOnly !== true;
@@ -1535,7 +1537,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    */
   expiryDocument: {
     view: allow(ALL),
-    create: expiryDocumentWrite,
+    create: expiryDocumentRenew,
     edit: expiryDocumentRenew,
     archive: expiryDocumentWrite,
   },

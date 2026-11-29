@@ -1,0 +1,32 @@
+{
+  "entities": [
+    {
+      "key": "client_requisitions",
+      "table": "client_requisitions",
+      "description": {
+        "en": "Client material requisitions per work order: number, status and sent date",
+        "id": "Permintaan material dari klien per perintah kerja: nomor, status, dan tanggal kirim"
+      },
+      "include": [
+        "id",
+        "number",
+        "work_order_id",
+        "project_id",
+        "client_reference",
+        "status",
+        "created_by",
+        "created_at",
+        "sent_at",
+        "cancelled_at"
+      ],
+      "sum": [],
+      "group": [
+        "status",
+        "project_id",
+        "work_order_id"
+      ],
+      "wave": 2,
+      "aliases": []
+    }
+  ]
+}

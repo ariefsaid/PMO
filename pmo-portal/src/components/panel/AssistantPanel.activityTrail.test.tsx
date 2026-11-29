@@ -3,13 +3,13 @@
  * agent has done and is doing during a run.
  *
  * Drives step → tool → step events through the SAME drain loop that powers the live step
- * trail, and asserts the ActivityTrail renders a done row (✓ + friendly label + detail)
- * for the completed lookup and a current row (spinner) for the in-flight one, then clears
+ * trail, and asserts the ActivityTrail renders a done row (check + friendly label + detail)
+ * for the completed lookup and a numbered current row for the in-flight one, then clears
  * on a terminal status / a fresh run. Harness mirrors AssistantPanel.stepTrail.test.tsx
  * (scripted fake runtime via AgentRuntimeContext, DAL mocks incl. getRunHeartbeat).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
@@ -141,29 +141,28 @@ describe('AssistantPanel persistent activity trail', () => {
     const textarea = screen.getByRole('textbox', { name: /ask a question/i });
     await user.type(textarea, 'summarize my deals');
     await user.keyboard('{Enter}');
+    await user.click(await screen.findByText(/Thought for/));
 
-    // After the first lookup completes, the trail shows it as a DONE row (✓ + "4 found"),
+    // After the first lookup completes, the trail shows it as a DONE row (✓ + localized results),
     // rendered with the friendly label.
+    const trace = screen.getByRole('list', { name: /assistant activity/i });
     await waitFor(() => {
-      expect(screen.getByText(/Checking your projects/)).toBeInTheDocument();
-      expect(screen.getByText(/4 found/)).toBeInTheDocument();
+      expect(within(trace).getByText(/Checking your projects/)).toBeInTheDocument();
+      expect(screen.getByText(/4 results/)).toBeInTheDocument();
     });
 
-    // Release the second step → it renders as the CURRENT row (spinner). The first row stays done.
+    // Release the second step → it renders as the current numbered row. The first row stays done.
     act(() => releaseSecondStep());
-    await waitFor(() => {
-      expect(screen.getByText(/Looking for CRM activity/)).toBeInTheDocument();
-    });
+    await waitFor(() => expect(within(trace).getByText(/Looking for CRM activity/)).toBeInTheDocument());
     // Both rows present in the one activity log.
-    const log = screen.getByRole('log', { name: /assistant activity/i });
-    expect(log.textContent).toContain('✓');
-    expect(log.textContent).toContain('Checking your projects');
-    expect(log.textContent).toContain('Looking for CRM activity');
+    expect(trace.textContent).toContain('✓');
+    expect(trace.textContent).toContain('Checking your projects');
+    expect(trace.textContent).toContain('Looking for CRM activity');
 
     // Finish the run → terminal status clears the trail; the log region unmounts.
     act(() => releaseComplete());
     await waitFor(() => {
-      expect(screen.queryByRole('log', { name: /assistant activity/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: /assistant activity/i })).not.toBeInTheDocument();
       expect(screen.queryByText(/Checking your projects/)).not.toBeInTheDocument();
       expect(screen.queryByText(/Looking for CRM activity/)).not.toBeInTheDocument();
     });
@@ -197,17 +196,17 @@ describe('AssistantPanel persistent activity trail', () => {
     const textarea = screen.getByRole('textbox', { name: /ask a question/i });
     await user.type(textarea, 'first');
     await user.keyboard('{Enter}');
+    await user.click(await screen.findByText(/Thought for/));
 
     // First run lands a done step in the trail (paused mid-run).
-    await waitFor(() => {
-      expect(screen.getByText(/Checking your projects/)).toBeInTheDocument();
-    });
+    const trace = screen.getByRole('list', { name: /assistant activity/i });
+    await waitFor(() => expect(within(trace).getByText(/Checking your projects/)).toBeInTheDocument());
 
     // Click “New conversation” → the hook resets per-run state, including the trail.
     await user.click(screen.getByRole('button', { name: /new conversation/i }));
     await waitFor(() => {
       expect(screen.queryByText(/Checking your projects/)).not.toBeInTheDocument();
-      expect(screen.queryByRole('log', { name: /assistant activity/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: /assistant activity/i })).not.toBeInTheDocument();
     });
 
     // Release the paused first run so its async iterator can settle (test teardown hygiene).

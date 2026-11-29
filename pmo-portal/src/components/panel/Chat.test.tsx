@@ -237,12 +237,45 @@ describe('Chat — tool chips and streaming caret', () => {
     event: { id: 'a1', runId: 'r', type: 'assistant', text, createdAt: '2026-01-01T00:00:00Z' },
   });
 
-  it('AC-AP-013 consecutive tool calls read as one run of chips, one chip per call', () => {
+  it('AC-AP-013 consecutive tool calls stay grouped until the user opens the run', async () => {
+    const user = userEvent.setup();
     render(<Chat transcript={[tool(1, 'projects'), tool(2, 'invoices'), answer('done')]} />);
     expect(screen.getAllByRole('list')).toHaveLength(1);
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.getByText(/Looked up projects/)).toBeInTheDocument();
-    expect(screen.getByText(/Looked up invoices/)).toBeInTheDocument();
+    await user.click(screen.getAllByText('2 tool calls')[0]);
+    const toolList = screen.getByRole('list', { name: 'Tool calls' });
+    const rows = within(toolList).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText('Looking up')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('projects')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Looking up')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('invoices')).toBeInTheDocument();
+  });
+
+  it('opens an assistant turn with the preceding tool count and elapsed time', () => {
+    const entries: TranscriptEntry[] = [
+      {
+        key: 'user',
+        event: { id: 'user', runId: 'r', type: 'user', text: 'Summarize the schedule.', createdAt: '2026-11-28T11:59:59.000Z' },
+      },
+      {
+        key: 'tool-1',
+        event: { id: 'tool-1', runId: 'r', type: 'tool', payload: { entity: 'projects' }, createdAt: '2026-11-28T12:00:00.000Z' },
+      },
+      {
+        key: 'tool-2',
+        event: { id: 'tool-2', runId: 'r', type: 'tool', payload: { entity: 'tasks' }, createdAt: '2026-11-28T12:00:01.000Z' },
+      },
+      {
+        key: 'answer',
+        event: { id: 'answer', runId: 'r', type: 'assistant', text: 'The schedule is on track.', createdAt: '2026-11-28T12:00:03.000Z' },
+      },
+    ];
+    render(<Chat transcript={entries} />);
+    const summary = screen.getByTestId('turn-summary');
+    expect(summary).toHaveTextContent('2 tool calls');
+    expect(summary).toHaveTextContent('projects');
+    expect(summary).toHaveTextContent('4s');
+    expect(summary.compareDocumentPosition(screen.getByText('The schedule is on track.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows the caret only on the newest answer while the run is live, hidden from assistive tech', () => {

@@ -1,8 +1,8 @@
 /**
  * EmptyState — shown when the transcript has no messages yet.
- * Includes heading, descriptor, read-only footnote, and example chips.
+ * Includes heading, descriptor, capability copy, and example questions.
  * FR-AP-020; AC-AP-017/018.
- * Clicking a chip pre-fills the composer (does NOT auto-submit).
+ * Clicking a question sends it immediately.
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -57,20 +57,21 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ onPick }) => {
         </p>
       </div>
 
-      <div className="flex flex-col gap-2 w-full">
+      <div className="w-full divide-y divide-border border-y border-border">
         {chips.map((q) => (
           <button
             key={q}
             type="button"
             onClick={() => onPick(q)}
-            className="rounded-md border border-border px-3 py-2 text-left text-sm [text-wrap:pretty] text-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-sm [text-wrap:pretty] text-foreground hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {q}
+            <span aria-hidden="true" className="shrink-0 text-muted-foreground">↵</span>
           </button>
         ))}
       </div>
 
-      <p className="text-sm text-muted-foreground">{t('readOnly', 'Answers are read-only for now.')}</p>
+      <p className="text-sm text-muted-foreground">{t('capability', 'I can find and read your data, draft requests, and submit them after you confirm.')}</p>
     </div>
   );
 };

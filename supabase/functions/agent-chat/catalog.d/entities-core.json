@@ -1,0 +1,734 @@
+{
+  "entities": [
+    {
+      "key": "projects",
+      "table": "projects",
+      "description": {
+        "en": "Projects",
+        "id": "Proyek"
+      },
+      "aliases": [],
+      "include": [
+        "budget",
+        "client_id",
+        "code",
+        "contract_value",
+        "created_at",
+        "end_date",
+        "id",
+        "name",
+        "project_manager_id",
+        "spent",
+        "start_date",
+        "status"
+      ],
+      "sum": [
+        "budget",
+        "contract_value",
+        "spent"
+      ],
+      "group": [
+        "client_id",
+        "project_manager_id",
+        "status"
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "companies",
+      "table": "companies",
+      "description": {
+        "en": "Companies",
+        "id": "Perusahaan"
+      },
+      "aliases": [],
+      "include": [
+        "created_at",
+        "id",
+        "name",
+        "type"
+      ],
+      "sum": [],
+      "group": [
+        "type"
+      ],
+      "planKey": "crm",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "tasks",
+      "table": "tasks",
+      "description": {
+        "en": "Project tasks",
+        "id": "Tugas proyek"
+      },
+      "aliases": [],
+      "include": [
+        "assignee_id",
+        "created_at",
+        "end_date",
+        "id",
+        "name",
+        "project_id",
+        "start_date",
+        "status"
+      ],
+      "sum": [],
+      "group": [
+        "assignee_id",
+        "project_id",
+        "status"
+      ],
+      "requiredFilter": "project_id",
+      "internalFilters": [
+        {
+          "column": "tombstoned_at",
+          "value": null
+        },
+        {
+          "column": "archived_at",
+          "value": null
+        }
+      ],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "incidents",
+      "table": "incident_reports",
+      "description": {
+        "en": "Incidents",
+        "id": "Insiden"
+      },
+      "aliases": [],
+      "include": [
+        "created_at",
+        "id",
+        "incident_date",
+        "location",
+        "project_id",
+        "severity",
+        "status",
+        "type"
+      ],
+      "sum": [],
+      "group": [
+        "project_id",
+        "severity",
+        "status",
+        "type"
+      ],
+      "planKey": "incidents",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "contacts",
+      "table": "contacts",
+      "description": {
+        "en": "Business contacts",
+        "id": "Kontak bisnis"
+      },
+      "aliases": [],
+      "include": [
+        "company_id",
+        "created_at",
+        "email",
+        "full_name",
+        "id",
+        "title"
+      ],
+      "sum": [],
+      "group": [
+        "company_id"
+      ],
+      "planKey": "crm",
+      "money": false,
+      "wave": 1,
+      "allowEmail": true
+    },
+    {
+      "key": "procurements",
+      "table": "procurements_masked",
+      "description": {
+        "en": "Procurements",
+        "id": "Pengadaan"
+      },
+      "aliases": [],
+      "include": [
+        "code",
+        "created_at",
+        "id",
+        "project_id",
+        "requested_by_id",
+        "status",
+        "title",
+        "total_value",
+        "vendor_id"
+      ],
+      "sum": [
+        "total_value"
+      ],
+      "group": null,
+      "planKey": "procurement",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "milestones",
+      "table": "project_milestones",
+      "description": {
+        "en": "Project milestones",
+        "id": "Tonggak proyek"
+      },
+      "aliases": [],
+      "include": [
+        "created_at",
+        "id",
+        "input_pct",
+        "name",
+        "project_id",
+        "target_date",
+        "weight"
+      ],
+      "sum": [
+        "input_pct",
+        "weight"
+      ],
+      "group": null,
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "timesheets",
+      "table": "timesheets",
+      "description": {
+        "en": "Timesheets",
+        "id": "Lembar waktu"
+      },
+      "aliases": [],
+      "include": [
+        "approved_at",
+        "id",
+        "status",
+        "submitted_at",
+        "user_id",
+        "week_start_date"
+      ],
+      "sum": [],
+      "group": null,
+      "planKey": "timesheets",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "crm_activities",
+      "table": "crm_activities",
+      "description": {
+        "en": "Customer relationship activities",
+        "id": "Aktivitas hubungan pelanggan"
+      },
+      "aliases": [],
+      "include": [
+        "body",
+        "company_id",
+        "contact_id",
+        "created_at",
+        "id",
+        "kind",
+        "logged_by_id",
+        "occurred_at",
+        "project_id",
+        "subject"
+      ],
+      "sum": [],
+      "group": null,
+      "planKey": "crm",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "purchase_requests",
+      "table": "purchase_requests_masked",
+      "description": {
+        "en": "Purchase requests",
+        "id": "Permintaan pembelian"
+      },
+      "aliases": [],
+      "include": [
+        "amount",
+        "created_at",
+        "date",
+        "id",
+        "pr_number",
+        "procurement_id",
+        "reference_number",
+        "status"
+      ],
+      "sum": [
+        "amount"
+      ],
+      "group": null,
+      "planKey": "procurement",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "rfqs",
+      "table": "rfqs",
+      "description": {
+        "en": "Requests for quotation",
+        "id": "Permintaan penawaran"
+      },
+      "aliases": [],
+      "include": [
+        "amount",
+        "created_at",
+        "date",
+        "id",
+        "procurement_id",
+        "reference_number",
+        "rfq_number",
+        "status"
+      ],
+      "sum": [
+        "amount"
+      ],
+      "group": null,
+      "planKey": "procurement",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "procurement_quotations",
+      "table": "procurement_quotations",
+      "description": {
+        "en": "Procurement quotations",
+        "id": "Penawaran pengadaan"
+      },
+      "aliases": [],
+      "include": [
+        "id",
+        "is_selected",
+        "procurement_id",
+        "received_date",
+        "reference",
+        "rfq_id",
+        "total_amount",
+        "valid_until",
+        "vendor_id",
+        "vq_number"
+      ],
+      "sum": [
+        "total_amount"
+      ],
+      "group": null,
+      "planKey": "procurement",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "purchase_orders",
+      "table": "purchase_orders_masked",
+      "description": {
+        "en": "Purchase orders",
+        "id": "Pesanan pembelian"
+      },
+      "aliases": [],
+      "include": [
+        "amount",
+        "created_at",
+        "date",
+        "id",
+        "po_number",
+        "procurement_id",
+        "reference_number",
+        "status"
+      ],
+      "sum": [
+        "amount"
+      ],
+      "group": null,
+      "planKey": "procurement",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "procurement_receipts",
+      "table": "procurement_receipts",
+      "description": {
+        "en": "Procurement receipts",
+        "id": "Penerimaan pengadaan"
+      },
+      "aliases": [],
+      "include": [
+        "created_at",
+        "gr_number",
+        "id",
+        "po_id",
+        "procurement_id",
+        "receipt_date",
+        "reference_number",
+        "status"
+      ],
+      "sum": [],
+      "group": null,
+      "planKey": "procurement",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "procurement_invoices",
+      "table": "procurement_invoices",
+      "description": {
+        "en": "Procurement invoices",
+        "id": "Faktur pengadaan"
+      },
+      "aliases": [],
+      "include": [
+        "amount",
+        "created_at",
+        "id",
+        "invoice_date",
+        "po_id",
+        "procurement_id",
+        "reference_number",
+        "status",
+        "vi_number"
+      ],
+      "sum": [
+        "amount"
+      ],
+      "group": null,
+      "planKey": "procurement",
+      "money": true,
+      "wave": 1
+    },
+    {
+      "key": "payments",
+      "table": "payments",
+      "description": {
+        "en": "Payments",
+        "id": "Pembayaran"
+      },
+      "aliases": [],
+      "include": [
+        "amount",
+        "created_at",
+        "date",
+        "id",
+        "invoice_id",
+        "pay_number",
+        "procurement_id",
+        "reference_number",
+        "status"
+      ],
+      "sum": [
+        "amount"
+      ],
+      "group": null,
+      "planKey": "procurement",
+      "money": true,
+      "wave": 1
+    },
+    {
+      "key": "procurement_items",
+      "table": "procurement_items_masked",
+      "description": {
+        "en": "Procurement items",
+        "id": "Barang pengadaan"
+      },
+      "aliases": [],
+      "include": [
+        "amount",
+        "description",
+        "id",
+        "name",
+        "procurement_id",
+        "quantity",
+        "rate"
+      ],
+      "sum": [
+        "amount",
+        "quantity",
+        "rate"
+      ],
+      "group": null,
+      "planKey": "procurement",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "procurement_status_events",
+      "table": "procurement_status_events",
+      "description": {
+        "en": "Procurement status events",
+        "id": "Peristiwa status pengadaan"
+      },
+      "aliases": [],
+      "include": [
+        "actor_id",
+        "created_at",
+        "from_status",
+        "id",
+        "procurement_id",
+        "to_status"
+      ],
+      "sum": [],
+      "group": null,
+      "planKey": "procurement",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "stock_items",
+      "table": "stock_items",
+      "description": {
+        "en": "Stock items",
+        "id": "Barang persediaan"
+      },
+      "aliases": [],
+      "include": [
+        "archived_at",
+        "code",
+        "created_at",
+        "description",
+        "id",
+        "lead_time_days",
+        "name",
+        "unit_id"
+      ],
+      "sum": [
+        "lead_time_days"
+      ],
+      "group": null,
+      "planKey": "stock",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "stock_warehouses",
+      "table": "stock_warehouses",
+      "description": {
+        "en": "Stock warehouses",
+        "id": "Gudang persediaan"
+      },
+      "aliases": [],
+      "include": [
+        "archived_at",
+        "code",
+        "created_at",
+        "id",
+        "kind",
+        "name",
+        "project_id"
+      ],
+      "sum": [],
+      "group": null,
+      "planKey": "stock",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "stock_documents",
+      "table": "stock_documents",
+      "description": {
+        "en": "Stock documents",
+        "id": "Dokumen persediaan"
+      },
+      "aliases": [],
+      "include": [
+        "created_at",
+        "id",
+        "kind",
+        "note",
+        "number",
+        "occurred_on",
+        "posted_at",
+        "procurement_id",
+        "project_id",
+        "reason",
+        "status",
+        "to_warehouse_id",
+        "warehouse_id"
+      ],
+      "sum": [],
+      "group": null,
+      "planKey": "stock",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "stock_document_lines",
+      "table": "stock_document_lines",
+      "description": {
+        "en": "Stock document lines",
+        "id": "Baris dokumen persediaan"
+      },
+      "aliases": [],
+      "include": [
+        "boq_item_id",
+        "counted_quantity",
+        "direction",
+        "document_id",
+        "expected_quantity",
+        "id",
+        "item_id",
+        "line_no",
+        "quantity",
+        "source_line_id"
+      ],
+      "sum": [
+        "counted_quantity",
+        "expected_quantity",
+        "quantity"
+      ],
+      "group": null,
+      "planKey": "stock",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "stock_reorder_levels",
+      "table": "stock_reorder_levels",
+      "description": {
+        "en": "Stock reorder levels",
+        "id": "Tingkat pemesanan ulang persediaan"
+      },
+      "aliases": [],
+      "include": [
+        "item_id",
+        "reorder_level",
+        "reorder_quantity",
+        "set_at",
+        "set_by",
+        "warehouse_id"
+      ],
+      "sum": [
+        "reorder_level",
+        "reorder_quantity"
+      ],
+      "group": null,
+      "planKey": "stock",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "budget_line_items",
+      "table": "budget_line_items",
+      "description": {
+        "en": "Budget line items",
+        "id": "Rincian anggaran"
+      },
+      "aliases": [],
+      "include": [
+        "actual_amount",
+        "budget_version_id",
+        "budgeted_amount",
+        "category",
+        "description",
+        "id"
+      ],
+      "sum": [
+        "actual_amount",
+        "budgeted_amount"
+      ],
+      "group": null,
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "project_documents",
+      "table": "project_documents",
+      "description": {
+        "en": "Project documents",
+        "id": "Dokumen proyek"
+      },
+      "aliases": [],
+      "include": [
+        "author_id",
+        "category",
+        "code",
+        "created_at",
+        "doc_date",
+        "id",
+        "project_id",
+        "revision",
+        "status",
+        "title"
+      ],
+      "sum": [],
+      "group": null,
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "procurement_documents",
+      "table": "procurement_documents",
+      "description": {
+        "en": "Procurement documents",
+        "id": "Dokumen pengadaan"
+      },
+      "aliases": [],
+      "include": [
+        "date",
+        "id",
+        "procurement_id",
+        "reference_number",
+        "status",
+        "type"
+      ],
+      "sum": [],
+      "group": null,
+      "planKey": "procurement",
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "profiles",
+      "table": "profiles",
+      "description": {
+        "en": "User profiles",
+        "id": "Profil pengguna"
+      },
+      "aliases": [],
+      "include": [
+        "company_id",
+        "full_name",
+        "id",
+        "location",
+        "manager_id",
+        "role",
+        "status",
+        "title"
+      ],
+      "sum": [],
+      "group": null,
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "notifications",
+      "table": "notifications",
+      "description": {
+        "en": "Notifications",
+        "id": "Pemberitahuan"
+      },
+      "aliases": [],
+      "include": [
+        "body",
+        "created_at",
+        "id",
+        "read_at",
+        "severity",
+        "title"
+      ],
+      "sum": [],
+      "group": null,
+      "money": false,
+      "wave": 1
+    }
+  ]
+}

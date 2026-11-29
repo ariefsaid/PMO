@@ -93,7 +93,7 @@ describe('Ask AI palette integration', () => {
     expect(screen.getByRole('textbox', { name: /ask a question/i })).toHaveValue(query);
     expect(screen.getByText(/ask your agent/i)).toBeVisible();
     expect(runtime.createRun).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: /send message/i }));
+    await user.click(screen.getByRole('button', { name: /^send$/i }));
     expect(await screen.findByText('I can help with that.')).toBeVisible();
     expect(runtime.createRun).toHaveBeenCalledTimes(1);
     expect(runtime.createRun).toHaveBeenCalledWith(expect.objectContaining({ goal: query }));

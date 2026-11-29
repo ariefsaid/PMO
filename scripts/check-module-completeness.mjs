@@ -512,17 +512,23 @@ export function parsePlanCatalogue(migrations) {
 }
 
 /**
- * Assistant inventory from the shipped sources: read entities (`AGENT_READ_ENTITIES` in
- * readEntities.ts plus `ENTITY_WHITELIST` keys in viewspec/types.ts) and tool names (a
+ * Assistant inventory from the generated catalog, with legacy fixtures as fallback, and tool names (a
  * `name: '<snake>'` literal in a file that also declares `inputSchema` — an action definition).
  */
 export function parseAssistant(files) {
   const entities = new Set();
   const tools = new Set();
+  const generated = files.find(({ name }) => /catalog\/catalog\.generated\.ts$/.test(name));
+  if (generated) {
+    const match = generated.text.match(/export const CATALOG: Catalog = (\{[\s\S]*\}) as const;/);
+    if (!match) throw new Error('invalid generated assistant catalog');
+    const catalog = JSON.parse(match[1]);
+    for (const entity of catalog.entities) if (entity.kind === 'table') entities.add(entity.key);
+  }
 
   for (const { name, text } of files) {
     const code = stripTsComments(text);
-    if (/readEntities\.ts$/.test(name)) {
+    if (!generated && /readEntities\.ts$/.test(name)) {
       const structured = structure(text);
       const region = arrayRegion(structured, 'export const AGENT_READ_ENTITIES');
       if (region) {
@@ -531,7 +537,7 @@ export function parseAssistant(files) {
         }
       }
     }
-    if (/viewspec\/types\.ts$/.test(name)) {
+    if (!generated && /viewspec\/types\.ts$/.test(name)) {
       const at = code.indexOf('export const ENTITY_WHITELIST');
       if (at !== -1) {
         const structured = structure(text);
@@ -868,7 +874,7 @@ export function check(input) {
   const keyHasPath = new Set();
   for (const [entity, key] of keyMap.entity) {
     if (!assistant.entities.has(entity)) {
-      gap(`assistant-map:${entity}`, `assistant key map names entity '${entity}' for ${key}, but no such read entity is shipped (${ASSISTANT_DIR}/readEntities.ts or ${VIEWSPEC_TYPES})`);
+      gap(`assistant-map:${entity}`, `assistant key map names entity '${entity}' for ${key}, but no such read entity is shipped (${ASSISTANT_DIR}/catalog/catalog.generated.ts)`);
     } else keyHasPath.add(key);
   }
   for (const [tool, key] of keyMap.tool) {
@@ -878,7 +884,7 @@ export function check(input) {
   }
   for (const key of keyList) {
     if (!keyHasPath.has(key)) {
-      gap(`assistant:${key}`, `switch key ${key}: no assistant read path — add a read entity (${ASSISTANT_DIR}/readEntities.ts) or a named read tool (${ASSISTANT_DIR}/*.ts)`);
+      gap(`assistant:${key}`, `switch key ${key}: no assistant read path — add a read entity (${ASSISTANT_DIR}/catalog/catalog.generated.ts) or a named read tool (${ASSISTANT_DIR}/*.ts)`);
     }
   }
   for (const key of new Set([...keyMap.entity.values(), ...keyMap.tool.values()])) {
@@ -974,6 +980,7 @@ function readRepoBundle() {
   const assistantFiles = readdirSync(join(REPO, ASSISTANT_DIR))
     .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
     .map((name) => ({ name, text: readFileSync(join(REPO, ASSISTANT_DIR, name), 'utf8') }));
+  assistantFiles.push({ name: 'catalog/catalog.generated.ts', text: readFileSync(join(REPO, ASSISTANT_DIR, 'catalog/catalog.generated.ts'), 'utf8') });
   assistantFiles.push({ name: 'viewspec/types.ts', text: readFileSync(join(REPO, VIEWSPEC_TYPES), 'utf8') });
   const keyMapFiles = new Map(assistantFiles.map(({ name, text }) => [name, text]));
 

@@ -58,7 +58,7 @@ export const StuckRunBanner: React.FC<StuckRunBannerProps> = ({
       role="status"
       aria-live="polite"
       aria-label={t('stuck.label', 'Still working')}
-      className="mx-4 my-2 rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm"
+      className="mx-4 my-2 rounded-xl border border-border bg-card px-3 py-3 text-sm shadow-sm"
     >
       <p className="font-medium text-foreground">{t('stuck.title', 'Still working…')}</p>
       <p className="mt-0.5 text-xs text-muted-foreground">{body}</p>

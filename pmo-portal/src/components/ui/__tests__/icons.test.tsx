@@ -26,7 +26,7 @@ describe('Icon', () => {
 
   it('UIP-001: every compatibility and semantic key renders a named 24px stroke-2 icon', () => {
     const compatibilityKeys = [
-      'grid', 'pipe', 'cart', 'folder', 'clock', 'doc', 'x', 'plus', 'help', 'up', 'down',
+      'grid', 'pipe', 'cart', 'folder', 'clock', 'doc', 'x', 'plus', 'help', 'up', 'arrow-up', 'down',
       'check', 'lock', 'alert', 'inbox', 'refresh', 'back', 'chev', 'cal', 'dollar', 'table',
       'cols', 'cards', 'export', 'search', 'bell', 'admin', 'pencil', 'trash', 'upload', 'file',
       'download', 'eye', 'eye-off', 'message', 'sun', 'moon', 'plug', 'info',

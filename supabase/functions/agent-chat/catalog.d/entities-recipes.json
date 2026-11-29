@@ -1,0 +1,45 @@
+{
+  "entities": [
+    {
+      "key": "overdue_work",
+      "kind": "recipe",
+      "recipe": "overdue_work",
+      "table": "",
+      "description": {
+        "en": "Overdue work",
+        "id": "Pekerjaan terlambat"
+      },
+      "aliases": [],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "stock_on_hand",
+      "kind": "recipe",
+      "recipe": "stock_on_hand",
+      "table": "",
+      "description": {
+        "en": "Stock on hand",
+        "id": "Stok tersedia"
+      },
+      "aliases": [],
+      "money": false,
+      "wave": 1,
+      "planKey": "stock"
+    },
+    {
+      "key": "stock_movements",
+      "kind": "recipe",
+      "recipe": "stock_movements",
+      "table": "",
+      "description": {
+        "en": "Stock movements",
+        "id": "Pergerakan stok"
+      },
+      "aliases": [],
+      "money": false,
+      "wave": 1,
+      "planKey": "stock"
+    }
+  ]
+}

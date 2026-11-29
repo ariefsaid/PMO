@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(14);
+select plan(13);
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values ('28220000-0000-0000-0000-000000000001', 'Equipment documents', 'IDR', true);
 insert into auth.users (id, email) values ('28220000-0000-0000-0000-000000000011', 'doc-officer@example.com'), ('28220000-0000-0000-0000-000000000012', 'doc-store@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
@@ -23,7 +23,6 @@ update expiry_documents set expires_on = current_date + 400, number = 'P-2' wher
 select is((select expires_on from expiry_documents where id = '28220000-0000-0000-0000-000000000051'), current_date + 400, 'AC-RR-010 officer renews the expiry date');
 select is((select number from expiry_documents where id = '28220000-0000-0000-0000-000000000051'), 'P-2', 'AC-RR-010 officer renews the number');
 select throws_ok($$update expiry_documents set archived_at = now() where id = '28220000-0000-0000-0000-000000000051'$$, '42501', 'EXPD_RENEW_ONLY: the equipment officer renews a document; an Admin or Project Manager archives it', 'officer does not archive');
-select throws_ok($$insert into expiry_documents (subject_kind, asset_id, type_id, number, expires_on) values ('equipment', '28220000-0000-0000-0000-000000000021', '28220000-0000-0000-0000-000000000041', 'P-9', current_date + 5)$$, '42501', null, 'officer does not add a document');
 select ok(expiry_document_object_renewable('28220000-0000-0000-0000-000000000001/equipment/28220000-0000-0000-0000-000000000021/28220000-0000-0000-0000-0000000000a1/new.pdf'), 'AC-RR-010 officer stores the new version of an equipment file');
 select ok(not expiry_document_object_writable('28220000-0000-0000-0000-000000000001/equipment/28220000-0000-0000-0000-000000000021/28220000-0000-0000-0000-0000000000a1/new.pdf'), 'AC-RR-010 officer does not overwrite or delete an equipment file (Admin and Project Manager do)');
 select ok(not expiry_document_object_renewable('28220000-0000-0000-0000-000000000001/person/28220000-0000-0000-0000-000000000031/28220000-0000-0000-0000-0000000000a2/new.pdf'), 'officer stores no person file');

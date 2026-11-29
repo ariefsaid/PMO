@@ -22,12 +22,14 @@ it('AC-MC-017 DeputyContext gains no modelClient member under the ModelClient re
   // exists to protect, now re-asserted for the renamed anthropic->modelClient seam.
   // Plans S4 (FR-PLN-008) added `featureSwitches` — the caller org's resolved plan switches, read once
   // per request — as a documented, optional-by-type member; nothing else may appear.
+  // Assistant catalog S2 (FR-ACG-054) added `language` — the validated app language (`'en' | 'id'`).
+  // Assistant catalog S4 (FR-ACG-035) added `approvalId` — the approval's id, the client request id of a catalog write.
   type Keys = keyof import('./runtime/port').DeputyContext;
   const allowedKeys: Record<Keys, true> = {
-    jwt: true, userId: true, orgId: true, supabase: true, role: true, featureSwitches: true,
+    jwt: true, userId: true, orgId: true, supabase: true, role: true, featureSwitches: true, language: true, approvalId: true,
   };
   // If DeputyContext ever gains a `modelClient` (or any other) member, this object
   // literal fails to typecheck (excess/missing property) — a compile-time proof,
   // not just a runtime grep.
-  expect(Object.keys(allowedKeys)).toEqual(['jwt', 'userId', 'orgId', 'supabase', 'role', 'featureSwitches']);
+  expect(Object.keys(allowedKeys)).toEqual(['jwt', 'userId', 'orgId', 'supabase', 'role', 'featureSwitches', 'language', 'approvalId']);
 });

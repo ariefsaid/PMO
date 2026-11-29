@@ -246,6 +246,7 @@ const login = path.basename(authFile).replace(/\.json$/, '');
 // Page state under test. UX_PROOF_BLOCK_READS=1 fails every data read (profile and org lookups still
 // load), so the screens' error states are what gets measured.
 const blockReads = process.env.UX_PROOF_BLOCK_READS === '1';
+const openAssistant = process.env.UX_PROOF_OPEN_ASSISTANT === '1';
 const state = blockReads ? 'reads-failing' : 'default';
 const layoutBaselinePath = path.join(ROOT, 'docs/ux/layout-baseline.json');
 const { budget, layoutBaseline, routePaths } = loadProofSettings({ root: ROOT, rulesOnly, fsApi: fs });
@@ -293,6 +294,20 @@ try {
         await page.evaluate((items) => {
           for (const { name, value } of items) localStorage.setItem(name, value);
         }, localStorage);
+        if (openAssistant) {
+          // The visual proof uses the owner's real session but its panel gate is a synthetic
+          // entitlement fixture: visual state must not depend on this seed org's rollout setting.
+          await page.route('**/rest/v1/rpc/resolved_org_features', async (route) => {
+            const response = await route.fetch();
+            const rows = await response.json().catch(() => null);
+            if (!Array.isArray(rows)) {
+              await route.fulfill({ response });
+              return;
+            }
+            const enabled = { feature_key: 'agent_assistant', enabled: true, display_enabled: true, source: 'plan' };
+            await route.fulfill({ response, body: JSON.stringify([...rows.filter((row) => row.feature_key !== 'agent_assistant'), enabled]) });
+          });
+        }
         if (blockReads) await blockDataReads(page);
         await page.goto(`${base}${route}`, { waitUntil: 'domcontentloaded' });
         // One settle step before every measurement, in both modes, and every measurement before any screenshot.
@@ -302,6 +317,11 @@ try {
           failed = true;
           await context.close();
           continue;
+        }
+        if (openAssistant) {
+          await page.keyboard.press('Control+j');
+          await page.locator('[data-testid="assistant-panel"]:not(.hidden)').waitFor({ state: 'visible' });
+          await settlePage(page, { readsFailing: blockReads });
         }
         if (rulesOnly) {
           const measured = await page.evaluate(measureRules, RULE_NUMBERS);

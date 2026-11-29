@@ -11,7 +11,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TranscriptEntry, ChipStateMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
+import type { TranscriptEntry, ChipStateMap, ChipMessageMap, AnsweredMap, RunPhase } from '@/src/hooks/useAssistantPanel';
 import type { DownvoteReason } from '@/src/lib/db/agentEvents';
 import { TranscriptItem } from './TranscriptItem';
 import { ToolChips } from './ToolChips';
@@ -32,6 +32,7 @@ interface ChatProps {
    * Blocker-8 fix: not a single global atom; supports sequential proposals in one run.
    */
   chipStateMap?: ChipStateMap;
+  chipMessageMap?: ChipMessageMap;
   /**
    * Review-remediation item 3 (F3): resolved ask-user answers keyed by
    * questionId, threaded down to TranscriptItem/QuestionChips.
@@ -86,7 +87,7 @@ const ToolRun = React.memo(
 );
 ToolRun.displayName = 'ToolRun';
 
-export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap, answeredMap, phase, onApprove, onDeny, onAnswer, onRate, trailing }) => {
+export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap, chipMessageMap, answeredMap, phase, onApprove, onDeny, onAnswer, onRate, trailing }) => {
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -157,15 +158,22 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
           </div>
         )}
 
-        {rows.map((row) =>
-          'tools' in row ? (
-            <ToolRun key={row.key} tools={row.tools} />
-          ) : (
+        {rows.map((row, index) => {
+          if ('tools' in row) return <ToolRun key={row.key} tools={row.tools} />;
+          const previous = rows[index - 1];
+          const precedingTools = row.entry.event.type === 'assistant' && previous && 'tools' in previous ? previous.tools : undefined;
+          const turnStart = precedingTools ? precedingUser(rows, index) ?? precedingTools[0] : undefined;
+          const toolLabel = precedingTools ? firstToolSource(precedingTools[0]) : undefined;
+          return (
             <TranscriptItem
               key={row.key}
               entry={row.entry}
+              toolCount={precedingTools?.length}
+              toolLabel={toolLabel}
+              durationSeconds={turnStart ? turnDurationSeconds(turnStart, row.entry) : undefined}
               streaming={row.key === streamingKey}
               chipStateMap={chipStateMap}
+              chipMessageMap={chipMessageMap}
               answeredMap={answeredMap}
               phase={phase}
               onApprove={onApprove}
@@ -173,11 +181,40 @@ export const Chat: React.FC<ChatProps> = ({ transcript, emptySlot, chipStateMap,
               onAnswer={onAnswer}
               onRate={onRate}
             />
-          ),
-        )}
+          );
+        })}
       </div>
       {trailing}
       <div ref={bottomRef} aria-hidden />
     </div>
   );
 };
+
+function turnDurationSeconds(start: TranscriptEntry, answer: TranscriptEntry): number | undefined {
+  const startedAt = Date.parse(start.event.createdAt);
+  const finishedAt = Date.parse(answer.event.createdAt);
+  if (!Number.isFinite(startedAt) || !Number.isFinite(finishedAt) || finishedAt < startedAt) return undefined;
+  return Math.round((finishedAt - startedAt) / 1000);
+}
+
+function precedingUser(rows: Row[], assistantIndex: number): TranscriptEntry | undefined {
+  for (let index = assistantIndex - 1; index >= 0; index -= 1) {
+    const row = rows[index];
+    if (!('entry' in row)) continue;
+    if (row.entry.event.type === 'assistant') return undefined;
+    if (row.entry.event.type === 'user') return row.entry;
+  }
+  return undefined;
+}
+
+function firstToolSource(entry: TranscriptEntry): string | undefined {
+  const payload = entry.event.payload;
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return undefined;
+  const tool = payload as { entity?: unknown; input?: unknown; name?: unknown };
+  if (typeof tool.entity === 'string') return tool.entity;
+  if (tool.input !== null && typeof tool.input === 'object' && !Array.isArray(tool.input)) {
+    const entity = (tool.input as Record<string, unknown>).entity;
+    if (typeof entity === 'string') return entity;
+  }
+  return typeof tool.name === 'string' ? tool.name : undefined;
+}
