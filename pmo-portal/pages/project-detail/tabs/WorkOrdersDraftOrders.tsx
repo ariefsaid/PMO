@@ -82,7 +82,7 @@ const WorkOrdersDraftOrders: React.FC<{
     ] : []),
     { key: 'orderDate', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.orderDate', 'Order date')}</span>, kind: 'date', colClassName: 'whitespace-nowrap', minSize: 56, cell: (row) => (row.order_date ? formatDay(row.order_date) : EMPTY) },
     // Prices hidden: the column is not rendered for a person outside the project's money scope.
-    ...(canViewBilling ? [{ key: 'value', header: t('projectDetail.workOrders.export.value', 'Order value'), kind: 'money' as const, colClassName: 'whitespace-nowrap', minSize: 56, cell: (row: WorkOrderRow) => (row.order_value == null ? EMPTY : formatCurrency(row.order_value, row.currency)) }] : []),
+    ...(canViewBilling ? [{ key: 'value', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.export.value', 'Order value')}</span>, kind: 'money' as const, colClassName: 'whitespace-nowrap', minSize: 56, cell: (row: WorkOrderRow) => (row.order_value == null ? EMPTY : formatCurrency(row.order_value, row.currency)) }] : []),
     {
       key: 'actions',
       header: <span className="sr-only">{t('projectDetail.workOrders.action.columnActions', 'Actions')}</span>,
