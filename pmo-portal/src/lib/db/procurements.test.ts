@@ -86,6 +86,7 @@ describe('listProcurements', () => {
     expect(mockFrom).toHaveBeenCalledWith('procurements');
     expect(mockSelect).toHaveBeenCalledWith(
       '*, project:projects(name,short_name,code), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name), open_commitment:procurement_open_commitment',
+      { count: 'planned' }, // PERF-1129: page 1 also asks for the planned row count, which decides how the rest is read
     );
     expect(result[0].project?.name).toBe('Innovate Corp HQ Fit-Out');
     expect(result[0].requested_by?.full_name).toBe('Alice Manager');
@@ -197,6 +198,68 @@ describe('listProcurements', () => {
     expect(result).toHaveLength(1500);
     expect(orderSpy).toHaveBeenCalledWith('id', { ascending: true });
     expect(gtSpy).toHaveBeenCalledWith('000999');
+  });
+
+  it('PERF-1129: the open-commitment read for a page starts while the next page is still loading, and the approval routes are read beside it', async () => {
+    const ids = Array.from({ length: 1001 }, (_, i) => String(i).padStart(5, '0'));
+    const rowsOf = (list: string[]) => list.map((id, i) => ({ id, status: i === 0 ? 'Requested' : 'Ordered' }));
+    let releaseSecond!: () => void;
+    const secondPage = new Promise<void>((resolve) => { releaseSecond = resolve; });
+    let after: string | null = null;
+    const builder: Record<string, unknown> = {
+      select: mockSelect, order: () => builder, limit: () => builder,
+      gt: (_c: string, v: string) => { after = v; return builder; },
+      then: (resolve: (v: unknown) => void) => {
+        const second = after !== null;
+        after = null;
+        const page = Promise.resolve(second ? secondPage.then(() => rowsOf(ids.slice(1000))) : rowsOf(ids.slice(0, 1000)));
+        return page.then((data) => ({ data, error: null })).then(resolve);
+      },
+    };
+    mockSelect.mockReturnValue(builder);
+    mockFrom.mockReturnValue(builder);
+    rpcSpy.mockReset().mockImplementation(async (fn: string, args: { p_ids: string[] }) => ({
+      data: fn === 'procurement_open_commitments' ? args.p_ids.map((procurement_id) => ({ procurement_id, amount: '5' })) : [],
+      error: null,
+    }));
+    const pending = listProcurements({ withRefs: true, withSharedDetails: true });
+    await vi.waitFor(() => expect(rpcSpy).toHaveBeenCalledWith('procurement_open_commitments', { p_ids: ids.slice(0, 1000) }));
+    expect(rpcSpy).not.toHaveBeenCalledWith('procurement_open_commitments', { p_ids: ids.slice(1000) });
+    releaseSecond();
+    const rows = await pending;
+    expect(rpcSpy).toHaveBeenCalledWith('procurement_open_commitments', { p_ids: ids.slice(1000) });
+    expect(rpcSpy).toHaveBeenCalledWith('get_procurement_approval_routes', { p_ids: ['00000', '01000'] });
+    expect(rows).toHaveLength(1001);
+    expect(rows.every((r) => r.open_commitment === 5)).toBe(true);
+  });
+
+  it('PERF-1129: a long list is read in ranges whose probes carry the same filters as the pages', async () => {
+    const all = Array.from({ length: 2500 }, (_, i) => ({ id: String(i).padStart(6, '0'), status: 'Requested' }));
+    const state = { eq: [] as string[][], range: [] as number[][], selects: [] as string[] };
+    const make = (select: string) => {
+      const q = { after: null as string | null, upTo: null as string | null, offset: null as number | null, status: null as string | null };
+      const b: Record<string, unknown> = {
+        eq: (c: string, v: string) => { state.eq.push([select, c, v]); q.status = v; return b; },
+        or: () => b, order: () => b, limit: () => b,
+        gt: (_c: string, v: string) => { q.after = v; return b; },
+        lte: (_c: string, v: string) => { q.upTo = v; return b; },
+        range: (from: number) => { state.range.push([from]); q.offset = from; return b; },
+        then: (resolve: (v: unknown) => void) => {
+          const rows = all.filter((r) => (q.after === null || r.id > q.after) && (q.upTo === null || r.id <= q.upTo));
+          const data = q.offset !== null ? rows.slice(q.offset, q.offset + 1) : rows.slice(0, 1000);
+          return Promise.resolve({ data, error: null, count: 2500 }).then(resolve);
+        },
+      };
+      return b;
+    };
+    mockFrom.mockReturnValue({ select: (cols: string) => { state.selects.push(cols); return make(cols); } });
+    rpcSpy.mockReset().mockResolvedValue({ data: [], error: null });
+    const rows = await listProcurements({ status: 'Requested' });
+    expect(rows.map((r) => r.id)).toEqual(all.map((r) => r.id));
+    expect(state.range).toEqual([[1999]]); // 2,500 rows: one probe, at the edge after page 2
+    // every read that names rows — page 1, the probe, the ranges — carries the status filter
+    expect(state.eq.every(([, c, v]) => c === 'status' && v === 'Requested')).toBe(true);
+    expect(state.eq.length).toBe(state.selects.length);
   });
 
   it('data-layer perf hardening #4: does NOT range-bound the query when called with no params (opt-in pagination)', async () => {

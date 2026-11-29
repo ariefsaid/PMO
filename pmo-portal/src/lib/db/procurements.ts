@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { maskSelection, priceFn, priceSource } from '@/src/lib/priceReadPath';
 import type { Tables } from '@/src/lib/supabase/database.types';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllRowsByKeyset, fetchAllRowsByKeysetRanges } from '@/src/lib/pagedRead';
 import { attachApprovalRoutes } from './approvalRoutes';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 
@@ -200,19 +200,25 @@ export async function getProjectReservedSpend(projectId: string): Promise<Projec
 
 const OPEN_COMMITMENT_CHUNK = 1000;
 
-/** FR-PFE-037: each row's `open_commitment`, one RPC per 1,000 rows. SECURITY INVOKER: RLS decides which ids exist.
- *  A failed read throws: a silent fallback to `total_value` would show a different committed figure. */
+/** One page's open commitments (≤ OPEN_COMMITMENT_CHUNK ids, one RPC). SECURITY INVOKER: RLS decides which ids exist. */
+async function readOpenCommitments(ids: string[]): Promise<Map<string, number | null>> {
+  const { data, error } = await supabase.rpc(priceFn('procurement_open_commitments') as 'procurement_open_commitments', { p_ids: ids });
+  if (error) throw new Error(error.message);
+  return new Map((data ?? []).map((r) => [r.procurement_id, r.amount == null ? null : Number(r.amount)]));
+}
+
+const withOpenCommitments = <T extends { id: string }>(rows: T[], byId: Map<string, number | null>): (T & { open_commitment?: number | null })[] =>
+  rows.map((r) => (byId.has(r.id) ? { ...r, open_commitment: byId.get(r.id) } : r));
+
+/** FR-PFE-037: each row's `open_commitment`, one RPC per 1,000 rows. A failed read throws: a silent fallback to
+ *  `total_value` would show a different committed figure. */
 async function attachOpenCommitments<T extends { id: string }>(rows: T[]): Promise<(T & { open_commitment?: number | null })[]> {
   if (rows.length === 0) return rows;
   const chunks: string[][] = [];
   for (let i = 0; i < rows.length; i += OPEN_COMMITMENT_CHUNK) chunks.push(rows.slice(i, i + OPEN_COMMITMENT_CHUNK).map((r) => r.id));
-  const results = await Promise.all(chunks.map((p_ids) => supabase.rpc(priceFn('procurement_open_commitments') as 'procurement_open_commitments', { p_ids })));
   const byId = new Map<string, number | null>();
-  for (const { data, error } of results) {
-    if (error) throw new Error(error.message);
-    for (const r of data ?? []) byId.set(r.procurement_id, r.amount == null ? null : Number(r.amount));
-  }
-  return rows.map((r) => (byId.has(r.id) ? { ...r, open_commitment: byId.get(r.id) } : r));
+  for (const part of await Promise.all(chunks.map(readOpenCommitments))) for (const [id, amount] of part) byId.set(id, amount);
+  return withOpenCommitments(rows, byId);
 }
 
 const MAX_SCOPE_PROJECTS = 100;
@@ -241,15 +247,38 @@ export async function listProcurements(
 ): Promise<ProcurementWithRefs[]> {
   const scopeFilter = opts?.scope ? await ownAndManagedFilter(opts.scope.userId) : null;
   const selection = opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? SELECT_WITH_SHARED_DETAILS : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
-  const data = await fetchAllRowsByKeyset((afterId, limit) => {
-    let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(selection)).order('id', { ascending: true }).limit(limit);
-    if (opts?.status) query = query.eq('status', opts.status);
-    if (scopeFilter) query = query.or(scopeFilter);
-    if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
-  });
-  const rows = selection === SELECT_WITH_SHARED_DETAILS ? await attachOpenCommitments(data) : data;
-  return attachApprovalRoutes(rows);
+  // PERF-1129: a page's open commitments need only that page's ids, so each read starts as the page arrives and
+  // runs while the next page loads (the upload and the download are separate links on a phone); the approval
+  // routes are read beside them, not after. Same rows and figures as the read-everything-then-attach order.
+  const pending: Promise<Map<string, number | null>>[] = [];
+  const filtered = <Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q): Q => {
+    let q = query;
+    if (opts?.status) q = q.eq('status', opts.status);
+    if (scopeFilter) q = q.or(scopeFilter);
+    return q;
+  };
+  type Page = { data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null; count?: number | null };
+  const data = await fetchAllRowsByKeysetRanges(
+    (afterId, limit, upToId, withCount) => {
+      let query = filtered(supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(selection), withCount ? { count: 'planned' } : undefined)).order('id', { ascending: true }).limit(limit);
+      if (afterId !== null) query = query.gt('id', afterId);
+      if (upToId !== null) query = query.lte('id', upToId);
+      return query as unknown as PromiseLike<Page>;
+    },
+    // The same filters as the pages: RLS and the scope decide which rows exist for the probe, exactly as they do for a page.
+    (offset) => filtered(supabase.from(priceSource('procurements') as 'procurements').select('id')).order('id', { ascending: true }).range(offset, offset) as unknown as PromiseLike<{ data: { id: string }[] | null; error: { message: string; code?: string } | null }>,
+    selection === SELECT_WITH_SHARED_DETAILS ? (page) => {
+      if (page.length === 0) return;
+      const read = readOpenCommitments(page.map((r) => r.id));
+      read.catch(() => undefined); // surfaced by the await below; a failed page scan must not leave this one unhandled
+      pending.push(read);
+    } : undefined,
+  );
+  const [maps, routed] = await Promise.all([Promise.all(pending), attachApprovalRoutes(data)]);
+  if (maps.length === 0) return routed;
+  const byId = new Map<string, number | null>();
+  for (const part of maps) for (const [id, amount] of part) byId.set(id, amount);
+  return withOpenCommitments(routed, byId);
 }
 
 /**
