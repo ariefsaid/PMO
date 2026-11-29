@@ -57,6 +57,7 @@ insert into la_fn_allow values
   ('actor_may_read_purchase_cases', 'helper', 'scalar inspection predicate: explicitly false for field accounts and requires the held Procurement Manager key; the field-account denial is proved and mutation-checked in 2422_purchase_case_read.test.sql'),
   ('actor_may_see_prices', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
   ('actor_may_see_prices_now', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
+  ('stock_my_default_kept_warehouses', 'helper', 'one array of only the caller''s own default-kept warehouse ids, the screens'' mirror of the keeper guard (stock_default_keeper), which refuses the level default to a field account; reveals no row data'),
   ('actor_shown_prices', 'helper', 'the signed-in price gate the restrictive price policies read (2700); returns a boolean about the caller only'),
   ('actor_sees_prices', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
   ('auth_manager_id', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
@@ -383,7 +384,8 @@ select is((
    where p.pronamespace = 'public'::regnamespace and d.kind = 'helper'
      and (p.proretset or p.prorettype not in
           ('boolean'::regtype, 'text'::regtype, 'uuid'::regtype, 'integer'::regtype, 'date'::regtype,
-           'numeric'::regtype, 'public.user_role'::regtype))
+           'numeric'::regtype, 'public.user_role'::regtype,
+           'uuid[]'::regtype))  -- one array of the caller's own ids (stock_my_default_kept_warehouses); still never a set of rows
 ), '', 'AC-LA-014 every allowlisted helper returns a single scalar value');
 select is((
   select coalesce(string_agg(distinct p.proname, ', ' order by p.proname), '')

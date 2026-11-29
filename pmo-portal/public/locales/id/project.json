@@ -1366,6 +1366,7 @@
         "openDetails": "Lihat detail {{order}}",
         "editOrder": "Ubah pesanan",
         "orderMenuLabel": "Tindakan untuk {{order}}",
+        "columnActions": "Tindakan",
         "viewPo": "Lihat PO pelanggan",
         "cancelGeneric": "Batal",
         "import": "Impor perintah kerja",
@@ -1488,7 +1489,10 @@
       "noGroup": "Tanpa grup",
       "noProjects": "Belum ada proyek untuk ditambahi $t(common:terms.clientWorkOrder).",
       "project": "Proyek",
-      "projectPlaceholder": "Pilih proyek"
+      "projectPlaceholder": "Pilih proyek",
+      "useProjectBasis": "Pakai dasar pajak proyek",
+      "overrideBasis": "Pakai dasar pajak lain untuk order ini",
+      "basisFromProject": "Dari proyek."
     }
   },
   "common": {

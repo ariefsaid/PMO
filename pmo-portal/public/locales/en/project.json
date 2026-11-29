@@ -1366,6 +1366,7 @@
         "openDetails": "View details for {{order}}",
         "editOrder": "Edit order",
         "orderMenuLabel": "Actions for {{order}}",
+        "columnActions": "Actions",
         "viewPo": "View customer PO",
         "cancelGeneric": "Cancel",
         "import": "Import work orders",
@@ -1488,7 +1489,10 @@
       "noGroup": "No group",
       "noProjects": "There is no project to add a work order to yet.",
       "project": "Project",
-      "projectPlaceholder": "Choose a project"
+      "projectPlaceholder": "Choose a project",
+      "useProjectBasis": "Use the project’s tax basis",
+      "overrideBasis": "Use a different tax basis for this order",
+      "basisFromProject": "From the project."
     }
   },
   "common": {

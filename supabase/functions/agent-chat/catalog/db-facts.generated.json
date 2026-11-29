@@ -45096,6 +45096,16 @@
     },
     {
       "schema": "public",
+      "name": "dsr_fills_validate_role",
+      "arguments": "p_org uuid, p_profile uuid",
+      "argumentNames": [
+        "p_org",
+        "p_profile"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "dsr_line_amount",
       "arguments": "p_quantity numeric, p_rate numeric",
       "argumentNames": [
@@ -58872,6 +58882,17 @@
     },
     {
       "schema": "public",
+      "name": "stock_default_keeper",
+      "arguments": "p_org uuid, p_warehouse uuid, p_uid uuid",
+      "argumentNames": [
+        "p_org",
+        "p_warehouse",
+        "p_uid"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "stock_doc_prefix",
       "arguments": "p_kind text",
       "argumentNames": [
@@ -59010,6 +59031,13 @@
         "p_mode"
       ],
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "stock_my_default_kept_warehouses",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
     },
     {
       "schema": "public",
