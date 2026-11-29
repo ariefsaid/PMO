@@ -59,4 +59,29 @@ describe('MilestoneGroupedList — group by work order (#3192)', () => {
     expect(screen.queryByText('No work order')).toBeNull();
     expect(within(screen.getByRole('table')).getByText('Ungrouped')).toBeInTheDocument();
   });
+
+  describe('the group header dates', () => {
+    const one = (dates: Record<string, unknown>) => {
+      const list = [task('d1', 'Dated check', 'To Do', { work_order_id: 'w1', ...dates })];
+      render(<MilestoneGroupedList
+        milestones={[]} groupMode="workOrder" workOrderLabels={new Map([['w1', 'WO-1 · Pump']])}
+        tasks={list} sourceTasks={list} today="2026-06-22" buildColumns={() => columns as never} canCreate
+        rowMenu={() => []} hashTaskId={null} selection={{ selectedIds: new Set(), onChange: vi.fn(), rowLabel: (x) => x.name }}
+        onAddTask={vi.fn()} onActivate={vi.fn()}
+      />);
+      return screen.getAllByRole('row')[1].textContent ?? '';
+    };
+    it('shows the range when the tasks have both dates', () => {
+      expect(one({ start_date: '2026-12-01', end_date: '2026-12-04' })).toMatch(/1 Dec\s*–\s*4 Dec/);
+    });
+    it('shows "Due" and no dash when no task has a start date', () => {
+      const header = one({ start_date: null, end_date: '2026-12-04' });
+      expect(header).toContain('Due 4 Dec');
+      expect(header).not.toMatch(/[—–-]\s*4 Dec/);
+    });
+    it('shows no date at all when no task has one', () => {
+      const header = one({ start_date: null, end_date: null });
+      expect(header).not.toMatch(/Due|Starts|—|–/);
+    });
+  });
 });

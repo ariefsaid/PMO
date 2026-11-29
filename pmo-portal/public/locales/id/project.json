@@ -1350,6 +1350,8 @@
       "addGrouping": "Tambah grup",
       "groupBy": { "label": "Kelompokkan menurut", "phase": "Menurut fase", "workOrder": "Menurut perintah kerja" },
       "noWorkOrder": "Tanpa perintah kerja",
+      "groupDue": "Tenggat {{date}}",
+      "groupStarts": "Mulai {{date}}",
       "newTaskGroup": "Grup tugas",
       "newPhase": "Fase"
     },

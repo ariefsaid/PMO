@@ -205,9 +205,11 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
     const leaves = sectionTasks.filter((x) => !rollups.has(x.id));
     const starts = leaves.map((task) => task.start_date).filter((date): date is string => Boolean(date)).sort();
     const ends = leaves.map((task) => task.end_date).filter((date): date is string => Boolean(date)).sort();
-    const dateRange = starts.length || ends.length
-      ? starts.length && ends.length ? formatDayRange(starts[0], ends[ends.length - 1]) : `${starts.length ? formatDay(starts[0]) : '—'} – ${ends.length ? formatDay(ends[ends.length - 1]) : '—'}`
-      : null;
+    // Both dates: the range. One date: say which it is. None: nothing (the em dash is for an empty cell only).
+    const dateRange = starts.length && ends.length ? formatDayRange(starts[0], ends[ends.length - 1])
+      : ends.length ? t('projectDetail.tasks.groupDue', 'Due {{date}}', { date: formatDay(ends[ends.length - 1]) })
+        : starts.length ? t('projectDetail.tasks.groupStarts', 'Starts {{date}}', { date: formatDay(starts[0]) })
+          : null;
     const lateDays = group.milestone?.target_date && group.milestone.target_date < today && group.milestone.effective_pct < 100
       ? daysLate(group.milestone.target_date, today)
       : null;

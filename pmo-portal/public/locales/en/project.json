@@ -1350,6 +1350,8 @@
       "addGrouping": "Add group",
       "groupBy": { "label": "Group by", "phase": "By phase", "workOrder": "By work order" },
       "noWorkOrder": "No work order",
+      "groupDue": "Due {{date}}",
+      "groupStarts": "Starts {{date}}",
       "newTaskGroup": "Task group",
       "newPhase": "Phase"
     },
