@@ -52,6 +52,7 @@ import { BudgetReviewCard, FinanceAnalysis, PHONE_TABLE_HOLD, ReadyToPayCard } f
 import { useSupplierUnpaid } from './financeData';
 import { InvoicedCollectedCard, LossReasonsCard, PurchasingCard, ReceivablesAgeCard, SalesOverviewCard } from './OverviewCards';
 import { ApprovalItems } from './ApprovalItems';
+import { scopeLabelText } from '@/src/lib/approvals/waitingKinds';
 import { FindingLine, PipelineCurrencyReport, UncheckedReport } from './FindingLine';
 import { ProjectHealthCard } from './ProjectHealthCard';
 import { FinancesCard, LeftToBillSection } from './FinancesCard';
@@ -472,16 +473,20 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
         budgetLinkOnOverBudget={finance} />
     );
-    const approvalsTotal = needs.approvals?.length ?? 0;
+    const availableApprovals = needs.availableApprovals ?? needs.approvals;
+    const approvalsTotal = availableApprovals?.length ?? 0;
     const otherWaits = waitRows.filter((row) => row.id !== 'approvals');
     const nothingYet = otherWaits.length === 0 && approvalsTotal === 0;
     // The badge counts the items themselves (each approval, each invoice in a row), never the number of rows.
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     const waits = (
-      <DashboardWaitsOnYou plain count={waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} className="max-[899px]:order-3" rows={otherWaits}
+      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} className="max-[899px]:order-3" rows={otherWaits}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
-        lead={needs.approvals && needs.approvals.length > 0 ? <ApprovalItems entries={needs.approvals} /> : undefined}
-        actions={approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
+        lead={availableApprovals?.length || needs.approvalsPendingKinds?.length ? <>
+          {availableApprovals && <ApprovalItems entries={availableApprovals} />}
+          {needs.approvalsPendingKinds?.map((kind) => <li key={kind} role="status" className="py-2.5 text-control text-muted-foreground">{scopeLabelText(kind, (key, fallback) => t(key, fallback))}: {t('common:loading', 'Loading…')}</li>)}
+        </> : undefined}
+        actions={!needs.approvalsPending && !needs.approvalsError && approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
     );
     const firstRow = (
       <>

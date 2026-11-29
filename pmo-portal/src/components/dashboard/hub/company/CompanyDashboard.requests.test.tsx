@@ -142,15 +142,14 @@ describe('company dashboard procurement reads (PERF-FIN-1)', () => {
 });
 
 describe('company dashboard layout stability (CLS) and loading gates', () => {
-  it('while the procurement list loads, the figures band shows its figures, the supplier side holds a loading state and the approvals line keeps its loaded height', () => {
+  it('while procurement loads, settled figures remain visible and procurement is explicitly pending', () => {
     h.procurementList.mockReset().mockReturnValue(new Promise(() => {}));
     h.supplierTotals.mockReset().mockReturnValue(new Promise(() => {}));
     renderExec();
     const band = screen.getByRole('region', { name: 'Company figures' });
     expect(within(band).queryAllByTestId('kpi-skeleton')).toHaveLength(0);
     expect(within(screen.getByTestId('owed-to-suppliers')).getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
-    // The approvals list holds its rows while the queue loads (row silhouettes, not a collapsed line).
-    const approvals = within(screen.getByTestId('waits-on-you')).getAllByTestId('liststate-loading')[0];
-    expect(approvals.querySelectorAll('[data-skeleton-shape="items"] > *').length).toBeGreaterThanOrEqual(3);
+    expect(within(screen.getByTestId('waits-on-you')).getByText(/Procurement.*Loading/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('waits-on-you')).queryByText('Nothing waits on you.')).toBeNull();
   });
 });
