@@ -360,9 +360,9 @@ const DSR_VALIDATE: Role[] = ['Admin', 'Finance'];
  *  2825 RR-3: while the Admin set no validator roles, quantity_surveyor and project_control_manager validate by default
  *  (fillsRole — held key, or no key and the base level). An Admin list admits key holders only. */
 const dsrDefaultFills = (ctx: PolicyContext): boolean =>
-  ctx.dailyReportValidateRoles
-    ? !ctx.dailyReportValidateRoles.length && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager'))
-    : ctx.builtInRoleKey === 'project_control_manager'; // 2835: setting not loaded, the held job role only
+  ctx.builtInRoleKey === 'project_control_manager' // 2835: a held PCM validates in any setting state, like dsr_may_validate
+  || (Boolean(ctx.dailyReportValidateRoles) && !ctx.dailyReportValidateRoles!.length
+    && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager')));
 /** The shipped correct audience: Admin, Finance and the project's own manager — their correction right (1041's
  *  dsr_correct admits them, their own reports included) predates this round and is untouched by it. */
 const dsrShippedValidator = (role: Role | null, ctx: PolicyContext): boolean =>

@@ -1295,7 +1295,14 @@ describe('can() — daily site report (#1522; dsr_save_draft / dsr_validate / ds
       can('approve', 'dailySiteReport', { realRole: role as 'Engineer', builtInRoleKey, currentUserId: 'u1', dailyReportValidateRoles: ['quantity_surveyor'], record: { author_id: 'u2' } });
     expect(adminSet('Engineer', 'quantity_surveyor')).toBe(true);
     expect(adminSet('Engineer', null)).toBe(false);
-    expect(adminSet('Project Manager', 'project_control_manager')).toBe(false);
+    expect(adminSet('Project Manager', 'construction_manager')).toBe(false);
+  });
+
+  it('FR-RSD-003 Admin list without PCM: a held PCM still validates (2835)', () => {
+    const can_ = (list: string[] | undefined) =>
+      can('approve', 'dailySiteReport', { realRole: 'Project Manager', builtInRoleKey: 'project_control_manager', currentUserId: 'u1', dailyReportValidateRoles: list, record: { author_id: 'u2' } });
+    expect(can_(['quantity_surveyor'])).toBe(true);
+    expect(can_(undefined)).toBe(true);
   });
 });
 
