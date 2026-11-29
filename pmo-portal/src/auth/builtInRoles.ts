@@ -1,7 +1,7 @@
 import type { Role } from './AuthContext';
 
 /**
- * The built-in role set (#2709): 29 stable role keys in three tiers, each starting from ONE of today's five access levels.
+ * The built-in role set (#2709): 30 stable role keys in three tiers, each starting from ONE of today's five access levels.
  * `baseLevelOf(key)` is the single frontend mirror of the database's `built_in_role_base(key)`; `builtInRoles.test.ts`
  * fails if this table and the seed in migration 1200 differ. The access level still drives every existing rule
  * (`policy.ts`); the database is the authority (ADR-0016), this is an affordance projection.
@@ -58,6 +58,7 @@ export const BUILT_IN_ROLES: readonly BuiltInRole[] = [
   { key: 'hr_officer', base: 'Engineer', tier: 'officer', functionKey: 'hr', sortOrder: 270, nameEn: 'HR Officer', nameId: 'Petugas SDM' },
   { key: 'field_user', base: 'Engineer', tier: 'field', functionKey: 'field', sortOrder: 280, nameEn: 'Field user', nameId: 'Pengguna Lapangan' },
   { key: 'lead_engineer', base: 'Engineer', tier: 'officer', functionKey: 'project_control', sortOrder: 75, nameEn: 'Lead Engineer', nameId: 'Insinyur Utama' }, // 2837
+  { key: 'operational_manager', base: 'Project Manager', tier: 'manager', functionKey: 'project', sortOrder: 25, nameEn: 'Operational Manager', nameId: 'Manajer Operasional' }, // 2841
 ];
 
 /** role key -> capabilities that differ from the base level (mirror of `built_in_role_capabilities`). */
@@ -114,6 +115,8 @@ export const ROLE_CAPABILITIES: readonly (readonly [string, RoleCapability])[] =
   ['equipment_officer', 'sees_prices'], // 2823: checks the rental vendor's invoice, which needs its amount
   ['lead_engineer', 'billing_steps_view'], // 2837: every right the engineer holds ...
   ['lead_engineer', 'sees_prices'], // 2837: ... plus the rates a work order's contract lines are checked against
+  ['operational_manager', 'sees_prices'], // 2841
+  ['operational_manager', 'billing_steps_view'], // 2841
 ];
 
 export const BUILT_IN_ROLE_TIERS: readonly BuiltInRoleTier[] = ['manager', 'officer', 'field'];

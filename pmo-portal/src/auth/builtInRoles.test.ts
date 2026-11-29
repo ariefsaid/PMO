@@ -29,13 +29,19 @@ const leadEngineer = readFileSync(resolve(__dirname, '../../../supabase/migratio
 const leadRoles = [...leadEngineer.matchAll(/^\('([a-z_]+)','([^']+)','(\w+)','(\w+)',(\d+),'([^']+)','([^']+)'\)[,;]$/gm)]
   .map((m) => ({ key: m[1], base: m[2], tier: m[3], functionKey: m[4], sortOrder: Number(m[5]), nameEn: m[6], nameId: m[7] }));
 const leadCaps = [...leadEngineer.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
-const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps, ...vendorBillCaps, ...leadCaps];
+// Migration 2841 adds the Operational Manager role (one catalogue row, two capability rows).
+const opsManager = readFileSync(resolve(__dirname, '../../../supabase/migrations/2841_operational_manager_role.sql'), 'utf8');
+const opsRoles = [...opsManager.matchAll(/^\('([a-z_]+)','([^']+)','(\w+)','(\w+)',(\d+),'([^']+)','([^']+)'\)[,;]$/gm)]
+  .map((m) => ({ key: m[1], base: m[2], tier: m[3], functionKey: m[4], sortOrder: Number(m[5]), nameEn: m[6], nameId: m[7] }));
+const opsCaps = [...opsManager.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
+const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps, ...vendorBillCaps, ...leadCaps, ...opsCaps];
 
 describe('AC-003 built-in roles: frontend table equals the database seed (migration 1200)', () => {
-  it('has the same 29 roles, base levels, tiers, functions and names', () => {
+  it('has the same 30 roles, base levels, tiers, functions and names', () => {
     expect(sqlRoles).toHaveLength(28);
     expect(leadRoles).toHaveLength(1);
-    expect([...BUILT_IN_ROLES]).toEqual([...sqlRoles, ...leadRoles]);
+    expect(opsRoles).toHaveLength(1);
+    expect([...BUILT_IN_ROLES]).toEqual([...sqlRoles, ...leadRoles, ...opsRoles]);
   });
   it('has the same capabilities', () => {
     expect(pruned).toHaveLength(5);
@@ -50,7 +56,7 @@ describe('AC-001/AC-002 mapping', () => {
     for (const role of BUILT_IN_ROLES) {
       expect(['Executive', 'Project Manager', 'Finance', 'Engineer', 'Admin']).toContain(baseLevelOf(role.key));
     }
-    expect(new Set(BUILT_IN_ROLES.map((r) => r.key)).size).toBe(29);
+    expect(new Set(BUILT_IN_ROLES.map((r) => r.key)).size).toBe(30);
   });
   it('spot values and fail-closed unknowns', () => {
     expect(baseLevelOf('billing_officer')).toBe('Finance');
@@ -59,9 +65,9 @@ describe('AC-001/AC-002 mapping', () => {
     expect(baseLevelOf(null)).toBeNull();
     expect(baseLevelOf('nonsense')).toBeNull();
   });
-  it('splits 12 managers, 15 officers, 2 field', () => {
+  it('splits 13 managers, 15 officers, 2 field', () => {
     const count = (tier: string) => BUILT_IN_ROLES.filter((r) => r.tier === tier).length;
-    expect([count('manager'), count('officer'), count('field')]).toEqual([12, 15, 2]);
+    expect([count('manager'), count('officer'), count('field')]).toEqual([13, 15, 2]);
   });
 });
 
@@ -102,6 +108,13 @@ describe('AC-007/008 capabilities and prices', () => {
     expect(baseLevelOf('lead_engineer')).toBe('Engineer');
     expect(builtInRoleName('lead_engineer', 'en')).toBe('Lead Engineer');
     expect(builtInRoleName('lead_engineer', 'id')).toBe('Insinyur Utama');
+  });
+  it('AC-OPM-001 the Operational Manager is a Project Manager-level manager who sees prices', () => {
+    const rows = ROLE_CAPABILITIES.filter(([k]) => k === 'operational_manager').map(([, c]) => c).sort();
+    expect(rows).toEqual(['billing_steps_view', 'sees_prices']);
+    expect(baseLevelOf('operational_manager')).toBe('Project Manager');
+    expect(builtInRoleName('operational_manager', 'en')).toBe('Operational Manager');
+    expect(builtInRoleName('operational_manager', 'id')).toBe('Manajer Operasional');
   });
   it('names follow the language, defaulting to English', () => {
     expect(builtInRoleName('storekeeper', 'en')).toBe('Storekeeper');

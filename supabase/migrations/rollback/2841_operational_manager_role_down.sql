@@ -1,0 +1,30 @@
+-- A role still named by a setting (an approval step, a billing or close-out owner) blocks the delete below by its foreign key: clear it first.
+drop policy if exists opm_no_overhead on public.procurements;
+drop policy if exists opm_no_overhead on public.expense_claims;
+drop policy if exists opm_no_overhead on public.tasks;
+drop policy if exists opm_no_overhead on public.equipment_plan_lines;
+drop policy if exists opm_no_overhead on public.erp_capture_invoice_assignments;
+drop policy if exists opm_no_overhead on public.erp_journal_line_links;
+drop policy if exists opm_no_overhead on public.erp_purchase_captures;
+drop policy if exists opm_no_overhead on public.payments;
+drop policy if exists opm_no_overhead on public.po_variations;
+drop policy if exists opm_no_overhead on public.procurement_documents;
+drop policy if exists opm_no_overhead on public.procurement_erp_links;
+drop policy if exists opm_no_overhead on public.procurement_invoices;
+drop policy if exists opm_no_overhead on public.procurement_items;
+drop policy if exists opm_no_overhead on public.procurement_quotations;
+drop policy if exists opm_no_overhead on public.procurement_receipts;
+drop policy if exists opm_no_overhead on public.procurement_status_events;
+drop policy if exists opm_no_overhead on public.purchase_history_imports;
+drop policy if exists opm_no_overhead on public.purchase_order_revisions;
+drop policy if exists opm_no_overhead on public.purchase_orders;
+drop policy if exists opm_no_overhead on public.purchase_requests;
+drop policy if exists opm_no_overhead on public.rfqs;
+drop policy if exists opm_no_overhead on public.stock_documents;
+drop policy if exists opm_no_overhead on public.subcontract_certificates;
+drop policy if exists opm_no_overhead on public.vendor_withholding_slip_bills;
+
+update public.profiles set built_in_role = 'project_manager' where built_in_role = 'operational_manager';
+delete from public.org_role_names where role_key = 'operational_manager';
+delete from public.built_in_role_capabilities where role_key = 'operational_manager';
+delete from public.built_in_roles where key = 'operational_manager';

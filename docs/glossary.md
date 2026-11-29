@@ -1302,6 +1302,8 @@ is the one the role is built on. A person who holds a built-in role is judged by
 
 **Lead Engineer** (*Insinyur Utama*) — the built-in role (`lead_engineer`, Engineer level, project control) that holds every right of the Engineer role plus the price right, so it alone among engineers sees contract line and rate catalogue rates in an organisation that hides prices. Checks a draft work order's contract lines against the rate catalogue (docs/specs/lead-engineer-role.spec.md).
 
+**Operational Manager** (*Manajer Operasional*) — the built-in role (`operational_manager`, Project Manager level, project function) between Executive and Project Manager. Sees every project's money position (gross margin included) and procurement, and activates a budget version someone else drafted, never one they edited. Does not see overheads (a procurement or expense claim tied to no project, unless they raised it), company-wide finance or the finance module (docs/specs/operational-manager-role.spec.md).
+
 **Roles that order** — the built-in roles an organisation names (Administration › Accounting, "Who can order purchases") whose
 holders (holding the role, not only an access level it is built on) may also raise and send purchase orders, for approved purchases only, beside the four levels that always can. Empty by
 default, which changes nothing.

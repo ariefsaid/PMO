@@ -26,7 +26,8 @@ import {
   type SortState,
 } from '@/src/components/ui';
 import { ExportButton, useExport } from '@/src/components/export';
-import { usePermission } from '@/src/auth/usePermission';
+import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
+import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { safeTrack, trackPurchaseApproved } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
@@ -280,7 +281,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { exportXlsx, busy: exportBusy } = useExport();
-  const listScope = useProcurementListScope(realRole === 'Project Manager');
+  const listScope = useProcurementListScope(listsOwnProjectsOnly(realRole, useBuiltInRoleKey()));
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !projectId && listScope.ready });
   const projectQuery = useProjectProcurements(projectId);
   const procurementQuery = projectId ? projectQuery : companyQuery;
