@@ -15,4 +15,9 @@ describe('apiPreconnect', () => {
     plugin.configResolved({ env: { VITE_SUPABASE_URL: 'http://localhost:54321' } });
     expect(plugin.transformIndexHtml('<head><title>PMO</title></head>')).toBe('<head><link rel="preconnect" href="http://localhost:54321" crossorigin />\n    <title>PMO</title></head>');
   });
+  it('adds no tag for a same-origin build', () => {
+    const plugin = apiPreconnect() as unknown as { configResolved: (c: unknown) => void; transformIndexHtml: (h: string) => string };
+    plugin.configResolved({ env: { VITE_SUPABASE_URL: 'http://localhost:54321', VITE_API_SAME_ORIGIN: 'true' } });
+    expect(plugin.transformIndexHtml('<head><title>PMO</title></head>')).toBe('<head><title>PMO</title></head>');
+  });
 });

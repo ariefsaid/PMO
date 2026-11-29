@@ -105,6 +105,7 @@ const NODE_LOGIC_INCLUDE = [
   'pages/project-detail/budget/__tests__/budgetModel.test.ts',
   'test/securityHeaders.test.ts',
   'test/smoke.test.ts',
+  'functions/**/*.test.ts',
 ];
 
 const sharedTestOptions = {
@@ -167,6 +168,11 @@ export default defineConfig({
     port: 3000,
     host: '0.0.0.0',
   },
+  // Same-origin prototype (#3199): PREVIEW_API_PROXY=<api origin> makes `vite preview` answer /rest/v1 and /auth/v1 itself by
+  // forwarding to that origin, standing in for the Pages Function (functions/) when measuring a production build locally.
+  preview: process.env.PREVIEW_API_PROXY
+    ? { proxy: Object.fromEntries(['/rest/v1', '/auth/v1'].map((p) => [p, { target: process.env.PREVIEW_API_PROXY, changeOrigin: true }])) }
+    : {},
   plugins: [routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), react(), tailwindcss()],
   resolve: {
     alias: {

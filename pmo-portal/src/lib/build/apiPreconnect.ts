@@ -15,7 +15,8 @@ export function apiPreconnect(): Plugin {
   let apiUrl: string | undefined;
   return {
     name: 'pmo-api-preconnect',
-    configResolved(config) { apiUrl = config.env.VITE_SUPABASE_URL; },
+    // Same-origin builds call their own origin for reads: nothing to warm up.
+    configResolved(config) { apiUrl = config.env.VITE_API_SAME_ORIGIN === 'true' ? undefined : config.env.VITE_SUPABASE_URL; },
     transformIndexHtml(html) {
       const tag = apiPreconnectTag(apiUrl);
       return tag ? html.replace('<title>', `${tag}\n    <title>`) : html;
