@@ -4252,3 +4252,7 @@ the owner may revisit it after the client's tests.
 ## OD-PERF-1 — Speed comes from the read refactor first, not a larger database (owner, 2026-11-29, map #3014)
 
 The production database keeps its current size. Slow opens are fixed by making each screen do less work per open (#3180, then #3182 across the app; #3181 for background load). Revisit only with measured before-and-after numbers from those builds.
+
+## OD-PERF-2 — Speed target: 2 s every open, 3.5 s the first open after a release, at 100 users (owner, 2026-11-29, map #3014)
+
+Every route shows its content within 2 s on an old phone over 4G with 100 concurrent users. The first open right after a release, which pays the full first download, may take up to 3.5 s. Measured with the all-routes sweep (4x CPU, Fast 4G) and a 100-user load run on the large-organisation seed.
