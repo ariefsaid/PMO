@@ -49,15 +49,16 @@ test('AC-WSR-011 a Lead Engineer reads the area rate, the contract rate and each
     const plain = scope.getByRole('row', { name: new RegExp(`${s.run}-L2`) });
     await expect(plain).toContainText('Contract rate');
     await expect(plain).not.toContainText('Area rate');
+    await expect(plain).toContainText('$70');
     // a line with no rate says so and links to it in the rate list, where the Lead Engineer reads the rate column too
     const none = scope.getByRole('row', { name: new RegExp(`${s.run}-L3`) });
     await expect(none).toContainText('No rate');
     await none.getByRole('link', { name: 'Open in the rate list' }).click();
+    await expect(page).toHaveURL(/\/projects\/[^/]+\/contract/, { timeout: 30_000 });
     const drawer = page.locator('[data-drawer-panel]');
     await expect(drawer.getByText('Field joint coating').first()).toBeVisible({ timeout: 30_000 });
     await expect(drawer.getByText('Rate (USD)')).toBeVisible();
     await drawer.getByRole('link', { name: 'Open full page' }).waitFor({ state: 'visible' });
-    await expect(plain).toContainText('$70');
   } finally {
     removeJobOrganization(s.orgId);
     for (const id of [s.actor.id, s.adminId]) ok('login cleanup', await s.db.auth.admin.deleteUser(id));
