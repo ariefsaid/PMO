@@ -91,7 +91,7 @@ export const VendorInvoiceCaptureFields: React.FC<{ formId: string; capture: Ven
 
     {isVendorInvoice && parsedTax === null && (
       <p data-testid={VI_FIELD_TEST_IDS.taxRequiredHint} className="text-sm text-muted-foreground">
-        {VI_TAX_REQUIRED_HINT}
+        {t('procurement:viTaxRequiredHint', VI_TAX_REQUIRED_HINT)}
       </p>
     )}
     </>

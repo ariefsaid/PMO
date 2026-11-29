@@ -39,8 +39,8 @@ select is((select string_agg(role_key, ',' order by role_key) from built_in_role
 select is((select string_agg(role_key, ',' order by role_key) from built_in_role_capabilities where capability = 'medical_documents_view'),
   'administrator,hr_manager,hr_officer', 'AC-007 medical_documents_view = HR roles and Administrator (Executive excluded)');
 select is((select string_agg(role_key, ',' order by role_key) from built_in_role_capabilities where capability = 'billing_steps_view'),
-  'administrator,billing_officer,construction_manager,deputy_project_manager,equipment_manager,executive,finance_manager,finance_officer,hr_manager,procurement_manager,project_administrator,project_control_manager,project_manager,quality_manager,quantity_surveyor,safety_manager,site_supervisor',
-  'AC-WBS-011 billing_steps_view = the claim-step readers plus survey, project administration and site supervision; no field role');
+  'administrator,billing_officer,construction_manager,deputy_project_manager,engineer,equipment_manager,executive,finance_manager,finance_officer,hr_manager,procurement_manager,project_administrator,project_control_manager,project_manager,quality_manager,quantity_surveyor,safety_manager,site_supervisor',
+  'AC-WBS-011 billing_steps_view = the claim-step readers plus survey, engineering, project administration and site supervision; no field role');
 select is((select string_agg(role_key, ',' order by role_key) from built_in_role_capabilities where capability = 'billing_steps_run'),
   'administrator,billing_officer,deputy_project_manager,finance_manager,finance_officer,project_administrator,project_control_manager,project_manager,quantity_surveyor',
   'AC-WBS-011 billing_steps_run = billing, finance and project control roles plus survey and project administration; no field role');

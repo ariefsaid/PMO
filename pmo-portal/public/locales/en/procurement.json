@@ -1155,5 +1155,7 @@
   },
   "linkedDocuments": {
     "error": "Couldn't load linked accounting documents"
-  }
+  },
+  "viTaxRequiredHint": "State the tax treatment and the tax amount to record this invoice — enter 0 if there is no tax. Whether the amount already includes tax cannot be worked out afterwards.",
+  "quoteTotalInvalid": "Quoted total must be greater than 0 with no more than 2 decimal places."
 }

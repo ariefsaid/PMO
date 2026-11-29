@@ -22,6 +22,7 @@ const h = vi.hoisted(() => {
       savePermit: mutation(), setPermitState: mutation(), deletePermit: mutation(), addOfficerEntry: mutation(),
       submitDay: mutation(), correctDay: mutation(), uploadTalkPhoto: mutation(),
     },
+    workOrder: { id: 'w1', wo_number: 'WO-0007', title: 'Pump repair' } as { id: string; wo_number: string | null; title: string } | undefined,
     role: 'Admin',
     userId: 'u1',
     attendance: [{ worker_id: 'w1', status: 'present' }, { worker_id: 'w2', status: 'present' }] as { worker_id: string; status: string }[],
@@ -36,6 +37,7 @@ vi.mock('@/src/hooks/useSafetyDays', () => ({
   useSafetyMutations: () => h.m,
   useSafetyWorkOrderDays: () => ({ data: h.serverMissing ? [{ work_date: '2026-03-10', missing: h.serverMissing }] : undefined, isPending: false, isError: !h.serverMissing }),
 }));
+vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: () => ({ data: h.workOrder }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => ({ data: { id: 'p1', project_manager_id: 'pm1' } }) }));
 vi.mock('@/src/hooks/useCrews', () => ({ useAttendanceDay: () => ({ data: h.attendance, isPending: false, isError: false }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1', role: h.role } }) }));
@@ -74,7 +76,7 @@ const view = () => render(
 beforeEach(() => { h.rosterError = false;
   h.attendance = [{ worker_id: 'w1', status: 'present' }, { worker_id: 'w2', status: 'present' }];
   act(() => { sonnerToast.dismiss(); }); // Sonner's store replays still-active toasts into the next Toaster — clear them.
-  h.role = 'Admin'; h.serverMissing = ['fitness_check'];
+  h.workOrder = { id: 'w1', wo_number: 'WO-0007', title: 'Pump repair' }; h.role = 'Admin'; h.serverMissing = ['fitness_check'];
   h.query = { data: detail(), isPending: false, isError: false, refetch: vi.fn() };
   Object.values(h.m).forEach((x) => x.mutateAsync.mockReset().mockResolvedValue(undefined));
 });
@@ -99,6 +101,22 @@ describe('SafetyDayForm', () => {
     h.query = { ...h.query, data: undefined, isPending: false, isError: false };
     view();
     expect(screen.getByText('Safety day not found')).toBeInTheDocument();
+  });
+
+  it('#3093 the work order link names the work order by its number, never the generic label', () => {
+    view();
+    const link = screen.getByRole('link', { name: 'WO-0007' });
+    expect(link).toHaveAttribute('href', '/work-orders/w1');
+  });
+
+  it('#3093 falls back to the work order title when it has no number yet, and to the label while it loads', () => {
+    h.workOrder = { id: 'w1', wo_number: null, title: 'Pump repair' };
+    const { unmount } = view();
+    expect(screen.getByRole('link', { name: 'Pump repair' })).toBeInTheDocument();
+    unmount();
+    h.workOrder = undefined;
+    view();
+    expect(screen.getByRole('link', { name: 'Work order' })).toBeInTheDocument();
   });
 
   it('offers Submit on a draft to an enterer, with the still-needed parts named', () => {

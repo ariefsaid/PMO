@@ -7,6 +7,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useProject } from '@/src/hooks/useProjects';
 import { useAttendanceDay } from '@/src/hooks/useCrews';
+import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useSafetyDay, useSafetyMutations, useSafetyRoster, useSafetyWorkOrderDays } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatDay } from '@/src/lib/format';
@@ -44,6 +45,7 @@ const SafetyDayRecord: React.FC<{ detail: SafetyDayDetail }> = ({ detail }) => {
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
   const project = useProject(day.project_id).data ?? null;
+  const workOrder = useWorkOrder(day.work_order_id).data;
   const ctx = { realRole, currentUserId: userId, record: { project_manager_id: project?.project_manager_id ?? null } };
   const mayEnter = can('create', 'safetyDay', ctx);
   const seePeople = can('viewPeople', 'safetyDay', ctx);
@@ -117,7 +119,7 @@ const SafetyDayRecord: React.FC<{ detail: SafetyDayDetail }> = ({ detail }) => {
         meta={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{formatDay(day.work_date)}</span>
-            <Link to={`/work-orders/${day.work_order_id}`} className="text-primary-text hover:underline">{t('form.workOrder', 'Work order')}</Link>
+            <Link to={`/work-orders/${day.work_order_id}`} className="text-primary-text hover:underline">{workOrder?.wo_number || workOrder?.title || t('form.workOrder', 'Work order')}</Link>
             {day.version > 1 && <span>{t('form.version', { defaultValue: 'Version {{n}}', n: day.version })}</span>}
           </span>
         }

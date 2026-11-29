@@ -46,7 +46,8 @@
     "withdrawn": "Request withdrawn",
     "requested": "Requested",
     "retryLoad": "Try again",
-    "backToList": "Back to material requests"
+    "backToList": "Back to material requests",
+    "noPlanReason": "No plan yet: {{reason}}"
   },
   "deliveryNote": {
     "number": "Number",
@@ -142,7 +143,13 @@
       "total": "New total",
       "sectionPlan": "{{section}} plan"
     },
-    "savedReason": "Saved reason"
+    "savedReason": "Saved reason",
+    "noPlan": {
+      "ask": "Ask an Engineer to plan this work order from the usage standard.",
+      "label": "No plan yet",
+      "link": "Plan from the usage standard",
+      "reason": "Why do you need this without a plan?"
+    }
   },
   "inbox": {
     "scope": "Material requests",
@@ -219,7 +226,8 @@
     "workOrder": "Choose a work order you can see.",
     "notJobRole": "This step is for a built-in role you do not hold. Ask an Admin for the role, or leave the step to someone who holds it.",
     "jobRoleOff": "Turn on built-in roles before a step can name one, or choose an access level.",
-    "jobRoleUnknown": "That built-in role does not exist. Choose one from the list."
+    "jobRoleUnknown": "That built-in role does not exist. Choose one from the list.",
+    "noPlanReason": "This work order has no plan yet. Give a reason for the request."
   },
   "role": {
     "Admin": "Admin",
