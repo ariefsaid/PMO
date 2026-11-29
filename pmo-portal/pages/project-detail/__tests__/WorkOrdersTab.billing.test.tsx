@@ -1195,7 +1195,7 @@ describe('WorkOrdersTab — arriving from a dashboard link to one work order (#7
     Element.prototype.scrollIntoView = scrollIntoView;
     h.list.data = [wo({ status: 'Draft' })];
     renderTab('Finance', 'c-1', 'wo-1');
-    const target = screen.getByRole('button', { name: 'View details for WO-1' }).closest('[data-wo-anchor]') as HTMLElement;
+    const target = screen.getByRole('link', { name: 'WO-1' }).closest('[data-wo-anchor]') as HTMLElement;
     await vi.waitFor(() => expect(target).toHaveFocus());
     expect(scrollIntoView).toHaveBeenCalled();
   });

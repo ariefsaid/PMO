@@ -1366,6 +1366,7 @@
         "openDetails": "View details for {{order}}",
         "editOrder": "Edit order",
         "orderMenuLabel": "Actions for {{order}}",
+        "columnActions": "Actions",
         "viewPo": "View customer PO",
         "cancelGeneric": "Cancel",
         "import": "Import work orders",
