@@ -5,7 +5,7 @@ import { projectClaimsQuery } from './routeQueries/useProgressBilling';
 import { projectQuery } from './routeQueries/useProjects';
 import { workOrderEarnedBilledQuery } from './routeQueries/useEarnedBilled';
 import { costDisciplinesQuery } from './routeQueries/useWorkOrderCosts';
-import { workOrderAllocationsQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
+import { workOrderAcceptancesQuery, workOrderAllocationsQuery, workOrderBoqQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 import { disciplineRevenueQuery } from './routeQueries/useDisciplineProfit';
 import { projectPlanVsActualQuery } from './routeQueries/useWorkOrderPlanVsActual';
 import { isPriceVisibilityResolved } from './priceReadPath';
@@ -24,8 +24,20 @@ export function preloadProjectOverview(client: QueryClient, orgId: string, proje
 }
 
 export function preloadWorkOrder(client: QueryClient, orgId: string, id: string): void {
+  // #3063: the page's own reads start WITH the navigation, not behind its mounts — the record, its
+  // allocations and this order's contract lines together; the record names the project, so the project row
+  // and the BAST list start the moment it lands (still ahead of the page chunk), not one render behind the
+  // mounted page. Mounted queries dedupe onto these cache entries.
   void client.prefetchQuery(workOrderQuery(orgId, id));
   void client.prefetchQuery(workOrderAllocationsQuery(orgId, id));
+  void client.prefetchQuery(workOrderBoqQuery(orgId, id));
+  void client.fetchQuery(workOrderQuery(orgId, id)).then((row) => {
+    if (!row) return;
+    void client.prefetchQuery(projectQuery(orgId, row.project_id));
+    void client.prefetchQuery(workOrderAcceptancesQuery(orgId, row.project_id, id));
+  }).catch(() => {
+    // Mounted queries own retries and error states.
+  });
 }
 
 export function preloadProjectOrders(client: QueryClient, orgId: string, projectId: string, canViewPlan: boolean, viewer?: ProjectOrdersViewer): void {
