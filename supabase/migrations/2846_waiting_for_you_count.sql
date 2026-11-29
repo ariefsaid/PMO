@@ -1,4 +1,4 @@
--- 2838: the Approvals badge's ONE count read (S5, #3043). The badge used to fire the Approvals inbox's
+-- 2846: the Approvals badge's ONE count read (S5, #3043). The badge used to fire the Approvals inbox's
 -- ten list reads to show one number; `my_waiting_for_you_count()` returns that number in one request.
 -- The sum mirrors the inbox population (`useWaitingForYou` + `approvalPopulation`) arm for arm:
 --   • kinds whose read is already a database function are counted over that same function, so their
@@ -9,7 +9,7 @@
 --     predicates here. The mirrors are UX-only — the transition RPCs remain the authority (ADR-0016).
 -- Security INVOKER: every table read below is row-level-scoped for the caller exactly as the
 -- client's own list reads are; the definer helpers it calls keep their own org scoping.
--- Reversible: rollback/2838_waiting_for_you_count_down.sql.
+-- Reversible: rollback/2846_waiting_for_you_count_down.sql.
 
 create or replace function public.my_waiting_for_you_count()
 returns integer

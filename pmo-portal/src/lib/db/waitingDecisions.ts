@@ -25,7 +25,7 @@ export async function hasDecisionStanding(): Promise<boolean> {
 }
 
 /**
- * `my_waiting_for_you_count()` (2838): the Approvals badge's ONE read — the same population the Approvals
+ * `my_waiting_for_you_count()` (2846): the Approvals badge's ONE read — the same population the Approvals
  * inbox builds from its list reads (`useWaitingForYou`), summed by the database instead of downloaded.
  * The arms mirror the inbox per kind; the transition RPCs stay the authority (ADR-0016). A light account
  * or an inactive member makes the call FAIL, as their list reads do — never a quiet 0.

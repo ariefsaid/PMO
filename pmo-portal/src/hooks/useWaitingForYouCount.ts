@@ -5,7 +5,7 @@ import { useOrgId } from '@/src/hooks/useOrgId';
 import { readWaitingForYouCount } from '@/src/lib/db/waitingDecisions';
 
 /**
- * The Approvals badge's ONE read (#3043, migration 2838). The badge used to mount `useWaitingForYou` —
+ * The Approvals badge's ONE read (#3043, migration 2846). The badge used to mount `useWaitingForYou` —
  * the Approvals inbox's whole list set, up to ten lists to show one number. The count hook reads
  * `my_waiting_for_you_count()` instead, which sums the same population in the database.
  *
@@ -16,7 +16,7 @@ import { readWaitingForYouCount } from '@/src/lib/db/waitingDecisions';
 export const waitingForYouCountKey = (orgId: string | undefined, userId: string | undefined) =>
   ['waiting-for-you-count', orgId, userId] as const;
 
-/** First segments of the queries whose facts the count sums (one line per count arm; see migration 2838). */
+/** First segments of the queries whose facts the count sums (one line per count arm; see migration 2846). */
 const WAITING_FACT_ROOTS: ReadonlySet<string> = new Set([
   'procurements',              // procurement arm
   'timesheets',                // timesheet writes
