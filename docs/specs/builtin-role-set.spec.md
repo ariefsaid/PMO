@@ -78,7 +78,8 @@ approval rights) is Engineer base. Deputy Project Manager is a manager (stands i
   billing steps; neither is held by a field role.
   Held by no other role. Each read capability is read by one database gate function that every channel calls (`supabase/tests/2716`).
 - **FR-008** The system shall expose `built_in_role_sees_prices(key)` and `actor_sees_prices()`: true for every manager, Buyer,
-  Finance Officer and Billing Officer; false for every other officer and field role; true for a NULL key (legacy people).
+  Finance Officer and Billing Officer, plus Equipment Officer (2823), Lead Engineer (2837) and Project Administrator (2842,
+  docs/specs/project-administrator-role.spec.md); false for every other officer and field role; true for a NULL key (legacy people).
   Hiding prices is ticket #2699's setting and is NOT built here.
 - **FR-009** Each role has a tier (manager, officer, field) in the catalogue; field roles are light accounts.
 - **FR-010** The catalogue and capability tables shall be readable by signed-in people and writable by nobody through the API.

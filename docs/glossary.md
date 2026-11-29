@@ -1302,6 +1302,8 @@ is the one the role is built on. A person who holds a built-in role is judged by
 
 **Lead Engineer** (*Insinyur Utama*) — the built-in role (`lead_engineer`, Engineer level, project control) that holds every right of the Engineer role plus the price right, so it alone among engineers sees contract line and rate catalogue rates in an organisation that hides prices. Checks a draft work order's contract lines against the rate catalogue (docs/specs/lead-engineer-role.spec.md).
 
+**Project Administrator** (*Administrator Proyek*) — the built-in role (`project_administrator`, Engineer level) that runs a project's purchasing: raises purchases, records each step (quotes, order, receipt, supplier invoice, payment) and requests approval, with no approval right of its own. Works only on purchases that belong to a project, never overheads; holds the price right (docs/specs/project-administrator-role.spec.md).
+
 **Roles that order** — the built-in roles an organisation names (Administration › Accounting, "Who can order purchases") whose
 holders (holding the role, not only an access level it is built on) may also raise and send purchase orders, for approved purchases only, beside the four levels that always can. Empty by
 default, which changes nothing.

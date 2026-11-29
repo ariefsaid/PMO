@@ -163,3 +163,24 @@ it('JOB-PC17 reporter follow-up composes with scoped supervisor actions and view
  expect(can('act','incident',as('Engineer',null,{record:{...record,status:'Closed'}}))).toBe(false);
  expect(can('act','incident',as('Admin',null,{record:{...record,viewOnly:true}}))).toBe(false);
 });
+
+describe('2842 the Project Administrator (#1409)', () => {
+  const record = { project_id: 'p1', status: 'Ordered' };
+  it('AC-PAR-012 records the steps of a project purchase; another Engineer job role and a person with no job role do not', () => {
+    expect(can('recordSteps', 'procurement', as('Engineer', 'project_administrator', { record }))).toBe(true);
+    expect(can('recordSteps', 'procurement', as('Engineer', 'buyer', { record }))).toBe(false);
+    expect(can('recordSteps', 'procurement', as('Engineer', null, { record }))).toBe(false);
+  });
+  it('AC-PAR-012 never on an overhead purchase, a Draft one, or while viewing as another role', () => {
+    expect(can('recordSteps', 'procurement', as('Engineer', 'project_administrator', { record: { project_id: null, status: 'Ordered' } }))).toBe(false);
+    expect(can('recordSteps', 'procurement', as('Engineer', 'project_administrator', { record: { project_id: 'p1', status: 'Draft' } }))).toBe(false);
+    expect(can('recordSteps', 'procurement', as('Engineer', 'project_administrator', { record: { ...record, viewOnly: true } }))).toBe(false);
+  });
+  it('AC-PAR-012 reads a purchase\'s bills; holds no approval', () => {
+    expect(can('view', 'procurementInvoice', as('Engineer', 'project_administrator'))).toBe(true);
+    expect(can('view', 'procurementInvoice', as('Engineer', 'engineer'))).toBe(false);
+    expect(can('transition', 'procurement', as('Engineer', 'project_administrator'))).toBe(false);
+    expect(can('decide', 'procurement', as('Engineer', 'project_administrator'))).toBe(false);
+    expect(can('approve', 'billMatch', as('Engineer', 'project_administrator'))).toBe(false);
+  });
+});

@@ -170,11 +170,13 @@ select is((select count(*) filter (where import_identity_facts is not null)::int
           + (select count(*)::int from hp_seen), 394, 'AC-HPG-005 fourteen actors, seven tables, four setting states were all read, and the imported order and request carry their facts');
 
 -- The read rules the views copy are pinned: changing a SELECT policy of these tables must come back here together with the view.
+-- 2842: the Project Administrator's project-only fence on procurements, procurement_items, purchase_orders and purchase_requests,
+-- carried into procurements_masked, procurement_items_masked, purchase_orders_masked and purchase_requests_masked.
 select is((select md5(string_agg(tablename || '|' || policyname || '|' || permissive || '|' || roles::text || '|' || cmd || '|' || coalesce(qual, ''),
                                  E'\n' order by tablename, policyname))
              from pg_policies where schemaname = 'public' and cmd in ('SELECT', 'ALL') and policyname <> 'price_hidden_deny'
               and tablename in ('procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines','po_variations','po_variation_lines','equipment_plans','equipment_plan_lines')),
-  '3ed2abfe7ea84fa2e2dd4928890fe31c', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)');
+  '3de789eed2c5bb622a356d05bc4b40eb', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)');
 
 -- Every table that carries a price the ruling names refuses a person who may not see prices.
 select is_empty($$ select t from unnest(array['procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines',

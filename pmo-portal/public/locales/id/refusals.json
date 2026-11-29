@@ -221,6 +221,7 @@
   "PO_INVALID_COLLECTORS": "Nama pengambil: paling banyak 50, masing-masing 1 sampai 100 karakter.",
   "PO_INVALID_SIGNATURE_BLOCKS": "Kolom tanda tangan: paling banyak 10, masing-masing 1 sampai 80 karakter.",
   "PO_JOB_ROLE_OFF": "Aktifkan peran bawaan di Administrasi > Orang > Peran bawaan sebelum mencantumkan peran yang dapat memesan.",
+  "PA_PROJECT_ONLY": "Administrator Proyek hanya menangani pembelian proyek. Pembelian ini tidak memiliki proyek; minta manajer atau bagian Keuangan.",
   "PO_ORDER_FORBIDDEN": "Anda tidak dapat memesan pembelian. Minta Admin mencantumkan peran bawaan Anda pada siapa yang dapat memesan, atau minta orang yang dapat memesan.",
   "PO_ORDER_NOT_APPROVED": "Pembelian ini belum disetujui, jadi belum dapat dipesan. Ajukan persetujuan terlebih dahulu.",
   "PO_ORDER_ROLE_INVALID": "Pilih peran bawaan dari daftar. Peran lapangan tidak dapat memesan.",

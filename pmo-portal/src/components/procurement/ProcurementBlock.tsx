@@ -854,6 +854,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       (drawerDetails.payments?.length ?? 0) > 0,
       purchaseHasValue(drawerDetails),
       mayOrderByRole,
+      undefined,
+      may('recordSteps', 'procurement', { record: { project_id: drawerDetails.project_id, status: drawerDetails.status, viewOnly: role !== realRole } }),
     )),
     tCommon,
   ) : undefined;

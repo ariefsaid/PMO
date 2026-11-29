@@ -47842,6 +47842,13 @@
     },
     {
       "schema": "public",
+      "name": "guard_pa_project_purchase",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "guard_payment_net_of_deduction",
       "arguments": "",
       "argumentNames": null,
