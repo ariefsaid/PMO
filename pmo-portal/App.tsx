@@ -261,9 +261,8 @@ interface PreloadRule {
 }
 
 const PRELOAD_RULES: PreloadRule[] = [
-  // #3016: the namespaces these screens mount a moment after first paint ride in the first catalogue round instead of trailing rounds.
-  { path: '/', chunks: [ExecutiveDashboard], namespaces: ['dashboard', 'home', 'workOrders', 'myHome', 'status', 'lostReason'] },
-  { path: '/projects', chunks: [Projects], namespaces: ['projects', 'ui', 'recordFolders', 'status'] },
+  { path: '/', chunks: [ExecutiveDashboard], namespaces: ['dashboard', 'home'] },
+  { path: '/projects', chunks: [Projects], namespaces: ['projects'] },
   { path: '/projects/new', chunks: [ProjectNew], namespaces: ['projects'] },
   {
     path: '/projects/:projectId/orders',
