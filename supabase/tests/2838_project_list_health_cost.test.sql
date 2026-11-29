@@ -1,7 +1,7 @@
 -- 2838: the cheaper project_list_health returns exactly what the 2837 body returned, per role and per ledger basis.
 -- The previous body is copied into pg_temp below and compared on the same fixture.
 begin;
-select plan(19);
+select plan(27);
 
 insert into organizations (id, name, default_currency) values ('28380000-0000-0000-0000-000000000001', 'Other org', 'USD');
 insert into auth.users (id, email) values ('28380000-0000-0000-0000-000000000002', 'cost-other@example.test');
@@ -168,6 +168,37 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a3","r
 select is(public.project_list_health(), pg_temp.prev_health(), 'Finance ledger basis: old body = new body');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a5","role":"authenticated"}';
 select is(public.project_list_health(), pg_temp.prev_health(), 'Admin ledger basis: old body = new body');
+reset role;
+-- A Finance account whose prices are hidden: the profile role stays Finance while its built-in role is one that
+-- does not see prices (written with triggers off, since the role normally follows the built-in role).
+update organizations set hide_prices_from_requesters = true where id = '00000000-0000-0000-0000-000000000001';
+set local session_replication_role = replica;
+update profiles set built_in_role = 'quantity_surveyor' where id = '00000000-0000-0000-0000-0000000000a3';
+set local session_replication_role = origin;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is((public.project_list_health()->'28380000-0000-0000-0000-000000000011'->>'has_budget')::boolean, true, 'Hidden-price ledger basis: an Executive who sees prices still reads the budget fact');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}';
+select is(public.actor_shown_prices(), false, 'Hidden-price ledger basis: the Finance caller is a money role whose prices are hidden');
+select ok(public.project_list_health() <> '{}'::jsonb and not exists (
+  select 1 from jsonb_each(public.project_list_health()) e
+   where (e.value->>'has_budget')::boolean or (e.value->>'has_budget_used')::boolean or (e.value->>'has_actual')::boolean
+      or (e.value->>'restricted')::boolean or (e.value->>'at_risk')::boolean or (e.value->>'over_budget')::boolean
+      or e.value->>'currency' is not null), 'Hidden-price ledger basis: the list read gives no money availability or figures');
+select is((select count(*)::integer from public.project_list_money_availability(array['28380000-0000-0000-0000-000000000011'::uuid, '28380000-0000-0000-0000-000000000016'::uuid])), 0, 'Hidden-price ledger basis: the availability helper returns nothing');
+reset role;
+update external_org_bindings set status = 'disconnected' where org_id = '00000000-0000-0000-0000-000000000001';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is((public.project_list_health()->'28380000-0000-0000-0000-000000000011'->>'has_budget')::boolean, true, 'Hidden-price document basis: an Executive who sees prices still reads the budget fact');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}';
+select is(public.actor_shown_prices(), false, 'Hidden-price document basis: the Finance caller is a money role whose prices are hidden');
+select ok(public.project_list_health() <> '{}'::jsonb and not exists (
+  select 1 from jsonb_each(public.project_list_health()) e
+   where (e.value->>'has_budget')::boolean or (e.value->>'has_budget_used')::boolean or (e.value->>'has_actual')::boolean
+      or (e.value->>'restricted')::boolean or (e.value->>'at_risk')::boolean or (e.value->>'over_budget')::boolean
+      or e.value->>'currency' is not null), 'Hidden-price document basis: the list read gives no money availability or figures');
+select is((select count(*)::integer from public.project_list_money_availability(array['28380000-0000-0000-0000-000000000011'::uuid, '28380000-0000-0000-0000-000000000016'::uuid])), 0, 'Hidden-price document basis: the availability helper returns nothing');
 reset role;
 select * from finish();
 rollback;

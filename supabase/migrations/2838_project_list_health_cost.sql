@@ -17,6 +17,9 @@
 -- drops: project_list_health() | "select 1 from public.tasks child where child.parent_task_id = t.id and child.archived_at is null and child.tombstoned_at is null)" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
 -- drops: project_list_health() | "group by m.id" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
 -- drops: project_list_health() | "select x.* from public.project_budget_positions((select coalesce(array_agg(id), '{}'::uuid[]) from scoped)) x" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
+-- drops: project_list_health() | "and (select public.actor_is_light()) is not true" | The field-account test moved into the caller row (light) next to the price-visibility test; the scope is unchanged.
+-- Access: a caller whose prices are hidden (actor_shown_prices) reads no money availability and no money figures
+-- through the list read (the scope is empty for it); project_list_money_availability (2837) refuses it too.
 -- Reverse: rollback/2838_project_list_health_cost_down.sql (the 2837 body verbatim).
 
 create or replace function public.project_list_health()
@@ -25,7 +28,7 @@ language sql stable security invoker set search_path = public, pg_temp as $$
   with caller as materialized (
     select public.auth_org_id() org_id, public.auth_role()::text role,
            public.is_active_member() active, public.actor_money_scoped() money_scoped,
-           public.org_reads_erp_ledger() erp, public.actor_shown_prices() shown
+           public.org_reads_erp_ledger() erp, public.actor_shown_prices() shown, public.actor_is_light() light
   ), money_projects as materialized (
     select public.actor_money_projects() id where (select money_scoped from caller)
   ), visible as materialized (
@@ -37,25 +40,25 @@ language sql stable security invoker set search_path = public, pg_temp as $$
     select p.* from visible p cross join caller c
     where c.role in ('Admin','Executive','Project Manager','Finance')
       and (not c.money_scoped or p.id in (select id from money_projects))
-      and (select public.actor_is_light()) is not true
+      and c.light is not true and c.shown
   ), scoped_ids as materialized (
     select coalesce(array_agg(id), '{}'::uuid[]) ids from scoped
   ), pmo_rows as materialized (
-    -- Document-basis organisations: the spending positions are read once and feed both the ranking facts and,
-    -- when the caller sees prices, the availability verdict.
+    -- Document-basis organisations: the spending positions are read once and feed both the ranking facts and
+    -- the availability verdict (a caller whose prices are hidden has an empty scope, so reads none of it).
     select pp.* from caller c cross join lateral public.project_pmo_positions((select ids from scoped_ids)) pp
     where not c.erp
   ), availability as materialized (
-    -- Accounting-ledger organisations, and callers whose prices are hidden, keep the definer availability read.
+    -- Accounting-ledger organisations keep the definer availability read; a field account is never sent to it.
     select a.* from caller c cross join lateral public.project_list_money_availability((select ids from scoped_ids)) a
-    where c.erp or not c.shown
+    where c.erp and c.light is not true
     union all
     select s.id, exists (select 1 from public.budget_versions v where v.project_id = s.id and v.status = 'Active'
                            and v.org_id = (select org_id from caller)),
       coalesce(coalesce(pp.spent_complete, true) and pp.spent::text ~ '^-?[0-9]+([.][0-9]{1,2})?$' and s.currency ~ '^[A-Z]{3}$', false),
       false
     from scoped s left join pmo_rows pp on pp.project_id = s.id
-    where (select not erp and shown from caller)
+    where not (select erp from caller)
   ), milestone_signal as (
     -- A milestone has a delivery signal when it carries an input percentage or any live leaf task belongs to it,
     -- directly or through a live task group. Two existence probes replace the OR join that fanned every

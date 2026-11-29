@@ -4,16 +4,21 @@
 -- helper enforces the same caller and project scope before entering definer code.
 create or replace function public.project_list_money_availability(p_ids uuid[])
 returns table(project_id uuid, has_budget boolean, has_actual boolean, restricted boolean)
-language sql stable security definer set search_path = public, pg_temp as $$
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+#variable_conflict use_column
+begin
+  perform public.assert_not_light();
+  return query
   with caller as materialized (
     select public.auth_org_id() org_id, public.auth_role()::text role,
       public.is_active_member() active, public.actor_money_scoped() scoped,
-      public.org_reads_erp_ledger() erp, public.actor_is_light() light
+      public.org_reads_erp_ledger() erp, public.actor_is_light() light,
+      public.actor_shown_prices() shown
   ), own as materialized (
     select public.actor_money_projects() id where (select scoped from caller)
   ), projects as materialized (
     select p.id, p.org_id, p.currency from public.projects p cross join caller c
-    where c.active and c.light is not true and c.role in ('Admin','Executive','Project Manager','Finance')
+    where c.active and c.light is not true and c.shown and c.role in ('Admin','Executive','Project Manager','Finance')
       and p.org_id = c.org_id and p.id = any(p_ids)
       and (not c.scoped or p.id in (select id from own))
   ), active_budget as materialized (
@@ -52,7 +57,8 @@ language sql stable security definer set search_path = public, pg_temp as $$
   left join active_budget ab on ab.project_id = p.id
   left join mapped_summary ms on ms.project_id = p.id
   left join coverage cv on cv.project_id = p.id
-  left join pmo pm on pm.project_id = p.id
+  left join pmo pm on pm.project_id = p.id;
+end
 $$;
 revoke all on function public.project_list_money_availability(uuid[]) from public, anon;
 grant execute on function public.project_list_money_availability(uuid[]) to authenticated;
