@@ -1,6 +1,6 @@
 # ADR-0103: User-defined roles
 
-**Status:** Accepted (owner sign-off 2026-11-29). Build starts after 15 Dec 2026, procurement slice first.
+**Status:** Accepted (owner sign-off 2026-11-29). Build starts now, in parallel with the 15 Dec work; procurement slice first.
 **Related:** #902, #903–#907, ADR-0016, ADR-0019, ADR-0070, ADR-0075
 
 ## Context
