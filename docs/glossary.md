@@ -1569,4 +1569,4 @@ The read-only Finance screen listing what the CLI loaded at go-live (stock per l
 
 ## Device copy (#3021)
 
-**Device copy** — The last screens a signed-in person was shown, kept in this browser's IndexedDB for that person and organisation so a screen reopens at once and then refreshes. Holds only results the server already returned to them; wiped on sign-out, another person, an organisation change, a new build, after 24 h, or when "Keep screens on this device" is off. See ADR-0129. _Avoid_: offline mode, sync (nothing is entered offline).
+**Device copy** — The last screens a signed-in person was shown, kept in this browser's IndexedDB for that person, organisation and role so a screen reopens at once and then refreshes. Holds only results the server already returned to them, each younger than 24 h; wiped on sign-out, another person, an organisation or role change, a new build, or when "Keep screens on this device" is off. See ADR-0129. _Avoid_: offline mode, sync (nothing is entered offline).

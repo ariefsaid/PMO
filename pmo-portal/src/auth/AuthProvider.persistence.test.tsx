@@ -36,8 +36,9 @@ import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
 import { queryClient } from '@/src/lib/queryClient';
 
-const profile = (id: string, org: string) => ({ id, org_id: org, full_name: id, role: 'Project Manager' });
-const Probe = () => <div data-testid="who">{useAuth().currentUser?.id ?? 'none'}</div>;
+const profile = (id: string, org: string, role = 'Project Manager') => ({ id, org_id: org, full_name: id, role, built_in_role: role === 'Finance' ? 'finance' : 'project_manager' });
+let signOut: () => Promise<void> = async () => undefined;
+const Probe = () => { const auth = useAuth(); signOut = auth.signOut; return <div data-testid="who">{auth.currentUser?.id ?? 'none'}</div>; };
 const session = (id: string) => ({ user: { id } });
 
 beforeEach(() => {
@@ -56,7 +57,7 @@ async function signedInAs(id: string) {
 describe('AC-PQC-009 device copy follows the signed-in person', () => {
   it('a reload restores the copy for the person and organisation before the screens get the profile, and wipes nothing', async () => {
     await signedInAs('a');
-    expect(persistence.start).toHaveBeenCalledWith(queryClient, 'a', 'org-1');
+    expect(persistence.start).toHaveBeenCalledWith(queryClient, 'a', 'org-1', 'Project Manager', 'project_manager');
     expect(persistence.stop).not.toHaveBeenCalled();
   });
 
@@ -80,8 +81,26 @@ describe('AC-PQC-009 device copy follows the signed-in person', () => {
     await signedInAs('a');
     state.profiles.a = profile('a', 'org-2');
     await act(async () => { state.authChange?.('USER_UPDATED', session('a')); });
-    await waitFor(() => expect(persistence.start).toHaveBeenCalledWith(queryClient, 'a', 'org-2'));
+    await waitFor(() => expect(persistence.start).toHaveBeenCalledWith(queryClient, 'a', 'org-2', 'Project Manager', 'project_manager'));
     expect(persistence.stop).toHaveBeenCalled();
+  });
+
+  it('a role change starts a copy under the new role (which deletes the old one)', async () => {
+    await signedInAs('a');
+    state.profiles.a = profile('a', 'org-1', 'Finance');
+    await act(async () => { state.authChange?.('USER_UPDATED', session('a')); });
+    await waitFor(() => expect(persistence.start).toHaveBeenCalledWith(queryClient, 'a', 'org-1', 'Finance', 'finance'));
+  });
+
+  it('signing out deletes the copy before the sign-out call is made', async () => {
+    await signedInAs('a');
+    const { supabase } = await import('@/src/lib/supabase/client');
+    let wiped = false;
+    persistence.stop.mockImplementationOnce(async () => { await Promise.resolve(); wiped = true; });
+    vi.mocked(supabase.auth.signOut).mockImplementationOnce(async () => { expect(wiped).toBe(true); return { error: null }; });
+    await act(async () => { await signOut(); });
+    expect(wiped).toBe(true);
+    expect(supabase.auth.signOut).toHaveBeenCalled();
   });
 
   it('opening the app with no session wipes any copy left on the device', async () => {

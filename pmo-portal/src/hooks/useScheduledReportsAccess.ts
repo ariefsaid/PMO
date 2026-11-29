@@ -35,6 +35,8 @@ export function useScheduledReportsAccess(): {
       queryFn: () => orgSwitchRepository.read('pcmScheduledReports'),
       enabled: Boolean(qc && orgId && isPcm && !viewOnly),
       ...SERVER_SESSION_QUERY_OPTIONS,
+      // An access answer: always asked fresh, never restored from the device copy (ADR-0129).
+      meta: { persist: false },
     },
     qc ?? IDLE_CLIENT,
   );

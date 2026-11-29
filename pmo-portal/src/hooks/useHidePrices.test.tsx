@@ -5,11 +5,12 @@ import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react
 import { HIDE_PRICES_ENABLED_KEY, useMaySeePrices, usePriceVisibilitySync } from './useHidePrices';
 import { arePricesHidden, getPriceVisibility, isHidePricesActive, priceSource, setHidePricesActive, setPricesHidden } from '@/src/lib/priceReadPath';
 
-const h = vi.hoisted(() => ({ enabled: vi.fn(), may: vi.fn(), org: 'org' }));
+const h = vi.hoisted(() => ({ enabled: vi.fn(), may: vi.fn(), retire: vi.fn(), org: 'org' }));
+vi.mock('@/src/lib/queryPersistence', () => ({ retireRestoredPrices: h.retire }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'requester', org_id: h.org } }) }));
 vi.mock('@/src/lib/repositories/hidePrices', () => ({ hidePricesRepository: { getEnabled: h.enabled, getMaySee: h.may } }));
 
-beforeEach(() => { h.org = 'org'; h.enabled.mockReset(); h.may.mockReset(); setHidePricesActive(null); setPricesHidden(false); });
+beforeEach(() => { h.org = 'org'; h.enabled.mockReset(); h.may.mockReset(); h.retire.mockReset(); setHidePricesActive(null); setPricesHidden(false); });
 afterEach(() => { cleanup(); setHidePricesActive(false); setPricesHidden(false); });
 
 function renderVisibility() {
@@ -130,4 +131,13 @@ it('AC-HPG-048 returns to unresolved and masked when the organisation changes', 
   expect(isHidePricesActive()).toBe(true);
   expect(priceSource('payments')).toBe('payments_masked');
   expect(result.current).toBe(false);
+});
+
+it('AC-PQC-011 the first confirmed answer that prices are hidden retires a device copy written while they were not', async () => {
+  h.enabled.mockResolvedValue(true);
+  h.may.mockResolvedValue(false);
+  const { client } = renderVisibility();
+  await waitFor(() => expect(h.retire).toHaveBeenCalledWith(client, true));
+  // Never before the caller's own answer is known.
+  expect(h.retire.mock.calls.every(([, hidden]) => hidden === true)).toBe(true);
 });

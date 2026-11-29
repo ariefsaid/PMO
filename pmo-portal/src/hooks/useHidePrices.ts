@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { hidePricesRepository } from '@/src/lib/repositories/hidePrices';
 import { useAuth } from '@/src/auth/useAuth';
+import { retireRestoredPrices } from '@/src/lib/queryPersistence';
 import { arePricesHidden, getPriceVisibility, setHidePricesActive, setPricesHidden, subscribeHidePrices } from '@/src/lib/priceReadPath';
 
 /** #2699: the organisation setting; only a confirmed off answer selects ordinary reads. */
@@ -43,6 +44,8 @@ export function usePriceVisibilitySync(): void {
     if (active === null) { setPricesHidden(true, false); return; }
     const previous = getPriceVisibility();
     setPricesHidden(hidden, callerReady);
+    // A device copy written while this person could see prices is not drawn once they no longer may.
+    if (callerReady) retireRestoredPrices(qc, hidden);
     if (previous !== active) {
       setHidePricesActive(active);
       if (previous !== null) void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== HIDE_PRICES_ENABLED_KEY && q.queryKey[0] !== MAY_SEE_PRICES_KEY });

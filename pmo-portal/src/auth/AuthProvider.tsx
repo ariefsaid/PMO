@@ -126,7 +126,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
           // The last screens this person was shown, before any screen mounts; the bootstrap's fresh answers then win.
-          if (result.profile?.org_id) await startQueryPersistence(queryClient, s.user.id, result.profile.org_id);
+          if (result.profile?.org_id) await startQueryPersistence(queryClient, s.user.id, result.profile.org_id, result.profile.role, result.profile.built_in_role);
           if (!active || gen !== profileGenRef.current) return;
           if (result.boot) seedShellQueries(queryClient, result.boot);
           setCurrentUser(result.profile);
@@ -222,6 +222,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signOut = useCallback(async () => {
+    // The device copy is gone before sign-out returns, so closing the tab right after cannot leave it behind.
+    await stopQueryPersistence();
     const { error } = await supabase.auth.signOut();
     // auth_logout_succeeded (2026-07-13 wiring plan; FIX 2 — a failed signOut is not a
     // "succeeded" event) — role rides the already-registered super-property (set at
@@ -250,7 +252,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error: result.error };
       }
       syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
-      if (result.profile?.org_id) void startQueryPersistence(queryClient, userId, result.profile.org_id);
+      if (result.profile?.org_id) void startQueryPersistence(queryClient, userId, result.profile.org_id, result.profile.role, result.profile.built_in_role);
       if (result.boot) seedShellQueries(queryClient, result.boot);
       setCurrentUser(result.profile);
       setProfileError(null);
