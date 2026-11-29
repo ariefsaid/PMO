@@ -1,4 +1,4 @@
--- Rollback of 2843: restores the 0579 activation and 0792 return bodies (with the 1530 field-account guard), the 1150 supply-risk body and the 0350 aging read rule.
+-- Rollback of 2843: restores the 0579 activation and 0792 return bodies (with the 1530 field-account guard), the 1150 supply-risk body, and drops the two finance read policies.
 
 create or replace function public.activate_budget_version(version_id uuid)
 returns void language plpgsql security definer set search_path=public,pg_temp as $$
@@ -252,5 +252,4 @@ grant execute on function public.vendor_supply_risk_suggestion(uuid) to authenti
 drop function public.vendor_ap_aging_totals(uuid);
 drop function public.budget_activator();
 drop policy erp_actuals_snapshot_finance_scope on public.erp_actuals_snapshot;
-alter policy erp_ap_aging_snapshot_engineer_read_scope on public.erp_ap_aging_snapshot
-  using ((select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance'));
+drop policy erp_ap_aging_snapshot_finance_scope on public.erp_ap_aging_snapshot;

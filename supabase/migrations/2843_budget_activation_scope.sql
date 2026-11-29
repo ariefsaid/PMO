@@ -167,8 +167,9 @@ create policy erp_actuals_snapshot_finance_scope on public.erp_actuals_snapshot
   as restrictive for select to authenticated
   using ((select public.auth_role()) in ('Admin','Executive','Finance') or project_id is not null);  -- mut:actuals_scope
 
--- Payables aging: company-wide finance.
-alter policy erp_ap_aging_snapshot_engineer_read_scope on public.erp_ap_aging_snapshot
+-- Payables aging: company-wide finance. A second restrictive policy (0350's read-scope policy stays as it is).
+create policy erp_ap_aging_snapshot_finance_scope on public.erp_ap_aging_snapshot
+  as restrictive for select to authenticated
   using ((select public.auth_role()) in ('Admin','Executive','Finance'));                              -- mut:aging_scope
 
 -- One supplier's ERP payables totals for the supply-risk suggestion, for the roles that read it before (the table's old
