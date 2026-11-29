@@ -6,6 +6,7 @@ import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import { awaitingApprovalKey } from '@/src/hooks/approvalsQueryKeys';
 import { acceptancesAwaitingConfirmationKey } from '@/src/hooks/useWorkOrderAcceptances';
 import { waitingDecisionsKey, decisionStandingKey } from '@/src/hooks/useWaitingDecisions';
+import { waitingForYouCountKey } from '@/src/hooks/useWaitingForYouCount';
 import { orgSwitchKey } from '@/src/hooks/useOrgSwitch';
 import { MemoryRouter } from 'react-router';
 
@@ -61,13 +62,16 @@ interface QueueSeeds {
   pending?: unknown[];
   /** Rows in the re-openable-approved (correction) queue; defaults to empty. */
   corrections?: unknown[];
+  /** The badge's one count read (2846); defaults to the shared fixture's 5. */
+  count?: number;
 }
 
 function renderRail(onNavigate = vi.fn(), role = 'Admin', queues: QueueSeeds = {}) {
   roleState.activeRole = role;
   const pendingRows = queues.pending ?? approvalsData.timesheets;
   const correctionRows = queues.corrections ?? [];
-  // fix-waiting: the badge reads the shared live list, so every source it reads is seeded and kept fresh for these short cases.
+  // fix-waiting: the badge reads ONE count (`my_waiting_for_you_count`, 2846) instead of the shared
+  // live list, so the count cache is seeded per case; the Rail eligibility hooks keep their own seeds.
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchOnMount: false, refetchOnWindowFocus: false } } });
   // Rail's Engineer-only eligibility wrapper mounts both real queue hooks. Other roles still get
   // seeded cache entries.
@@ -91,6 +95,7 @@ function renderRail(onNavigate = vi.fn(), role = 'Admin', queues: QueueSeeds = {
   queryClient.setQueryData(['leave-settings', 'synthetic-org'], { enabled: false, approver_role: null });
   queryClient.setQueryData(orgSwitchKey('synthetic-org', 'modulePeopleCrews'), true);
   queryClient.setQueryData(orgSwitchKey('synthetic-org', 'safetyRecords'), false);
+  queryClient.setQueryData(waitingForYouCountKey('synthetic-org', userId), queues.count ?? 5);
   queryClient.setQueryData(acceptancesAwaitingConfirmationKey('synthetic-org', userId), []);
   queryClient.setQueryData(waitingDecisionsKey('synthetic-org', userId), []);
   queryClient.setQueryData(decisionStandingKey('synthetic-org', userId), false);
@@ -143,7 +148,7 @@ describe('Rail — persistent approvals access (UX-001)', () => {
   });
 
   it('shows the pinned Approvals strip and pending count for an Engineer with an assigned queue', () => {
-    renderRail(vi.fn(), 'Engineer', { pending: approvalsData.timesheets, corrections: [] });
+    renderRail(vi.fn(), 'Engineer', { pending: approvalsData.timesheets, corrections: [], count: 2 });
 
     const rail = screen.getByRole('complementary');
     const approvals = within(rail).getByRole('link', { name: /Approvals,.*2 pending/i });
@@ -153,8 +158,8 @@ describe('Rail — persistent approvals access (UX-001)', () => {
 
   it('does not present an unknown count as zero when a queue source is unavailable', async () => {
     const { queryClient } = renderRail();
-    await queryClient.invalidateQueries({ queryKey: ['expense-claims-awaiting', 'synthetic-org'] });
-    // H5 (r2-g1c ruling): the count must show on every page, so while a queue is stale the rail
+    await queryClient.invalidateQueries({ queryKey: waitingForYouCountKey('synthetic-org', userId) });
+    // H5 (r2-g1c ruling): the count must show on every page, so while the count read is stale the rail
     // keeps the last COMPLETE count for this signed-in user and role — it never falls back to a
     // partial total or to 0, which would read as "nothing to approve".
     const approvals = await screen.findByRole('link', { name: /Approvals,.*5 pending/i });

@@ -15,16 +15,16 @@ function useLeaveQuery<T>(key: QueryKey, fn: () => Promise<T>, enabled: boolean)
   return useQuery({ queryKey: key, queryFn: fn, enabled: enabled && Boolean(qc) }, qc ?? IDLE_CLIENT);
 }
 
-export function useLeaveSettings() {
+export function useLeaveSettings(enabled = true) {
   const orgId = useOptionalOrgId();
-  return useLeaveQuery(['leave-settings', orgId], () => leaveRepository.settings(), Boolean(orgId));
+  return useLeaveQuery(['leave-settings', orgId], () => leaveRepository.settings(), Boolean(orgId) && enabled);
 }
 
-function useLeaveAvailability() {
+function useLeaveAvailability(enabled = true) {
   const qc = useContext(QueryClientContext);
   const orgId = useOptionalOrgId();
-  const settings = useLeaveSettings();
-  const moduleOn = useModuleOn('modulePeopleCrews');
+  const settings = useLeaveSettings(enabled);
+  const moduleOn = useModuleOn('modulePeopleCrews', enabled);
   return {
     enabled: Boolean(qc && orgId && settings.data?.enabled === true && moduleOn),
     prerequisitePending: Boolean(qc && orgId && moduleOn && settings.data === undefined && settings.isPending),
@@ -33,9 +33,9 @@ function useLeaveAvailability() {
   };
 }
 
-/** True only when the organisation switched leave requests on. Unknown (loading, failed) is false. */
-export function useLeaveEnabled(): boolean {
-  return useLeaveAvailability().enabled;
+/** True only when the organisation switched leave requests on. Unknown (loading, failed, gated) is false. */
+export function useLeaveEnabled(enabled = true): boolean {
+  return useLeaveAvailability(enabled).enabled;
 }
 
 export function useLeaveTypes() {
@@ -43,9 +43,9 @@ export function useLeaveTypes() {
   return useLeaveQuery(['leave-types', orgId], () => leaveRepository.types(), Boolean(orgId));
 }
 
-export function useLeaveRequests() {
+export function useLeaveRequests(enabled = true) {
   const orgId = useOptionalOrgId();
-  const { refetchPrerequisite, ...availability } = useLeaveAvailability();
+  const { refetchPrerequisite, ...availability } = useLeaveAvailability(enabled);
   const query = useLeaveQuery(['leave-requests', orgId], () => leaveRepository.visible(), availability.enabled);
   return {
     ...query,

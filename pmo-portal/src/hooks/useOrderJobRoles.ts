@@ -12,9 +12,9 @@ export function useOrderJobRoles() {
   return useOrgQuery([ORDER_JOB_ROLES_KEY], () => repositories.procurement.orderJobRoles(), { staleness: 'session' });
 }
 
-/** Whether the signed-in person may order by built-in role: the database gate itself, never a mirror. Unreadable = no. */
-export function useMayOrderPurchases(): boolean {
-  const q = useOrgQuery([MAY_ORDER_PURCHASES_KEY], () => repositories.procurement.mayOrderPurchases(), { staleness: 'session' });
+/** Whether the signed-in person may order by built-in role: the database gate itself, never a mirror. Unreadable or gated = no. */
+export function useMayOrderPurchases(enabled = true): boolean {
+  const q = useOrgQuery([MAY_ORDER_PURCHASES_KEY], () => repositories.procurement.mayOrderPurchases(), { staleness: 'session', enabled });
   return q.data === true;
 }
 
