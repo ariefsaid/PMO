@@ -1,13 +1,8 @@
 import { projectWorkOrdersQuery, type ProjectOrdersViewer } from './routeQueries/useWorkOrders';
-import { orgSwitchQuery } from './routeQueries/useOrgSwitch';
 import { billingReconciliationQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
 import { projectClaimsQuery } from './routeQueries/useProgressBilling';
 import { projectQuery } from './routeQueries/useProjects';
-import { workOrderEarnedBilledQuery } from './routeQueries/useEarnedBilled';
-import { costDisciplinesQuery } from './routeQueries/useWorkOrderCosts';
 import { workOrderAllocationsQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
-import { disciplineRevenueQuery } from './routeQueries/useDisciplineProfit';
-import { projectPlanVsActualQuery } from './routeQueries/useWorkOrderPlanVsActual';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewFlags, type ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
 import type { QueryClient } from '@tanstack/react-query';
@@ -28,24 +23,9 @@ export function preloadWorkOrder(client: QueryClient, orgId: string, id: string)
   void client.prefetchQuery(workOrderAllocationsQuery(orgId, id));
 }
 
-export function preloadProjectOrders(client: QueryClient, orgId: string, projectId: string, canViewPlan: boolean, viewer?: ProjectOrdersViewer): void {
+export function preloadProjectOrders(client: QueryClient, orgId: string, projectId: string, _canViewPlan: boolean, viewer?: ProjectOrdersViewer): void {
   void client.prefetchQuery(projectQuery(orgId, projectId));
   if (viewer) void client.prefetchQuery(projectWorkOrdersQuery(viewer, projectId));
-  void client.prefetchQuery(costDisciplinesQuery(orgId));
-  if (!canViewPlan) return;
-
-  void client.prefetchQuery(projectPlanVsActualQuery(orgId, projectId));
-  // The module and switch are independent. Keep the panel's switch gate on its extra reads.
-  void Promise.all([
-    client.fetchQuery(orgSwitchQuery(orgId, 'moduleBillingExtras')),
-    client.fetchQuery(orgSwitchQuery(orgId, 'disciplineProfit')),
-  ]).then(([moduleOn, disciplineProfit]) => {
-    if (moduleOn === false || disciplineProfit !== true) return;
-    void client.prefetchQuery(workOrderEarnedBilledQuery(orgId, projectId));
-    void client.prefetchQuery(disciplineRevenueQuery(orgId, projectId));
-  }).catch(() => {
-    // Mounted queries own retries and error states.
-  });
 }
 
 function preloadProjectAndOrders(client: QueryClient, orgId: string, projectId: string, viewer?: ProjectOrdersViewer): void {
