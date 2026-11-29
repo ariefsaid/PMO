@@ -133,6 +133,8 @@ export interface WorkOrderAcceptanceRepository {
   listAwaitingConfirmation(): Promise<AcceptanceAwaitingConfirmationRow[]>;
   /** The allocations of one work order. */
   listLines(workOrderId: string): Promise<WorkOrderLineRow[]>;
+  /** The contract lines one work order allocates (its slice of the project BoQ, through the allocation join). */
+  listBoq(workOrderId: string): Promise<BoqItemRow[]>;
   /** Every allocation on a project's work orders. */
   listProjectLines(projectId: string): Promise<WorkOrderLineRow[]>;
   createLine(input: WorkOrderLineInput): Promise<WorkOrderLineRow>;

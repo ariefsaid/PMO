@@ -54,7 +54,7 @@ export function dateVars(now = new Date(), tz = process.env.PERF_TZ || 'Asia/Jak
   const [ty, tm, td] = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now).split('-').map(Number);
   return {
     yearStart: iso(y, 0, 1), monthStart: iso(y, m, 1), monthEnd: iso(y, m + 1, 0), monthStartMinus1: iso(y, m - 1, 1), monthStartMinus12: iso(y - 1, m, 1),
-    today: iso(ty, tm - 1, td), todayMinus29: iso(ty, tm - 1, td - 29), todayMinus91: iso(ty, tm - 1, td - 91),
+    today: iso(ty, tm - 1, td), todayMinus29: iso(ty, tm - 1, td - 29), todayMinus90: iso(ty, tm - 1, td - 90), todayMinus91: iso(ty, tm - 1, td - 91),
   };
 }
 

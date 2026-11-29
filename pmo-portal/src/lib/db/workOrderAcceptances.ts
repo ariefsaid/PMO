@@ -2,6 +2,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { wireValidator } from '@/src/lib/wireDoc';
+import type { BoqItemRow } from './progressBilling';
 import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
 
 /**
@@ -108,6 +109,23 @@ export async function listWorkOrderLines(workOrderId: string): Promise<WorkOrder
   const rows = data ?? [];
   refuseSaturated(rows, 'allocations');
   return rows;
+}
+
+/**
+ * The contract lines THIS work order allocates, read through its allocation join (#3063) — never the
+ * project's whole BoQ. Same `boq_items` rows `listBoqItems` returns, so callers key them by id unchanged;
+ * an allocation whose line RLS hides contributes no row, exactly as when the project-wide read lacked it.
+ */
+export async function listWorkOrderBoq(workOrderId: string): Promise<BoqItemRow[]> {
+  const { data, error } = await supabase.from('work_order_lines').select('boq_items(*)')
+    .eq('work_order_id', workOrderId)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(LIST_LIMIT);
+  if (error) fail(error);
+  const rows = (data ?? []) as Array<{ boq_items: BoqItemRow | null }>;
+  refuseSaturated(rows, 'allocations');
+  return rows.flatMap((row) => (row.boq_items ? [row.boq_items] : []));
 }
 
 /**
