@@ -36,3 +36,9 @@ production build with `vite build --mode perf --outDir <dir>` then `vite preview
 
 For concurrent users, capture the on-open calls with `load-capture.mjs <url> --out=<file> --only=dashboard-exec,...`
 and replay them with `load-run.mjs --fixture <file> --users N`; keep the capture of the old build to compare.
+
+## Installed-app open times (#3027)
+
+`node scripts/perf/serve-dist.mjs <dist> <port>` serves a production build with `public/_headers` applied;
+`node scripts/perf/app-file-cache.mjs <label> <base url> <runs> <out.json> <route>...` measures first, second,
+second-with-HTTP-cache-evicted and no-signal opens on the slow-device profile and prints medians. Local stack only.

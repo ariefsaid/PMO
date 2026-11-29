@@ -787,6 +787,10 @@ The standard promote (owner-gated). Per ADR-0042 a promote also **cuts a version
 # 0. RELEASE: pick the bump (ADR-0042 §2), update CHANGELOG.md + pmo-portal/package.json
 node scripts/check-edge-fn-pins.mjs   # 0b. EDGE-FN PINS: must report 0 advisory (a pin behind latest is
                                       #     a report; an advisory is a blocker). Cadence: docs/runbooks/edge-fn-pins.md
+                                      # 0c. OLD CLIENTS: if a migration in this release contracts (removes or changes) a function,
+                                      #     column or policy that an older installed app calls, build the frontend with
+                                      #     MIN_CLIENT_BUILT_AT=<ISO time of this build> so older clients update at next open
+                                      #     (docs/specs/installed-app-file-cache.spec.md). Otherwise leave it unset.
 scripts/db-push-prod.sh            # 1. DB: apply pending migrations (typed 'prod')
 scripts/stamp-edge-fns.sh --project-ref <ref>   # 1b. ALL edge functions, SHA-stamped (secrets set once)
 scripts/db-seed-prod.sh            # 2. demo data (typed 'prod-seed') — demo-deploy only
