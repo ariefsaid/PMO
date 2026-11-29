@@ -322,6 +322,8 @@ const VoidBillDialog: React.FC<{ row: LedgerRow; poId: string; procurementId: st
 };
 
 export interface ProcurementLedgerProps {
+  /** The database's ordering-audience answer for the real person; a buyer reads bills and their match only while it is true. */
+  mayOrderPurchases?: boolean;
   /** The already-loaded procurement detail (for status + stage-gating). */
   detail: ProcurementDetail;
   /** Pre-built ledger rows from buildLedgerRows(detail). */
@@ -373,6 +375,7 @@ export interface ProcurementLedgerProps {
 // ---------------------------------------------------------------------------
 
 export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
+  mayOrderPurchases = false,
   detail,
   rows,
   procurementId,
@@ -412,7 +415,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
   const may = usePermission();
   // Migration 0350: a role that reads no vendor bills or payments must not read their absence as "none exist".
   // Said once, only where a bill is expected (the case has reached Vendor Invoiced).
-  const billsHiddenForRole = !may('view', 'procurementInvoice')
+  const billsHiddenForRole = !may('view', 'procurementInvoice', { mayOrderPurchases })
     && (detail.status === 'Vendor Invoiced' || detail.status === 'Paid');
   const invoiceIdentityContext = useMemo<VendorInvoiceContext>(() => ({
     state: 'ready',
@@ -426,7 +429,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
   const coverageQuery = useVendorWithholdingCoverage(invoices.map((invoice) => invoice.id));
   // #2622: with the organisation's three-way match on, each live bill's match is read (the database decides scope and
   // reports a bill outside it as not_applicable); a held bill is named in the ledger foot and its match opens a drawer.
-  const canViewMatch = may('view', 'billMatch');
+  const canViewMatch = may('view', 'billMatch', { mayOrderPurchases });
   const matchOn = useThreeWayMatchOn(canViewMatch).on;
   const matchedBills = useMemo(() => invoices.filter((invoice) => !invoice.voided_at), [invoices]);
   const billMatches = useBillMatches(matchedBills.map((invoice) => invoice.id), canViewMatch && matchOn);

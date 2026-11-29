@@ -120,7 +120,7 @@ select throws_ok($$ select create_purchase_order('18420000-0000-0000-0000-000000
 select throws_ok($$ select transition_procurement('18420000-0000-0000-0000-0000000000c3', 'Approved') $$, '42501', null,
   'AC-RTD-012 a Buyer cannot approve a purchase');
 select is((select status::text from procurements where id = '18420000-0000-0000-0000-0000000000c3'), 'Requested', 'AC-RTD-012 the request stays unapproved');
-select is((select count(*)::int from procurement_invoices), 0, 'AC-RTD-012 a Buyer reads no vendor bill');
+select is((select count(*)::int from procurement_invoices), 1, 'AC-RTD-012 a Buyer named as an ordering role reads the vendor bill (2823, owner ruling) but not the payment below');
 select is((select count(*)::int from payments), 0, 'AC-RTD-012 a Buyer reads no payment');
 
 -- A job role not named reads only its own. Ordering needs the named role HELD (1845): an Engineer with no built-in role does not

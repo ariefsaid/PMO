@@ -21,7 +21,10 @@ const billing = readFileSync(resolve(__dirname, '../../../supabase/migrations/17
 const billingCaps = [...billing.matchAll(/^\('([a-z_]+)','(billing_steps_[a-z]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
 const jobRights = readFileSync(resolve(__dirname, '../../../supabase/migrations/2822_job_role_step_rights.sql'), 'utf8');
 const jobCaps = [...jobRights.matchAll(/^\('([a-z_]+)','(billing_steps_[a-z]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
-const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps];
+// Migration 2823 gives the equipment officer the price right (money-visibility change, owner ruling 2026-11-28).
+const vendorBill = readFileSync(resolve(__dirname, '../../../supabase/migrations/2823_vendor_bill_job_roles.sql'), 'utf8');
+const vendorBillCaps = [...vendorBill.matchAll(/^\('([a-z_]+)','(sees_prices)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
+const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps, ...vendorBillCaps];
 
 describe('AC-003 built-in roles: frontend table equals the database seed (migration 1200)', () => {
   it('has the same 28 roles, base levels, tiers, functions and names', () => {
@@ -81,6 +84,7 @@ describe('AC-007/008 capabilities and prices', () => {
   it('prices: legacy (no key) sees them, field and non-purchasing officers do not', () => {
     expect(roleSeesPrices(null)).toBe(true);
     expect(roleSeesPrices('buyer')).toBe(true);
+    expect(roleSeesPrices('equipment_officer')).toBe(true);
     expect(roleSeesPrices('storekeeper')).toBe(false);
     expect(roleSeesPrices('nonsense')).toBe(false);
   });
