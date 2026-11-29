@@ -13,6 +13,7 @@ import { ToastProvider } from '@/src/components/ui';
 const KEY = ['procurements', 'org-1', 'with-refs', 'with-shared-details'];
 const store: { rows: unknown[] } = { rows: [] };
 
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 vi.mock('@/src/hooks/useProcurements', async () => {
   const { useQuery: useQueryImpl } = await import('@tanstack/react-query');
   const useRead = () => useQueryImpl({ queryKey: ['procurements', 'org-1', 'with-refs', 'with-shared-details'], queryFn: async () => store.rows });
@@ -67,15 +68,15 @@ describe('ProcurementBlock (memoised) data contract', () => {
     client.setQueryData(KEY, rows);
     store.rows = rows;
 
-    const tree = (rowFilter?: (r: { id: string }) => boolean) => (
+    const tree = (serverFilters?: { q: string }) => (
       <QueryClientProvider client={client}>
-        <MemoryRouter><ToastProvider><ProcurementBlock showCreate={false} rowFilter={rowFilter} /></ToastProvider></MemoryRouter>
+        <MemoryRouter><ToastProvider><ProcurementBlock showCreate={false} serverFilters={serverFilters} /></ToastProvider></MemoryRouter>
       </QueryClientProvider>
     );
     const { rerender } = render(tree());
     expect(await screen.findByText('Second purchase')).toBeInTheDocument();
 
-    rerender(tree((r) => r.id === 'a'));
+    rerender(tree({ q: 'First' }));
 
     expect(await screen.findByText('First purchase')).toBeInTheDocument();
     expect(screen.queryByText('Second purchase')).not.toBeInTheDocument();

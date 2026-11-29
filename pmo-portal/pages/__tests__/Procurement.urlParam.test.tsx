@@ -40,6 +40,7 @@ const { procState } = vi.hoisted(() => ({
     refetch: () => undefined,
   },
 }));
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: () => procState,
   useProjectProcurements: () => procState,

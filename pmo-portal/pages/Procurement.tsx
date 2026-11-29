@@ -20,7 +20,7 @@ import {
   useUrlFilters,
   type Column,
 } from '@/src/components/ui';
-import { ExportButton, withCurrencyColumn } from '@/src/components/export';
+import { useExport, withCurrencyColumn } from '@/src/components/export';
 import { ImportWizard } from '@/src/components/import/ImportWizard';
 import { ProcurementCycleImportWizard } from '@/src/components/import/procurementCycle/ProcurementCycleImportWizard';
 import { makeProcurementImportDescriptor, makeRefLookup } from '@/src/lib/import';
@@ -32,12 +32,14 @@ import { useLocation, useNavigate } from 'react-router';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
-import { useProcurements } from '@/src/hooks/useProcurements';
-import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
+import { useErpOrphans } from '@/src/hooks/useErpPurchases';
 import { withLinkedDocuments } from '@/src/lib/procurement/procurementMoney';
+import { useProcurementListAll, useProcurementListFigures, useProcurementListLoader } from '@/src/hooks/useProcurementServerList';
+import type { ProcurementListFilters } from '@/src/lib/db/procurementList';
+import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { useToast } from '@/src/components/ui';
 import { useProjects } from '@/src/hooks/useProjects';
 import { trackProcurementDetailOpened, trackFilterApplied, trackEmptyStateSeen } from '@/src/lib/analytics';
-import { useProcurementListScope } from '@/src/hooks/useProcurementListScope';
 import { ProcurementBlock } from '@/src/components/procurement';
 import { COMPANY_LIST_PAGE_SIZE } from '@/src/components/procurement/ProcurementBlock';
 import { ProcurementKpiRow, type ProcurementTab } from './procurement/list/ProcurementKpiRow';
@@ -55,40 +57,21 @@ import { ErpOrphansSection } from './procurement/ErpOrphansSection';
 import { needsYou, type NeedsYouResult } from './procurement/blocks/needsYou';
 import type { StageKey } from '@/src/lib/procurement/stage';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import { matchesSearch, matchesStage, orphanTotals, shownAmount, totalsByCurrency, type CurrencyTotal, type ProcurementListRole } from '@/src/lib/procurement/listModel';
+import { orphanTotals, shownAmount, type CurrencyTotal, type ProcurementListRole } from '@/src/lib/procurement/listModel';
 import { ProcurementGroupedView } from './procurement/list/ProcurementGroupedView';
 import { tabId, tabPanelId } from '@/src/components/ui/tabIds';
 
 type StatusFilter = 'All' | 'Needs approval' | 'Open' | 'Ordered' | 'Vendor Invoiced' | 'Paid';
 type ProcurementRouteView = ProcurementView | 'grouped';
 
-const OPEN_STATUSES = new Set<string>(['Draft', 'Requested', 'Approved', 'Vendor Quoted', 'Quote Selected']);
-const ORDERED_STATUSES = new Set<string>(['Ordered', 'Received', 'Vendor Invoiced']);
 const STATUS_FILTERS: StatusFilter[] = ['All', 'Needs approval', 'Open', 'Ordered', 'Vendor Invoiced', 'Paid'];
 const APPROVAL_ROLES = new Set(['Admin', 'Executive', 'Project Manager', 'Finance']);
 const STAGE_KEYS: StageKey[] = ['request', 'order', 'receive', 'pay'];
 
-function matchesFilter(status: string, filter: StatusFilter): boolean {
-  switch (filter) {
-    case 'Needs approval': return status === 'Requested';
-    case 'Open': return OPEN_STATUSES.has(status);
-    case 'Ordered': return ORDERED_STATUSES.has(status);
-    case 'Vendor Invoiced': return status === 'Vendor Invoiced';
-    case 'Paid': return status === 'Paid';
-    default: return true;
-  }
-}
-
-function matchesWorkingSetStatus(status: string, workingSet: { status: string; statusMode: 'exact' | 'group' }): boolean {
-  if (workingSet.statusMode === 'exact') return status === workingSet.status;
-  return matchesFilter(status, workingSet.status as StatusFilter);
-}
-
+// PERF-1130: the status, search, project, supplier, raiser, category and stage filters, the role scope and every
+// figure on this page are applied on the server (migration 2877, procurement_list_figures / procurement_list_page),
+// to the same rules the browser used (src/lib/procurement/__tests__/serverListOracle.ts keeps them as the differential oracle).
 const UNCATEGORIZED = 'none';
-function matchesCategory(row: ProcurementWithRefs, category: string): boolean {
-  if (!category) return true;
-  return category === UNCATEGORIZED ? !row.budget_category : row.budget_category === category;
-}
 
 function stageFromSearch(search: string): StageKey | null {
   const value = new URLSearchParams(search).get('stage');
@@ -142,6 +125,38 @@ function distinctOptions<T extends string>(entries: Array<{ value: T | null; lab
   return [...options].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/** Export of every procurement the page's filters match: read from the server when pressed (the page holds one page). */
+function ExportMatchingButton({ load, columns, entity, label, className, disabled }: {
+  load: () => Promise<ProcurementWithRefs[]>;
+  columns: Column<ProcurementWithRefs>[];
+  entity: string;
+  label: string;
+  className?: string;
+  disabled?: boolean;
+}) {
+  const { exportXlsx, busy } = useExport();
+  const { toast } = useToast();
+  const [reading, setReading] = useState(false);
+  return (
+    <Button
+      variant="outline"
+      disabled={disabled || busy || reading}
+      loading={busy || reading}
+      onClick={() => {
+        setReading(true);
+        void load()
+          .then((rows) => exportXlsx(rows, columns, entity))
+          .catch((error: unknown) => toast(classifyMutationError(error).headline, undefined, 'warning'))
+          .finally(() => setReading(false));
+      }}
+      className={className}
+    >
+      <Icon name="export" />
+      {label}
+    </Button>
+  );
+}
+
 const ProcurementPage: React.FC = () => {
   const { t } = useTranslation('procurementList');
   const { t: tProcurement } = useTranslation('procurement');
@@ -173,8 +188,6 @@ const ProcurementPage: React.FC = () => {
   const canCreate = may('create', 'procurement');
   const canViewOrphans = canSeeOrphans && may('view', 'procurement');
 
-  const listScope = useProcurementListScope(realRole === 'Project Manager');
-  const { data, isPending, isError, refetch } = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: listScope.ready });
   const projectQuery = useProjectOptions();
   const supplierQuery = useVendorOptions();
   const [importRefs, setImportRefs] = useState<{ projects: { id: string; name: string }[]; suppliers: { id: string; name: string }[] }>({ projects: [], suppliers: [] });
@@ -232,28 +245,6 @@ const ProcurementPage: React.FC = () => {
     navigate(`${location.pathname}${next ? `?${next}` : ''}`, { replace: true, state: location.state });
   }, [location.pathname, location.search, location.state, navigate]);
   const search = urlFilters.values.q;
-  const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
-
-  // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
-  const linkedDocuments = useErpPurchases(undefined, { enabled: !isEngineer });
-  const all = useMemo(() => {
-    const rows = withLinkedDocuments(data, linkedDocuments.data) ?? [];
-    if (mayOrder || mayReadAllCases) return rows;
-    if (isEngineer) return userId ? rows.filter((row) => row.requested_by_id === userId) : [];
-    // A PM sees projects they manage plus every request they raised themselves (incl. overhead).
-    if (isProjectManager) return userId ? rows.filter((row) => row.requested_by_id === userId || row.project?.project_manager_id === userId) : [];
-    return rows;
-  }, [data, linkedDocuments.data, isEngineer, isProjectManager, userId, mayOrder, mayReadAllCases]);
-
-  const needsYouRows = useMemo(() => all.flatMap((row) => {
-    const result = needsYou(row, { role: realRole, userId });
-    return result ? [{ row, result }] : [];
-  }).sort((a, b) => a.result.since.getTime() - b.result.since.getTime()), [all, realRole, userId]);
-  const needsById = useMemo(() => new Map(needsYouRows.map((item) => [item.row.id, item])), [needsYouRows]);
-  const needsYouReasons = useMemo(() => new Map(needsYouRows.map(({ row, result }) => [
-    row.id,
-    { result: result.reason, text: reasonCopy(result, t) },
-  ])), [needsYouRows, t]);
 
   const tab = tabFromSearch(location.search, canSeeOrphans);
   const selectedStage = stageFromSearch(location.search);
@@ -270,21 +261,37 @@ const ProcurementPage: React.FC = () => {
   const supplierId = urlFilters.values.supplier;
   const raisedById = urlFilters.values.raisedBy;
   const categoryValue = urlFilters.values.category;
-  const scopedIds = useMemo(() => new Set(all.map((row) => row.id)), [all]);
-  const rowFilter = useCallback((row: ProcurementWithRefs) => {
-    return scopedIds.has(row.id)
-      && (tab !== 'needs-you' || needsById.has(row.id))
-      && matchesWorkingSetStatus(row.status, workingSet)
-      && matchesSearch(row, search)
-      && (!projectId || row.project_id === projectId)
-      && (!supplierId || row.vendor_id === supplierId)
-      && (!raisedById || row.requested_by_id === raisedById)
-      && matchesCategory(row, categoryValue)
-      && matchesStage(row, selectedStage);
-  }, [categoryValue, needsById, projectId, raisedById, scopedIds, search, selectedStage, supplierId, tab, workingSet]);
-  const needsYouOrder = useCallback((a: ProcurementWithRefs, b: ProcurementWithRefs) =>
-    (needsById.get(a.id)?.result.since.getTime() ?? 0) - (needsById.get(b.id)?.result.since.getTime() ?? 0),
-  [needsById]);
+  const serverFilters = useMemo<ProcurementListFilters>(() => ({
+    tab: tab === 'needs-you' ? 'needs-you' : 'all',
+    statusMode: workingSet.statusMode,
+    status: workingSet.status,
+    q: search,
+    project: projectId,
+    supplier: supplierId,
+    raisedBy: raisedById,
+    category: categoryValue,
+    stage: selectedStage ?? '',
+  }), [categoryValue, projectId, raisedById, search, selectedStage, supplierId, tab, workingSet.status, workingSet.statusMode]);
+  const figuresQuery = useProcurementListFigures(serverFilters);
+  const loadRows = useProcurementListLoader();
+  const { data, isPending, isError, refetch } = figuresQuery;
+  const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
+  const allCount = data?.allCount ?? 0;
+  const needsYouCount = data?.needsYouCount ?? 0;
+  const tabCount = tab === 'needs-you' ? needsYouCount : allCount;
+  const shown = data?.shown ?? 0;
+
+  // Board and Grouped draw every matching procurement, so they read the whole matching set (the table reads one page).
+  const allMatching = useProcurementListAll(serverFilters, tab !== 'orphans' && currentView !== 'table');
+  const filtered = useMemo(() => {
+    const rows = allMatching.data?.rows ?? [];
+    // The rows carry their linked accounting documents; the list money reads them as the record does (Engineers see no money).
+    return withLinkedDocuments(rows, isEngineer ? undefined : rows.flatMap((row) => row.linkedDocuments)) ?? [];
+  }, [allMatching.data, isEngineer]);
+  const needsYouReasons = useMemo(() => new Map(filtered.flatMap((row) => {
+    const result = tab === 'needs-you' ? needsYou(row, { role: realRole, userId }) : null;
+    return result ? [[row.id, { result: result.reason, text: reasonCopy(result, t) }] as const] : [];
+  })), [filtered, realRole, t, tab, userId]);
 
   const setTab = useCallback((next: ProcurementTab) => updateQuery({ tab: next }), [updateQuery]);
   const onViewChange = useCallback((next: ProcurementRouteView) => {
@@ -295,24 +302,6 @@ const ProcurementPage: React.FC = () => {
     writeProcurementView(next);
     setWorkingSet((current) => ({ ...current, view: next }));
   }, [setWorkingSet, updateQuery]);
-
-  // Memoised: `filtered` is a dependency of the export button and the memoised list block, and an
-  // inline `needsYouRows.map(...)` here gave it a fresh identity on every render — so every query
-  // settle re-filtered and re-sorted the whole list for nothing.
-  const tabRows = useMemo(() => (tab === 'needs-you' ? needsYouRows.map(({ row }) => row) : all), [all, needsYouRows, tab]);
-  const filtered = useMemo(() => {
-    return tabRows
-      .filter((row) => matchesWorkingSetStatus(row.status, workingSet))
-      .filter((row) => matchesSearch(row, search))
-      .filter((row) => !projectId || row.project_id === projectId)
-      .filter((row) => !supplierId || row.vendor_id === supplierId)
-      .filter((row) => !raisedById || row.requested_by_id === raisedById)
-      .filter((row) => matchesCategory(row, categoryValue))
-      .filter((row) => matchesStage(row, selectedStage))
-      .sort((a, b) => tab === 'needs-you'
-        ? (needsById.get(a.id)?.result.since.getTime() ?? 0) - (needsById.get(b.id)?.result.since.getTime() ?? 0)
-        : new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }, [categoryValue, needsById, projectId, raisedById, search, selectedStage, supplierId, tab, tabRows, workingSet]);
 
   const onOpen = useCallback((row: ProcurementWithRefs) => {
     trackProcurementDetailOpened('/procurement/:procurementId', 'card');
@@ -333,9 +322,11 @@ const ProcurementPage: React.FC = () => {
     { key: 'external-refs', header: t('column.externalReferences', 'External references'), cell: noCell, exportValue: (row) => externalRefsOf(row).join(', ') },
   ], [statusLabel, t, maySeePrices]);
 
-  const projectFilters = useMemo(() => distinctOptions(all.map((row) => ({ value: row.project_id, label: row.project ? projectDisplayName(row.project) : null }))), [all]);
-  const supplierFilters = useMemo(() => distinctOptions(all.map((row) => ({ value: row.vendor_id, label: row.vendor?.name }))), [all]);
-  const raisedByFilters = useMemo(() => distinctOptions(all.map((row) => ({ value: row.requested_by_id, label: row.requested_by?.full_name }))), [all]);
+  // The options are every distinct project, supplier and raiser in the viewer's scope, read with the figures.
+  const options = data?.options;
+  const projectFilters = useMemo(() => distinctOptions((options?.projects ?? []).map((project) => ({ value: project.value, label: projectDisplayName(project) }))), [options]);
+  const supplierFilters = useMemo(() => distinctOptions(options?.suppliers ?? []), [options]);
+  const raisedByFilters = useMemo(() => distinctOptions(options?.raisedBy ?? []), [options]);
   const statusOptions: Array<{ value: string; label: string }> = useMemo(() => {
     const options = STATUS_FILTERS
       .filter((filter) => filter !== 'Needs approval' || canApprove)
@@ -367,12 +358,12 @@ const ProcurementPage: React.FC = () => {
 
   // A category filter only once some purchase carries a category: a picker whose every row says "Uncategorized" is noise.
   const categoryFilters = useMemo(() => {
-    const named = distinctOptions(all.map((row) => ({ value: row.budget_category, label: row.budget_category ? budgetCategoryLabel(row.budget_category, tProcurement) : null })));
+    const named = distinctOptions((options?.categories ?? []).map((category) => ({ value: category, label: budgetCategoryLabel(category, tProcurement) })));
     if (named.length === 0) return [];
-    return all.some((row) => !row.budget_category)
+    return options?.hasUncategorized
       ? [{ value: UNCATEGORIZED, label: tProcurement('projectDetail.procurement.uncategorized', 'Uncategorized') }, ...named]
       : named;
-  }, [all, tProcurement]);
+  }, [options, tProcurement]);
   const procurementFilters = useMemo<FilterBarFilter[]>(() => [
     { key: 'status', label: t('filter.status', 'Status'), kind: 'select', options: statusOptions.filter((option) => option.value !== 'All') },
     { key: 'project', label: t('filter.project', 'Project'), kind: 'select', options: projectFilters },
@@ -416,8 +407,7 @@ const ProcurementPage: React.FC = () => {
       {!isEngineer && <div><dt className="font-semibold">{t('help.invoiceAge.term', 'Invoice age')}</dt><dd>{t('help.invoiceAge.text', 'Days since the oldest unpaid supplier invoice was dated, or recorded when it has no date.')}</dd></div>}
     </dl>
   );
-  const linkedReady = isEngineer || (!linkedDocuments.isPending && !linkedDocuments.isError && linkedDocuments.data !== undefined);
-  const ready = !isPending && !isError && data !== undefined && (tab === 'orphans' || linkedReady);
+  const ready = !isPending && !isError && data !== undefined;
   const isDesktop = useIsDesktop();
   const routeViewOptions: Array<{ value: ProcurementRouteView; label: string; icon: 'table' | 'cols' | 'grid' }> = useMemo(() => [
     { value: 'table', label: t('view.table', 'Table'), icon: 'table' },
@@ -432,7 +422,17 @@ const ProcurementPage: React.FC = () => {
         className="relative shrink-0"
         panelClassName="absolute left-0 right-auto top-full z-30 sm:left-auto sm:right-0 mt-1 flex w-auto min-w-56 flex-col gap-1 rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-md"
       >
-        {tab !== 'orphans' && <ExportButton rows={filtered} columns={exportColumns} entity="Procurement" label={t('moreTools.exportList', 'Export list')} className="w-full justify-start" />}
+        {tab !== 'orphans' && (
+          <ExportMatchingButton
+            // Export reads every matching row in one request when pressed, in the page's order, with the same columns.
+            load={async () => (await loadRows({ ...serverFilters, scope: 'page' })).rows}
+            disabled={shown === 0}
+            columns={exportColumns}
+            entity="Procurement"
+            label={t('moreTools.exportList', 'Export list')}
+            className="w-full justify-start"
+          />
+        )}
         {canSeeCertificates && <Button variant="outline" onClick={() => navigate('/subcontract-certificates')} className="w-full justify-start"><Icon name="reports" />{t('moreTools.subcontractCertificates', 'Subcontract certificates')}</Button>}
         {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('bulk')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importProcurements', 'Import procurements')}</Button>}
         {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('cycle')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importCycle', 'Import cycle data')}</Button>}
@@ -444,22 +444,22 @@ const ProcurementPage: React.FC = () => {
   );
 
   useEffect(() => {
-    if (ready && all.length === 0 && realRole) {
+    if (ready && allCount === 0 && realRole) {
       trackEmptyStateSeen('procurement-empty', realRole, 'procurement');
     }
-  }, [all.length, ready, realRole]);
+  }, [allCount, ready, realRole]);
   const currentNeedsReasons = useMemo(
     () => (tab === 'needs-you' ? needsYouReasons : new Map<string, { result: NeedsYouResult['reason']; text: string }>()),
     [needsYouReasons, tab],
   );
   // O7: the tabs are the one place the scope counts live, so the money they hold rides in the tab label.
-  const needsYouMoney = useMemo(() => tabMoney(totalsByCurrency(needsYouRows.map(({ row }) => row), realRole as ProcurementListRole, 'needs-you', new Map(needsYouRows.map(({ row, result }) => [row.id, result.reason]))), home), [needsYouRows, realRole, home]);
+  const needsYouMoney = useMemo(() => tabMoney(data?.needsYouMoney ?? [], home), [data?.needsYouMoney, home]);
   const orphanMoney = useMemo(() => (canViewOrphans ? tabMoney(orphanTotals(orphanRows), home) : ''), [canViewOrphans, orphanRows, home]);
   const tabs: Array<{ key: ProcurementTab; label: string; count: number; money: string }> = useMemo(() => [
-    { key: 'needs-you', label: t('tab.needsYou', 'Needs you'), count: needsYouRows.length, money: maySeePrices && linkedReady ? needsYouMoney : '' },
-    { key: 'all', label: t('tab.all', 'All'), count: all.length, money: '' },
+    { key: 'needs-you', label: t('tab.needsYou', 'Needs you'), count: needsYouCount, money: maySeePrices ? needsYouMoney : '' },
+    { key: 'all', label: t('tab.all', 'All'), count: allCount, money: '' },
     ...(canSeeOrphans ? [{ key: 'orphans' as const, label: t('tab.orphans', 'Not in a procurement'), count: orphanRows.length, money: maySeePrices ? orphanMoney : '' }] : []),
-  ], [all.length, canSeeOrphans, linkedReady, maySeePrices, needsYouMoney, needsYouRows.length, orphanMoney, orphanRows.length, t]);
+  ], [allCount, canSeeOrphans, maySeePrices, needsYouMoney, needsYouCount, orphanMoney, orphanRows.length, t]);
 
   return (
     // L6: the All tab carries the total, so the title has no second count.
@@ -504,9 +504,9 @@ const ProcurementPage: React.FC = () => {
               values={filterValues}
               onChange={handleFilterChange}
               onClear={clearFilters}
-              shown={filtered.length}
+              shown={shown}
               // Past one page the table's own foot carries the count ("Showing a–b of n"): one count line.
-              total={currentView === 'table' && filtered.length > COMPANY_LIST_PAGE_SIZE ? undefined : tabRows.length}
+              total={currentView === 'table' && shown > COMPANY_LIST_PAGE_SIZE ? undefined : tabCount}
               labels={{
                 all: t('tab.all', 'All'),
                 filters: t('filter.filters', 'Filters'),
@@ -519,8 +519,6 @@ const ProcurementPage: React.FC = () => {
         )}
 
         <div id={tabPanelId('procurement-list-tabs', tab)} role="tabpanel" aria-labelledby={tabId('procurement-list-tabs', tab)}>
-          {tab !== 'orphans' && !isEngineer && linkedDocuments.isError && <ListState variant="error" title={tProcurement('linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedDocuments.refetch()} />}
-          {tab !== 'orphans' && !isEngineer && linkedDocuments.isPending && <ListState variant="loading" rows={4} />}
           {isPending && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" columns={6} rows={6} /></div>}
 
           {(isError || (!isPending && !data)) && (
@@ -542,7 +540,7 @@ const ProcurementPage: React.FC = () => {
                       : <Card className="overflow-hidden"><ErpOrphansSection rows={orphanRows} canLink={may('create', 'erpPurchaseLink')} projectNames={projectNames} /></Card>
           )}
 
-          {ready && tab !== 'orphans' && all.length === 0 && (
+          {ready && tab !== 'orphans' && allCount === 0 && (
             <ListState
               variant="empty"
               icon="cart"
@@ -552,15 +550,22 @@ const ProcurementPage: React.FC = () => {
             />
           )}
 
-          {ready && tab === 'needs-you' && all.length > 0 && tabRows.length === 0 && (
+          {ready && tab === 'needs-you' && allCount > 0 && tabCount === 0 && (
             <ListState variant="empty" icon="check" title={t('needsYou.empty.title', 'Nothing needs your attention')} sub={t('needsYou.empty.sub', 'You are up to date on the procurements in your scope.')} action={{ label: t('tab.all', 'All procurements'), onClick: () => setTab('all') }} />
           )}
 
-          {ready && tab !== 'orphans' && currentView !== 'table' && all.length > 0 && tabRows.length > 0 && filtered.length === 0 && (
+          {ready && tab !== 'orphans' && currentView !== 'table' && allCount > 0 && tabCount > 0 && shown === 0 && (
             <ListState variant="empty" title={t('noMatch.title', 'No procurements match these filters')} sub={t('noMatch.sub', 'Clear a filter or change the search to see more procurements.')} action={{ label: t('noMatch.clear', 'Clear filters'), onClick: clearFilters }} />
           )}
 
           {ready && tab !== 'orphans' && currentView !== 'table' && !maySeePrices && <WithheldPrice />}
+
+          {ready && tab !== 'orphans' && currentView !== 'table' && shown > 0 && allMatching.isPending && (
+            <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" columns={6} rows={6} /></div>
+          )}
+          {ready && tab !== 'orphans' && currentView !== 'table' && allMatching.isError && (
+            <ListState variant="error" title={t('error.title', "Couldn't load procurements")} sub={t('error.sub', 'Reload the list to try again.')} onRetry={() => void allMatching.refetch()} />
+          )}
 
           {ready && tab !== 'orphans' && filtered.length > 0 && currentView === 'board' && (
             <ProcurementBoard procurements={filtered} onOpen={onOpen} viewerRole={realRole as ProcurementListRole} needsYouReasons={currentNeedsReasons} homeCurrency={home} />
@@ -570,14 +575,14 @@ const ProcurementPage: React.FC = () => {
             <ProcurementGroupedView rows={filtered} role={realRole as ProcurementListRole} reasonText={reasonText} />
           )}
 
-          {ready && tab !== 'orphans' && tabRows.length > 0 && currentView === 'table' && (
-            <ProcurementBlock rowFilter={rowFilter} rowOrder={tab === 'needs-you' ? needsYouOrder : undefined} showCreate={false} filtersOutside onClearFilters={clearFilters} />
+          {ready && tab !== 'orphans' && tabCount > 0 && currentView === 'table' && (
+            <ProcurementBlock serverFilters={serverFilters} showCreate={false} filtersOutside onClearFilters={clearFilters} />
           )}
         </div>
 
         {/* Position figures come after the rows that wait on the person (screen rule: order). */}
         {ready && maySeePrices && (
-          <ProcurementKpiRow rows={all} role={realRole as ProcurementListRole} />
+          <ProcurementKpiRow unpaid={data.unpaid} ordered={data.ordered} role={realRole as ProcurementListRole} />
         )}
 
         {importKind === 'bulk' && userId && canCreate && <ImportWizard descriptor={importDescriptor} onClose={(didImport) => { setImportKind(null); if (didImport) void refetch(); }} />}

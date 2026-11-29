@@ -55,6 +55,7 @@ const proc = (id: string, title: string, total_value: number, currency: string) 
   project: { name: 'Project A' }, requested_by: { full_name: 'Alice', id: 'u1' }, requested_by_id: 'u1',
 });
 const procState = vi.hoisted(() => ({ current: null as null | { data: unknown[]; isPending: boolean; isError: boolean; refetch: () => void } }));
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: () => procState.current,
   useProjectProcurements: () => procState.current,

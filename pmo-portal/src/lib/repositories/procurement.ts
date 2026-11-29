@@ -9,6 +9,7 @@ import {
   getSupplierPayablesTotals,
 } from '@/src/lib/db/procurements';
 import { approveProcurementAmount } from '@/src/lib/db/procurementPaymentCeiling';
+import { getProcurementListFigures, getProcurementListPage } from '@/src/lib/db/procurementList';
 import {
   createPurchaseRequest,
   createRfq,
@@ -99,6 +100,8 @@ export const procurementRepository: ProcurementRepository = {
   // Options are forwarded only when supplied, so a bare call keeps its exact zero-arg DAL shape.
   list: ((opts?: ProcurementListOptions) => wrap(() => (opts ? listProcurements(opts) : listProcurements()))) as ProcurementRepository['list'],
   listByProject: (projectId) => wrap(() => listProcurementsByProject(projectId)),
+  listPage: (filters, sort, offset, limit) => wrap(() => getProcurementListPage(filters, sort, offset, limit)),
+  listFigures: (filters) => wrap(() => getProcurementListFigures(filters)),
   getProjectCommittedSpend: (projectId) => wrap(() => getProjectCommittedSpend(projectId)),
   getProjectReservedSpend: (projectId) => wrap(() => getProjectReservedSpend(projectId)),
   getSupplierPayablesTotals: (today) => wrap(() => getSupplierPayablesTotals(today)),

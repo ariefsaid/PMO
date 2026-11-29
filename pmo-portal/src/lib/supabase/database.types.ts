@@ -36443,6 +36443,55 @@ export type Database = {
           procurement_id: string
         }[]
       }
+      procurement_list_figures: { Args: { p_filters?: Json }; Returns: Json }
+      procurement_list_page: {
+        Args: {
+          p_dir?: string
+          p_filters?: Json
+          p_limit?: number
+          p_offset?: number
+          p_sort?: string
+        }
+        Returns: Json
+      }
+      procurement_list_rows: {
+        Args: { p_filters?: Json }
+        Returns: {
+          age: number
+          budget_category: string
+          code: string
+          created_at: string
+          currency: string
+          first_invoice_date: string
+          id: string
+          lifecycle_rank: number
+          list_most_real: number
+          list_unpaid: number
+          matches: boolean
+          most_real: number
+          needs_reason: string
+          needs_since: string
+          pr_number: string
+          project_code: string
+          project_id: string
+          project_manager_id: string
+          project_name: string
+          project_short_name: string
+          project_visible: boolean
+          requested_by_id: string
+          requester_name: string
+          requester_visible: boolean
+          stage: string
+          status: string
+          table_scope: boolean
+          title: string
+          total_value: number
+          updated_at: string
+          vendor_id: string
+          vendor_name: string
+          vendor_visible: boolean
+        }[]
+      }
       procurement_open_commitment: {
         Args: { p: Database["public"]["Tables"]["procurements"]["Row"] }
         Returns: number

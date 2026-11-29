@@ -22,6 +22,7 @@ const linkMutation = vi.hoisted(() => vi.fn());
 const optionState = vi.hoisted(() => ({ project: { data: [], isPending: false, isError: false, refetch: vi.fn() }, vendor: { data: [], isPending: false, isError: false, refetch: vi.fn() } }));
 
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpPurchases: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useErpOrphans: () => orphanState,

@@ -31,6 +31,7 @@ vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpOrphans: () => ({ data: [], isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => ({ data: null }) }));
 vi.mock('@/src/hooks/useProcurementDetail', () => ({
   useProcurementDetail: (id?: string) => {

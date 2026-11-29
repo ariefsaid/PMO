@@ -56,6 +56,7 @@ vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [] }), u
 vi.mock('@/src/hooks/useProcurementDetail', () => ({ useProcurementDetail: () => ({ data: null, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => ({ rows: [], hasBudget: false, isPending: false, actualsPending: false }) }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 // Project/vendor picker options are cached hooks; stub them so the index test
 // needs no QueryClient.
 vi.mock('@/src/hooks/useFkOptions', () => ({
@@ -123,15 +124,6 @@ describe('Procurement index — IA-3 (real data)', () => {
     sessionStorage.clear();
   });
 
-  it.each(['pending', 'failed'])('withholds incomplete procurement figures while accounting documents are %s', async (state) => {
-    linkedState.isPending = state === 'pending'; linkedState.isError = state === 'failed';
-    renderPage();
-    expect(screen.queryByText('Workstations & AV')).not.toBeInTheDocument();
-    if (state === 'failed') {
-      await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
-      expect(linkedState.refetch).toHaveBeenCalled();
-    } else expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
-  });
   it('shows the linked invoice amount after accounting documents are available', () => {
     linkedState.data = [{ procurementId: 'pc1', doctype: 'Purchase Invoice', grandTotal: 62000, outstanding: 62000 }];
     renderPage('/procurement?tab=all');

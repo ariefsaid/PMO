@@ -55,6 +55,7 @@ const erpDocuments = Array.from({ length: 2_000 }, (_, i) => ({
 
 const store: { rows: unknown[] } = { rows };
 
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 vi.mock('@/src/hooks/useProcurements', async () => {
   const { useQuery: useQueryImpl } = await import('@tanstack/react-query');
   const useRead = () => useQueryImpl({ queryKey: ['procurements', 'org-1', 'with-refs', 'with-shared-details'], queryFn: async () => store.rows });
@@ -79,7 +80,8 @@ describe('ProcurementBlock row derivations (#2101)', () => {
     client.setQueryData(KEY, rows);
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter><ToastProvider><ProcurementBlock showCreate={false} /></ToastProvider></MemoryRouter>
+        {/* PERF-1130: the company list derives only its drawn page; the project tab still derives every row in the browser. */}
+        <MemoryRouter><ToastProvider><ProcurementBlock projectId="pr-1" showCreate={false} /></ToastProvider></MemoryRouter>
       </QueryClientProvider>,
     );
     expect(await screen.findByText('Row 0', undefined, { timeout: 60_000 })).toBeInTheDocument();

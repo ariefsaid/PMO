@@ -83,6 +83,8 @@ const PRE_GATE_DEBT = [
  * @type {Array<{file: string, reason: string, until: string}>}
  */
 const SHAPE_NOT_IN_TYPES = [
+  { file: 'src/lib/db/procurementList.ts', until: 'procurement_list_figures: \\{ Args: \\{ p_filters\\?: Json \\}; Returns: Json',
+    reason: '`procurement_list_page`/`procurement_list_figures` take and return jsonb (filters in, a page or the figures out), so their shapes are stated in the module.' },
   { file: 'src/lib/db/supplyRisk.ts', until: 'vendor_supply_risk_suggestion: \\{[\\s\\S]*?Returns: Json',
     reason: '`vendor_supply_risk_suggestion` is declared `returns jsonb`, so its shape is stated in the module, not by the compiler.' },
   { file: 'src/lib/db/thirdPartyInspections.ts', until: 'work_order_inspection_prerequisites: \\{[\\s\\S]*?Returns: Json',

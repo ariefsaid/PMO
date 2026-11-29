@@ -2,6 +2,7 @@
 import type { CommandIntent } from './commandIntent';
 import type { MicrosoftReferenceInput } from '@/src/lib/m365/reference';
 import type { ProcurementWithRefs, ProjectCommittedSpend, ProjectReservedSpend, SupplierPayablesTotal } from '@/src/lib/db/procurements';
+import type { ProcurementListFigures, ProcurementListFilters, ProcurementListPage, ProcurementListSort } from '@/src/lib/db/procurementList';
 import type {
   ProcurementDetail,
   ProcurementStatus,
@@ -57,6 +58,10 @@ export interface ProcurementRepository {
   list(opts?: ProcurementListOptions): Promise<ProcurementWithRefs[]>;
   /** One project's procurements (refs + approval routes), filtered server-side. */
   listByProject(projectId: string): Promise<ProcurementWithRefs[]>;
+  /** PERF-1130: one page of the company list, computed on the server (`limit` null = every matching row). */
+  listPage(filters: ProcurementListFilters & { scope?: 'page'; id?: string; categoryLabels?: Record<string, string> }, sort?: ProcurementListSort, offset?: number, limit?: number | null): Promise<ProcurementListPage>;
+  /** PERF-1130: the company list's tab counts, Needs-you money, summary tiles, filter options and stage band. */
+  listFigures(filters: ProcurementListFilters): Promise<ProcurementListFigures>;
   /** The SQL open-commitment position for one project (ADR-0093). */
   getProjectCommittedSpend(projectId: string): Promise<ProjectCommittedSpend>;
   /** Approved-but-not-yet-ordered demand for one project (ADR-0034). */

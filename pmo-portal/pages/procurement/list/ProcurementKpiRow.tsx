@@ -3,15 +3,17 @@ import { useTranslation } from 'react-i18next';
 import { StatTiles, type StatTile } from '@/src/components/ui';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
-import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
+import type { ProcurementListFigures } from '@/src/lib/db/procurementList';
 import { formatCurrency, formatMoneyLines } from '@/src/lib/format';
-import { calendarAgeDays, supplierInvoiceDate } from '@/src/lib/finance/financePosition';
-import { shownAmount, totalsByCurrency, type CurrencyTotal, type ProcurementListRole } from '@/src/lib/procurement/listModel';
+import { calendarAgeDays } from '@/src/lib/finance/financePosition';
+import { shownAmount, type CurrencyTotal, type ProcurementListRole } from '@/src/lib/procurement/listModel';
 
 export type ProcurementTab = 'needs-you' | 'all' | 'orphans';
 
 interface ProcurementKpiRowProps {
-  rows: ProcurementWithRefs[];
+  /** Server figures (procurement_list_figures): purchases waiting for payment and ordered-not-invoiced, by currency. */
+  unpaid: ProcurementListFigures['unpaid'];
+  ordered: ProcurementListFigures['ordered'];
   role: ProcurementListRole;
 }
 
@@ -32,20 +34,15 @@ function figureLines(totals: readonly CurrencyTotal[], home: string): { lines: s
  * counts, so only the figures no tab owns are tiles. A total with nothing recorded is not drawn: the page's
  * one hidden-figures line (inside its `FigureScope`) says so.
  *
- * Memoised on (rows, role): the page re-renders once per query settle and on every tab/search change, and
- * this row totals every procurement — none of which changes unless the rows or the viewer do.
+ * The totals come from the server (PERF-1130, migration 2877) by the browser's own rules: the unpaid balance for a
+ * purchase waiting for payment, the most real amount for an ordered one; an Engineer's figures are request amounts.
  */
-export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, role }: ProcurementKpiRowProps) {
+export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ unpaid, ordered, role }: ProcurementKpiRowProps) {
   const { t } = useTranslation('procurementList');
   const home = useOrgCurrency();
   const organizationDay = useFxOrgDay(true);
   const engineer = role === 'Engineer';
-  const unpaidRows = rows.filter((row) => row.status === 'Vendor Invoiced');
-  const oldestInvoice = unpaidRows
-    .map((row) => supplierInvoiceDate(row))
-    .filter((value): value is string => Boolean(value))
-    .sort()[0];
-  const orderedRows = rows.filter((row) => row.status === 'Ordered' || row.status === 'Received');
+  const oldestInvoice = unpaid.oldestInvoiceDate ?? undefined;
 
   const tile = (label: string, count: number, totals: CurrencyTotal[], caption: string | undefined, testId: string, basis: string): StatTile => {
     const { lines, exact, unrecorded } = figureLines(totals, home);
@@ -62,13 +59,13 @@ export const ProcurementKpiRow = React.memo(function ProcurementKpiRow({ rows, r
     // An engineer's figures are request amounts only; supplier invoices are not theirs to see, so no unpaid tile.
     ...(engineer ? [] : [tile(
       t('kpi.unpaid', 'Supplier invoices unpaid'),
-      unpaidRows.length,
-      totalsByCurrency(unpaidRows, role, 'pay'),
+      unpaid.count,
+      unpaid.totals ?? [],
       calendarAgeDays(oldestInvoice, organizationDay.day) === null ? undefined : t('kpi.invoiceAge', { count: calendarAgeDays(oldestInvoice, organizationDay.day)!, defaultValue_one: 'Invoice age {{count}} day', defaultValue_other: 'Invoice age {{count}} days' }),
       'unpaid',
       t('money.pay', 'Supplier invoices use the unpaid balance; paid procurements contribute zero. Kept in each procurement currency.'),
     )]),
-    tile(t('kpi.ordered', 'Ordered, not invoiced'), orderedRows.length, totalsByCurrency(orderedRows, role, 'most-real'), undefined, 'ordered',
+    tile(t('kpi.ordered', 'Ordered, not invoiced'), ordered.count, ordered.totals ?? [], undefined, 'ordered',
       engineer ? t('money.engineer', 'Request amount only. Supplier invoice and payment amounts are not shown.') : t('money.mostReal', 'Most real amount per procurement: paid, then supplier invoice, then purchase order, then request. Summed by currency.')),
   ];
 

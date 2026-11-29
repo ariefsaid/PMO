@@ -57,6 +57,7 @@ vi.mock('@/src/hooks/useProcurementCrud', () => ({
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [] }), useProject: () => ({ data: null }) }));
 const procState = vi.hoisted(() => ({ current: null as null | { data: unknown[]; isPending: boolean; isError: boolean; refetch: () => void } }));
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: () => procState.current,
   useProjectProcurements: () => procState.current,

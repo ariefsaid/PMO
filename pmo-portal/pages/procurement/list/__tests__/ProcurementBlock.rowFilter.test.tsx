@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
 import { ProcurementBlock } from '@/src/components/procurement/ProcurementBlock';
+import type { ProcurementListFilters } from '@/src/lib/db/procurementList';
 
 const row = (id: string, status: string) => ({
   id, code: `PR-${id}`, title: `Row ${id}`, status, total_value: 1_000, approved_total_value: null, currency: 'USD',
@@ -20,43 +21,44 @@ vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpOrphans: () => ({ data: [], isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => ({ data: null }) }));
 vi.mock('@/src/hooks/useProcurementDetail', () => ({ useProcurementDetail: () => ({ data: null, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => ({ rows: [], hasBudget: false, isPending: false, actualsPending: false }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Finance', effectiveRole: 'Finance' }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-1', org_id: 'org-1' }, role: 'Finance' }) }));
 
-const renderBlock = (
-  rowFilter?: (r: { id: string }) => boolean,
-  rowOrder?: (a: { id: string }, b: { id: string }) => number,
-) => render(
+const renderBlock = (serverFilters?: ProcurementListFilters) => render(
   <QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter><ToastProvider><ProcurementBlock rowFilter={rowFilter} rowOrder={rowOrder} /></ToastProvider></MemoryRouter>
+    <MemoryRouter><ToastProvider><ProcurementBlock serverFilters={serverFilters} /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );
 
-describe('ProcurementBlock rowFilter (route "Needs you" tab)', () => {
+// PERF-1130: the host page's filters reach the server read (procurement_list_page), which returns the matching rows in order.
+describe('ProcurementBlock host filters (route "Needs you" tab)', () => {
   it('shows every row in scope without a filter', () => {
     renderBlock();
     expect(screen.getAllByText('Row a').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Row b').length).toBeGreaterThan(0);
   });
   it('narrows the rows to the filter', () => {
-    renderBlock((r) => r.id === 'a');
+    renderBlock({ status: 'Needs approval' });
     expect(screen.getAllByText('Row a').length).toBeGreaterThan(0);
     expect(screen.queryByText('Row b')).not.toBeInTheDocument();
   });
-  it('uses the supplied row order instead of newest-created order', () => {
+  it('the Needs-you tab lists the oldest wait first instead of newest-created order', () => {
+    // Finance pays both; b was billed earlier, so b waits longer and comes first although a is newer.
+    const bill = (id: string, invoiceDate: string) => ({ id, currency: 'USD', amount: 100, invoice_date: invoiceDate, created_at: '2026-10-01T00:00:00.000Z', erp_outstanding_amount: null, external_ref: null, voided_at: null });
     procState.data = [
-      { ...row('a', 'Requested'), created_at: '2026-10-01T00:00:00.000Z' },
-      { ...row('b', 'Ordered'), created_at: '2026-10-02T00:00:00.000Z' },
-    ];
+      { ...row('a', 'Vendor Invoiced'), created_at: '2026-10-03T00:00:00.000Z', procurement_invoices: [bill('ia', '2026-09-20')], payments: [] },
+      { ...row('b', 'Vendor Invoiced'), created_at: '2026-10-02T00:00:00.000Z', procurement_invoices: [bill('ib', '2026-09-01')], payments: [] },
+    ] as never;
 
-    renderBlock(undefined, (a, b) => a.id.localeCompare(b.id));
+    renderBlock({ tab: 'needs-you' });
 
     const rowA = screen.getByRole('button', { name: 'Open Row a' });
     const rowB = screen.getByRole('button', { name: 'Open Row b' });
-    expect(Boolean(rowA.compareDocumentPosition(rowB) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(rowB.compareDocumentPosition(rowA) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 });
 

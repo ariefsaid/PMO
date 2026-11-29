@@ -413,6 +413,8 @@ describe('repositories object shape (ADR-0017 API seam)', () => {
         'listByProject',
         'listByVendor',
         'listDocuments',
+        'listFigures',
+        'listPage',
         'mayOrderPurchases',
         'mayReadPurchaseCases',
         'orderJobRoles',

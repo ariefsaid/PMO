@@ -150,6 +150,7 @@ vi.mock('@/src/hooks/useDashboard', () => ({
 // Procurement's real default is already 'table'; SalesPipeline's real default is 'kanban', so
 // its own test clicks the Table toggle first.
 
+vi.mock('@/src/hooks/useProcurementServerList', () => import('@/pages/__tests__/helpers/procurementServerListFake'));
 vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: () => procurementsState,
   useProjectProcurements: () => procurementsState,

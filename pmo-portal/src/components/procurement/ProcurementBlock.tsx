@@ -31,8 +31,10 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { safeTrack, trackPurchaseApproved } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProject } from '@/src/hooks/useProjects';
-import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
-import { useProcurementListScope } from '@/src/hooks/useProcurementListScope';
+import { useProjectProcurements } from '@/src/hooks/useProcurements';
+import { useProcurementListFigures, useProcurementListLoader, useProcurementListPage, useProcurementListRow } from '@/src/hooks/useProcurementServerList';
+import type { ProcurementListFilters, ProcurementPageRow } from '@/src/lib/db/procurementList';
+import { Constants } from '@/src/lib/supabase/database.types';
 import { useProcurementDetail } from '@/src/hooks/useProcurementDetail';
 import { useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { useListReturn } from '@/src/hooks/useListReturn';
@@ -78,10 +80,11 @@ import { matchesSearch } from '@/src/lib/procurementSearch';
  */
 export interface ProcurementBlockProps {
   projectId?: string;
-  /** Narrows the rows after the role scope (the route's "Needs you" tab). */
-  rowFilter?: (row: ProcurementWithRefs) => boolean;
-  /** Overrides the default newest-created order for route-owned work queues. */
-  rowOrder?: (a: ProcurementWithRefs, b: ProcurementWithRefs) => number;
+  /**
+   * The company list's filters (the host page's tab, status, search, project, supplier, raiser, category and stage).
+   * PERF-1130: the server applies them with the role scope and returns one page plus the stage band (migration 2877).
+   */
+  serverFilters?: ProcurementListFilters;
   /** False when the host page already shows "New procurement" as its primary action. */
   showCreate?: boolean;
   /** The host page renders the search and filters itself (one filter bar above all its views). */
@@ -265,7 +268,7 @@ function ProcurementBudgetLeft({
 /** Amber means waiting on someone: a request left undecided for over a month. A purchase order that has been open a long time is not an exception by itself. */
 const waitingLong = (row: { status: string }, days: number) => row.status === 'Requested' && days > 30;
 
-export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, rowFilter, rowOrder, showCreate = true, filtersOutside = false, onClearFilters, onCountChange }) {
+export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(function ProcurementBlock({ projectId, serverFilters, showCreate = true, filtersOutside = false, onClearFilters, onCountChange }) {
   const { t } = useTranslation('procurement');
   // The state main action reuses the record page's labels, which live in the common catalogue.
   const { t: tCommon } = useTranslation();
@@ -280,21 +283,66 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { exportXlsx, busy: exportBusy } = useExport();
-  const listScope = useProcurementListScope(realRole === 'Project Manager');
-  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !projectId && listScope.ready });
+  // PERF-1130: the company list reads one page and its figures from the server; the role scope (Engineer: own
+  // requests), the host page's filters and the order are applied there. The project tab reads its project's rows.
+  const company = !projectId;
+  const [sort, setSort] = useState<SortState>();
+  const sortParam = useMemo(() => (sort ? { key: sort.key, dir: sort.dir } : undefined), [sort]);
+  const categoryLabels = useMemo(() => Object.fromEntries([
+    ...Constants.public.Enums.budget_category.map((category) => [category, budgetCategoryLabel(category, t)]),
+    ['', t('projectDetail.procurement.uncategorized', 'Uncategorized')],
+  ]), [t]);
+  const [search, setSearch] = useState('');
+  // The input keeps the value the user just typed; the expensive filter/derive pass reads the
+  // deferred copy, so a keystroke never waits on the 300-row recompute (#2101).
+  const deferredSearch = useDeferredValue(search);
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [ownerFilter, setOwnerFilter] = useState('');
+  // Without a host page the block's own search, category, raiser and stage chips narrow the server read.
+  // ponytail: the "Unassigned" raiser choice is not sent (no purchase is raised by nobody in practice); add a server filter if one appears.
+  const urlStage = searchParams.get('stage') ?? '';
+  const listFilters = useMemo<ProcurementListFilters>(() => serverFilters ?? {
+    q: deferredSearch,
+    category: categoryFilter === UNCATEGORIZED_FILTER ? 'none' : categoryFilter,
+    raisedBy: ownerFilter === UNASSIGNED_FILTER ? '' : ownerFilter,
+    stage: (['request', 'order', 'receive', 'pay'] as const).find((stage) => stage === urlStage) ?? '',
+  }, [serverFilters, deferredSearch, categoryFilter, ownerFilter, urlStage]);
+  const companyFilters = useMemo(() => ({ ...listFilters, categoryLabels }), [listFilters, categoryLabels]);
+  const figuresQuery = useProcurementListFigures(listFilters, company);
+  const tableFigures = figuresQuery.data?.table;
+  const requestedPage = Math.floor(Number(searchParams.get('page'))) || 1;
+  const serverPage = tableFigures === undefined
+    ? Math.max(1, requestedPage)
+    : Math.min(Math.max(1, requestedPage), Math.max(1, Math.ceil(tableFigures.total / COMPANY_LIST_PAGE_SIZE)));
+  const loadRows = useProcurementListLoader();
+  const pageQuery = useProcurementListPage(companyFilters, sortParam, (serverPage - 1) * COMPANY_LIST_PAGE_SIZE, COMPANY_LIST_PAGE_SIZE, company);
   const projectQuery = useProjectProcurements(projectId);
-  const procurementQuery = projectId ? projectQuery : companyQuery;
-  const { data, isPending, isError, refetch } = procurementQuery;
+  const data: ProcurementWithRefs[] | undefined = company ? pageQuery.data?.rows : projectQuery.data;
+  const isPending = company ? pageQuery.isPending || figuresQuery.isPending : projectQuery.isPending;
+  const isError = company ? pageQuery.isError || figuresQuery.isError : projectQuery.isError;
+  const refetchPage = pageQuery.refetch;
+  const refetchFigures = figuresQuery.refetch;
+  const refetchProject = projectQuery.refetch;
+  const refetch = useCallback(() => (company ? Promise.all([refetchPage(), refetchFigures()]) : refetchProject()), [company, refetchPage, refetchFigures, refetchProject]);
+  /** Every row of the matching set: the server's count for the company list, the filtered rows for a project. */
+  const matchingTotal = company ? (pageQuery.data?.total ?? tableFigures?.total ?? 0) : undefined;
   React.useEffect(() => {
-    onCountChange?.(isPending || isError || data == null ? null : data.length);
-  }, [data, isError, isPending, onCountChange]);
-  const ownScoped = !projectId && role === 'Engineer' && !mayOrderByRole;
-  const scopedRows = useMemo(() => (data ?? []).filter((row) => !ownScoped || row.requested_by_id === currentUser?.id),
-    [data, ownScoped, currentUser?.id]);
-  const rows = useMemo(() => scopedRows
-    .filter((row) => !rowFilter || rowFilter(row))
-    .sort(rowOrder ?? ((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())),
-  [scopedRows, rowFilter, rowOrder]);
+    onCountChange?.(isPending || isError || data == null ? null : (matchingTotal ?? data.length));
+  }, [data, isError, isPending, matchingTotal, onCountChange]);
+  const scopedRows = useMemo(() => data ?? [], [data]);
+  const rows = useMemo(() => (company
+    ? scopedRows
+    : [...scopedRows].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())),
+  [company, scopedRows]);
+  // Rows met on any page (and the whole matching set once select-all read it): selections and the drawer keep them.
+  const [rowCache, setRowCache] = useState<Map<string, ProcurementWithRefs>>(() => new Map());
+  const remember = useCallback((list: readonly ProcurementWithRefs[]) => setRowCache((previous) => {
+    if (list.every((row) => previous.get(row.id) === row)) return previous;
+    const next = new Map(previous);
+    for (const row of list) next.set(row.id, row);
+    return next;
+  }), []);
+  React.useEffect(() => { if (company && data) remember(data); }, [company, data, remember]);
   const maySeePrices = useMaySeePrices(); // #2699: false only when the server says this person may not see amounts
   const canSeeMoney = may('view', 'procurement') && maySeePrices;
   const canApprove = may('transition', 'procurement');
@@ -303,19 +351,26 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const canDecideRow = useCallback((row: ProcurementWithRefs) => canApprove &&
     pendingProcurementApprovals([row], currentUser?.id, role === 'Admin').length > 0,
   [canApprove, currentUser?.id, role]);
-  const erp = useErpPurchases(projectId, { enabled: canSeeMoney });
+  // The company list's drawn rows carry their own linked documents; only a project tab reads its project's.
+  const erp = useErpPurchases(projectId, { enabled: canSeeMoney && !company });
   // #2101: one grouping pass per ERP data change, then one derivation per row — read by cells,
   // export accessors, the value/age comparators and the stage totals instead of 17 rescans.
   const erpDocuments = erp.data;
   const erpByProcurement = useMemo(() => groupErpDocumentsByProcurement(erpDocuments), [erpDocuments]);
+  // Only the company list's reading depends on the price permission (a project tab's documents already do), so a
+  // permission read settling never re-derives a project's rows.
+  const companySeesMoney = company && canSeeMoney;
+  const erpFor = useCallback((row: ProcurementWithRefs) => (company
+    ? (companySeesMoney ? (row as Partial<ProcurementPageRow>).linkedDocuments ?? [] : [])
+    : erpByProcurement.get(row.id) ?? []), [company, companySeesMoney, erpByProcurement]);
   const derivations = useMemo(() => {
     const byId = new Map<string, ProcurementRowDerivation>();
-    for (const row of scopedRows) byId.set(row.id, deriveProcurementRow(row, erpByProcurement.get(row.id) ?? []));
+    for (const row of scopedRows) byId.set(row.id, deriveProcurementRow(row, erpFor(row)));
     return byId;
-  }, [scopedRows, erpByProcurement]);
+  }, [scopedRows, erpFor]);
   const derivationFor = useCallback((row: ProcurementWithRefs): ProcurementRowDerivation => (
-    derivations.get(row.id) ?? deriveProcurementRow(row, erpByProcurement.get(row.id) ?? [])
-  ), [derivations, erpByProcurement]);
+    derivations.get(row.id) ?? deriveProcurementRow(row, erpFor(row))
+  ), [derivations, erpFor]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   // Stage chips read and write `?stage=` — the key this list's other filters already use
   // (`stageFromSearch` / `matchesStage` on the procurement page) — so a reload, a shared link or
@@ -330,17 +385,14 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       return next;
     }, { replace: true });
   }, [setSearchParams]);
-  const [search, setSearch] = useState('');
-  // The input keeps the value the user just typed; the expensive filter/derive pass reads the
-  // deferred copy, so a keystroke never waits on the 300-row recompute (#2101).
-  const deferredSearch = useDeferredValue(search);
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [ownerFilter, setOwnerFilter] = useState('');
-  const [sort, setSort] = useState<SortState>();
   const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null);
   const openId = searchParams.get('open');
   // A shared ?open= link opens its record even when the current tab or filter hides the row.
-  const selected = scopedRows.find((row) => row.id === openId) ?? null;
+  const openKnown = Boolean(openId) && (scopedRows.some((row) => row.id === openId) || rowCache.has(openId as string));
+  const openQuery = useProcurementListRow(openId, company && !openKnown);
+  const selected = scopedRows.find((row) => row.id === openId)
+    ?? (company && openId ? rowCache.get(openId) ?? openQuery.data : undefined)
+    ?? null;
   const focusRow = selected;
   const { data: project } = useProject(projectId ?? focusRow?.project_id ?? undefined);
   const detailQuery = useProcurementDetail(selected?.id);
@@ -394,6 +446,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   ], [categories, categoryLabel, owners, rows, t]);
 
   const filteredRows = useMemo(() => {
+    // The company list arrives filtered and sorted by the server.
+    if (company) return rows;
     const filtered = rows.filter((row) => {
       if (selectedStage && stageForStatus(row.status) !== selectedStage) return false;
       if (categoryFilter === UNCATEGORIZED_FILTER && row.budget_category) return false;
@@ -427,13 +481,13 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         : String(left).localeCompare(String(right));
       return comparison * direction;
     });
-  }, [rows, selectedStage, categoryFilter, ownerFilter, deferredSearch, sort, categoryLabel, derivationFor]);
+  }, [company, rows, selectedStage, categoryFilter, ownerFilter, deferredSearch, sort, categoryLabel, derivationFor]);
 
   // The company list is numbered pages of 50 over the whole set (screen rule 11): the page lives in the address
-  // (`?page=`, replaced like `stage` and `open`, absent on page 1). Search, sort, select-all and the stage band
-  // still read the whole set. Any other filter or sort change starts again at page 1.
-  const pageCount = Math.max(1, Math.ceil(filteredRows.length / COMPANY_LIST_PAGE_SIZE));
-  const requestedPage = Math.floor(Number(searchParams.get('page'))) || 1;
+  // (`?page=`, replaced like `stage` and `open`, absent on page 1). The server reads one page; search, sort and the
+  // stage band cover the whole set there, and select-all reads the whole matching set on demand. Any other filter or
+  // sort change starts again at page 1.
+  const pageCount = Math.max(1, Math.ceil((matchingTotal ?? filteredRows.length) / COMPANY_LIST_PAGE_SIZE));
   const page = Math.min(Math.max(1, requestedPage), pageCount);
   const setPage = useCallback((next: number) => {
     setSearchParams((current) => {
@@ -450,14 +504,38 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     lastViewKey.current = viewKey;
     if (searchParams.has('page')) setPage(1);
   }, [viewKey, searchParams, setPage]);
-  const paged = !projectId && filteredRows.length > COMPANY_LIST_PAGE_SIZE;
-  const pageRows = useMemo(() => (paged ? filteredRows.slice((page - 1) * COMPANY_LIST_PAGE_SIZE, page * COMPANY_LIST_PAGE_SIZE) : filteredRows), [paged, filteredRows, page]);
+  const paged = company && (matchingTotal ?? 0) > COMPANY_LIST_PAGE_SIZE;
+  // The company list's rows are already the one page; a project tab is never paged.
+  const pageRows = filteredRows;
 
-  const selectedRows = rows.filter((row) => selectedIds.has(row.id));
-  const visibleIds = filteredRows.map((row) => row.id);
-  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
-  const projectCurrency = project?.currency ?? rows[0]?.currency ?? null;
-  const totalsByStage = useMemo(() => stageTotals(rows, canSeeMoney, derivationFor, projectCurrency), [rows, canSeeMoney, derivationFor, projectCurrency]);
+  // Select-all on a paged company list reads the whole matching set once (one request, like Export), then acts on it.
+  const [matching, setMatching] = useState<{ key: string; rows: ProcurementWithRefs[] } | null>(null);
+  // Keyed by everything that decides the set: the address, the block's own filters and sort, and the host's filters.
+  const matchKey = `${viewKey}|${JSON.stringify(listFilters)}`;
+  const matchingRows = paged ? (matching?.key === matchKey ? matching.rows : null) : filteredRows;
+  const loadMatching = async (): Promise<ProcurementWithRefs[] | null> => {
+    if (matchingRows) return matchingRows;
+    try {
+      const result = await loadRows(companyFilters, sortParam, 0, null);
+      setMatching({ key: matchKey, rows: result.rows });
+      remember(result.rows);
+      return result.rows;
+    } catch (error) {
+      toast(classifyMutationError(error).headline, undefined, 'warning');
+      return null;
+    }
+  };
+  const selectedRows = company ? [...rowCache.values()].filter((row) => selectedIds.has(row.id)) : rows.filter((row) => selectedIds.has(row.id));
+  const visibleIds = (matchingRows ?? []).map((row) => row.id);
+  const allVisibleSelected = matchingRows !== null && visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const projectCurrency = project?.currency ?? (company ? tableFigures?.firstCurrency : rows[0]?.currency) ?? null;
+  const totalsByStage = useMemo(() => (company
+    ? new Map(PROCUREMENT_STAGES.map((stage) => {
+      const totals = canSeeMoney ? [...(tableFigures?.stages.find((figure) => figure.stage === stage)?.totals ?? [])] : [];
+      if (canSeeMoney && totals.length === 0 && projectCurrency) totals.push({ currency: projectCurrency, value: 0 });
+      return [stage, totals] as const;
+    }))
+    : stageTotals(rows, canSeeMoney, derivationFor, projectCurrency)), [company, tableFigures, rows, canSeeMoney, derivationFor, projectCurrency]);
 
   // The header checkbox acts on the rows the table was handed; with a window that is 50 of the matching set, so a
   // multi-row change (select all / clear all) is widened to every matching row, as it was before the window.
@@ -466,20 +544,34 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     const drawnIds = pageRows.map((row) => row.id);
     const added = drawnIds.filter((id) => next.has(id) && !selectedIds.has(id));
     const removed = drawnIds.filter((id) => !next.has(id) && selectedIds.has(id));
-    if (added.length > 1) return setSelectedIds(new Set([...next, ...visibleIds]));
-    if (removed.length > 1) return setSelectedIds(new Set([...next].filter((id) => !visibleIds.includes(id))));
+    if (added.length > 1 || removed.length > 1) {
+      void loadMatching().then((all) => {
+        if (!all) return;
+        const ids = all.map((row) => row.id);
+        setSelectedIds(added.length > 1 ? new Set([...next, ...ids]) : new Set([...next].filter((id) => !ids.includes(id))));
+      });
+      return;
+    }
     setSelectedIds(next);
   };
-  const toggleVisibleSelection = () => setSelectedIds((current) => {
-    const next = new Set(current);
-    if (allVisibleSelected) visibleIds.forEach((id) => next.delete(id));
-    else visibleIds.forEach((id) => next.add(id));
-    return next;
-  });
+  const toggleVisibleSelection = () => {
+    void loadMatching().then((all) => {
+      if (!all) return;
+      const ids = all.map((row) => row.id);
+      setSelectedIds((current) => {
+        const next = new Set(current);
+        if (ids.length > 0 && ids.every((id) => current.has(id))) ids.forEach((id) => next.delete(id));
+        else ids.forEach((id) => next.add(id));
+        return next;
+      });
+    });
+  };
 
   const runTransition = async (targets: ProcurementWithRefs[], to: DecisionTarget, notes?: string) => {
     const results = await Promise.allSettled(targets.map((row) => transition.mutateAsync({ id: row.id, to, notes })));
     const failedIds = targets.filter((_row, index) => results[index].status === 'rejected').map((row) => row.id);
+    // A decided row may leave the matching set; the next select-all reads it again.
+    setMatching(null);
     const successCount = targets.length - failedIds.length;
     setSelectedIds((current) => new Set([...current].filter((id) => failedIds.includes(id))));
     if (successCount > 0 && failedIds.length === 0) {
@@ -571,7 +663,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
 
   const stageDateTooltip = useCallback((row: ProcurementWithRefs) => {
     const dates = derivationFor(row).dates;
-    const linked = erpByProcurement.get(row.id) ?? [];
+    const linked = erpFor(row);
     const steps = [
       { key: 'Request' as const, date: dates.request },
       { key: 'Order' as const, date: dates.order },
@@ -589,7 +681,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         ))}
       </div>
     );
-  }, [t, derivationFor, erpByProcurement]);
+  }, [t, derivationFor, erpFor]);
 
   /** One amount per row; the unpaid balance remains available in its tooltip. */
   const rowAmount = useCallback((row: ProcurementWithRefs, inline = false) => {
@@ -641,7 +733,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
 
   const columns = useMemo<Column<ProcurementWithRefs>[]>(() => {
     // Owner tidy ruling 2026-10-29: when every row in view is uncategorized the category carries no information.
-    const hideCategory = filteredRows.length > 0 && filteredRows.every((row) => !row.budget_category);
+    const hideCategory = company
+      ? (tableFigures?.total ?? 0) > 0 && tableFigures?.anyCategorized === false
+      : filteredRows.length > 0 && filteredRows.every((row) => !row.budget_category);
     // #2497: one money column at 1440 — the amount in full, with how much of the invoiced amount is paid under it.
     const paidShare = (row: ProcurementWithRefs) => {
       const money = derivationFor(row).money;
@@ -774,7 +868,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       exportOnly({ key: 'age', header: t('procurement.inStage', 'In stage'), kind: 'number', cell: () => null, exportValue: (row) => derivationFor(row).age }),
     ];
     return tableColumns;
-  }, [canSeeMoney, t, statusName, categoryLabel, canDecideRow, stageDateTooltip, derivationFor, projectId, rowAmount, filteredRows, ageText, titleCell]);
+  }, [canSeeMoney, t, statusName, categoryLabel, canDecideRow, stageDateTooltip, derivationFor, projectId, rowAmount, filteredRows, ageText, titleCell, company, tableFigures]);
 
   const exportColumns = columns;
   const selectedForExport = selectedRows;
@@ -785,7 +879,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
 
   const heading = t('projectDetail.procurement.title', 'Procurement');
   // A host page that filters outside hands over already-narrowed rows; an empty result is still "no match", not "none yet".
-  const hasUnfilteredRows = (filtersOutside ? scopedRows : rows).length > 0;
+  const hasUnfilteredRows = company ? (tableFigures?.scopeCount ?? 0) > 0 : (filtersOutside ? scopedRows : rows).length > 0;
   const hasVisibleErpPurchases = canSeeMoney && (
     erp.isError || (erp.data ?? []).some((row) => row.procurementId === null || Number(row.outstanding ?? 0) > 0)
   );
@@ -802,7 +896,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
 
   const drawerDetails = detailQuery.data;
   const documents = drawerDetails ? recordDocuments(drawerDetails, t) : [];
-  const drawerErpDocuments = selected ? erpByProcurement.get(selected.id) ?? [] : [];
+  const drawerErpDocuments = selected ? erpFor(selected) : [];
   const drawerMoney = selected ? procurementMoney({
     total_value: selected.total_value,
     purchase_requests: drawerDetails?.purchase_requests ?? selected.purchase_requests,
@@ -868,8 +962,13 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   };
   const drawerUnpaid = selected && drawerMoney && unpaidVisibleToRole(role) ? unpaidText(drawerMoney, selected.currency, t) : null;
   const stageStats = PROCUREMENT_STAGES.map((key) => {
+    const currencyTotals = totalsByStage.get(key) ?? [];
+    if (company) {
+      const figure = tableFigures?.stages.find((stage) => stage.stage === key);
+      return { key, count: figure?.count ?? 0, forYou: figure?.forYou ?? 0, currencyTotals };
+    }
     const stageRows = rows.filter((row) => stageForStatus(row.status) === key);
-    return { key, rows: stageRows, currencyTotals: totalsByStage.get(key) ?? [] };
+    return { key, count: stageRows.length, forYou: pendingProcurementApprovals(stageRows, currentUser?.id, role === 'Admin').length, currencyTotals };
   });
   // The stage band is a funnel: its bars share ONE scale (the largest stage in the first currency), so the
   // stages compare by length as well as by number.
@@ -887,11 +986,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         <div className={projectId ? undefined : 'rounded-lg border border-border bg-card'}><ListState variant="loading" rows={3} /></div>
       ) : !isError && data && (
         <ProcurementStageBand label={t('projectDetail.procurement.stageBand.label', 'Procurement stages')}>
-          {stageStats.map(({ key, rows: stageRows, currencyTotals }) => {
+          {stageStats.map(({ key, count, forYou: routedToYou, currencyTotals }) => {
             const stageLabel = stageText(key, t);
-            const forYou = key === 'Request' && canApprove
-              ? pendingProcurementApprovals(stageRows, currentUser?.id, role === 'Admin').length
-              : 0;
+            const forYou = key === 'Request' && canApprove ? routedToYou : 0;
             const countTooltip = projectId
               ? t('projectDetail.procurement.stageCountTooltip', 'Count of procurements currently in {{stage}}. Source: project procurement cases.', { stage: stageLabel })
               : t('procurement.stageCountTooltip', 'Count of procurements currently in {{stage}}. Source: company procurement cases.', { stage: stageLabel });
@@ -909,7 +1006,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                     {forYou > 0 && <span className="shrink-0 font-medium text-primary-text">{t('projectDetail.procurement.forYou', '{{count}} for you', { count: forYou })}</span>}
                   </span>
                   <span className="mt-1 flex w-full min-w-0 flex-col items-start gap-1">
-                    <span className="text-[18px] font-semibold leading-tight tabular text-foreground">{stageRows.length}</span>
+                    <span className="text-[18px] font-semibold leading-tight tabular text-foreground">{count}</span>
                   {canSeeMoney && currencyTotals.length > 0 && (
                     <span className="flex min-w-0 flex-col text-sm text-muted-foreground">
                       {currencyTotals.map((item, index) => <span key={item.currency} title={formatCurrency(item.value, item.currency)}>{index > 0 ? '+ ' : ''}{formatShortMoney(item.value, item.currency)}</span>)}
@@ -931,7 +1028,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       <ProcurementList
         label={heading}
         rows={pageRows}
-        total={paged ? filteredRows.length : undefined}
+        total={paged ? matchingTotal : undefined}
         pagination={paged ? { page, pageSize: COMPANY_LIST_PAGE_SIZE, onPageChange: setPage } : undefined}
         columns={columns}
         embedded={false}
@@ -974,7 +1071,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
         sort={sort}
         onSort={onSort}
         tableId={projectId ? 'project-procurement' : 'company-procurement'}
-        state={isPending ? 'loading' : isError ? 'error' : filteredRows.length === 0 ? 'empty' : undefined}
+        state={isPending ? 'loading' : isError ? 'error' : (matchingTotal ?? filteredRows.length) === 0 ? 'empty' : undefined}
         emptyTitle={hasUnfilteredRows
           ? t('projectDetail.procurement.emptyFiltered.title', 'No procurement matches these filters.')
           : projectId
@@ -1043,7 +1140,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
                   else setOwnerFilter(value);
                 }}
                 onClear={() => { setSearch(''); setCategoryFilter(''); setOwnerFilter(''); setSelectedStage(null); }}
-                shown={filteredRows.length}
+                shown={matchingTotal ?? filteredRows.length}
                 total={paged ? undefined : rows.length}
               />
               {canCreate && showCreate && (
