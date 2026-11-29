@@ -30,6 +30,15 @@ test('AC-BAS-010 a Project Manager sees no Activate on a budget draft and the se
       { org_id: orgId, budget_version_id: version.id, category: 'Materials', budgeted_amount: 400000, actual_amount: 0, fiscal_year: '2026' },
     ]));
     const budgetPath = `/projects/${project.id}/budget`;
+    // No edge function is served in this lane: answer the readiness precheck as AC-732 does (this org has no ERP).
+    await page.route('**/functions/v1/adapter-dispatch', async (route) => {
+      const body = route.request().postDataJSON() as { action?: string };
+      if (body.action !== 'budget-activation-precheck') return route.continue();
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        status: 'ready', erpCheck: 'available', fiscalYearNames: ['2026'],
+        fiscalYears: [{ name: '2026', start: '2026-01-01', end: '2026-12-31' }], issues: [],
+      }) });
+    });
 
     // The Project Manager opens the waiting draft: no Activate, no Return.
     await pm.signIn(page);
