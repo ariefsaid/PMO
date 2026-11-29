@@ -41,6 +41,7 @@ test('AC-EO-ADD-001 the equipment officer adds a document with an expiry date to
   await form.getByRole('button', { name: 'Save document' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Document saved' })).toBeVisible({ timeout: 20_000 });
   await expect(form).not.toBeVisible();
+  await page.reload();
   await expect(page.getByRole('row', { name: new RegExp(`${run} permit.*PRM-77`) })).toBeVisible({ timeout: 20_000 });
   const doc = await db.from('expiry_documents').select('number, expires_on, subject_kind, archived_at').eq('asset_id', assetId).single();
   expect(doc.data).toMatchObject({ number: 'PRM-77', expires_on: inDays(300), subject_kind: 'equipment', archived_at: null });

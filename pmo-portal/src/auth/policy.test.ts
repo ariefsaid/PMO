@@ -3,6 +3,25 @@ import { can } from './policy';
 import type { Action } from './policy';
 import type { Role } from './AuthContext';
 
+it('AC-VBJR-001 job roles read bills and matches without approval rights', () => {
+  for (const builtInRoleKey of ['equipment_officer', 'buyer']) {
+    const ctx = { realRole: 'Engineer' as const, builtInRoleKey, mayOrderPurchases: true };
+    expect(can('view', 'billMatch', ctx)).toBe(true);
+    expect(can('view', 'procurementInvoice', ctx)).toBe(true);
+    expect(can('approve', 'billMatch', ctx)).toBe(false);
+  }
+  // A buyer reads bills only while the organisation's ordering setting names it (the database's audience answer).
+  const outside = { realRole: 'Engineer' as const, builtInRoleKey: 'buyer', mayOrderPurchases: false };
+  expect(can('view', 'billMatch', outside)).toBe(false);
+  expect(can('view', 'procurementInvoice', outside)).toBe(false);
+  expect(can('view', 'billMatch', { realRole: 'Engineer', builtInRoleKey: 'buyer' })).toBe(false);
+  // The equipment officer does not depend on that setting.
+  expect(can('view', 'billMatch', { realRole: 'Engineer', builtInRoleKey: 'equipment_officer', mayOrderPurchases: false })).toBe(true);
+  expect(can('create', 'procurementInvoice', { realRole: 'Engineer', builtInRoleKey: 'equipment_officer' })).toBe(true);
+  expect(can('create', 'procurementInvoice', { realRole: 'Engineer', builtInRoleKey: 'buyer' })).toBe(false);
+  expect(can('create', 'procurementInvoice', { realRole: 'Engineer', builtInRoleKey: 'equipment_officer', record: { viewOnly: true } })).toBe(false);
+});
+
 const ALL_ROLES: Role[] = ['Admin', 'Executive', 'Project Manager', 'Finance', 'Engineer'];
 const STATEMENT_NON_VIEW_ACTIONS: Exclude<Action, 'view'>[] = [
   'create',

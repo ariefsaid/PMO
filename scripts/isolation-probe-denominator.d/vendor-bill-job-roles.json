@@ -1,0 +1,6 @@
+{
+  "definer_functions": [
+    "actor_bill_job_role()",
+    "actor_bill_purchase_scope(uuid)"
+  ]
+}

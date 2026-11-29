@@ -247,6 +247,8 @@ export interface PolicyContext {
   builtInRoleKey?: string | null;
   /** 2290: built-in job role keys assigned `daily_report_validate` in the caller's organisation (`organizations.daily_report_validate_roles`). */
   dailyReportValidateRoles?: readonly string[] | null;
+  /** The database's own ordering-audience answer for the real person (`useMayOrderPurchases`): a buyer reads vendor bills only while it is true. */
+  mayOrderPurchases?: boolean;
   /** The current user's id — for record-scoped checks (own task, requester, author). */
   currentUserId?: string | null;
   /** The record under consideration — for status/ownership-conditional rules. */
@@ -1213,14 +1215,14 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   procurementInvoice: {
     // Vendor bills and their payments: every role except Engineer (owner ruling 2026-10-23, migration 0350);
     // server RLS remains authoritative.
-    view: allow(MASTER_DATA),
+    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true),
     // DD-EFK-1: vendor e-Faktur facts use the same Admin/Finance UX gate as outgoing invoices.
     record_efaktur: allow(REVENUE_WRITE),
     // #1671: voiding a mistyped PMO-native subcontract bill is a post-capture bill write, Admin/Finance like the
     // line attribution and e-Faktur. UX only — void_subcontract_bill (0885) enforces role, author SoD and the ERP boundary.
     void: allow(REVENUE_WRITE),
     // Recording a supplier bill from the payables list: Admin or Finance, never while viewing as another role. UX only — the bill RPCs decide.
-    create: allowUnlessViewOnly(REVENUE_WRITE),
+    create: (role, ctx) => ctx.record?.viewOnly !== true && (has(REVENUE_WRITE, role) || holds(ctx, 'equipment_officer')),
   },
   erpPurchaseLink: {
     // ADR-0093: linking an ERPNext purchase document into a purchase (FR-PFE-020) — the ERP-purchase audience; an
@@ -1307,7 +1309,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   workOrderList: { create: allow(ADMIN), edit: allow(ADMIN), archive: allow(ADMIN) },
   // #2622 (1018): a bill's three-way match. get_bill_match reads for Admin/Executive/PM/Finance; approve_bill_match_exception
   // is Admin/Finance, never the bill's author nor its lines' recorder (SoD in the RPC). UX ONLY.
-  billMatch: { view: allow(WORK_ORDER_MONEY), approve: allow(['Admin', 'Finance']), edit: allow(WORK_ORDER_MONEY) },
+  billMatch: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true), approve: allow(['Admin', 'Finance']), edit: allow(WORK_ORDER_MONEY) },
   // #2634 (1018 §8 / 1357): the organisation's match on/off and tolerances. set_three_way_match_settings is Admin only. UX ONLY.
   // `billMatch.edit` is the receipt-line and bill-line editors (record_receipt_match_lines / record_bill_match_lines).
   threeWayMatchSettings: { manage: allow(ADMIN) },
@@ -1461,7 +1463,14 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     reassign: (role, ctx) => ctx.record?.viewOnly !== true && role === 'Admin' && ctx.record?.status !== 'Approved'
       && ctx.record?.decider_active === false,
   },
-  crew: { view: allow(ALL), create: allowUnlessViewOnly(DELIVERY), manage: allowUnlessViewOnly(DELIVERY) },
+  // 2831: the HR Officer job role forms a crew (`create`) and adds or ends its placements (`edit`); editing and archiving the crew
+  // (`manage`) stay with the crew managers.
+  crew: {
+    view: allow(ALL),
+    create: (role, ctx) => ctx.record?.viewOnly !== true && (has(DELIVERY, role) || holds(ctx, 'hr_officer')),
+    edit: (role, ctx) => ctx.record?.viewOnly !== true && (has(DELIVERY, role) || holds(ctx, 'hr_officer')),
+    manage: allowUnlessViewOnly(DELIVERY),
+  },
   // 2041: lending a worker — a crew manager, or the Site Supervisor job role for a crew it leads (`record.leadsACrew`); the
   // database (actor_may_lend_workers) limits the supervisor to its own crew's workers, for one day.
   crewLoan: {

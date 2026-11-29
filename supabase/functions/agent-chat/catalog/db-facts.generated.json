@@ -29015,13 +29015,6 @@
           "ordinal": 8,
           "description": null,
           "select": true
-        },
-        {
-          "name": "is_service",
-          "udt_name": "bool",
-          "ordinal": 9,
-          "description": null,
-          "select": true
         }
       ]
     },
@@ -40443,6 +40436,22 @@
     },
     {
       "schema": "public",
+      "name": "actor_engineer_work_orders",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "actor_engineer_works_on",
+      "arguments": "p_work_order uuid",
+      "argumentNames": [
+        "p_work_order"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "actor_has_person_documents_access",
       "arguments": "",
       "argumentNames": null,
@@ -46182,6 +46191,15 @@
     },
     {
       "schema": "public",
+      "name": "expiry_document_object_renewable",
+      "arguments": "p_name text",
+      "argumentNames": [
+        "p_name"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "expiry_document_object_writable",
       "arguments": "p_name text",
       "argumentNames": [
@@ -46864,6 +46882,19 @@
     },
     {
       "schema": "public",
+      "name": "get_paid_receipt_months",
+      "arguments": "",
+      "argumentNames": [
+        "currency",
+        "month",
+        "total",
+        "receipt_count",
+        "unknown_count"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_phone_check_in_supervisor_role",
       "arguments": "",
       "argumentNames": null,
@@ -47210,6 +47241,26 @@
         "p_warehouse_id",
         "p_item_id",
         "p_include_zero"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_supplier_payables_totals",
+      "arguments": "p_today date",
+      "argumentNames": [
+        "p_today",
+        "currency",
+        "invoice_count",
+        "unknown_count",
+        "known_count",
+        "known_total",
+        "not_due_count",
+        "not_due_total",
+        "overdue_known_count",
+        "overdue_total",
+        "overdue_count",
+        "oldest_days"
       ],
       "execute": true
     },
@@ -54233,18 +54284,6 @@
     },
     {
       "schema": "public",
-      "name": "purchase_default_approver_ids",
-      "arguments": "p_org uuid, p_project uuid, p_procurement uuid, p_requester uuid",
-      "argumentNames": [
-        "p_org",
-        "p_project",
-        "p_procurement",
-        "p_requester"
-      ],
-      "execute": true
-    },
-    {
-      "schema": "public",
       "name": "purchase_had_cost_before",
       "arguments": "p_purchase uuid, p_before date",
       "argumentNames": [
@@ -57894,6 +57933,13 @@
     },
     {
       "schema": "public",
+      "name": "shell_bootstrap",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "show_limit",
       "arguments": "",
       "argumentNames": null,
@@ -58136,7 +58182,7 @@
     {
       "schema": "public",
       "name": "spend_approval_route",
-      "arguments": "p_org_id uuid, p_project_id uuid, p_category budget_category, p_amount numeric, p_currency text, p_requester_id uuid, p_decider_id uuid DEFAULT NULL::uuid, p_submitted_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_procurement uuid DEFAULT NULL::uuid",
+      "arguments": "p_org_id uuid, p_project_id uuid, p_category budget_category, p_amount numeric, p_currency text, p_requester_id uuid, p_decider_id uuid DEFAULT NULL::uuid, p_submitted_at timestamp with time zone DEFAULT NULL::timestamp with time zone",
       "argumentNames": [
         "p_org_id",
         "p_project_id",
@@ -58146,7 +58192,6 @@
         "p_requester_id",
         "p_decider_id",
         "p_submitted_at",
-        "p_procurement",
         "route",
         "reason",
         "approver_ids",
@@ -58158,7 +58203,7 @@
     {
       "schema": "public",
       "name": "spend_approval_route_from_figures",
-      "arguments": "p_org_id uuid, p_project_id uuid, p_category budget_category, p_amount numeric, p_currency text, p_requester_id uuid, p_decider_id uuid, p_submitted_at timestamp with time zone, p_figures jsonb, p_procurement uuid DEFAULT NULL::uuid",
+      "arguments": "p_org_id uuid, p_project_id uuid, p_category budget_category, p_amount numeric, p_currency text, p_requester_id uuid, p_decider_id uuid, p_submitted_at timestamp with time zone, p_figures jsonb",
       "argumentNames": [
         "p_org_id",
         "p_project_id",
@@ -58169,7 +58214,6 @@
         "p_decider_id",
         "p_submitted_at",
         "p_figures",
-        "p_procurement",
         "route",
         "reason",
         "approver_ids",
@@ -60356,6 +60400,15 @@
       "arguments": "p_id uuid",
       "argumentNames": [
         "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "wo_cost_engineer_read",
+      "arguments": "p_project uuid",
+      "argumentNames": [
+        "p_project"
       ],
       "execute": true
     },

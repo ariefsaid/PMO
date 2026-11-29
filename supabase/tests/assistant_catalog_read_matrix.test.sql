@@ -154,7 +154,8 @@ declare
   a record; cols text := ''; vals text := ''; v text; lit text; fk record; got text; owner_id uuid;
 begin
   owner_id := case p_org when 'ac000000-0000-0000-0000-000000000001'::uuid then 'ac000000-0000-0000-0000-000000000100'::uuid else 'ac000000-0000-0000-0000-000000000106'::uuid end;
-  if p_ovr = '{}'::jsonb and has_org then
+  -- a notification is visible only to its owner: never reuse one another member owns, always seed the role's own
+  if p_ovr = '{}'::jsonb and has_org and p_base <> 'notifications' then
     execute format('select %I::text from public.%I where org_id = %L limit 1', p_want, p_base, p_org) into got;
     if got is not null then return got; end if;
   end if;
@@ -165,6 +166,7 @@ begin
       when 'fx_rates' then '{"rate":"1500"}'::jsonb
       when 'po_variations' then '{"origin":"pre_work"}'::jsonb
       when 'progress_claims' then '{"kind":"progress"}'::jsonb
+      when 'notifications' then jsonb_build_object('owner_id', owner_id)
       when 'quantity_change_requests' then jsonb_build_object('author_id', owner_id, 'editor_ids', '{' || owner_id || '}')
       when 'vendor_withholding_slip_bills' then (select jsonb_build_object('invoice_id', i.id, 'procurement_id', i.procurement_id) from public.procurement_invoices i where i.org_id = p_org limit 1)
       when 'equipment_plans' then '{"plan_month":"2026-11-01"}'::jsonb
