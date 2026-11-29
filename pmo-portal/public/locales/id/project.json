@@ -201,7 +201,13 @@
         "overClaimed": "Melebihi tagihan",
         "add": "Tambah baris",
         "import": "Impor baris",
-        "delete": "Hapus"
+        "delete": "Hapus",
+        "search": {
+          "label": "Cari baris menurut kode atau uraian",
+          "placeholder": "Cari kode atau uraian",
+          "none": "Tidak ada baris yang cocok dengan pencarian ini",
+          "clear": "Hapus pencarian"
+        }
       },
       "claims": {
         "source": {

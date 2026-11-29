@@ -18,8 +18,14 @@
     "col": {
       "line": "Baris kontrak",
       "accepted": "Diterima",
-      "percent": "Selesai"
-    }
+      "percent": "Selesai",
+      "rate": "Tarif ({{currency}})",
+      "value": "Nilai baris"
+    },
+    "rateUnavailable": "Tarif tidak tersedia",
+    "noRate": "Belum ada tarif",
+    "openRates": "Buka di daftar tarif",
+    "areaRate": "Tarif area"
   },
   "costs": {
     "title": "Biaya",

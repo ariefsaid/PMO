@@ -40021,6 +40021,10 @@ export type Database = {
         }
         Returns: number
       }
+      work_order_scope_area_rates: {
+        Args: { p_work_order: string }
+        Returns: { boq_item_id: string; rate: string }[]
+      }
       wo_revenue_plan_vs_actual: {
         Args: {
           p_as_of?: string

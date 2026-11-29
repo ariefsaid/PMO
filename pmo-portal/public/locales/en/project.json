@@ -201,7 +201,13 @@
         "overClaimed": "Over-claimed",
         "add": "Add line",
         "import": "Import lines",
-        "delete": "Delete"
+        "delete": "Delete",
+        "search": {
+          "label": "Search lines by code or description",
+          "placeholder": "Search code or description",
+          "none": "No lines match this search",
+          "clear": "Clear search"
+        }
       },
       "claims": {
         "source": {

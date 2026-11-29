@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "work_order_scope_area_rates(uuid)"
+  ]
+}

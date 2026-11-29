@@ -60878,6 +60878,17 @@
     },
     {
       "schema": "public",
+      "name": "work_order_scope_area_rates",
+      "arguments": "p_work_order uuid",
+      "argumentNames": [
+        "p_work_order",
+        "boq_item_id",
+        "rate"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "work_order_section_material_check",
       "arguments": "p_work_order_id uuid",
       "argumentNames": [

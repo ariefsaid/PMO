@@ -18,7 +18,7 @@ import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWo
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWorkOrderCostLinks, useWorkOrderTimesheetLabels } from '@/src/hooks/useWorkOrderCosts';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
-import { useWorkOrder, useWorkOrderAllocations, useWorkOrderClaimDocuments, useWorkOrderIssues, useWorkOrderOpenTasks } from '@/src/hooks/useWorkOrderRecord';
+import { useWorkOrder, useWorkOrderAllocations, useWorkOrderScopeAreaRates, useWorkOrderClaimDocuments, useWorkOrderIssues, useWorkOrderOpenTasks } from '@/src/hooks/useWorkOrderRecord';
 import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
@@ -134,6 +134,8 @@ const WorkOrderDetail: React.FC = () => {
   const money = useWorkOrderCostMoney(id ?? null, flatLines);
   const disciplines = useCostDisciplines(area === 'cost');
   const maySeePrices = useMaySeePrices();
+  // #3191: the area rate per contract line, read only for a person who sees prices (the read itself refuses anyone else).
+  const scopeAreaRates = useWorkOrderScopeAreaRates(id, wo.data?.area_id, maySeePrices && Boolean(wo.data) && area === 'scope');
   const canPlanView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
   const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost');
   const decision = useWorkOrderDecision(wo.data ?? null);
@@ -289,7 +291,8 @@ const WorkOrderDetail: React.FC = () => {
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project.data?.project_manager_id ?? null} status={row.status} />
             <SiteLocationSection workOrderId={row.id} projectId={row.project_id} />
             <ScopeSection projectId={row.project_id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
-              onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); }} />
+              onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); void scopeAreaRates.refetch(); }}
+              prices={maySeePrices ? { currency: project.data?.currency ?? row.currency ?? '', areaRates: scopeAreaRates.data, pending: scopeAreaRates.isPending, error: scopeAreaRates.isError } : null} />
             <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
             <WorkOrderCrewLink workOrderId={row.id} />
             <SiteReportsSection workOrderId={row.id} />

@@ -3,6 +3,7 @@ export { workOrderAllocationsQuery, workOrderQuery } from '@/src/lib/routeQuerie
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { workOrderListRepository } from '@/src/lib/repositories/workOrderLists';
 
 /** One work order by id for its record page (#2518); null = absent / another org / unreadable (RLS). */
 
@@ -43,5 +44,15 @@ export function useWorkOrderOpenTasks(id: string | undefined) {
     queryKey: ['tasks', orgId, 'work-order', id],
     queryFn: () => repositories.task.listOpenByWorkOrder(id as string),
     enabled: Boolean(orgId) && Boolean(id),
+  });
+}
+
+/** #3191: the area rate of each contract line on this work order, for its own area. Keyed by the area, so a changed area reads again. */
+export function useWorkOrderScopeAreaRates(id: string | undefined, areaId: string | null | undefined, enabled: boolean) {
+  const orgId = useAuth().currentUser?.org_id;
+  return useQuery({
+    queryKey: ['work-order-scope-area-rates', orgId, id, areaId ?? null],
+    queryFn: () => workOrderListRepository.scopeAreaRates(id as string),
+    enabled: enabled && Boolean(orgId) && Boolean(id),
   });
 }

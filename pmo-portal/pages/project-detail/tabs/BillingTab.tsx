@@ -27,6 +27,7 @@ import { ImportButton, ImportWizard } from '@/src/components/import';
 import { makeContractLineImportDescriptor } from '@/src/lib/import';
 import BoqItemFormModal from '../BoqItemFormModal';
 import BoqAreaRates from '../BoqAreaRates';
+import { BoqSearch } from '../BoqSearch';
 import BoqDisciplinePicker from '../BoqDisciplinePicker';
 import RateCatalogue from '../RateCatalogue';
 import MaterialAllowanceModal from '../MaterialAllowanceModal';
@@ -493,12 +494,14 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   );
 
   const boqTable = (
+    <BoqSearch rows={boqRows}>{(shown, filteredEmpty) => (
         <DataTable<BoqItemRow>
           embedded
-          rows={boqRows}
+          rows={shown as BoqItemRow[]}
+          filteredEmpty={filteredEmpty}
           columns={boqColumns}
           rowKey={(row) => row.id}
-          state={boq.isPending ? 'loading' : boq.isError ? 'error' : boqRows.length === 0 ? 'empty' : undefined}
+          state={boq.isPending ? 'loading' : boq.isError ? 'error' : shown.length === 0 ? 'empty' : undefined}
           emptyTitle={t('projectDetail.billing.boq.empty', 'No bill of quantities yet')}
           emptySub={t('projectDetail.billing.boq.emptySub', "Add the contract's priced lines to assess progress and bill by quantity.")}
           errorTitle={t('projectDetail.billing.boq.error', 'Couldn’t load the bill of quantities')}
@@ -511,6 +514,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
             ...(may('delete', 'boqItem') ? [{ label: t('projectDetail.billing.boq.delete', 'Delete'), danger: true, onClick: () => setDeleteFor(row) }] : []),
           ]}
         tableId="project-detail-tabs-billingtab-1-table" />
+    )}</BoqSearch>
   );
 
   const boqCard = (

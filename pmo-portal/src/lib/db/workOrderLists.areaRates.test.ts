@@ -76,3 +76,15 @@ describe('area rates', () => {
       expect(shown[0]?.rate).toBe(entered);
     });
 });
+
+describe('#3191 work order scope area rates', () => {
+  it('reads the area rates of one work order through the gated RPC, keyed by contract line, as exact decimals', async () => {
+    h.result.value = { data: [{ boq_item_id: 'b1', rate: '8.50000000' }, { boq_item_id: 'b2', rate: '12.00000000' }], error: null };
+    expect(await dal.listWorkOrderScopeAreaRates('wo1')).toEqual({ b1: '8.5', b2: '12' });
+    expect(h.calls).toContainEqual(['rpc', ['work_order_scope_area_rates', { p_work_order: 'wo1' }]]);
+  });
+  it('an error is thrown, never read as no rate', async () => {
+    h.result.value = { data: null, error: { message: 'boom', code: '42501' } };
+    await expect(dal.listWorkOrderScopeAreaRates('wo1')).rejects.toBeInstanceOf(AppError);
+  });
+});

@@ -91,3 +91,17 @@ export async function setBoqItemAreaRate(boqItemId: string, areaId: string, rate
   const { error } = await supabase.rpc('set_boq_item_area_rate', rate === null ? { p_boq_item: boqItemId, p_area: areaId } : { p_boq_item: boqItemId, p_area: areaId, p_rate: asNumericRate(rate) });
   if (error) throw new AppError(error.message, error.code);
 }
+
+/**
+ * #3191: the area rates of the lines on ONE work order, for that work order's own area, as exact text keyed by contract line.
+ * Money: the read (`work_order_scope_area_rates`, migration 2838) answers only a person the price gate admits, so a refused
+ * person receives an empty list, never a rate.
+ */
+export async function listWorkOrderScopeAreaRates(workOrderId: string): Promise<Record<string, string>> {
+  const { data, error } = await supabase.rpc('work_order_scope_area_rates', { p_work_order: workOrderId });
+  if (error) throw new AppError(error.message, error.code);
+  return Object.fromEntries((data ?? []).map((r) => {
+    const units = parseDecimal(r.rate, 8);
+    return [r.boq_item_id, units === null ? r.rate : formatDecimal(units, 8, { trim: true })];
+  }));
+}

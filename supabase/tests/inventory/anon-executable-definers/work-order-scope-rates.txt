@@ -1,0 +1,2 @@
+# work order scope rates (2838): the area rates of one work order's lines, returned only to a person the price gate admits; 2838_work_order_scope_rates pgTAP.
+work_order_scope_area_rates  # called by the work order scope section

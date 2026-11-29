@@ -18,6 +18,8 @@ export interface ScopeLine {
   accepted: number;
   /** 0-100, null when nothing is allocated on the line. */
   percent: number | null;
+  /** The line's contract rate (#3191); a view of prices decides whether it is shown. */
+  rate: number | string | null;
 }
 export interface ScopeProgress { lines: ScopeLine[]; overallPercent: number | null }
 
@@ -56,6 +58,7 @@ export function deriveScopeProgress(
       allocated,
       accepted: done,
       percent: allocated > 0 ? Math.min(100, (done / allocated) * 100) : null,
+      rate: item?.rate ?? null,
     };
   });
   return { lines, overallPercent: priced && valueAllocated > 0 ? (valueAccepted / valueAllocated) * 100 : null };
