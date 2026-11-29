@@ -84,6 +84,7 @@ import { AgentContextProvider } from '@/src/lib/agent/context/AgentContextProvid
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
 import { AccountMenu } from '@/src/components/shell/AccountMenu';
 import { AfterFirstData } from '@/src/components/shell/AfterFirstData';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { HIDE_PRICES_ENABLED_KEY, MAY_SEE_PRICES_KEY, usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
 
 // ── Lazy route chunks (lazyWithPreload: each carries an idempotent preload() —
@@ -738,6 +739,30 @@ export const AppRoutes: React.FC = React.memo(function AppRoutes() {
 });
 
 // ── Shell chrome (inside the workspace provider + AgentRuntimeProvider) ───────
+/**
+ * #3041: the palette is its own chunk. Fetch it once the opening screen's data has settled and the browser is idle, so the shortcut
+ * still opens it at once without the download competing with the first screen on a slow link.
+ */
+const PALETTE_PREFETCH_DELAY_MS = 2500;
+const PalettePrefetch: React.FC = () => {
+  const settled = useAfterFirstData();
+  useEffect(() => {
+    if (!settled) return;
+    const warm = () => { void CommandPaletteHost.preload(); };
+    let idle: number | undefined;
+    // The gate can open at the first quiet gap, so wait a little longer than the data does before spending bandwidth.
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(warm, { timeout: 5000 });
+      else warm();
+    }, PALETTE_PREFETCH_DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+    };
+  }, [settled]);
+  return null;
+};
+
 export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const realRole = useOptionalRealRole();
   const priceVisibilityReady = React.useSyncExternalStore(subscribeHidePrices, isPriceVisibilityResolved, () => false);
@@ -764,17 +789,6 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const [railOpen, setRailOpen] = useState(false);
   usePriceVisibilitySync();
   const paletteTriggerRef = useRef<HTMLElement | null>(null);
-  // #3041: the palette is its own chunk; fetch it once the first screen has had its turn so the shortcut still opens it at once.
-  useEffect(() => {
-    const warm = () => { void CommandPaletteHost.preload(); };
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warm, { timeout: 5000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(warm, 2000);
-    return () => window.clearTimeout(id);
-  }, []);
-
   useEffect(() => {
     if (router) return subscribeToRoutePreloads(router, preload);
   }, [router, preload]);
@@ -1005,6 +1019,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   return (
     <>
       <AfterFirstData>
+      <PalettePrefetch />
       <AppShell
         phoneNav={
           <PhoneNavBar
