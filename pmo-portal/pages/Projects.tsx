@@ -21,7 +21,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
-import { can } from '@/src/auth/policy';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { usePrefetchProject } from '@/src/hooks/usePrefetchProject';
 import { useAuth } from '@/src/auth/useAuth';
@@ -166,10 +165,10 @@ const Projects: React.FC = () => {
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
   const prepareExport = async () => {
-    const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), can('edit', 'budgetLine', { realRole: currentUser?.role ?? null }));
+    const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), canViewMoney);
     const { exportColumns } = projectTableColumns({
-      filtered, deliverySummary: delivery, deliveryPending: false, deliveryError: false,
-      projectMoney: money, moneyPending: false, moneyError: false, canViewMoney,
+      filtered, deliverySummary: delivery, deliveryPending: false, deliveryError,
+      projectMoney: money, moneyPending: false, moneyError, canViewMoney,
       viewerId: currentUser?.id, isAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
     });
     return { rows: filtered, columns: exportColumns };

@@ -12,6 +12,7 @@ const { state } = vi.hoisted(() => ({ state: { data: [
   { id: 'p1', name: 'Harbor Renewal Programme — Eastern Terminal Delivery', status: 'Ongoing Project', pmo_project_number: 'PMO-001', code: 'CLIENT-001', currency: 'USD', contract_value: 500000, service_line: 'Engineering', sector: 'Energy', award_type: 'tender', bidding_entity: 'alone', location: 'West Java', client: null, end_client: null, project_manager_id: 'manager-1', pm: { full_name: 'Sample Manager' } },
   { id: 'p2', name: 'Harbor Renewal Programme — Western Terminal Delivery', status: 'Ongoing Project', pmo_project_number: 'PMO-002', currency: 'USD', contract_value: 250000, service_line: 'Advisory', client: null, end_client: null, pm: null },
 ], isPending: false, isError: false, refetch: vi.fn() } }));
+vi.mock('@/src/hooks/useProjectListHealth', () => ({ useProjectListHealth: () => ({ data: undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => state, useClientCompanies: () => ({ data: [] }), useProjectManagers: () => ({ data: [] }), useProjectsMilestoneDates: () => ({ data: [] }), useProjectMutations: () => ({ create: {}, updateHeader: {}, archive: {} }) }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [] }) }));
