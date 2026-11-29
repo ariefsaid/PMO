@@ -51336,6 +51336,13 @@
     },
     {
       "schema": "public",
+      "name": "my_waiting_for_you_count",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "my_waiting_work_order_steps",
       "arguments": "",
       "argumentNames": [
@@ -53959,6 +53966,26 @@
         "earned_quantity",
         "rate",
         "earned_value"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_list_health",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_list_money_availability",
+      "arguments": "p_ids uuid[]",
+      "argumentNames": [
+        "p_ids",
+        "project_id",
+        "has_budget",
+        "has_actual",
+        "restricted"
       ],
       "execute": true
     },

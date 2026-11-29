@@ -20,17 +20,17 @@ export function useDatabaseWaiting(orgId: string | undefined, userId: string | u
 }
 
 const INERT_STANDING = { data: undefined as boolean | undefined, isPending: false, isError: false };
-function useLiveStanding() {
+function useLiveStanding(enabled: boolean) {
   const { currentUser } = useAuth();
   const orgId = useOrgId();
   const userId = currentUser?.id;
-  return useQuery({ queryKey: decisionStandingKey(orgId, userId), queryFn: hasDecisionStanding, enabled: Boolean(orgId && userId), staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: decisionStandingKey(orgId, userId), queryFn: hasDecisionStanding, enabled: Boolean(orgId && userId) && enabled, staleTime: 5 * 60_000 });
 }
 
 /** True when this login can decide anything at all (the Approvals entry is offered even with nothing waiting). `my_decision_standing()` decides. */
-export function useDecisionStanding() {
+export function useDecisionStanding(enabled = true) {
   const client = useContext(QueryClientContext);
   // eslint-disable-next-line react-hooks/rules-of-hooks -- the client is fixed for the life of the tree
-  return client ? useLiveStanding() : INERT_STANDING;
+  return client ? useLiveStanding(enabled) : INERT_STANDING;
 }
 

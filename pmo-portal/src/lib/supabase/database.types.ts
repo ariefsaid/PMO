@@ -35387,6 +35387,7 @@ export type Database = {
           title: string
         }[]
       }
+      my_waiting_for_you_count: { Args: never; Returns: number }
       my_waiting_work_order_steps: {
         Args: never
         Returns: {
@@ -36635,6 +36636,19 @@ export type Database = {
           earned_quantity: number
           earned_value: number
           rate: number
+        }[]
+      }
+      project_list_health: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      project_list_money_availability: {
+        Args: { p_ids: string[] }
+        Returns: {
+          has_actual: boolean
+          has_budget: boolean
+          project_id: string
+          restricted: boolean
         }[]
       }
       project_management_overview: {

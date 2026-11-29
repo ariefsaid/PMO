@@ -75,7 +75,7 @@ export function useTimesheetsAwaitingApproval() {
  * Does the signed-in user have any timesheet to approve or re-open? One narrow row per half, for the
  * rail and phone bar; the approvals page reads the full lists above (#2111).
  */
-export function useHasTimesheetApprovalWork() {
+export function useHasTimesheetApprovalWork(enabled = true) {
   const { currentUser, role } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
@@ -85,7 +85,7 @@ export function useHasTimesheetApprovalWork() {
     queryFn: () => repositories.timesheet.hasApprovalWork(userId!, role),
     refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
     meta: POLLED_META,
-    enabled: Boolean(orgId && userId),
+    enabled: Boolean(orgId && userId) && enabled,
   });
 }
 

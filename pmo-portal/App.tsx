@@ -1041,7 +1041,6 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
 
   return (
     <>
-      <AfterFirstData>
       <AppShell
         phoneNav={
           <PhoneNavBar
@@ -1081,7 +1080,6 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       >
         <AppRoutes />
       </AppShell>
-      </AfterFirstData>
       <SurveyHost />
       {(paletteOpen || paletteSeen) && (
         <Suspense fallback={null}>
@@ -1112,8 +1110,10 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
 // ── Shell (eager — renders after auth is confirmed) ────────────────────────
 const Shell: React.FC = () => {
   const { role } = useAuth();
+  // The shell's own secondary reads (ownership sync, demo gate, rail facts, badge) start once the
+  // opening route's data has settled — the gate lives HERE, above every shell reader.
   return (
-    <>
+    <AfterFirstData>
     <ShellSyncs />
     <EligibleImpersonationProvider realRole={role}>
       <ToastProvider>
@@ -1147,7 +1147,7 @@ const Shell: React.FC = () => {
         </BaseTooltip.Provider>
       </ToastProvider>
     </EligibleImpersonationProvider>
-    </>
+    </AfterFirstData>
   );
 };
 

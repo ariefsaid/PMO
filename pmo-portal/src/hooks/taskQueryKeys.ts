@@ -10,4 +10,5 @@ export function invalidateTaskProjections(qc: QueryClient, orgId: string | undef
   void qc.invalidateQueries({ queryKey: ['task-linked-records', orgId] });
   void qc.invalidateQueries({ queryKey: meetingId ? ['meeting-action-items', orgId, meetingId] : ['meeting-action-items', orgId] });
   void qc.invalidateQueries({ predicate: q => q.queryKey[0] === 'projects-delivery' && q.queryKey[2] === orgId });
+  void qc.invalidateQueries({ queryKey: ['projects-money', orgId, 'list-health'] });
 }

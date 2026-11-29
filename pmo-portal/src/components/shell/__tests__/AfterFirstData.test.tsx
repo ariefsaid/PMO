@@ -1,6 +1,6 @@
 /**
- * Speed map #3014: the Approvals badge's reads start after the opening screen's data settled (or a ceiling), once for rail and phone bar
- * alike. Proof of gain without a trace: requests issued by the badge before the first data settles = 0, after = the same set as before.
+ * Speed map #3014 + #3043: the Approvals badge's read starts after the opening screen's data settled (or a ceiling), once for rail and
+ * phone bar alike. Proof of gain without a trace: requests issued by the badge before the first data settles = 0, after = the same count read.
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,11 +10,11 @@ import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 
 const reads = vi.hoisted(() => ({ started: 0 }));
-vi.mock('@/src/hooks/useWaitingForYou', () => ({
-  // A mounted badge issues its reads in this hook; a mount here stands for "the badge's reads started".
-  useWaitingForYou: () => {
+vi.mock('@/src/hooks/useWaitingForYouCount', () => ({
+  // A mounted badge issues its count read in this hook; a mount here stands for "the badge's read started".
+  useWaitingForYouCount: () => {
     React.useEffect(() => { reads.started += 1; }, []);
-    return { count: 3, entries: [], countFor: () => 0, pendingKinds: [], failedKinds: [], isPending: false, isError: false, refetch: vi.fn() };
+    return { data: 3, isPending: false, isError: false, refetch: vi.fn() };
   },
 }));
 
