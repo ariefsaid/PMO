@@ -12,13 +12,15 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
 
-import { readOrgColumns, readOrgColumnsStrict } from './orgSettingsBatch';
+import { readOrgColumns, readOrgColumnsStrict, invalidateOrgReads, SHELL_ORG_COLUMNS } from './orgSettingsBatch';
+import { getOrgDefaultCurrency, getOrgLifecycleState } from './orgs';
 import { getLeaveSettings } from './leave';
 import { getClaimOverCap } from './claimOverCap';
 import { getCrewLoansEnabled } from './crewLoans';
 import { orgSwitchRepository } from '@/src/lib/repositories/orgSwitches';
 
 beforeEach(() => {
+  invalidateOrgReads();
   h.state.rows = []; h.state.error = null; h.state.selects.length = 0; h.state.limits.length = 0; h.from.mockClear();
 });
 
@@ -29,7 +31,7 @@ describe('organisation setting reads in the same moment share one request', () =
     expect(h.from).toHaveBeenCalledTimes(1);
     expect(h.state.selects).toHaveLength(1);
     expect(h.state.selects[0].split(',').map((c) => c.trim()).sort()).toEqual(
-      ['claim_quantity_over_cap', 'crew_loans_enabled', 'leave_approver_role', 'leave_requests_enabled']);
+      ['claim_quantity_over_cap', 'crew_loans_enabled', ...SHELL_ORG_COLUMNS].sort());
     expect(leave).toEqual({ enabled: true, approver_role: 'Admin' });
     expect(cap).toBe('block');
     expect(loans).toBe(true);
@@ -42,10 +44,36 @@ describe('organisation setting reads in the same moment share one request', () =
     expect([mod, sw]).toEqual([false, true]);
   });
 
-  it('reads asked for in different moments are separate requests (nothing is cached past the batch)', async () => {
+  it('readers of the shell columns in different moments take them from the one read already made (#3051)', async () => {
+    h.state.rows = [{ default_currency: 'IDR', default_locale: 'id', default_number_locale: 'id-ID', default_timezone: 'Asia/Jakarta', lifecycle_state: 'demo', leave_requests_enabled: true, leave_approver_role: 'Admin', module_people_crews: true }];
+    await getOrgDefaultCurrency();
+    await new Promise((r) => setTimeout(r, 20)); // a later moment: the shell asks for its other settings
+    const [life, leave, mod] = await Promise.all([getOrgLifecycleState(), getLeaveSettings(), orgSwitchRepository.read('modulePeopleCrews')]);
+    expect(h.from).toHaveBeenCalledTimes(1);
+    expect([life, leave, mod]).toEqual(['demo', { enabled: true, approver_role: 'Admin' }, true]);
+  });
+
+  it('the shell columns are kept for a later reader; any other setting is always read fresh; a mutation or sign-in change drops the share', async () => {
+    h.state.rows = [{ leave_requests_enabled: true, leave_approver_role: 'Admin' }];
+    await getLeaveSettings();
+    await getLeaveSettings(); // kept: a shell reader in a later moment
+    expect(h.from).toHaveBeenCalledTimes(1);
     h.state.rows = [{ crew_loans_enabled: false }];
     await getCrewLoansEnabled();
-    await getCrewLoansEnabled();
+    await getCrewLoansEnabled(); // not a shell column: read fresh each time
+    expect(h.from).toHaveBeenCalledTimes(3);
+    invalidateOrgReads(); // what a saved setting or a sign-in change does
+    h.state.rows = [{ leave_requests_enabled: false, leave_approver_role: null }];
+    await expect(getLeaveSettings()).resolves.toEqual({ enabled: false, approver_role: null });
+    expect(h.from).toHaveBeenCalledTimes(4);
+  });
+
+  it('a read that began before an invalidation is not kept', async () => {
+    h.state.rows = [{ leave_requests_enabled: true, leave_approver_role: 'Admin' }];
+    const first = getLeaveSettings();
+    invalidateOrgReads();
+    await first;
+    await getLeaveSettings();
     expect(h.from).toHaveBeenCalledTimes(2);
   });
 
@@ -83,7 +111,7 @@ describe('organisation setting reads in the same moment share one request', () =
     expect(seen).toEqual([]);
   });
 
-  it('asks for one row, or two only when a reader must refuse a second visible organisation', async () => {
+  it('asks for one row, or two only when a reader must refuse a second visible organisation (or reads a shell column)', async () => {
     h.state.rows = [{ crew_loans_enabled: true }];
     await getCrewLoansEnabled();
     expect(h.state.limits).toEqual([1]);

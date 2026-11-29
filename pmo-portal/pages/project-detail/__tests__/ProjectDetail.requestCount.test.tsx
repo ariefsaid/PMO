@@ -358,7 +358,7 @@ afterEach(() => {
 const endpointLabels = (): string[] => stub.endpoints.map((e) => e.label);
 
 describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', () => {
-  it('fires exactly the measured endpoint set on Overview mount, total 8 (including the statement binding read at mount)', async () => {
+  it('fires exactly the measured endpoint set on Overview mount, total 9 (including the statement binding read at mount)', async () => {
     vi.stubGlobal('IntersectionObserver', stub.IO);
     renderProjectDetail();
     await settleRequests();
@@ -391,9 +391,13 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         // #2057: the ERP match-review context (a second projects read + the org binding check) now loads when
         // the header's Project details popover opens, not on mount.
         'rpc:resolved_org_features', // Overview-foot survey eligibility
+        // The org's currency and time zone (FX context), through the one shared organisation read. The signed-in shell asks
+        // for the same row, so in the app both take it from one request (#3051). This stub has no auth listener, so the
+        // old per-reader share threw before reading and this request went unseen here.
+        'read:organizations',
       ].sort(),
     );
-    expect(endpointLabels()).toHaveLength(8);
+    expect(endpointLabels()).toHaveLength(9);
   });
 
   it('starts the shared budget position in the initial batch while project and overview reads are pending', async () => {
