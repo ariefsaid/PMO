@@ -93,6 +93,52 @@ export async function fetchAllPages<T>(
   return out;
 }
 
+/** A page result that may also carry the set's exact total (PostgREST `count: 'exact'`). */
+export interface CountedPageResult<T> extends PageResult<T> {
+  count?: number | null;
+}
+
+/** At most this many page reads in flight at once (the browser's per-host limit on HTTP/1.1). */
+const PARALLEL_PAGES = 6;
+
+/**
+ * `fetchAllPages` for a read-only LIST: the same set, without waiting page-after-page. The FIRST page
+ * (`withCount` = true: the builder asks for `count: 'exact'`) returns the set's total, then every
+ * remaining page is read together (bounded). A set that fits one page costs the one request it always
+ * did. Same total-order requirement and same wobble caveat as `fetchAllPages`; NOT for money sums.
+ *
+ * If the total is missing, or a page comes back with a different row count than the total says (rows
+ * deleted or capped by the server), it falls back to `fetchAllPages`, so a short answer is never
+ * mistaken for the whole set. A row added during the read shows on the next refetch, as with paging.
+ */
+export async function fetchAllPagesParallel<T>(
+  page: (from: number, to: number, withCount: boolean) => PromiseLike<CountedPageResult<T>>,
+): Promise<T[]> {
+  const first = await page(0, PAGE_SCAN_SIZE - 1, true);
+  if (first.error) throw new AppError(first.error.message, first.error.code);
+  const head = first.data ?? [];
+  if (head.length < PAGE_SCAN_SIZE) return head;
+  const total = first.count;
+  const sequential = () => fetchAllPages<T>((from, to) => page(from, to, false));
+  if (typeof total !== 'number' || total < head.length) return sequential();
+  const starts: number[] = [];
+  for (let from = PAGE_SCAN_SIZE; from < total; from += PAGE_SCAN_SIZE) starts.push(from);
+  const pages = await mapBounded(starts, PARALLEL_PAGES, async (from) => {
+    const res = await page(from, from + PAGE_SCAN_SIZE - 1, false);
+    if (res.error) throw new AppError(res.error.message, res.error.code);
+    return res.data ?? [];
+  });
+  const out = [...head];
+  for (let i = 0; i < pages.length; i++) {
+    const last = i === pages.length - 1;
+    const want = last ? total - starts[i]! : PAGE_SCAN_SIZE;
+    // ponytail: a page of the wrong size means the set moved under us; re-read it one page at a time.
+    if (pages[i]!.length !== want) return sequential();
+    for (const row of pages[i]!) out.push(row);
+  }
+  return out;
+}
+
 /**
  * KEYSET paging — the loop every MONEY SUM uses. The caller's `page` builder must apply
  * `.order('id', { ascending: true })`, `.gt('id', cursor)` when the cursor is non-null, and
