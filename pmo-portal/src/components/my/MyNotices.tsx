@@ -1,10 +1,10 @@
 import React from 'react';
 import { useNavigate, matchPath } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
-import type { NotificationCursor } from '@/src/lib/db/notifications';
+import { useMyNotices } from '@/src/hooks/useMyHome';
 import { NotificationItem } from '@/src/components/shell/NotificationItem';
 import { entityRoute, readMetadata } from '@/src/components/shell/notificationEntity';
 import { LIGHT_ROUTE_PATHS } from '@/src/components/shell/lightPages';
@@ -19,13 +19,7 @@ export const MyNotices: React.FC = () => {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const key = ['my-notices', currentUser?.id];
-  const notices = useInfiniteQuery({
-    queryKey: key,
-    queryFn: ({ pageParam }) => repositories.notification.listPage(pageParam ? { cursor: pageParam } : undefined),
-    initialPageParam: null as NotificationCursor | null,
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: Boolean(currentUser?.id),
-  });
+  const notices = useMyNotices();
   const rows = notices.data?.pages.flatMap((page) => page.rows) ?? [];
   const onSelect = (row: { id: string; read_at: string | null; metadata: unknown }) => {
     if (row.read_at === null) void repositories.notification.markRead(row.id).then(() => qc.invalidateQueries({ queryKey: key })).catch(() => undefined);

@@ -5,6 +5,7 @@ import { Card, ListState } from '@/src/components/ui';
 import { useMaterialRequestHeaders, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
 import type { MaterialRequestHeaderRow, WaitingStep } from '@/src/lib/repositories/materialRequests';
 import { formatDay } from '@/src/lib/format';
+import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { RequestWorkOrder } from '../materialRequests/shared';
 
 const Row: React.FC<{ step: WaitingStep; request: MaterialRequestHeaderRow | undefined }> = ({ step, request }) => {
@@ -39,6 +40,8 @@ export const MaterialRequestApprovalSection: React.FC = () => {
   // every row's header in one read (a step is per request and position; a request appears once)
   const ids = React.useMemo(() => [...new Set((data ?? []).map((s) => s.requestId))], [data]);
   const headers = useMaterialRequestHeaders(ids).data;
+  // Every row shows its project's name from this list. Asking once a step is waiting starts it with the headers, not after the rows have drawn.
+  useProjectPickerOptions(ids.length > 0);
   const byId = React.useMemo(() => new Map((headers ?? []).map((h) => [h.id, h])), [headers]);
   if (isPending) return <div className="mb-4"><ListState variant="loading" rows={3} /></div>;
   if (isError) {

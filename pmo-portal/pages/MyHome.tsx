@@ -2,7 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReadState } from '@/src/components/ui';
 import { useAuth } from '@/src/auth/useAuth';
-import { useMyDeliveries, useMyHome, useMyTaskStatus } from '@/src/hooks/useMyHome';
+import { useMyAbsence, useMyDeliveries, useMyHome, useMyNotices, useMyTaskStatus } from '@/src/hooks/useMyHome';
+import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { AbsentTodaySection, ClockInSection, DeliveriesSection, MyIssues, MyNotices, MyTasks, MyWorkOrders } from '@/src/components/my';
 import { CrewRoster } from './myHome/CrewRoster';
 
@@ -17,6 +18,10 @@ const MyHome: React.FC = () => {
   const home = useMyHome();
   const deliveries = useMyDeliveries();
   const status = useMyTaskStatus();
+  // The Notices section and the absence section below read these same queries; asking here starts them with the home read instead of
+  // after it. The absence read is for the organisation's own today (what the home names), so the section finds it already read.
+  useMyNotices();
+  useMyAbsence(useOrgToday());
   const isForeman = currentUser?.built_in_role === 'foreman';
 
   return (

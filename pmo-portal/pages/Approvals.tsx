@@ -83,7 +83,7 @@ const ApprovalsPage: React.FC = () => {
   // #784 C-1: the same source the "Customer invoices awaiting you" section lists, so the page never claims "all caught
   // up" above a waiting invoice.
   const invoices = useInvoicesAwaitingViewer();
-  const expenseQuery = useExpenseClaimsAwaitingDecision();
+  const expenseQuery = useExpenseClaimsAwaitingDecision(canApproveExpenses);
   const expenseRows = useMemo(
     () => canApproveExpenses
       ? claimsAwaitingViewer(expenseQuery.data ?? [], selfId, realRole)
@@ -174,7 +174,8 @@ const ApprovalsPage: React.FC = () => {
   const pendingInv = canShowInvoices ? invoices.rows.length : 0;
   const pendingExpense = canShowExpenses ? expenseRows.length : 0;
   const invSettledEmpty = !invoices.isPending && !invoices.isError && pendingInv === 0;
-  const expenseSettledEmpty = !expenseQuery.isPending && !expenseQuery.isError && pendingExpense === 0;
+  // A role that cannot decide claims never asks for them (the read is off, so its state says nothing).
+  const expenseSettledEmpty = !canApproveExpenses || (!expenseQuery.isPending && !expenseQuery.isError && pendingExpense === 0);
   const allCaughtUp =
     waiting.count === 0 &&
     procSettledEmpty &&
@@ -552,7 +553,7 @@ const ApprovalsPage: React.FC = () => {
       {activeScope === 'all' && <MedicalReleaseSection />}
       {hasTimesheetRole && <PushAttentionSection />}
       {hasTimesheetRole && <EmployeeLinkConfirmSection />}
-      {canApproveTimesheets && <ReopenableApprovedSection hasPending={allPopulation.length > 0 || procPending || tsPending || expenseQuery.isPending || invoices.isPending} />}
+      {canApproveTimesheets && <ReopenableApprovedSection hasPending={allPopulation.length > 0 || procPending || tsPending || (canApproveExpenses && expenseQuery.isPending) || invoices.isPending} />}
     </div>
   );
 };
