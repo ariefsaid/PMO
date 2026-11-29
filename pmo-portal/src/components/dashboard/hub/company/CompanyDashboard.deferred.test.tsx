@@ -242,14 +242,14 @@ describe('company home reads start when a section comes near (#3180)', () => {
   it('Finance reads the client side when billing comes near, and the purchase list only when the Ready to pay card does', async () => {
     renderHome('Finance');
     await settle();
-    const leanReads = () => h.reads.procurementList.mock.calls.filter(([f]) => (f as { lean?: boolean } | undefined)?.lean === true);
-    expect(leanReads()).toHaveLength(0);
+    const homeReads = () => h.reads.procurementList.mock.calls.filter(([f]) => (f as { homeReadyToPay?: boolean } | undefined)?.homeReadyToPay === true);
+    expect(homeReads()).toHaveLength(0);
     reveal('billing');
     await settle();
-    expect(leanReads()).toHaveLength(0);
+    expect(homeReads()).toHaveLength(0);
     reveal('ready-to-pay');
     await settle();
-    expect(leanReads()).toHaveLength(1);
+    expect(homeReads()).toHaveLength(1);
   });
 
   it('the focused layout reads everything at once, as before', async () => {

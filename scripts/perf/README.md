@@ -34,5 +34,8 @@ the read count after scrolling, `PERF_LIST=full` prints every read with its star
 production build with `vite build --mode perf --outDir <dir>` then `vite preview --outDir <dir>` (a `perf` mode reads
 `.env.local`, never the production env file). Run under `scripts/with-db-lock.sh`, local stack only.
 
+The probe disables HTTP cache and reports encoded data-response bytes on open. `PERF_THROTTLE=1` applies 4x CPU
+and Fast 4G (165 ms latency, 1,012,500 bytes/s down, 168,750 bytes/s up) to each measured context.
+
 For concurrent users, capture the on-open calls with `load-capture.mjs <url> --out=<file> --only=dashboard-exec,...`
 and replay them with `load-run.mjs --fixture <file> --users N`; keep the capture of the old build to compare.
