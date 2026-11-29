@@ -1,5 +1,6 @@
 // @e2e-isolation: self-isolated — creates its own unique project (Date.now()), edits only that row, and archives it at the end; reads the seed client companies without writing them.
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { throwawayLike } from './support/throwawaySession';
 import { login, pickComboboxOption, openPipelineCard, waitForFonts, visibleToast } from './helpers';
 
 /**
@@ -28,11 +29,16 @@ async function editProject(page: Page, edit: (dialog: Locator) => Promise<void>)
   await expect(dialog).not.toBeVisible({ timeout: 15_000 });
 }
 
+let pm: Awaited<ReturnType<typeof throwawayLike>> | undefined;
+test.afterEach(async () => { await pm?.cleanup(); pm = undefined; });
+
 test('AC-CHG-019: a PM edits a project\'s client and end date and the History tab shows who, when and old → new, newest first', async ({ page }) => {
   const name = `E2E-History-${Date.now()}`;
 
   // ── The PM creates a project for client A, ending 30 Nov 2026 ─────────────────────────────────
-  await login(page, 'pm@acme.test');
+  // Own PM login: the sign-out below is global and would kill the shared pm fixture session (#3186).
+  pm = await throwawayLike('pm@acme.test');
+  await pm.signIn(page);
   await page.goto('/projects');
   await expect(page.getByTestId('liststate-loading')).toHaveCount(0, { timeout: 20_000 });
   await page.getByRole('button', { name: /new project/i }).click();

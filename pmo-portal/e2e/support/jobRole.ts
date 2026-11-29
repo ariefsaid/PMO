@@ -63,7 +63,7 @@ export async function jobRoleUser({
 /** Rows the disposable user created (a project it managed, a request it raised, a warehouse it kept) still point at its profile.
  *  Nullable references are cleared (the row is deleted where its state requires the person) and required ones deleted, so the profile can go whatever a journey did. Scoped to this one id.
  *  Cascading deletes are tried first; if an append-only rule blocks them, the same pass runs with triggers off. */
-function releaseProfileReferences(id: string): void {
+export function releaseProfileReferences(id: string): void {
   const body = `do $$ declare r record; begin
     for r in select c.conrelid::regclass as tbl, a.attname as col, a.attnotnull as req
       from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
