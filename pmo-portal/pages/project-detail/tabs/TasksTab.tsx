@@ -43,7 +43,7 @@ import { useProjectTaskColumns } from './TaskList';
 import TaskRecordDrawer from './TaskRecordDrawer';
 import TasksToolbar from './TasksToolbar';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
-import type { ViewMode, TaskScope, BulkAction } from './taskViewModel';
+import type { ViewMode, TaskScope, BulkAction, GroupMode } from './taskViewModel';
 
 /** #2104: hoisted once. A fresh `{}` per render handed the memoised task tables a new prop identity
  *  on every render even when nothing was pending. */
@@ -107,6 +107,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const [groupsRequested, setGroupsRequested] = useState(false);
   const activeTaskGroups = useMemo(() => (taskGroupRows ?? []).filter((g) => !g.archived_at), [taskGroupRows]);
   const { data: workOrders } = useProjectWorkOrders(projectId);
+  // One label per work order, shared by the filter and the group-by-work-order sections (#3192).
+  const workOrderLabels = useMemo(() => new Map((workOrders ?? []).map((w) => [w.id, w.wo_number ? `${w.wo_number} · ${w.title}` : w.title])), [workOrders]);
   // #2531: the work-order link and proof flag are structure edits (migration 0991 refuses any other writer).
   const canStructure = realRole === 'Admin' || realRole === 'Executive' || realRole === 'Project Manager';
   const location = useLocation();
@@ -119,6 +121,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const scope: TaskScope = requestedScope === 'mine' || requestedScope === 'all'
     ? requestedScope
     : realRole === 'Engineer' ? 'mine' : 'all';
+  // #3192: how the list is grouped, kept in the link like the view and scope.
+  const groupMode: GroupMode = searchParams.get('group') === 'workOrder' ? 'workOrder' : 'phase';
+  const setGroupMode = useCallback((mode: GroupMode) => {
+    const next = new URLSearchParams(searchParams);
+    if (mode === 'workOrder') next.set('group', mode); else next.delete('group');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(() => new Set());
   const [bulkAction, setBulkAction] = useState<BulkAction>(null);
   /** #2104: clear the row selection only when there IS one. Re-seating an empty `Set` on every
@@ -578,9 +587,11 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         onNewPhase={may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
         scope={scope}
         setTaskScope={setTaskScope}
+        groupMode={groupMode}
+        onGroupMode={setGroupMode}
         workOrderFilter={workOrderFilter}
         onWorkOrderFilter={(value) => { setWorkOrderFilter(value); clearSelection(); }}
-        workOrderOptions={(workOrders ?? []).map((w) => ({ value: w.id, label: w.wo_number ? `${w.wo_number} · ${w.title}` : w.title }))}
+        workOrderOptions={[...workOrderLabels].map(([value, label]) => ({ value, label }))}
         statusFilter={statusFilter}
         onStatusFilter={(value) => { setStatusFilter(value); clearSelection(); }}
         assigneeFilter={assigneeFilter}
@@ -667,6 +678,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         <MilestoneGroupedList
           milestones={milestoneList}
           taskGroups={activeTaskGroups}
+          groupMode={groupMode}
+          workOrderLabels={workOrderLabels}
           rollups={rollups}
           tasks={filteredTasks}
           sourceTasks={scopedTasks}

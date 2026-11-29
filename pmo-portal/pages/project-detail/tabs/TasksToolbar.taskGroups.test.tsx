@@ -19,7 +19,7 @@ const baseProps = () => ({
   onNewTask: vi.fn(),
   scope: 'mine' as TaskScope,
   setTaskScope: vi.fn(),
-  workOrderFilter: 'all', onWorkOrderFilter: vi.fn(), workOrderOptions: [],
+  workOrderFilter: 'all', onWorkOrderFilter: vi.fn(), workOrderOptions: [], groupMode: 'phase' as const, onGroupMode: vi.fn(),
   statusFilter: 'all' as TaskStatus | 'all',
   onStatusFilter: vi.fn(),
   assigneeFilter: 'all',
