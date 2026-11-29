@@ -1,5 +1,5 @@
--- 2840_wo_checks_task_group.sql — #3192: the standard checks copied onto a captured work order land in ONE task group.
--- Rollback: supabase/migrations/rollback/2840_wo_checks_task_group_down.sql
+-- 2845_wo_checks_task_group.sql — #3192: the standard checks copied onto a captured work order land in ONE task group.
+-- Rollback: supabase/migrations/rollback/2845_wo_checks_task_group_down.sql
 -- Replaces copy_work_order_checks (2680): when the organisation keeps live standard checks, a task group named
 -- "<work order title>: checks" is created on the work order's project and every copied check goes inside it, so the
 -- project's task list shows "this work order got these N checks" with the group's own done/open roll-up (1395/2766).

@@ -1,4 +1,4 @@
--- 2840_wo_checks_task_group.test.sql — the standard checks copied onto a captured work order land in one task group (#3192).
+-- 2845_wo_checks_task_group.test.sql — the standard checks copied onto a captured work order land in one task group (#3192).
 -- Ids 28400000-… (synthetic).
 -- MUTATION: drop `task_group_id` from the tasks insert in copy_work_order_checks and 'every copied check sits in the group' goes red;
 -- drop the `if not exists` early return and 'no standard checks, no group' goes red;
@@ -92,7 +92,7 @@ select pg_temp.as_user('b4');
 select is((select count(*)::int from task_groups where org_id = '28400000-0000-0000-0000-0000000000a1'), 0, 'AC-WOC-003 another organisation does not see the group');
 reset role;
 
--- Rollback (rollback/2840_wo_checks_task_group_down.sql, copy function): the next capture gets separate tasks, no group.
+-- Rollback (rollback/2845_wo_checks_task_group_down.sql, copy function): the next capture gets separate tasks, no group.
 create or replace function public.copy_work_order_checks() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
 begin

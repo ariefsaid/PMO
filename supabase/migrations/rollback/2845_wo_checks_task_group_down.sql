@@ -1,4 +1,4 @@
--- Rollback of 2840: the standard checks are copied as separate tasks with no group again. Groups already created stay
+-- Rollback of 2845: the standard checks are copied as separate tasks with no group again. Groups already created stay
 -- (ordinary task groups); the manager-only group guard is back to its 1395 body.
 create or replace function public.copy_work_order_checks() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
