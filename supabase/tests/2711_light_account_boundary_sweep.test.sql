@@ -382,7 +382,8 @@ select is((
    where p.pronamespace = 'public'::regnamespace and d.kind = 'helper'
      and (p.proretset or p.prorettype not in
           ('boolean'::regtype, 'text'::regtype, 'uuid'::regtype, 'integer'::regtype, 'date'::regtype,
-           'numeric'::regtype, 'public.user_role'::regtype))
+           'numeric'::regtype, 'public.user_role'::regtype,
+           'uuid[]'::regtype))  -- one array of the caller's own ids (stock_my_default_kept_warehouses); still never a set of rows
 ), '', 'AC-LA-014 every allowlisted helper returns a single scalar value');
 select is((
   select coalesce(string_agg(distinct p.proname, ', ' order by p.proname), '')
