@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import type { Role } from '@/src/auth/AuthContext';
 import { useProjects, useClientCompanies, useProjectManagers, useProjectsMilestoneDates } from '@/src/hooks/useProjects';
@@ -6,6 +6,7 @@ import { useCompanyOptions } from '@/src/hooks/useCompanies';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
 import { useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
 import { useProjectsMoneyCollection } from '@/src/hooks/useProjectsMoneyCollection';
+import { useProjectListHealth } from '@/src/hooks/useProjectListHealth';
 import { useListWorkingSet, useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { readProjectView, writeProjectView, type ProjectView } from '@/src/hooks/useProjectView';
 import { currentMonthToken, parseListWorkingSet } from '@/src/lib/listWorkingSet';
@@ -16,7 +17,7 @@ import { makeProjectImportDescriptor, makeBudgetImportDescriptor } from '@/src/l
 import { ON_HAND_STATUSES, INTERNAL_STATUSES } from '@/src/lib/db/projectTransitions';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import { projectManagerLabel, UNASSIGNED_PROJECT_MANAGER } from '@/src/lib/projects/projectManagerLabel';
-import { projectLateDays, projectOverBudget } from '@/src/lib/projects/projectHealth';
+import { projectLateDays } from '@/src/lib/projects/projectHealth';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { ProjectStatus as ProjectStatusEnum } from '../../types';
 
@@ -118,28 +119,26 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
     }));
   const all = useMemo<ProjectWithRefs[]>(() => data ?? [], [data]);
 
-  // NFR-DEL-PERF-001: one batched call for all project delivery summaries (no per-row N+1).
-  const { data: deliverySummary, isPending: deliveryPending, isError: deliveryError } = useProjectsDeliverySummary(all.map((p) => p.id));
-  const { data: projectMoney, isPending: moneyRawPending, fetchStatus: moneyFetchStatus, isError: moneyError, refetch: refetchMoney } = useProjectsMoneyCollection(all.map((p) => p.id));
-  // A query the role may not run stays `pending` forever but never fetches; that is not "loading".
-  const moneyPending = moneyRawPending && moneyFetchStatus !== 'idle';
+  const healthQuery = useProjectListHealth();
+  const healthPending = healthQuery.isPending && healthQuery.fetchStatus !== 'idle';
+  const healthError = healthQuery.isError;
 
   // S03 owns risk eligibility, completeness, currency compatibility and the 90% threshold.
   const isAtRiskActual = React.useCallback(
     (p: ProjectWithRefs) => {
-      const money = projectMoney?.[p.id];
-      if (moneyPending || moneyError || !money) return false;
-      return money.budgetPosition?.currency === p.currency
-        && money.budgetPosition.budgetCurrency === p.currency
-        && money.budgetPosition.atRisk === true;
+      const fact = healthQuery.data?.[p.id];
+      return !healthPending && !healthError && fact?.currency === p.currency && fact.budgetCurrency === p.currency && fact.atRisk;
     },
-    [projectMoney, moneyPending, moneyError],
+    [healthQuery.data, healthPending, healthError],
   );
   // Over budget and late read the same figures the row shows (Budget used, the record's late pill).
   const orgToday = useOrgToday();
   const isOverBudget = React.useCallback(
-    (p: ProjectWithRefs) => !moneyPending && !moneyError && projectOverBudget(p, projectMoney?.[p.id]),
-    [projectMoney, moneyPending, moneyError],
+    (p: ProjectWithRefs) => {
+      const fact = healthQuery.data?.[p.id];
+      return !healthPending && !healthError && fact?.currency === p.currency && fact.budgetCurrency === p.currency && fact.overBudget;
+    },
+    [healthQuery.data, healthPending, healthError],
   );
   const lateDays = React.useCallback((p: ProjectWithRefs) => projectLateDays(p, orgToday), [orgToday]);
 
@@ -206,6 +205,22 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
       return ra[0] - rb[0] || ra[1] - rb[1] || ra[2] - rb[2];
     });
   }, [all, workingSet, filter, search, canViewMoney, currentUser?.id, isEngineer, myProjectIds, isAtRiskActual, isOverBudget, lateDays]);
+
+  const filterKey = JSON.stringify([effectiveRole, currentUser?.id, workingSet, search]);
+  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
+  const page = pageState.key === filterKey ? pageState.page : 1;
+  const setPage = (next: number) => setPageState({ key: filterKey, page: next });
+  const pageSize = 50;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const visible = view === 'table' || view === 'cards' ? pageRows : [];
+  const detailIds = !isPending && !isError && !healthPending && !healthError ? visible.map((p) => p.id) : [];
+  const { data: deliverySummary, isPending: deliveryPending, isError: deliveryError } = useProjectsDeliverySummary(detailIds);
+  const moneyQuery = useProjectsMoneyCollection(detailIds);
+  const projectMoney = moneyQuery.data;
+  const moneyPending = healthPending || (moneyQuery.isPending && moneyQuery.fetchStatus !== 'idle');
+  const moneyError = healthError || moneyQuery.isError;
+  const refetchMoney = () => healthError ? healthQuery.refetch() : moneyQuery.refetch();
 
   // The finding line's counts: across every project the list holds, so each clause can filter to its rows.
   const health = useMemo(() => ({
@@ -331,7 +346,7 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   return { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     clientCompaniesResult, companiesResult, projectManagersResult, workingSet, setWorkingSet, search, setSearch,
     filter, filterClient, filterEndCustomer, filterPM, view, onViewChange, calendarCursor, onCalendarCursorChange,
-    all, filtered, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, pageRows, page: currentPage, pageSize, setPage, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filterLabels, customerFilterOptions,
     endCustomerFilterOptions, pmFilterOptions, importDescriptor, budgetImportDescriptor, builderCount, filtersActive, hasNonDefaultFilter, clearFilters };
 }

@@ -36535,6 +36535,10 @@ export type Database = {
           used_ratio: string
         }[]
       }
+      project_list_health: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       project_committed_spend: {
         Args: { p_project_id: string }
         Returns: {

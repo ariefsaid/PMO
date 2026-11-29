@@ -2,6 +2,15 @@ import { AppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import type { ExactMoney } from '@/src/lib/projectFinances';
 
+export interface ProjectListHealth { currency: string | null; budgetCurrency: string | null; atRisk: boolean; overBudget: boolean }
+
+export async function getProjectListHealth(): Promise<Record<string, ProjectListHealth>> {
+  const { data, error } = await supabase.rpc('project_list_health');
+  if (error) throw new AppError(error.message, error.code);
+  const rows = (data ?? {}) as Record<string, { currency: string | null; budget_currency: string | null; at_risk: boolean; over_budget: boolean }>;
+  return Object.fromEntries(Object.entries(rows).map(([id, row]) => [id, { currency: row.currency, budgetCurrency: row.budget_currency, atRisk: row.at_risk, overBudget: row.over_budget }]));
+}
+
 export interface ProjectMoneyCategory {
   category: string;
   mapped: boolean;

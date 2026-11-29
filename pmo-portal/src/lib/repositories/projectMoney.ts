@@ -1,9 +1,10 @@
 /** Project money repository implementation. */
-import { getMoneyProjectIds, getProjectBudgetPositions, getProjectsMoneyCollection } from '@/src/lib/db/projectMoney';
+import { getMoneyProjectIds, getProjectBudgetPositions, getProjectListHealth, getProjectsMoneyCollection } from '@/src/lib/db/projectMoney';
 import { wrap } from './repositoryErrors';
 import type { ProjectMoneyRepository } from './contracts/projectMoney';
 
 export const projectMoneyRepository: ProjectMoneyRepository = {
+  listHealth: () => wrap(() => getProjectListHealth()),
   collection: (ids) => wrap(async () => {
     const [collection, positions] = await Promise.all([
       getProjectsMoneyCollection(ids),

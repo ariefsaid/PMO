@@ -118,6 +118,18 @@ vi.mock('@/src/hooks/useProjectsDelivery', () => ({
   useProjectsDeliverySummary: () => ({ data: deliverySummaryState, isError: deliverySummaryState.isError, isPending: false }),
 }));
 vi.mock('@/src/hooks/useProjectsMoneyCollection', () => ({ useProjectsMoneyCollection: () => projectMoneyState }));
+vi.mock('@/src/hooks/useProjectListHealth', async () => {
+  const { projectOverBudget } = await import('@/src/lib/projects/projectHealth');
+  return { useProjectListHealth: () => ({
+    data: Object.fromEntries(Object.entries(projectMoneyState.data ?? {}).map(([id, money]) => [id, {
+      currency: money.budgetPosition?.currency, budgetCurrency: money.budgetPosition?.budgetCurrency,
+      atRisk: money.budgetPosition?.atRisk === true,
+      overBudget: projectOverBudget({ currency: money.budgetPosition?.currency ?? '' }, money),
+    }])),
+    isPending: projectMoneyState.isPending, fetchStatus: projectMoneyState.fetchStatus,
+    isError: projectMoneyState.isError, refetch: projectMoneyState.refetch,
+  }) };
+});
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: roleBox.value, realRole: roleBox.value, canImpersonate: false, viewAs: vi.fn() }) }));
 vi.mock('@/src/hooks/useProjectTransitions', () => ({
   useProjectWinEligibility: () => ({ data: 'allowed' }),

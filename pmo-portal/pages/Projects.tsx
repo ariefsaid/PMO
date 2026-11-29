@@ -21,6 +21,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
+import { can } from '@/src/auth/policy';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { usePrefetchProject } from '@/src/hooks/usePrefetchProject';
 import { useAuth } from '@/src/auth/useAuth';
@@ -32,6 +33,8 @@ import ProjectCard from '../components/ProjectCard';
 import ProjectCalendarView from '../components/ProjectCalendarView';
 import ProjectKanbanBoard from '../components/ProjectKanbanBoard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
+import { PaginationFooter } from '@/src/components/ui/PaginationFooter';
+import { readProjectExportData } from './projects/projectExportData';
 
 /** The page's one hidden-figures line: names a column the table dropped, and where it is fixed. */
 const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to: string; label: string } }> = ({ reason, setupLink }) => {
@@ -60,7 +63,7 @@ const Projects: React.FC = () => {
   const model = useProjectListModel(effectiveRole, currentUser, t, canViewMoney);
   const { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     filter, view, calendarCursor, onCalendarCursorChange,
-    all, filtered, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, page, pageSize, setPage, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filtersActive, clearFilters } = model;
   const projectScopeRead = isEngineer && filter === 'My Projects';
   const riskScopeRead = filter === 'at-risk' && all.length > 0;
@@ -78,11 +81,8 @@ const Projects: React.FC = () => {
     })
     : null;
   const displayFiltered = secondaryReadUnavailable && cachedFiltered ? cachedFiltered : filtered;
-  const [page, setPage] = useState(1);
-  const pageSize = 50;
   const currentPage = Math.min(page, Math.max(1, Math.ceil(displayFiltered.length / pageSize)));
   const pageRows = displayFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  useEffect(() => { setPage(1); }, [filteredSnapshotKey]);
   // Keep the table's controls and headings visible while the risk read decides which rows belong.
   const tableShellLoading = riskScopeRead && moneyPending && cachedFiltered === null && view === 'table';
   const displayIsAtRiskActual = (project: ProjectWithRefs) => {
@@ -161,10 +161,19 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, exportColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+  const { tableColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
     filtered: displayFiltered, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
+  const prepareExport = async () => {
+    const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), can('edit', 'budgetLine', { realRole: currentUser?.role ?? null }));
+    const { exportColumns } = projectTableColumns({
+      filtered, deliverySummary: delivery, deliveryPending: false, deliveryError: false,
+      projectMoney: money, moneyPending: false, moneyError: false, canViewMoney,
+      viewerId: currentUser?.id, isAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
+    });
+    return { rows: filtered, columns: exportColumns };
+  };
 
   // ── States ──────────────────────────────────────────────────────────────
   const primaryAction = newProjectAction(
@@ -244,7 +253,7 @@ const Projects: React.FC = () => {
       ? { label: t('projects.empty.clearFilters', 'Clear filters'), onClick: clearFilters } : undefined,
   };
 
-  const { headerControls, ...toolbar } = projectsToolbar({ model, exportColumns, t, canViewMoney, moreOpen, setMoreOpen });
+  const { headerControls, ...toolbar } = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
     <ListPage
@@ -344,11 +353,12 @@ const Projects: React.FC = () => {
           action={emptyState.action}
         />
       ) : (
+        <>
         <div
           className="grid gap-3.5"
           style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}
         >
-          {displayFiltered.map((p) => (
+          {pageRows.map((p) => (
             <div
               key={p.id}
               onPointerEnter={() => prefetchProject(p.id)}
@@ -366,6 +376,8 @@ const Projects: React.FC = () => {
             </div>
           ))}
         </div>
+        <PaginationFooter pagination={{ page: currentPage, pageSize, onPageChange: setPage }} total={displayFiltered.length} shown={pageRows.length} />
+        </>
       )}
 
       <ProjectListActions

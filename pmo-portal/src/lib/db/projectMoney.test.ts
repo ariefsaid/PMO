@@ -10,6 +10,20 @@ beforeEach(() => {
   h.result = { data: null, error: null };
 });
 
+describe('getProjectListHealth', () => {
+  it('maps the single list-wide read into flags keyed by project', async () => {
+    const { getProjectListHealth } = await import('./projectMoney');
+    h.result = { data: { p1: { currency: 'USD', budget_currency: 'USD', at_risk: true, over_budget: false }, p2: { currency: null, budget_currency: null, at_risk: false, over_budget: true } }, error: null };
+    await expect(getProjectListHealth()).resolves.toEqual({ p1: { currency: 'USD', budgetCurrency: 'USD', atRisk: true, overBudget: false }, p2: { currency: null, budgetCurrency: null, atRisk: false, overBudget: true } });
+    expect(h.rpc).toHaveBeenCalledWith('project_list_health');
+  });
+  it('preserves a read failure', async () => {
+    const { getProjectListHealth } = await import('./projectMoney');
+    h.result = { data: null, error: { message: 'denied', code: '42501' } };
+    await expect(getProjectListHealth()).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
 describe('getProjectsMoneyCollection (AC-S02-001..006)', () => {
   it('AC-S02-001: fetches the collection in one RPC and maps the canonical Actual and source coverage', async () => {
     h.result = { data: [{
