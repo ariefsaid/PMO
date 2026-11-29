@@ -57,6 +57,9 @@ test('JOB-3192 the captured work order shows its standard checks in one task gro
   await form.getByRole('button', { name: 'Create draft' }).click();
   await expect(page).toHaveURL(/\/work-orders\/[0-9a-f-]{36}$/, { timeout: 20_000 });
 
+  const wo = need('work order', await svc.from('work_orders').select('id').eq('project_id', projectId).eq('title', title).single());
+  await expect.poll(async () => (await svc.from('tasks').select('task_group_id').eq('work_order_id', wo.id as string)).data?.filter((t) => t.task_group_id).length, { timeout: 15_000 }).toBe(2);
+
   // 2. The project's tasks show one group named after the work order, holding both checks, none done yet.
   await page.goto(`/projects/${projectId}/tasks?scope=all`);
   const groupRow = page.getByRole('row').filter({ hasText: `${title}: checks` });
