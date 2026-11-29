@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global document, window, getComputedStyle -- page.evaluate bodies run in the browser */
 // Home-page read probe (#3180): per role, how many data reads the home starts on open, how many run at once, and how long
 // until they settle. Local stack only. Run under scripts/with-db-lock.sh against a Vite preview/dev server:
 //   PERF_URL=http://127.0.0.1:4173 [PERF_ROLES=admin,exec,finance] [PERF_RUNS=5] [PERF_PHONE=1] [PERF_SCROLL=1] \
