@@ -17,6 +17,8 @@ import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { WorkOrderRow } from '@/src/lib/db/workOrders';
 
 /** The draft-orders list on the work orders tab — draft rows stay out of the issued register. */
+const EMPTY = '—'; // the shared empty marker (screen rules: em dash only as empty marker)
+
 const WorkOrdersDraftOrders: React.FC<{
   rows: WorkOrderRow[];
   readsPending: boolean;
@@ -62,15 +64,10 @@ const WorkOrdersDraftOrders: React.FC<{
       size: 220, minSize: 220,
       cell: (row) => (
         <div className="min-w-0">
-          <div className="flex min-w-0 items-baseline gap-x-2">
-            <button type="button" data-wo-anchor={row.id} tabIndex={-1} className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap rounded-sm text-left font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-              title={row.wo_number ? `${row.wo_number} ${row.title}` : row.title}
-              aria-label={t('projectDetail.workOrders.action.openDetails', 'View details for {{order}}', { order: row.wo_number ?? row.title })}
-              onClick={() => openPoDrawer(row)}>
-              {row.wo_number ?? row.title}
-            </button>
-            <Link to={`/work-orders/${row.id}`} data-testid={`wo-page-link-${row.id}`} className="shrink-0 whitespace-nowrap text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground">{t('workOrders:openPage', 'Open page')}</Link>
-          </div>
+          <Link to={`/work-orders/${row.id}`} data-wo-anchor={row.id} data-testid={`wo-page-link-${row.id}`} className="block truncate rounded-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            title={row.wo_number ? `${row.wo_number} ${row.title}` : row.title}>
+            {row.wo_number ?? row.title}
+          </Link>
           {row.wo_number && <p className="line-clamp-2 text-sm text-muted-foreground" title={row.title}>{row.title}</p>}
           <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} />
           {gateFor(row)}
@@ -78,19 +75,19 @@ const WorkOrdersDraftOrders: React.FC<{
       ),
     },
     { key: 'status', header: t('projectDetail.workOrders.filter.status', 'Status'), kind: 'status', cell: (row) => <StatusPill variant="neutral">{statusLabel('workOrder', row.status, t)}</StatusPill> },
-    { key: 'customerPo', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.clientPo', 'Customer PO')}</span>, kind: 'meta', size: 110, minSize: 110, cell: (row) => row.client_po_number ?? '' },
+    { key: 'customerPo', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.clientPo', 'Customer PO')}</span>, kind: 'meta', minSize: 56, cell: (row) => row.client_po_number ?? EMPTY },
     ...(lists.hasLists ? [
-      { key: 'area', header: t('projectDetail.workOrders.areaLabel', 'Area'), kind: 'meta' as const, size: 84, minSize: 84, cell: (row: WorkOrderRow) => { const name = lists.areas.find((e) => e.id === row.area_id)?.name; return name ? <span data-testid={`wo-area-${row.id}`}>{name}</span> : ''; } },
-      { key: 'group', header: t('projectDetail.workOrders.groupLabel', 'Group'), kind: 'meta' as const, size: 84, minSize: 84, cell: (row: WorkOrderRow) => { const name = lists.groups.find((e) => e.id === row.group_id)?.name; return name ? <span data-testid={`wo-group-${row.id}`}>{name}</span> : ''; } },
+      { key: 'area', header: t('projectDetail.workOrders.areaLabel', 'Area'), kind: 'meta' as const, minSize: 56, cell: (row: WorkOrderRow) => { const name = lists.areas.find((e) => e.id === row.area_id)?.name; return name ? <span data-testid={`wo-area-${row.id}`}>{name}</span> : EMPTY; } },
+      { key: 'group', header: t('projectDetail.workOrders.groupLabel', 'Group'), kind: 'meta' as const, minSize: 56, cell: (row: WorkOrderRow) => { const name = lists.groups.find((e) => e.id === row.group_id)?.name; return name ? <span data-testid={`wo-group-${row.id}`}>{name}</span> : EMPTY; } },
     ] : []),
-    { key: 'orderDate', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.orderDate', 'Order date')}</span>, kind: 'date', size: 100, minSize: 100, cell: (row) => (row.order_date ? formatDay(row.order_date) : '') },
+    { key: 'orderDate', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.orderDate', 'Order date')}</span>, kind: 'date', colClassName: 'whitespace-nowrap', minSize: 56, cell: (row) => (row.order_date ? formatDay(row.order_date) : EMPTY) },
     // Prices hidden: the column is not rendered for a person outside the project's money scope.
-    ...(canViewBilling ? [{ key: 'value', header: t('projectDetail.workOrders.export.value', 'Order value'), kind: 'money' as const, size: 130, minSize: 130, cell: (row: WorkOrderRow) => (row.order_value == null ? '' : formatCurrency(row.order_value, row.currency)) }] : []),
+    ...(canViewBilling ? [{ key: 'value', header: t('projectDetail.workOrders.export.value', 'Order value'), kind: 'money' as const, colClassName: 'whitespace-nowrap', minSize: 56, cell: (row: WorkOrderRow) => (row.order_value == null ? EMPTY : formatCurrency(row.order_value, row.currency)) }] : []),
     {
       key: 'actions',
       header: <span className="sr-only">{t('projectDetail.workOrders.action.columnActions', 'Actions')}</span>,
       kind: 'actions',
-      size: 88, minSize: 88,
+      minSize: 128,
       cell: (row) => {
         const canEdit = may('edit', 'workOrder', { record: { status: row.status } });
         const canSetValue = may('setValue', 'workOrder', { record: { status: row.status } });
@@ -98,7 +95,7 @@ const WorkOrdersDraftOrders: React.FC<{
         const blocked = issueBlocked(row);
         return (
           <div className="flex items-center justify-end gap-1">
-            {!blocked && canTransition && <Button variant="ghost" size="sm" onClick={() => onIssue(row)}>{t('projectDetail.workOrders.action.issue', 'Issue')}</Button>}
+            {!blocked && canTransition && <Button variant="outline" size="sm" onClick={() => onIssue(row)}>{t('projectDetail.workOrders.action.issue', 'Issue')}</Button>}
             <MenuButton ariaLabel={t('projectDetail.workOrders.action.orderMenuLabel', 'Actions for {{order}}', { order: row.wo_number ?? row.title })} items={[
               ...(canEdit ? [{ label: t('projectDetail.workOrders.action.editOrder', 'Edit order'), onClick: () => onEdit(row) }] : []),
               ...(canSetValue ? [{ label: t('projectDetail.workOrders.action.setValue', 'Set value'), onClick: () => onSetValue(row) }] : []),

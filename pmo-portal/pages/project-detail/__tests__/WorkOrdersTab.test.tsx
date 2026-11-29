@@ -293,7 +293,7 @@ describe('the rows', () => {
     listState.data = [row({ wo_number: null })];
     renderTab();
     expect(screen.getByRole('heading', { name: 'Draft orders' })).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Draft orders' })).getByRole('button', { name: 'View details for Phase 1 fabrication' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Draft orders' })).getByRole('link', { name: 'Phase 1 fabrication' })).toHaveAttribute('href', '/work-orders/wo-1');
     expect(screen.queryByText('Not issued yet')).not.toBeInTheDocument();
   });
 
@@ -312,7 +312,8 @@ describe('the rows', () => {
     const user = userEvent.setup();
     renderTab();
     expect(within(screen.getByRole('columnheader', { name: 'Order date' }).closest('table') as HTMLElement).getByText(formatDay('2026-08-01'))).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'View details for Phase 1 fabrication' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Phase 1 fabrication' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'View customer PO' }));
     expect(within(screen.getByRole('dialog')).getByText(formatDay('2026-08-01'))).toBeInTheDocument();
   });
 
@@ -531,7 +532,7 @@ describe('authorization (UX gate; the RPCs are the authority)', () => {
   it('an Engineer may READ work orders but gets no write affordance anywhere', () => {
     listState.data = [row()];
     renderTab('Engineer');
-    expect(screen.getByRole('button', { name: 'View details for Phase 1 fabrication' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Phase 1 fabrication' })).toBeInTheDocument();
     for (const name of ['New work order', 'Edit order', 'Set value', 'Issue', 'Cancel']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
