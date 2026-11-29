@@ -215,6 +215,17 @@ async function attachOpenCommitments<T extends { id: string }>(rows: T[]): Promi
   return rows.map((r) => (byId.has(r.id) ? { ...r, open_commitment: byId.get(r.id) } : r));
 }
 
+/**
+ * Open commitments and approval routes both need only the row ids, so they start together: one round trip, not two
+ * in a row. A failed commitments read still throws (as `attachOpenCommitments` does); a failed routes read still
+ * leaves rows unrouted (as `attachApprovalRoutes` does). Each row gets exactly the fields the two helpers gave it in sequence.
+ */
+async function attachCommitmentsAndRoutes<T extends { id: string; status: string }>(rows: T[]) {
+  const [committed, routed] = await Promise.all([attachOpenCommitments(rows), attachApprovalRoutes(rows)]);
+  const routeById = new Map(routed.flatMap((r) => (r.approvalRoute ? [[r.id, r.approvalRoute] as const] : [])));
+  return committed.map((r) => (routeById.has(r.id) ? { ...r, approvalRoute: routeById.get(r.id) } : r)) as (T & { open_commitment?: number | null; approvalRoute?: ApprovalRoute })[];
+}
+
 const MAX_SCOPE_PROJECTS = 100;
 
 /**
@@ -265,7 +276,7 @@ export async function listProcurementsByProject(projectId: string): Promise<Proc
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
   });
-  return attachApprovalRoutes(await attachOpenCommitments(data));
+  return attachCommitmentsAndRoutes(data);
 }
 
 /**

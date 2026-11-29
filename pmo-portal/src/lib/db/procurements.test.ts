@@ -348,6 +348,35 @@ describe('listProcurementsByProject', () => {
   });
 });
 
+describe('listProcurementsByProject starts its two follow-up reads together', () => {
+  const requested = [{ id: 'pr1', project_id: 'proj-1', status: 'Requested' }, { id: 'pr2', project_id: 'proj-1', status: 'Ordered' }];
+  const route = { procurement_id: 'pr1', route: 'amount', reason: 'x', approvers: [{ id: 'a1', full_name: 'A' }], request_amount: 5, line_budget: null, line_used: null };
+
+  it('PERF-1129: open commitments and approval routes are both requested before either answers, and each row keeps both fields', async () => {
+    makeBuilder({ data: requested, error: null });
+    const pending: Record<string, (v: unknown) => void> = {};
+    rpcSpy.mockReset().mockImplementation((name: string) => new Promise((resolve) => { pending[name] = resolve; }));
+    const result = listProcurementsByProject('proj-1');
+    await vi.waitFor(() => expect(Object.keys(pending).sort()).toEqual(['get_procurement_approval_routes', 'procurement_open_commitments']));
+    pending.procurement_open_commitments({ data: [{ procurement_id: 'pr1', amount: 7 }, { procurement_id: 'pr2', amount: null }], error: null });
+    pending.get_procurement_approval_routes({ data: [route], error: null });
+    const out = await result;
+    expect(out.map((r) => [r.id, r.open_commitment, r.approvalRoute?.route])).toEqual([['pr1', 7, 'amount'], ['pr2', null, undefined]]);
+  });
+
+  it('PERF-1129: a failed commitments read still fails the list; a failed routes read leaves rows unrouted', async () => {
+    makeBuilder({ data: requested, error: null });
+    rpcSpy.mockReset().mockImplementation((name: string) => Promise.resolve(name === 'procurement_open_commitments'
+      ? { data: null, error: { message: 'commitments failed' } } : { data: [route], error: null }));
+    await expect(listProcurementsByProject('proj-1')).rejects.toThrow('commitments failed');
+    makeBuilder({ data: requested, error: null });
+    rpcSpy.mockReset().mockImplementation((name: string) => Promise.resolve(name === 'procurement_open_commitments'
+      ? { data: [{ procurement_id: 'pr1', amount: 7 }], error: null } : { data: null, error: { message: 'routes failed' } }));
+    const out = await listProcurementsByProject('proj-1');
+    expect(out.map((r) => [r.id, r.open_commitment, r.approvalRoute])).toEqual([['pr1', 7, undefined], ['pr2', undefined, undefined]]);
+  });
+});
+
 describe('project reserved positions', () => {
   it('preserves currency positions and explicit budget and project currencies', async () => {
     makeChainedBuilder({ data: [{ total_value: 250.25 }, { total_value: 19.75 }], error: null });
