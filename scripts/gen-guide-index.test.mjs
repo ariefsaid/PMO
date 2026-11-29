@@ -132,8 +132,12 @@ The month your financial year starts.
 });
 
 test('every shipped user-guide page yields titled chunks with a role hint', () => {
-  const { pages, readme } = readGuideDir(new URL('../docs/user-guide/', import.meta.url).pathname);
-  assert.equal(Object.keys(pages).length, 22, 'all non-README pages are indexed');
+  const guideDir = new URL('../docs/user-guide/', import.meta.url).pathname;
+  const { pages, readme } = readGuideDir(guideDir);
+  // Count the pages on disk independently of the generator's walk (the guide grows with every release).
+  const onDisk = fs.readdirSync(guideDir, { recursive: true }).filter((f) => f.endsWith('.md') && f !== 'README.md');
+  assert.ok(onDisk.length >= 22);
+  assert.equal(Object.keys(pages).length, onDisk.length, 'all non-README pages are indexed');
   assert.ok(readme.length > 0);
   const guide = buildGuide(pages, readme);
   assert.ok(guide.chunks.length > 100);
