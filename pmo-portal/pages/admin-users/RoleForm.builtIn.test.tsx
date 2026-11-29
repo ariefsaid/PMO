@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RoleFormModal } from './UserForms';
 import type { UserDirectoryRow } from '@/src/lib/db/adminUsers';
+import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
 
 const person: UserDirectoryRow = {
   id: 'u1', full_name: 'Test Person', email: 't@example.com', role: 'Engineer', built_in_role: null,
@@ -29,12 +30,12 @@ describe('Edit access level / job role with built-in roles', () => {
     expect(onSubmitBuiltIn).not.toHaveBeenCalled();
   });
 
-  it('AC-015 setting on: the 29 roles are offered by level, and choosing one shows its access level read-only', async () => {
+  it('AC-015 setting on: every built-in role is offered by level, and choosing one shows its access level read-only', async () => {
     const { onSubmit, onSubmitBuiltIn } = mount({ builtInEnabled: true });
     const user = userEvent.setup();
     const picker = screen.getByLabelText('Job role');
     const options = Array.from(picker.querySelectorAll('option'));
-    expect(options.filter((o) => !o.disabled && o.value !== '')).toHaveLength(29);
+    expect(options.filter((o) => !o.disabled && o.value !== '')).toHaveLength(BUILT_IN_ROLES.length);
     expect(options.filter((o) => o.disabled).map((o) => o.textContent)).toEqual(['Managers', 'Officers', 'Field']);
     await user.selectOptions(picker, 'billing_officer');
     expect(screen.getByText('Access level: Finance (set by the job role)')).toBeInTheDocument();
