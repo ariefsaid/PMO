@@ -5,7 +5,7 @@ import { Card, CardHead, ListState } from '@/src/components/ui';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useImprestAwaiting } from '@/src/hooks/useImprest';
-import { availablePlanActions, availableReplenishmentActions } from '@/src/lib/imprest/imprestRules';
+import { availablePlanActions, availableReplenishmentActions, canDecideImprest } from '@/src/lib/imprest/imprestRules';
 import { formatCurrency, formatMonthYearShort } from '@/src/lib/format';
 
 /** "Site cash awaiting you" on /approvals (FR-IMP-073): Submitted plans the viewer may decide and replenishments they may
@@ -15,7 +15,7 @@ export const ImprestApprovalSection: React.FC = () => {
   const { t } = useTranslation();
   const userId = useAuth().currentUser?.id;
   const { realRole } = useEffectiveRole();
-  const { data, isPending, isError, refetch } = useImprestAwaiting();
+  const { data, isPending, isError, refetch } = useImprestAwaiting(canDecideImprest(realRole));
   const rows = useMemo(() => {
     const plans = (data?.plans ?? [])
       .filter((p) => p.float && availablePlanActions({ userId, realRole, custodianId: p.float.custodian_id, plan: p }).includes('approvePlan'))

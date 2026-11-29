@@ -1,7 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { maskSelection, priceFn, priceSource } from '@/src/lib/priceReadPath';
 import type { Tables } from '@/src/lib/supabase/database.types';
-import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { fetchAllRowsByKeyset, fetchAllRowsByKeysetRanges } from '@/src/lib/pagedRead';
 import { attachApprovalRoutes } from './approvalRoutes';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 
@@ -32,7 +32,8 @@ export type ProcurementWithRefs = ProcurementRow & {
 
 /** Every non-empty external reference on a case's PR / PO / vendor-invoice records, in that order. */
 export function externalRefsOf(p: ProcurementWithRefs): string[] {
-  return [...(p.pr_refs ?? []), ...(p.po_refs ?? []), ...(p.vi_refs ?? [])]
+  // PERF-1130: the company list does not read the three reference embeds; the nested PR / PO / invoice rows it already reads carry the same field.
+  return [...(p.pr_refs ?? p.purchase_requests ?? []), ...(p.po_refs ?? p.purchase_orders ?? []), ...(p.vi_refs ?? p.procurement_invoices ?? [])]
     .map((r) => r.external_ref)
     .filter((v): v is string => !!v);
 }
@@ -41,7 +42,7 @@ const SELECT =
   '*, project:projects(name,short_name,code), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name), open_commitment:procurement_open_commitment';
 
 /** The shared list's open commitment is NOT embedded: the per-row SQL function costs ~4.6 ms a row, so
- *  `attachOpenCommitments` reads it for every listed row in one set-based call (`procurement_open_commitments`). */
+ *  `attachOpenCommitments` reads it for a project's rows in one set-based call (`procurement_open_commitments`). */
 const SELECT_SHARED_LIST =
   '*, project:projects(name,short_name,code,project_manager_id), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name)';
 
@@ -73,6 +74,14 @@ const SELECT_HOME_READY_TO_PAY = 'id,title,status,currency,vendor:companies(name
 
 const SELECT_WITH_SHARED_DETAILS =
   `${SELECT_SHARED_LIST}, ${PROCUREMENT_LIST_DETAILS}, pr_refs:purchase_requests(external_ref), po_refs:purchase_orders(external_ref), vi_refs:procurement_invoices(external_ref)`;
+
+/**
+ * PERF-1130: the company procurement list (table, board, grouped view, KPI tiles, export, drawer) reads exactly these
+ * columns of a purchase; the other 26 are null on most rows and were ~60% of every page. The record page reads its own
+ * detail. The PR / PO / invoice references come from the nested rows below, not from three more embeds of the same tables.
+ */
+const COMPANY_LIST_COLUMNS = 'id,title,code,pr_number,status,currency,total_value,created_at,updated_at,project_id,vendor_id,requested_by_id,budget_category';
+const COMPANY_LIST_SELECT = `${COMPANY_LIST_COLUMNS}, ${SELECT_SHARED_LIST.replace(/^\*, /, '')}, ${PROCUREMENT_LIST_DETAILS}`;
 
 /** The shared project list carries the same finance and stage inputs as the company-wide list. */
 const PROJECT_DETAIL_SELECT = `${SELECT_WITH_SHARED_DETAILS}`;
@@ -203,19 +212,36 @@ export async function getProjectReservedSpend(projectId: string): Promise<Projec
 
 const OPEN_COMMITMENT_CHUNK = 1000;
 
-/** FR-PFE-037: each row's `open_commitment`, one RPC per 1,000 rows. SECURITY INVOKER: RLS decides which ids exist.
- *  A failed read throws: a silent fallback to `total_value` would show a different committed figure. */
+/** One page's open commitments (≤ OPEN_COMMITMENT_CHUNK ids, one RPC). SECURITY INVOKER: RLS decides which ids exist. */
+async function readOpenCommitments(ids: string[]): Promise<Map<string, number | null>> {
+  const { data, error } = await supabase.rpc(priceFn('procurement_open_commitments') as 'procurement_open_commitments', { p_ids: ids });
+  if (error) throw new Error(error.message);
+  return new Map((data ?? []).map((r) => [r.procurement_id, r.amount == null ? null : Number(r.amount)]));
+}
+
+const withOpenCommitments = <T extends { id: string }>(rows: T[], byId: Map<string, number | null>): (T & { open_commitment?: number | null })[] =>
+  rows.map((r) => (byId.has(r.id) ? { ...r, open_commitment: byId.get(r.id) } : r));
+
+/** FR-PFE-037: each row's `open_commitment`, one RPC per 1,000 rows. A failed read throws: a silent fallback to
+ *  `total_value` would show a different committed figure. */
 async function attachOpenCommitments<T extends { id: string }>(rows: T[]): Promise<(T & { open_commitment?: number | null })[]> {
   if (rows.length === 0) return rows;
   const chunks: string[][] = [];
   for (let i = 0; i < rows.length; i += OPEN_COMMITMENT_CHUNK) chunks.push(rows.slice(i, i + OPEN_COMMITMENT_CHUNK).map((r) => r.id));
-  const results = await Promise.all(chunks.map((p_ids) => supabase.rpc(priceFn('procurement_open_commitments') as 'procurement_open_commitments', { p_ids })));
   const byId = new Map<string, number | null>();
-  for (const { data, error } of results) {
-    if (error) throw new Error(error.message);
-    for (const r of data ?? []) byId.set(r.procurement_id, r.amount == null ? null : Number(r.amount));
-  }
-  return rows.map((r) => (byId.has(r.id) ? { ...r, open_commitment: byId.get(r.id) } : r));
+  for (const part of await Promise.all(chunks.map(readOpenCommitments))) for (const [id, amount] of part) byId.set(id, amount);
+  return withOpenCommitments(rows, byId);
+}
+
+/**
+ * Open commitments and approval routes both need only the row ids, so they start together: one round trip, not two
+ * in a row. A failed commitments read still throws (as `attachOpenCommitments` does); a failed routes read still
+ * leaves rows unrouted (as `attachApprovalRoutes` does). Each row gets exactly the fields the two helpers gave it in sequence.
+ */
+async function attachCommitmentsAndRoutes<T extends { id: string; status: string }>(rows: T[]) {
+  const [committed, routed] = await Promise.all([attachOpenCommitments(rows), attachApprovalRoutes(rows)]);
+  const routeById = new Map(routed.flatMap((r) => (r.approvalRoute ? [[r.id, r.approvalRoute] as const] : [])));
+  return committed.map((r) => (routeById.has(r.id) ? { ...r, approvalRoute: routeById.get(r.id) } : r)) as (T & { open_commitment?: number | null; approvalRoute?: ApprovalRoute })[];
 }
 
 const MAX_SCOPE_PROJECTS = 100;
@@ -243,17 +269,29 @@ export async function listProcurements(
   opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
 ): Promise<ProcurementWithRefs[]> {
   const scopeFilter = opts?.scope ? await ownAndManagedFilter(opts.scope.userId) : null;
-  const selection = opts?.homeReadyToPay ? SELECT_HOME_READY_TO_PAY : opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? SELECT_WITH_SHARED_DETAILS : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
-  const data = await fetchAllRowsByKeyset((afterId, limit) => {
-    let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(selection)).order('id', { ascending: true }).limit(limit);
-    if (opts?.homeReadyToPay) query = query.eq('status', 'Vendor Invoiced');
-    else if (opts?.status) query = query.eq('status', opts.status);
-    if (scopeFilter) query = query.or(scopeFilter);
-    if (afterId !== null) query = query.gt('id', afterId);
-    return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
-  });
-  const rows = selection === SELECT_WITH_SHARED_DETAILS ? await attachOpenCommitments(data) : data;
-  return attachApprovalRoutes(rows);
+  const selection = opts?.homeReadyToPay ? SELECT_HOME_READY_TO_PAY : opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? COMPANY_LIST_SELECT : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
+  const filtered = <Q extends { eq: (c: string, v: string) => Q; or: (f: string) => Q }>(query: Q): Q => {
+    let q = query;
+    // #3203: the home's Ready to pay card reads only vendor-invoiced purchases.
+    if (opts?.homeReadyToPay) q = q.eq('status', 'Vendor Invoiced');
+    else if (opts?.status) q = q.eq('status', opts.status);
+    if (scopeFilter) q = q.or(scopeFilter);
+    return q;
+  };
+  type Page = { data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null; count?: number | null };
+  const data = await fetchAllRowsByKeysetRanges(
+    (afterId, limit, upToId, withCount) => {
+      let query = filtered(supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(selection), withCount ? { count: 'planned' } : undefined)).order('id', { ascending: true }).limit(limit);
+      if (afterId !== null) query = query.gt('id', afterId);
+      if (upToId !== null) query = query.lte('id', upToId);
+      return query as unknown as PromiseLike<Page>;
+    },
+    // The same filters as the pages: RLS and the scope decide which rows exist for the probe, exactly as they do for a page.
+    (offset) => filtered(supabase.from(priceSource('procurements') as 'procurements').select('id')).order('id', { ascending: true }).range(offset, offset) as unknown as PromiseLike<{ data: { id: string }[] | null; error: { message: string; code?: string } | null }>,
+  );
+  // PERF-1130: no list screen reads `open_commitment` (budget and project money read the project's own list), so the
+  // company list no longer asks the server for it: five 1,000-id uploads and replies on a 5,000-purchase organisation.
+  return attachApprovalRoutes(data);
 }
 
 /**
@@ -269,7 +307,7 @@ export async function listProcurementsByProject(projectId: string): Promise<Proc
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;
   });
-  return attachApprovalRoutes(await attachOpenCommitments(data));
+  return attachCommitmentsAndRoutes(data);
 }
 
 /**

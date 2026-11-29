@@ -260,6 +260,11 @@ interface PreloadRule {
   data?: (params: Readonly<Record<string, string | undefined>>, context: RouteDataContext, search: URLSearchParams) => void;
 }
 
+/** Every project tab runs the page's project, overview and budget-position reads (ProjectDetail), so a deep link starts them at route entry, alongside the code. */
+const preloadProjectEntry: NonNullable<PreloadRule['data']> = ({ projectId }, { client, orgId, overviewAccess }) => {
+  if (projectId) preloadProjectOverview(client, orgId, projectId, overviewAccess);
+};
+
 const PRELOAD_RULES: PreloadRule[] = [
   { path: '/', chunks: [ExecutiveDashboard], namespaces: ['dashboard', 'home'] },
   { path: '/projects', chunks: [Projects], namespaces: ['projects'] },
@@ -268,15 +273,20 @@ const PRELOAD_RULES: PreloadRule[] = [
     path: '/projects/:projectId/orders',
     chunks: PROJECT_TAB_CHUNKS_BY_PATH['/projects/:projectId/orders'],
     namespaces: PROJECT_TAB_NAMESPACES.orders,
-    data: ({ projectId }, { client, orgId, canViewWorkOrderPlan, viewer }) => {
-      if (projectId) preloadProjectOrders(client, orgId, projectId, canViewWorkOrderPlan === true, viewer);
+    data: (params, context, search) => {
+      const { projectId } = params;
+      preloadProjectEntry(params, context, search);
+      if (projectId) preloadProjectOrders(context.client, context.orgId, projectId, context.canViewWorkOrderPlan === true, context.viewer);
     },
   },
   ...['contract', 'billing', 'work-orders'].map((tab): PreloadRule => ({
     path: `/projects/:projectId/${tab}`,
     chunks: PROJECT_TAB_CHUNKS_BY_PATH['/projects/:projectId/contract'],
     namespaces: PROJECT_TAB_NAMESPACES.contract,
-    data: ({ projectId }, { client, orgId, canReadClaims, canViewBilling, viewer }, search) => {
+    data: (params, context, search) => {
+      const { projectId } = params;
+      const { client, orgId, canReadClaims, canViewBilling, viewer } = context;
+      preloadProjectEntry(params, context, search);
       if (projectId && tab === 'contract') {
         preloadContractProject(client, orgId, projectId, canViewBilling === true, viewer);
       }
@@ -297,9 +307,10 @@ const PRELOAD_RULES: PreloadRule[] = [
       path,
       chunks,
       namespaces: PROJECT_TAB_NAMESPACES[path.split('/').pop() ?? ''] ?? ['project', 'commonPages'],
+      data: preloadProjectEntry,
     })),
   { path: '/projects/:projectId/overview', data: ({ projectId }, { client, orgId, overviewAccess }) => { if (projectId) preloadProjectOverview(client, orgId, projectId, overviewAccess); }, chunks: [ProjectDetail], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
-  { path: '/projects/:projectId/:tab', chunks: [ProjectDetail], namespaces: ['project', 'supplyRisk', 'workOrders', 'status', 'commonPages'] },
+  { path: '/projects/:projectId/:tab', data: preloadProjectEntry, chunks: [ProjectDetail], namespaces: ['project', 'supplyRisk', 'workOrders', 'status', 'commonPages'] },
   { path: '/projects/:projectId', data: ({ projectId }, { client, orgId, overviewAccess }) => { if (projectId) preloadProjectOverview(client, orgId, projectId, overviewAccess); }, chunks: [ProjectDetail], namespaces: ['project', 'projects', 'recordFolders', 'status', 'workOrderPva', 'commonPages'] },
   { path: '/sales', chunks: [SalesPipeline], namespaces: ['sales'] },
   // /sales/:id redirects to /projects/:projectId — start that download now.

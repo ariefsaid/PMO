@@ -10,7 +10,7 @@ import type {
 } from '@/src/lib/db/billingStages';
 import type { OverdueClaimStep, StepInput, StepPatch, StepTemplate, WaitingStep } from '@/src/lib/db/billingSteps';
 
-import type { BoardWorkOrderStep, WaitingWorkOrderStep, WorkOrderStep } from '@/src/lib/db/workOrderBillingSteps';
+import type { BoardWorkOrderStep, DashboardOpenStep, WaitingWorkOrderStep, WorkOrderStep } from '@/src/lib/db/workOrderBillingSteps';
 import type { BillingBoardResult } from '@/src/lib/db/billingBoard';
 import type { PlanCandidatesResult, PlanSettings, UnacceptedProgressResult } from '@/src/lib/db/billingPlan';
 
@@ -57,6 +57,8 @@ export interface BillingStagesRepository {
   /** A work order's billing step list (advisory; migrations 1770-1774). */
   workOrderSteps(workOrderId: string): Promise<WorkOrderStep[]>;
   boardWorkOrderSteps(projectId?: string): Promise<BoardWorkOrderStep[]>;
+  /** The open steps of every issued work order in view, only what the work-order dashboard counts. */
+  dashboardOpenSteps(projectId?: string): Promise<DashboardOpenStep[]>;
   waitingWorkOrderSteps(): Promise<WaitingWorkOrderStep[]>;
   completeWorkOrderStep(stepId: string, doneOn: string): Promise<void>;
   skipWorkOrderStep(stepId: string, reason: string): Promise<void>;

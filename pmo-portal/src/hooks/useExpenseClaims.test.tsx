@@ -60,6 +60,14 @@ describe('AC-EXP-053 useExpenseClaims', () => {
     expect(client.getQueryData(['expense-claims', 'org-1', { kind: 'claim' }])).toBeTruthy();
   });
 
+  it('PERF-3182 awaiting reads nothing while it is switched off (a role that cannot decide claims)', async () => {
+    const { result } = renderHook(() => useExpenseClaimsAwaitingDecision(false), { wrapper: wrap(fresh()) });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(result.current.fetchStatus).toBe('idle');
+    expect(expenseClaim.list).not.toHaveBeenCalled();
+    expect(expenseClaim.routes).not.toHaveBeenCalled();
+  });
+
   it('AC-EXP-053 awaiting = Submitted rows plus ONE routes call', async () => {
     const client = fresh();
     const { result } = renderHook(() => useExpenseClaimsAwaitingDecision(), { wrapper: wrap(client) });

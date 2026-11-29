@@ -22,7 +22,7 @@ import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useTranslation } from 'react-i18next';
 import { UserDirectory } from './admin-users/UserDirectory';
 import { InviteFormModal, RoleFormModal, ManagerFormModal } from './admin-users/UserForms';
-import { useRoleLabels } from './admin-users/roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 
 /**
  * Administration › Users (CRUD+RBAC program, plan §9.10; rbac-visibility §J; ops-admin-surface

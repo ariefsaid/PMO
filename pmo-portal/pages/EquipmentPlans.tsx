@@ -13,7 +13,7 @@ import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { useRefusalLine } from '@/src/lib/refusals';
 import { waitingForText } from '@/src/lib/approvals/waitingFor';
-import { useRoleLabels } from '@/pages/admin-users/roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { useCanApprovePlan, useEquipmentPlanApprovalRoute, useEquipmentPlanSettings, usePlanCategories, usePlanMutations, usePlansForMonth } from '@/src/hooks/useEquipmentPlans';
 import { monthEnd, monthStart, planTotal, type EquipmentPlan, type PlanLineInput } from '@/src/lib/repositories/equipmentPlans';
 import { formatCurrency, formatDay, formatMonthYear, parseMoneyInputAtScale } from '@/src/lib/format';

@@ -100,9 +100,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     if (!trigger) return;
     triggerRef.current = null;
     window.setTimeout(() => {
+      // The element's own document, not the global: after the environment is torn down the global is gone.
+      const doc = trigger.ownerDocument;
+      if (!doc?.defaultView) return;
       const target = trigger.isConnected
         ? trigger
-        : fallbackRef.current?.() ?? document.querySelector<HTMLElement>('[data-app-shell="root"] main');
+        : fallbackRef.current?.() ?? doc.querySelector<HTMLElement>('[data-app-shell="root"] main');
       target?.focus({ preventScroll: true });
     }, 0);
   }, []);

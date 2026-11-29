@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  availableFloatActions, availableReplenishmentActions, availablePlanActions, availableFloatChangeActions, booksState, sumCents, toCents, gapCents, isPlanException,
+  availableFloatActions, availableReplenishmentActions, availablePlanActions, availableFloatChangeActions, booksState, sumCents, toCents, gapCents, isPlanException, canDecideImprest,
 } from './imprestRules';
 
 const float = (o: Partial<Parameters<typeof availableFloatActions>[0]> = {}) => ({
@@ -142,5 +142,27 @@ describe('AC-IMP-081 arithmetic', () => {
     expect(isPlanException(500000, 500000)).toBe(false);
     expect(isPlanException(1, null)).toBe(true);
     expect(isPlanException(0, null)).toBe(true); // no plan line at all is an exception even for a zero item
+  });
+});
+
+describe('PERF-3182 canDecideImprest: the roles whose site-cash waiting list can ever hold a row', () => {
+  const ROLES = ['Admin', 'Executive', 'Finance', 'Project Manager', 'Engineer', 'Operator', 'Viewer', null, undefined] as unknown as Array<Parameters<typeof canDecideImprest>[0]>;
+  it('a role it refuses can decide no plan and no top-up, whoever the author and the custodian are', () => {
+    for (const realRole of ROLES.filter((r) => !canDecideImprest(r))) {
+      for (const status of ['Draft', 'Submitted', 'Rejected', 'Approved', 'Requested']) {
+        for (const userId of ['me', 'author', 'custodian']) {
+          const plan = availablePlanActions({ userId, realRole, custodianId: 'custodian', plan: { status, author_id: 'author' } });
+          const rep = availableReplenishmentActions({ userId, realRole, custodianId: 'custodian', rep: { status, requested_by: 'author', approved_by: 'someone' } as never });
+          expect(plan).not.toContain('approvePlan');
+          expect(rep).not.toContain('approveReplenishment');
+          expect(rep).not.toContain('payReplenishment');
+        }
+      }
+    }
+  });
+  it('the roles that can decide are accepted', () => {
+    expect(['Admin', 'Executive', 'Finance', 'Project Manager'].every((r) => canDecideImprest(r as never))).toBe(true);
+    expect(canDecideImprest('Engineer')).toBe(false);
+    expect(canDecideImprest(undefined)).toBe(false);
   });
 });

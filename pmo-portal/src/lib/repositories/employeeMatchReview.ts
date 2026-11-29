@@ -43,12 +43,14 @@ function selectableProfiles(profiles: ProfileRow[], confirmedProfileIds: Readonl
  * reads; this leaf never accepts or sends an org id. Proposed-link semantics for other consumers
  * remain in timesheetPush.listProposedEmployeeLinks.
  */
-export async function listEmployeeMatchReview(): Promise<{
+export async function listEmployeeMatchReview(options: { skipChoicesWhenEmpty?: boolean } = {}): Promise<{
   links: ProposedEmployeeLink[];
   profiles: ProfileRow[];
 }> {
-  const [rows, confirmedRows, orgProfiles] = await Promise.all([
-    fetchAllRowsByKeyset<EmployeeMatchReviewRow>(async (afterId, limit) => {
+  // `skipChoicesWhenEmpty`: the profile choices only matter once a row waits, and an empty queue renders nothing. The page asks
+  // for the rows first and the confirmed-link and organisation-profile reads only after (an organisation that never linked
+  // an ERP employee makes one small read here, not three, one of them the whole organisation's profiles).
+  const readRows = () => fetchAllRowsByKeyset<EmployeeMatchReviewRow>(async (afterId, limit) => {
       let query = supabase
         .from('erp_employees')
         .select(EMPLOYEE_REVIEW_COLUMNS)
@@ -57,7 +59,8 @@ export async function listEmployeeMatchReview(): Promise<{
       if (afterId !== null) query = query.gt('id', afterId);
       const { data, error } = await query.limit(limit);
       return { data: data as unknown as EmployeeMatchReviewRow[] | null, error };
-    }),
+  });
+  const readChoices = () => Promise.all([
     fetchAllRowsByKeyset<{ id: string; profile_id: string | null }>(async (afterId, limit) => {
       let query = supabase
         .from('erp_employees')
@@ -70,6 +73,16 @@ export async function listEmployeeMatchReview(): Promise<{
     }),
     listOrgProfiles(),
   ]);
+  let rows: EmployeeMatchReviewRow[];
+  let confirmedRows: { id: string; profile_id: string | null }[];
+  let orgProfiles: ProfileRow[];
+  if (options.skipChoicesWhenEmpty) {
+    rows = await readRows();
+    if (rows.length === 0) return { links: [], profiles: [] };
+    [confirmedRows, orgProfiles] = await readChoices();
+  } else {
+    [rows, [confirmedRows, orgProfiles]] = await Promise.all([readRows(), readChoices()]);
+  }
   const confirmedProfileIds = new Set(
     confirmedRows.flatMap((row) => row.profile_id ? [row.profile_id] : []),
   );

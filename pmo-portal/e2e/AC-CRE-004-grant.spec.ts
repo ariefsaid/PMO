@@ -1,6 +1,7 @@
 // @e2e-isolation: self-isolated — unique grant note (Date.now()), Operator grants 500 credits; Admin in separate session sees updated balance; credits table append-only, balance grows deterministically.
 import { test, expect, type Page } from '@playwright/test';
 import { signIn } from './helpers';
+import { throwawayLike } from './support/throwawaySession';
 
 /**
  * AC-CRE-004  Administration › Credits › Operator grant — real cross-stack journey
@@ -54,7 +55,10 @@ test(
     const GRANT = 500;
 
     // ── Given: the Operator on /administration ──
-    await signIn(page, 'operator@pmo.test');
+    // Own Operator login: sign-out below is global and would kill the shared fixture session (#3186).
+    const operator = await throwawayLike('operator@pmo.test', { operator: true });
+    try {
+    await operator.signIn(page);
     await page.goto('/administration');
     // Administration's index redirects to Users (#676); a real Operator then clicks the "Credits"
     // item in the in-page section nav to reach the Credits section.
@@ -97,5 +101,6 @@ test(
     const adminBalance = await readBalance(page);
     expect(adminBalance).toBeGreaterThanOrEqual(startBalance + GRANT);
     await expect(page.getByRole('button', { name: /grant credits/i })).not.toBeVisible();
+    } finally { await operator.cleanup(); }
   },
 );

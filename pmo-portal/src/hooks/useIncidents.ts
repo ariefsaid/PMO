@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { repositories } from '@/src/lib/repositories';
 import type { IncidentRow, IncidentDetailRow, IncidentStatus, IncidentInput, IncidentFileRow, IncidentFileKind } from '@/src/lib/db/incidents';
 import { useAuth } from '@/src/auth/useAuth';
@@ -184,11 +185,12 @@ export function useIncidentEvidenceMutations() {
 export function useAssigneeOptions() {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const roleLabel = usePersonRoleLabel();
   return useQuery({
     queryKey: ['org-profiles', orgId],
     queryFn: () => repositories.profile.listOrgProfiles(),
     select: (rows) => rows.filter((p) => p.status === 'active')
-      .map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? p.id, sub: p.role })),
+      .map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? p.id, sub: roleLabel(p) })),
     enabled: Boolean(orgId),
     staleTime: 5 * 60_000,
   });

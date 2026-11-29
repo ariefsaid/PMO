@@ -12,6 +12,7 @@ import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 /** #2805: the work-order dashboard lists every work order with its figures; filters narrow it; a row opens the work order. */
 const h = vi.hoisted(() => ({
   exportXlsx: vi.fn(),
+  choicesEnabled: [] as boolean[],
   revenue: false,
   state: {
     rows: [] as unknown[], isPending: false, isError: false, refetch: () => undefined, figuresPending: false, figuresError: false,
@@ -25,7 +26,7 @@ vi.mock('@/src/hooks/useOrgFeatures', async (importOriginal) => ({
 }));
 
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({
-  useWorkOrderProjectChoices: () => ({ isSuccess: true, data: [{ value: 'p1', label: 'Depot', currency: 'USD' }] }),
+  useWorkOrderProjectChoices: (enabled: boolean) => { h.choicesEnabled.push(enabled); return { isSuccess: enabled, isError: false, data: enabled ? [{ value: 'p1', label: 'Depot', currency: 'USD' }] : undefined }; },
 }));
 vi.mock('@/src/hooks/useWorkOrderLists', () => ({
   useWorkOrderLists: () => ({ areas: [], groups: [], liveAreas: [], liveGroups: [], hasLists: false }),
@@ -60,6 +61,17 @@ describe('#1126 New work order from the page', () => {
     page.unmount();
     renderPage('/work-orders', 'Engineer');
     expect(screen.queryByRole('button', { name: 'New work order' })).toBeNull();
+  });
+
+  it('reads the project list when the form is asked for, not when the page opens', async () => {
+    h.state = { ...h.state, rows: [row({})] };
+    h.choicesEnabled = [];
+    renderPage('/work-orders', 'Project Manager');
+    expect(h.choicesEnabled.every((e) => e === false)).toBe(true);
+    expect(screen.getByRole('button', { name: 'New work order' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'New work order' }));
+    expect(h.choicesEnabled.at(-1)).toBe(true);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('the empty list offers the same action', () => {

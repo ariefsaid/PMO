@@ -33479,7 +33479,11 @@ export type Database = {
       reverse_order_receiving: { Args: { p_request: string; p_reason: string }; Returns: string }
       get_stock_erp_value: { Args: { p_document_id: string }; Returns: number }
       get_stock_free_reserved: {
-        Args: { p_item_id?: string; p_warehouse_id?: string }
+        Args: {
+          p_item_id?: string
+          p_reserved_only?: boolean
+          p_warehouse_id?: string
+        }
         Returns: Json
       }
       get_stock_ledger: {

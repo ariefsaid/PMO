@@ -124,6 +124,22 @@ describe('DataTable — mobile card-reflow (AC-IXD-MOBILE-W4-C1)', () => {
     expect(second.querySelectorAll('dt')).toHaveLength(second.querySelectorAll('dd').length);
   });
 
+  it('#3178: a field empty for THAT row (the "—" marker, blank text) shows no label on its card; desktop keeps the column', () => {
+    const sparse: Column<Row>[] = [
+      ...columns,
+      { key: 'area', header: 'Area', cell: (r) => (r.id === 'R-1' ? 'North terminal' : '—') },
+    ];
+    mockViewport(false);
+    const { unmount } = render(<DataTable rows={rows} columns={sparse} rowKey={(r) => r.id} />);
+    const [first, second] = Array.from(getCardBranch()!.querySelectorAll(':scope > li'));
+    expect(first.textContent).toContain('Area');
+    expect(second.textContent).not.toContain('Area');
+    unmount();
+    mockViewport(true);
+    render(<DataTable rows={rows} columns={sparse} rowKey={(r) => r.id} />);
+    expect(screen.getByRole('columnheader', { name: 'Area' })).toBeInTheDocument();
+  });
+
   // ── AT reachability (no aria-hidden, single copy) ───────────────────────────
 
   it('AC-IXD-MOBILE-W4-A11Y: the card branch is in the a11y tree with NO aria-hidden (mobile AT must read cards)', () => {

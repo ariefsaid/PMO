@@ -13,10 +13,15 @@ import {
   ViewToggle,
 } from '@/src/components/ui';
 import type { TaskStatus } from '@/src/lib/db/tasks';
-import { STATUSES, STATUS_OPTIONS, type ViewMode, type TaskScope, type BulkAction } from './taskViewModel';
+import { STATUSES, STATUS_OPTIONS, type GroupMode, type ViewMode, type TaskScope, type BulkAction } from './taskViewModel';
 import type { ProfileRow } from '@/src/lib/db/profiles';
 import { DateField } from '@/src/components/ui/DateField';
 
+
+/** A select wide enough for its longest option label (the control clips its own label otherwise); the row wraps when it must. */
+const fitTo = (labels: string[]): React.CSSProperties => ({
+  minWidth: `min(calc(${Math.max(...labels.map((l) => l.length))}ch + 3.5rem), 28rem, 100%)`,
+});
 
 /** The tasks toolbar: heading, more-options menu, filters, search, view toggle and the bulk bars. */
 const TasksToolbar: React.FC<{
@@ -39,6 +44,9 @@ const TasksToolbar: React.FC<{
   workOrderFilter: string;
   onWorkOrderFilter: (value: string) => void;
   workOrderOptions: { value: string; label: string }[];
+  /** #3192: how the list is grouped; the control shows only on the list view. */
+  groupMode: GroupMode;
+  onGroupMode: (mode: GroupMode) => void;
   statusFilter: TaskStatus | 'all';
   onStatusFilter: (value: TaskStatus | 'all') => void;
   assigneeFilter: string;
@@ -85,6 +93,8 @@ const TasksToolbar: React.FC<{
   workOrderFilter,
   onWorkOrderFilter,
   workOrderOptions,
+  groupMode,
+  onGroupMode,
   statusFilter,
   onStatusFilter,
   assigneeFilter,
@@ -116,6 +126,16 @@ const TasksToolbar: React.FC<{
 }) => {
   const { t } = useTranslation('project');
   const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const allStatuses = t('projectDetail.tasks.filter.allStatuses', 'All statuses');
+  const allWorkOrders = t('tasks:workOrderFilter.all', 'All work orders');
+  const noWorkOrder = t('tasks:workOrderFilter.none', 'No work order');
+  const allAssignees = t('projectDetail.tasks.filter.allAssignees', 'All assignees');
+  const unassignedLabel = t('projectDetail.tasks.filter.unassigned', 'Unassigned');
+  const groupLabels = [t('projectDetail.tasks.groupBy.phase', 'By phase'), t('projectDetail.tasks.groupBy.workOrder', 'By work order')];
+  const statusWidth = fitTo([allStatuses, ...STATUSES]);
+  const workOrderWidth = fitTo([allWorkOrders, noWorkOrder, ...workOrderOptions.map((o) => o.label)]);
+  const assigneeWidth = fitTo([allAssignees, unassignedLabel, ...assignableProfiles.map((p) => p.full_name)]);
+  const groupWidth = fitTo(groupLabels);
   return (
     <>
       <div className="mb-3.5 flex flex-col gap-3 p-[var(--panel-inset)]">
@@ -191,7 +211,7 @@ const TasksToolbar: React.FC<{
             ariaLabel={t('projectDetail.tasks.scopeAriaLabel', 'Task scope')}
             semantics="toggle"
           />
-          <div className="min-w-0 flex-1 sm:basis-0">
+          <div className="min-w-0 flex-1 sm:basis-0" style={statusWidth}>
             <SelectField
               id="tasks-filter-status"
               hideLabel
@@ -199,17 +219,17 @@ const TasksToolbar: React.FC<{
               value={statusFilter}
               onChange={(value) => onStatusFilter(value as TaskStatus | 'all')}
               options={[
-                { value: 'all', label: t('projectDetail.tasks.filter.allStatuses', 'All statuses') },
+                { value: 'all', label: allStatuses },
                 ...STATUSES.map((status) => ({ value: status, label: status })),
               ]}
             />
           </div>
-          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1" style={workOrderWidth}>
             <SelectField id="tasks-filter-work-order" hideLabel
               label={t('tasks:workOrderFilter.label', 'Filter by work order')} value={workOrderFilter} onChange={onWorkOrderFilter}
-              options={[{ value: 'all', label: t('tasks:workOrderFilter.all', 'All work orders') }, { value: 'none', label: t('tasks:workOrderFilter.none', 'No work order') }, ...workOrderOptions]} />
+              options={[{ value: 'all', label: allWorkOrders }, { value: 'none', label: noWorkOrder }, ...workOrderOptions]} />
           </div>
-          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1" style={assigneeWidth}>
             <SelectField
               id="tasks-filter-assignee"
               hideLabel
@@ -217,13 +237,21 @@ const TasksToolbar: React.FC<{
               value={assigneeFilter}
               onChange={onAssigneeFilter}
               options={[
-                { value: 'all', label: t('projectDetail.tasks.filter.allAssignees', 'All assignees') },
-                { value: 'unassigned', label: t('projectDetail.tasks.filter.unassigned', 'Unassigned') },
+                { value: 'all', label: allAssignees },
+                { value: 'unassigned', label: unassignedLabel },
                 ...assignableProfiles.map((profile) => ({ value: profile.id, label: profile.full_name })),
               ]}
             />
           </div>
-          <div className="min-w-0 basis-full xl:basis-auto xl:flex-1">
+          {view === 'list' && <div className="min-w-0 basis-full sm:basis-0 sm:flex-1" style={groupWidth}>
+            <SelectField id="tasks-group-by" hideLabel
+              label={t('projectDetail.tasks.groupBy.label', 'Group by')} value={groupMode} onChange={(value) => onGroupMode(value as GroupMode)}
+              options={[
+                { value: 'phase', label: groupLabels[0] },
+                { value: 'workOrder', label: groupLabels[1] },
+              ]} />
+          </div>}
+          <div className="min-w-0 basis-full sm:min-w-40 xl:basis-auto xl:flex-1">
             {/* F6: the shared list-toolbar search (SearchMini) — same shell, magnifier and
                 searchbox role the FilterBar/DataTable toolbars give. TextField has no leading
                 icon, and inventing a second search look is exactly what the picture sitting caught. */}

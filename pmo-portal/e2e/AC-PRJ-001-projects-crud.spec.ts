@@ -1,5 +1,6 @@
 // @e2e-isolation: self-isolated — creates unique project names (Date.now()), full CRUD journey creates/edits/archives own data; no seed coupling.
 import { test, expect, type Page } from '@playwright/test';
+import { throwawayLike } from './support/throwawaySession';
 import { login, pickComboboxOption, openPipelineCard, visibleToast, stubErpProjectSync } from './helpers';
 
 /**
@@ -15,6 +16,9 @@ import { login, pickComboboxOption, openPipelineCard, visibleToast, stubErpProje
  */
 
 test.setTimeout(120_000);
+
+let pm: Awaited<ReturnType<typeof throwawayLike>> | undefined;
+test.afterEach(async () => { await pm?.cleanup(); pm = undefined; });
 
 async function waitProjectsReady(page: Page) {
   await expect(page.getByTestId('projects-loading')).not.toBeVisible({ timeout: 20_000 });
@@ -36,7 +40,9 @@ test(
     await stubErpProjectSync(page);
 
     // ── Step 1: AC-PRJ-003 — PM creates a new project ─────────────────────────────
-    await login(page, 'pm@acme.test');
+    // Own PM login: the sign-out in step 3 is global and would kill the shared pm fixture session (#3186).
+    pm = await throwawayLike('pm@acme.test');
+    await pm.signIn(page);
     await page.goto('/projects');
     await waitProjectsReady(page);
 

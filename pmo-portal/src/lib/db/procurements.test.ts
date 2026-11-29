@@ -105,6 +105,7 @@ describe('listProcurements', () => {
     expect(mockFrom).toHaveBeenCalledWith('procurements');
     expect(mockSelect).toHaveBeenCalledWith(
       '*, project:projects(name,short_name,code), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name), open_commitment:procurement_open_commitment',
+      { count: 'planned' }, // PERF-1129: page 1 also asks for the planned row count, which decides how the rest is read
     );
     expect(result[0].project?.name).toBe('Innovate Corp HQ Fit-Out');
     expect(result[0].requested_by?.full_name).toBe('Alice Manager');
@@ -146,19 +147,27 @@ describe('listProcurements', () => {
     expect(sel).toContain('status_events:procurement_status_events(to_status,created_at)');
   });
 
-  it('PERF-PROC-1: the shared list drops the per-row open-commitment embed and attaches it from one set-based RPC', async () => {
-    rpcSpy.mockReset().mockResolvedValue({ data: [{ procurement_id: 'a', amount: '400.50' }, { procurement_id: 'b', amount: null }], error: null });
+  it('PERF-1130: the company list reads exact columns, not `*`, and no open-commitment figure (no list screen reads it)', async () => {
+    rpcSpy.mockReset().mockResolvedValue({ data: [], error: null });
     makeBuilder({ data: [{ id: 'a', status: 'Ordered' }, { id: 'b', status: 'Paid' }, { id: 'c', status: 'Draft' }], error: null });
     const rows = await listProcurements({ withRefs: true, withSharedDetails: true });
-    expect(mockSelect.mock.calls.at(-1)![0]).not.toContain('open_commitment');
-    expect(rpcSpy).toHaveBeenCalledWith('procurement_open_commitments', { p_ids: ['a', 'b', 'c'] });
-    expect(rows.map((r) => r.open_commitment)).toEqual([400.5, null, undefined]);
+    const sel = mockSelect.mock.calls.at(-1)![0] as string;
+    expect(sel.startsWith('id,title,code,pr_number,status,currency,total_value,created_at,updated_at,project_id,vendor_id,requested_by_id,budget_category,')).toBe(true);
+    expect(sel).not.toMatch(/(^|,)\*/);
+    expect(sel).not.toContain('open_commitment');
+    expect(sel).not.toMatch(/pr_refs|po_refs|vi_refs/); // the PR / PO / invoice references ride on the nested rows the list already reads
+    expect(rpcSpy).not.toHaveBeenCalledWith('procurement_open_commitments', expect.anything());
+    expect(rows.map((r) => r.open_commitment)).toEqual([undefined, undefined, undefined]);
   });
 
-  it('PERF-PROC-1: a failed open-commitment read throws instead of falling back to total_value', async () => {
+  it('PERF-PROC-1: a project\'s list still attaches the open commitment from one set-based RPC, and a failed read throws', async () => {
+    rpcSpy.mockReset().mockResolvedValue({ data: [{ procurement_id: 'a', amount: '400.50' }, { procurement_id: 'b', amount: null }], error: null });
+    makeBuilder({ data: [{ id: 'a', status: 'Ordered' }, { id: 'b', status: 'Paid' }, { id: 'c', status: 'Draft' }], error: null });
+    const rows = await listProcurementsByProject('proj-1');
+    expect(rpcSpy).toHaveBeenCalledWith('procurement_open_commitments', { p_ids: ['a', 'b', 'c'] });
+    expect(rows.map((r) => r.open_commitment)).toEqual([400.5, null, undefined]);
     rpcSpy.mockReset().mockResolvedValue({ data: null, error: { message: 'boom' } });
-    makeBuilder({ data: [{ id: 'a', status: 'Ordered' }], error: null });
-    await expect(listProcurements({ withRefs: true, withSharedDetails: true })).rejects.toThrow('boom');
+    await expect(listProcurementsByProject('proj-1')).rejects.toThrow('boom');
   });
 
   it('PERF-DASH-1: the lean list keeps the money/stage inputs but drops the SQL open commitment and the record-reference embeds', async () => {
@@ -216,6 +225,57 @@ describe('listProcurements', () => {
     expect(result).toHaveLength(1500);
     expect(orderSpy).toHaveBeenCalledWith('id', { ascending: true });
     expect(gtSpy).toHaveBeenCalledWith('000999');
+  });
+
+  it('PERF-1130: a list over one page reads one approval-route call for every Requested row and no open-commitment call', async () => {
+    const ids = Array.from({ length: 1001 }, (_, i) => String(i).padStart(5, '0'));
+    const rowsOf = (list: string[]) => list.map((id, i) => ({ id, status: i === 0 ? 'Requested' : 'Ordered' }));
+    let after: string | null = null;
+    const builder: Record<string, unknown> = {
+      select: mockSelect, order: () => builder, limit: () => builder,
+      gt: (_c: string, v: string) => { after = v; return builder; },
+      then: (resolve: (v: unknown) => void) => {
+        const second = after !== null;
+        after = null;
+        return Promise.resolve({ data: second ? rowsOf(ids.slice(1000)) : rowsOf(ids.slice(0, 1000)), error: null }).then(resolve);
+      },
+    };
+    mockSelect.mockReturnValue(builder);
+    mockFrom.mockReturnValue(builder);
+    rpcSpy.mockReset().mockResolvedValue({ data: [], error: null });
+    const rows = await listProcurements({ withRefs: true, withSharedDetails: true });
+    expect(rpcSpy.mock.calls.map(([fn]) => fn)).toEqual(['get_procurement_approval_routes']);
+    expect(rpcSpy).toHaveBeenCalledWith('get_procurement_approval_routes', { p_ids: ['00000', '01000'] });
+    expect(rows).toHaveLength(1001);
+  });
+
+  it('PERF-1129: a long list is read in ranges whose probes carry the same filters as the pages', async () => {
+    const all = Array.from({ length: 2500 }, (_, i) => ({ id: String(i).padStart(6, '0'), status: 'Requested' }));
+    const state = { eq: [] as string[][], range: [] as number[][], selects: [] as string[] };
+    const make = (select: string) => {
+      const q = { after: null as string | null, upTo: null as string | null, offset: null as number | null, status: null as string | null };
+      const b: Record<string, unknown> = {
+        eq: (c: string, v: string) => { state.eq.push([select, c, v]); q.status = v; return b; },
+        or: () => b, order: () => b, limit: () => b,
+        gt: (_c: string, v: string) => { q.after = v; return b; },
+        lte: (_c: string, v: string) => { q.upTo = v; return b; },
+        range: (from: number) => { state.range.push([from]); q.offset = from; return b; },
+        then: (resolve: (v: unknown) => void) => {
+          const rows = all.filter((r) => (q.after === null || r.id > q.after) && (q.upTo === null || r.id <= q.upTo));
+          const data = q.offset !== null ? rows.slice(q.offset, q.offset + 1) : rows.slice(0, 1000);
+          return Promise.resolve({ data, error: null, count: 2500 }).then(resolve);
+        },
+      };
+      return b;
+    };
+    mockFrom.mockReturnValue({ select: (cols: string) => { state.selects.push(cols); return make(cols); } });
+    rpcSpy.mockReset().mockResolvedValue({ data: [], error: null });
+    const rows = await listProcurements({ status: 'Requested' });
+    expect(rows.map((r) => r.id)).toEqual(all.map((r) => r.id));
+    expect(state.range).toEqual([[1999]]); // 2,500 rows: one probe, at the edge after page 2
+    // every read that names rows — page 1, the probe, the ranges — carries the status filter
+    expect(state.eq.every(([, c, v]) => c === 'status' && v === 'Requested')).toBe(true);
+    expect(state.eq.length).toBe(state.selects.length);
   });
 
   it('data-layer perf hardening #4: does NOT range-bound the query when called with no params (opt-in pagination)', async () => {
@@ -364,6 +424,35 @@ describe('listProcurementsByProject', () => {
     expect(mockEq).toHaveBeenCalledWith('project_id', 'proj-1');
     expect(out.map((r) => r.id)).toEqual(['pr1']);
     expect(out[0].open_commitment).toBe(12);
+  });
+});
+
+describe('listProcurementsByProject starts its two follow-up reads together', () => {
+  const requested = [{ id: 'pr1', project_id: 'proj-1', status: 'Requested' }, { id: 'pr2', project_id: 'proj-1', status: 'Ordered' }];
+  const route = { procurement_id: 'pr1', route: 'amount', reason: 'x', approvers: [{ id: 'a1', full_name: 'A' }], request_amount: 5, line_budget: null, line_used: null };
+
+  it('PERF-1129: open commitments and approval routes are both requested before either answers, and each row keeps both fields', async () => {
+    makeBuilder({ data: requested, error: null });
+    const pending: Record<string, (v: unknown) => void> = {};
+    rpcSpy.mockReset().mockImplementation((name: string) => new Promise((resolve) => { pending[name] = resolve; }));
+    const result = listProcurementsByProject('proj-1');
+    await vi.waitFor(() => expect(Object.keys(pending).sort()).toEqual(['get_procurement_approval_routes', 'procurement_open_commitments']));
+    pending.procurement_open_commitments({ data: [{ procurement_id: 'pr1', amount: 7 }, { procurement_id: 'pr2', amount: null }], error: null });
+    pending.get_procurement_approval_routes({ data: [route], error: null });
+    const out = await result;
+    expect(out.map((r) => [r.id, r.open_commitment, r.approvalRoute?.route])).toEqual([['pr1', 7, 'amount'], ['pr2', null, undefined]]);
+  });
+
+  it('PERF-1129: a failed commitments read still fails the list; a failed routes read leaves rows unrouted', async () => {
+    makeBuilder({ data: requested, error: null });
+    rpcSpy.mockReset().mockImplementation((name: string) => Promise.resolve(name === 'procurement_open_commitments'
+      ? { data: null, error: { message: 'commitments failed' } } : { data: [route], error: null }));
+    await expect(listProcurementsByProject('proj-1')).rejects.toThrow('commitments failed');
+    makeBuilder({ data: requested, error: null });
+    rpcSpy.mockReset().mockImplementation((name: string) => Promise.resolve(name === 'procurement_open_commitments'
+      ? { data: [{ procurement_id: 'pr1', amount: 7 }], error: null } : { data: null, error: { message: 'routes failed' } }));
+    const out = await listProcurementsByProject('proj-1');
+    expect(out.map((r) => [r.id, r.open_commitment, r.approvalRoute])).toEqual([['pr1', 7, undefined], ['pr2', undefined, undefined]]);
   });
 });
 

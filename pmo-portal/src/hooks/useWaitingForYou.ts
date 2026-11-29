@@ -23,7 +23,7 @@ import type { LeaveRequestRow } from '@/src/lib/db/leave';
 import type { AcceptanceAwaitingConfirmationRow } from '@/src/lib/db/workOrderAcceptances';
 type AwaitingImprest = Awaited<ReturnType<typeof import('@/src/lib/db/imprest').listAwaitingImprest>>;
 import { claimsAwaitingViewer } from '@/src/lib/expenses/expenseRules';
-import { availablePlanActions, availableReplenishmentActions } from '@/src/lib/imprest/imprestRules';
+import { availablePlanActions, availableReplenishmentActions, canDecideImprest } from '@/src/lib/imprest/imprestRules';
 import { approvalPopulation, pendingProcurementApprovals, type ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import { WAITING_KINDS, type WaitingKind } from '@/src/lib/approvals/waitingKinds';
 
@@ -85,13 +85,13 @@ function useLiveWaitingForYou(): WaitingForYou {
   const procurements = withoutDataLayer(() => useProcurements({ status: 'Requested', enabled: signedIn && procurementRole }), UNKNOWN as QueryRead<ProcurementWithRefs[]>);
   // Any authenticated real role can be an assigned timesheet approver; the read is caller-filtered.
   const timesheets = withoutDataLayer(() => useTimesheetsAwaitingApproval(), UNKNOWN as QueryRead<TimesheetAwaitingApproval[]>);
-  const expenses = withoutDataLayer(() => useExpenseClaimsAwaitingDecision(), UNKNOWN as QueryRead<ExpenseClaimAwaiting[]>);
+  const expenses = withoutDataLayer(() => useExpenseClaimsAwaitingDecision(expenseRole), UNKNOWN as QueryRead<ExpenseClaimAwaiting[]>);
   const invoices = withoutDataLayer(() => useInvoicesAwaitingViewer(), { rows: [], isPending: false, isError: false, enabled: false, refetch: () => undefined } as ReturnType<typeof useInvoicesAwaitingViewer>);
   // A material-request step is the viewer's whenever the database says so: the organisation's inbox setting only decides
   // whether a notification is also written, never whether the step is counted.
   const material = withoutDataLayer(() => useWaitingForMe(signedIn), UNKNOWN as QueryRead<WaitingStep[]>);
   const leave = withoutDataLayer(() => useLeaveRequests(), { ...UNKNOWN, enabled: false, prerequisitePending: false, prerequisiteError: false } as LeaveRead);
-  const imprest = withoutDataLayer(() => useImprestAwaiting(), { ...UNKNOWN, enabled: false } as ImprestRead);
+  const imprest = withoutDataLayer(() => useImprestAwaiting(canDecideImprest(realRole)), { ...UNKNOWN, enabled: false } as ImprestRead);
   // A separate caller-filtered database read (1570), never `my_waiting_decisions` and never `delivery_record`.
   const bast = withoutDataLayer(
     () => useAcceptancesAwaitingConfirmation(signedIn && bastApplicable),

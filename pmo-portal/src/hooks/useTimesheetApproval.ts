@@ -264,7 +264,7 @@ export function useEmployeeLinkConfirm() {
 
   const review = useQuery({
     queryKey: proposedLinksKey(orgId),
-    queryFn: listEmployeeMatchReview,
+    queryFn: () => listEmployeeMatchReview({ skipChoicesWhenEmpty: true }),
     enabled: Boolean(orgId),
   });
   // Preserve the existing queue-query shape for its only UI consumer, while supplying the active,

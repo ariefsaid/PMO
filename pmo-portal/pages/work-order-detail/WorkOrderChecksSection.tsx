@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { useTranslation } from 'react-i18next';
 import { Button, Combobox, FieldError, ListState, RecordSection, StatusPill, TextField, type ComboboxOption } from '@/src/components/ui';
 import { DateField } from '@/src/components/ui/DateField';
@@ -22,6 +23,7 @@ export const WorkOrderChecksSection: React.FC<Props> = ({ workOrderId, projectId
   const checks = useWorkOrderChecks(projectId, workOrderId);
   const canAdd = may('create', 'workOrderCheck');
   const people = useAssignableProfiles({ enabled: canAdd });
+  const roleLabel = usePersonRoleLabel();
   const { create, update } = useTaskMutations(projectId);
   const [name, setName] = useState('');
   const [ownerId, setOwnerId] = useState<string | null>(null);
@@ -34,7 +36,7 @@ export const WorkOrderChecksSection: React.FC<Props> = ({ workOrderId, projectId
 
   const rows = checks.data ?? [];
   const open = rows.filter((task) => task.status !== 'Done');
-  const options: ComboboxOption[] = (people.data ?? []).map((p) => ({ value: p.id, label: p.full_name, sub: p.role }));
+  const options: ComboboxOption[] = (people.data ?? []).map((p) => ({ value: p.id, label: p.full_name, sub: roleLabel(p) }));
   const fail = (err: unknown) => { const { headline, detail } = classifyMutationError(err); setError(detail || headline); };
 
   const add = (e: React.FormEvent) => {
