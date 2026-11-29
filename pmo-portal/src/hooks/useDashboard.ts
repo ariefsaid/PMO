@@ -3,10 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import {
   repositories,
   type ExecutiveDashboard, type PMDashboardProject, type WinRate, type LossBreakdown, type SalesPipeline,
-  type PipelineProject, type BudgetReviewRow, type ProjectStatus,
+  type PipelineProject, type BudgetReviewRow, type ProjectStatus, type DealProjectRow,
 } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
-import type { DealProjectRow } from '@/src/lib/db/dashboard';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
 import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 
