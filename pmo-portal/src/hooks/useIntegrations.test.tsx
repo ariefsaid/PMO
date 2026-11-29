@@ -310,6 +310,31 @@ describe('useIntegrations', () => {
     await waitFor(() => expect(integrations.listCompanies).toHaveBeenCalledWith('org-1', 'erpnext'));
   });
 
+  it('loads ERP companies only when the company picker is opened', async () => {
+    integrations.listBindings.mockResolvedValue([{ ...mockBinding, external_tier: 'erpnext' }]);
+    const client = freshClient();
+    const { result, rerender } = renderHook(({ pickerOpen }) => useIntegrations({ loadCompanies: pickerOpen }), {
+      initialProps: { pickerOpen: false }, wrapper: wrap(client),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(integrations.listCompanies).not.toHaveBeenCalled();
+    rerender({ pickerOpen: true });
+    await waitFor(() => expect(result.current.erpnextCompanies).toEqual([{ name: 'Acme Corp' }]));
+    expect(integrations.listCompanies).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads project bindings for the administration map only when ClickUp is active', async () => {
+    integrations.listBindings.mockResolvedValue([{ ...mockBinding, external_tier: 'erpnext' }]);
+    const client = freshClient();
+    const { result } = renderHook(() => useIntegrations({ projectBindingsRequireClickup: true }), { wrapper: wrap(client) });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(integrations.listProjectBindings).not.toHaveBeenCalled();
+    integrations.listBindings.mockResolvedValue([mockBinding]);
+    await act(async () => { await result.current.refetch(); });
+    await waitFor(() => expect(result.current.projectBindings).toEqual(mockProjectBindings));
+    expect(integrations.listProjectBindings).toHaveBeenCalledTimes(1);
+  });
+
   // --- Issue #677: org-scoped health cache identity + mutation refresh (AC-IRUX-009) ---
 
   it('AC-IRUX-009: the exported health-key helper scopes each service by active org', () => {

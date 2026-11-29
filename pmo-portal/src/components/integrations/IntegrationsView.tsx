@@ -34,6 +34,7 @@ export const IntegrationsView: React.FC = () => {
   const may = usePermission();
   const canManageIntegrations = may('manage', 'integration');
   const qc = useQueryClient();
+  const [setCompanyTier, setSetCompanyTier] = useState<ExternalTier | null>(null);
   const {
     orgId,
     isPending,
@@ -59,7 +60,7 @@ export const IntegrationsView: React.FC = () => {
     isCompaniesError = false,
     refetchCompanies,
     setCompany,
-  } = useIntegrations();
+  } = useIntegrations({ loadCompanies: setCompanyTier !== null, projectBindingsRequireClickup: true });
 
   // Only the ClickUp binding map reads the project list (#2115), so an org without ClickUp asks for none.
   const bindingMapVisible = isSuccess && !isError && getBinding('clickup')?.status === 'active';
@@ -109,7 +110,6 @@ export const IntegrationsView: React.FC = () => {
   const [disconnectError, setDisconnectError] = useState<string | null>(null);
   const [connectError, setConnectError] = useState<string | null>(null);
   // OD-INT-6: Company picker state for ERPNext
-  const [setCompanyTier, setSetCompanyTier] = useState<ExternalTier | null>(null);
   const [setCompanyError, setSetCompanyError] = useState<string | null>(null);
   const [taskListReview, setTaskListReview] = useState<{
     projectId: string;
