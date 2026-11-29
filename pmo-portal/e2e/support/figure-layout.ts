@@ -62,7 +62,9 @@ const companyReady: Route['ready'] = async (page, _width, language) => {
   const company = page.getByRole('region', { name: language === 'id' ? 'Angka perusahaan' : 'Company figures' });
   await expect(company.locator('.tabular').filter({ hasText: /373[.,]5/ }).first()).toBeVisible({ timeout: 20_000 });
   // The Sales card carries the weighted pipeline; the win rate and billing sit in the Analysis disclosure,
-  // opened here so their figures stay inside the geometry gate.
+  // opened here so their figures stay inside the geometry gate. Cards below the first screen read when they come
+  // near the viewport (#3180), so the person scrolls to the Sales card, as they would, before its figures exist.
+  await page.getByTestId('sales-overview').scrollIntoViewIfNeeded();
   const weighted = page.getByText(language === 'id' ? 'Pipeline terbobot' : 'Weighted pipeline', { exact: true }).locator('xpath=..');
   await expect(weighted.locator('.tabular').filter({ hasText: /75[.,]2/ }).first()).toBeVisible();
   const analysis = page.getByText(language === 'id' ? 'Analisis' : 'Analysis', { exact: true });
