@@ -1489,7 +1489,10 @@
       "noGroup": "Tanpa grup",
       "noProjects": "Belum ada proyek untuk ditambahi $t(common:terms.clientWorkOrder).",
       "project": "Proyek",
-      "projectPlaceholder": "Pilih proyek"
+      "projectPlaceholder": "Pilih proyek",
+      "useProjectBasis": "Pakai dasar pajak proyek",
+      "overrideBasis": "Pakai dasar pajak lain untuk order ini",
+      "basisFromProject": "Dari proyek."
     }
   },
   "common": {

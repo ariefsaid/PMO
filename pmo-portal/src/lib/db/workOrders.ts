@@ -54,9 +54,9 @@ function throwWrite(error: PostgrestErrorLike): never {
 
 /**
  * The create body — exactly the columns `0193 §5`'s INSERT grant admits, minus the ones the
- * origination guard refuses. `currency` is deliberately ABSENT: `stamp_currency` resolves it from
- * the caller's org and `check_work_order_project_currency` pins it to the parent project's, so a
- * client-sent currency could only ever agree or be rejected.
+ * origination guard refuses. `currency` is the parent project's (#3175): `stamp_currency` fills an
+ * unstated one from the ORG, which `check_work_order_project_currency` refuses for a project in
+ * another currency (23514), so the create states it. Omitted, the org's is stamped as before.
  *
  * ⚑ `taxTreatment` and `taxAmount` are REQUIRED, not optional-with-a-default. Both columns are
  * NOT NULL with no DB default precisely so an omission is a hard error rather than a silently
@@ -79,6 +79,7 @@ export interface WorkOrderInput {
   endDate: string | null;
   areaId?: string | null;
   groupId?: string | null;
+  currency?: string;
 }
 
 /**
@@ -314,6 +315,7 @@ export async function createWorkOrder(
       order_date: input.orderDate,
       start_date: input.startDate,
       end_date: input.endDate,
+      ...(input.currency ? { currency: input.currency } : {}),
     })
     .select()
     .single();

@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
-const { listKeepers } = vi.hoisted(() => ({ listKeepers: vi.fn() }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: { listKeepers } } } }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
+const { listKeepers, listMyDefaultKept } = vi.hoisted(() => ({ listKeepers: vi.fn(), listMyDefaultKept: vi.fn() }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: { listKeepers, listMyDefaultKept } } } }));
+const currentUserValue = { id: 'me', org_id: 'org-1', role: 'Engineer', built_in_role: null } as Record<string, unknown>;
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: currentUserValue }) }));
 
 import { useMyStockLocations } from './useStock';
 
@@ -14,6 +15,15 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 
 describe('useMyStockLocations', () => {
+  beforeEach(() => {
+    currentUserValue.id = 'me';
+    // The legacy cases run as a Project Manager level account: no storekeeper fallback applies to them.
+    currentUserValue.role = 'Project Manager';
+    currentUserValue.built_in_role = null;
+    listMyDefaultKept.mockReset();
+    listMyDefaultKept.mockResolvedValue([]);
+  });
+
   it("keeps only the locations where I am the keeper, never another keeper's", async () => {
     listKeepers.mockResolvedValue([
       { user_id: 'me', warehouse_id: 'w1' }, { user_id: 'other', warehouse_id: 'w2' }, { user_id: 'me', warehouse_id: 'w3' },
@@ -24,9 +34,12 @@ describe('useMyStockLocations', () => {
     expect(result.current.keeps('w1')).toBe(true);
     expect(result.current.keeps('w2')).toBe(false);
     expect(result.current.keeps(undefined)).toBe(false);
+    // No storekeeper role to fill: the keeperless-location fallback stays off for this account.
+    expect(result.current.keeps('w-none')).toBe(false);
   });
 
-  it('keeps nothing while unread or when I keep no location', async () => {
+  it('keeps nothing while unread or when I keep no location and fill no storekeeper role', async () => {
+    currentUserValue.role = 'Project Manager';
     listKeepers.mockResolvedValue([{ user_id: 'other', warehouse_id: 'w2' }]);
     const { result } = renderHook(() => useMyStockLocations(), { wrapper });
     expect(result.current.keepsAny).toBe(false);
@@ -39,5 +52,38 @@ describe('useMyStockLocations', () => {
     const { result } = renderHook(() => useMyStockLocations(), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.keepsAny).toBe(false);
+  });
+
+  it('2825 RR-3: the locations the server keeps for me by default are kept, and only those', async () => {
+    currentUserValue.role = 'Engineer';
+    listKeepers.mockResolvedValue([{ user_id: 'other', warehouse_id: 'w1' }]);
+    listMyDefaultKept.mockResolvedValue(['w-site']);
+    const { result } = renderHook(() => useMyStockLocations(), { wrapper });
+    await waitFor(() => expect(result.current.keeps('w-site')).toBe(true));
+    expect(result.current.keepsAny).toBe(true);
+    // A keeperless central store the server does not list is not kept (the scope is the server's).
+    expect(result.current.keeps('w-central')).toBe(false);
+    expect(result.current.keeps('w1')).toBe(false);
+  });
+
+  it('2825 RR-3: an unreadable keeper list grants no default', async () => {
+    currentUserValue.role = 'Engineer';
+    listKeepers.mockRejectedValue(new Error('x'));
+    listMyDefaultKept.mockResolvedValue(['w-site']);
+    const { result } = renderHook(() => useMyStockLocations(), { wrapper });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    await waitFor(() => expect(listMyDefaultKept).toHaveBeenCalled());
+    expect(result.current.keeps('w-site')).toBe(false);
+    expect(result.current.keepsAny).toBe(false);
+  });
+
+  it('2825 RR-3: an unreadable default list grants no default and keeps the named locations', async () => {
+    listKeepers.mockResolvedValue([{ user_id: 'me', warehouse_id: 'w1' }]);
+    listMyDefaultKept.mockRejectedValue(new Error('x'));
+    const { result } = renderHook(() => useMyStockLocations(), { wrapper });
+    await waitFor(() => expect(result.current.keeps('w1')).toBe(true));
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    expect(result.current.isError).toBe(false);
+    expect(result.current.keeps('w-site')).toBe(false);
   });
 });
