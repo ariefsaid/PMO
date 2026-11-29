@@ -1128,6 +1128,8 @@
     "choose": "Choose a built-in role",
     "addButton": "Add",
     "save": "Save",
+    "resetDefault": "Reset to default",
+    "usingDefault": "The default is Buyer. You can change this list or reset it later.",
     "saved": "Who can order purchases saved",
     "onlyAdmin": "Only an Admin can change this.",
     "turnOn": "Turn on built-in roles in Administration > People > Built-in roles to name roles that can order."
@@ -1155,5 +1157,7 @@
   },
   "linkedDocuments": {
     "error": "Couldn't load linked accounting documents"
-  }
+  },
+  "viTaxRequiredHint": "State the tax treatment and the tax amount to record this invoice — enter 0 if there is no tax. Whether the amount already includes tax cannot be worked out afterwards.",
+  "quoteTotalInvalid": "Quoted total must be greater than 0 with no more than 2 decimal places."
 }

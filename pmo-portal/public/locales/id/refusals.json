@@ -180,6 +180,7 @@
   "MRQ_NO_DESTINATION": "Proyek $t(common:terms.clientWorkOrder) ini belum punya lokasi lapangan, yard, atau staging untuk tujuan kirim. Tambahkan dulu.",
   "MRQ_OUT_OF_ORDER": "Langkah {{step}} belum giliran. Langkah diputuskan berurutan.",
   "MRQ_OVER_PLAN_REASON": "Baris {{line}} melebihi rencananya. Tulis alasan 1 sampai 500 karakter.",
+  "MRQ_NO_PLAN_REASON": "Baris {{line}} belum punya rencana. Tulis alasan 1 sampai 500 karakter.",
   "MRQ_PIN_FORBIDDEN": "Hanya Admin atau manajer proyek yang dapat menetapkan penyetuju sebuah langkah.",
   "MRQ_PIN_INVALID": "Penyetuju harus anggota aktif yang memegang peran langkah ini.",
   "MRQ_REASON_REQUIRED": "Tulis alasan 1 sampai 500 karakter untuk pengembalian atau penolakan.",
@@ -563,5 +564,6 @@
   "IMPORT_TOO_MANY": "Impor paling banyak 500 perintah kerja sekaligus.",
   "IMPORT_ROW": "Baris {{row}} ditolak, jadi tidak ada yang diimpor: {{reason}}",
   "EQ_TERMS_OWNED": "Syarat sewa hanya dapat diisi pada mesin sewaan. Minta Admin mengubah kepemilikannya terlebih dahulu.",
-  "SCH_RECIPIENT_FORBIDDEN": "Pilih anggota dan peran aktif di organisasi Anda yang dapat membaca laporan ini."
+  "SCH_RECIPIENT_FORBIDDEN": "Pilih anggota dan peran aktif di organisasi Anda yang dapat membaca laporan ini.",
+  "EXPD_RENEW_ONLY": "Petugas peralatan hanya dapat memperbarui dokumen ini, bukan menambah, mengarsipkan atau mengubah hal lain."
 }

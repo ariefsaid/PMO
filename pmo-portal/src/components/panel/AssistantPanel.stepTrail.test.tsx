@@ -11,7 +11,7 @@
  * DAL mocks incl. getRunHeartbeat). No live agent-chat call.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
@@ -119,7 +119,7 @@ describe('AssistantPanel live step trail', () => {
     // (render finding 2026-07-07 — a sub-second flash between the tool call and its result
     // is unreadable), so it REPLACES the static "Working…" line once a step has landed:
     //   (a) step event drains → trail shows the friendly current row (spinner);
-    //   (b) tool event drains → that row flips to done (✓ + "0 found");
+    //   (b) tool event drains → that row flips to done (✓ + "0 results");
     //   (c) assistant narration drains → the trail PERSISTS (it does NOT revert to "Working…"
     //       — the persistent checklist is the whole point); only a terminal status clears it.
     let releaseTool!: () => void;
@@ -158,20 +158,25 @@ describe('AssistantPanel live step trail', () => {
 
     // (a) Step event drained → the persistent trail shows the friendly current row, NOT the
     // neutral "Working…" (the trail replaces the streaming indicator once a step has landed).
+    // The panel rebuild shows the label twice: the live status line and the trail row (inside
+    // the "Thought for" disclosure), so the trail assertions read the trail list itself.
+    const trail = () => screen.getByRole('list', { name: /assistant activity/i });
     await waitFor(() => {
-      expect(screen.getByText(/Checking your projects/)).toBeInTheDocument();
+      expect(within(trail()).getByText(/Checking your projects/)).toBeInTheDocument();
     });
+    expect(screen.getByRole('status')).toHaveTextContent(/Checking your projects/);
     expect(screen.queryByText('Working…')).not.toBeInTheDocument();
 
     // The step is ephemeral: it is NOT added to the transcript as a card or bubble.
     expect(screen.queryAllByTestId('assistant-bubble')).toHaveLength(0);
 
-    // (b) Release the tool event → the row flips to done (✓ + the rowCount detail). The trail
+    // (b) Release the tool event → the row flips to done (✓, "Done" + the rowCount detail). The trail
     // still carries the friendly label; it does not revert to "Working…".
     act(() => releaseTool());
     await waitFor(() => {
-      expect(screen.getByText(/0 found/)).toBeInTheDocument();
+      expect(within(trail()).getByText(/^0 results$/)).toBeInTheDocument();
     });
+    expect(within(trail()).getByText('Done')).toBeInTheDocument();
     expect(screen.queryByText('Working…')).not.toBeInTheDocument();
 
     // (c) Release the assistant narration → the model resumed → the trail PERSISTS (it does
@@ -180,7 +185,7 @@ describe('AssistantPanel live step trail', () => {
     await waitFor(() => {
       expect(screen.getByText(/You have 0 projects/)).toBeInTheDocument();
     });
-    expect(screen.getByText(/Checking your projects/)).toBeInTheDocument();
+    expect(within(trail()).getByText(/Checking your projects/)).toBeInTheDocument();
     expect(screen.queryByText('Working…')).not.toBeInTheDocument();
 
     // Finish the run → terminal clears the trail and the indicator unmounts entirely.

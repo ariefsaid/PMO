@@ -893,7 +893,7 @@
     "date": "Tanggal publikasi",
     "rate": "IDR per USD",
     "source": "Sumber",
-    "denied": "Kurs tersedia bagi Finance dan Admin.",
+    "denied": "Kurs tersedia bagi Keuangan dan Admin.",
     "saved": "Kurs disimpan: {{new}} baru, {{changed}} diubah, {{unchanged}} tidak berubah.",
     "orgCurrencyError": "Mata uang organisasi tidak dapat ditentukan.",
     "loadError": "Kurs tidak dapat dimuat",

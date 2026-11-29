@@ -1,0 +1,80 @@
+{
+  "entities": [
+    {
+      "key": "safety_permits",
+      "table": "safety_permits",
+      "description": {
+        "en": "Safety permits: number, type, validity window and state of each permit.",
+        "id": "Izin keselamatan: nomor, jenis, masa berlaku, dan status tiap izin."
+      },
+      "aliases": ["safety permit", "permit", "izin keselamatan", "izin kerja", "permit kerja"],
+      "include": ["id", "day_id", "permit_number", "type_id", "valid_from", "valid_to", "state"],
+      "sum": [],
+      "group": ["day_id", "type_id", "state"],
+      "planKey": "incidents",
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "safety_fitness_checks",
+      "table": "safety_fitness_checks",
+      "description": {
+        "en": "Fitness-to-work checks recorded on a safety day, with their result.",
+        "id": "Pemeriksaan kelayakan kerja yang dicatat pada hari keselamatan, beserta hasilnya."
+      },
+      "aliases": ["fitness check", "fitness to work", "pemeriksaan kelayakan", "cek kesehatan", "kelayakan kerja"],
+      "include": ["id", "day_id", "worker_id", "check_type_id", "result", "note"],
+      "sum": [],
+      "group": ["day_id", "check_type_id", "result"],
+      "planKey": "incidents",
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "safety_toolbox_talks",
+      "table": "safety_toolbox_talks",
+      "description": {
+        "en": "Toolbox talks: the topic and time held for each safety day.",
+        "id": "Toolbox talk: topik dan waktu pelaksanaan tiap hari keselamatan."
+      },
+      "aliases": ["toolbox talk", "toolbox", "safety talk", "toolbox talk keselamatan", "arahan keselamatan"],
+      "include": ["id", "day_id", "topic", "held_at"],
+      "sum": [],
+      "group": ["day_id"],
+      "planKey": "incidents",
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "safety_days",
+      "table": "safety_days",
+      "description": {
+        "en": "Safety days: the daily safety record per project and work order.",
+        "id": "Hari keselamatan: catatan keselamatan harian per proyek dan perintah kerja."
+      },
+      "aliases": ["safety day", "safety days", "harian keselamatan", "hari keselamatan", "catatan keselamatan"],
+      "include": ["id", "project_id", "work_order_id", "work_date", "status", "version", "correction_reason", "submitted_at", "created_at"],
+      "sum": [],
+      "group": ["project_id", "work_order_id", "status"],
+      "planKey": "incidents",
+      "money": false,
+      "wave": 2
+    },
+    {
+      "key": "site_checkpoints",
+      "table": "site_checkpoints",
+      "description": {
+        "en": "Site checkpoints: timed checkpoints per work order or crew, recorded or due.",
+        "id": "Titik pemeriksaan lapangan: titik terjadwal per perintah kerja atau regu, tercatat atau jatuh tempo."
+      },
+      "aliases": ["checkpoint", "site checkpoint", "titik pemeriksaan", "patroli", "checkpoint lapangan"],
+      "include": ["id", "work_order_id", "crew_id", "work_date", "name", "marks_work_start", "due_at", "grace_minutes", "photo_required", "recorded_at", "note"],
+      "sum": [],
+      "group": ["work_order_id", "crew_id", "work_date"],
+      "readRoles": ["Admin", "Executive", "Project Manager", "Engineer"],
+      "planKey": "incidents",
+      "money": false,
+      "wave": 2
+    }
+  ]
+}

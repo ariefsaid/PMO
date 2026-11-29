@@ -82,7 +82,7 @@ describe('PromptBar attachment affordance', () => {
     });
     expect(onAttachFile).not.toHaveBeenCalled();
 
-    const send = screen.getByRole('button', { name: 'Send message' });
+    const send = screen.getByRole('button', { name: 'Send' });
     expect(send).toBeEnabled();
     await user.click(send);
     expect(props.onSend).toHaveBeenCalledOnce();
@@ -186,7 +186,7 @@ describe('Composer send while an upload is in flight (T-10)', () => {
   it('disables Send and ignores Enter while uploading', async () => {
     const user = userEvent.setup();
     const props = renderPromptBar({ value: 'with the file', uploading: true });
-    expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: 'Ask a question' }), '{Enter}');
     expect(props.onSend).not.toHaveBeenCalled();
   });

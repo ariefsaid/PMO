@@ -8,13 +8,14 @@
  * No live agent-chat call.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
 import { AgentRuntimeContext } from '@/src/lib/agent/runtime/AgentRuntimeContext';
 import type { AgentEvent, AgentRuntime, AgentRun } from '@/src/lib/agent/runtime/port';
 import { AssistantPanel } from './AssistantPanel';
+import { EXAMPLE_QUESTIONS } from './emptyState.constants';
 import { useAssistantHotkey } from '@/src/hooks/useAssistantHotkey';
 import { axeViolations } from '../__tests__/axe';
 import * as features from '@/src/lib/features';
@@ -39,7 +40,10 @@ vi.mock('@/src/lib/db/agentEvents', () => ({
 // getRunHeartbeat on its 5s tick while a run is active — mocked here so these component tests
 // never touch the real supabase client. Defaults to a fresh (non-stale) heartbeat; the
 // StuckRunBanner test below overrides this per-case to simulate a genuinely wedged run.
-const getRunHeartbeatMock = vi.fn().mockResolvedValue({ last_progress_at: new Date().toISOString(), status: 'running' });
+const getRunHeartbeatMock = vi.fn().mockImplementation(async () => ({
+  last_progress_at: new Date().toISOString(),
+  status: 'running',
+}));
 vi.mock('@/src/lib/db/agentRuns', () => ({
   getRunHeartbeat: (...args: unknown[]) => getRunHeartbeatMock(...args),
 }));
@@ -336,7 +340,7 @@ describe('AssistantPanel', () => {
     await user.type(live, 'next question{Enter}');
     expect(live).toHaveValue('next question');
     expect(runtime.createRunSpy).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /send message/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^send$/i })).not.toBeInTheDocument();
     // #2047: the working cue is the chat's last row, directly under the question
     expect(screen.getByTestId('chat-scroll')).toContainElement(screen.getByText('Working on your answer'));
   });
@@ -358,7 +362,7 @@ describe('AssistantPanel', () => {
     // After completion, Send should be enabled and Stop absent
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
-      const sendBtn = screen.queryByRole('button', { name: /send message/i });
+      const sendBtn = screen.queryByRole('button', { name: /^send$/i });
       expect(sendBtn).toBeInTheDocument();
     });
   });
@@ -366,7 +370,7 @@ describe('AssistantPanel', () => {
   it('AC-AP-011 empty textarea → Send disabled', () => {
     renderPanel();
 
-    const sendBtn = screen.getByRole('button', { name: /send message/i });
+    const sendBtn = screen.getByRole('button', { name: /^send$/i });
     expect(sendBtn).toBeDisabled();
   });
 
@@ -402,7 +406,7 @@ describe('AssistantPanel', () => {
       makeEvent('artifact', { runId, payload: { kind: 'widget', widget: {
         kind: 'data_table',
         columns: [{ key: 'name', label: 'Project' }, { key: 'variance', label: 'Variance' }],
-        rows: [{ id: 'p-alpha', name: 'Refinery Expansion Alpha', variance: '$42,000' }, { id: 'p-beta', name: 'Pipeline Retrofit Beta', variance: '$8,500' }],
+        rows: [{ id: 'p-alpha', name: 'Sample project one', variance: '$42,000' }, { id: 'p-beta', name: 'Sample project two', variance: '$8,500' }],
         caption: 'Over-budget projects',
       } } }),
       makeEvent('status', { runId, payload: { status: 'completed' } }),
@@ -410,8 +414,8 @@ describe('AssistantPanel', () => {
     const { container } = renderPanel({ runtime });
     await user.type(screen.getByRole('textbox', { name: /ask a question/i }), 'show me over-budget projects{Enter}');
     expect(await screen.findByRole('columnheader', { name: 'Project' })).toBeVisible();
-    expect(screen.getByRole('cell', { name: 'Refinery Expansion Alpha' })).toBeVisible();
-    expect(screen.getByRole('cell', { name: 'Pipeline Retrofit Beta' })).toBeVisible();
+    expect(screen.getByRole('rowheader', { name: /Sample project one/ })).toBeVisible();
+    expect(screen.getByRole('rowheader', { name: /Sample project two/ })).toBeVisible();
     expect(screen.queryByText(/\| Project \|/)).not.toBeInTheDocument();
     expect(container.querySelector('pre')).toBeNull();
   });
@@ -430,9 +434,8 @@ describe('AssistantPanel', () => {
     await user.type(textarea, 'show projects');
     await user.keyboard('{Enter}');
 
-    await waitFor(() => {
-      expect(screen.getByText(/Looked up projects/i)).toBeInTheDocument();
-    });
+    await user.click((await screen.findAllByText('1 tool call'))[0]);
+    expect(within(screen.getByRole('list', { name: 'Tool calls' })).getByText('projects')).toBeInTheDocument();
 
     // Should not be an assistant bubble
     expect(screen.queryByTestId('assistant-bubble')).not.toBeInTheDocument();
@@ -467,7 +470,7 @@ describe('AssistantPanel', () => {
     // Composer should be re-enabled (Send button present, not Stop)
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /send message/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^send$/i })).toBeInTheDocument();
     });
   });
 
@@ -562,24 +565,21 @@ describe('AssistantPanel', () => {
     expect(screen.queryByTestId('assistant-bubble')).not.toBeInTheDocument();
   });
 
-  it('AC-AP-018 click a chip → fills composer; createRun NOT called', async () => {
+  it('AC-ACG-039 clicking a suggestion sends it through the composer path', async () => {
     const user = userEvent.setup();
     const runtime = makeFakeRuntime([]);
     renderPanel({ runtime });
 
-    // Find the first example chip
-    const chip = screen.getAllByRole('button').find((b) =>
-      b.textContent?.includes('projects'),
-    );
-    expect(chip).toBeDefined();
+    const question = EXAMPLE_QUESTIONS[0];
+    const chip = screen.getByRole('button', { name: question });
 
     await user.click(chip!);
 
-    const textarea = screen.getByRole('textbox', { name: /ask a question/i });
-    // Composer should be filled with the chip text
-    expect(textarea).toHaveValue(chip!.textContent ?? '');
-    // createRun should NOT be called
-    expect(runtime.createRunSpy).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(runtime.createRunSpy).toHaveBeenCalledTimes(1);
+      expect(runtime.createRunSpy).toHaveBeenCalledWith({ goal: question });
+    });
+    expect(await screen.findByText(question)).toBeInTheDocument();
   });
 
   it('AC-AP-019 Stop → control(runId, cancel); Stopped notice; composer re-enabled', async () => {
@@ -632,7 +632,7 @@ describe('AssistantPanel', () => {
     // Composer re-enabled (Send present, not Stop)
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /send message/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^send$/i })).toBeInTheDocument();
     });
   });
 
@@ -775,9 +775,10 @@ describe('AssistantPanel', () => {
     try {
       expect(await screen.findByRole('button', { name: /stop generating/i })).toBeVisible();
     } finally { release(); }
-    expect(await screen.findByText(/looked up projects/i)).toBeVisible();
+    await user.click((await screen.findAllByText('1 tool call'))[0]);
+    expect(within(screen.getByRole('list', { name: 'Tool calls' })).getByText('projects')).toBeVisible();
     expect(await screen.findByText(/5 active projects/i)).toBeVisible();
-    await waitFor(() => expect(screen.getByRole('button', { name: /send message/i })).toBeVisible());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^send$/i })).toBeVisible());
     expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
     act(toggle);
     expect(panel).toHaveAttribute('inert');
@@ -884,6 +885,25 @@ describe('AssistantPanel', () => {
     expect(screen.getByText(/ask your agent/i)).toBeInTheDocument();
   });
 
+  it('offers panel display options from the conversation header', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+
+    const options = screen.getByRole('button', { name: 'Options' });
+    expect(options).toHaveAttribute('aria-expanded', 'false');
+    await user.click(options);
+
+    const menu = screen.getByRole('group', { name: 'Assistant options' });
+    expect(menu).toBeInTheDocument();
+    const panel = document.querySelector('[data-testid="assistant-panel"]');
+    const previousMode = panel?.getAttribute('data-panel-mode');
+    const nextModeLabel = previousMode === 'overlay' ? 'Dock' : 'Overlay';
+    await user.click(within(menu).getByRole('button', { name: nextModeLabel }));
+
+    expect(panel).toHaveAttribute('data-panel-mode', previousMode === 'overlay' ? 'docked' : 'overlay');
+    expect(screen.queryByRole('group', { name: 'Assistant options' })).not.toBeInTheDocument();
+  });
+
   // ── A3 Approve/Deny chip (Tasks 23) — AC-AW-013..017 ─────────────────────
 
   it('AC-AW-013 needs-approval event → chip renders with humanSummary; composer Send disabled', async () => {
@@ -919,7 +939,7 @@ describe('AssistantPanel', () => {
     // Composer is disabled while in needs-approval phase:
     // either no Send button (replaced by Stop) OR Send button is disabled.
     await waitFor(() => {
-      const sendBtn = screen.queryByRole('button', { name: /send message/i });
+      const sendBtn = screen.queryByRole('button', { name: /^send$/i });
       const stopBtn = screen.queryByRole('button', { name: /stop generating/i });
       // One of: Send absent (running=true → Stop shown) OR Send present+disabled
       const composerDisabled = !sendBtn || stopBtn !== null;
@@ -1040,9 +1060,32 @@ describe('AssistantPanel', () => {
     // Composer re-enables after completed
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
-      const sendBtn = screen.queryByRole('button', { name: /send message/i });
+      const sendBtn = screen.queryByRole('button', { name: /^send$/i });
       expect(sendBtn).toBeInTheDocument();
     });
+  });
+
+  it('AC-ACG-044 keeps a database refusal message in the approval card without a second generic error card', async () => {
+    const user = userEvent.setup();
+    const runId = 'approval-refused-run';
+    let callCount = 0;
+    const runtime = makeFakeRuntime([], runId);
+    runtime.subscribeSpy.mockImplementation(() => {
+      callCount += 1;
+      return makeAsyncIterable(callCount === 1
+        ? [makeEvent('status', { runId, payload: { status: 'needs-approval', pendingId: 'refused-pending', actionName: 'submit_material_request', humanSummary: 'Submit material request', structuredArgs: { project: 'North site' } } })]
+        : [makeEvent('status', { runId, payload: { status: 'errored', error: 'APPROVAL_REFUSED', kind: 'approval-refused', pendingId: 'refused-pending', message: 'The request is no longer available.' } })]);
+    });
+    renderPanel({ runtime });
+
+    await user.type(screen.getByRole('textbox', { name: /ask a question/i }), 'Submit the request');
+    await user.keyboard('{Enter}');
+    await screen.findByRole('button', { name: /approve/i });
+    await user.click(screen.getByRole('button', { name: /approve/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The request is no longer available.');
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
   });
 
   it('AC-AW-016 after chip approved: no enabled Approve/Deny buttons (no re-approval)', async () => {
@@ -1343,7 +1386,7 @@ describe('AssistantPanel', () => {
     await waitFor(() => {
       expect(listAgentThreadsMock).toHaveBeenCalled();
     });
-    expect(await screen.findByRole('list', { name: /recent conversations/i })).toBeInTheDocument();
+    expect(await screen.findByRole('tablist', { name: /recent conversations/i })).toBeInTheDocument();
     expect(await screen.findByText('Earlier conversation')).toBeInTheDocument();
   });
 
@@ -1371,12 +1414,12 @@ describe('AssistantPanel', () => {
     renderPanel();
 
     await user.click(screen.getByRole('button', { name: /history/i }));
-    const threadBtn = await screen.findByRole('button', { name: /resume me/i });
+    const threadBtn = await screen.findByRole('tab', { name: /resume me/i });
     await user.click(threadBtn);
 
     // Region collapses after selecting a thread.
     await waitFor(() => {
-      expect(screen.queryByRole('list', { name: /recent conversations/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tablist', { name: /recent conversations/i })).not.toBeInTheDocument();
     });
   });
 
@@ -1433,7 +1476,7 @@ describe('AssistantPanel', () => {
     renderPanel();
 
     await user.click(screen.getByRole('button', { name: /history/i }));
-    const threadBtn = await screen.findByRole('button', { name: /resume me/i });
+    const threadBtn = await screen.findByRole('tab', { name: /resume me/i });
     await user.click(threadBtn);
 
     await waitFor(() => {
@@ -1462,13 +1505,13 @@ describe('AssistantPanel', () => {
     renderPanel();
 
     await user.click(screen.getByRole('button', { name: /history/i }));
-    const threadBtn = await screen.findByRole('button', { name: /never sent/i });
+    const threadBtn = await screen.findByRole('tab', { name: /never sent/i });
     await user.click(threadBtn);
 
     // No crash; listRunEvents is never called for a thread with no runs; the
     // History region still closes and the empty-transcript state renders.
     await waitFor(() => {
-      expect(screen.queryByRole('list', { name: /recent conversations/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tablist', { name: /recent conversations/i })).not.toBeInTheDocument();
     });
     expect(listRunEventsMock).not.toHaveBeenCalled();
   });

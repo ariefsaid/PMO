@@ -7,7 +7,8 @@ import { emitServerEvent } from '../_shared/posthogServer.ts';
 import type { ModelClient, ModelMessage, ModelResponse } from '../_shared/modelClient.ts';
 import { serverTelemetryEnabled } from '../_shared/posthogServer.ts';
 import { evalSampled, isAllowedJudgeModel, runJudge } from './aiJudge.ts';
-import { detectMissingTool, routeTemplate } from './missingTool.ts';
+import { detectMissingTool, isEmptyFindResult, routeTemplate } from './missingTool.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
 
 /**
  * Per-run AI telemetry (#1532 S1). Created once in agentChatHandler, carried on `deps.ai`.
@@ -31,6 +32,8 @@ export interface AiRunContext {
   /** S4 (FR-PLN-009): the app route the turn was asked from (`req.context.route`, ADR-0045 §3). Templated
    *  before it is sent — ids never leave the app. */
   route?: string;
+  /** S5 (FR-ACG-009, FR-ACG-080): the tool-set mode of the turn; recorded with the catalog version. */
+  toolMode?: string;
 }
 
 export interface AiRunTelemetry {
@@ -63,6 +66,7 @@ export function createAiRunTelemetry(ctx: AiRunContext): AiRunTelemetry {
   let ready: Promise<void> = Promise.resolve();
   let lastGeneration: string | undefined;
   let catalog: string[] = [];
+  let lastFindEmpty = false;
   let question = '';
   let answer = '';
   const tools: { name: string; error: boolean }[] = [];
@@ -103,7 +107,7 @@ export function createAiRunTelemetry(ctx: AiRunContext): AiRunTelemetry {
         costUsd: clampUsageValue(u.total_cost), latencySeconds: latencyMs / 1000,
         isError: !!err, httpStatus: err?.status ?? 200, action: ctx.action, orgId,
         cachedTokens: clampUsageValue(u.cached_tokens), reasoningTokens: clampUsageValue(u.reasoning_tokens),
-        errorCode: err?.code, link,
+        errorCode: err?.code, link, catalogVersion: CATALOG.version, toolMode: ctx.toolMode,
         text: textOk() && input
           ? {
             input: input.filter((m) => m.role !== 'system').slice(-MAX_CONTEXT_MESSAGES).map(toText),
@@ -126,6 +130,7 @@ export function createAiRunTelemetry(ctx: AiRunContext): AiRunTelemetry {
       else if (ev.type === 'assistant' && ev.text) answer = ev.text;
       else if (ev.type === 'tool') {
         const p = ev.payload as { name?: string; result?: unknown } | undefined;
+        if (p?.name === 'find') lastFindEmpty = isEmptyFindResult(p.result);
         if (p?.name) tools.push({ name: p.name, error: !!p.result && typeof p.result === 'object' && 'error' in (p.result as object) });
       }
     },
@@ -134,6 +139,7 @@ export function createAiRunTelemetry(ctx: AiRunContext): AiRunTelemetry {
       later(() => emitAiTrace('agent-chat', {
         traceId: ctx.runId, sessionId: ctx.threadId ?? ctx.runId, latencySeconds: (Date.now() - startedAt) / 1000,
         isError: status === 'errored', errorCode, orgId, action: ctx.action, link,
+        catalogVersion: CATALOG.version, toolMode: ctx.toolMode,
         text: textOk() ? { input: question, output: answer } : undefined,
       }));
       // S4 (FR-PLN-009 / AC-PLN-007): the assistant answered that it has no tool for the request.
@@ -141,7 +147,7 @@ export function createAiRunTelemetry(ctx: AiRunContext): AiRunTelemetry {
       // produce two signals. Only a COMPLETED answer counts (a partial draft is not an answer), and the
       // payload carries the org, the templated route and a coarse module guess: no answer or question
       // text, and the SERVER_EVENT_ALLOWLIST entry for this event has no text key at all.
-      const missing = status === 'completed' ? detectMissingTool({ question, answer }) : null;
+      const missing = status === 'completed' ? detectMissingTool({ question, answer, findMissed: lastFindEmpty }) : null;
       if (missing) {
         const route = routeTemplate(ctx.route);
         later(() => emitServerEvent('agent_missing_tool', 'agent-chat', {

@@ -73,7 +73,8 @@ describe('job-role rights (2040–2047)', () => {
     expect(can('approve', 'dailySiteReport', as('Engineer', 'site_supervisor', { record, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(true);
     expect(can('revise', 'dailySiteReport', as('Engineer', 'site_supervisor', { record, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(true);
     expect(can('approve', 'dailySiteReport', as('Engineer', 'site_supervisor', { record: { author_id: 'me' }, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(false);
-    expect(can('approve', 'dailySiteReport', as('Project Manager', 'project_control_manager', { record, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(false);
+    // 2835: the Project Control Manager validates on every project by its own rule; another manager-tier job role does not.
+    expect(can('approve', 'dailySiteReport', as('Project Manager', 'construction_manager', { record, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(false);
     expect(can('approve', 'dailySiteReport', as('Finance', null, { record }))).toBe(true);
     expect(can('approve', 'dailySiteReport', as('Finance', null, { record: { author_id: 'me' } }))).toBe(false);
   });

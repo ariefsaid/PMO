@@ -1,0 +1,359 @@
+{
+  "actions": [
+    {
+      "fixed": {},
+      "aliases": [
+        "task",
+        "tugas",
+        "todo"
+      ],
+      "name": "create_task",
+      "kind": "insert",
+      "target": "tasks",
+      "description": {
+        "en": "Create a task on a project",
+        "id": "Buat tugas pada proyek"
+      },
+      "summary": {
+        "en": "Create task {name}",
+        "id": "Buat tugas {name}"
+      },
+      "job": "ENG-11, PM-9",
+      "group": "everyone",
+      "can": {
+        "action": "create",
+        "entity": "task"
+      },
+      "args": [
+        {
+          "name": "project",
+          "param": "project_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "Project id",
+            "id": "Id proyek"
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "Task name",
+            "id": "Nama tugas"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "assignee",
+          "param": "assignee_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Assignee id",
+            "id": "Id penanggung jawab"
+          }
+        },
+        {
+          "name": "startDate",
+          "param": "start_date",
+          "type": "date",
+          "required": false,
+          "description": {
+            "en": "Start date",
+            "id": "Tanggal mulai"
+          }
+        },
+        {
+          "name": "endDate",
+          "param": "end_date",
+          "type": "date",
+          "required": false,
+          "description": {
+            "en": "Due date",
+            "id": "Tanggal selesai"
+          }
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Description",
+            "id": "Deskripsi"
+          },
+          "maxLength": 2000
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "timesheet",
+        "hours",
+        "lembar waktu",
+        "jam kerja"
+      ],
+      "name": "save_timesheet_week",
+      "kind": "rpc",
+      "target": "save_timesheet_week",
+      "description": {
+        "en": "Save my timesheet week as a draft",
+        "id": "Simpan lembar waktu minggu saya sebagai draf"
+      },
+      "summary": {
+        "en": "Save timesheet week {weekStart}",
+        "id": "Simpan lembar waktu minggu {weekStart}"
+      },
+      "job": "ENG-1",
+      "group": "everyone",
+      "planKey": "timesheets",
+      "can": {
+        "action": "edit",
+        "entity": "timesheet"
+      },
+      "link": "/timesheets",
+      "args": [
+        {
+          "name": "timesheet",
+          "param": "p_timesheet_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Existing timesheet id; omit for a new week",
+            "id": "Id lembar waktu yang ada; kosongkan untuk minggu baru"
+          }
+        },
+        {
+          "name": "weekStart",
+          "param": "p_week_start_date",
+          "type": "date",
+          "required": true,
+          "description": {
+            "en": "Monday of the week",
+            "id": "Hari Senin minggu itu"
+          }
+        },
+        {
+          "name": "entries",
+          "param": "p_upserts",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "Cells to save",
+            "id": "Sel yang disimpan"
+          },
+          "items": [
+            {
+              "name": "project_id",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "Project id",
+                "id": "Id proyek"
+              }
+            },
+            {
+              "name": "entry_date",
+              "type": "date",
+              "required": true,
+              "description": {
+                "en": "Day",
+                "id": "Hari"
+              }
+            },
+            {
+              "name": "hours",
+              "type": "number",
+              "required": true,
+              "description": {
+                "en": "Hours",
+                "id": "Jam"
+              },
+              "minimum": 0,
+              "maximum": 24
+            },
+            {
+              "name": "notes",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "Note",
+                "id": "Catatan"
+              },
+              "maxLength": 500
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fixed": {
+        "p_to": "Submitted"
+      },
+      "aliases": [
+        "submit timesheet",
+        "kirim lembar waktu"
+      ],
+      "name": "submit_timesheet",
+      "kind": "rpc",
+      "target": "transition_timesheet",
+      "description": {
+        "en": "Submit my timesheet to my approver",
+        "id": "Kirim lembar waktu saya ke penyetuju"
+      },
+      "summary": {
+        "en": "Submit timesheet",
+        "id": "Kirim lembar waktu"
+      },
+      "job": "ENG-1, ENG-2",
+      "group": "everyone",
+      "planKey": "timesheets",
+      "can": {
+        "action": "edit",
+        "entity": "timesheet"
+      },
+      "link": "/timesheets",
+      "args": [
+        {
+          "name": "timesheet",
+          "param": "p_timesheet_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "Timesheet id",
+            "id": "Id lembar waktu"
+          }
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "leave",
+        "cuti",
+        "time off"
+      ],
+      "name": "submit_leave_request",
+      "kind": "rpc",
+      "target": "leave_request_submit",
+      "description": {
+        "en": "Request leave for myself",
+        "id": "Ajukan cuti untuk saya"
+      },
+      "summary": {
+        "en": "Request leave {start} to {end}",
+        "id": "Ajukan cuti {start} sampai {end}"
+      },
+      "job": "CF-HR-8",
+      "group": "everyone",
+      "can": {
+        "action": "request",
+        "entity": "leaveRequest"
+      },
+      "args": [
+        {
+          "name": "person",
+          "param": "p_person_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "My person id",
+            "id": "Id orang saya"
+          }
+        },
+        {
+          "name": "leaveType",
+          "param": "p_type_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "Leave type id",
+            "id": "Id jenis cuti"
+          }
+        },
+        {
+          "name": "start",
+          "param": "p_start",
+          "type": "date",
+          "required": true,
+          "description": {
+            "en": "First day",
+            "id": "Hari pertama"
+          }
+        },
+        {
+          "name": "end",
+          "param": "p_end",
+          "type": "date",
+          "required": true,
+          "description": {
+            "en": "Last day",
+            "id": "Hari terakhir"
+          }
+        },
+        {
+          "name": "reason",
+          "param": "p_reason",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Reason",
+            "id": "Alasan"
+          },
+          "maxLength": 500
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "absence",
+        "sick",
+        "tidak masuk",
+        "sakit"
+      ],
+      "name": "report_absence",
+      "kind": "rpc",
+      "target": "report_absence",
+      "description": {
+        "en": "Report that I am not coming in today",
+        "id": "Laporkan bahwa saya tidak masuk hari ini"
+      },
+      "summary": {
+        "en": "Report absence: {reason}",
+        "id": "Laporkan tidak masuk: {reason}"
+      },
+      "job": "CF-FC-2",
+      "group": "everyone",
+      "args": [
+        {
+          "name": "reason",
+          "param": "p_reason",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "sick or other",
+            "id": "sakit atau lainnya"
+          },
+          "enum": [
+            "sick",
+            "other"
+          ]
+        },
+        {
+          "name": "note",
+          "param": "p_note",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Note",
+            "id": "Catatan"
+          },
+          "maxLength": 500
+        }
+      ]
+    }
+  ]
+}

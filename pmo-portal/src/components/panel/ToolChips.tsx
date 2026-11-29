@@ -1,39 +1,122 @@
 /**
- * ToolChips — compact evidence for a run of tool-call AgentEvents: one chip per call with a
- * human-readable label instead of the raw payload JSON.
- * D-A2-7: "Looked up {entity} · N rows" pattern; never raw JSON. FR-AP-015; AC-AP-013.
+ * ToolChips — a compact, collapsible trace of the calls made during one assistant turn.
+ * The summary stays visible while each row shows a translated verb and a bounded object label.
  * Adapted from MIT-licensed sources; notice in ./THIRD_PARTY_NOTICE.md.
  */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { Icon } from '@/src/components/ui/icons';
 
-/** Derives a human-readable label from the tool payload (single source of truth). */
-function toolLabel(payload: unknown, t: TFunction<'assistantPanel'>): string {
-  const p = payload as { entity?: string; rowCount?: number } | undefined;
-  if (p?.entity) {
-    const entity = t(`entities.${p.entity}`, { defaultValue: p.entity });
-    return typeof p.rowCount === 'number'
-      ? t('toolChips.lookedUpRows', { entity, count: p.rowCount, defaultValue: 'Looked up {{entity}} · {{count}} rows' })
-      : t('toolChips.lookedUp', { entity, defaultValue: 'Looked up {{entity}}' });
+interface ToolPayload {
+  entity?: string;
+  rowCount?: number;
+  toolName?: string;
+  name?: string;
+  input?: unknown;
+  result?: unknown;
+}
+
+function isToolPayload(value: unknown): value is ToolPayload {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function ToolCallRow({ payload }: { payload: unknown }) {
+  const { t } = useTranslation('assistantPanel');
+  const call = isToolPayload(payload) ? payload : {};
+  const input = asRecord(call.input);
+  const result = asRecord(call.result);
+  const rawToolName = call.toolName ?? call.name;
+  // Older agent events call the generic read tool `query_entity`; newer catalog
+  // events use `read`. Keep both event shapes human-readable in the same panel.
+  const toolName = rawToolName === 'query_entity' ? 'read' : rawToolName;
+  const entityName = typeof call.entity === 'string'
+    ? call.entity
+    : typeof input.entity === 'string'
+      ? input.entity
+      : typeof result.entity === 'string'
+        ? result.entity
+        : undefined;
+  const rowCount = typeof call.rowCount === 'number'
+    ? call.rowCount
+    : typeof result.rowCount === 'number'
+      ? result.rowCount
+      : undefined;
+  if (!entityName && toolName !== 'act' && toolName !== 'find' && toolName !== 'read') {
+    return (
+      <li className="flex min-h-10 items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+        <Icon name="check" aria-hidden="true" className="size-4 shrink-0" />
+        {t('toolChips.checking', 'Checking your data…')}
+      </li>
+    );
   }
-  return t('toolChips.checking', 'Checking your data…');
+
+  const entityKey = toolName === 'act'
+    ? 'change'
+    : toolName === 'find' && !entityName
+      ? 'catalog'
+      : entityName ?? (toolName === 'read' ? 'record' : undefined);
+  const entity = entityKey
+    ? entityKey === 'record'
+      ? t('entities.record', 'records')
+      : t(`entities.${entityKey}`, { defaultValue: entityKey })
+    : undefined;
+  const verb = toolName === 'find'
+    ? t('toolChips.searching', 'Searching')
+    : toolName === 'read'
+      ? t('toolChips.reading', 'Reading')
+      : toolName === 'act'
+        ? t('toolChips.preparing', 'Preparing')
+        : t('toolChips.lookingUp', 'Looking up');
+
+  return (
+    <li className="flex min-h-10 flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-foreground">
+      <Icon name={toolName === 'read' ? 'doc' : toolName === 'act' ? 'check' : 'search'} aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <span>{verb}</span>
+      {entity && <span className="rounded bg-background px-1.5 py-0.5 text-sm text-muted-foreground">{entity}</span>}
+      {rowCount !== undefined && (
+        <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+          {t('toolChips.rowCount', { count: rowCount, defaultValue: '{{count}} rows' })}
+        </span>
+      )}
+    </li>
+  );
 }
 
 export const ToolChips: React.FC<{ payloads: unknown[] }> = ({ payloads }) => {
   const { t } = useTranslation('assistantPanel');
+  if (payloads.length === 0) return null;
+
+  const visible = payloads.slice(0, 4);
+  const overflow = payloads.slice(4);
+
   return (
-  <ul className="flex flex-wrap gap-1.5">
-    {payloads.map((payload, i) => (
-      <li
-        key={i}
-        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/40 px-2.5 py-1 text-sm text-muted-foreground"
-      >
-        <Icon name="check" aria-hidden className="size-3.5 shrink-0" />
-        <span className="tabular-nums">{toolLabel(payload, t)}</span>
-      </li>
-    ))}
-  </ul>
+    <details className="group max-w-full text-sm">
+      <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <Icon name="chev" aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        <span>{t('toolChips.callCount', { count: payloads.length, defaultValue_one: '{{count}} tool call', defaultValue_other: '{{count}} tool calls' })}</span>
+      </summary>
+      <ul className="mt-1 space-y-1.5 pl-2" aria-label={t('toolChips.listLabel', 'Tool calls')}>
+        {visible.map((payload, index) => <ToolCallRow key={index} payload={payload} />)}
+        {overflow.length > 0 && (
+          <li>
+            <details className="group/more">
+              <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-xs text-muted-foreground hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <Icon name="chev" aria-hidden="true" className="size-3.5 transition-transform group-open/more:rotate-90 motion-reduce:transition-none" />
+                {t('toolChips.more', { count: overflow.length, defaultValue: '+{{count}} more' })}
+              </summary>
+              <ul className="mt-1 space-y-1.5 pl-2">
+                {overflow.map((payload, index) => <ToolCallRow key={index + 4} payload={payload} />)}
+              </ul>
+            </details>
+          </li>
+        )}
+      </ul>
+    </details>
   );
 };

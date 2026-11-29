@@ -27,6 +27,7 @@ export const EDGE_FUNCTION_NAMES = [
   'adapter-dispatch',
   'admin-invite-user',
   'agent-chat',
+  'mcp-catalog',
   'agent-dispatch',
   'clickup-onboard',
   'clickup-sweep',

@@ -198,6 +198,9 @@ export function linePlanStatus(l: { planQty: number; priorQty: number; quantity:
   return { newTotal: total / 1000, overPlan: total > milli(l.planQty) || overSectionPlan };
 }
 
+/** #3098: the figure came from nowhere (no plan line, no allowance), so the line is "no plan yet", not "over plan". The reason is still asked. */
+export const hasNoPlan = (source: PlanSource | null | undefined): boolean => source === 'none';
+
 export type DraftLineError = 'quantityRequired' | 'reasonRequired' | 'reasonTooLong';
 
 /** Per-line form errors keyed by line index (AC-MRQ-001): an over-plan line needs a 1–500 character reason. */
@@ -215,13 +218,13 @@ export function draftLineErrors(
 }
 
 export type MaterialRequestRefusal =
-  | 'sodAuthor' | 'sodTwice' | 'outOfOrder' | 'notApprover' | 'reasonRequired' | 'overPlanReason' | 'cutoff'
+  | 'sodAuthor' | 'sodTwice' | 'outOfOrder' | 'notApprover' | 'reasonRequired' | 'overPlanReason' | 'noPlanReason' | 'cutoff'
   | 'neededBy' | 'noChain' | 'sourceRequired' | 'noDestination' | 'notKeeper' | 'notPending' | 'notDraft'
   | 'notAuthor' | 'workOrder' | 'standIn' | 'adminOnly' | 'notPinned' | 'pinForbidden' | 'pinInvalid' | 'notJobRole' | 'jobRoleOff' | 'jobRoleUnknown' | 'invalid' | 'notFound' | 'destination' | 'manyDestinations' | 'section' | 'sectionLocked' | 'unknown';
 
 const REFUSALS: Array<[string, MaterialRequestRefusal]> = [
   ['MRQ_SOD_AUTHOR', 'sodAuthor'], ['MRQ_SOD_TWICE', 'sodTwice'], ['MRQ_OUT_OF_ORDER', 'outOfOrder'],
-  ['MRQ_NOT_APPROVER', 'notApprover'], ['MRQ_NOT_JOB_ROLE', 'notJobRole'], ['MRQ_JOB_ROLE_OFF', 'jobRoleOff'], ['MRQ_JOB_ROLE_UNKNOWN', 'jobRoleUnknown'], ['MRQ_REASON_REQUIRED', 'reasonRequired'], ['MRQ_OVER_PLAN_REASON', 'overPlanReason'],
+  ['MRQ_NOT_APPROVER', 'notApprover'], ['MRQ_NOT_JOB_ROLE', 'notJobRole'], ['MRQ_JOB_ROLE_OFF', 'jobRoleOff'], ['MRQ_JOB_ROLE_UNKNOWN', 'jobRoleUnknown'], ['MRQ_REASON_REQUIRED', 'reasonRequired'], ['MRQ_OVER_PLAN_REASON', 'overPlanReason'], ['MRQ_NO_PLAN_REASON', 'noPlanReason'],
   ['MRQ_CUTOFF', 'cutoff'], ['MRQ_NEEDED_BY', 'neededBy'], ['MRQ_NO_CHAIN', 'noChain'], ['MRQ_SOURCE_REQUIRED', 'sourceRequired'],
   ['MRQ_NO_DESTINATION', 'noDestination'], ['MRQ_MANY_DESTINATIONS', 'manyDestinations'], ['STK_NOT_KEEPER', 'notKeeper'], ['MRQ_NOT_PENDING', 'notPending'],
   ['MRQ_NOT_DRAFT', 'notDraft'], ['MRQ_NOT_AUTHOR', 'notAuthor'], ['MRQ_WORK_ORDER', 'workOrder'], ['MRQ_STAND_IN', 'standIn'],

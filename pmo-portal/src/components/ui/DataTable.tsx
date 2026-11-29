@@ -328,7 +328,7 @@ export function DataTable<Row>({
   const narrowTable = useNarrowerThan(rootRef, cardBelow);
   const isDesktop = wideViewport && !narrowTable;
   // Overflow-lifecycle contract: whenever the branch decision is NOT desktop, report
-  // `onOverflowChange?.(false)` so the consumer's scroll mask (DataTableWidget's
+  // `onOverflowChange?.(false)` so the consumer's scroll mask (the assistant records table's
   // `data-table-widget-scroll-mask`) never stays painted over the mobile cards — at the
   // initial mobile render and whenever the viewport leaves desktop. The desktop module
   // owns the seam hook and unmounts on that transition, so this report lives at the

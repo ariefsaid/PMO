@@ -167,6 +167,26 @@ describe('ExpiryDocumentsCard (#2542)', () => {
     expect(screen.queryByRole('button', { name: 'Add document' })).toBeNull();
   });
 
+  it('AC-EO-ADD-001 the Equipment Officer adds an equipment document, not archives it nor adds a person\'s; the empty state does not send them to an admin', () => {
+    h.role = 'Engineer';
+    h.key = 'equipment_officer';
+    const { unmount } = renderCard('equipment');
+    expect(screen.getByRole('button', { name: 'Add document' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Archive EC-1/ })).toBeNull();
+    unmount();
+    renderCard('person');
+    expect(screen.queryByRole('button', { name: 'Add document' })).toBeNull();
+  });
+
+  it('AC-EO-ADD-001 an empty equipment record shows the Equipment Officer the plain empty text', () => {
+    h.role = 'Engineer';
+    h.key = 'equipment_officer';
+    h.docs.data = [];
+    renderCard('equipment');
+    expect(screen.getByText('No documents on this record')).toBeInTheDocument();
+    expect(screen.queryByText(/ask an administrator/)).toBeNull();
+  });
+
   it('explains an empty record and offers retry on a failed read', () => {
     h.docs.data = [];
     const { unmount } = renderCard();

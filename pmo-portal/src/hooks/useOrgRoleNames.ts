@@ -40,6 +40,6 @@ export function useApplyOrgRoleNames(): void {
 export function useBuiltInRoleName(): (key: string) => string {
   const { i18n } = useTranslation();
   const overrides = useSyncExternalStore(subscribe, getOrgRoleNames, getOrgRoleNames);
-  const language = i18n.language;
+  const language = i18n.language ?? 'en'; // undefined until i18next has detected a language
   return useCallback((key: string) => builtInRoleName(key, language, overrides), [language, overrides]);
 }

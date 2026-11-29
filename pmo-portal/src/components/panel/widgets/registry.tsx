@@ -11,9 +11,10 @@
 import React from 'react';
 import { KPITile } from '@/src/components/ui/KPITile';
 import type { WidgetPayload } from '@/src/lib/agent/widgets/schema';
-import { DataTableWidget } from './DataTableWidget';
 import { WidgetFallback } from './WidgetFallback';
 import { ChartWidget } from './ChartWidget';
+import { ContextCard } from './ContextCard';
+import { RecordsTable } from './RecordsTable';
 
 const TEXT_FALLBACK = <WidgetFallback />;
 
@@ -27,7 +28,13 @@ const TEXT_FALLBACK = <WidgetFallback />;
 export function renderWidget(widget: WidgetPayload): React.ReactElement {
   switch (widget.kind) {
     case 'data_table': {
-      return <DataTableWidget widget={widget} />;
+      return <RecordsTable widget={{ ...widget, kind: 'records_table' }} />;
+    }
+    case 'records_table': {
+      return <RecordsTable widget={widget} />;
+    }
+    case 'context_cards': {
+      return <ContextCard widget={widget} />;
     }
     case 'data_chart': {
       return <ChartWidget widget={widget} />;

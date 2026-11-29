@@ -46,7 +46,8 @@
     "withdrawn": "Permintaan ditarik",
     "requested": "Diminta",
     "retryLoad": "Coba lagi",
-    "backToList": "Kembali ke permintaan material"
+    "backToList": "Kembali ke permintaan material",
+    "noPlanReason": "Belum ada rencana: {{reason}}"
   },
   "deliveryNote": {
     "number": "Nomor",
@@ -142,7 +143,13 @@
       "total": "Total baru",
       "sectionPlan": "Rencana {{section}}"
     },
-    "savedReason": "Alasan tersimpan"
+    "savedReason": "Alasan tersimpan",
+    "noPlan": {
+      "ask": "Minta Engineer menyusun rencana pekerjaan ini dari standar pemakaian.",
+      "label": "Belum ada rencana",
+      "link": "Susun rencana dari standar pemakaian",
+      "reason": "Mengapa Anda membutuhkan ini tanpa rencana?"
+    }
   },
   "inbox": {
     "scope": "Permintaan material",
@@ -219,7 +226,8 @@
     "workOrder": "Pilih $t(common:terms.clientWorkOrder) yang dapat Anda lihat.",
     "notJobRole": "Langkah ini untuk peran bawaan yang tidak Anda pegang. Minta peran itu kepada Admin, atau serahkan langkah ini kepada orang yang memegangnya.",
     "jobRoleOff": "Aktifkan peran bawaan sebelum langkah dapat memakainya, atau pilih tingkat akses.",
-    "jobRoleUnknown": "Peran bawaan itu tidak ada. Pilih salah satu dari daftar."
+    "jobRoleUnknown": "Peran bawaan itu tidak ada. Pilih salah satu dari daftar.",
+    "noPlanReason": "Perintah kerja ini belum punya rencana. Berikan alasan permintaan."
   },
   "role": {
     "Admin": "Admin",

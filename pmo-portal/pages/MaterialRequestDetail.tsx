@@ -81,13 +81,13 @@ const MaterialRequestDetailPage: React.FC = () => {
     { key: 'item', header: t('form.item', 'Item'), rowHeader: true, cell: (l) => <div className="min-w-0 space-y-1" data-testid="mrq-detail-line">
       <span className="block break-words font-medium text-foreground">{itemName(l.itemId)}</span>
       {l.planQty !== null && l.planSource && <span className="block text-control font-normal text-muted-foreground" data-testid="mrq-detail-plan-source">{t(`form.planSource.${l.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[l.planSource])}</span>}
-      {l.overPlanReason && <span className="block break-words text-control font-normal text-foreground">{t('detail.overPlanReason', 'Over plan: {{reason}}', { reason: l.overPlanReason })}</span>}
+      {l.overPlanReason && <span className="block break-words text-control font-normal text-foreground">{l.planSource === 'none' ? t('detail.noPlanReason', 'No plan yet: {{reason}}', { reason: l.overPlanReason }) : t('detail.overPlanReason', 'Over plan: {{reason}}', { reason: l.overPlanReason })}</span>}
       {l.planQty !== null && <span className="block font-normal"><UsageWarning line={{ planQty: l.planQty, priorQty: l.priorQty ?? 0, quantity: l.quantity }} thresholds={usage.thresholds} /></span>}
     </div> },
     { key: 'quantity', header: t('detail.requested', 'Requested'), align: 'num', size: 136, cell: (l) => qty(l.quantity, l.itemId) },
     { key: 'plan', header: t('form.figures.plan', 'Plan'), align: 'num', size: 136, cell: (l) => qty(l.planQty, l.itemId) },
     { key: 'prior', header: t('form.figures.prior', 'Requested before'), align: 'num', size: 152, cell: (l) => (l.planQty === null ? null : qty(l.priorQty ?? 0, l.itemId)) },
-    { key: 'total', header: t('form.figures.total', 'New total'), align: 'num', size: 136, cell: (l) => (l.planQty === null ? null : qty((l.priorQty ?? 0) + l.quantity, l.itemId, (l.priorQty ?? 0) + l.quantity > l.planQty)) },
+    { key: 'total', header: t('form.figures.total', 'New total'), align: 'num', size: 136, cell: (l) => (l.planQty === null ? null : qty((l.priorQty ?? 0) + l.quantity, l.itemId, l.planSource !== 'none' && (l.priorQty ?? 0) + l.quantity > l.planQty)) },
   ];
   const sourceWarehouses = (warehouses ?? []).filter((w) => w.kind === 'central' && !w.archived_at);
   const retrySourceOptions = sourceWarehouses

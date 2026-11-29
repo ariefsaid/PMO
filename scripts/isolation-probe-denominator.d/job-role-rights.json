@@ -12,6 +12,9 @@
     "dsr_may_write_revenue(uuid)",
     "set_document_category_access(uuid,user_role[],text[])",
     "set_document_category_hidden_job_roles(uuid,text[])",
-    "set_procurement_supplier(uuid,uuid)"
+    "set_procurement_supplier(uuid,uuid)",
+    "wo_cost_engineer_read(uuid)",
+    "actor_engineer_work_orders()",
+    "actor_engineer_works_on(uuid)"
   ]
 }

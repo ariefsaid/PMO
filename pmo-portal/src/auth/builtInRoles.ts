@@ -109,6 +109,7 @@ export const ROLE_CAPABILITIES: readonly (readonly [string, RoleCapability])[] =
   ['billing_officer', 'billing_steps_run'],
   ['quantity_surveyor', 'billing_steps_run'],
   ['project_administrator', 'billing_steps_run'],
+  ['engineer', 'billing_steps_view'],
   ['equipment_officer', 'sees_prices'], // 2823: checks the rental vendor's invoice, which needs its amount
 ];
 

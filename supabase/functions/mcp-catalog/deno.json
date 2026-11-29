@@ -1,0 +1,12 @@
+{
+  "imports": {
+    "jose": "npm:jose@6.2.3",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.110.0",
+    "zod": "npm:zod@4.6.7",
+    "@modelcontextprotocol/sdk/client/index.js": "npm:@modelcontextprotocol/sdk@1.32.2/client/index.js",
+    "@modelcontextprotocol/sdk/client/streamableHttp.js": "npm:@modelcontextprotocol/sdk@1.32.2/client/streamableHttp.js",
+    "@modelcontextprotocol/sdk/server/mcp.js": "npm:@modelcontextprotocol/sdk@1.32.2/server/mcp.js",
+    "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js": "npm:@modelcontextprotocol/sdk@1.32.2/server/webStandardStreamableHttp.js",
+    "@/": "../../../pmo-portal/"
+  }
+}

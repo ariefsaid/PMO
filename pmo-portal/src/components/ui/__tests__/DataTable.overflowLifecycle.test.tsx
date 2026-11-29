@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import { DataTable, type Column } from '../DataTable';
-import { DataTableWidget } from '@/src/components/panel/widgets/DataTableWidget';
+import { MemoryRouter } from 'react-router';
+import { renderWidget } from '@/src/components/panel/widgets/registry';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -76,7 +77,7 @@ const columns: Column<Row>[] = [
 // Overflow-lifecycle regression (post-extraction review fix): the pre-extraction
 // component reported `onOverflowChange(false)` whenever the branch decision was NOT
 // desktop — at the initial mobile render and whenever the viewport leaves desktop —
-// so the consumer's scroll mask (DataTableWidget's `data-table-widget-scroll-mask`)
+// so the consumer's scroll mask (the assistant records table's `data-table-widget-scroll-mask`)
 // cleared. The desktop module unmounts on that transition, so the report must live
 // at the DataTable owner level, which stays mounted across the switch.
 describe('DataTable overflow lifecycle (responsive switch)', () => {
@@ -119,19 +120,20 @@ describe('DataTable overflow lifecycle (responsive switch)', () => {
     expect(onOverflowChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('unmounts the DataTableWidget scroll mask when an overflowing desktop table narrows to mobile', () => {
+  it('unmounts the assistant table scroll mask when an overflowing desktop table narrows to mobile', () => {
     const viewport = stubMatchMedia(true);
     TestResizeObserver.instances = [];
     vi.stubGlobal('ResizeObserver', TestResizeObserver);
+    // A legacy data_table payload renders through the registry's records table (the panel rebuild).
     render(
-      <DataTableWidget
-        widget={{
+      <MemoryRouter>
+        {renderWidget({
           kind: 'data_table',
           caption: 'Wide data',
           columns: [{ key: 'name', label: 'Project' }],
           rows: [{ name: 'Alpha' }, { name: 'Beta' }],
-        }}
-      />,
+        })}
+      </MemoryRouter>,
     );
 
     const scrollport = screen.getByTestId('dt-table-branch');

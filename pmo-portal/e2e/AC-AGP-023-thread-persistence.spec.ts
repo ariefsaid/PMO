@@ -211,9 +211,10 @@ test.describe('AC-AGP-023: converse, reload, transcript restored, second user ca
 
     // Open History (ThreadList) and open Ann's seeded thread.
     await panelAfterReload.getByTestId('assistant-history').click();
-    const threadList = panelAfterReload.getByRole('list', { name: /recent conversations/i });
+    // The panel rebuild shows history as a tab strip (one tab per conversation).
+    const threadList = panelAfterReload.getByRole('tablist', { name: /recent conversations/i });
     await expect(threadList).toBeVisible({ timeout: 5_000 });
-    await threadList.getByRole('button', { name: new RegExp(USER_MESSAGE.slice(0, 20)) }).click();
+    await threadList.getByRole('tab', { name: new RegExp(USER_MESSAGE.slice(0, 20)) }).click();
 
     // -- 3. Then: the full transcript is restored, in original order -------------------
     // Assert DOM order: the transcript log's items appear user-message-then-assistant-reply,
@@ -231,6 +232,8 @@ test.describe('AC-AGP-023: converse, reload, transcript restored, second user ca
     // -- 4. Second user cannot see it ---------------------------------------------------
     // Close the panel first - it is a fixed-position overlay (z-[40]) that intercepts
     // pointer events over the app header, including the Sign out button.
+    // The panel rebuild moved Close into the header's Options menu.
+    await panelAfterReload.getByRole('button', { name: 'Options' }).click();
     await panelAfterReload.getByRole('button', { name: 'Close assistant' }).click();
     await expect(panelAfterReload).not.toBeVisible({ timeout: 5_000 });
 
@@ -246,15 +249,15 @@ test.describe('AC-AGP-023: converse, reload, transcript restored, second user ca
     await expect(bobPanel).toBeVisible({ timeout: 5_000 });
     await bobPanel.getByTestId('assistant-history').click();
 
-    // ThreadList.tsx always renders the <ul> (even when empty, with zero <li>s) alongside
+    // ThreadList.tsx always renders the tab strip (even when empty, with zero tabs) alongside
     // an explicit "No conversations yet." message - an empty <ul> with no content is not
     // itself a meaningful visibility oracle, so assert on the actual goal: Bob's history
     // is genuinely empty (Ann's thread does not appear, and the empty-state message shows).
-    const bobThreadList = bobPanel.getByRole('list', { name: /recent conversations/i });
-    await expect(bobThreadList.getByRole('listitem')).toHaveCount(0);
+    const bobThreadList = bobPanel.getByRole('tablist', { name: /recent conversations/i });
+    await expect(bobThreadList.getByRole('tab')).toHaveCount(0);
     // Ann's thread never appears in Bob's ThreadList.
     await expect(
-      bobThreadList.getByRole('button', { name: new RegExp(USER_MESSAGE.slice(0, 20)) }),
+      bobThreadList.getByRole('tab', { name: new RegExp(USER_MESSAGE.slice(0, 20)) }),
     ).not.toBeVisible();
     await expect(bobPanel.getByText(/no conversations yet/i)).toBeVisible({ timeout: 5_000 });
 

@@ -24,7 +24,7 @@ function renderWithEntity(entity?: { type: string; id: string; label: string }, 
 }
 
 describe('EmptyState route-aware suggestions', () => {
-  it('AC-AT2-009 entity route shows route-aware chips that pre-fill on tap', async () => {
+  it('AC-ACG-039 entity route suggestions invoke the send callback when selected', async () => {
     const { onPick } = renderWithEntity({ type: 'project', id: 'p-1', label: 'Alpha' });
 
     const prompt = SUGGESTION_CHIPS.project[0];
@@ -35,6 +35,8 @@ describe('EmptyState route-aware suggestions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: prompt }));
     expect(onPick).toHaveBeenCalledWith(prompt);
+    expect(screen.getByText('I can find and read your data, draft requests, and submit them after you confirm.')).toBeInTheDocument();
+    expect(screen.queryByText('Answers are read-only for now.')).not.toBeInTheDocument();
   });
 
   it('AC-AT2-009 falls back to generic examples when no entity is present', () => {
@@ -75,7 +77,8 @@ describe('EmptyState Bahasa copy (D-037)', () => {
 
     expect(screen.getByRole('heading', { name: 'Tanya asisten Anda' })).toBeInTheDocument();
     expect(screen.getByText('Saya hanya dapat melihat data yang dapat Anda lihat.')).toBeInTheDocument();
-    expect(screen.getByText('Untuk saat ini, jawaban hanya dapat dibaca.')).toBeInTheDocument();
+    expect(screen.getByText('Saya dapat mencari dan membaca data, menyiapkan draf permintaan, dan mengirimkannya setelah Anda menyetujui.')).toBeInTheDocument();
+    expect(screen.queryByText('Untuk saat ini, jawaban hanya dapat dibaca.')).not.toBeInTheDocument();
     const prompt = 'Ringkas status proyek ini.';
     fireEvent.click(screen.getByRole('button', { name: prompt }));
     expect(onPick).toHaveBeenCalledWith(prompt);
