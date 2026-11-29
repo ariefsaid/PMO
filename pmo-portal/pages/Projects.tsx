@@ -78,6 +78,11 @@ const Projects: React.FC = () => {
     })
     : null;
   const displayFiltered = secondaryReadUnavailable && cachedFiltered ? cachedFiltered : filtered;
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(displayFiltered.length / pageSize)));
+  const pageRows = displayFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  useEffect(() => { setPage(1); }, [filteredSnapshotKey]);
   // Keep the table's controls and headings visible while the risk read decides which rows belong.
   const tableShellLoading = riskScopeRead && moneyPending && cachedFiltered === null && view === 'table';
   const displayIsAtRiskActual = (project: ProjectWithRefs) => {
@@ -306,7 +311,9 @@ const Projects: React.FC = () => {
           {sharedBasis && canViewMoney && <p className="mb-2 text-control text-muted-foreground md:hidden">{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
           {sharedManager && <p className="mb-2 text-control text-muted-foreground">{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           <DataTable<ProjectWithRefs>
-            rows={tableShellLoading ? [] : displayFiltered}
+            rows={tableShellLoading ? [] : pageRows}
+            total={displayFiltered.length}
+            pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
             columns={tableColumns}
             // A shared contract basis hangs under its header: the head row makes room for that second line.
             className={cn('[--table-row-min-height:40px]', sharedBasis && canViewMoney && '[--table-head-height:64px]')}

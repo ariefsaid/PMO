@@ -167,6 +167,21 @@ const renderBahasaPage = (role = 'Project Manager', initialPath = '/projects') =
   );
 };
 
+describe('Projects list paging', () => {
+  it('shows the next page without losing projects', async () => {
+    projectsState.data = Array.from({ length: 55 }, (_, index) => ({ ...seed[0], id: `page-${index}`, name: `Page project ${index}` })) as unknown as ProjectWithRefs[];
+    try {
+      renderPage();
+      expect(screen.getByText('Page project 0')).toBeInTheDocument();
+      expect(screen.queryByText('Page project 54')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      expect(screen.getByText('Page project 54')).toBeInTheDocument();
+    } finally {
+      projectsState.data = seed as unknown as ProjectWithRefs[];
+    }
+  });
+});
+
 describe('Projects index — kanban view (AC-PK-008)', () => {
   beforeEach(() => {
     sessionStorage.clear();
