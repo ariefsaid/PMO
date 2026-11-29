@@ -251,9 +251,9 @@ grant execute on function public.stock_default_keeper(uuid, uuid, uuid) to servi
 
 -- The warehouses the signed-in member keeps by default — the screens' mirror of the rule above (useMyStockLocations).
 -- It returns only the caller's own ids.
-create function public.stock_my_default_kept_warehouses() returns setof uuid
+create function public.stock_my_default_kept_warehouses() returns uuid[]
   language sql stable security definer set search_path = public, pg_temp as $$
-  select w.id from public.stock_warehouses w
+  select coalesce(array_agg(w.id), '{}') from public.stock_warehouses w
    where w.org_id = public.auth_org_id() and w.archived_at is null
      and public.stock_default_keeper(w.org_id, w.id, auth.uid())
 $$;

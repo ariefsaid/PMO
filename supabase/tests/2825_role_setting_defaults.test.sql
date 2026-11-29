@@ -280,7 +280,7 @@ select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
   'P0001 STK_NOT_KEEPER: you do not keep this warehouse',
   'AC-RSD-006 an unkeyed Engineer is refused at another project''s keeperless site');  -- mut:rsd_keeper_wo_scope
 select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
-  $$ select string_agg(w::text, ',') from public.stock_my_default_kept_warehouses() w $$), '28030000-0000-0000-0000-000000000224',
+  $$ select string_agg(w::text, ',') from unnest(public.stock_my_default_kept_warehouses()) w $$), '28030000-0000-0000-0000-000000000224',
   'AC-RSD-006 the screens'' list of default-kept locations is the work order''s keeperless site only');
 select is(pg_temp.err('28030000-0000-0000-0000-0000000000b4',
   $$ select public.stock_assert_keeper('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000220',
