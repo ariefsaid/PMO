@@ -49,6 +49,7 @@ export function bootWorker(opts: { files: string[]; buildId: string; net: Net; c
   const flags = { skipWaiting: 0, claimed: 0 };
   const self = {
     location: { origin: ORIGIN },
+    registration: { navigationPreload: { enable: async () => {} } },
     addEventListener: (type: string, h: Handler) => { handlers[type] = h; },
     skipWaiting: () => { flags.skipWaiting += 1; },
     clients: { claim: async () => { flags.claimed += 1; } },

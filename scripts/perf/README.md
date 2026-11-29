@@ -24,3 +24,9 @@ not compositor paint times; the Paint Timing entries are reported separately.
 A missing Periode is recorded as a failed observation, never a zero-time success.
 Long-task sampling can attribute native work only to the available V8 frames; inspect
 the retained Chrome timeline for causality before turning a correlation into a fix.
+
+## Installed-app open times (#3027)
+
+`node scripts/perf/serve-dist.mjs <dist> <port>` serves a production build with `public/_headers` applied;
+`node scripts/perf/app-file-cache.mjs <label> <base url> <runs> <out.json> <route>...` measures first, second,
+second-with-HTTP-cache-evicted and no-signal opens on the slow-device profile and prints medians. Local stack only.

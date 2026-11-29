@@ -117,7 +117,7 @@ describe('installed app files (#3027)', () => {
     n.respond = () => new Promise<Response>(() => {});
     const ev = await sw.fetchEvent('/', { mode: 'navigate' });
     const result = ev.responded!.then((r) => r.text());
-    await vi.advanceTimersByTimeAsync(3100);
+    await vi.advanceTimersByTimeAsync(1600);
     expect(await result).toContain('kept');
   });
 

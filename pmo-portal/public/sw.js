@@ -18,7 +18,7 @@ const PRECACHE_FILES = ['__PRECACHE_FILES__'].filter((f) => f.startsWith('/'));
 const CACHE_PREFIX = 'pmo-app-';
 const CACHE_NAME = CACHE_PREFIX + BUILD_ID;
 const SHELL_KEY = '/index.html';
-const SHELL_TIMEOUT_MS = 3000;
+const SHELL_TIMEOUT_MS = 1500;
 // Same rule as isHashedBuildFile in src/lib/build/appFileCache.ts (a test holds them together): a file whose
 // name carries a content hash, or a content-addressed language folder, never changes at its address.
 const HASHED_AREAS = [/^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/, /^\/catalogues\/[0-9a-f]{12}\/[^/]+\/[^/]+\.json$/];
@@ -53,6 +53,8 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const names = await caches.keys();
       await Promise.all(names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME).map((n) => caches.delete(n)));
+      // The shell request then starts while the worker wakes, instead of after it.
+      if (self.registration && self.registration.navigationPreload) await self.registration.navigationPreload.enable();
       await self.clients.claim();
     })(),
   );
@@ -72,9 +74,13 @@ function withTimeout(promise, ms) {
   });
 }
 
+// One handle per worker lifetime: opening the cache for every file of a page costs more than reading it.
+let cacheHandle = null;
+const appCache = () => (cacheHandle = cacheHandle || caches.open(CACHE_NAME));
+
 async function shellResponse(event) {
-  const cache = await caches.open(CACHE_NAME);
-  const network = fetch(event.request);
+  const cache = await appCache();
+  const network = Promise.resolve(event.preloadResponse).then((preloaded) => preloaded || fetch(event.request));
   // Keep the freshest shell for the next slow or absent connection, whenever the network does answer.
   event.waitUntil(
     network
@@ -108,7 +114,7 @@ self.addEventListener('fetch', (event) => {
 
   if (PRECACHE_FILES.length > 0 && isHashedBuildFile(url.pathname)) {
     event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
+      appCache().then(async (cache) => {
         const kept = await cache.match(url.pathname);
         if (kept) return kept;
         const response = await fetch(request);

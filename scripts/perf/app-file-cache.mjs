@@ -13,6 +13,7 @@
 // Milestones (ms from navigation start): frame = the signed-in shell's navigation is visible, or (no signal) the app's own
 // existing "check your connection" state is; settled = frame visible and
 // no request in flight for 500 ms. A case that never reaches the frame within 20 s records null.
+/* global document */
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +53,7 @@ async function throttle(page, offline = false) {
 /** One open of `route`; returns { frame, settled, shown } in ms (null when the frame never appears). */
 async function open(page, route) {
   let inflight = 0;
-  let lastQuiet = 0;
+  let lastQuiet;
   page.on('request', () => { inflight += 1; });
   const done = () => { inflight = Math.max(0, inflight - 1); lastQuiet = Date.now(); };
   page.on('requestfinished', done);
@@ -83,25 +84,25 @@ for (const route of routes) {
   for (let i = 0; i < runs; i += 1) {
     const ctx = await browser.newContext({ storageState: state, viewport: { width: 390, height: 844 } });
     let page = await ctx.newPage();
-    let cdp = await throttle(page);
+    await throttle(page);
     rows.first.push(await open(page, route));
     // let the installed app finish keeping its files (a no-op for a build that keeps none)
     await page.waitForTimeout(6000);
     await page.close();
 
     page = await ctx.newPage();
-    cdp = await throttle(page);
+    await throttle(page);
     rows.second.push(await open(page, route));
     await page.close();
 
     page = await ctx.newPage();
-    cdp = await throttle(page);
-    await cdp.send('Network.clearBrowserCache');
+    const evictingCdp = await throttle(page);
+    await evictingCdp.send('Network.clearBrowserCache');
     rows.evicted.push(await open(page, route));
     await page.close();
 
     page = await ctx.newPage();
-    cdp = await throttle(page, true);
+    await throttle(page, true);
     rows.offline.push(await open(page, route));
     await ctx.close();
   }
