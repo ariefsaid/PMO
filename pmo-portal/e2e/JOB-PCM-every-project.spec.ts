@@ -38,6 +38,13 @@ test('JOB-PCM the project control manager marks a billing step done and opens pl
     await expect(page.getByTestId('wo-billing-steps-summary')).toContainText('1 step not finished', { timeout: 15_000 });
     await expect(page.getByTestId('wo-billing-steps').getByRole('listitem', { name: `Measure ${run}` })).toContainText('Done');
 
+    // the outcome is recorded, not just shown: after a reload the step is still done and the next one is the open one
+    await page.reload();
+    await openWorkOrderArea(page, 'billing');
+    await expect(page.getByTestId('wo-billing-steps-summary')).toContainText('1 step not finished', { timeout: 30_000 });
+    await expect(page.getByTestId('wo-billing-steps').getByRole('listitem', { name: `Measure ${run}` })).toContainText('Done');
+    await expect(page.getByTestId('wo-billing-steps').getByRole('listitem', { name: `Invoice ${run}` })).not.toContainText('Done');
+
     // plan against actual on the same project: the work order's row is there and offers Plan
     await page.goto(`/projects/${projectId}/orders`);
     const row = page.getByTestId(`wo-pva-row-${wo.id}`);
