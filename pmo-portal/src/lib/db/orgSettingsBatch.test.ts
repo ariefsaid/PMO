@@ -2,15 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // One chainable builder; every await on it resolves the queued result and records the select/limit it was built with.
 const h = vi.hoisted(() => {
-  const state = { rows: [] as Array<Record<string, unknown>>, error: null as unknown, selects: [] as string[], limits: [] as number[] };
+  const state = { rows: [] as Array<Record<string, unknown>>, error: null as unknown, selects: [] as string[], limits: [] as number[], gate: null as Promise<void> | null };
   const builder: Record<string, unknown> = {};
   builder.select = (arg: string) => { state.selects.push(arg); return builder; };
   builder.limit = (n: number) => { state.limits.push(n); return builder; };
   builder.maybeSingle = async () => ({ data: state.rows[0] ?? null, error: state.error });
-  builder.then = (resolve: (v: unknown) => unknown) => resolve({ data: state.error ? null : state.rows, error: state.error });
-  return { state, from: vi.fn(() => builder) };
+  builder.then = (resolve: (v: unknown) => unknown) => (state.gate ?? Promise.resolve()).then(() => resolve({ data: state.error ? null : state.rows, error: state.error }));
+  const auth = { listener: null as null | ((event?: string, session?: { user: { id: string } } | null) => void) };
+  return { state, from: vi.fn(() => builder), auth };
 });
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, auth: { onAuthStateChange: (cb: typeof h.auth.listener) => { h.auth.listener = cb; return { data: { subscription: { unsubscribe: () => {} } } }; } } } }));
 
 import { readOrgColumns, readOrgColumnsStrict, invalidateOrgReads, SHELL_ORG_COLUMNS } from './orgSettingsBatch';
 import { getOrgDefaultCurrency, getOrgLifecycleState } from './orgs';
@@ -21,7 +22,7 @@ import { orgSwitchRepository } from '@/src/lib/repositories/orgSwitches';
 
 beforeEach(() => {
   invalidateOrgReads();
-  h.state.rows = []; h.state.error = null; h.state.selects.length = 0; h.state.limits.length = 0; h.from.mockClear();
+  h.state.gate = null; h.state.rows = []; h.state.error = null; h.state.selects.length = 0; h.state.limits.length = 0; h.from.mockClear();
 });
 
 describe('organisation setting reads in the same moment share one request', () => {
@@ -66,6 +67,18 @@ describe('organisation setting reads in the same moment share one request', () =
     h.state.rows = [{ leave_requests_enabled: false, leave_approver_role: null }];
     await expect(getLeaveSettings()).resolves.toEqual({ enabled: false, approver_role: null });
     expect(h.from).toHaveBeenCalledTimes(4);
+  });
+
+  it('a shell reader that arrives while the shared read is still in flight waits for it instead of asking again', async () => {
+    let release = () => {};
+    h.state.gate = new Promise<void>((r) => { release = r; });
+    h.state.rows = [{ default_currency: 'IDR', lifecycle_state: 'demo', leave_requests_enabled: false, leave_approver_role: null }];
+    const first = getOrgDefaultCurrency();
+    await new Promise((r) => setTimeout(r, 20)); // the request has started and has not answered
+    const second = getOrgLifecycleState();
+    release();
+    await expect(Promise.all([first, second])).resolves.toEqual(['IDR', 'demo']);
+    expect(h.from).toHaveBeenCalledTimes(1);
   });
 
   it('a read that began before an invalidation is not kept', async () => {
@@ -130,5 +143,27 @@ describe('organisation setting reads in the same moment share one request', () =
     h.state.rows = [];
     await expect(readOrgColumns(['x'])).resolves.toEqual({ data: null, error: null });
     await expect(readOrgColumnsStrict(['x'])).resolves.toEqual({ data: null, error: null });
+  });
+});
+
+describe('the kept organisation read and sign-in events', () => {
+  it('the start-up events for the session already in use keep it; another user, a sign-out or a profile change drop it', async () => {
+    h.state.rows = [{ leave_requests_enabled: true, leave_approver_role: 'Admin' }];
+    await getLeaveSettings(); // registers the listener
+    const keptAfter = async (event: string, userId?: string) => {
+      invalidateOrgReads();
+      h.from.mockClear();
+      await getLeaveSettings();
+      h.auth.listener?.(event, userId ? { user: { id: userId } } : null);
+      await getLeaveSettings();
+      return h.from.mock.calls.length === 1;
+    };
+    expect(await keptAfter('INITIAL_SESSION', 'u1')).toBe(true);
+    expect(await keptAfter('SIGNED_IN', 'u1')).toBe(true); // supabase-js announces the stored session again at start-up
+    expect(await keptAfter('TOKEN_REFRESHED', 'u1')).toBe(true);
+    expect(await keptAfter('SIGNED_IN', 'u2')).toBe(false); // another user
+    expect(await keptAfter('USER_UPDATED', 'u2')).toBe(false);
+    expect(await keptAfter('SIGNED_OUT')).toBe(false);
+    expect(await keptAfter('SIGNED_IN', 'u3')).toBe(false); // first sign-in after a sign-out
   });
 });

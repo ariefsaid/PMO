@@ -34,7 +34,7 @@ export const SHELL_ORG_COLUMNS = [
 
 /** How long a finished read serves later readers of columns it already holds. */
 const SHARE_MS = 5_000;
-interface Recent { at: number; columns: Set<string>; shared: Shared }
+interface Recent { at: number; columns: Set<string>; result: Promise<Shared> }
 let recent: Recent[] = [];
 let epoch = 0;
 let watchingAuth = false;
@@ -45,29 +45,40 @@ export function invalidateOrgReads(): void {
   recent = [];
 }
 
+let lastUserId: string | null | undefined; // undefined: none seen yet; null: signed out
+/**
+ * The listener's start-up calls (INITIAL_SESSION, and SIGNED_IN / TOKEN_REFRESHED for the session already in use) change
+ * nothing the kept read depends on: the organisation is the same. A different user, a sign-out or a profile change drops it.
+ */
 function watchAuth(): void {
   if (watchingAuth) return;
   watchingAuth = true;
-  // INITIAL_SESSION is the listener's first call about the session already in use; it changes nothing the kept read depends on.
-  supabase.auth?.onAuthStateChange?.((event: string | undefined) => { if (event !== 'INITIAL_SESSION') invalidateOrgReads(); });
+  supabase.auth?.onAuthStateChange?.((event?: string, session?: { user?: { id?: string } } | null) => {
+    const userId = session?.user?.id;
+    const same = userId !== undefined && (lastUserId === undefined || lastUserId === userId);
+    if (userId !== undefined) lastUserId = userId;
+    else if (event === 'SIGNED_OUT') lastUserId = null;
+    if (event === 'INITIAL_SESSION' || (same && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED'))) return;
+    invalidateOrgReads();
+  });
 }
 
 /** Only the shell's own columns are ever served from a kept read; every other setting is read fresh, as before. */
 const SHELL_SET: ReadonlySet<string> = new Set(SHELL_ORG_COLUMNS);
 
-function kept(columns: readonly string[]): Shared | null {
+function kept(columns: readonly string[]): Promise<Shared> | null {
   if (!columns.every((c) => SHELL_SET.has(c))) return null;
   const now = Date.now();
   recent = recent.filter((r) => now - r.at < SHARE_MS);
   const hit = recent.find((r) => columns.every((c) => r.columns.has(c)));
-  return hit ? hit.shared : null;
+  return hit ? hit.result : null;
 }
 
 function join(columns: readonly string[], strict: boolean): Promise<Shared> {
   watchAuth();
   if (!open) {
     const hit = kept(columns);
-    if (hit) return Promise.resolve(hit);
+    if (hit) return hit;
     const startedAt = epoch; // a read that begins before an invalidation is not kept
     const batch: Batch = {
       columns: new Set(), readers: 0, strict: false,
@@ -79,17 +90,20 @@ function join(columns: readonly string[], strict: boolean): Promise<Shared> {
             // A read that includes any shell column carries all of them and two rows, so any later reader of those is served from it.
             const shell = [...batch.columns].some((c) => SHELL_SET.has(c));
             const asked = new Set(shell ? [...batch.columns, ...SHELL_ORG_COLUMNS] : batch.columns);
+            // The read is shared from the moment it starts (a reader arriving while it is in flight waits for it).
+            const entry: Recent | null = shell && startedAt === epoch ? { at: Date.now(), columns: asked, result: batch.result } : null;
+            if (entry) recent.push(entry);
+            const drop = () => { recent = recent.filter((r) => r !== entry); };
             // Two rows only when a reader must see a second visible organisation (the `.maybeSingle()` readers).
             const res = await supabase.from('organizations').select([...asked].join(',')).limit(shell || batch.strict ? 2 : 1);
-            if (!res || !('data' in res)) { resolve({ rows: null, error: null, readers }); return; }
-            if (res.error) { resolve({ rows: null, error: res.error, readers }); return; }
+            if (!res || !('data' in res)) { drop(); resolve({ rows: null, error: null, readers }); return; }
+            if (res.error) { drop(); resolve({ rows: null, error: res.error, readers }); return; }
             const rows: Row[] = [];
             const list: unknown[] = Array.isArray(res.data) ? res.data : res.data ? [res.data] : [];
             for (const row of list) if (isRow(row)) rows.push(row);
-            const shared: Shared = { rows, error: null, readers };
-            if (shell && startedAt === epoch) recent.push({ at: Date.now(), columns: asked, shared });
-            resolve(shared);
+            resolve({ rows, error: null, readers });
           } catch {
+            recent = recent.filter((r) => r.result !== batch.result);
             resolve({ rows: null, error: null, readers });
           }
         }, 0);
