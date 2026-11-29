@@ -5,6 +5,7 @@
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   add 'Project Manager' to budget_activator's level list (mut:activator_levels) ... AC-BAS-001, AC-BAS-002
 --   drop the role check from activate_budget_version (mut:act_role_gate) ............. AC-BAS-001
+--   drop the sole-operator arm of that check (mut:sole_role) ......................... AC-BAS-005 (sole Project Manager)
 --   drop the operational_manager arm (mut:opm_activates) .............................. AC-BAS-003
 --   drop "not public.budget_activator()" from return_budget_version (mut:ret_role_gate)  AC-BAS-002
 --   drop "or project_id is not null" (mut:actuals_scope) ............................... AC-BAS-007 (project rows)
@@ -21,7 +22,8 @@ insert into built_in_roles (key, base_level, tier, function_key, sort_order, nam
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values
   ('28430000-0000-0000-0000-000000000001','Activation scope org','IDR',true),
-  ('28430000-0000-0000-0000-000000000002','Sole operator org','IDR',true);
+  ('28430000-0000-0000-0000-000000000002','Sole operator org','IDR',true),
+  ('28430000-0000-0000-0000-000000000003','Sole PM org','IDR',true);
 insert into auth.users (id, email) values
   ('28430000-0000-0000-0000-0000000000a1','bas-drafter@example.com'),
   ('28430000-0000-0000-0000-0000000000a2','bas-pm@example.com'),
@@ -30,7 +32,8 @@ insert into auth.users (id, email) values
   ('28430000-0000-0000-0000-0000000000a5','bas-fin@example.com'),
   ('28430000-0000-0000-0000-0000000000a6','bas-eng@example.com'),
   ('28430000-0000-0000-0000-0000000000a7','bas-exec@example.com'),
-  ('28430000-0000-0000-0000-0000000000b1','bas-sole@example.com');
+  ('28430000-0000-0000-0000-0000000000b1','bas-sole@example.com'),
+  ('28430000-0000-0000-0000-0000000000b2','bas-sole-pm@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
   ('28430000-0000-0000-0000-0000000000a1','28430000-0000-0000-0000-000000000001','Drafter','bas-drafter@example.com','Project Manager','active','project_manager'),
   ('28430000-0000-0000-0000-0000000000a2','28430000-0000-0000-0000-000000000001','Other PM','bas-pm@example.com','Project Manager','active','project_manager'),
@@ -39,13 +42,15 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
   ('28430000-0000-0000-0000-0000000000a5','28430000-0000-0000-0000-000000000001','Finance','bas-fin@example.com','Finance','active',null),
   ('28430000-0000-0000-0000-0000000000a6','28430000-0000-0000-0000-000000000001','Engineer','bas-eng@example.com','Engineer','active',null),
   ('28430000-0000-0000-0000-0000000000a7','28430000-0000-0000-0000-000000000001','Exec','bas-exec@example.com','Executive','active',null),
-  ('28430000-0000-0000-0000-0000000000b1','28430000-0000-0000-0000-000000000002','Sole','bas-sole@example.com','Admin','active',null);
+  ('28430000-0000-0000-0000-0000000000b1','28430000-0000-0000-0000-000000000002','Sole','bas-sole@example.com','Admin','active',null),
+  ('28430000-0000-0000-0000-0000000000b2','28430000-0000-0000-0000-000000000003','Sole PM','bas-sole-pm@example.com','Project Manager','active','project_manager');
 insert into projects (id, org_id, name, status) values
   ('28430000-0000-0000-0000-000000000c01','28430000-0000-0000-0000-000000000001','BAS one','Ongoing Project'),
   ('28430000-0000-0000-0000-000000000c02','28430000-0000-0000-0000-000000000001','BAS two','Ongoing Project'),
   ('28430000-0000-0000-0000-000000000c03','28430000-0000-0000-0000-000000000001','BAS three','Ongoing Project'),
   ('28430000-0000-0000-0000-000000000c04','28430000-0000-0000-0000-000000000001','BAS four','Ongoing Project'),
-  ('28430000-0000-0000-0000-000000000c05','28430000-0000-0000-0000-000000000002','Sole project','Ongoing Project');
+  ('28430000-0000-0000-0000-000000000c05','28430000-0000-0000-0000-000000000002','Sole project','Ongoing Project'),
+  ('28430000-0000-0000-0000-000000000c06','28430000-0000-0000-0000-000000000003','Sole PM project','Ongoing Project');
 
 create function pg_temp.act(p text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', '28430000-0000-0000-0000-0000000000' || p, 'role', 'authenticated')::text, true) $$;
@@ -117,6 +122,13 @@ select lives_ok($$ select activate_budget_version('28430000-0000-0000-0000-00000
 reset role;
 select is((select activation_basis from budget_versions where id = '28430000-0000-0000-0000-000000000d05'),
   'sole_operator', 'AC-BAS-005 the activation is recorded as sole operator');
+set local role authenticated;
+select pg_temp.act('b2');
+insert into budget_versions (id, org_id, project_id, version, name, status) values
+  ('28430000-0000-0000-0000-000000000d06','28430000-0000-0000-0000-000000000003','28430000-0000-0000-0000-000000000c06',1,'sole pm','Draft');
+select lives_ok($$ select activate_budget_version('28430000-0000-0000-0000-000000000d06') $$,
+  'AC-BAS-005 a sole operator who is a Project Manager activates their own draft (nobody else can)');
+reset role;
 
 -- ERP ledger snapshots: one project-tied actual, one overhead actual, one payables aging row
 insert into erp_actuals_snapshot (org_id, project_id, cost_center, account, fiscal_year, net, snapshot_id) values

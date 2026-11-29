@@ -42596,6 +42596,13 @@
     },
     {
       "schema": "public",
+      "name": "budget_activator",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "budget_archive_target_inventory",
       "arguments": "p_version_id uuid",
       "argumentNames": [
@@ -60382,6 +60389,18 @@
       "arguments": "",
       "argumentNames": null,
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "vendor_ap_aging_totals",
+      "arguments": "p_company_id uuid",
+      "argumentNames": [
+        "p_company_id",
+        "currency",
+        "unpaid_amount",
+        "over60_amount"
+      ],
+      "execute": true
     },
     {
       "schema": "public",

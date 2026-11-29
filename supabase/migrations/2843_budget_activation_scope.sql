@@ -1,7 +1,8 @@
 -- 2843: budget activation follows the role rulings (OD-BUDGET-6; owner on #1407, 27 Oct: a Project Manager drafts, does not activate).
 -- Activation and return are by Admin, Executive and Finance, and by a Project Manager-level person only while they hold the
 -- Operational Manager job role (key operational_manager; until that role exists the test is false for everyone).
--- The drafter/editor rule and the sole-operator exception (0298) are unchanged and checked first, so a drafter still reads why.
+-- The drafter/editor rule and the sole-operator exception (0298) are unchanged and checked first, so a drafter still reads why;
+-- a sole operator also passes the role rule (the exception exists because nobody else can activate).
 -- Also: ERP ledger actuals are read in full by Admin, Executive and Finance; everyone else reads only rows tied to a project
 -- (every reader for other roles is a per-project budget read). Payables aging is Admin, Executive and Finance only; the
 -- supplier page's supply-risk suggestion keeps its per-supplier totals through vendor_ap_aging_totals.
@@ -74,7 +75,10 @@ begin
   if v_drafter is null and auth_role() not in ('Admin','Finance') then
     raise exception 'a budget version with no recorded drafter can be activated by Admin or Finance only' using errcode='42501';
   end if;
-  if not public.budget_activator() then                                                          -- mut:act_role_gate
+  -- The sole-operator exception (0298) also covers the role rule: a lone member has nobody else to activate.
+  if not public.budget_activator()                                                               -- mut:act_role_gate
+     and not coalesce((select count(*)=1 and bool_or(p.id=auth.uid()) from public.profiles p
+                        where p.org_id=v_org and public.is_active_member(p.id)), false) then          -- mut:sole_role
     raise exception 'a Project Manager drafts a budget version; Finance, an Executive, an Admin or an Operational Manager activates it' using errcode='42501';
   end if;
   if v_status <> 'Draft' then raise exception 'only a Draft version can be activated' using errcode='P0001'; end if;

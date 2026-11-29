@@ -120,11 +120,10 @@ insert into procurement_items (org_id, procurement_id, name, quantity, rate) val
 
 set local role authenticated;
 
--- DD-APR-3 setup: PM A (the project approver) activates R's bigger v2 and S's v1; PM B activates T's and U's.
-set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+-- DD-APR-3 setup: the Admin activates R's bigger v2, S's v1, T's and U's (a Project Manager drafts but does not activate, #1407).
+set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a0","role":"authenticated"}';
 select activate_budget_version('02343000-0000-0000-0000-000000000211');
 select activate_budget_version('02343000-0000-0000-0000-000000000212');
-set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select activate_budget_version('02343000-0000-0000-0000-000000000213');
 select activate_budget_version('02343000-0000-0000-0000-000000000214');
 reset role;
