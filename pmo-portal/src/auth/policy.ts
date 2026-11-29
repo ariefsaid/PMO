@@ -356,10 +356,12 @@ const TM_CONFIRM: Role[] = ['Admin', 'Finance'];
 // #1522 daily site report (1005): enter = dsr_may_enter, validate = dsr_may_validate, revenue = dsr_may_see_revenue.
 const DSR_ENTER: Role[] = ['Admin', 'Engineer'];
 const DSR_VALIDATE: Role[] = ['Admin', 'Finance'];
-/** 2043 + 2290: dsr_may_validate also admits a job role an Admin gave the daily_report_validate capability (none by default). */
+/** 2043 + 2290: dsr_may_validate also admits a job role an Admin gave the daily_report_validate capability (none by default).
+ *  2835: and the Project Control Manager job role on every project. */
 const dsrValidator = (role: Role | null, ctx: PolicyContext): boolean =>
   has(DSR_VALIDATE, role)
   || isOwnProjectPm(role, ctx)
+  || holds(ctx, 'project_control_manager')
   || roleHasCapability(ctx.builtInRoleKey, 'daily_report_validate')
   || Boolean(ctx.builtInRoleKey && ctx.dailyReportValidateRoles?.includes(ctx.builtInRoleKey));
 const DSR_REVENUE: Role[] = ['Admin', 'Finance', 'Executive'];

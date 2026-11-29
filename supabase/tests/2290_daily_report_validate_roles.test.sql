@@ -20,7 +20,7 @@ insert into organizations (id, name, default_currency, default_timezone, built_i
 
 insert into auth.users (id, email)
 select ('22900000-0000-0000-0000-0000000000' || k)::uuid, 'drvr-' || k || '@example.com'
-  from unnest(array['a1','a2','a3','a4','a5','a6','b1','b2','c1','d1','d2']) k;
+  from unnest(array['a1','a2','a3','a4','a5','a6','a7','b1','b2','c1','d1','d2']) k;
 
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
   ('22900000-0000-0000-0000-0000000000a1', '22900000-0000-0000-0000-00000000000a', 'Admin A',      'drvr-a1@example.com', 'Admin',           'active', null),
@@ -29,6 +29,7 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
   ('22900000-0000-0000-0000-0000000000a4', '22900000-0000-0000-0000-00000000000a', 'QS A',         'drvr-a4@example.com', 'Engineer',        'active', 'quantity_surveyor'),
   ('22900000-0000-0000-0000-0000000000a5', '22900000-0000-0000-0000-00000000000a', 'PM A',         'drvr-a5@example.com', 'Project Manager', 'active', null),
   ('22900000-0000-0000-0000-0000000000a6', '22900000-0000-0000-0000-00000000000a', 'Field A',      'drvr-a6@example.com', 'Engineer',        'active', 'field_user'),
+  ('22900000-0000-0000-0000-0000000000a7', '22900000-0000-0000-0000-00000000000a', 'Construction A', 'drvr-a7@example.com', 'Project Manager', 'active', 'construction_manager'),
   ('22900000-0000-0000-0000-0000000000b1', '22900000-0000-0000-0000-00000000000b', 'Admin B',      'drvr-b1@example.com', 'Admin',           'active', null),
   ('22900000-0000-0000-0000-0000000000b2', '22900000-0000-0000-0000-00000000000b', 'Supervisor B', 'drvr-b2@example.com', 'Engineer',        'active', 'site_supervisor'),
   ('22900000-0000-0000-0000-0000000000c1', '22900000-0000-0000-0000-00000000000c', 'Admin C',      'drvr-c1@example.com', 'Admin',           'active', null),
@@ -181,7 +182,8 @@ select is(pg_temp.err('a2', $$select * from dsr_report_revenue('22900000-0000-00
   'AC-DRVR-007 dsr_report_revenue still refuses a validator without revenue permission');
 
 -- ── AC-DRVR-003: end-to-end validation, author SoD, unassigned & cross-tenant refusals ───────────────────────────────────────────
-select is(pg_temp.validate('a3', '51'), '42501 you cannot validate site reports on this project',
+-- 2835: the control manager (a3) validates on every project by its own rule, so the unassigned job role is a Construction Manager.
+select is(pg_temp.validate('a7', '51'), '42501 you cannot validate site reports on this project',
   'AC-DRVR-003 an unassigned job role in the same organisation still cannot validate');
 select is(pg_temp.validate('a2', '51'), 'ok',
   'AC-DRVR-003 a holder of an assigned job role validates another person''s report end-to-end');
