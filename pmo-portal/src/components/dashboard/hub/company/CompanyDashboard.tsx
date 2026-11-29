@@ -86,6 +86,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [workOrdersRef, workOrdersNear] = useNearViewport();
   const [workInHandRef, workInHandNear] = useNearViewport();
   const [portfolioRef, portfolioNear] = useNearViewport();
+  const [readyRef, readyNear] = useNearViewport();
   const near = (seen: boolean) => !overview || seen;
   const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear), trend: near(billingNear), sales: near(salesNear) });
   // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
@@ -104,19 +105,21 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const finance = role === 'Finance';
   // #3045: only Finance's Ready to pay list needs the purchase rows; every home figure comes summed from the server.
   const financeReads = finance && financeNear;
-  const procurements = useProcurements({ lean: true, enabled: financeReads });
+  // The organisation's purchase list (read in serial pages) feeds only the Ready to pay card, far down the page.
+  const purchaseReads = finance && (near(readyNear) || figures.mayBeEmpty);
+  const procurements = useProcurements({ lean: true, enabled: purchaseReads });
   const pipeline = useSalesPipeline({ enabled: near(salesNear) || figures.mayBeEmpty });
   const budgetReview = useFinanceBudgetReview();
   const orgCurrency = useOrgCurrency();
   const data = figures.dashboard;
   // Finance's billing chart grows to the ageing list beside it on a wide screen; on a phone it is the usual chart height.
   const wide = useIsDesktop(900);
-  const unpaidOf = useSupplierUnpaid(financeReads);
-  const financePosition = useFinancePosition(financeReads);
+  const unpaidOf = useSupplierUnpaid(purchaseReads);
+  const financePosition = useFinancePosition(financeReads, { purchases: false });
   // Finance only: the Ready to pay list's linked accounting documents; present so Retry can re-run it.
-  const erpPurchases = useErpPurchases(undefined, { enabled: financeReads });
+  const erpPurchases = useErpPurchases(undefined, { enabled: purchaseReads });
   // refetch() runs even a disabled query, so the rows are re-read only where they are read at all.
-  const refetchPurchaseRows = () => { if (finance) { void procurements.refetch(); void erpPurchases.refetch(); } };
+  const refetchPurchaseRows = () => { if (purchaseReads) { void procurements.refetch(); void erpPurchases.refetch(); } };
   const [refreshToken, setRefreshToken] = React.useState(0);
   const todayFigure = (id: string) => figures.today.find((figure) => figure.id === id);
   // ponytail: one browser-wide hint (not per organisation); a sign-in to a different organisation can still jump once.
@@ -505,7 +508,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const lowerRows = finance ? (
       <>
         <div className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-7')}>{overdueCard}</div>
-        <div className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-9')}>{readyCard}</div>
+        <div ref={readyRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-9')}>{readyCard}</div>
       </>
     ) : (
       <>
