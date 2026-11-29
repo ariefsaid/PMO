@@ -297,11 +297,21 @@ describe('the rows', () => {
     expect(screen.queryByText('Not issued yet')).not.toBeInTheDocument();
   });
 
+  it('draft table: one column per field, value column only for a person who may see prices', () => {
+    listState.data = [row({ order_date: '2026-08-01', client_po_number: 'PO-77' })];
+    const view = renderTab('Finance');
+    const headers = () => screen.getAllByRole('columnheader').map((h) => h.textContent);
+    expect(headers()).toEqual(expect.arrayContaining(['Order', 'Status', 'Customer PO', 'Order date', 'Order value']));
+    view.unmount();
+    renderTab('Engineer');
+    expect(headers()).not.toContain('Order value');
+  });
+
   it('M15 shows the order date on a draft order card and in its details drawer', async () => {
     listState.data = [row({ order_date: '2026-08-01' })];
     const user = userEvent.setup();
     renderTab();
-    expect(screen.getByText(new RegExp(`Order date.*${formatDay('2026-08-01')}`))).toBeInTheDocument();
+    expect(within(screen.getByRole('columnheader', { name: 'Order date' }).closest('table') as HTMLElement).getByText(formatDay('2026-08-01'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'View details for Phase 1 fabrication' }));
     expect(within(screen.getByRole('dialog')).getByText(formatDay('2026-08-01'))).toBeInTheDocument();
   });
@@ -481,13 +491,15 @@ describe('authorization (UX gate; the RPCs are the authority)', () => {
     expect(screen.queryByRole('button', { name: 'Issue' })).not.toBeInTheDocument();
   });
 
-  it('a PM gets edit, set-value, issue and cancel on a draft set by a senior user; creating lives on the Work orders tab', () => {
+  it('a PM gets edit, set-value, issue and cancel on a draft set by a senior user; creating lives on the Work orders tab', async () => {
     listState.data = [row({ order_value_set_by: 'u-2' })];
     renderTab('Project Manager');
     expect(screen.queryByRole('button', { name: 'New work order' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Work orders' })).toHaveAttribute('href', '/projects/p1/orders');
-    for (const name of ['Edit order', 'Set value', 'Issue', 'Cancel']) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Issue' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Phase 1 fabrication' }));
+    for (const name of ['Edit order', 'Set value', 'Cancel']) {
+      expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
     }
   });
 
@@ -496,7 +508,8 @@ describe('authorization (UX gate; the RPCs are the authority)', () => {
     mutations.setValue.mutateAsync.mockRejectedValueOnce(new Error('Could not save'));
     renderTab();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Set value' }));
+    await user.click(screen.getByRole('button', { name: 'Actions for Phase 1 fabrication' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Set value' }));
 
     const dialog = screen.getByRole('dialog');
     await user.type(within(dialog).getByTestId('wo-value-input'), '300000');
@@ -575,7 +588,8 @@ describe('nothing writes on a single click', () => {
   it('Cancel asks first and sends no acknowledgement with the cancel', async () => {
     listState.data = [row()];
     renderTab();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Phase 1 fabrication' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Cancel' }));
     expect(mutations.transition.mutateAsync).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel work order' }));
     await waitFor(() =>

@@ -545,8 +545,8 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
 
   // #2668: the draft list and the order cards as functions of the rows they show, so a group heading can wrap each bucket.
   const renderDrafts = (list: WorkOrderRow[]) => list.length > 0 && (
-              <section aria-labelledby="pd-draft-orders" className="mb-6 mt-4 px-[var(--panel-inset)]">
-                <h3 id="pd-draft-orders" className="mb-2 text-sm font-medium text-muted-foreground">
+              <section aria-labelledby="pd-draft-orders" className="mb-4 mt-4">
+                <h3 id="pd-draft-orders" className="px-[var(--panel-inset)] text-sm font-medium text-muted-foreground">
                   {t('projectDetail.workOrders.drafts', 'Draft orders')}
                 </h3>
                 <WorkOrdersDraftOrders
@@ -556,6 +556,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
                   readsError={isError}
                   lineReadsPending={lineReadsPending}
                   lineReadsFailed={lineReadsFailed}
+                  canViewBilling={canViewBilling}
                   openPoDrawer={openPoDrawer}
                   onEdit={setFormFor}
                   onSetValue={setValueFor}
