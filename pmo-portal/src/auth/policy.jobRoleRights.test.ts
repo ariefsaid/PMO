@@ -47,6 +47,16 @@ describe('job-role rights (2040–2047)', () => {
     expect(can('manage', 'crewLoan', as('Engineer', 'site_supervisor', { record: { supervisesACrew: true } }))).toBe(true);
   });
 
+  it('#3155 the HR Officer forms a crew and adds or ends its placements, never archives it', () => {
+    expect(can('create', 'crew', as('Engineer', 'hr_officer'))).toBe(true);
+    expect(can('edit', 'crew', as('Engineer', 'hr_officer'))).toBe(true);
+    expect(can('manage', 'crew', as('Engineer', 'hr_officer'))).toBe(false);
+    expect(can('create', 'crew', as('Engineer', 'storekeeper'))).toBe(false);
+    expect(can('edit', 'crew', as('Engineer', null))).toBe(false);
+    expect(can('create', 'crew', as('Engineer', 'hr_officer', { record: { viewOnly: true } }))).toBe(false);
+    expect(can('edit', 'crew', as('Project Manager', null))).toBe(true);
+  });
+
   it('the HR Officer adds and edits people and ticks the checklist, never on its own record', () => {
     expect(can('create', 'person', as('Engineer', 'hr_officer'))).toBe(true);
     expect(can('edit', 'person', as('Engineer', 'hr_officer'))).toBe(true);

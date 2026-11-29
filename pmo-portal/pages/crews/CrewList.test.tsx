@@ -4,8 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/ui';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
-const h = vi.hoisted(() => ({ create: vi.fn().mockResolvedValue({ id: 'crew' }), placeNew: vi.fn().mockResolvedValue(undefined), crews: [] as unknown[], role: 'Admin', users: [{ id: 'u1', full_name: 'Field user', email: null, status: 'active' }], members: [] as unknown[], roles: [] as unknown[], workers: [] as unknown[], workersFailed: false, retryWorkers: vi.fn(), setRole: vi.fn().mockResolvedValue(undefined) }));
-vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+const h = vi.hoisted(() => ({ create: vi.fn().mockResolvedValue({ id: 'crew' }), placeNew: vi.fn().mockResolvedValue(undefined), crews: [] as unknown[], role: 'Admin', jobRole: null as string | null, users: [{ id: 'u1', full_name: 'Field user', email: null, status: 'active' }], members: [] as unknown[], roles: [] as unknown[], workers: [] as unknown[], workersFailed: false, retryWorkers: vi.fn(), setRole: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('@/src/auth/usePermission', async () => {
+  const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
+  return { usePermission: () => (action: never, entity: never, ctx = {}) => can(action, entity, { realRole: h.role as never, builtInRoleKey: h.jobRole, ...ctx }) };
+});
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: h.users }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useVendorOptions: () => ({ data: [] }) }));
@@ -35,7 +38,7 @@ describe('crew master', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create crew' }));
     expect(h.create).toHaveBeenCalledWith(expect.objectContaining({ roles: [{ name: 'Welder', headcount: 2 }] }));
   });
-  beforeEach(() => { h.members = []; h.roles = []; h.workers = []; h.setRole.mockClear(); h.crews = []; h.role = 'Admin'; h.create.mockClear(); h.placeNew.mockClear(); });
+  beforeEach(() => { h.members = []; h.roles = []; h.workers = []; h.setRole.mockClear(); h.crews = []; h.role = 'Admin'; h.jobRole = null; h.create.mockClear(); h.placeNew.mockClear(); });
   it('#2812 retries a failed people lookup from the picker', async () => {
     h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];
     h.workersFailed = true;
@@ -124,5 +127,32 @@ describe('crew master', () => {
     await user.selectOptions(within(screen.getByRole('dialog')).getByLabelText(/^Crew role/), 'r1');
     await user.click(screen.getByRole('button', { name: 'Save crew role' }));
     await waitFor(() => expect(h.setRole).toHaveBeenCalledWith({ id: 'm1', version: 3, valid_from: '2026-01-01', valid_to: null, standard_role_id: 'r1' }));
+  });
+  it('#3155 the HR Officer job role adds and ends placements, and may add a new person, but archives no crew', async () => {
+    const user = userEvent.setup();
+    h.role = 'Engineer';
+    h.jobRole = 'hr_officer';
+    h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];
+    h.workers = [{ id: 'w1', display_name: 'Ana' }];
+    h.members = [{ id: 'm1', crew_id: 'crew', worker_id: 'w1', standard_role_id: null, valid_from: '2026-01-01', valid_to: null, version: 1 }];
+    render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+    expect(within(screen.getByRole('row', { name: /C1 Crew one/ })).queryByRole('button', { name: /actions/i })).toBeNull();
+    await user.click(screen.getByRole('row', { name: /C1 Crew one/ }));
+    const memberRow = screen.getByText('Crew role not set').closest('tr')!;
+    await user.click(within(memberRow).getByRole('button', { name: /actions/i }));
+    expect(await screen.findByRole('menuitem', { name: 'End placement' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getAllByRole('button', { name: 'Add person' })[0]);
+    await user.click(screen.getByRole('combobox', { name: 'Person' }));
+    await user.type(await screen.findByRole('combobox', { name: /^Search people/ }), 'New hire');
+    expect(await screen.findByRole('option', { name: /Add "New hire" as a new person/ })).toBeInTheDocument();
+  });
+  it('#3155 an Engineer with no job role sees no Add person', async () => {
+    const user = userEvent.setup();
+    h.role = 'Engineer';
+    h.crews = [{ id: 'crew', code: 'C1', name: 'Crew one', kind: 'own', field_controller_id: null, vendor_company_id: null }];
+    render(<ToastProvider><CrewList creating={false} onCloseCreate={vi.fn()} onCreate={vi.fn()} /></ToastProvider>);
+    await user.click(screen.getByRole('row', { name: /C1 Crew one/ }));
+    expect(screen.queryByRole('button', { name: 'Add person' })).toBeNull();
   });
 });
