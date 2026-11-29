@@ -196,6 +196,27 @@ describe('AC-CONFIRM-005: a11y wiring + focus management', () => {
     fallback.remove();
   });
 
+  it('SH-5: the unmount focus timer does not throw when the global document is gone', () => {
+    vi.useFakeTimers();
+    try {
+      const trigger = document.createElement('button');
+      document.body.appendChild(trigger);
+      trigger.focus();
+      const { unmount } = render(<ConfirmDialog {...baseProps} />);
+      trigger.remove();
+      unmount();
+      const realDocument = document;
+      vi.stubGlobal('document', undefined);
+      try {
+        expect(() => vi.runAllTimers()).not.toThrow();
+      } finally {
+        vi.stubGlobal('document', realDocument);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('AC-CONFIRM-005: restores focus to the trigger on close', async () => {
     const trigger = document.createElement('button');
     trigger.textContent = 'open';
