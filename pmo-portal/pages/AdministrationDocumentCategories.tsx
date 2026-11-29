@@ -10,7 +10,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { categoryDisplay } from '@/src/lib/documentCategories';
 import type { CategoryRole, DocumentCategory } from '@/src/lib/db/documentCategories';
 import { useDocumentCategories, useDocumentCategoryMutations } from '@/src/hooks/useDocumentCategories';
-import { useRoleLabels } from './admin-users/roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 
