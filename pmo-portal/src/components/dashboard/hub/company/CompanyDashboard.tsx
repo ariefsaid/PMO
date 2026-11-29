@@ -21,7 +21,6 @@ import { can } from '@/src/auth/policy';
 import { useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useProjects } from '@/src/hooks/useProjects';
-import { useIsFetching } from '@tanstack/react-query';
 import { useNearViewport, whenBrowserIdle } from '@/src/hooks/useNearViewport';
 import { useProjectManagementOverview, useProjectsDelivery, useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
 import { useFinancePosition } from '@/src/hooks/useFinancePosition';
@@ -98,9 +97,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const financeNear = near(billingNear) || figures.mayBeEmpty;
   const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;
   const needs = useNeedsYou(role);
-  const fetching = useIsFetching();
-  // The executive dashboard read and the waits-on-you reads are the first screen's on any size of screen; nothing else is in flight.
-  const firstScreenSettled = !figures.dashboardPending && !needs.isPending && fetching === 0;
+  // The executive dashboard read and the waits-on-you reads are the first screen's on any size of screen. Waiting on them, not on
+  // every read in flight: shell reads and polling may never all be idle at once, which would hold the rest back for good.
+  const firstScreenSettled = !figures.dashboardPending && !needs.isPending;
   React.useEffect(() => {
     if (!overview || afterFirstScreen || !firstScreenSettled) return;
     return whenBrowserIdle(() => setAfterFirstScreen(true));

@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import i18next from 'i18next';
@@ -27,6 +27,8 @@ const pack = { from: '2026-01-01', to: '2026-10-31', timezone: 'UTC', undatedInv
 const h = vi.hoisted(() => ({
   day: '2026-10-27' as string | null,
   dash: null as unknown,
+  needsSettled: false,
+  idle: [] as Array<() => void>,
   reads: {
     executive: vi.fn(), winRate: vi.fn(), lossBreakdown: vi.fn(), salesPipeline: vi.fn(), financeBudgetReview: vi.fn(),
     managementPack: vi.fn(), workInHand: vi.fn(), openWorkOrders: vi.fn(), pickerOptions: vi.fn(), procurementList: vi.fn(),
@@ -52,6 +54,14 @@ vi.mock('@/src/hooks/useRevenue', () => ({
 vi.mock('@/src/hooks/useInvoicesAwaitingViewer', () => ({
   useInvoicesAwaitingViewer: () => ({ rows: [], isPending: false, isError: false, refetch: vi.fn() }),
 }));
+// The waits-on-you sources this file does not stub never answer here; the idle test marks them answered, keeping their reads.
+vi.mock('@/src/components/dashboard/restructure/useNeedsYou', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/components/dashboard/restructure/useNeedsYou')>();
+  return { ...actual, useNeedsYou: (...args: Parameters<typeof actual.useNeedsYou>) => {
+    const result = actual.useNeedsYou(...args);
+    return h.needsSettled ? { ...result, isPending: false } : result;
+  } };
+});
 vi.mock('@/src/hooks/useOrgSwitch', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useOrgSwitch')>()), useOrgSwitch: () => ({ data: true }) }));
 vi.mock('@/src/lib/repositories', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/lib/repositories')>();
@@ -97,8 +107,15 @@ const renderHome = (role: 'Executive' | 'Finance' = 'Executive') => render(
   </QueryClientProvider>,
 );
 
+/** The browser's idle moment is the test's to give: without it no section starts on its own. */
+const goIdle = () => act(async () => { h.idle.splice(0).forEach((run) => run()); await new Promise((r) => setTimeout(r, 30)); });
+
 beforeEach(() => {
+  h.idle.length = 0;
+  vi.stubGlobal('requestIdleCallback', (run: () => void) => h.idle.push(run));
+  vi.stubGlobal('cancelIdleCallback', () => {});
   watched.length = 0;
+  h.needsSettled = false;
   h.day = '2026-10-27';
   h.dash = { ...dash };
   Object.values(h.reads).forEach((fn) => fn.mockReset().mockResolvedValue([]));
@@ -118,7 +135,7 @@ beforeEach(() => {
     unobserve() {}
   });
 });
-afterEach(async () => { vi.unstubAllGlobals(); await act(async () => { await i18next.changeLanguage('en'); }); });
+afterEach(async () => { cleanup(); vi.unstubAllGlobals(); await act(async () => { await i18next.changeLanguage('en'); }); });
 
 describe('company home reads start when a section comes near (#3180)', () => {
   it('on open, the sections below the first screen read nothing: no pipeline, win rate, loss reasons, billing trend, work orders, work in hand or portfolio rows', async () => {
@@ -187,11 +204,13 @@ describe('company home reads start when a section comes near (#3180)', () => {
   });
 
   it('once the first screen has settled and the browser is idle, the sections below start without a scroll', async () => {
+    h.needsSettled = true;
     renderHome();
     await settle();
     expect(names(h.reads.salesPipeline)).toBe(0);
     // No scroll: the first screen's reads are done, so after an idle moment the rest start.
-    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    await settle();
+    await goIdle();
     expect(names(h.reads.salesPipeline)).toBe(1);
     expect(names(h.reads.winRate)).toBe(1);
     expect(names(h.reads.lossBreakdown)).toBe(1);
