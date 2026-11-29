@@ -87,6 +87,7 @@ export type Action =
   | 'toggleRole'
   | 'setPaymentChannel'
   | 'recordSteps'
+  | 'recordPayment'
   | 'review'
   | 'reopen';
 
@@ -971,7 +972,10 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     // purchase with no project (overhead), never while viewing as another role. UX only — transition_procurement and the
     // record functions decide.
     recordSteps: (_role, ctx) => ctx.record?.viewOnly !== true && holds(ctx, 'project_administrator')
-      && Boolean(ctx.record?.project_id) && ctx.record?.status !== 'Draft',
+      && Boolean(ctx.record?.project_id) && Boolean(ctx.record?.approved_by_id),
+    // ... and pays it only with a supplier bill recorded, and never one it raised itself (the server also refuses a payer who chose the supplier).
+    recordPayment: (_role, ctx) => can('recordSteps', 'procurement', ctx) && ctx.record?.has_bill === true
+      && Boolean(ctx.currentUserId) && ctx.record?.requested_by_id !== ctx.currentUserId,
     // no archive / no hard delete — Cancel only (handled as a transition)
   },
   procItem: {

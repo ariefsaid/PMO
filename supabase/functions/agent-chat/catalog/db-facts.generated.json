@@ -52866,6 +52866,16 @@
     },
     {
       "schema": "public",
+      "name": "pa_assert_records_step",
+      "arguments": "p_id uuid, p_to procurement_status",
+      "argumentNames": [
+        "p_id",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payment_channel_on",
       "arguments": "p_org uuid",
       "argumentNames": [

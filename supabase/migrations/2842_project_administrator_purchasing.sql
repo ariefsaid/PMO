@@ -3,8 +3,10 @@
 --   ordering right (actor_may_order_purchases): add and select supplier quotes, name the supplier, move an APPROVED purchase to
 --     Vendor Quoted and Ordered and record its order (1842/2045 rules unchanged: never a purchase that skipped approval);
 --   goods receipt on a project purchase (delivery_record_may_decide, create_procurement_receipt);
---   supplier invoice and payment on an approved project purchase (transition_procurement to Vendor Invoiced / Paid from any step after
---     Draft, create_procurement_invoice while prices are shown), reading the purchase's bills and payments.
+--   supplier invoice and payment on a project purchase with a recorded approval (pa_assert_records_step; create_procurement_invoice
+--     while prices are shown), reading the purchase's bills and payments. Paying also needs a live supplier bill and a payer who did not
+--     raise the purchase or choose its supplier; in an organisation whose purchases a connected ERP owns these steps are refused.
+--   Receipts and bills by this role need a recorded approval too, so no record of theirs moves an unapproved purchase forward.
 -- Approval stays with the access levels: transition to Approved/Rejected, approve_procurement_amount, decide_po_variation and the
 -- bill match approval admit no Engineer. The receiving excess approval (order_receiving_purchaser) now excludes this role, so the
 -- ordering right brings no approval with it.
@@ -12,8 +14,9 @@
 -- overhead purchase (no project). Restrictive read policies on the purchase tables, the same predicate in the four definer views, and a
 -- write trigger on the purchase tables hold it on every path.
 -- MONEY-VISIBILITY CHANGE FOR EVERY ORGANISATION: recording quotes, bills and payments needs their amounts, so the role holds
--- sees_prices. In an organisation that hides prices from requesters a Project Administrator now sees purchase prices; with hide-prices
--- off nothing changes.
+-- sees_prices (owner ruling). In an organisation that hides prices from requesters a Project Administrator now sees every figure that
+-- right lifts on what it reads (purchase prices, and also committed spend, unit rates, plan line rates, certificate lines); with
+-- hide-prices off nothing changes. It reads every project's purchases in its organisation (owner ruling), not only its own projects.
 -- drops: delivery_record_may_decide(uuid) | "or (p.requested_by_id = auth.uid() and public.auth_role() in ('Executive', 'Finance', 'Engineer')))" | the same test, its closing parenthesis moves after the new project administrator line
 -- drops: create_procurement_receipt(uuid,procurement_receipt_status,date,text,text,uuid,timestamptz) | "or coalesce(auth.uid() = v_requester, false))" | the same test, its closing parenthesis moves after the new project administrator line
 -- drops: create_procurement_invoice(uuid,procurement_invoice_status,date,text,numeric,text,uuid,timestamptz,text,numeric,numeric,text,integer,integer,text,numeric,text) | "and not (public.actor_bill_job_role() = 'equipment_officer' and public.actor_bill_purchase_scope(p_procurement_id) and public.actor_shown_prices()))" | the same test, its closing parenthesis moves after the new project administrator line
@@ -53,10 +56,44 @@ create or replace function public.delivery_record_may_decide(p_record uuid) retu
      where p.id = p_record and p.org_id = public.auth_org_id()
        and (public.auth_role() in ('Admin', 'Project Manager')
             or (p.requested_by_id = auth.uid() and public.auth_role() in ('Executive', 'Finance', 'Engineer'))
-            or (p.project_id is not null and public.actor_holds_job_role('project_administrator')))            -- mut:pa_receives
+            or (p.project_id is not null and p.approved_by_id is not null                                       -- mut:pa_receives_approved
+                and public.actor_holds_job_role('project_administrator')))                                      -- mut:pa_receives
   );
 $$;
 revoke all on function public.delivery_record_may_decide(uuid) from public, anon, authenticated, service_role;
+
+-- The Project Administrator's supplier invoice and payment steps: a project purchase with a recorded approval only (approved_by_id is
+-- stamped by the approval step alone), never one a connected ERP owns; paying also needs a live supplier bill and a payer who did not
+-- raise the purchase or choose its supplier (any recorded change of its supplier or amount). Called by transition_procurement.
+create function public.pa_assert_records_step(p_id uuid, p_to public.procurement_status) returns void
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare v public.procurements;
+begin
+  select * into v from public.procurements x where x.id = p_id;
+  if v.project_id is null then
+    raise exception 'PA_PROJECT_ONLY: a project administrator works on project purchases only; this purchase has no project' using errcode = '42501';
+  end if;
+  if v.approved_by_id is null then                                                                         -- mut:pa_needs_approval
+    raise exception 'PA_NOT_APPROVED: this purchase has no recorded approval' using errcode = '42501';
+  end if;
+  if public.domain_externally_owned(v.org_id, 'procurement') and not coalesce(public.pre_cutover_procurement(p_id), false) then  -- mut:pa_erp_owned
+    raise exception 'PA_ERP_OWNED: this purchase is managed in your connected system' using errcode = '42501';
+  end if;
+  if p_to = 'Paid' then
+    if not exists (select 1 from public.procurement_invoices i
+                    where i.procurement_id = p_id and i.amount is not null and i.voided_at is null
+                      and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null) then             -- mut:pa_needs_bill
+      raise exception 'PA_PAY_NEEDS_BILL: record the supplier invoice before the payment' using errcode = '23514';
+    end if;
+    if v.requested_by_id = auth.uid() or exists (
+         select 1 from public.record_changes c
+          where c.org_id = v.org_id and c.entity_type = 'procurement' and c.entity_id = p_id and c.actor_id = auth.uid()
+            and c.changes ?| array['vendor_id', 'total_value']) then                                          -- mut:pa_chooser_pays
+      raise exception 'PA_PAYS_OWN_SUPPLIER: you raised this purchase or chose its supplier' using errcode = '42501';
+    end if;
+  end if;
+end $$;
+revoke all on function public.pa_assert_records_step(uuid, public.procurement_status) from public, anon, authenticated;
 
 -- 2824 body, one branch added before the ordering refusal.
 create or replace function public.transition_procurement(p_id uuid, p_to procurement_status, p_notes text default null)
@@ -219,9 +256,8 @@ begin
             raise exception 'PO_ORDER_NOT_APPROVED: this purchase has not been approved yet, so it cannot be ordered'
               using errcode = '42501';
           end if;
-        elsif p_to in ('Vendor Invoiced', 'Paid') and v_from <> 'Draft' and v_project is not null          -- mut:pa_after_approval
-              and public.actor_holds_job_role('project_administrator') then                              -- mut:pa_invoice_pay
-          null; -- 2842: the Project Administrator records an approved project purchase's supplier invoice and payment
+        elsif p_to in ('Vendor Invoiced', 'Paid') and public.actor_holds_job_role('project_administrator') then  -- mut:pa_invoice_pay
+          perform public.pa_assert_records_step(p_id, p_to); -- 2842: an approved project purchase's supplier invoice and payment
         elsif p_to = 'Ordered' then
           raise exception 'PO_ORDER_FORBIDDEN: you cannot order purchases; ask an Admin to name your built-in role as one that orders'
             using errcode = '42501';
@@ -312,6 +348,11 @@ begin
   then
     raise exception 'not authorized' using errcode = '42501';
   end if;
+  -- 2842: a Project Administrator records a receipt only on an approved purchase (a receipt moves a purchase forward).
+  if public.actor_holds_job_role('project_administrator')
+     and not exists (select 1 from public.procurements x where x.id = p_procurement_id and x.approved_by_id is not null) then  -- mut:pa_receipt_approved
+    raise exception 'PA_NOT_APPROVED: this purchase has no recorded approval' using errcode = '42501';
+  end if;
   -- Slice 5 addition (AC-ENA-052): a flipped org's GR writes must route through the ERPNext adapter.
   if public.domain_externally_owned(v_org, 'procurement')
      and not coalesce(public.pre_cutover_procurement(p_procurement_id), false) then   -- ECA-4 (PD-ECA-9)
@@ -348,7 +389,8 @@ begin
   if v_org is distinct from auth_org_id()
      or (auth_role() not in ('Admin','Executive','Project Manager','Finance')
          and not (public.actor_bill_job_role() = 'equipment_officer' and public.actor_bill_purchase_scope(p_procurement_id) and public.actor_shown_prices())
-         and not (public.actor_holds_job_role('project_administrator') and public.actor_shown_prices()))            -- mut:pa_bill
+         and not (public.actor_holds_job_role('project_administrator') and public.actor_shown_prices()                -- mut:pa_bill
+                  and exists (select 1 from public.procurements x where x.id = p_procurement_id and x.approved_by_id is not null)))  -- mut:pa_bill_approved
   then raise exception 'not authorized' using errcode = '42501'; end if;
   perform public.assert_feature_on(public.auth_org_id(), 'procurement');
   if public.domain_externally_owned(v_org, 'procurement')

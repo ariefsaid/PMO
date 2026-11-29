@@ -3,7 +3,13 @@
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   drop the mut:pa_orders line ............................ AC-PAR-003 the Project Administrator orders an approved project purchase
 --   drop the mut:pa_invoice_pay branch ..................... AC-PAR-005 records the supplier invoice step / AC-PAR-006 pays
---   drop "and v_from <> 'Draft'" (mut:pa_after_approval) ..... AC-PAR-006 cannot pay a purchase that never went through approval
+--   drop the mut:pa_needs_approval check ................... AC-PAR-014 cannot pay a purchase a manager ordered without approval
+--   drop the mut:pa_bill_approved line ..................... AC-PAR-014 cannot record a bill on a purchase nobody approved
+--   drop the mut:pa_receipt_approved check ................. AC-PAR-014 cannot record a receipt on its own unapproved purchase
+--   drop the mut:pa_receives_approved line ................. AC-PAR-014 cannot confirm receipt of a purchase ordered without approval
+--   drop the mut:pa_chooser_pays check ..................... AC-PAR-015 cannot pay a purchase whose quote it selected / it raised
+--   drop the mut:pa_needs_bill check ....................... AC-PAR-016 cannot pay with no supplier bill recorded
+--   drop the mut:pa_erp_owned check ........................ AC-PAR-017 cannot pay in an organisation whose purchases an ERP owns
 --   drop the mut:pa_receipt line ........................... AC-PAR-004 records the goods receipt document
 --   drop the mut:pa_receives line .......................... AC-PAR-004 confirms receipt of an ordered project purchase
 --   drop the mut:pa_bill line .............................. AC-PAR-005 records the supplier invoice document
@@ -141,8 +147,64 @@ select lives_ok($$ select transition_procurement('28420000-0000-0000-0000-000000
 select is((select count(*)::int from payments where procurement_id = '28420000-0000-0000-0000-0000000000c6' and status = 'Paid'), 1, 'AC-PAR-006 the payment is recorded and readable');
 select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000c7', 'Paid') $$, '42501', null, 'AC-PAR-006 cannot pay a purchase that never went through approval');
 
+-- AC-PAR-014 nothing the role records moves a purchase past approval, and it pays only an approved purchase
+reset role;
+insert into procurements (id, org_id, project_id, title, status, currency, requested_by_id, vendor_id, total_value) values
+ ('28420000-0000-0000-0000-0000000000cc', '28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-000000000081', 'Own draft', 'Draft', 'IDR', '28420000-0000-0000-0000-0000000000a1', '28420000-0000-0000-0000-0000000000d1', 5000000),
+ ('28420000-0000-0000-0000-0000000000ce', '28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-000000000081', 'Manager skipped approval', 'Draft', 'IDR', '28420000-0000-0000-0000-0000000000a2', '28420000-0000-0000-0000-0000000000d1', 700);
+set local role authenticated;
+select pg_temp.act('a1');
+select throws_ok($$ select create_procurement_invoice('28420000-0000-0000-0000-0000000000cc', 'Received', current_date, 'INV-X', 5000000, null, null, null, 'exclusive', 0) $$, '42501', null,
+  'AC-PAR-014 cannot record a bill on a purchase nobody approved (its own Draft)');
+select throws_ok($$ select create_procurement_receipt('28420000-0000-0000-0000-0000000000cc', 'Complete', current_date, 'DN-X') $$, '42501', 'PA_NOT_APPROVED: this purchase has no recorded approval',
+  'AC-PAR-014 cannot record a receipt on its own unapproved purchase');
+select throws_ok($$ select create_procurement_invoice('28420000-0000-0000-0000-0000000000c7', 'Received', current_date, 'INV-Y', 1000, null, null, null, 'exclusive', 0) $$, '42501', null,
+  'AC-PAR-014 cannot record a bill on a manager''s unapproved Draft');
+select is((select status::text from procurements where id = '28420000-0000-0000-0000-0000000000cc'), 'Draft', 'AC-PAR-014 its own purchase stays a Draft');
+select pg_temp.act('a2');
+select lives_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000ce', 'Ordered') $$, 'AC-PAR-014 (setup) a manager records an order on a purchase that skipped approval');
+select pg_temp.act('a1');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000ce', 'Received') $$, '42501', null,
+  'AC-PAR-014 cannot confirm receipt of a purchase ordered without approval');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000ce', 'Paid') $$, '42501', 'PA_NOT_APPROVED: this purchase has no recorded approval',
+  'AC-PAR-014 cannot pay a purchase a manager ordered without approval');
+
+-- AC-PAR-015 the person who raised the purchase or chose its supplier does not also pay it
+select lives_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000ca', 'Ordered') $$, 'AC-PAR-015 (setup) orders the purchase whose quote it selected');
+select lives_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000ca', 'Received') $$, 'AC-PAR-015 (setup) confirms its receipt');
+select lives_ok($$ select create_procurement_invoice('28420000-0000-0000-0000-0000000000ca', 'Received', current_date, 'INV-CA', 950, null, null, null, 'exclusive', 0) $$, 'AC-PAR-015 (setup) records its bill');
+select lives_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000ca', 'Vendor Invoiced') $$, 'AC-PAR-015 (setup) records the supplier invoice step');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000ca', 'Paid') $$, '42501', 'PA_PAYS_OWN_SUPPLIER: you raised this purchase or chose its supplier',
+  'AC-PAR-015 cannot pay a purchase whose quote it selected');
+reset role;
+insert into procurements (id, org_id, project_id, title, status, currency, requested_by_id, vendor_id, approved_by_id, approved_total_value, total_value, pr_number) values
+ ('28420000-0000-0000-0000-0000000000cf', '28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-000000000081', 'Own approved invoiced', 'Vendor Invoiced', 'IDR', '28420000-0000-0000-0000-0000000000a1', '28420000-0000-0000-0000-0000000000d1', '28420000-0000-0000-0000-0000000000a2', 1000, 1000, 'PR-PAR-F'),
+ ('28420000-0000-0000-0000-0000000000cd', '28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-000000000081', 'Approved, ERP later', 'Vendor Invoiced', 'IDR', '28420000-0000-0000-0000-0000000000a2', '28420000-0000-0000-0000-0000000000d1', '28420000-0000-0000-0000-0000000000a3', 1000, 1000, 'PR-PAR-D');
+insert into procurement_invoices (org_id, procurement_id, vi_number, invoice_date, status, amount, tax_treatment, tax_amount, currency) values
+ ('28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-0000000000cf', 'VI-PAR-F', current_date, 'Received', 1000, 'exclusive', 0, 'IDR'),
+ ('28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-0000000000cd', 'VI-PAR-D', current_date, 'Received', 1000, 'exclusive', 0, 'IDR');
+set local role authenticated;
+select pg_temp.act('a1');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000cf', 'Paid') $$, '42501', 'PA_PAYS_OWN_SUPPLIER: you raised this purchase or chose its supplier',
+  'AC-PAR-015 cannot pay a purchase it raised itself');
+
+-- AC-PAR-016 paying needs a recorded supplier bill (c1 is ordered and approved, with no bill)
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000c1', 'Paid') $$, '23514', 'PA_PAY_NEEDS_BILL: record the supplier invoice before the payment',
+  'AC-PAR-016 cannot pay with no supplier bill recorded');
+
 -- AC-PAR-007 the receiving excess approval is not the role's
 select ok(not order_receiving_purchaser(), 'AC-PAR-007 the ordering right brings no receiving excess approval');
+
+-- AC-PAR-017 once a connected ERP owns the organisation's purchases, the role's payment step is refused
+reset role;
+insert into external_domain_ownership (org_id, external_tier, domain) values ('28420000-0000-0000-0000-00000000000a', 'erpnext', 'procurement');
+set local role authenticated;
+select pg_temp.act('a1');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000cd', 'Paid') $$, '42501', 'PA_ERP_OWNED: this purchase is managed in your connected system',
+  'AC-PAR-017 cannot pay in an organisation whose purchases an ERP owns');
+reset role;
+delete from external_domain_ownership where org_id = '28420000-0000-0000-0000-00000000000a';
+set local role authenticated;
 
 -- AC-PAR-005 a bill needs the price right: with it removed the same call is refused
 reset role;

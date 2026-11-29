@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — owns its Project Administrator login, a project and the two purchases on it (one it raises, one a manager raised); removes them in finally.
-// JOB-PAR (AC-PAR-013, #1409): the Project Administrator runs a project purchase end to end without approving anything. They raise the
-// request and ask for approval; once a manager approves it they record the order, the goods receipt, the supplier invoice and the
-// payment, and the purchase is Paid. A request a manager raised, waiting for approval, offers them no Approve.
+// JOB-PAR (AC-PAR-013, #1409): the Project Administrator runs project purchasing without approving anything. They raise a request and
+// ask for approval, and are offered no Approve on it or on a manager's request waiting for approval. Once the manager's request is
+// approved they record its order, goods receipt, supplier invoice and payment, and the purchase is Paid.
 import { test, expect, type Page } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
@@ -20,7 +20,7 @@ async function confirmVia(page: Page, label: string) {
 
 const badge = (page: Page) => page.getByTestId('procurement-status-badge');
 
-test('AC-PAR-013 a Project Administrator raises a project purchase, asks for approval, then records order, receipt, supplier invoice and payment', async ({ page }) => {
+test('AC-PAR-013 a Project Administrator raises a project purchase and asks for approval, then records an approved purchase\'s order, receipt, supplier invoice and payment', async ({ page }) => {
   const svc = serviceClient('JOB-PAR');
   const run = runId('JOBPAR');
   const pa = await roleJobUser(svc, 'project_administrator', `${run}-pa`);
@@ -33,9 +33,10 @@ test('AC-PAR-013 a Project Administrator raises a project purchase, asks for app
     // A request the project manager raised, waiting for approval.
     const waiting = need('waiting request', await svc.from('procurements').insert({
       org_id: ORG_ID, project_id: projectId, title: `${run} waiting request`, status: 'Draft', currency: 'IDR',
-      requested_by_id: PM_ID, vendor_id: SEED_SUPPLIER_ID,
+      requested_by_id: PM_ID, vendor_id: SEED_SUPPLIER_ID, total_value: 450000,
     }).select('id').single()).id as string;
     purchaseIds.push(waiting);
+    ok('request line', await svc.from('procurement_items').insert({ org_id: ORG_ID, procurement_id: waiting, name: 'Pipe', quantity: 3, rate: 150000 }));
     const pm = await userClient('pm@acme.test');
     ok('manager submits', await pm.rpc('transition_procurement', { p_id: waiting, p_to: 'Requested' }));
 
@@ -62,12 +63,13 @@ test('AC-PAR-013 a Project Administrator raises a project purchase, asks for app
     // Their own request: they cannot approve it either.
     await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
 
-    // A manager approves it (an Admin here, as any approver would on their own screen).
+    // The manager's request is approved (an Admin here, as any approver would on their own screen). The Project Administrator
+    // runs it from order to payment: it did not raise it or choose its supplier, so it may record the payment too.
     const admin = await userClient('admin@acme.test');
-    ok('manager approves', await admin.rpc('transition_procurement', { p_id: id, p_to: 'Approved' }));
+    ok('manager approves', await admin.rpc('transition_procurement', { p_id: waiting, p_to: 'Approved' }));
 
     // 2. Record the order.
-    await page.reload();
+    await page.goto(`/procurement/${waiting}`);
     await expect(badge(page)).toHaveAttribute('data-status', 'Approved', { timeout: 30_000 });
     await page.getByRole('button', { name: 'Record order' }).first().click();
     const orderDialog = page.getByRole('dialog').filter({ hasText: 'Record this order?' });

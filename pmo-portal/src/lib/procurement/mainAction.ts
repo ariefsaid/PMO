@@ -57,6 +57,8 @@ export function allowedActions(
   planPurchase?: { maySubmit: boolean; isSubmitter: boolean },
   /** 2842: the viewer records this approved project purchase's steps (`can('recordSteps','procurement')`, the Project Administrator). */
   recordsSteps = false,
+  /** 2842: ... and records its payment (`can('recordPayment','procurement')`: a bill is recorded, not its own request). */
+  recordsPayment = false,
 ): ProcurementAction[] {
   const actions: ProcurementAction[] = [];
 
@@ -121,14 +123,14 @@ export function allowedActions(
   // Vendor Invoiced → Paid: Finance only, AND not the user who approved the
   // request. SoD-b is enforced server-side and ALWAYS rejects pay-by-approver,
   // so offering it cosmetically produced a "click that does nothing" — gate it.
-  if (legal('Paid') && (INVOICE_PAY_ROLES.has(role) || recordsSteps) && !isApprover && hasValue) {
+  if (legal('Paid') && (INVOICE_PAY_ROLES.has(role) || recordsPayment) && !isApprover && hasValue) {
     actions.push({ to: 'Paid', label: t('procurementDetail.action.markAsPaid', 'Mark as Paid'), variant: 'primary' });
   }
 
   // FR-PFE-005 payment-first: a recorded (scheduled) payment can be paid from an earlier step. Same role and SoD rule as above.
   const canPayBeforeInvoice = status === 'Draft' || (status !== 'Vendor Invoiced' && canRecordBillAtStatus(status));
   if (hasPaymentRecord && canPayBeforeInvoice
-      && (INVOICE_PAY_ROLES.has(role) || recordsSteps) && !isApprover && hasValue) {
+      && (INVOICE_PAY_ROLES.has(role) || recordsPayment) && !isApprover && hasValue) {
     actions.push({ to: 'Paid', label: t('procurementDetail.action.markAsPaid', 'Mark as Paid'), variant: 'primary' });
   }
 

@@ -418,7 +418,10 @@ const ProcurementDetails: React.FC = () => {
   // SoD-b: a user cannot pay a request they themselves approved.
   const isApprover = !!currentUser?.id && p.approved_by_id === currentUser.id;
   // 2842: the Project Administrator records an approved project purchase's receipt, supplier invoice and payment.
-  const recordsSteps = may('recordSteps', 'procurement', { record: { project_id: p.project_id, status: p.status, viewOnly: effectiveRole !== realRole } });
+  const stepRecord = { project_id: p.project_id, status: p.status, approved_by_id: p.approved_by_id, requested_by_id: p.requested_by_id,
+    has_bill: (p.invoices?.length ?? 0) > 0, viewOnly: effectiveRole !== realRole };
+  const recordsSteps = may('recordSteps', 'procurement', { record: stepRecord });
+  const recordsPayment = may('recordPayment', 'procurement', { record: stepRecord });
   const invoicePays = INVOICE_PAY_ROLES.has(role) || recordsSteps;
   const receives = isRequester || RECEIPT_ROLES.has(role) || recordsSteps;
   // D8: sort so primary → outline/success → destructive (Cancel/Reject always last)
@@ -429,7 +432,7 @@ const ProcurementDetails: React.FC = () => {
       ? approvalRouteNote(p.approvalRoute, p.budget_category, t)
       : null;
   const hasValue = purchaseHasValue(p);
-  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext, recordsSteps));
+  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext, recordsSteps, recordsPayment));
   const actionFor = (to: ProcurementStatus) => actions.find((action) => action.to === to);
   const stateMain = stateMainAction(p.status, actions, t);
   const transitionMainAction = stateMain?.transition;
