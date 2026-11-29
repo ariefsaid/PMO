@@ -1,8 +1,8 @@
-// @e2e-isolation: self-isolated — creates its own disposable site supervisor, quantity surveyor and project manager logins, project, work order and contract line per run, and deletes all owned rows in finally.
+// @e2e-isolation: self-isolated — creates its own disposable site supervisor, planner and project manager logins, project, work order and contract line per run, and deletes all owned rows in finally.
 /**
  * JOB-F24 — independent checker validates a submitted daily site report.
  * A site supervisor submits a daily report with a paper-form photo and sees Withdraw but no Validate button;
- * a quantity surveyor without validation rights also sees no Validate button; the project's assigned project
+ * a planner (a field-office role outside the validators; since #3150 the quantity surveyor validates by default) also sees no Validate button; the project's assigned project
  * manager (independent checker) opens the submitted report from the queue and validates it.
  */
 import { test, expect } from '@playwright/test';
@@ -20,7 +20,7 @@ test('JOB-F24 submitted daily report cannot be validated by author or non-valida
   const svc = serviceClient('JOB-F24');
   const run = runId('f24');
   const supervisor = await roleJobUser(svc, 'site_supervisor', runId('f24-ss'));
-  const qs = await roleJobUser(svc, 'quantity_surveyor', runId('f24-qs'));
+  const planner = await roleJobUser(svc, 'planner', runId('f24-pl'));
   const pm = await roleJobUser(svc, 'project_manager', runId('f24-pm'));
   let projectId = '';
   let workOrderId = '';
@@ -64,7 +64,7 @@ test('JOB-F24 submitted daily report cannot be validated by author or non-valida
     await expect(page.getByRole('button', { name: 'Validate' })).toHaveCount(0);
 
     // 2. Another field role without validation authority sees the submitted report read-only with no Validate button.
-    await qs.signIn(page);
+    await planner.signIn(page);
     await page.goto(reportUrl);
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'submitted', { timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Validate' })).toHaveCount(0);
@@ -87,7 +87,7 @@ test('JOB-F24 submitted daily report cannot be validated by author or non-valida
       ok('project cleanup', await svc.from('projects').delete().eq('id', projectId));
     }
     await supervisor.cleanup();
-    await qs.cleanup();
+    await planner.cleanup();
     await pm.cleanup();
   }
 });

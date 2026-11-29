@@ -103,14 +103,14 @@ set local role authenticated;
 
 select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a1'), 'daily_report,daily_report,delivery_record,work_order_issue',
   'AC-WAIT-001 the Admin sees the daily report, the delivery record and the order the PM priced, not the one they priced themselves');
-select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a2'), '',
-  'AC-WAIT-002 the report''s author sees nothing: never their own report (SoD)');
+select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a2'), 'daily_report',
+  'AC-WAIT-002 the report''s author sees the other author''s report (FR-RSD-003 default validators) and never their own (SoD)');
 select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a3'), 'daily_report,delivery_record,work_order_issue',
   'AC-WAIT-003 the project''s manager validates the report, receives the delivery, and issues the Admin-set order but not their own');
-select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a8'), '',
-  'AC-WAIT-004 a Project Manager of another project sees none of these');
-select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a4'), 'delivery_record,transfer_receipt',
-  'AC-WAIT-005 the requester of an ordered purchase confirms its delivery, and the person a transfer is addressed to receives it');
+select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a8'), 'daily_report,daily_report',
+  'AC-WAIT-004 a Project Manager of another project now validates the reports by default (FR-RSD-003) and still sees no delivery or order');
+select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a4'), 'daily_report,daily_report,delivery_record,transfer_receipt',
+  'AC-WAIT-005 the requester confirms its delivery, the addressee receives the transfer, and the unkeyed Engineer validates the reports by default (FR-RSD-003)');
 select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a3'), 'daily_report,delivery_record,work_order_issue',
   'AC-WAIT-005b the person who sent the transfer is not asked to receive it');
 select is(pg_temp._kinds('15600000-0000-0000-0000-0000000000a5'), 'daily_report,daily_report,work_order_issue,work_order_issue',

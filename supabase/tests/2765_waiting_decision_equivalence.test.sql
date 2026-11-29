@@ -202,8 +202,10 @@ end $$;
 grant select on decision_actors to authenticated;
 set local role authenticated;
 select pg_temp.writeoff_outcome(id, label, expected) from decision_actors order by id;
+-- FR-RSD-003 (28 Nov ruling): an unkeyed Engineer fills quantity_surveyor, so the daily report now appears for
+-- them exactly as the gate accepts; a keyed member of another role stays refused.
 select pg_temp.decision_outcome(id, label, 'daily_report', '27650000-0000-0000-0000-000000000035',
-  $$ select public.dsr_validate('27650000-0000-0000-0000-000000000035') $$, role in ('Project Manager', 'Finance'))
+  $$ select public.dsr_validate('27650000-0000-0000-0000-000000000035') $$, role in ('Project Manager', 'Finance') or label = 'Engineer')
 from decision_actors order by id;
 select pg_temp.decision_outcome(id, label, 'quantity_change', '27650000-0000-0000-0000-000000000037',
   $$ select public.qcr_approve('27650000-0000-0000-0000-000000000037') $$, role in ('Project Manager', 'Finance', 'Executive'))

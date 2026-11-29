@@ -35,14 +35,28 @@ export function useStockKeepers() {
   return useQuery({ queryKey: ['stock-keepers', orgId], queryFn: () => repositories.stock.master.listKeepers(), enabled: Boolean(orgId) });
 }
 
-/** The locations the signed-in person keeps (#2749). The one place `user_id === me` is read; screens ask `keeps(id)` per location or `keepsAny` for a header action. An Admin is not listed here: `can()` grants Admin on its own. */
+/** The locations the signed-in person keeps (#2749). The one place `user_id === me` is read; screens ask `keeps(id)` per location or `keepsAny` for a header action. An Admin is not listed here: `can()` grants Admin on its own.
+ *  2825 RR-3: plus the keeperless locations the server says the person keeps by default (stock_default_keeper: a
+ *  storekeeper key holder any keeperless location; an unkeyed Engineer only their work order's keeperless site). */
 export function useMyStockLocations() {
-  const me = useAuth().currentUser?.id;
+  const { currentUser } = useAuth();
+  const me = currentUser?.id;
+  const orgId = currentUser?.org_id;
   const keepers = useStockKeepers();
+  const defaults = useQuery({ queryKey: ['stock-default-kept', orgId, me], queryFn: () => repositories.stock.master.listMyDefaultKept(), enabled: Boolean(orgId && me) });
   return useMemo(() => {
     const ids = new Set((keepers.data ?? []).filter((k) => k.user_id === me).map((k) => k.warehouse_id));
-    return { ids, keeps: (id: string | null | undefined) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: keepers.isError, isPending: keepers.isPending, refetch: keepers.refetch };
-  }, [keepers.data, keepers.isError, keepers.isPending, keepers.refetch, me]);
+    // An unreadable keeper list or default list grants no default (fail closed).
+    const byDefault = new Set(keepers.isError ? [] : defaults.data ?? []);
+    return {
+      ids,
+      keeps: (id: string | null | undefined) => !!id && (ids.has(id) || byDefault.has(id)),
+      keepsAny: ids.size > 0 || byDefault.size > 0,
+      isError: keepers.isError,
+      isPending: keepers.isPending || defaults.isPending,
+      refetch: () => { keepers.refetch(); defaults.refetch(); },
+    };
+  }, [defaults, keepers, me]);
 }
 
 type MasterTable = 'stock_units' | 'stock_items' | 'stock_warehouses';
