@@ -196,18 +196,14 @@ export const ReleaseDialog: React.FC<LineDialogProps & {
 
 export const PickupDialog: React.FC<LineDialogProps & {
   locations: Option[];
-  /** The work order's own site location (1320): preselected when the offered locations include it. */
-  preferredLocationId?: string | null;
   onSave: (v: { quantity: string; warehouseId: string; pickedUpOn: string | null; collector: string | null; paperReference: string | null; slip: File | null }) => Promise<unknown>;
-}> = ({ line, figures, locations, preferredLocationId, onClose, onSave }) => {
+}> = ({ line, figures, locations, onClose, onSave }) => {
   const { t } = useTranslation('workOrders');
   const submitError = useSubmitError();
   const [quantity, setQuantity] = useState('');
   const [picked, setWarehouseId] = useState('');
-  // The work order's own site is chosen for the person when it is among the offered locations; else the one site
-  // location; also when the locations arrive after the dialog opened.
-  const offered = locations.find((l) => l.value === preferredLocationId)?.value ?? (locations.length === 1 ? locations[0].value : '');
-  const warehouseId = picked || offered;
+  // The one site location is chosen for the person, also when the locations arrive after the dialog opened.
+  const warehouseId = picked || (locations.length === 1 ? locations[0].value : '');
   const [on, setOn] = useState('');
   const [collector, setCollector] = useState('');
   const [paper, setPaper] = useState('');

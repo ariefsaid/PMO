@@ -2,8 +2,8 @@
 -- Every restated body is the latest dev body BEFORE 2817, verbatim: actor_has_role_capability and
 -- get_dsr_validation_route (2290), dsr_validation_queue (2441), stock_assert_keeper (1322),
 -- stock_transfer_actor_ok (1308, internal), crew_tool_is_reporter / crew_tool_can_report / report_crew_tool
--- (2041), close_crew_tool_report (2821's coalesced body, the latest dev body). The two
--- helpers 2817 created are dropped; 2690's search-path hardening is carried. ACLs are restored to the
+-- (2041), close_crew_tool_report (2821's coalesced body, the latest dev body). The four
+-- helpers 2825 created are dropped; 2690's search-path hardening is carried. ACLs are restored to the
 -- pre-2817 state: the internal receive gate stays internal.
 
 -- ── §1 daily-report validators: back to the Admin-list-only rules ──
@@ -190,6 +190,8 @@ create or replace function public.stock_transfer_actor_ok(p_t public.stock_trans
       or (p_side in ('receive', 'any') and (coalesce(p_t.to_user_id = auth.uid(), false) or exists (select 1 from public.stock_warehouse_keepers k
             where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.to_warehouse_id))), false) $$;
 revoke all on function public.stock_transfer_actor_ok(public.stock_transfers, text) from public, anon, authenticated, service_role;
+drop function public.stock_my_default_kept_warehouses();
+drop function public.stock_default_keeper(uuid, uuid, uuid);
 
 
 -- ── §3 the crew tool gates: report_crew_tool, is_reporter and can_report back to 2041; close_crew_tool_report

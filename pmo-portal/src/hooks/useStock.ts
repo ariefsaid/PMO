@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
-import { fillsRole } from '@/src/auth/policy';
 import type { StockItemFilters, StockItemInput, StockUnitInput, StockWarehouseInput } from '@/src/lib/db/stockMaster';
 import type { StockDocumentFilters, StockDocumentInput } from '@/src/lib/db/stockDocuments';
 import type { StockLedgerFilters } from '@/src/lib/db/stockReports';
@@ -37,31 +36,27 @@ export function useStockKeepers() {
 }
 
 /** The locations the signed-in person keeps (#2749). The one place `user_id === me` is read; screens ask `keeps(id)` per location or `keepsAny` for a header action. An Admin is not listed here: `can()` grants Admin on its own.
- *  2825 RR-3: a warehouse that names no keeper at all is kept by any member filling storekeeper (fillsRole — mirrors
- *  stock_assert_keeper's default branch). An unreadable keeper list grants no fallback. */
+ *  2825 RR-3: plus the keeperless locations the server says the person keeps by default (stock_default_keeper: a
+ *  storekeeper key holder any keeperless location; an unkeyed Engineer only their work order's keeperless site). */
 export function useMyStockLocations() {
   const { currentUser } = useAuth();
   const me = currentUser?.id;
-  const role = currentUser?.role ?? null;
-  const builtInRoleKey = currentUser?.built_in_role ?? null;
+  const orgId = currentUser?.org_id;
   const keepers = useStockKeepers();
-  const warehouses = useStockWarehouses();
+  const defaults = useQuery({ queryKey: ['stock-default-kept', orgId, me], queryFn: () => repositories.stock.master.listMyDefaultKept(), enabled: Boolean(orgId && me) });
   return useMemo(() => {
-    const rows = keepers.data ?? [];
-    const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id));
-    const fillsStorekeeper = !keepers.isError && fillsRole({ realRole: role, builtInRoleKey }, 'storekeeper');
-    const keeperless = fillsStorekeeper
-      ? new Set((warehouses.data ?? []).filter((w) => !rows.some((k) => k.warehouse_id === w.id)).map((w) => w.id))
-      : new Set<string>();
+    const ids = new Set((keepers.data ?? []).filter((k) => k.user_id === me).map((k) => k.warehouse_id));
+    // An unreadable keeper list or default list grants no default (fail closed).
+    const byDefault = new Set(keepers.isError ? [] : defaults.data ?? []);
     return {
       ids,
-      keeps: (id: string | null | undefined) => !!id && (ids.has(id) || keeperless.has(id)),
-      keepsAny: ids.size > 0 || keeperless.size > 0,
-      isError: keepers.isError || warehouses.isError,
-      isPending: keepers.isPending || warehouses.isPending,
-      refetch: () => { keepers.refetch(); warehouses.refetch(); },
+      keeps: (id: string | null | undefined) => !!id && (ids.has(id) || byDefault.has(id)),
+      keepsAny: ids.size > 0 || byDefault.size > 0,
+      isError: keepers.isError,
+      isPending: keepers.isPending || defaults.isPending,
+      refetch: () => { keepers.refetch(); defaults.refetch(); },
     };
-  }, [builtInRoleKey, keepers, me, role, warehouses]);
+  }, [defaults, keepers, me]);
 }
 
 type MasterTable = 'stock_units' | 'stock_items' | 'stock_warehouses';

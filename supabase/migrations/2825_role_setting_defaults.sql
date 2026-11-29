@@ -226,6 +226,40 @@ revoke all on function public.get_dsr_validation_route(uuid) from public, anon;
 grant execute on function public.get_dsr_validation_route(uuid) to authenticated;
 
 -- ── §2 the keeper fallback: a warehouse that names no keeper is kept by its storekeepers (FR-RSD-006) ─────────
+-- Who keeps a keeperless warehouse by default. A storekeeper key holder keeps any keeperless warehouse of the
+-- organisation. A member filling storekeeper by level only (an Engineer holding no key) keeps only the site location
+-- of a work order they work on (responsible person or crew, actor_engineer_work_orders 2822) — never the central store,
+-- never another work order's or project's site. Light accounts get no level default. Internal: the keeper guard and the
+-- transfer receive gate ask it; the client reads its own list through stock_my_default_kept_warehouses.
+create function public.stock_default_keeper(p_org uuid, p_warehouse uuid, p_uid uuid) returns boolean
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  if p_org is null or p_warehouse is null or p_uid is null then return false; end if;
+  if exists (select 1 from public.stock_warehouse_keepers k
+              where k.org_id = p_org and k.warehouse_id = p_warehouse) then return false; end if;          -- mut:rsd_keeper_scoped
+  if not exists (select 1 from public.stock_warehouses w where w.id = p_warehouse and w.org_id = p_org) then return false; end if;
+  if not public.holds_job_role(p_uid, 'storekeeper') then return false; end if;
+  if exists (select 1 from public.profiles p where p.id = p_uid and p.built_in_role = 'storekeeper') then return true; end if;
+  -- the level default: only for the caller (the work-order scope reads auth.uid()), never a light account
+  if p_uid is distinct from auth.uid() or public.actor_is_light() then return false; end if;
+  return exists (select 1 from public.work_orders wo
+                  where wo.org_id = p_org and wo.site_warehouse_id = p_warehouse
+                    and wo.id in (select public.actor_engineer_work_orders()));                          -- mut:rsd_keeper_wo_scope
+end $$;
+revoke all on function public.stock_default_keeper(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.stock_default_keeper(uuid, uuid, uuid) to service_role;
+
+-- The warehouses the signed-in member keeps by default — the screens' mirror of the rule above (useMyStockLocations).
+-- It returns only the caller's own ids.
+create function public.stock_my_default_kept_warehouses() returns setof uuid
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select w.id from public.stock_warehouses w
+   where w.org_id = public.auth_org_id() and w.archived_at is null
+     and public.stock_default_keeper(w.org_id, w.id, auth.uid())
+$$;
+revoke all on function public.stock_my_default_kept_warehouses() from public, anon;
+grant execute on function public.stock_my_default_kept_warehouses() to authenticated, service_role;
+
 create or replace function public.stock_assert_keeper(p_org uuid, p_warehouse uuid, p_uid uuid) returns boolean
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v_keeper boolean; v_admin boolean;
@@ -234,15 +268,10 @@ begin
   v_keeper := exists (select 1 from public.stock_warehouse_keepers k
                        where k.org_id = p_org and k.warehouse_id = p_warehouse and k.user_id = p_uid);   -- mut:keeper
   if v_keeper then return false; end if;
-  -- 2825 RR-3: no keeper named for THIS warehouse — any active member filling storekeeper keeps it for this action
-  -- (held key, or no key and the Engineer level, 1840). It is the keeper right, not the Admin override: returning
-  -- false records no override audit, and a warehouse that names any keeper keeps today's named-only rule.
-  if not exists (select 1 from public.stock_warehouse_keepers k
-                  where k.org_id = p_org and k.warehouse_id = p_warehouse)                             -- mut:rsd_keeper_scoped
-     and exists (select 1 from public.stock_warehouses w where w.id = p_warehouse and w.org_id = p_org)
-     and public.holds_job_role(p_uid, 'storekeeper') then                                              -- mut:rsd_keeper_default
-    return false;
-  end if;
+  -- 2825 RR-3: no keeper named for THIS warehouse — the default keeper keeps it for this action (stock_default_keeper,
+  -- above). It is the keeper right, not the Admin override: returning false records no override audit, and a
+  -- warehouse that names any keeper keeps today's named-only rule.
+  if public.stock_default_keeper(p_org, p_warehouse, p_uid) then return false; end if;                 -- mut:rsd_keeper_default
   v_admin := coalesce(public.role_rank(public.auth_role()) >= 50, false);                               -- mut:keeper_admin
   if v_admin then return true; end if;
   raise exception 'STK_NOT_KEEPER: you do not keep this warehouse' using errcode = 'P0001';
@@ -256,11 +285,7 @@ create or replace function public.stock_transfer_actor_ok(p_t public.stock_trans
             where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.from_warehouse_id)))
       or (p_side in ('receive', 'any') and (coalesce(p_t.to_user_id = auth.uid(), false) or exists (select 1 from public.stock_warehouse_keepers k
             where k.org_id = p_t.org_id and k.user_id = auth.uid() and k.warehouse_id = p_t.to_warehouse_id)
-          or (not exists (select 1 from public.stock_warehouse_keepers k
-               where k.org_id = p_t.org_id and k.warehouse_id = p_t.to_warehouse_id)                      -- mut:rsd_transfer_receive
-              and exists (select 1 from public.stock_warehouses w
-                           where w.id = p_t.to_warehouse_id and w.org_id = p_t.org_id)
-              and public.holds_job_role(auth.uid(), 'storekeeper')))), false) $$;
+          or public.stock_default_keeper(p_t.org_id, p_t.to_warehouse_id, auth.uid()))), false) $$;      -- mut:rsd_transfer_receive
 revoke all on function public.stock_transfer_actor_ok(public.stock_transfers, text) from public, anon, authenticated, service_role;
 
 

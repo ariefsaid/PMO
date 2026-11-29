@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ImportButton } from '@/src/components/import';
 import { makeClientTakeoffImportDescriptor } from '@/src/lib/import';
@@ -6,7 +6,6 @@ import { Button, ConfirmDialog, ListState, RecordSection, StatusPill, type Statu
 import { useOptionalToast } from '@/src/components/ui/Toast';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
-import { getWorkOrderSiteLocation } from '@/src/lib/db/dsrStockIssue';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import type { Action } from '@/src/auth/policy';
 import { useClientRequisitionMutations, useWorkOrderClientMaterial } from '@/src/hooks/useClientRequisitions';
@@ -99,13 +98,6 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, projectId, wo
     [warehouses.data, projectId],
   );
   const mine = useMyStockLocations();
-  // The work order's own site location (1320): the pickup dialog preselects it when the offered locations include it.
-  const [workOrderSiteId, setWorkOrderSiteId] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    getWorkOrderSiteLocation(workOrderId).then((id) => { if (live) setWorkOrderSiteId(id ?? null); }).catch(() => { if (live) setWorkOrderSiteId(null); });
-    return () => { live = false; };
-  }, [workOrderId]);
   // Only an Admin may record a pickup without keeping the location (the policy's keeper test fails for them): any location of the project.
   const isKeeper = projectLocations.some((w) => mine.keeps(w.id));
   const isAdmin = may('recordPickup', 'clientRequisition', { currentUserId: userId, record: { status: 'open', isKeeper: false, viewOnly } });
@@ -265,7 +257,7 @@ const ClientRequisitionsSection: React.FC<Props> = ({ workOrderId, projectId, wo
           onSave={(v) => m.recordRelease.mutateAsync({ lineId: dialog.line.id, ...v, clientRequestId: crypto.randomUUID() })} />
       )}
       {dialog?.kind === 'pickup' && (
-        <PickupDialog line={dialog.line} figures={dialog.figures} locations={pickupLocations} preferredLocationId={workOrderSiteId} onClose={() => setDialog(null)}
+        <PickupDialog line={dialog.line} figures={dialog.figures} locations={pickupLocations} onClose={() => setDialog(null)}
           onSave={(v) => m.recordPickup.mutateAsync({ lineId: dialog.line.id, ...v, clientRequestId: crypto.randomUUID() }).then((res) => {
             if (res?.slipFailed) toast?.toast(t('clientMaterial.pickup.slipFailed', 'Pickup recorded, but the slip photo was not saved. Add it under Attachments on the receipt.'), undefined, 'warning');
           })} />

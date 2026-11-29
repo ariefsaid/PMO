@@ -1,5 +1,7 @@
 {
   "definer_functions": [
-    "dsr_fills_validate_role(uuid,uuid)"
+    "dsr_fills_validate_role(uuid,uuid)",
+    "stock_default_keeper(uuid,uuid,uuid)",
+    "stock_my_default_kept_warehouses()"
   ]
 }

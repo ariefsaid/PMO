@@ -9,14 +9,16 @@
 --   mut:rsd_dsr_default_includes .. 'AC-RSD-003 an unkeyed Engineer validates by default (level inclusion)'
 --   mut:rsd_dsr_admin_wins ........ 'AC-RSD-003 an unkeyed Engineer is refused once the Admin set their own list'
 --   mut:rsd_queue_author .......... 'AC-RSD-003 the report''s author does not see their own report in the validation queue'
---   mut:rsd_keeper_default ........ 'AC-RSD-006 an unkeyed Engineer passes the keeper guard on a keeperless warehouse'
+--   mut:rsd_keeper_default ........ 'AC-RSD-006 an unkeyed Engineer passes the keeper guard on their work order''s keeperless site'
+--   mut:rsd_keeper_wo_scope ....... (widen to `return true`) 'AC-RSD-006 an unkeyed Engineer is refused at the keeperless central store',
+--                                   '... at another project''s keeperless site', and the two receive refusals
 --   mut:rsd_keeper_scoped ......... 'AC-RSD-006 a warehouse with a named keeper refuses another storekeeper'
---   mut:rsd_transfer_receive ...... 'AC-RSD-006 a member filling storekeeper may receive for a destination that names no keeper'
+--   mut:rsd_transfer_receive ...... 'AC-RSD-006 an unkeyed Engineer may receive for their work order''s keeperless site'
 --   mut:rsd_tool_default .......... 'AC-RSD-007 an unkeyed Engineer reports a tool for a controllerless crew'
 --   mut:rsd_tool_named ............ 'AC-RSD-007 a crew with a named controller refuses another site supervisor'
 begin;
 create extension if not exists pgtap;
-select plan(45);
+select plan(50);
 
 -- ── Fixtures (written as the table owner; RLS is bypassed here, functions run as the actor) ──────────────────
 -- Org A: built-in roles OFF (level holders only — the shape of an organisation that never turned keys on).
@@ -57,7 +59,8 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
 insert into projects (id, org_id, name, status, project_manager_id) values
   ('28030000-0000-0000-0000-0000000000e1', '28030000-0000-0000-0000-0000000000a1', 'RSD Proj A', 'Ongoing Project', '28030000-0000-0000-0000-0000000000b4'),
   ('28030000-0000-0000-0000-0000000000e2', '28030000-0000-0000-0000-0000000000a2', 'RSD Proj B', 'Ongoing Project', null),
-  ('28030000-0000-0000-0000-0000000000e3', '28030000-0000-0000-0000-0000000000a3', 'RSD Proj C', 'Ongoing Project', null);
+  ('28030000-0000-0000-0000-0000000000e3', '28030000-0000-0000-0000-0000000000a3', 'RSD Proj C', 'Ongoing Project', null),
+  ('28030000-0000-0000-0000-0000000000e4', '28030000-0000-0000-0000-0000000000a1', 'RSD Proj A2', 'Ongoing Project', null);
 
 insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount) values
   ('28030000-0000-0000-0000-000000000110', '28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-0000000000e1', 'RSD DSR WO A', 'Issued', 10000, 'exclusive', 0),
@@ -67,7 +70,16 @@ insert into work_orders (id, org_id, project_id, title, status, order_value, tax
 insert into stock_warehouses (id, org_id, code, name, kind, project_id) values
   ('28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-0000000000a1', 'RSD-C', 'Central', 'central', null),
   ('28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-0000000000a1', 'RSD-S', 'Site A',  'site', '28030000-0000-0000-0000-0000000000e1'),
-  ('28030000-0000-0000-0000-000000000222', '28030000-0000-0000-0000-0000000000a2', 'RSD-B', 'Store B', 'central', null);
+  ('28030000-0000-0000-0000-000000000222', '28030000-0000-0000-0000-0000000000a2', 'RSD-B', 'Store B', 'central', null),
+  ('28030000-0000-0000-0000-000000000224', '28030000-0000-0000-0000-0000000000a1', 'RSD-S2', 'Site A own', 'site', '28030000-0000-0000-0000-0000000000e1'),
+  ('28030000-0000-0000-0000-000000000225', '28030000-0000-0000-0000-0000000000a1', 'RSD-S3', 'Site A2',   'site', '28030000-0000-0000-0000-0000000000e4');
+-- the unkeyed Engineer b3 works on WO 113 (responsible person), whose site location is the keeperless 224; WO 114 (another
+-- project, nobody's) names the keeperless 225. The level default reaches 224 only (actor_engineer_work_orders, 2822).
+insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount, responsible_person_id, site_warehouse_id) values
+  ('28030000-0000-0000-0000-000000000113', '28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-0000000000e1', 'RSD own WO', 'Issued', 0, 'exclusive', 0,
+   '28030000-0000-0000-0000-0000000000b3', '28030000-0000-0000-0000-000000000224'),
+  ('28030000-0000-0000-0000-000000000114', '28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-0000000000e4', 'RSD other WO', 'Issued', 0, 'exclusive', 0,
+   null, '28030000-0000-0000-0000-000000000225');
 -- a named keeper only on 221 (the keeperless fallback is per warehouse)
 insert into stock_warehouse_keepers (org_id, warehouse_id, user_id) values
   ('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-0000000000b5');
@@ -79,7 +91,9 @@ insert into stock_warehouses (id, org_id, code, name, kind) values
 select set_config('pmo.stock_system_write', 'off', true);
 insert into stock_transfers (org_id, number, from_warehouse_id, to_warehouse_id, transit_warehouse_id, status, sent_by) values
   ('28030000-0000-0000-0000-0000000000a1', 'TST-RSD-A', '28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-000000000223', 'Sent', '28030000-0000-0000-0000-0000000000b3'),
-  ('28030000-0000-0000-0000-0000000000a1', 'TST-RSD-B', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-000000000223', 'Sent', '28030000-0000-0000-0000-0000000000b3');
+  ('28030000-0000-0000-0000-0000000000a1', 'TST-RSD-B', '28030000-0000-0000-0000-000000000221', '28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-000000000223', 'Sent', '28030000-0000-0000-0000-0000000000b3'),
+  ('28030000-0000-0000-0000-0000000000a1', 'TST-RSD-C', '28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-000000000224', '28030000-0000-0000-0000-000000000223', 'Sent', '28030000-0000-0000-0000-0000000000b1'),
+  ('28030000-0000-0000-0000-0000000000a1', 'TST-RSD-D', '28030000-0000-0000-0000-000000000220', '28030000-0000-0000-0000-000000000225', '28030000-0000-0000-0000-000000000223', 'Sent', '28030000-0000-0000-0000-0000000000b1');
 
 -- ── crews and tool lines (the field-controller fallback) ─────────────────────────────────────────────────────
 insert into crews (id, org_id, code, name, field_controller_id) values
@@ -252,9 +266,22 @@ select is(pg_temp.val('28030000-0000-0000-0000-0000000000d1',
 
 -- ── §3 the keeper fallback (AC-RSD-006) ───────────────────────────────────────────────────────────────────────
 select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
-  $$ select public.stock_assert_keeper('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000220',
+  $$ select public.stock_assert_keeper('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000224',
                                        '28030000-0000-0000-0000-0000000000b3') $$), 'false',
-  'AC-RSD-006 an unkeyed Engineer passes the keeper guard on a warehouse with no keeper named');  -- mut:rsd_keeper_default
+  'AC-RSD-006 an unkeyed Engineer passes the keeper guard on their work order''s keeperless site');  -- mut:rsd_keeper_default
+select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
+  $$ select public.stock_assert_keeper('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000220',
+                                       '28030000-0000-0000-0000-0000000000b3') $$),
+  'P0001 STK_NOT_KEEPER: you do not keep this warehouse',
+  'AC-RSD-006 an unkeyed Engineer is refused at the keeperless central store');  -- mut:rsd_keeper_wo_scope
+select is(pg_temp.err('28030000-0000-0000-0000-0000000000b3',
+  $$ select public.stock_assert_keeper('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000225',
+                                       '28030000-0000-0000-0000-0000000000b3') $$),
+  'P0001 STK_NOT_KEEPER: you do not keep this warehouse',
+  'AC-RSD-006 an unkeyed Engineer is refused at another project''s keeperless site');  -- mut:rsd_keeper_wo_scope
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
+  $$ select string_agg(w::text, ',') from public.stock_my_default_kept_warehouses() w $$), '28030000-0000-0000-0000-000000000224',
+  'AC-RSD-006 the screens'' list of default-kept locations is the work order''s keeperless site only');
 select is(pg_temp.err('28030000-0000-0000-0000-0000000000b4',
   $$ select public.stock_assert_keeper('28030000-0000-0000-0000-0000000000a1', '28030000-0000-0000-0000-000000000220',
                                        '28030000-0000-0000-0000-0000000000b4') $$),
@@ -280,10 +307,16 @@ select is(pg_temp.val('28030000-0000-0000-0000-0000000000c9',
 
 -- ── §3b the receive side of a two-step transfer (AC-RSD-006; stock_transfer_actor_ok, 1308) ───────────────────
 select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
-  $$ select public.stock_transfer_actor_ok((select t from stock_transfers t where t.number = 'TST-RSD-B'), 'receive') $$), 'true',
-  'AC-RSD-006 a member filling storekeeper may receive for a destination that names no keeper');  -- mut:rsd_transfer_receive
-select is(pg_temp.val('28030000-0000-0000-0000-0000000000b5',
+  $$ select public.stock_transfer_actor_ok((select t from stock_transfers t where t.number = 'TST-RSD-C'), 'receive') $$), 'true',
+  'AC-RSD-006 an unkeyed Engineer may receive for their work order''s keeperless site');  -- mut:rsd_transfer_receive
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
   $$ select public.stock_transfer_actor_ok((select t from stock_transfers t where t.number = 'TST-RSD-B'), 'receive') $$), 'false',
+  'AC-RSD-006 an unkeyed Engineer may not receive at the keeperless central store');  -- mut:rsd_keeper_wo_scope
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
+  $$ select public.stock_transfer_actor_ok((select t from stock_transfers t where t.number = 'TST-RSD-D'), 'receive') $$), 'false',
+  'AC-RSD-006 an unkeyed Engineer may not receive at another project''s keeperless site');  -- mut:rsd_keeper_wo_scope
+select is(pg_temp.val('28030000-0000-0000-0000-0000000000b5',
+  $$ select public.stock_transfer_actor_ok((select t from stock_transfers t where t.number = 'TST-RSD-C'), 'receive') $$), 'false',
   'AC-RSD-006 a Finance member may not receive it');
 select is(pg_temp.val('28030000-0000-0000-0000-0000000000b3',
   $$ select public.stock_transfer_actor_ok((select t from stock_transfers t where t.number = 'TST-RSD-A'), 'receive') $$), 'false',
@@ -345,8 +378,8 @@ select is((select string_agg(proname || ':' || coalesce((proconfig[array_upper(p
              from pg_proc where pronamespace = 'public'::regnamespace
               and proname in ('stock_assert_keeper', 'stock_transfer_actor_ok', 'report_crew_tool', 'actor_has_role_capability',
                               'dsr_validation_queue', 'get_dsr_validation_route', 'dsr_fills_validate_role',
-                              'crew_tool_is_reporter', 'crew_tool_can_report')),
-  'actor_has_role_capability:true,crew_tool_can_report:true,crew_tool_is_reporter:true,dsr_fills_validate_role:true,dsr_validation_queue:true,get_dsr_validation_route:true,report_crew_tool:true,stock_assert_keeper:true,stock_transfer_actor_ok:true',
+                              'crew_tool_is_reporter', 'crew_tool_can_report', 'stock_default_keeper', 'stock_my_default_kept_warehouses')),
+  'actor_has_role_capability:true,crew_tool_can_report:true,crew_tool_is_reporter:true,dsr_fills_validate_role:true,dsr_validation_queue:true,get_dsr_validation_route:true,report_crew_tool:true,stock_assert_keeper:true,stock_default_keeper:true,stock_my_default_kept_warehouses:true,stock_transfer_actor_ok:true',
   'every function this round touches sets its search path with pg_temp last');
 
 select * from finish();

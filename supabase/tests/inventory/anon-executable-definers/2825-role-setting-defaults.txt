@@ -1,3 +1,4 @@
-# 2817 RR-3 who-acts defaults: no client-callable SECURITY DEFINER functions ship in this migration — the two
-# effective-validator helpers (dsr_fills_validate_role, dsr_validate_role_keys) are internal (service_role only):
-# the route that used to call them on the caller's behalf computes the effective keys inline (invoker-safe).
+# 2825 RR-3 who-acts defaults: the effective-validator helper (dsr_fills_validate_role) and the default-keeper rule
+# (stock_default_keeper) are internal (service_role only). One client-callable read: the caller's own default-kept
+# locations, which the screens mirror (it returns only the signed-in member's ids).
+stock_my_default_kept_warehouses
