@@ -63,6 +63,7 @@ rules.** Nothing here posts to the ledger or changes a balance; reservations are
 10. **Reads.** `get_stock_on_hand` is not edited. A new read `get_stock_free_reserved(warehouse, item)` returns per item and location: on hand, reserved, free
    (never negative), `short_by`, and the reserving work orders (id, number, name, remaining, expires on) for the one-tap list; reserver names are not returned.
    Quantity only for everyone; no cost.
+   With `p_reserved_only` the read returns only the pairs that hold an active reservation (the stock screen works every other pair out from its on-hand figure: free = on hand, reserved 0), and no screen-unused columns are sent (#3014).
 11. **Tenancy.** Every table has `org_id` (stamped by trigger, never from the client), RLS enabled and forced, member-only select with `(select ...)`
    wrapped helpers, no client write grants. Every RPC bounds by `auth_org_id()`; a work order, item or location of another organisation is `RSV_NOT_FOUND`.
 

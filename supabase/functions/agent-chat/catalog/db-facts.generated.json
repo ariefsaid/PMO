@@ -47215,10 +47215,11 @@
     {
       "schema": "public",
       "name": "get_stock_free_reserved",
-      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_item_id uuid DEFAULT NULL::uuid",
+      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_item_id uuid DEFAULT NULL::uuid, p_reserved_only boolean DEFAULT false",
       "argumentNames": [
         "p_warehouse_id",
-        "p_item_id"
+        "p_item_id",
+        "p_reserved_only"
       ],
       "execute": true
     },
