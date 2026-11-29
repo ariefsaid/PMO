@@ -24,7 +24,7 @@ import { describe, expect, it } from 'vitest';
  */
 type Locale = 'en' | 'id';
 const NS_FILES = [
-  'common', 'dashboard', 'finance', 'financeHub', 'imprest', 'procurementRecord', 'project', 'status',
+  'common', 'commonPages', 'dashboard', 'finance', 'financeHub', 'imprest', 'procurementRecord', 'project', 'status',
 ] as const;
 
 function flatten(node: unknown, prefix = '', out: Map<string, string> = new Map()): Map<string, string> {
@@ -43,7 +43,8 @@ function loadCatalogue(locale: Locale): Map<string, string> {
   for (const ns of NS_FILES) {
     const file = join(process.cwd(), 'public/locales', locale, `${ns}.json`);
     for (const [k, v] of flatten(JSON.parse(readFileSync(file, 'utf8')))) {
-      merged.set(`${ns}:${k}`, v);
+      // `commonPages` is `common`'s second fallback namespace (same keys, loaded by the screens that render them).
+      merged.set(`${ns === 'commonPages' ? 'common' : ns}:${k}`, v);
     }
   }
   return merged;
