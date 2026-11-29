@@ -360,3 +360,21 @@ describe('useEntityForm: analytics (form_validation_failed, ADR-0067)', () => {
     expect(result.current.isSubmitting).toBe(false);
   });
 });
+
+describe('useEntityForm unsaved-work mark (#3027)', () => {
+  it('AC-PWA-015: edits mark the app as holding unsaved work until reset or unmount', async () => {
+    const { renderHook, act } = await import('@testing-library/react');
+    const { hasUnsavedWork } = await import('@/src/lib/unsavedWork');
+    const { useEntityForm } = await import('../useEntityForm');
+    const { result, unmount } = renderHook(() => useEntityForm({ initialValues: { name: '' } }));
+    expect(hasUnsavedWork()).toBe(false);
+    act(() => result.current.setValue('name', 'draft'));
+    expect(hasUnsavedWork()).toBe(true);
+    act(() => result.current.reset());
+    expect(hasUnsavedWork()).toBe(false);
+    act(() => result.current.setValue('name', 'again'));
+    expect(hasUnsavedWork()).toBe(true);
+    unmount();
+    expect(hasUnsavedWork()).toBe(false);
+  });
+});

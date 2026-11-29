@@ -4,7 +4,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App, { createAppRouter, preloadForPath } from './App';
 import { installChunkReloadGuard } from '@/src/lib/chunkReload';
-import { registerServiceWorker } from '@/src/lib/pwa';
+import { registerServiceWorker, subscribeAppUpdate, getAppUpdateState, noteNavigation } from '@/src/lib/pwa';
 
 // A stale lazy-route chunk (old tab, new deploy) auto-reloads ONCE — 2026-07-13
 // hardening fix (root cause: live PostHog captured
@@ -48,6 +48,25 @@ preloadForPath(window.location.pathname);
 const root = ReactDOM.createRoot(rootElement);
 // #1525: the router is created once, outside React (a data router must not be rebuilt on renders).
 const appRouter = createAppRouter();
+
+// #3027: the installed app looks for a newer release on every in-app navigation (spaced out in pwa.ts).
+let lastPath = window.location.pathname;
+appRouter.subscribe((routerState) => {
+  if (routerState.location.pathname === lastPath) return;
+  lastPath = routerState.location.pathname;
+  noteNavigation();
+});
+// The update notice is its own tiny root, created only when a newer release is actually waiting.
+const mountUpdateNotice = (): void => {
+  if (getAppUpdateState().status === 'none') return;
+  unsubscribeNotice();
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  void import('@/src/components/AppUpdateNotice').then(({ AppUpdateNotice }) => {
+    ReactDOM.createRoot(host).render(<AppUpdateNotice />);
+  });
+};
+const unsubscribeNotice = subscribeAppUpdate(mountUpdateNotice);
 root.render(
   <React.StrictMode>
     <App router={appRouter} />
