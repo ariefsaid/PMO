@@ -2,13 +2,13 @@ import { AppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
 import type { ExactMoney } from '@/src/lib/projectFinances';
 
-export interface ProjectListHealth { currency: string | null; budgetCurrency: string | null; atRisk: boolean; overBudget: boolean }
+export interface ProjectListHealth { currency: string | null; budgetCurrency: string | null; atRisk: boolean; overBudget: boolean; hasBudget: boolean; hasBudgetUsed: boolean; hasActual: boolean; hasDelivery: boolean; restricted: boolean }
 
 export async function getProjectListHealth(): Promise<Record<string, ProjectListHealth>> {
   const { data, error } = await supabase.rpc('project_list_health');
   if (error) throw new AppError(error.message, error.code);
-  const rows = (data ?? {}) as Record<string, { currency: string | null; budget_currency: string | null; at_risk: boolean; over_budget: boolean }>;
-  return Object.fromEntries(Object.entries(rows).map(([id, row]) => [id, { currency: row.currency, budgetCurrency: row.budget_currency, atRisk: row.at_risk, overBudget: row.over_budget }]));
+  const rows = (data ?? {}) as Record<string, { currency: string | null; budget_currency: string | null; at_risk: boolean; over_budget: boolean; has_budget: boolean; has_budget_used: boolean; has_actual: boolean; has_delivery: boolean; restricted: boolean }>;
+  return Object.fromEntries(Object.entries(rows).map(([id, row]) => [id, { currency: row.currency, budgetCurrency: row.budget_currency, atRisk: row.at_risk, overBudget: row.over_budget, hasBudget: row.has_budget, hasBudgetUsed: row.has_budget_used, hasActual: row.has_actual, hasDelivery: row.has_delivery, restricted: row.restricted }]));
 }
 
 export interface ProjectMoneyCategory {

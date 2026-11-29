@@ -13,8 +13,8 @@ beforeEach(() => {
 describe('getProjectListHealth', () => {
   it('maps the single list-wide read into flags keyed by project', async () => {
     const { getProjectListHealth } = await import('./projectMoney');
-    h.result = { data: { p1: { currency: 'USD', budget_currency: 'USD', at_risk: true, over_budget: false }, p2: { currency: null, budget_currency: null, at_risk: false, over_budget: true } }, error: null };
-    await expect(getProjectListHealth()).resolves.toEqual({ p1: { currency: 'USD', budgetCurrency: 'USD', atRisk: true, overBudget: false }, p2: { currency: null, budgetCurrency: null, atRisk: false, overBudget: true } });
+    h.result = { data: { p1: { currency: 'USD', budget_currency: 'USD', at_risk: true, over_budget: false, has_budget: true, has_budget_used: true, has_actual: false, has_delivery: true, restricted: true } }, error: null };
+    await expect(getProjectListHealth()).resolves.toEqual({ p1: { currency: 'USD', budgetCurrency: 'USD', atRisk: true, overBudget: false, hasBudget: true, hasBudgetUsed: true, hasActual: false, hasDelivery: true, restricted: true } });
     expect(h.rpc).toHaveBeenCalledWith('project_list_health');
   });
   it('preserves a read failure', async () => {

@@ -3,8 +3,9 @@ import { getMoneyProjectIds, getProjectBudgetPositions, getProjectListHealth, ge
 import { wrap } from './repositoryErrors';
 import type { ProjectMoneyRepository } from './contracts/projectMoney';
 
+export const listProjectHealth = () => wrap(() => getProjectListHealth());
+
 export const projectMoneyRepository: ProjectMoneyRepository = {
-  listHealth: () => wrap(() => getProjectListHealth()),
   collection: (ids) => wrap(async () => {
     const [collection, positions] = await Promise.all([
       getProjectsMoneyCollection(ids),

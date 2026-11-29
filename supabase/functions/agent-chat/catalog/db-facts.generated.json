@@ -29015,6 +29015,13 @@
           "ordinal": 8,
           "description": null,
           "select": true
+        },
+        {
+          "name": "is_service",
+          "udt_name": "bool",
+          "ordinal": 9,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -40408,6 +40415,22 @@
       "argumentNames": [
         "p_org_id",
         "p_user_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "actor_bill_job_role",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "actor_bill_purchase_scope",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
       ],
       "execute": true
     },
@@ -53931,6 +53954,26 @@
     },
     {
       "schema": "public",
+      "name": "project_list_health",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_list_money_availability",
+      "arguments": "p_ids uuid[]",
+      "argumentNames": [
+        "p_ids",
+        "project_id",
+        "has_budget",
+        "has_actual",
+        "restricted"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_management_overview",
       "arguments": "p_ids uuid[]",
       "argumentNames": [
@@ -54279,6 +54322,18 @@
       "arguments": "p_purchase uuid",
       "argumentNames": [
         "p_purchase"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "purchase_default_approver_ids",
+      "arguments": "p_org uuid, p_project uuid, p_procurement uuid, p_requester uuid",
+      "argumentNames": [
+        "p_org",
+        "p_project",
+        "p_procurement",
+        "p_requester"
       ],
       "execute": true
     },
@@ -58182,7 +58237,7 @@
     {
       "schema": "public",
       "name": "spend_approval_route",
-      "arguments": "p_org_id uuid, p_project_id uuid, p_category budget_category, p_amount numeric, p_currency text, p_requester_id uuid, p_decider_id uuid DEFAULT NULL::uuid, p_submitted_at timestamp with time zone DEFAULT NULL::timestamp with time zone",
+      "arguments": "p_org_id uuid, p_project_id uuid, p_category budget_category, p_amount numeric, p_currency text, p_requester_id uuid, p_decider_id uuid DEFAULT NULL::uuid, p_submitted_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_procurement uuid DEFAULT NULL::uuid",
       "argumentNames": [
         "p_org_id",
         "p_project_id",
@@ -58192,6 +58247,30 @@
         "p_requester_id",
         "p_decider_id",
         "p_submitted_at",
+        "p_procurement",
+        "route",
+        "reason",
+        "approver_ids",
+        "line_budget",
+        "line_used"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "spend_approval_route_from_figures",
+      "arguments": "p_org_id uuid, p_project_id uuid, p_category budget_category, p_amount numeric, p_currency text, p_requester_id uuid, p_decider_id uuid, p_submitted_at timestamp with time zone, p_figures jsonb, p_procurement uuid",
+      "argumentNames": [
+        "p_org_id",
+        "p_project_id",
+        "p_category",
+        "p_amount",
+        "p_currency",
+        "p_requester_id",
+        "p_decider_id",
+        "p_submitted_at",
+        "p_figures",
+        "p_procurement",
         "route",
         "reason",
         "approver_ids",

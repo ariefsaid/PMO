@@ -7,7 +7,7 @@ const { repo, auth } = vi.hoisted(() => ({
   repo: { listHealth: vi.fn() },
   auth: { orgId: 'org-1' as string | null, role: 'Finance' },
 }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { projectMoney: repo } }));
+vi.mock('@/src/lib/repositories/projectMoney', () => ({ listProjectHealth: repo.listHealth }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: auth.orgId ? { org_id: auth.orgId, role: auth.role } : null }) }));
 import { useProjectListHealth } from './useProjectListHealth';
 
@@ -22,12 +22,12 @@ describe('project list health', () => {
     expect(result.current.data).toEqual({ p1: { atRisk: true, overBudget: false } });
   });
 
-  it('does not request money facts for an Engineer', () => {
+  it('reads permitted delivery availability for an Engineer', async () => {
     auth.role = 'Engineer';
     repo.listHealth.mockClear();
     const { result } = renderHook(() => useProjectListHealth(), { wrapper });
-    expect(result.current.fetchStatus).toBe('idle');
-    expect(repo.listHealth).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(repo.listHealth).toHaveBeenCalledOnce();
     auth.role = 'Finance';
   });
 });

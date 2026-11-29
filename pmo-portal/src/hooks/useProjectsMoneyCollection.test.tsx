@@ -6,10 +6,10 @@ import React from 'react';
 
 const { repo, auth } = vi.hoisted(() => ({
   repo: { collection: vi.fn() },
-  auth: { orgId: 'org-1' as string | null, role: 'Finance' as string },
+  auth: { orgId: 'org-1' as string | null, role: 'Finance' as string, id: 'u1' },
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { projectMoney: repo } }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: auth.orgId ? { org_id: auth.orgId, role: auth.role } : null }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: auth.orgId ? { id: auth.id, org_id: auth.orgId, role: auth.role } : null }) }));
 
 import { useProjectsMoneyCollection } from './useProjectsMoneyCollection';
 
@@ -18,6 +18,54 @@ const wrapper = (queryClient: QueryClient) => ({ children }: { children: React.R
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 
 describe('useProjectsMoneyCollection', () => {
+  it('fetches only new visible IDs when the page changes', async () => {
+    repo.collection.mockReset();
+    repo.collection.mockImplementation(async (ids: string[]) => Object.fromEntries(ids.map(id => [id, { id }])));
+    const { result, rerender } = renderHook(({ ids }) => useProjectsMoneyCollection(ids), {
+      initialProps: { ids: ['p1', 'p2'] }, wrapper: wrapper(client()),
+    });
+    await waitFor(() => expect(result.current.data).toHaveProperty('p2'));
+    rerender({ ids: ['p2', 'p3'] });
+    await waitFor(() => expect(result.current.data).toHaveProperty('p3'));
+    expect(repo.collection.mock.calls.map(([ids]) => ids)).toEqual([['p1', 'p2'], ['p3']]);
+    expect(result.current.data).toEqual({ p2: { id: 'p2' }, p3: { id: 'p3' } });
+  });
+
+  it('does not reuse invalidated row data', async () => {
+    repo.collection.mockReset();
+    repo.collection.mockImplementation(async (ids: string[]) => Object.fromEntries(ids.map(id => [id, { id }])));
+    const queryClient = client();
+    const { result } = renderHook(() => useProjectsMoneyCollection(['p1']), { wrapper: wrapper(queryClient) });
+    await waitFor(() => expect(result.current.data).toHaveProperty('p1'));
+    await queryClient.invalidateQueries({ queryKey: ['projects-money'] });
+    expect(repo.collection).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not share cached money rows between users of the same organisation', async () => {
+    repo.collection.mockReset();
+    repo.collection.mockImplementation(async (ids: string[]) => Object.fromEntries(ids.map(id => [id, { viewer: auth.id }])));
+    const { result, rerender } = renderHook(() => useProjectsMoneyCollection(['p1']), { wrapper: wrapper(client()) });
+    await waitFor(() => expect(result.current.data?.p1).toEqual({ viewer: 'u1' }));
+    auth.id = 'u2';
+    try {
+      rerender();
+      await waitFor(() => expect(result.current.data?.p1).toEqual({ viewer: 'u2' }));
+      expect(repo.collection).toHaveBeenCalledTimes(2);
+    } finally { auth.id = 'u1'; }
+  });
+
+  it('does not reuse money rows after the viewer access level changes', async () => {
+    repo.collection.mockReset();
+    repo.collection.mockImplementation(async (ids: string[]) => Object.fromEntries(ids.map(id => [id, { role: auth.role }])));
+    const { result, rerender } = renderHook(() => useProjectsMoneyCollection(['p1']), { wrapper: wrapper(client()) });
+    await waitFor(() => expect(result.current.data?.p1).toEqual({ role: 'Finance' }));
+    auth.role = 'Executive';
+    try {
+      rerender();
+      await waitFor(() => expect(result.current.data?.p1).toEqual({ role: 'Executive' }));
+      expect(repo.collection).toHaveBeenCalledTimes(2);
+    } finally { auth.role = 'Finance'; }
+  });
   it('AC-S02-007: fetches the visible ID set once and returns the per-project read model', async () => {
     const data = { p1: { actuals: { currency: 'USD', total: '10', asOf: null, excludesRestrictedRows: false, complete: true, categories: [] }, activeBudgetAmount: '100', activeBudgetCurrency: 'USD', hasActiveBudget: true } };
     repo.collection.mockResolvedValue(data);

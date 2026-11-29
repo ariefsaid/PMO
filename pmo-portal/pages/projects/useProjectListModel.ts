@@ -346,7 +346,7 @@ export function useProjectListModel(effectiveRole: Role | null, currentUser: { i
   return { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     clientCompaniesResult, companiesResult, projectManagersResult, workingSet, setWorkingSet, search, setSearch,
     filter, filterClient, filterEndCustomer, filterPM, view, onViewChange, calendarCursor, onCalendarCursorChange,
-    all, filtered, pageRows, page: currentPage, pageSize, setPage, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, pageRows, page: currentPage, pageSize, setPage, availability: healthQuery.data, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filterLabels, customerFilterOptions,
     endCustomerFilterOptions, pmFilterOptions, importDescriptor, budgetImportDescriptor, builderCount, filtersActive, hasNonDefaultFilter, clearFilters };
 }
