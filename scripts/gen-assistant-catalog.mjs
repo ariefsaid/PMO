@@ -1,3 +1,4 @@
+// Run `node scripts/gen-assistant-catalog.mjs --write-db` (on a freshly reset local DB), then the no-arg mode, after any migration the catalog reads.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { buildCatalog, renderCatalog, renderReadMatrix } from './lib/assistant-catalog.mjs';
@@ -89,7 +90,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const guess = name => /_erp_mirror$/.test(name) ? 'erp' : /^external_/.test(name) ? 'sync' : /(^org_.*_settings$|_settings$)/.test(name) ? 'settings' : /_(files|photos)$/.test(name) ? 'files' : /^(email_|agent_)/.test(name) ? 'internal' : /^(people|person_)/.test(name) ? 'pii' : 'internal';
     console.log(JSON.stringify({skips:missing.map(e => {const table = e.split(' ')[1].slice(0,-1); return {table,reason:guess(table)};})}, null, 2));
   } else if (mode === '--self-test') selfTest();
-  else if (mode === '--check-db') {
+  else if (mode === '--write-db') {
+    writeFileSync(factsPath, JSON.stringify(readDbFacts(), null, 2) + '\n');
+    console.log('assistant catalog database facts written');
+  } else if (mode === '--check-db') {
     const current = JSON.stringify(readDbFacts(), null, 2) + '\n';
     if (factsText !== current) { const oldLines = factsText.split('\n'), newLines = current.split('\n'); const line = oldLines.findIndex((value, i) => value !== newLines[i]); console.error(`database facts differ at line ${line + 1}:\n- ${oldLines[line] ?? '<end>'}\n+ ${newLines[line] ?? '<end>'}`); process.exitCode = 1; }
     else console.log('assistant catalog database facts match');
