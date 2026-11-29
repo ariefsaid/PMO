@@ -22,7 +22,7 @@ describe('apiTarget', () => {
   });
 
   it('leaves rest and auth calls on the page origin', async () => {
-    const base = vi.fn(async () => new Response('[]'));
+    const base = vi.fn(async (_i: RequestInfo | URL, _init?: RequestInit) => new Response('[]'));
     const f = apiTarget(UP, 'true', OWN).wrapFetch(base);
     await f(`${OWN}/rest/v1/projects?select=id`, { method: 'GET' });
     await f(`${OWN}/auth/v1/token?grant_type=password`, { method: 'POST' });
@@ -30,7 +30,7 @@ describe('apiTarget', () => {
   });
 
   it('sends storage and edge-function calls straight to the real API', async () => {
-    const base = vi.fn(async () => new Response('{}'));
+    const base = vi.fn(async (_i: RequestInfo | URL, _init?: RequestInit) => new Response('{}'));
     const f = apiTarget(UP, 'true', OWN).wrapFetch(base);
     await f(`${OWN}/storage/v1/object/docs/a.pdf?x=1`, { method: 'POST' });
     await f(`${OWN}/functions/v1/agent-chat`, { method: 'POST' });
@@ -38,7 +38,7 @@ describe('apiTarget', () => {
   });
 
   it('does not touch requests to other origins', async () => {
-    const base = vi.fn(async () => new Response('{}'));
+    const base = vi.fn(async (_i: RequestInfo | URL, _init?: RequestInit) => new Response('{}'));
     await apiTarget(UP, 'true', OWN).wrapFetch(base)('https://other.example.test/storage/v1/x');
     expect(base.mock.calls[0][0]).toBe('https://other.example.test/storage/v1/x');
   });
