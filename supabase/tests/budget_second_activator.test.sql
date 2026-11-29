@@ -6,7 +6,7 @@
 -- Migration under test: 0271_budget_second_activator.sql.
 begin;
 create extension if not exists pgtap;
-select plan(27);
+select plan(28);
 
 -- Fixtures (inserted as table owner, no JWT: auth.uid() is null here).
 insert into organizations (id, name) values
@@ -88,12 +88,22 @@ select throws_ok(
   '42501', 'a budget version with no recorded drafter can be activated by Admin or Finance only',
   'OD-BUDGET-6: a PM is refused a version with no recorded drafter');
 
--- ── PM Two (a second eligible person) activates v1 ───────────────────────────────────────────────
+-- ── PM Two is a second person but a Project Manager: refused (#1407: a Project Manager drafts, does not activate) ──
 set local request.jwt.claims = '{"sub":"f9220000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+
+select throws_ok(
+  $$ select activate_budget_version('f9222222-0000-0000-0000-000000000001') $$,
+  '42501', 'a Project Manager drafts a budget version; Finance, an Executive, an Admin or an Operational Manager activates it',
+  'OD-BUDGET-6 + #1407: a second person who is a plain Project Manager is refused activation');
+
+-- ── Finance (a second eligible person) activates v1 ─────────────────────────────────────────────
+set local request.jwt.claims = '{"sub":"f9220000-0000-0000-0000-0000000000a3","role":"authenticated"}';
 
 select lives_ok(
   $$ select activate_budget_version('f9222222-0000-0000-0000-000000000001') $$,
   'OD-BUDGET-6: a second eligible person activates the version');
+
+set local request.jwt.claims = '{"sub":"f9220000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
 select is(
   (select status::text from budget_versions where id = 'f9222222-0000-0000-0000-000000000001'),
@@ -123,9 +133,7 @@ select throws_ok(
   '42501', 'a budget version with no recorded drafter can be activated by Admin or Finance only',
   'OD-BUDGET-6: an Executive is refused a version with no recorded drafter');
 
--- PM One (who drafted v1, not the copy) activates the copy.
-set local request.jwt.claims = '{"sub":"f9220000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-
+-- The Executive (not the cloner) activates the copy; a Project Manager no longer activates (#1407).
 select lives_ok(
   format('select activate_budget_version(%L)', (select id from _clone)),
   'OD-BUDGET-6: a person other than the cloner activates the copy');

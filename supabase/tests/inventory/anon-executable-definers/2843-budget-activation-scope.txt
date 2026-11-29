@@ -1,0 +1,2 @@
+# 2843: one supplier's ERP payables totals for the supply-risk suggestion (org-scoped, role-gated, no row-level aging).
+vendor_ap_aging_totals
