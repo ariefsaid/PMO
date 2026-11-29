@@ -2,8 +2,8 @@
  * Service worker: the installed app keeps its own FILES on the device (#3027).
  *
  * Kept: content-hashed build assets and versioned language files (the list is written by the build,
- * src/lib/build/appFileCache.ts), plus the page shell (index.html), which is fetched from the network
- * first and only falls back to the kept copy when the network is slow or absent.
+ * src/lib/build/appFileCache.ts), plus the page shell (index.html), which is served from the kept copy at once
+ * and refreshed from the network in the background.
  *
  * Never kept: business data, API answers, auth responses, anything from another origin (the data API
  * and edge functions), any non-GET request. Offline data capture is a later quarter (OD-SCOPE-15/16).
@@ -18,7 +18,7 @@ const PRECACHE_FILES = ['__PRECACHE_FILES__'].filter((f) => f.startsWith('/'));
 const CACHE_PREFIX = 'pmo-app-';
 const CACHE_NAME = CACHE_PREFIX + BUILD_ID;
 const SHELL_KEY = '/index.html';
-const SHELL_TIMEOUT_MS = 1500;
+const REFRESH_DELAY_MS = 3000;
 // Same rule as isHashedBuildFile in src/lib/build/appFileCache.ts (a test holds them together): a file whose
 // name carries a content hash, or a content-addressed language folder, never changes at its address.
 const HASHED_AREAS = [/^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/, /^\/catalogues\/[0-9a-f]{12}\/[^/]+\/[^/]+\.json$/];
@@ -53,8 +53,6 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const names = await caches.keys();
       await Promise.all(names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME).map((n) => caches.delete(n)));
-      // The shell request then starts while the worker wakes, instead of after it.
-      if (self.registration && self.registration.navigationPreload) await self.registration.navigationPreload.enable();
       await self.clients.claim();
     })(),
   );
@@ -64,39 +62,25 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
-function withTimeout(promise, ms) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout')), ms);
-    promise.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error) => { clearTimeout(timer); reject(error); },
-    );
-  });
-}
-
 // One handle per worker lifetime: opening the cache for every file of a page costs more than reading it.
 let cacheHandle = null;
 const appCache = () => (cacheHandle = cacheHandle || caches.open(CACHE_NAME));
 
+// Kept-first: the kept shell is served at once and the network answer refreshes it for the next open. A new
+// release is then announced by the update notice (the worker file changed), not by a slower open.
 async function shellResponse(event) {
   const cache = await appCache();
-  const network = Promise.resolve(event.preloadResponse).then((preloaded) => preloaded || fetch(event.request));
-  // Keep the freshest shell for the next slow or absent connection, whenever the network does answer.
-  event.waitUntil(
-    network
-      .then(async (response) => {
-        const isShell = response.ok && response.status === 200 && (response.headers.get('content-type') || '').includes('text/html');
-        if (isShell) await cache.put(SHELL_KEY, response.clone());
-      })
-      .catch(() => {}),
-  );
-  try {
-    return await withTimeout(network.then((r) => r.clone()), SHELL_TIMEOUT_MS);
-  } catch {
-    const kept = await cache.match(SHELL_KEY);
-    if (kept) return kept;
-    return network; // nothing kept yet: wait for the network, as without a worker
-  }
+  const kept = await cache.match(SHELL_KEY);
+  // The refresh waits until the opening screen has made its own requests, so it never competes with them.
+  const refresh = () => fetch(event.request)
+    .then(async (response) => {
+      const isShell = response.ok && response.status === 200 && (response.headers.get('content-type') || '').includes('text/html');
+      if (isShell) await cache.put(SHELL_KEY, response.clone());
+      return response;
+    });
+  if (!kept) return refresh(); // nothing kept yet (first open): the network answer, as without a worker
+  event.waitUntil(new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MS)).then(refresh).catch(() => {}));
+  return kept;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -114,13 +98,14 @@ self.addEventListener('fetch', (event) => {
 
   if (PRECACHE_FILES.length > 0 && isHashedBuildFile(url.pathname)) {
     event.respondWith(
-      appCache().then(async (cache) => {
-        const kept = await cache.match(url.pathname);
+      // One lookup per file (a page loads about a hundred): no cache handle to open, no second promise.
+      caches.match(url.pathname, { cacheName: CACHE_NAME }).then(async (kept) => {
         if (kept) return kept;
         const response = await fetch(request);
         // A file opened for the first time is kept for the next open (same-origin 200 only).
         if (response.ok && response.status === 200) {
-          event.waitUntil(cache.put(url.pathname, response.clone()));
+          const clone = response.clone();
+          event.waitUntil(appCache().then((cache) => cache.put(url.pathname, clone)));
         }
         return response;
       }),

@@ -87,38 +87,29 @@ describe('installed app files (#3027)', () => {
     expect(sw.cacheStorage.allKeptPaths()).not.toContain('/assets/Missing-DDDDDDDD.js');
   });
 
-  it('AC-PWA-009: the page shell comes from the network, and the kept copy is used only when the network is slow or absent', async () => {
-    let mode: 'fast' | 'down' = 'fast';
-    const n = net((url) => {
-      if (url.includes('/assets/') || url.includes('/catalogues/')) return js(url);
-      if (mode === 'down') return Promise.reject(new TypeError('offline'));
-      return html('<html>fresh</html>');
-    });
+  it('AC-PWA-009: the kept shell is served at once, and the network answer refreshes it for the next open', async () => {
+    let body = '<html>old</html>';
+    const n = net((url) => (url.includes('/assets/') || url.includes('/catalogues/') ? js(url) : html(body)));
     const sw = bootWorker({ files: FILES, buildId: 'b', net: n });
     await (await sw.dispatch('install')).wait();
-
-    // network answers: that answer is served and replaces the kept shell
-    const fast = await sw.fetchEvent('/projects', { mode: 'navigate' });
-    expect(await (await fast.responded!).text()).toContain('fresh');
-    await fast.wait();
-    expect(await (await sw.cacheStorage.caches.get('pmo-app-b')!.match('/index.html'))!.text()).toContain('fresh');
-
-    // network down: kept shell
-    mode = 'down';
-    const down = await sw.fetchEvent('/', { mode: 'navigate' });
-    expect(await (await down.responded!).text()).toContain('fresh');
+    body = '<html>new release</html>';
+    const open = await sw.fetchEvent('/projects', { mode: 'navigate' });
+    expect(await (await open.responded!).text()).toContain('old'); // no wait for the network
+    await open.wait();
+    const next = await sw.fetchEvent('/projects', { mode: 'navigate' });
+    expect(await (await next.responded!).text()).toContain('new release');
   });
 
-  it('AC-PWA-009: slow network falls back to the kept shell after the timeout', async () => {
-    vi.useFakeTimers();
+  it('AC-PWA-009: a slow or absent network never delays or breaks the kept shell', async () => {
     const n = net((url) => (url.includes('/assets/') || url.includes('/catalogues/') ? js(url) : html('<html>kept</html>')));
     const sw = bootWorker({ files: FILES, buildId: 'b', net: n });
     await (await sw.dispatch('install')).wait();
-    n.respond = () => new Promise<Response>(() => {});
-    const ev = await sw.fetchEvent('/', { mode: 'navigate' });
-    const result = ev.responded!.then((r) => r.text());
-    await vi.advanceTimersByTimeAsync(1600);
-    expect(await result).toContain('kept');
+    n.respond = () => new Promise<Response>(() => {}); // hangs forever
+    const slow = await sw.fetchEvent('/', { mode: 'navigate' });
+    expect(await (await slow.responded!).text()).toContain('kept');
+    n.respond = () => Promise.reject(new TypeError('offline'));
+    const down = await sw.fetchEvent('/', { mode: 'navigate' });
+    expect(await (await down.responded!).text()).toContain('kept');
   });
 
   it('AC-PWA-009: with nothing kept and no network the answer is the network\'s own failure (no invented page)', async () => {

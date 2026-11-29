@@ -33,6 +33,10 @@ export class FakeCacheStorage {
   }
   async keys() { return [...this.caches.keys()]; }
   async delete(name: string) { return this.caches.delete(name); }
+  async match(key: string, opts: { cacheName?: string } = {}) {
+    const cache = opts.cacheName ? this.caches.get(opts.cacheName) : undefined;
+    return cache?.match(key);
+  }
   /** Every URL kept anywhere, for "nothing but build files" assertions. */
   allKeptPaths(): string[] { return [...this.caches.values()].flatMap((c) => [...c.store.keys()]); }
 }

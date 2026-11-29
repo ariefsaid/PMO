@@ -6,7 +6,7 @@ Scope: build files only — never business data, API answers or auth responses. 
 - FR-PWA-1 The build shall write, from its own output, the list of files the worker keeps at install: every file the page shell loads to start, and the `common` language file of each language. There is no hand-kept list.
 - FR-PWA-2 When a content-hashed build file (`/assets/<name>-<hash>`, `/catalogues/<hash>/…`) is opened for the first time, the worker shall keep it for later opens.
 - FR-PWA-3 The worker shall not handle or store any request to another origin (the data API, edge functions), any non-GET request, or any same-origin file that is not a content-hashed build file or the page shell.
-- FR-PWA-4 The page shell shall come from the network first; when the network does not answer within 1.5 s or fails, the worker shall serve the kept shell.
+- FR-PWA-4 The page shell shall be served from the kept copy at once and refreshed from the network in the background (kept-first, Director ruling 2026-11-29); only on the very first open, with nothing kept, does the network answer serve it. A new release is announced by the update notice, so it appears one open later by design.
 - FR-PWA-5 When a new release is deployed, an open app shall learn of it on navigation and on returning to the tab, tell the person with one small notice, and switch on their tap or on the next open.
 - FR-PWA-6 While any form holds unsaved edits, the app shall not switch releases; a tap on Update then asks the person to save first.
 - FR-PWA-7 When a client is older than 7 days, or older than the `minBuiltAt` in `/version.json`, and a newer release is waiting, it shall switch on at the next open without a tap; the notice then says the update is required.
@@ -25,3 +25,7 @@ Scope: build files only — never business data, API answers or auth responses. 
 
 ## Too-old app against a newer contract
 Signal: `/version.json` (`no-store`, written by each build) carries `minBuiltAt`. A release that contracts a database or function contract sets `MIN_CLIENT_BUILT_AT` (ISO time) at build; every client built earlier is `required`: it switches on the waiting release at the next open, and while it cannot (no signal), it shows the same notice worded as required. Nothing else changes on screen. Expand-then-contract (existing) keeps the window between releases safe; this signal only closes it for clients that never return.
+
+## Rulings (Director, 2026-11-29)
+- Another open tab is not reloaded when a different tab applies the update, so it never loses edits; if it then asks for an old chunk that is gone, the existing chunk-reload guard recovers it.
+- `MIN_CLIENT_BUILT_AT` is set by the release engineer at build for any release whose migration contracts (removes or changes) a function, column or policy that an older client calls (step 0c of the promote checklist, `docs/environments.md`). The 7-day age limit stands.
