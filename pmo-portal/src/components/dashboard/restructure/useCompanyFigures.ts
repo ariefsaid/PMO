@@ -60,6 +60,10 @@ export interface CompanyFiguresResult {
   /** Full completed-month window for the paired home trend, including known zero months before first invoicing. */
   trendInvoicedByMonth: Array<{ month: string; amount: number }> | undefined;
   trendPending: boolean;
+  /** The dashboard read shows no project or purchase: the page may be the empty one, so nothing is deferred. */
+  mayBeEmpty: boolean;
+  /** The organisation day has settled, so the period has bounds (or its read failed and the default window applies). */
+  periodKnown: boolean;
   trendError: boolean;
   trendRetry: () => void;
   /** Recorded incoming payments per month ("YYYY-MM") in the organisation currency; undefined while unknown. */
@@ -268,15 +272,27 @@ export function exactFromDashboard(rows: Array<{ currency: string; contract_valu
   return currencyFigure(amounts, orgCurrency, t('figures.amountUnknown', 'Amount unavailable'), (currency) => t('figures.currencyUnknown', '{{currency}} amount unknown', { currency }));
 }
 
-export function useCompanyFigures(period: DashboardPeriod): CompanyFiguresResult {
+/**
+ * #3180: which groups of reads this screen may start now. A group below the fold starts when its section
+ * comes near the viewport; every group starts at once when the screen is not deferring (the default).
+ * `figures` = the invoiced / left-to-bill / collected reads, `trend` = the billing chart, `sales` = pipeline and win rate.
+ */
+export interface FigureReads { figures: boolean; trend: boolean; sales: boolean }
+const ALL_READS: FigureReads = { figures: true, trend: true, sales: true };
+
+export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = ALL_READS): CompanyFiguresResult {
   const { t } = useTranslation('dashboard');
   const dashboard = useDashboard();
-  const pipeline = useSalesPipeline();
+  // An organisation with no projects or purchases may be empty: the empty page needs every read to settle, so none is held back.
+  const mayBeEmpty = Boolean(dashboard.data && !(dashboard.data.projects_by_status ?? []).some((row) => row.count > 0)
+    && !(dashboard.data.procurements_by_status ?? []).some((row) => row.count > 0));
+  const want = (group: boolean) => group || mayBeEmpty;
+  const pipeline = useSalesPipeline({ enabled: want(reads.sales) });
   const orgCurrency = useOrgCurrency();
   const currencyState = useOrgCurrencyState();
   const orgDay = useFxOrgDay(true);
   const invoices = useOverdueInvoiceFacts();
-  const payments = usePaidPaymentFacts();
+  const payments = usePaidPaymentFacts(want(reads.figures));
   // #3045: the supplier figures come summed from the server (same rule, same rows), not as every purchase with its bills.
   const supplierTotals = useSupplierPayablesTotals(orgDay.day);
   // Waiting on the organisation day is pending; a day that failed leaves the read idle, and the error is the day's.
@@ -286,11 +302,14 @@ export function useCompanyFigures(period: DashboardPeriod): CompanyFiguresResult
   const workOrders = useUnbilledWorkOrders();
   const dateRange = periodDateRange(period);
   const winRateRange = useMemo(() => ({ ...dateRange, key: `period:${period.from ?? ''}:${period.to ?? ''}` }), [dateRange, period.from, period.to]);
-  const winRate = useWinRate(winRateRange);
+  // Until the organisation day settles the period has no bounds: reading then fetches a default window that is thrown away
+  // a moment later when the real one resolves. Wait for the day (or its failure, which falls back to the default window).
+  const periodKnown = Boolean(period.from) || orgDay.isError;
+  const winRate = useWinRate(winRateRange, want(reads.sales) && periodKnown);
   const pack = useManagementPack({
     from: period.from ? `${period.from}-01` : undefined,
     to: period.to ? `${period.to}-01` : undefined,
-  });
+  }, want(reads.figures) && periodKnown);
 
   // Issue 1973: the narrow facts reads see only open invoices / Paid receipts, so the empty state
   // needs one existence probe each — an org with only closed records still has activity. Review perf
@@ -313,7 +332,7 @@ export function useCompanyFigures(period: DashboardPeriod): CompanyFiguresResult
   const anyPayment = useHasAnyIncomingPayment(probesEnabled);
 
   const trendRange = trendWindow(orgDay.day);
-  const trendPack = useManagementPack(trendRange, Boolean(trendRange.to));
+  const trendPack = useManagementPack(trendRange, Boolean(trendRange.to) && want(reads.trend));
   const invoicedTrend = useMemo(() => selectInvoicedTrend(trendPack.data, orgCurrency), [trendPack.data, orgCurrency]);
   const trendInvoicedByMonth = useMemo(() => selectBilledWorkByMonth(trendPack.data, trendRange.from ?? null, trendRange.to ?? null, orgCurrency), [trendPack.data, trendRange.from, trendRange.to, orgCurrency]);
 
@@ -553,6 +572,8 @@ export function useCompanyFigures(period: DashboardPeriod): CompanyFiguresResult
     trendInvoicedByMonth,
     // Pending from the first paint: until the org day resolves there is no window to fetch, and a card that appears later shoves the page down.
     trendPending: trendRange.to ? trendPack.isPending : Boolean(orgDay.isPending),
+    mayBeEmpty,
+    periodKnown,
     trendError: trendPack.isError,
     trendRetry: () => { void trendPack.refetch(); },
     collectedByMonth,
