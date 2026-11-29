@@ -4,6 +4,7 @@ import { Icon } from '@/src/components/ui/icons';
 import { Breadcrumb, type BreadcrumbPart } from './Breadcrumb';
 import { NotificationBell } from './NotificationBell';
 import { AccountMenu } from './AccountMenu';
+import { DeviceCopyRefreshing } from './DeviceCopyRefreshing';
 
 interface ContextBarProps {
   breadcrumb: BreadcrumbPart[];
@@ -66,6 +67,7 @@ export const ContextBar: React.FC<ContextBarProps> = React.memo(function Context
       {/* FR-AAN-034/038: the notification bell (B-5/AC-W2-IXD-008 removed it for having
           no destination — it now has one, the notifications inbox, REC-3). Shown to every
           signed-in user (AC-WFN-001..003: workflow hand-offs notify regardless of the assistant flag). */}
+      <DeviceCopyRefreshing />
       {beforeBell}
       <NotificationBell />
 

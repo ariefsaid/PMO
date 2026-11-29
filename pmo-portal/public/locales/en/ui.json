@@ -17,5 +17,6 @@
   },
   "errorBoundary": {
     "more": "More recovery options"
-  }
+  },
+  "deviceCopyRefreshing": "Refreshing…"
 }

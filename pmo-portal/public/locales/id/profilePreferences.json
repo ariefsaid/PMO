@@ -12,6 +12,12 @@
     "focused": "Fokus",
     "help": "Langsung diterapkan pada perangkat ini."
   },
+  "keepScreens": {
+    "label": "Simpan layar di perangkat ini",
+    "on": "Aktif: layar langsung terbuka",
+    "off": "Nonaktif: perangkat bersama",
+    "help": "Nonaktif menghapus layar Anda dari perangkat ini."
+  },
   "noChanges": "Tidak ada perubahan untuk disimpan",
   "savedDetails": "Preferensi tersimpan",
   "deviceSave": "Disimpan di perangkat ini setelah Anda memilih Simpan."

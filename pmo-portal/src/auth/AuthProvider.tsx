@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/src/lib/supabase/client';
 import { trackAuthLogoutSucceeded } from '@/src/lib/analytics';
 import { queryClient } from '@/src/lib/queryClient';
+import { startQueryPersistence, stopQueryPersistence } from '@/src/lib/queryPersistence';
 import { AuthContext, type Profile } from './AuthContext';
 import { readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
 
@@ -59,8 +60,11 @@ async function loadProfile(userId: string): Promise<ProfileResult> {
 function syncOrgScope(orgIdRef: { current: string | null }, nextOrgId: string | null): void {
   const previous = orgIdRef.current;
   orgIdRef.current = nextOrgId;
-  // Leaving a known org (to another, or to none) makes every org-scoped cached read wrong.
-  if (previous !== null && previous !== nextOrgId) queryClient.clear();
+  // Leaving a known org (to another, or to none) makes every org-scoped cached read wrong, and so the device copy.
+  if (previous !== null && previous !== nextOrgId) {
+    void stopQueryPersistence();
+    queryClient.clear();
+  }
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -101,6 +105,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       initialized = true;
       if (identityRef.current !== nextId) {
+        // Another person, or none (sign-out, session end): the device copy goes before the cache (ADR-0129). The first
+        // event after a reload (no one known yet) keeps it: that copy is what the screens reopen from.
+        if (identityRef.current !== null) void stopQueryPersistence();
         identityRef.current = nextId;
         setCurrentUser(null);
         setLoading(true);
@@ -118,12 +125,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setProfileErrorKind(result.errorKind);
         } else {
           syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
+          // The last screens this person was shown, before any screen mounts; the bootstrap's fresh answers then win.
+          if (result.profile?.org_id) await startQueryPersistence(queryClient, s.user.id, result.profile.org_id);
+          if (!active || gen !== profileGenRef.current) return;
           if (result.boot) seedShellQueries(queryClient, result.boot);
           setCurrentUser(result.profile);
           setProfileError(null);
           setProfileErrorKind(null);
         }
       } else {
+        // Signed out, including a session that ended while the app was closed: nothing stays on the device.
+        void stopQueryPersistence();
         syncOrgScope(orgIdRef, null);
         setCurrentUser(null);
         setProfileError(null);
@@ -238,6 +250,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error: result.error };
       }
       syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
+      if (result.profile?.org_id) void startQueryPersistence(queryClient, userId, result.profile.org_id);
       if (result.boot) seedShellQueries(queryClient, result.boot);
       setCurrentUser(result.profile);
       setProfileError(null);

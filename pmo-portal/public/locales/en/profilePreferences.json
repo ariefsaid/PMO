@@ -12,6 +12,12 @@
     "focused": "Focused",
     "help": "Applied immediately on this device."
   },
+  "keepScreens": {
+    "label": "Keep screens on this device",
+    "on": "On: screens open at once",
+    "off": "Off: shared device",
+    "help": "Off removes your screens from this device."
+  },
   "noChanges": "No changes to save",
   "savedDetails": "Saved preferences",
   "deviceSave": "Saved on this device when you select Save."

@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { useTextSize, type TextSize } from '@/src/hooks/useTextSize';
+import { useKeepScreens } from '@/src/hooks/useKeepScreens';
 import { useHomeLayout, type HomeLayout } from '@/src/hooks/useHomeLayout';
 import { profilePreferencesRepository } from '@/src/lib/repositories/profilePreferences';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
@@ -59,6 +60,8 @@ const ProfileSettings: React.FC = () => {
   const { homeLayout, setHomeLayout } = useHomeLayout();
   const [textDraft, setTextDraft] = useState(textSize);
   const [homeDraft, setHomeDraft] = useState(homeLayout);
+  const { keepScreens, setKeepScreens } = useKeepScreens();
+  const [keepDraft, setKeepDraft] = useState(keepScreens);
   const pageDirty = useSettingsSaveDirty();
   const { currentUser, refreshCurrentUser } = useAuth();
   const resolvedLocale = useResolvedLocale();
@@ -125,7 +128,7 @@ const ProfileSettings: React.FC = () => {
     ?? (timezoneChoice === 'inherit' ? null : { value: timezoneChoice, label: timezoneChoice });
 
   useSettingsSaveEntry(currentUser ? { dirty, busy: status === 'saving', invalid: timezoneChoice !== 'inherit' && !isValidTimeZone(timezoneChoice), save: () => handleSave() } : null);
-  useSettingsSaveEntry(currentUser ? { dirty: textDraft !== textSize || homeDraft !== homeLayout, save: async () => { setTextSize(textDraft); setHomeLayout(homeDraft); } } : null);
+  useSettingsSaveEntry(currentUser ? { dirty: textDraft !== textSize || homeDraft !== homeLayout || keepDraft !== keepScreens, save: async () => { setTextSize(textDraft); setHomeLayout(homeDraft); await setKeepScreens(keepDraft); } } : null);
   if (!currentUser) {
     return (
       <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
@@ -365,6 +368,16 @@ const ProfileSettings: React.FC = () => {
                 { value: 'focused', label: t('profilePreferences:homeLayout.focused', 'Focused') },
               ]}
                fullWidth />
+          </div>
+
+          <div>
+            <SelectField label={t('profilePreferences:keepScreens.label', 'Keep screens on this device')}
+              value={keepDraft ? 'on' : 'off'} onChange={(value) => setKeepDraft(value === 'on')}
+              options={[
+                { value: 'on', label: t('profilePreferences:keepScreens.on', 'On: screens open at once') },
+                { value: 'off', label: t('profilePreferences:keepScreens.off', 'Off: shared device') },
+              ]}
+              helper={t('profilePreferences:keepScreens.help', 'Off removes your screens from this device.')} fullWidth />
           </div>
 
         </div>

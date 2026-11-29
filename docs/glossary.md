@@ -1566,3 +1566,7 @@ The read-only Finance screen listing what the CLI loaded at go-live (stock per l
 **Contracted rental hours** — The explicit gross hours hired for an invoice period, before proven downtime deductions.
 
 **Billable rental hours** — Contracted rental hours minus proven broken hours, never below zero; separate from recorded working and standby usage.
+
+## Device copy (#3021)
+
+**Device copy** — The last screens a signed-in person was shown, kept in this browser's IndexedDB for that person and organisation so a screen reopens at once and then refreshes. Holds only results the server already returned to them; wiped on sign-out, another person, an organisation change, a new build, after 24 h, or when "Keep screens on this device" is off. See ADR-0129. _Avoid_: offline mode, sync (nothing is entered offline).

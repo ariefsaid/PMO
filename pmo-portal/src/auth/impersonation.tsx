@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { Role } from './AuthContext';
+import { setQueryPersistencePaused } from '@/src/lib/queryPersistence';
 
 /**
  * Demo-org eligibility for the Admin "view as role" control (FR-AUTH-036/037):
@@ -45,6 +46,13 @@ export const ImpersonationProvider: React.FC<{
   useEffect(() => {
     if (!canImpersonate) setViewAsRole(null);
   }, [canImpersonate]);
+
+  // Nothing seen during a view-as preview is kept on the device (ADR-0129).
+  const viewingAs = canImpersonate && viewAsRole !== null && viewAsRole !== realRole;
+  useEffect(() => {
+    setQueryPersistencePaused(viewingAs);
+    return () => setQueryPersistencePaused(false);
+  }, [viewingAs]);
 
   const value = useMemo<EffectiveRole>(
     () => ({

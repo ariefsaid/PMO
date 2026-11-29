@@ -8,6 +8,7 @@ import { LoadingFallback } from '@/components/LoadingFallback';
 import { useAuth } from '@/src/auth/useAuth';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { LIGHT_PAGES } from './lightPages';
+import { DeviceCopyRefreshing } from './DeviceCopyRefreshing';
 
 /**
  * The shell of a light account (#2710, OD-SCOPE-4): no rail, no phone bottom bar, no search, no command palette, no assistant.
@@ -28,7 +29,10 @@ export const LightShell: React.FC = () => {
             {onSettings
               ? <Link to="/my" className="touch-target inline-flex min-h-11 items-center px-2 text-control font-medium hover:underline">{t('myHome:title', 'My work')}</Link>
               : <Link to="/settings/profile" className="touch-target inline-flex min-h-11 items-center px-2 text-control font-medium hover:underline">{t('myHome:settings', 'Settings')}</Link>}
-            <Button variant="outline" className="min-h-11" onClick={() => void signOut()}>{t('myHome:signOut', 'Sign out')}</Button>
+            <span className="flex items-center gap-3">
+              <DeviceCopyRefreshing />
+              <Button variant="outline" className="min-h-11" onClick={() => void signOut()}>{t('myHome:signOut', 'Sign out')}</Button>
+            </span>
           </header>
           <Suspense fallback={<LoadingFallback />}>
             <Routes>
