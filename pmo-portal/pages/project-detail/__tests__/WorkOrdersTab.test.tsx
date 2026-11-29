@@ -297,6 +297,12 @@ describe('the rows', () => {
     expect(screen.queryByText('Not issued yet')).not.toBeInTheDocument();
   });
 
+  it('#3179: an issued draft order\'s number is the link to its page', () => {
+    listState.data = [row({ wo_number: 'WO-2026-0042' })];
+    renderTab();
+    expect(within(screen.getByRole('region', { name: 'Draft orders' })).getByRole('link', { name: 'WO-2026-0042' })).toHaveAttribute('href', '/work-orders/wo-1');
+  });
+
   it('draft table: one column per field, value column only for a person who may see prices', () => {
     listState.data = [row({ order_date: '2026-08-01', client_po_number: 'PO-77' })];
     const view = renderTab('Finance');
