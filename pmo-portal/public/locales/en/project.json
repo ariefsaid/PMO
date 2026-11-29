@@ -1348,7 +1348,7 @@
         "moved": "Task moved"
       },
       "addGrouping": "Add group",
-      "groupBy": { "label": "Group by", "phase": "Group by: Phase and task group", "workOrder": "Group by: Work order" },
+      "groupBy": { "label": "Group by", "phase": "By phase", "workOrder": "By work order" },
       "noWorkOrder": "No work order",
       "newTaskGroup": "Task group",
       "newPhase": "Phase"

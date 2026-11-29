@@ -232,8 +232,8 @@ const TasksToolbar: React.FC<{
             <SelectField id="tasks-group-by" hideLabel
               label={t('projectDetail.tasks.groupBy.label', 'Group by')} value={groupMode} onChange={(value) => onGroupMode(value as GroupMode)}
               options={[
-                { value: 'phase', label: t('projectDetail.tasks.groupBy.phase', 'Group by: Phase and task group') },
-                { value: 'workOrder', label: t('projectDetail.tasks.groupBy.workOrder', 'Group by: Work order') },
+                { value: 'phase', label: t('projectDetail.tasks.groupBy.phase', 'By phase') },
+                { value: 'workOrder', label: t('projectDetail.tasks.groupBy.workOrder', 'By work order') },
               ]} />
           </div>}
           <div className="min-w-0 basis-full xl:basis-auto xl:flex-1">
