@@ -7,7 +7,7 @@
 --     prices the same rows give the availability verdict, otherwise the definer availability helper runs as before;
 --   * an accounting-ledger organisation keeps project_budget_positions and the availability helper unchanged.
 -- The positions and allocation engines are not modified. Scope, role, money-scope and hidden-price rules are the
--- ones of 2837 (supabase/tests/2838_project_list_health_cost.test.sql proves old body = new body per role and basis).
+-- ones of 2837 (supabase/tests/2840_project_list_health_cost.test.sql proves old body = new body per role and basis).
 -- drops: project_list_health() | "public.is_active_member() active, public.actor_money_scoped() money_scoped" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
 -- drops: project_list_health() | "select * from public.project_list_money_availability((select coalesce(array_agg(id), '{}'::uuid[]) from scoped))" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
 -- drops: project_list_health() | "(m.input_pct is not null or count(t.id) > 0) has_signal" | Restated for the cheaper read: the same facts through existence probes, one shared spending read and the unchanged engines for ledger organisations.
@@ -22,7 +22,7 @@
 -- drops: project_list_health() | "where c.light is not true" | The field-account and price-visibility tests keep the 2837 meaning; the caller row also carries the ledger test, and the availability helper is read only for ledger organisations.
 -- Access: a caller whose prices are hidden (actor_shown_prices) reads no money availability and no money figures
 -- through the list read (the scope is empty for it); project_list_money_availability (2837) refuses it too.
--- Reverse: rollback/2838_project_list_health_cost_down.sql (the 2837 body verbatim).
+-- Reverse: rollback/2840_project_list_health_cost_down.sql (the 2837 body verbatim).
 
 create or replace function public.project_list_health()
 returns jsonb
