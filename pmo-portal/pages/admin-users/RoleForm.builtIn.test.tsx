@@ -29,12 +29,12 @@ describe('Edit access level / job role with built-in roles', () => {
     expect(onSubmitBuiltIn).not.toHaveBeenCalled();
   });
 
-  it('AC-015 setting on: the 28 roles are offered by level, and choosing one shows its access level read-only', async () => {
+  it('AC-015 setting on: the 29 roles are offered by level, and choosing one shows its access level read-only', async () => {
     const { onSubmit, onSubmitBuiltIn } = mount({ builtInEnabled: true });
     const user = userEvent.setup();
     const picker = screen.getByLabelText('Job role');
     const options = Array.from(picker.querySelectorAll('option'));
-    expect(options.filter((o) => !o.disabled && o.value !== '')).toHaveLength(28);
+    expect(options.filter((o) => !o.disabled && o.value !== '')).toHaveLength(29);
     expect(options.filter((o) => o.disabled).map((o) => o.textContent)).toEqual(['Managers', 'Officers', 'Field']);
     await user.selectOptions(picker, 'billing_officer');
     expect(screen.getByText('Access level: Finance (set by the job role)')).toBeInTheDocument();
