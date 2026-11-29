@@ -15,7 +15,7 @@ function scrollParent(el: Element): Element | null {
  * (the reads already started are never un-started by scrolling back). Where the browser cannot
  * observe, it is near at once: nothing is ever held back for good.
  */
-export function useNearViewport(margin = '300px'): [(el: Element | null) => void, boolean] {
+export function useNearViewport(margin = '200px'): [(el: Element | null) => void, boolean] {
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
   const [el, setEl] = useState<Element | null>(null);
   useEffect(() => {
