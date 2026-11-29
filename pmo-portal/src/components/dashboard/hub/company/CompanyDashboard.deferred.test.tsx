@@ -176,6 +176,31 @@ describe('company home reads start when a section comes near (#3180)', () => {
     expect(names(h.reads.pickerOptions)).toBe(1);
   });
 
+  it('the portfolio alone coming near starts the figures read its contract value and billed come from', async () => {
+    renderHome();
+    await settle();
+    expect(names(h.reads.managementPack)).toBe(0);
+    reveal('project-portfolio-table');
+    await settle();
+    expect(names(h.reads.managementPack)).toBe(1);
+    expect(names(h.reads.pickerOptions)).toBe(1);
+  });
+
+  it('once the first screen has settled and the browser is idle, the sections below start without a scroll', async () => {
+    renderHome();
+    await settle();
+    expect(names(h.reads.salesPipeline)).toBe(0);
+    // No scroll: the first screen's reads are done, so after an idle moment the rest start.
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(names(h.reads.salesPipeline)).toBe(1);
+    expect(names(h.reads.winRate)).toBe(1);
+    expect(names(h.reads.lossBreakdown)).toBe(1);
+    expect(names(h.reads.workInHand)).toBe(1);
+    expect(names(h.reads.openWorkOrders)).toBe(1);
+    expect(names(h.reads.pickerOptions)).toBe(1);
+    expect(names(h.reads.managementPack)).toBeGreaterThan(0);
+  });
+
   it('never reads a default window while the organisation day is still unknown (it would be thrown away when the real window resolves)', async () => {
     h.day = null;
     renderHome();

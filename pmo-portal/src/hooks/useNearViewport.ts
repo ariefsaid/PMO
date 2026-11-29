@@ -26,3 +26,16 @@ export function useNearViewport(margin = '200px'): [(el: Element | null) => void
   }, [el, near, margin]);
   return [useCallback((node: Element | null) => setEl(node), []), near];
 }
+
+/**
+ * #3180: runs `run` once the browser is idle (a short timeout caps the wait), returning a cancel. Used to start the sections
+ * below the first screen once the first screen has settled, so the page settles without a scroll.
+ */
+export function whenBrowserIdle(run: () => void): () => void {
+  if (typeof requestIdleCallback === 'function') {
+    const id = requestIdleCallback(run, { timeout: 1500 });
+    return () => cancelIdleCallback(id);
+  }
+  const id = setTimeout(run, 200);
+  return () => clearTimeout(id);
+}
