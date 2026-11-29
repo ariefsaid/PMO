@@ -71,7 +71,7 @@ select is(pg_temp.seen('28440000-0000-0000-0000-0000000000c1'), 'WO-X1',       '
 
 -- The figures travel with the row, unchanged by the scope.
 select pg_temp.act_as('28440000-0000-0000-0000-0000000000a3');
-select is((select order_net::text || '/' || pending::text || '/' || remaining::text from public.work_order_billing where work_order_id = '28440000-0000-0000-0000-000000000401'),
+select is((select trim_scale(order_net)::text || '/' || trim_scale(pending)::text || '/' || trim_scale(remaining)::text from public.work_order_billing where work_order_id = '28440000-0000-0000-0000-000000000401'),
           '900/400/500', 'WS the figures of a work order in scope are unchanged (net, not yet submitted, remaining)');
 select is((select order_net from public.work_order_billing where work_order_id = '28440000-0000-0000-0000-000000000402'), 630::numeric, 'WS an inclusive-tax work order is read net of tax');
 
@@ -115,7 +115,7 @@ select is(pg_temp.same_rows('28440000-0000-0000-0000-0000000000c1'), '0 extra, 0
 
 -- The plan guard: the scope is read once per statement, never by a per-row call to the function that cannot be folded in.
 reset role;
-select unlike(pg_get_viewdef('public.work_order_billing'::regclass), '%project_money_in_scope%', 'WS the billing list does not call project_money_in_scope once per work order');
+select ok(pg_get_viewdef('public.work_order_billing'::regclass) not like '%project_money_in_scope%', 'WS the billing list does not call project_money_in_scope once per work order');
 select ok(not has_table_privilege('anon', 'public.work_order_billing', 'select') and has_table_privilege('authenticated', 'public.work_order_billing', 'select'),
           'WS the grants are unchanged: signed-in readers only');
 
