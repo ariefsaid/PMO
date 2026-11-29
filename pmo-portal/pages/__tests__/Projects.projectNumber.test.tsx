@@ -9,6 +9,7 @@ import type { ProjectWithRefs } from '@/src/lib/db/projects';
 const h = vi.hoisted(() => ({
   projects: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
 }));
+vi.mock('@/src/hooks/useProjectListHealth', () => ({ useProjectListHealth: () => ({ data: undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }) }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => h.projects,
   useClientCompanies: () => ({ data: [], isError: false }),

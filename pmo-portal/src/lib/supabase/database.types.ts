@@ -36637,6 +36637,19 @@ export type Database = {
           rate: number
         }[]
       }
+      project_list_health: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      project_list_money_availability: {
+        Args: { p_ids: string[] }
+        Returns: {
+          has_actual: boolean
+          has_budget: boolean
+          project_id: string
+          restricted: boolean
+        }[]
+      }
       project_management_overview: {
         Args: { p_ids: string[] }
         Returns: {

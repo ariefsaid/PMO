@@ -1,0 +1,2 @@
+# project list health (2837, 2838): the availability helper checks the caller's role, organisation, money scope and price visibility before reading, and refuses a field account by body; project_list_health pgTAP.
+project_list_money_availability  # called by project_list_health and the page-sized project money reads

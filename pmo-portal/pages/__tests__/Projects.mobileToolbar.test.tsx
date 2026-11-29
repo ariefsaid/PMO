@@ -49,6 +49,8 @@ const { projectsState, clientsState, managersState, roleBox } = vi.hoisted(() =>
   roleBox: { value: 'Project Manager' as string },
 }));
 
+vi.mock('../projects/projectExportData', () => ({ readProjectExportData: async () => ({ money: {}, delivery: {} }) }));
+vi.mock('@/src/hooks/useProjectListHealth', () => ({ useProjectListHealth: () => ({ data: undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('../../components/ProjectStatusControl', () => ({ default: () => null }));
 vi.mock('@/src/hooks/useCompanies', () => ({
@@ -371,7 +373,8 @@ describe('AC-PRJUX-003 — disclosure keyboard, Escape, permission gating', () =
     const moreBtn = screen.getByRole('button', { name: /^Options$/i });
     await user.click(moreBtn);
     await user.click(screen.getByRole('button', { name: /^Export$/i }));
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
+    // The export reads its full set first (on demand), then closes the menu.
+    await waitFor(() => expect(moreBtn).toHaveAttribute('aria-expanded', 'false'));
     expect(moreBtn).toHaveFocus();
   });
 

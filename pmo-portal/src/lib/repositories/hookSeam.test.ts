@@ -21,6 +21,7 @@ vi.mock('@/src/lib/db/agentRuns', () => ({ getRunHeartbeat: vi.fn() }));
 vi.mock('@/src/lib/db/projectMoney', () => ({
   getProjectsMoneyCollection: vi.fn(),
   getProjectBudgetPositions: vi.fn(),
+  getProjectListHealth: vi.fn(),
 }));
 vi.mock('@/src/lib/db/procurements', () => ({
   listProcurements: vi.fn(),
@@ -114,6 +115,13 @@ describe('agentRun repository', () => {
 });
 
 describe('projectMoney repository (composed)', () => {
+  it('exposes the list-wide facts through the project money repository', async () => {
+    const facts = { p1: { currency: 'IDR', budgetCurrency: 'IDR', atRisk: true, overBudget: false, hasBudget: true, hasBudgetUsed: true, hasActual: true, hasDelivery: false, restricted: false } };
+    vi.mocked(projectMoneyDal.getProjectListHealth).mockResolvedValue(facts);
+    const { listProjectHealth } = await import('./projectMoney');
+    await expect(listProjectHealth()).resolves.toEqual(facts);
+    expect(projectMoneyDal.getProjectListHealth).toHaveBeenCalledOnce();
+  });
   it('is on the seam and delegates the collection read', async () => {
     const canonical = { projectId: 'a', ledgerBasis: 'pmo', usedPercent: '90' };
     vi.mocked(projectMoneyDal.getProjectsMoneyCollection).mockResolvedValue({ a: { ledgerBasis: 'pmo' } } as never);

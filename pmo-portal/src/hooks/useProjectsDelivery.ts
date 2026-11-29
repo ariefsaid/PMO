@@ -1,7 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import type { ProjectDeliverySummary } from '@/src/lib/db/milestones';
+import { readCachedProjectRows } from './cachedProjectRows';
 
 /**
  * Fetches delivery data for a batch of project ids in ONE call (no N+1, NFR-DEL-PERF-001).
@@ -36,11 +37,17 @@ export function useProjectsDelivery(ids: string[]) {
 }
 
 export function useProjectsDeliverySummary(ids: string[]) {
-  return useProjectsDeliveryQuery<Record<string, ProjectDeliverySummary>>(
-    'summary',
-    ids,
-    () => repositories.milestone.deliverySummaryForProjects(ids),
-  );
+  const { currentUser } = useAuth();
+  const client = useQueryClient();
+  const orgId = currentUser?.org_id;
+  const stableIds = [...new Set(ids)].sort();
+  return useQuery<Record<string, ProjectDeliverySummary>>({
+    queryKey: ['projects-delivery', 'summary', orgId, currentUser?.id, currentUser?.role, currentUser?.built_in_role, stableIds.join(',')],
+    queryFn: ({ queryKey }) => readCachedProjectRows(client, ['projects-delivery', 'summary', orgId, 'row-cache', currentUser?.id, currentUser?.role, currentUser?.built_in_role], stableIds,
+      (missing) => repositories.milestone.deliverySummaryForProjects(missing), { refetch: client.getQueryData(queryKey) !== undefined }),
+    enabled: Boolean(orgId) && stableIds.length > 0,
+    staleTime: 15_000,
+  });
 }
 
 /** The batched planned schedule and milestone counts used by the management portfolio table. */
