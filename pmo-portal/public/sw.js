@@ -1,22 +1,115 @@
 /**
- * Minimal Service Worker for PWA Home-Screen Installability (#2713).
+ * Service worker: the installed app keeps its own FILES on the device (#3027).
  *
- * Explicitly NO offline caching of data: offline capture is scheduled for Q1 2027
- * per OD-SCOPE-15 and OD-SCOPE-16. All network requests pass through to the network
- * directly without caching.
+ * Kept: content-hashed build assets and versioned language files (the list is written by the build,
+ * src/lib/build/appFileCache.ts), plus the page shell (index.html), which is served from the kept copy at once
+ * and refreshed from the network in the background.
+ *
+ * Never kept: business data, API answers, auth responses, anything from another origin (the data API
+ * and edge functions), any non-GET request. Offline data capture is a later quarter (OD-SCOPE-15/16).
+ *
+ * Updates: a new release installs in the background and WAITS. The page tells the person and sends
+ * SKIP_WAITING on their tap (or the next open applies it); the worker never switches under an open page.
  */
 
-self.addEventListener('install', () => {
-  // Activate immediately rather than waiting for next page reload
-  self.skipWaiting();
+const BUILD_ID = '__BUILD_ID__';
+// The build replaces the quoted marker below with its file list; unstamped (dev server) the list stays empty.
+const PRECACHE_FILES = ['__PRECACHE_FILES__'].filter((f) => f.startsWith('/'));
+const CACHE_PREFIX = 'pmo-app-';
+const CACHE_NAME = CACHE_PREFIX + BUILD_ID;
+const SHELL_KEY = '/index.html';
+const REFRESH_DELAY_MS = 3000;
+// Same rule as isHashedBuildFile in src/lib/build/appFileCache.ts (a test holds them together): a file whose
+// name carries a content hash, or a content-addressed language folder, never changes at its address.
+const HASHED_AREAS = [/^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/, /^\/catalogues\/[0-9a-f]{12}\/[^/]+\/[^/]+\.json$/];
+const isHashedBuildFile = (path) => HASHED_AREAS.some((re) => re.test(path)) && !path.endsWith('.map');
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      if (PRECACHE_FILES.length === 0) return; // dev server / unstamped worker: keep nothing
+      const cache = await caches.open(CACHE_NAME);
+      await Promise.all(
+        PRECACHE_FILES.map(async (url) => {
+          if (await cache.match(url)) return;
+          const response = await fetch(url, { credentials: 'omit' });
+          if (!response.ok) throw new Error('precache failed: ' + url);
+          await cache.put(url, response);
+        }),
+      );
+      // The shell is stored as part of this release so a first install works with no signal next time.
+      try {
+        const shell = await fetch(SHELL_KEY, { cache: 'reload', credentials: 'omit' });
+        if (shell.ok && (shell.headers.get('content-type') || '').includes('text/html')) await cache.put(SHELL_KEY, shell);
+      } catch {
+        // The shell is re-fetched on the next online open.
+      }
+    })(),
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  // Take control of all open pages immediately
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== CACHE_NAME).map((n) => caches.delete(n)));
+      await self.clients.claim();
+    })(),
+  );
 });
 
-self.addEventListener('fetch', () => {
-  // Pass-through: allow browser to handle all requests directly.
-  // Strictly NO offline caching of data or credentials.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+// One handle per worker lifetime: opening the cache for every file of a page costs more than reading it.
+let cacheHandle = null;
+const appCache = () => (cacheHandle = cacheHandle || caches.open(CACHE_NAME));
+
+// Kept-first: the kept shell is served at once and the network answer refreshes it for the next open. A new
+// release is then announced by the update notice (the worker file changed), not by a slower open.
+async function shellResponse(event) {
+  const cache = await appCache();
+  const kept = await cache.match(SHELL_KEY);
+  // The refresh waits until the opening screen has made its own requests, so it never competes with them.
+  const refresh = () => fetch(event.request)
+    .then(async (response) => {
+      const isShell = response.ok && response.status === 200 && (response.headers.get('content-type') || '').includes('text/html');
+      if (isShell) await cache.put(SHELL_KEY, response.clone());
+      return response;
+    });
+  if (!kept) return refresh(); // nothing kept yet (first open): the network answer, as without a worker
+  event.waitUntil(new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MS)).then(refresh).catch(() => {}));
+  return kept;
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  // Another origin (the data API, edge functions, analytics) is never touched or stored.
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate') {
+    if (PRECACHE_FILES.length === 0) return;
+    event.respondWith(shellResponse(event));
+    return;
+  }
+
+  if (PRECACHE_FILES.length > 0 && isHashedBuildFile(url.pathname)) {
+    event.respondWith(
+      // One lookup per file (a page loads about a hundred): no cache handle to open, no second promise.
+      caches.match(url.pathname, { cacheName: CACHE_NAME }).then(async (kept) => {
+        if (kept) return kept;
+        const response = await fetch(request);
+        // A file opened for the first time is kept for the next open (same-origin 200 only).
+        if (response.ok && response.status === 200) {
+          const clone = response.clone();
+          event.waitUntil(appCache().then((cache) => cache.put(url.pathname, clone)));
+        }
+        return response;
+      }),
+    );
+  }
+  // Everything else on this origin (unversioned catalogues, version.json, sw.js, fonts) goes straight to the network.
 });

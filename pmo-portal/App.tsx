@@ -37,7 +37,6 @@ import {
   ContextBar,
   PhoneNavBar,
   LegacyHomeRedirect,
-  modulesForRoleWithOperator,
   agentEntityForPath,
   breadcrumbForPath,
   recordLabelForPath,
@@ -45,10 +44,8 @@ import {
   recordStatusGroupForPath,
   deriveRailActiveOverride,
 } from '@/src/components/shell';
-import type { PaletteItem } from '@/src/components/shell';
 import type { BreadcrumbPart } from '@/src/components/shell';
 import { useCachedRecordLists } from '@/src/hooks/useCachedRecordLists';
-import { useRecordSearch } from '@/src/hooks/useRecordSearch';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { ShellSyncs, EligibleImpersonationProvider } from '@/src/components/shell/ShellSyncs';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
@@ -62,18 +59,15 @@ import { EnvBadge } from '@/src/components/EnvBadge';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { isLightAccount } from '@/src/auth/lightAccount';
 import { LightShell } from '@/src/components/shell/LightShell';
-import { DocumentViewerProvider } from '@/src/components/documents';
+import { DocumentViewerProvider } from '@/src/components/documents/DocumentViewerProvider';
 import { FeatureRoute } from '@/src/components/FeatureRoute';
 import { useFeature } from '@/src/auth/useFeature';
-import { FEATURE_ENV_DEFAULT, type EntitleableKey } from '@/src/lib/features';
+import type { EntitleableKey } from '@/src/lib/features';
 import { useOrgFeatures } from '@/src/hooks/useOrgFeatures';
-import type { Role } from '@/src/auth/AuthContext';
-import { buildViewsPaletteItems } from '@/src/lib/viewspec/paletteItems';
-import { buildSettingsPaletteItems } from '@/src/lib/orgSettingsPalette';
 import { contextualListReturnNavigation } from '@/src/lib/listReturnContext';
 import { useReturnNavigate } from '@/src/hooks/useListReturn';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
-import { i18next, preloadNamespaces } from '@/src/lib/i18n';
+import { preloadNamespaces } from '@/src/lib/i18n';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
 import { PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 // A2 (ADR-0040): AssistantPanel + provider + hotkey — flag-gated, absent when off.
@@ -89,13 +83,14 @@ import { AgentContextProvider } from '@/src/lib/agent/context/AgentContextProvid
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
 import { AccountMenu } from '@/src/components/shell/AccountMenu';
 import { AfterFirstData } from '@/src/components/shell/AfterFirstData';
+import { useAfterFirstData } from '@/src/components/shell/afterFirstDataContext';
 import { HIDE_PRICES_ENABLED_KEY, MAY_SEE_PRICES_KEY, usePriceVisibilitySync } from '@/src/hooks/useHidePrices';
 
 // ── Lazy route chunks (lazyWithPreload: each carries an idempotent preload() —
 //    #1834 fires it on nav-link hover/focus/pointerdown and on route entry, so
 //    the chunk downloads in parallel with the route's data instead of after it) ─
 // Perf: the palette and cmdk are needed only once ⌘K / Search is first used. Own chunk, mounted on first open, then kept mounted.
-const CommandPalette = lazyWithPreload(() => import('@/src/components/shell/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+const CommandPaletteHost = lazyWithPreload(() => import('@/src/components/shell/CommandPaletteHost').then((m) => ({ default: m.CommandPaletteHost })));
 const TermsPage = lazyWithPreload(() => import('./pages/Terms'));
 const PrivacyPage = lazyWithPreload(() => import('./pages/Privacy'));
 const ResetPasswordPage = lazyWithPreload(() => import('@/src/auth/ResetPasswordPage'));
@@ -754,6 +749,43 @@ export const AppRoutes: React.FC = React.memo(function AppRoutes() {
 });
 
 // ── Shell chrome (inside the workspace provider + AgentRuntimeProvider) ───────
+/**
+ * #3041: the palette is its own chunk. Once the opening screen's data has settled, fetch it on the person's first sign of presence
+ * (pointer, touch, scroll or key) or after a long quiet, whichever is first, and only when the browser is idle. The download never
+ * competes with the first screen on a slow link, and the shortcut still finds the chunk ready. (If the shortcut itself is first,
+ * opening the palette starts the same download.)
+ */
+const PALETTE_PREFETCH_QUIET_MS = 8000;
+const PALETTE_PRESENCE_EVENTS = ['pointermove', 'pointerdown', 'touchstart', 'scroll', 'keydown'] as const;
+const PalettePrefetch: React.FC = () => {
+  const settled = useAfterFirstData();
+  useEffect(() => {
+    if (!settled) return;
+    let idle: number | undefined;
+    let done = false;
+    const warm = () => { void CommandPaletteHost.preload(); };
+    const start = () => {
+      if (done) return;
+      done = true;
+      cleanupListeners();
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(warm, { timeout: 5000 });
+      else warm();
+    };
+    const cleanupListeners = () => {
+      for (const type of PALETTE_PRESENCE_EVENTS) window.removeEventListener(type, start, true);
+      window.clearTimeout(timer);
+    };
+    for (const type of PALETTE_PRESENCE_EVENTS) window.addEventListener(type, start, { capture: true, passive: true, once: true });
+    const timer = window.setTimeout(start, PALETTE_PREFETCH_QUIET_MS);
+    return () => {
+      done = true;
+      cleanupListeners();
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+    };
+  }, [settled]);
+  return null;
+};
+
 export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const realRole = useOptionalRealRole();
   const priceVisibilityReady = React.useSyncExternalStore(subscribeHidePrices, isPriceVisibilityResolved, () => false);
@@ -773,14 +805,12 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     preloadForPath(href, orgId && currentUser ? { orgId, client: queryClient, canViewWorkOrderPlan, canReadClaims, canViewBilling, viewer: currentUser, overviewAccess: !loading && session && priceVisibilityReady && currentPriceAnswer ? { may, realRole } : undefined } : undefined);
   }, [orgId, canViewWorkOrderPlan, canReadClaims, canViewBilling, currentUser, may, realRole, loading, session, priceVisibilityReady]);
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteSeen, setPaletteSeen] = useState(false);
   useEffect(() => { if (paletteOpen) setPaletteSeen(true); }, [paletteOpen]);
   const [railOpen, setRailOpen] = useState(false);
   usePriceVisibilitySync();
   const paletteTriggerRef = useRef<HTMLElement | null>(null);
-
   useEffect(() => {
     if (router) return subscribeToRoutePreloads(router, preload);
   }, [router, preload]);
@@ -844,10 +874,8 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     return () => setEntity(undefined);
   }, [routeEntity, setEntity]);
 
-  // ⌘K record search: indexes the record lists into Records rows that open the matching detail
-  // route. The lists load only while the palette is open (#840) — never on a cold page load.
-  // (AC-CMDK-001/003/004/005)
-  const recordSearch = useRecordSearch(navigate, { enabled: paletteOpen });
+  // ⌘K record search and the palette rows live with the palette's own chunk (CommandPaletteHost, #3041): the record lists load only
+  // while it is open (#840) — never on a cold page load. (AC-CMDK-001/003/004/005)
 
   // Global ⌘K / Ctrl-K → open the command palette.
   useEffect(() => {
@@ -1010,48 +1038,10 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
   const needsOperatorRecovery = Boolean(realRole) && operatorMembership.isError &&
     realRole !== UserRole.Admin && realRole !== UserRole.Executive;
 
-  // Palette items: the Records group (cached record index) above the Navigate
-  // group (module index routes). The palette filters/caps/ranks both uniformly;
-  // Records only show while the user is searching, Navigate always shows.
-  // AC-W3-N3: only modules visible to the real role are included (modulesForRole).
-  const paletteItems = useMemo<PaletteItem[]>(
-    () => (!paletteOpen ? [] : [
-      ...recordSearch.records,
-      ...(realRole ? modulesForRoleWithOperator(realRole as UserRole, isOperator) : [])
-        .filter((module) => !module.feature || (orgFeatures?.[module.feature] ?? FEATURE_ENV_DEFAULT[module.feature]) === true)
-        .filter((module) => !module.unlessFeature || (orgFeatures?.[module.unlessFeature] ?? FEATURE_ENV_DEFAULT[module.unlessFeature]) !== true)
-        .filter((module) => module.module !== 'views' || userViewsEntitled)
-        .map((m) => ({
-        id: `nav-${m.module}`,
-        group: 'Navigate',
-        title: m.module === 'administration'
-          ? t('shell.nav.administration', 'Administration')
-          : m.labelKey ? t(m.labelKey, m.label) : m.label,
-        sub: m.module === 'my-tasks'
-          ? t('shell.nav.myTasksHint', 'Your assigned work across projects')
-          : undefined,
-        icon: m.icon,
-        run: () => navigate(m.path),
-      })),
-      ...(needsOperatorRecovery ? [{
-        id: 'nav-administration-check',
-        group: 'Navigate' as const,
-        title: t('admin.access.checkEntry', 'Check Administration access'),
-        icon: 'admin' as const,
-        run: () => navigate('/administration/users'),
-      }] : []),
-      // "Settings" group: every organisation setting this role may change, found by name in either language (#2746)
-      ...buildSettingsPaletteItems(t, i18next, realRole as unknown as Role | undefined, navigate),
-      // "Views" group — appended after "Navigate" when the feature is on (FR-VR-070..071)
-      ...(userViewsEntitled
-        ? buildViewsPaletteItems(userViewsList, navigate)
-        : []),
-    ]),
-    [paletteOpen, navigate, recordSearch.records, realRole, isOperator, needsOperatorRecovery, orgFeatures, t, userViewsList, userViewsEntitled]
-  );
-
   return (
     <>
+      {/* ShellChrome already sits inside Shell's AfterFirstData gate, so the prefetch reads the same settled state. */}
+      <PalettePrefetch />
       <AppShell
         phoneNav={
           <PhoneNavBar
@@ -1094,15 +1084,16 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       <SurveyHost />
       {(paletteOpen || paletteSeen) && (
         <Suspense fallback={null}>
-          <CommandPalette
+          <CommandPaletteHost
             open={paletteOpen}
-            items={paletteItems}
             onClose={() => setPaletteOpen(false)}
             returnFocusTo={paletteTriggerRef.current}
-            loading={recordSearch.nothingAnswered}
-            loadingMore={recordSearch.isPending && !recordSearch.nothingAnswered}
-            error={recordSearch.isError}
-            onRetry={recordSearch.refetch}
+            realRole={realRole}
+            isOperator={isOperator}
+            needsOperatorRecovery={needsOperatorRecovery}
+            orgFeatures={orgFeatures}
+            userViewsEntitled={userViewsEntitled}
+            userViewsList={userViewsList}
             onAskAi={
               assistantEntitled
                 ? (query) => {

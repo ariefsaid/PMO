@@ -266,57 +266,6 @@
     "projectReferencesFor": "Referensi proyek lainnya untuk {{name}}",
     "contractReference": "Referensi kontrak pelanggan"
   },
-  "uxs10": {
-    "rowOptions": "Opsi akun",
-    "countOnlyAccounts": "{{count}} lagi, hanya realisasi",
-    "proposalsLabel": "Usulan akun pencatatan",
-    "proposalsTitle": "Tinjau usulan akun pencatatan",
-    "proposalsHelp": "Saran memakai akun buku besar biaya langsung; pilihan yang ada dipertahankan.",
-    "reviewProposals_one": "Tinjau {{count}} usulan",
-    "reviewProposals_other": "Tinjau {{count}} usulan",
-    "catalogueLoading": "Memuat bagan akun…",
-    "catalogueError": "Bagan akun tidak tersedia.",
-    "catalogueFallback": "Bagan akun tersimpan kosong; pilihan berasal dari bagan ERP saat ini.",
-    "noProposal": "Tidak ada kecocokan biaya langsung yang jelas. Selesaikan dengan operator Anda.",
-    "proposalPartial": "Sebagian usulan tidak tersimpan ({{categories}}). Pilihan yang sudah ada tidak berubah; tinjau kategori tersebut lalu coba lagi.",
-    "proposalSaved": "Peta pencatatan dikonfirmasi",
-    "proposalSavedDetail_one": "Pilihan akun untuk {{count}} kategori telah disimpan.",
-    "proposalSavedDetail_other": "Pilihan akun untuk {{count}} kategori telah disimpan.",
-    "confirmTitle": "Konfirmasi usulan akun pencatatan?",
-    "confirmDescription": "Akun biaya langsung yang diusulkan akan ditetapkan untuk: {{choices}}. Pemetaan yang sudah ada tidak akan diubah.",
-    "confirmAction": "Konfirmasi usulan",
-    "accountSearch": "Cari nama atau nomor akun",
-    "accountNoun": "akun",
-    "noPostingAccounts": "Tidak ada akun buku besar biaya langsung yang belum dipakai.",
-    "countOnlyHelp": "Dihitung ke realisasi; anggaran tidak pernah diposting ke sini.",
-    "proposalRetry": "Coba lagi"
-  },
-  "uxs08": {
-    "reviewTitle": "Tinjau penyiapan bisnis",
-    "reviewDescription": "Tautan yang selesai tetap ada; hanya yang perlu perhatian yang perlu keputusan.",
-    "dataHeading": "Jaga agar informasi bisnis tetap mutakhir",
-    "domainsLabel": "Informasi yang diperbarui dari ERPNext",
-    "domainsAction": "Pilih informasi yang perlu diperbarui",
-    "companyLabel": "Pengaturan perusahaan",
-    "companyAction": "Tinjau pengaturan perusahaan",
-    "activityLabel": "Pengaturan pekerjaan dan tagihan pelanggan",
-    "activityAction": "Tinjau pengaturan pekerjaan dan tagihan",
-    "budgetLabel": "Penyiapan akun anggaran",
-    "budgetAction": "Tinjau penyiapan akun anggaran",
-    "employeeLabel": "Anggota tim yang mencatat waktu",
-    "employeeMissing": "Orang yang mencatat waktu dan masih memerlukan tautan karyawan ERP: {{count}}",
-    "projectLabel": "Koneksi proyek",
-    "setupComplete": "Pengaturan selesai.",
-    "defaultsDialog": "Pengaturan pekerjaan dan tagihan",
-    "domainDialog": "Informasi yang perlu diperbarui",
-    "domainSubmit": "Simpan pilihan informasi",
-    "activityField": "Kategori pekerjaan",
-    "activityHelp": "Pilih kategori pekerjaan aktif yang digunakan saat waktu dicatat.",
-    "receivableField": "Akun tagihan pelanggan",
-    "receivableHelp": "Pilih akun yang digunakan untuk mencatat invoice pelanggan perusahaan ini.",
-    "domainHelp": "Layanan yang terhubung akan mengelola jenis informasi bisnis ini. Tinjau data dan akses yang ada sebelum melanjutkan.",
-    "domainField": "Informasi bisnis"
-  },
   "uxs02": {
     "activeBudget": "Anggaran Aktif",
     "noActiveBudget": "Tidak ada anggaran aktif",
@@ -329,30 +278,6 @@
   },
   "toast": {
     "dismiss": "Tutup notifikasi"
-  },
-  "efaktur": {
-    "title": "Catat detail e-Faktur",
-    "number": "Nomor e-Faktur",
-    "date": "Tanggal e-Faktur",
-    "column": "e-Faktur",
-    "record": "Catat e-Faktur",
-    "subtitle": "Catat nomor beserta tanggalnya, atau biarkan keduanya kosong untuk dokumen non-PPN.",
-    "issuedSalesInvoice": "Nomor invoice penjualan terbit",
-    "invalidNumber": "Gunakan maksimal 32 angka, titik, atau tanda hubung.",
-    "numberMissing": "Isi juga nomor e-Faktur, atau kosongkan tanggalnya.",
-    "dateMissing": "Isi juga tanggal e-Faktur, atau kosongkan nomornya.",
-    "futureDate": "Tanggal e-Faktur tidak boleh di masa depan.",
-    "invalidDate": "Masukkan tanggal yang valid.",
-    "disabledReason": "Perbaiki nilai e-Faktur yang ditandai untuk menyimpan.",
-    "notSaved": "e-Faktur tidak disimpan",
-    "refusedIncomplete": "Catat nomor e-Faktur beserta tanggalnya.",
-    "refusedCancelled": "Invoice ini sudah dibatalkan, sehingga e-Fakturnya tidak dapat dicatat lagi. Daftar telah diperbarui.",
-    "cancel": "Batal",
-    "discardTitle": "Buang detail e-Faktur ini?",
-    "discardDescription": "Nomor dan tanggal yang Anda isi tidak akan disimpan.",
-    "discard": "Buang",
-    "keepEditing": "Lanjut mengedit",
-    "saved": "Detail e-Faktur disimpan"
   },
   "budget": {
     "category": {
@@ -1389,32 +1314,6 @@
     "error": {
       "sub": "Terjadi kesalahan saat mengambil kasus pengadaan Anda.",
       "title": "Gagal memuat pengadaan"
-    }
-  },
-  "procurementLedger": {
-    "title": "Dokumen kasus",
-    "filter": {
-      "label": "Filter catatan",
-      "all": "Semua",
-      "financial": "Keuangan",
-      "hasFile": "Dengan berkas"
-    },
-    "date": "Tanggal",
-    "typeHeader": "Jenis",
-    "systemNumber": "Nomor sistem",
-    "externalRef": "Ref eksternal",
-    "amount": "Jumlah",
-    "status": "Status",
-    "file": "Berkas",
-    "types": {
-      "purchaseRequest": "Permintaan Pembelian",
-      "purchaseOrder": "Pesanan Pembelian",
-      "payment": "Pembayaran",
-      "rfq": "RFQ"
-    },
-    "capture": {
-      "action": "Catat {{record}}",
-      "next": "+ Catat {{record}}: dokumen berikutnya untuk tahap ini."
     }
   },
   "procurementDetail": {
@@ -3615,54 +3514,6 @@
     "discard": "Buang",
     "keepEditing": "Lanjut mengedit"
   },
-  "projectFinances": {
-    "title": "Keuangan proyek",
-    "invoiced": "Ditagihkan",
-    "settled": "Diselesaikan",
-    "outstanding": "Belum dibayar",
-    "settlementNote": "Penyelesaian tagihan (kas, potongan pajak, dan kredit), bukan kas diterima.",
-    "margin": "Margin",
-    "restricted": "Sebagian pengeluaran disembunyikan sesuai akses Anda.",
-    "category": "Kategori",
-    "unavailable": "Tidak tersedia",
-    "loading": "Memuat keuangan proyek…",
-    "error": "Keuangan proyek tidak dapat dimuat.",
-    "retry": "Coba lagi",
-    "mixedTaxBases": "Dasar pajak berbeda",
-    "contractInvoiced": "Ditagihkan terhadap kontrak",
-    "remaining": "Sisa untuk ditagihkan"
-  },
-  "uxs01": {
-    "recordedSpending": "Pengeluaran tercatat",
-    "pmoPurchaseOrders": "Pesanan pembelian PMO",
-    "actualUnavailable": "Pengeluaran aktual masih menunggu konfirmasi.",
-    "actualLoading": "Memuat Aktual…",
-    "actualPartial": "Belum lengkap: lihat rincian pengeluaran",
-    "completeCoverage": "Cakupan kategori lengkap",
-    "partialCoverage": "Cakupan sebagian · {{mapped}} dari {{total}} kategori tercatat",
-    "coverageUnavailable": "Cakupan pengeluaran tidak tersedia",
-    "updated": "Diperbarui {{date}}",
-    "showCategoryDetails": "Tampilkan rincian kategori",
-    "categoryDetails": "Pengeluaran tercatat menurut kategori",
-    "contractRemainingAfterCost": "Sisa kontrak setelah biaya",
-    "cashReceived": "Kas diterima",
-    "cashReceivedScope": "Kas kuitansi yang tertaut ke invoice proyek ini"
-  },
-  "invoiceProject": {
-    "assign": "Tetapkan proyek",
-    "change": "Ubah proyek",
-    "project": "Proyek",
-    "save": "Simpan proyek",
-    "scope": "Hanya atribusi PMO; tagihan ERP tidak berubah.",
-    "required": "Pilih proyek.",
-    "current": "Proyek saat ini",
-    "fromTo": "Dari {{old}} ke {{new}}. Hanya atribusi PMO; tagihan ERP tidak berubah.",
-    "discardTitle": "Buang pilihan proyek?",
-    "discardDetail": "Proyek yang dipilih tidak akan disimpan.",
-    "discard": "Buang",
-    "keep": "Lanjutkan mengedit",
-    "unassignedFilter": "Tagihan tanpa proyek"
-  },
   "uxs28": {
     "nav": {
       "label": "Tampilan $t(common:terms.timesheet)",
@@ -3696,24 +3547,6 @@
       "cardUnknown": "Tidak dapat memeriksa apakah klaim ini akan masuk ke akuntansi."
     }
   },
-  "uxs13": {
-    "projectDetailsAndActions": "Detail dan tindakan proyek",
-    "overdueTargetDateWithYear": "Target tanggal {{date}} {{year}}"
-  },
-  "uxs18": {
-    "bulk": {
-      "scopeAll": "Semua {{count}} $t(common:terms.timesheet) di antrean ini dapat disetujui sekaligus.",
-      "scopeOne": "1 $t(common:terms.timesheet) di antrean ini dapat disetujui.",
-      "scopeSome": "{{eligible}} dari {{total}} $t(common:terms.timesheet) di antrean ini dapat disetujui sekaligus."
-    }
-  },
-  "uxs31": {
-    "projectNumberPattern": {
-      "preview": "Pratinjau:",
-      "previewNote": "Sekadar ilustrasi; nomor sebenarnya ditetapkan saat proyek dibuat."
-    },
-    "accounting": {}
-  },
   "uxs32": {
     "roleList": "{{first}}, {{second}}, {{third}} atau {{fourth}}",
     "holdersNone": "Saat ini tidak ada anggota aktif yang memegang peran ini.",
@@ -3723,50 +3556,6 @@
     "escalate": "Tidak ada yang terdaftar dapat menyetujui saat ini. Penyetuju overhead yang memutuskan.",
     "peopleLoadError": "Tidak bisa membaca daftar orang yang diperiksa layar ini",
     "peopleLoadErrorSub": "Siapa yang bisa menyetujui sekarang tidak dapat diverifikasi. Daftar penyetuju di bawah tidak terpengaruh."
-  },
-  "uxs38": {
-    "emptyScope": "Catatan akuntansi tidak pernah berubah.",
-    "emptyNeedRole": "Admin atau Keuangan dapat mengunggahnya.",
-    "pageSummary": "Tanggal dari {{first}} hingga {{last}}: {{count}} memiliki kurs",
-    "pageGaps": "Tidak ada kurs untuk {{dates}}",
-    "moreEarlier": "kurs lebih lama di halaman berikutnya",
-    "previewCoverage": "Tanggal dari {{first}} hingga {{last}}: {{count}} memiliki kurs",
-    "previewGaps": "Tidak ada kurs untuk {{dates}}",
-    "previewGapSummary_one": "{{dates}} tanggal tanpa kurs dalam {{count}} rentang",
-    "previewGapSummary_other": "{{dates}} tanggal tanpa kurs dalam {{count}} rentang"
-  },
-  "uxs17": {
-    "receivedByClient": "Sudah diterima klien",
-    "readyToSend": "Siap dikirim",
-    "receivedDateSummary": "Penerimaan oleh klien tercatat pada {{date}}.",
-    "manualHandoffHelp": "Unduh PDF dan kirim sendiri ke klien Anda.",
-    "preparingPdf": "Menyiapkan PDF…",
-    "downloadApprovedPdf": "Unduh PDF yang disetujui",
-    "invoiceDate": "Tanggal invoice",
-    "dueDate": "Tanggal jatuh tempo",
-    "dateNotRecorded": "Belum dicatat",
-    "dueDateUnavailable": "Tanggal jatuh tempo tidak tersedia",
-    "overdue": "Terlambat",
-    "daysOverdue": "Terlambat {{count}} hari",
-    "billEvidence": "Bukti invoice",
-    "evidenceLoading": "Memuat bukti invoice…",
-    "evidenceRetry": "Coba lagi memuat bukti invoice",
-    "invoiceLines": "Rincian invoice",
-    "linesUnknown": "Rincian baris tidak tersedia.",
-    "lineDescriptionUnavailable": "Deskripsi tidak tersedia",
-    "billingContact": "Kontak penagihan",
-    "appliedReceipts": "Penerimaan yang dialokasikan",
-    "receiptsUnavailable": "Rincian penerimaan yang dialokasikan tidak tersedia.",
-    "receiptReferenceUnavailable": "Referensi penerimaan belum dicatat",
-    "allocationAmountUnavailable": "Jumlah yang dialokasikan tidak tersedia",
-    "receiptsCoverageUnknown": "Belum semua alokasi penerimaan dilaporkan."
-  },
-  "uxCorrectness": {
-    "projectNumberPattern": {
-      "timezonePending": "Memeriksa tahun organisasi…",
-      "previewUnavailable": "Pratinjau tidak tersedia",
-      "retryPreview": "Coba lagi pratinjau"
-    }
   },
   "uxs06": {
     "statusReceived": "Diterima",
@@ -3783,16 +3572,6 @@
     "invoiceNotInPmo": "Invoice ini belum ada di PMO.",
     "receiptNotFound": "Penerimaan ini tidak ditemukan",
     "receiptNotFoundBody": "Mungkin sudah dihapus, atau Anda tidak punya akses ke sana."
-  },
-  "uxs23": {
-    "history": {
-      "summaryCreated": "{{kind}} dibuat",
-      "summaryStatusChanged": "Status berubah",
-      "summaryUpdated": "{{kind}} diperbarui",
-      "summaryRecorded": "Peristiwa riwayat",
-      "viewDetails": "Lihat detail perubahan",
-      "groupSummary": "{{what}} · {{count}} catatan"
-    }
   },
   "uxs27": {
     "amountSettled": "Jumlah yang dilunasi",
@@ -3823,17 +3602,6 @@
     "phoneList": "Proyek pada tahap pipeline yang dipilih",
     "stageEmptyTitle": "Tidak ada proyek pada tahap ini",
     "stageEmptyBody": "Pilih tahap lain atau hapus filter untuk melihat proyek lainnya."
-  },
-  "uxs16": {
-    "invoiceDraftReview": "Tinjauan draf invoice",
-    "subtotal": "Subtotal",
-    "tax": "Pajak",
-    "total": "Total",
-    "invoiceLineQuantityValid": "Baris {{line}}: Kuantitas harus positif dengan maksimal 3 angka desimal.",
-    "currencyUnavailable": "Mata uang tidak tersedia, sehingga total draf tidak dapat ditampilkan.",
-    "completeLinesForReview": "Lengkapi detail baris, kuantitas, dan harga yang valid untuk meninjau total.",
-    "projectTaxUnavailable": "Informasi pajak proyek tidak tersedia, sehingga pajak dan total akhir belum dapat dipratinjau.",
-    "reviewProjectTax": "Tinjau pengaturan pajak proyek"
   },
   "uxs39": {
     "showTaxDetails": "Tampilkan rincian pajak",
@@ -3870,9 +3638,6 @@
       "retryReceipt": "Coba lagi lampiran tanda terima",
       "openSavedDraft": "Buka draf tersimpan"
     }
-  },
-  "v024Polish": {
-    "accountDraftUnavailable": "Pilihan yang belum disimpan ini tidak lagi tersedia di daftar akun saat ini. Pilih akun lain atau kosongkan bidang ini."
   },
   "uxs26": {
     "invoiceEmptyProjectManager": "Finance mengelola pembuatan invoice.",

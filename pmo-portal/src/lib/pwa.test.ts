@@ -109,3 +109,156 @@ describe('registerServiceWorker (#2713)', () => {
     expect(() => registerServiceWorker()).not.toThrow();
   });
 });
+
+describe('app update path (#3027)', () => {
+  type Listener = () => void;
+  function installFakeWorker(opts: { waiting: boolean }) {
+    const swListeners: Record<string, Listener[]> = {};
+    const posted: unknown[] = [];
+    const waiting = opts.waiting ? { postMessage: (m: unknown) => posted.push(m) } : null;
+    const reg = { waiting, installing: null, addEventListener: vi.fn(), update: vi.fn().mockResolvedValue(undefined) };
+    Object.defineProperty(global, 'navigator', {
+      value: {
+        serviceWorker: {
+          register: vi.fn().mockResolvedValue(reg),
+          controller: {},
+          addEventListener: (t: string, l: Listener) => { (swListeners[t] ||= []).push(l); },
+        },
+      },
+      configurable: true, writable: true,
+    });
+    Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true, writable: true });
+    return { reg, posted, swListeners };
+  }
+  const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.restoreAllMocks();
+    vi.stubGlobal('__BUILD_TIME__', new Date().toISOString());
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ maxAgeDays: 7, minBuiltAt: '' }) }));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('AC-PWA-014: a release waiting behind the running one is announced; a tap switches it on once and the tab reloads', async () => {
+    const { reg, posted, swListeners } = installFakeWorker({ waiting: true });
+    const pwa = await import('./pwa');
+    const reload = vi.fn();
+    Object.defineProperty(window, 'location', { value: { ...window.location, reload }, configurable: true });
+    pwa.registerServiceWorker();
+    await flush();
+    expect(pwa.getAppUpdateState().status).toBe('ready');
+    expect(reg.update).not.toHaveBeenCalled(); // the browser already checks the worker file on open
+    expect(pwa.applyAppUpdate()).toBe(true);
+    expect(posted).toEqual([{ type: 'SKIP_WAITING' }]);
+    expect(reload).not.toHaveBeenCalled();
+    swListeners.controllerchange?.forEach((l) => l());
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-PWA-014: another open tab is not reloaded when this one is not the tab that tapped', async () => {
+    const { swListeners } = installFakeWorker({ waiting: true });
+    const pwa = await import('./pwa');
+    const reload = vi.fn();
+    Object.defineProperty(window, 'location', { value: { ...window.location, reload }, configurable: true });
+    pwa.registerServiceWorker();
+    await flush();
+    swListeners.controllerchange?.forEach((l) => l());
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('AC-PWA-015: with unsaved edits the tap does nothing but ask the person to save first; after saving it applies', async () => {
+    const { posted } = installFakeWorker({ waiting: true });
+    const pwa = await import('./pwa');
+    const unsaved = await import('./unsavedWork');
+    const { renderHook } = await import('@testing-library/react');
+    const form = renderHook(() => unsaved.useRegisterUnsavedWork(true));
+    pwa.registerServiceWorker();
+    await flush();
+    expect(pwa.applyAppUpdate()).toBe(false);
+    expect(posted).toEqual([]);
+    expect(pwa.getAppUpdateState().blockedByEdits).toBe(true);
+    form.unmount(); // saved or closed
+    expect(pwa.applyAppUpdate()).toBe(true);
+    expect(posted).toEqual([{ type: 'SKIP_WAITING' }]);
+  });
+
+  it('AC-PWA-016: old-version fixture — a client older than the age limit, or below the server\'s minimum, is too old; a fresh one is not', async () => {
+    const { isClientTooOld } = await import('./pwa');
+    const now = Date.parse('2026-12-01T00:00:00Z');
+    expect(isClientTooOld('2026-11-30T00:00:00Z', now, null)).toBe(false);
+    expect(isClientTooOld('2026-11-24T00:00:00Z', now, null)).toBe(false); // 7 days: still allowed
+    expect(isClientTooOld('2026-11-23T23:00:00Z', now, null)).toBe(true); // over 7 days
+    expect(isClientTooOld('2026-11-30T00:00:00Z', now, { minBuiltAt: '2026-11-30T12:00:00Z' })).toBe(true); // server says too old
+    expect(isClientTooOld('2026-11-30T00:00:00Z', now, { minBuiltAt: '2026-11-29T00:00:00Z' })).toBe(false);
+    expect(isClientTooOld('2026-11-30T00:00:00Z', now, { maxAgeDays: 0.5 })).toBe(true); // server may shorten the age limit
+    expect(isClientTooOld('not a date', now, null)).toBe(false);
+  });
+
+  it('AC-PWA-016: an old client with a newer release waiting switches it on at once on open, with no tap and no one mid-entry', async () => {
+    vi.stubGlobal('__BUILD_TIME__', new Date(Date.now() - 9 * 86_400_000).toISOString());
+    const { posted } = installFakeWorker({ waiting: true });
+    const pwa = await import('./pwa');
+    pwa.registerServiceWorker();
+    await flush();
+    expect(pwa.getAppUpdateState().status).toBe('required');
+    expect(posted).toEqual([{ type: 'SKIP_WAITING' }]);
+  });
+
+  it('AC-PWA-016: the server naming a newer minimum makes the update required even for a young client (read once the opening screen is up)', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ minBuiltAt: new Date(Date.now() + 60_000).toISOString() }) }));
+    installFakeWorker({ waiting: true });
+    const pwa = await import('./pwa');
+    pwa.registerServiceWorker();
+    await flush();
+    expect(pwa.getAppUpdateState().status).toBe('ready');
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(pwa.getAppUpdateState().status).toBe('required');
+    vi.useRealTimers();
+  });
+
+  it('AC-PWA-016: an old client with unsaved edits is NOT switched under them', async () => {
+    vi.stubGlobal('__BUILD_TIME__', new Date(Date.now() - 9 * 86_400_000).toISOString());
+    const { posted } = installFakeWorker({ waiting: true });
+    const pwa = await import('./pwa');
+    const unsaved = await import('./unsavedWork');
+    const { renderHook } = await import('@testing-library/react');
+    renderHook(() => unsaved.useRegisterUnsavedWork(true));
+    pwa.registerServiceWorker();
+    await flush();
+    expect(posted).toEqual([]);
+    expect(pwa.getAppUpdateState().status).toBe('required');
+  });
+
+  it('AC-PWA-017: returning to the tab and navigating each look for a newer release, spaced apart', async () => {
+    const { reg } = installFakeWorker({ waiting: false });
+    const pwa = await import('./pwa');
+    pwa.registerServiceWorker();
+    await flush();
+    reg.update.mockClear();
+    pwa.noteNavigation(); // inside the spacing window of the open check
+    await flush();
+    expect(reg.update).not.toHaveBeenCalled();
+    await pwa.checkForAppUpdate(true);
+    expect(reg.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-PWA-018: sign-out leaves only build files on the device', async () => {
+    const { FakeCacheStorage } = await import('../../test/support/swHarness');
+    const storage = new FakeCacheStorage(window.location.origin);
+    const build = await storage.open('pmo-app-b1');
+    const ok = () => new Response('x');
+    await build.put('/assets/index-AAAAAAAA.js', ok());
+    await build.put('/catalogues/0123456789ab/en/common.json', ok());
+    await build.put('/index.html', ok());
+    await build.put('/rest/v1/projects', ok()); // must never be there; the purge is a backstop
+    await build.put('/api/answer', ok());
+    await storage.open('stray-data-cache').then((c) => c.put('/rest/v1/x', ok()));
+    vi.stubGlobal('caches', storage);
+    const { purgeNonBuildCaches } = await import('./pwa');
+    await purgeNonBuildCaches();
+    expect(await storage.keys()).toEqual(['pmo-app-b1']);
+    expect(storage.allKeptPaths().sort()).toEqual(['/assets/index-AAAAAAAA.js', '/catalogues/0123456789ab/en/common.json', '/index.html']);
+  });
+});

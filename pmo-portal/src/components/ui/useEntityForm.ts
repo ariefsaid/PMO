@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { trackFormValidationFailed } from '@/src/lib/analytics';
+import { useRegisterUnsavedWork } from '@/src/lib/unsavedWork';
 
 /**
  * `useEntityForm` — the tiny controlled-form + per-field validation helper that
@@ -202,8 +203,10 @@ export function useEntityForm<T extends object>({
     const init = initialRef.current;
     return (Object.keys(values) as (keyof T)[]).some((k) => values[k] !== init[k]);
   }, [values]);
+  // An app update (#3027) waits while any form holds unsaved edits.
+  useRegisterUnsavedWork(isDirty);
 
-  const canSubmit = useMemo(() => Object.keys(liveErrors).length === 0, [liveErrors]);
+  const canSubmit =useMemo(() => Object.keys(liveErrors).length === 0, [liveErrors]);
 
   // F8: every required field is present. A string must be non-blank (trimmed);
   // any other value must be non-null/undefined. `requiredFields` may be an inline

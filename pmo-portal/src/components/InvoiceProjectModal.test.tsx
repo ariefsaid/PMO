@@ -18,8 +18,16 @@ const projects = [
   { value: 'project-2', label: 'Project Two' },
 ];
 const localeI18n = createInstance();
-const enCatalogue = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/common.json'), 'utf8')) as Record<string, unknown>;
-const idCatalogue = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/common.json'), 'utf8')) as Record<string, unknown>;
+const enCatalogue = {
+  ...(JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/common.json'), 'utf8')) as Record<string, unknown>),
+  // The app reads `commonPages` as the second fallback namespace (src/lib/i18n), so its keys resolve as if they were in `common`.
+  ...(JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/commonPages.json'), 'utf8')) as Record<string, unknown>),
+};
+const idCatalogue = {
+  ...(JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/common.json'), 'utf8')) as Record<string, unknown>),
+  // The app reads `commonPages` as the second fallback namespace (src/lib/i18n), so its keys resolve as if they were in `common`.
+  ...(JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/commonPages.json'), 'utf8')) as Record<string, unknown>),
+};
 const enFinance = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/finance.json'), 'utf8')) as Record<string, unknown>;
 const idFinance = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/finance.json'), 'utf8')) as Record<string, unknown>;
 const renderModal = (props: Partial<React.ComponentProps<typeof InvoiceProjectModal>> = {}) => {

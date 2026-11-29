@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { setHidePricesActive } from '@/src/lib/priceReadPath';
 
 const { mockSelect, mockFrom, mockRange, mockEq, mockOr, rpcSpy } = vi.hoisted(() => {
   const rpcSpy = vi.fn();
@@ -71,6 +72,24 @@ describe('listProcurements scope', () => {
 });
 
 describe('listProcurements', () => {
+  it('S14: home keeps the masked source and masked money embeds when prices are hidden', async () => {
+    setHidePricesActive(true);
+    makeBuilder({ data: [], error: null });
+    await listProcurements({ homeReadyToPay: true });
+    expect(mockFrom).toHaveBeenCalledWith('procurements_masked');
+    expect(mockSelect.mock.calls.at(-1)![0]).toContain('procurement_invoices:procurement_invoices_masked(amount,invoice_date,voided_at)');
+    expect(mockSelect.mock.calls.at(-1)![0]).toContain('payments:payments_masked(amount,status)');
+  });
+  it('S14: home reads only vendor-invoiced rows with the card and unpaid inputs', async () => {
+    makeBuilder({ data: [], error: null });
+    await listProcurements({ homeReadyToPay: true });
+    expect(mockEq).toHaveBeenCalledWith('status', 'Vendor Invoiced');
+    const selection = mockSelect.mock.calls.at(-1)![0];
+    expect(selection).not.toContain('*');
+    expect(selection).not.toMatch(/purchase_requests|purchase_orders|requested_by|open_commitment/);
+    expect(selection).toContain('procurement_invoices(amount,invoice_date,voided_at)');
+    expect(selection).toContain('payments(amount,status)');
+  });
   it('selects procurements joining project/vendor/requester; returns rows (AC-509, FR-DAL-PROC-001)', async () => {
     const rows = [{
       id: '60000000-0000-0000-0000-000000000001', code: 'PROC-2026-004',

@@ -116,16 +116,16 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const finance = role === 'Finance';
   // #3045: only Finance's Ready to pay list needs the purchase rows; every home figure comes summed from the server.
   const financeReads = finance && financeNear;
-  // The organisation's purchase list (read in serial pages) feeds only the Ready to pay card, far down the page.
+  // The home's narrow Vendor Invoiced read feeds only the Ready to pay card, far down the page.
   const purchaseReads = finance && (near(readyNear) || figures.mayBeEmpty);
-  const procurements = useProcurements({ lean: true, enabled: purchaseReads });
+  const procurements = useProcurements({ homeReadyToPay: true, enabled: purchaseReads });
   const pipeline = useSalesPipeline({ enabled: near(salesNear) || figures.mayBeEmpty });
   const budgetReview = useFinanceBudgetReview();
   const orgCurrency = useOrgCurrency();
   const data = figures.dashboard;
   // Finance's billing chart grows to the ageing list beside it on a wide screen; on a phone it is the usual chart height.
   const wide = useIsDesktop(900);
-  const unpaidOf = useSupplierUnpaid(purchaseReads);
+  const unpaidOf = useSupplierUnpaid(purchaseReads, procurements.data);
   const financePosition = useFinancePosition(financeReads, { purchases: false });
   // Finance only: the Ready to pay list's linked accounting documents; present so Retry can re-run it.
   const erpPurchases = useErpPurchases(undefined, { enabled: purchaseReads });
