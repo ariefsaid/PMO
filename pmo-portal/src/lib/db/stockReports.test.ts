@@ -39,11 +39,22 @@ describe('stockReports DAL', () => {
     expect('tagName' in rows[1]).toBe(false);
   });
 
-  it('FR-SSW-010 an empty balance read asks for no tags at all', async () => {
+  it('FR-SSW-010 the tag read starts with the balance read, not after it (speed #3014: the screen waited for one before asking for the other)', async () => {
+    let release!: (v: { data: unknown; error: unknown }) => void;
+    h.rpc.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    h.tagQueue.push({ data: [{ id: 'i1', tag: { name: 'Client supplied' } }], error: null });
+    const pending = getStockOnHand({});
+    expect(h.from).toHaveBeenCalledWith('stock_items');
+    release({ data: [onHandRow('i1')], error: null });
+    expect((await pending)[0].tagName).toBe('Client supplied');
+  });
+
+  it('FR-SSW-010 an empty balance read marks nothing, and a failed balance read still throws its own error', async () => {
     h.queue.push({ data: [], error: null });
-    const rows = await getStockOnHand({});
-    expect(rows).toEqual([]);
-    expect(h.from).not.toHaveBeenCalled();
+    expect(await getStockOnHand({})).toEqual([]);
+    h.tagQueue.push({ data: null, error: { message: 'tags down' } });
+    h.queue.push({ data: null, error: { message: 'boom', code: 'P0001' } });
+    await expect(getStockOnHand({})).rejects.toMatchObject({ message: expect.stringContaining('boom') });
   });
 
   it('FR-STK-041 the trace page marks the configured tag and leaves an ordinary row unmarked', async () => {
