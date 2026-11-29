@@ -4,14 +4,18 @@ import type { MirrorKind, ListMasterInput, OdooConfigProposalRead, OdooProjectLi
 import type { ConnectCredential } from '@/src/lib/repositories/types';
 import { useAuth } from '@/src/auth/useAuth';
 import { externalDomainOwnershipKey } from './approvalsQueryKeys';
+import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
 
-export function useOdooConnection(enabled = true) {
+/** One cache key for the org's accounting-system connection, so every screen shares one read (3060). The connection card keeps its minute-by-minute check;
+ *  a screen that only needs to know whether Odoo is connected passes `{ poll: false }` and never starts a poll of its own. Polling stops while the tab is hidden or idle. */
+export function useOdooConnection(enabled = true, opts?: { poll?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: ['odoo', 'connection', orgId],
     queryFn: () => repositories.odoo.getConnection(),
     enabled: Boolean(orgId) && enabled,
-    refetchInterval: 60_000,
+    refetchInterval: opts?.poll === false ? false : pollWhileActive(60_000),
+    meta: POLLED_META,
   });
 }
 
