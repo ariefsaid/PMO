@@ -13,6 +13,7 @@ import {
   setDefaultStepTemplate, setWorkOrderChecklistEnabled, setWorkOrderStepClaimEvidence, skipWorkOrderStep,
 } from '@/src/lib/db/workOrderBillingSteps';
 import { getBillingBoard } from '@/src/lib/db/billingBoard';
+import { getBillingEntryLinks } from '@/src/lib/db/billingEntryLinks';
 import { getPlanCandidates, getPlanSettings, getUnacceptedProgressCandidates, saveMonthTarget, savePlanReminder, savePlanSettings } from '@/src/lib/db/billingPlan';
 import { wrap } from './repositoryErrors';
 import type { BillingStagesRepository } from './contracts/billingStages';
@@ -23,6 +24,7 @@ import type { BillingStagesRepository } from './contracts/billingStages';
  */
 export const billingStagesRepository: BillingStagesRepository = {
   readBoard: (projectId) => wrap(() => getBillingBoard(projectId)),
+  readEntryLinks: () => wrap(() => getBillingEntryLinks()),
   readPlanCandidates: (projectId) => wrap(() => getPlanCandidates(projectId)),
   readUnacceptedProgress: (projectId) => wrap(() => getUnacceptedProgressCandidates(projectId)),
   getPlanSettings: () => wrap(() => getPlanSettings()),
