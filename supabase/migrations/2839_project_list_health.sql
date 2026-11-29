@@ -1,5 +1,5 @@
 -- List-wide ranking facts. Full project figures remain in the page-sized reads.
--- Reverse: rollback/2837_project_list_health_down.sql.
+-- Reverse: rollback/2839_project_list_health_down.sql.
 -- Availability is the collection read's verdict without its detailed payload. This
 -- helper enforces the same caller and project scope before entering definer code.
 create or replace function public.project_list_money_availability(p_ids uuid[])
