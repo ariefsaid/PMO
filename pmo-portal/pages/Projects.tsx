@@ -398,7 +398,7 @@ const Projects: React.FC = () => {
         }}
       />
       {/* M8: Work in hand value and capacity-based months under Projects for eligible roles. */}
-      <WorkInHandSummary testId="projects-work-in-hand" className="mt-6" />
+      <WorkInHandSummary testId="projects-work-in-hand" className="mt-6 [--panel-inset:var(--table-cell-inset)]" />
     </ListPage>
   );
 };
