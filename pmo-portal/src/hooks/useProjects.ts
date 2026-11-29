@@ -31,13 +31,13 @@ export function useProjectIdentity() {
  * Project pickers: id, name, short_name, code, status, PM; the same rows as `useProjects()`
  * without the full row and joins. Under `projectKeys.all` so project writes invalidate it.
  */
-export function useProjectPickerOptions() {
+export function useProjectPickerOptions(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: [...projectKeys.all(orgId), 'picker'],
     queryFn: () => repositories.project.listPickerOptions(),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
 }
 
