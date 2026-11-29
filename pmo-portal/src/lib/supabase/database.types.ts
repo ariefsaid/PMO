@@ -33529,6 +33529,17 @@ export type Database = {
         }
         Returns: Json
       }
+      get_stock_on_hand_page: {
+        Args: {
+          p_include_zero?: boolean
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+          p_tag?: string
+          p_warehouse_id?: string
+        }
+        Returns: Json
+      }
       get_supplier_payables_totals: {
         Args: { p_today: string }
         Returns: {

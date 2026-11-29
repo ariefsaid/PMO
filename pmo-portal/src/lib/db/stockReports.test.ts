@@ -14,7 +14,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 
-import { getProjectConsumption, getStockAtRisk, getStockLedgerAll, getStockLedgerPage, getStockOnHand } from './stockReports';
+import { getProjectConsumption, getStockAtRisk, getStockLedgerAll, getStockLedgerPage, getStockOnHand, getStockOnHandPage } from './stockReports';
 
 const row = (seq: number) => ({ seq, id: `id${seq}`, document_id: 'd', document_number: 'R-1', document_status: 'Posted', kind: 'receive', posted_at: 't', occurred_on: '2026-10-01', posted_by: 'u', actor_name: 'A', item_id: 'i', item_code: 'C', item_name: 'N', unit_code: 'bag', warehouse_id: 'w', warehouse_code: 'W', project_id: null, project_name: null, boq_item_id: null, boq_item_code: null, qty_delta: '1', qty_after: '1' });
 
@@ -23,6 +23,28 @@ const onHandRow = (itemId: string) => ({ item_id: itemId, item_code: 'C', item_n
 beforeEach(() => { h.queue.length = 0; h.tagQueue.length = 0; h.rpc.mockClear(); h.from.mockClear(); });
 
 describe('stockReports DAL', () => {
+  it('2879 the page read sends the filters as the server names them and maps the page, its tag word and the summary', async () => {
+    h.queue.push({ data: {
+      rows: [{ ...onHandRow('i1'), tag_name: 'Client supplied', vendor_name: 'V', value_on_hand: '350', avg_cost: '5' }, onHandRow('i2')],
+      page: 2, total: 40, all_total: 90, items: 30, warehouses: 3, central: 12, total_value: '1200.5', tags: ['Client supplied'], shared_names: ['Site'],
+    }, error: null });
+    const page = await getStockOnHandPage({ warehouseId: 'w', includeZero: true, search: 'cem', tag: 'Client supplied', page: 3, pageSize: 25 });
+    expect(h.rpc).toHaveBeenCalledWith('get_stock_on_hand_page', { p_warehouse_id: 'w', p_include_zero: true, p_search: 'cem', p_tag: 'Client supplied', p_page: 3, p_page_size: 25 });
+    expect(page).toMatchObject({ page: 2, total: 40, allTotal: 90, items: 30, warehouses: 3, central: 12, totalValue: '1200.5', tags: ['Client supplied'], sharedNames: ['Site'] });
+    expect(page.rows[0]).toMatchObject({ tagName: 'Client supplied', vendorName: 'V', valueOnHand: '350', avgCost: '5' });
+    expect('tagName' in page.rows[1]).toBe(false);
+    expect(h.from).not.toHaveBeenCalled();   // the tag word arrives with the page: no second read
+  });
+
+  it('2879 a reader the server sends no cost to gets no value keys and no total value; a failed read throws', async () => {
+    h.queue.push({ data: { rows: [onHandRow('i')], page: 1, total: 1, all_total: 1, items: 1, warehouses: 1, central: 0, total_value: null, tags: [], shared_names: [] }, error: null });
+    const page = await getStockOnHandPage({ page: 1, pageSize: 25 });
+    expect('totalValue' in page).toBe(false);
+    expect('valueOnHand' in page.rows[0]).toBe(false);
+    h.queue.push({ data: null, error: { message: 'boom', code: 'P0001' } });
+    await expect(getStockOnHandPage({ page: 1, pageSize: 25 })).rejects.toBeInstanceOf(AppError);
+  });
+
   it('FR-STK-040 on hand maps rows to camelCase and omits cost keys the server omitted', async () => {
     h.queue.push({ data: [onHandRow('i')], error: null });
     const rows = await getStockOnHand({ warehouseId: 'w' });

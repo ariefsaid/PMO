@@ -47280,6 +47280,20 @@
     },
     {
       "schema": "public",
+      "name": "get_stock_on_hand_page",
+      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_include_zero boolean DEFAULT false, p_search text DEFAULT NULL::text, p_tag text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 25",
+      "argumentNames": [
+        "p_warehouse_id",
+        "p_include_zero",
+        "p_search",
+        "p_tag",
+        "p_page",
+        "p_page_size"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_supplier_payables_totals",
       "arguments": "p_today date",
       "argumentNames": [
