@@ -28,9 +28,13 @@ inclusion; orgs that assign keys get exact routing.
   role set.
 
 ### FR-RSD-006 Warehouse keeper fallback (who acts — ships for every organisation)
-- When no keeper is named for a warehouse, the system SHALL let any active member who fills storekeeper (key held,
-  or no key and the Engineer level) act as its keeper: post stock for that warehouse, and — on the receive side of
-  a two-step transfer — receive a transfer addressed to it (`stock_transfer_actor_ok`, receive side).
+- When no keeper is named for a warehouse, the system SHALL let a member who fills storekeeper act as its keeper:
+  post stock for that warehouse, and — on the receive side of a two-step transfer — receive a transfer addressed to
+  it (`stock_transfer_actor_ok`, receive side). Scope (`stock_default_keeper`): a storekeeper key holder keeps any
+  keeperless warehouse of the organisation; a member filling it by level only (an Engineer holding no key) keeps only
+  the keeperless site location of a work order they work on (responsible person or current crew,
+  `actor_engineer_work_orders`) — never the central store, another project's site or another work order's site.
+  Light accounts get no level default. The screens read the same list (`stock_my_default_kept_warehouses`).
 - When a keeper IS named for the warehouse, the system SHALL let only the named keepers (and an Admin, audited as
   the override) act — today's rules (1322 for posting, 1308 for receiving). The sender of a transfer still never
   receives their own shipment (FR-TST-024, unchanged).
@@ -65,7 +69,8 @@ inclusion; orgs that assign keys get exact routing.
   submitted report and appear in the queue/route; the author is refused; when the Admin sets `{quantity_surveyor}`
   only, an unkeyed Engineer is refused and a keyed quantity_surveyor still validates.
 - **AC-RSD-006** Given a warehouse with no keepers, a member filling storekeeper passes the keeper guard (no
-  override audit); given a keeper named on that warehouse, the same member is refused and the named keeper passes;
+  override audit) — an unkeyed Engineer only at their own work order's keeperless site, refused (keep and receive) at
+  the keeperless central store and at another project's keeperless site; given a keeper named on that warehouse, the same member is refused and the named keeper passes;
   the Admin override still returns true.
 - **AC-RSD-007** Given a crew with no field controller, a keyed site_supervisor and an unkeyed Engineer report a
   tool; a keyed buyer (same base level, different key) is refused; given a named field controller, only that
