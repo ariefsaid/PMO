@@ -68,6 +68,9 @@ const LEAN_DETAILS = PROCUREMENT_LIST_DETAILS.split(', ')
 const SELECT_LEAN_DETAILS =
   `*, project:projects(name,short_name,code,project_manager_id), vendor:companies(name), requested_by:profiles!procurements_requested_by_id_fkey(full_name), ${LEAN_DETAILS}`;
 
+/** Home's ready-to-pay table: no project, request, order, route or header-detail payload. */
+const SELECT_HOME_READY_TO_PAY = 'id,title,status,currency,vendor:companies(name),procurement_invoices(amount,invoice_date,voided_at),payments(amount,status)';
+
 const SELECT_WITH_SHARED_DETAILS =
   `${SELECT_SHARED_LIST}, ${PROCUREMENT_LIST_DETAILS}, pr_refs:purchase_requests(external_ref), po_refs:purchase_orders(external_ref), vi_refs:procurement_invoices(external_ref)`;
 
@@ -237,13 +240,14 @@ async function ownAndManagedFilter(userId: string): Promise<string | null> {
  * the full cached list. `status` filters server-side (the approvals queue reads only `Requested`).
  */
 export async function listProcurements(
-  opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
+  opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: ProcurementRow['status']; scope?: { userId: string } },
 ): Promise<ProcurementWithRefs[]> {
   const scopeFilter = opts?.scope ? await ownAndManagedFilter(opts.scope.userId) : null;
-  const selection = opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? SELECT_WITH_SHARED_DETAILS : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
+  const selection = opts?.homeReadyToPay ? SELECT_HOME_READY_TO_PAY : opts?.lean ? SELECT_LEAN_DETAILS : opts?.withSharedDetails ? SELECT_WITH_SHARED_DETAILS : opts?.withRefs ? SELECT_WITH_REFS : SELECT;
   const data = await fetchAllRowsByKeyset((afterId, limit) => {
     let query = supabase.from(priceSource('procurements') as 'procurements').select(maskSelection(selection)).order('id', { ascending: true }).limit(limit);
-    if (opts?.status) query = query.eq('status', opts.status);
+    if (opts?.homeReadyToPay) query = query.eq('status', 'Vendor Invoiced');
+    else if (opts?.status) query = query.eq('status', opts.status);
     if (scopeFilter) query = query.or(scopeFilter);
     if (afterId !== null) query = query.gt('id', afterId);
     return query as unknown as PromiseLike<{ data: ProcurementWithRefs[] | null; error: { message: string; code?: string } | null }>;

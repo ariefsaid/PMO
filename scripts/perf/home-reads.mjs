@@ -40,10 +40,21 @@ for (const role of roles) {
   await lp.waitForTimeout(2000);
   const state = await login.storageState();
   await login.close();
-  const result = { reads: [], peak: [], settled: [], after: [], names: null };
+  const result = { bytes: [], reads: [], peak: [], settled: [], after: [], names: null };
   for (let run = 0; run < runs; run++) {
     const ctx = await browser.newContext({ storageState: state, viewport, serviceWorkers: 'block' });
     const page = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+    if (process.env.PERF_THROTTLE === '1') {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 165, downloadThroughput: 1012500, uploadThroughput: 168750 });
+    }
+    let bytes = 0;
+    const readIds = new Set();
+    cdp.on('Network.responseReceived', (event) => { if (isRead(event.response.url)) readIds.add(event.requestId); });
+    cdp.on('Network.loadingFinished', (event) => { if (readIds.has(event.requestId)) bytes += event.encodedDataLength; });
     const events = []; // { url, start, end }
     const open = new Map();
     const t0 = performance.now();
@@ -52,6 +63,9 @@ for (const role of roles) {
     page.on('requestfinished', done);
     page.on('requestfailed', done);
     await page.goto(`${base}${process.env.PERF_PATH ?? '/'}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
+    // The home schedules its lower sections after the first screen settles; observe that idle wave too.
+    await page.waitForTimeout(5000);
     await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => {});
     await page.waitForTimeout(1500);
     const first = events.filter((e) => e.end !== null);
@@ -62,6 +76,7 @@ for (const role of roles) {
     for (const [, d] of marks) { cur += d; peak = Math.max(peak, cur); }
     const firstStart = Math.min(...usable.map((e) => e.start));
     const settled = Math.max(...first.map((e) => e.end)) - firstStart;
+    result.bytes.push(bytes);
     result.reads.push(reads); result.peak.push(peak); result.settled.push(settled);
     if (run === 0) result.names = usable.map((e) => [name(e.url, e.body), Math.round(e.start), Math.round((e.end ?? e.start) - e.start)]);
     if (scroll) {
@@ -76,6 +91,6 @@ for (const role of roles) {
 }
 await browser.close();
 console.log(`\nhome reads on open, ${runs} runs each, ${phone ? 'phone 390x844' : 'desktop 1440x900'}\n`);
-console.log('| Role | Reads on open | Peak in flight | Settled ms (median) | Settled ms (max) |' + (scroll ? ' Reads after scroll |' : '') + '\n|---|---|---|---|---|' + (scroll ? '---|' : ''));
-for (const r of rows) console.log(`| ${r.role} | ${median(r.reads)} | ${median(r.peak)} | ${Math.round(median(r.settled))} | ${Math.round(Math.max(...r.settled))} |` + (scroll ? ` ${median(r.after)} |` : ''));
+console.log('| Role | Reads on open | Bytes | Peak in flight | Settled ms (median) | Settled ms (max) |' + (scroll ? ' Reads after scroll |' : '') + '\n|---|---|---|---|---|---|' + (scroll ? '---|' : ''));
+for (const r of rows) console.log(`| ${r.role} | ${median(r.reads)} | ${median(r.bytes)} | ${median(r.peak)} | ${Math.round(median(r.settled))} | ${Math.round(Math.max(...r.settled))} |` + (scroll ? ` ${median(r.after)} |` : ''));
 if (process.env.PERF_LIST) for (const r of rows) { console.log(`\n${r.role}:`); for (const [n, at, ms] of [...r.names].sort((a, b) => a[1] - b[1])) console.log(`  +${at} ${ms}ms ${n}`); }
