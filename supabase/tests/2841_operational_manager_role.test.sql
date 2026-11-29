@@ -5,6 +5,11 @@
 --   delete the operational_manager catalogue row (mut:opm_role) ............ AC-OPM-001
 --   drop the overhead policies (mut:opm_overhead) ........................... AC-OPM-003 (overheads, their items and payments)
 --   add 'operational_manager' to actor_money_scoped's scoped keys ............ AC-OPM-002 (an unmanaged project's money)
+--   make actor_sees_spend return true, or drop a view's added condition ...... AC-OPM-008 (price-masking views)
+--   restore the 2769 project_money_in_scope (mut:opm_scope_null) ............ AC-OPM-009 (bill match of an overhead)
+--   drop opm_writes_managed_* (mut:opm_writes) or the guard arm (mut:people_who) AC-OPM-010 (read-only on unmanaged projects)
+--   remove the management pack refusal (mut:opm_pack) ........................ AC-OPM-005
+--   drop opm_no_overhead from any one child table ............................ AC-OPM-011 (catalogue sweep)
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -25,7 +30,9 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
  ('28410000-0000-0000-0000-0000000000b1', '28410000-0000-0000-0000-000000000002', 'Other ops', 'opm-other-om@example.com', 'Project Manager', 'active', 'operational_manager');
 insert into projects (id, org_id, name, status, project_manager_id) values
  ('28410000-0000-0000-0000-0000000000c1', '28410000-0000-0000-0000-000000000001', 'Site A', 'Ongoing Project', '28410000-0000-0000-0000-0000000000a2'),
- ('28410000-0000-0000-0000-0000000000c2', '28410000-0000-0000-0000-000000000001', 'Site B', 'Ongoing Project', '28410000-0000-0000-0000-0000000000a2');
+ ('28410000-0000-0000-0000-0000000000c2', '28410000-0000-0000-0000-000000000001', 'Site B', 'Ongoing Project', '28410000-0000-0000-0000-0000000000a2'),
+ ('28410000-0000-0000-0000-0000000000c3', '28410000-0000-0000-0000-000000000001', 'Site C', 'Ongoing Project', '28410000-0000-0000-0000-0000000000a1');
+insert into companies (id, org_id, name, type) values ('28410000-0000-0000-0000-0000000000c9', '28410000-0000-0000-0000-000000000001', 'Lessor', 'Vendor');
 -- one project procurement, one overhead raised by the PM, one overhead raised by the Operational Manager
 insert into procurements (id, org_id, project_id, title, requested_by_id, currency) values
  ('28410000-0000-0000-0000-0000000000d1', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c1', 'Project pipe', '28410000-0000-0000-0000-0000000000a2', 'IDR'),
@@ -37,10 +44,24 @@ insert into procurement_items (org_id, procurement_id, name, quantity, rate) val
 insert into payments (org_id, procurement_id, status, date, amount, currency) values
  ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 'Paid', '2026-11-01', 50, 'IDR'),
  ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 'Paid', '2026-11-01', 900, 'IDR');
+insert into purchase_orders (org_id, procurement_id, amount) values
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 50),
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 900);
+insert into purchase_requests (org_id, procurement_id, amount) values
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 50),
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 900);
+insert into procurement_invoices (id, org_id, procurement_id, status, tax_treatment, tax_amount, amount) values
+ ('28410000-0000-0000-0000-0000000000d7', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 'Scheduled', 'exclusive', 0, 50),
+ ('28410000-0000-0000-0000-0000000000d8', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 'Scheduled', 'exclusive', 0, 900);
+insert into equipment_plans (id, org_id, project_id, plan_month, created_by) values ('28410000-0000-0000-0000-0000000000d9', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c1', '2026-11-01', '28410000-0000-0000-0000-0000000000a2');
+insert into equipment_plan_lines (org_id, plan_id, procurement_id, description, quantity, rate, vendor_id, date_from, date_to) values
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d9', '28410000-0000-0000-0000-0000000000d1', 'Crane', 1, 50, '28410000-0000-0000-0000-0000000000c9', '2026-11-01', '2026-11-30'),
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d9', '28410000-0000-0000-0000-0000000000d2', 'Office crane', 1, 900, '28410000-0000-0000-0000-0000000000c9', '2026-11-01', '2026-11-30');
 insert into expense_claims (id, org_id, kind, claimant_id, project_id, title, amount, status) values
  ('28410000-0000-0000-0000-0000000000e1', '28410000-0000-0000-0000-000000000001', 'claim', '28410000-0000-0000-0000-0000000000a2', '28410000-0000-0000-0000-0000000000c1', 'Site trip', 10, 'Draft'),
  ('28410000-0000-0000-0000-0000000000e2', '28410000-0000-0000-0000-000000000001', 'claim', '28410000-0000-0000-0000-0000000000a2', null, 'Office supplies', 20, 'Draft');
 
+create function pg_temp.affected(q text) returns int language plpgsql as $f$ declare n int; begin execute q; get diagnostics n = row_count; return n; end $f$;
 create function pg_temp.act(p text) returns void language sql as $$ select set_config('request.jwt.claims', json_build_object('sub', '28410000-0000-0000-0000-0000000000' || p, 'role', 'authenticated')::text, true) $$;
 
 -- AC-OPM-001 the catalogue row and the capability rows
@@ -50,22 +71,23 @@ select is((select string_agg(capability, ',' order by capability) from built_in_
   'billing_steps_view,sees_prices', 'AC-OPM-001 the Operational Manager holds the price and billing-step read rights, nothing else');
 select ok(not public.is_light_role_key('operational_manager'), 'AC-OPM-001 the Operational Manager takes a full seat');
 
--- Budget drafts, made by the Project Manager on the two projects they manage
-set local role authenticated;
-select pg_temp.act('a2');
-insert into budget_versions (id, org_id, project_id, version, name, status) values
- ('28410000-0000-0000-0000-0000000000f1', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c1', 1, 'Drafted by the PM', 'Draft'),
- ('28410000-0000-0000-0000-0000000000f2', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c2', 1, 'Edited by the ops manager', 'Draft');
+-- Budget drafts made by the Project Manager: one on their project, one on the project the Operational Manager manages
+insert into budget_versions (id, org_id, project_id, version, name, status, created_by) values
+ ('28410000-0000-0000-0000-0000000000f1', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c1', 1, 'Drafted by the PM', 'Draft', '28410000-0000-0000-0000-0000000000a2'),
+ ('28410000-0000-0000-0000-0000000000f2', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c3', 1, 'Edited by the ops manager', 'Draft', '28410000-0000-0000-0000-0000000000a2'),
+ ('28410000-0000-0000-0000-0000000000f5', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c2', 1, 'Another PM draft', 'Draft', '28410000-0000-0000-0000-0000000000a2');
 insert into budget_line_items (id, org_id, budget_version_id, category, description, budgeted_amount, actual_amount) values
  ('28410000-0000-0000-0000-0000000000f3', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000f1', 'Labor', 'line', 100, 0),
- ('28410000-0000-0000-0000-0000000000f4', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000f2', 'Labor', 'line', 100, 0);
+ ('28410000-0000-0000-0000-0000000000f4', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000f2', 'Labor', 'line', 100, 0),
+ ('28410000-0000-0000-0000-0000000000f6', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000f5', 'Labor', 'line', 100, 0);
+set local role authenticated;
 
 -- AC-OPM-002 every project's money: the Operational Manager reads an unmanaged project's money position; a PM who does not manage it is refused
 select pg_temp.act('a1');
 select ok(not actor_money_scoped(), 'AC-OPM-002 the Operational Manager is not limited to the projects they manage');
 select ok(project_money_in_scope('28410000-0000-0000-0000-0000000000c1'), 'AC-OPM-002 an unmanaged project is in the Operational Manager''s money scope');
 select lives_ok($$select get_project_finances('28410000-0000-0000-0000-0000000000c1')$$, 'AC-OPM-002 the Operational Manager reads an unmanaged project''s money position (gross margin)');
-select is((select count(*)::int from projects), 2, 'AC-OPM-002 the Operational Manager sees every project of the organisation');
+select is((select count(*)::int from projects), 3, 'AC-OPM-002 the Operational Manager sees every project of the organisation');
 select pg_temp.act('a4');
 select throws_ok($$select get_project_finances('28410000-0000-0000-0000-0000000000c1')$$, 'P0002', null, 'AC-OPM-002 a Project Manager who does not manage the project is refused its money');
 
@@ -97,6 +119,80 @@ select pg_temp.act('a1');
 select throws_ok($$select get_finance_hub_figures()$$, '42501', null, 'AC-OPM-005 the Operational Manager is refused the finance hub figures');
 select throws_ok($$select get_financial_statement('month', '2026-11-01', 'profit_and_loss', null, 'account_breakdown', false)$$, '42501', null,
   'AC-OPM-005 the Operational Manager is refused the company financial statement');
+
+select throws_ok($$select get_management_pack()$$, '42501', null, 'AC-OPM-005 the Operational Manager is refused the company management pack');
+select pg_temp.act('a3');
+select lives_ok($$select get_management_pack()$$, 'AC-OPM-005 another Project Manager-level role still reads the management pack');
+
+-- AC-OPM-008 the price-masking views follow the same rule as the tables
+select pg_temp.act('a1');
+select is((select string_agg(title, ',' order by title) from procurements_masked), 'Own overhead,Project pipe', 'AC-OPM-008 procurements_masked shows no other person''s overhead');
+select is((select string_agg(name, ',' order by name) from procurement_items_masked), 'Pipe', 'AC-OPM-008 procurement_items_masked shows no line of another person''s overhead');
+select is((select sum(amount)::int from purchase_orders_masked), 50, 'AC-OPM-008 purchase_orders_masked shows no order of another person''s overhead');
+select is((select sum(amount)::int from purchase_requests_masked), 50, 'AC-OPM-008 purchase_requests_masked shows no request of another person''s overhead');
+select is((select sum(rate)::int from equipment_plan_lines_masked), 50, 'AC-OPM-008 equipment_plan_lines_masked shows no line bought on another person''s overhead');
+select is((select sum(amount)::int from purchase_orders), 50, 'AC-OPM-011 the order table follows the rule too');
+select is((select sum(amount)::int from procurement_invoices), 50, 'AC-OPM-011 the supplier invoice table follows the rule too');
+select pg_temp.act('a3');
+select is((select count(*)::int from procurements_masked), 3, 'AC-OPM-008 another manager role still reads every procurement through the view');
+select is((select sum(amount)::int from purchase_orders_masked), 950, 'AC-OPM-008 another manager role still reads overhead orders through the view');
+
+-- AC-OPM-009 definer reads gated by the project money scope refuse an overhead to the Operational Manager
+select pg_temp.act('a1');
+select ok(not project_money_in_scope(null), 'AC-OPM-009 a record tied to no project is outside the Operational Manager''s money scope');
+select throws_ok($$select get_bill_match('28410000-0000-0000-0000-0000000000d8')$$, 'P0002', null, 'AC-OPM-009 the bill match of another person''s overhead is refused');
+select pg_temp.act('a3');
+select ok(project_money_in_scope(null), 'AC-OPM-009 another manager role keeps records tied to no project in scope');
+select lives_ok($$select get_bill_match('28410000-0000-0000-0000-0000000000d8')$$, 'AC-OPM-009 another manager role still reads the overhead bill match');
+
+-- AC-OPM-010 read-only on projects the Operational Manager does not manage; its own project is writable, the manager never reassigned
+select pg_temp.act('a1');
+select is(pg_temp.affected($q$update projects set name = name where id = '28410000-0000-0000-0000-0000000000c1'$q$), 0,
+  'AC-OPM-010 the Operational Manager does not edit a project they do not manage');
+select is(pg_temp.affected($q$update projects set project_manager_id = '28410000-0000-0000-0000-0000000000a1' where id = '28410000-0000-0000-0000-0000000000c1'$q$), 0,
+  'AC-OPM-010 the Operational Manager does not make themselves manager of another project');
+select is(pg_temp.affected($q$update procurements set title = title where id = '28410000-0000-0000-0000-0000000000d1'$q$), 0,
+  'AC-OPM-010 the Operational Manager does not edit a procurement of a project they do not manage');
+select is(pg_temp.affected($q$delete from procurement_items where procurement_id = '28410000-0000-0000-0000-0000000000d1'$q$), 0,
+  'AC-OPM-010 the Operational Manager does not delete a line of a project procurement they do not manage');
+select is(pg_temp.affected($q$update budget_line_items set budgeted_amount = 1 where id = '28410000-0000-0000-0000-0000000000f6'$q$), 0,
+  'AC-OPM-010 the Operational Manager does not change a budget line of a project they do not manage');
+select throws_ok($$insert into procurements (project_id, title, requested_by_id, currency) values ('28410000-0000-0000-0000-0000000000c1', 'No', '28410000-0000-0000-0000-0000000000a1', 'IDR')$$,
+  '42501', null, 'AC-OPM-010 the Operational Manager does not raise a procurement on a project they do not manage');
+select is(pg_temp.affected($q$update projects set name = 'Site C renamed' where id = '28410000-0000-0000-0000-0000000000c3'$q$), 1,
+  'AC-OPM-010 the Operational Manager edits the project they manage');
+select throws_ok($$update projects set project_manager_id = '28410000-0000-0000-0000-0000000000a2' where id = '28410000-0000-0000-0000-0000000000c3'$$, '42501',
+  'a Project Manager cannot change who manages a project', 'AC-OPM-010 the Operational Manager does not reassign who manages a project');
+select pg_temp.act('a2');
+select is(pg_temp.affected($q$update projects set name = name where id = '28410000-0000-0000-0000-0000000000c1'$q$), 1,
+  'AC-OPM-010 the project''s own manager still edits it');
+
+-- AC-OPM-011 every readable table that points at a procurement or expense claim (or at such a table) carries the rule,
+-- and every covered table still reads for an ordinary person and for the Operational Manager (no rule refers back to itself)
+reset role;
+select is_empty($$
+  with recursive covered(t) as (
+    select c.relname::text from pg_policy po join pg_class c on c.oid = po.polrelid
+     where po.polname = 'opm_no_overhead' and c.relnamespace = 'public'::regnamespace)
+  select distinct c.relname::text from pg_constraint k
+    join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
+    join pg_class p on p.oid = k.confrelid and p.relnamespace = 'public'::regnamespace
+   where k.contype = 'f' and p.relname in (select t from covered) and c.oid <> p.oid
+     and c.relkind in ('r', 'p') and c.relrowsecurity and has_table_privilege('authenticated', c.oid, 'SELECT')
+     and c.relname not in (select t from covered)$$,
+  'AC-OPM-011 no readable table pointing at a covered table is left without the overhead rule');
+select cmp_ok((select count(*)::int from pg_policy where polname = 'opm_no_overhead'), '>=', 40, 'AC-OPM-011 the rule reaches the purchase and claim record family');
+create function pg_temp.read_all() returns int language plpgsql as $f$
+declare r record; n int := 0; begin
+  for r in select c.relname from pg_policy po join pg_class c on c.oid = po.polrelid where po.polname = 'opm_no_overhead' loop
+    execute format('select count(*) from public.%I', r.relname); n := n + 1;
+  end loop; return n; end $f$;
+grant execute on function pg_temp.read_all() to authenticated;
+set local role authenticated;
+select pg_temp.act('a3');
+select lives_ok($$select pg_temp.read_all()$$, 'AC-OPM-011 every covered table reads for another role');
+select pg_temp.act('a1');
+select lives_ok($$select pg_temp.read_all()$$, 'AC-OPM-011 every covered table reads for the Operational Manager');
 
 -- AC-OPM-006 another organisation's Operational Manager reaches none of it
 select pg_temp.act('b1');
