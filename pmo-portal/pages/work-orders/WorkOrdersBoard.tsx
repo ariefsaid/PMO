@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
 import { useFeature } from '@/src/auth/useFeature';
@@ -50,9 +50,11 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
   // Create (the Work orders page and one project's tab share it): the form opens here, the project is chosen in it or, from a project's tab, preset.
   const canCreate = may('create', 'workOrder');
   const [creating, setCreating] = useState(false);
-  const projectChoices = useWorkOrderProjectChoices(canCreate);
+  // The project list is read when the form is asked for, not when the page opens: the page itself shows none of it.
+  const projectChoices = useWorkOrderProjectChoices(canCreate && creating);
+  useEffect(() => { if (creating && projectChoices.isError) setCreating(false); }, [creating, projectChoices.isError]);
   const newButton = canCreate ? (
-    <Button id="new-work-order" variant="primary" onClick={() => setCreating(true)} disabled={!projectChoices.isSuccess}>
+    <Button id="new-work-order" variant="primary" onClick={() => setCreating(true)} disabled={creating && !projectChoices.data}>
       <Icon name="plus" />
       {t('new.action', 'New work order')}
     </Button>
@@ -239,7 +241,7 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
         state={state}
         onRetry={() => all.refetch()}
         errorTitle={t('all.error', "Couldn't load your work orders")}
-        emptyAction={rows.length === 0 && canCreate && projectChoices.isSuccess ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
+        emptyAction={rows.length === 0 && canCreate ? { label: t('new.action', 'New work order'), onClick: () => setCreating(true) } : undefined}
         emptyTitle={rows.length > 0 ? t('all.noMatch', 'No work order matches your search') : t('all.empty', 'You have no work orders yet')}
         cardValuesEnd
         filteredEmpty={rows.length > 0 ? { message: t('all.noMatch', 'No work order matches your search'), clearFiltersLabel: ts('ui.filterBar.clear', 'Clear all'), onClearFilters: clear } : undefined}

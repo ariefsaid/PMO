@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
-import { listItemTagNames, withStockItemTags, type ReadStockItemTags } from './stockMaster';
+import { listItemTagNames, startTagRead, withStockItemTags, type ReadStockItemTags } from './stockMaster';
 
 /** Reorder levels (#1512 S6, FR-STK-051..054). Quantities stay decimal strings (NFR-STK-007). */
 export interface ReorderLevel { reorderLevel: string; reorderQuantity: string | null }
@@ -40,6 +40,7 @@ export async function getReorderSuggestion(warehouseId: string, itemId: string):
 }
 
 export async function getBelowReorder(readTags: ReadStockItemTags = listItemTagNames): Promise<BelowReorderRow[]> {
+  const tags = startTagRead(readTags);   // asked for with the worklist, not after it (speed #3014)
   const { data, error } = await supabase.rpc('get_stock_below_reorder');
   if (error) throw toAppError(error);
   const rows: BelowReorderRow[] = ((data ?? []) as Json[]).map((r) => ({
@@ -47,7 +48,7 @@ export async function getBelowReorder(readTags: ReadStockItemTags = listItemTagN
     warehouseId: r.warehouse_id, warehouseCode: r.warehouse_code,
     qtyOnHand: r.qty_on_hand, reorderLevel: r.reorder_level, reorderQuantity: r.reorder_quantity ?? null,
   }));
-  return withStockItemTags(rows, readTags);
+  return withStockItemTags(rows, () => tags);
 }
 
 /** `level: null` clears the level. The strings travel as typed; PostgREST casts them to numeric. */

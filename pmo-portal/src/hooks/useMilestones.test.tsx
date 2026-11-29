@@ -56,6 +56,8 @@ describe('useMilestones', () => {
     client.setQueryData(['milestone-dates', 'org-1', ['p1']], 'old');
     client.setQueryData(['projects-delivery', 'pct', 'org-1', 'p1'], 1);
     client.setQueryData(['projects-delivery', 'pct', 'org-2', 'p1'], 2);
+    client.setQueryData(['projects-money', 'org-1', 'list-health', 'u1'], {});
+    client.setQueryData(['projects-money', 'org-2', 'list-health', 'u2'], {});
 
     const { result } = renderHook(() => useMilestones('p1'), { wrapper: wrap(client) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -78,6 +80,8 @@ describe('useMilestones', () => {
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['projects'] });
     expect(client.getQueryState(['projects-delivery', 'pct', 'org-1', 'p1'])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['projects-delivery', 'pct', 'org-2', 'p1'])?.isInvalidated).toBe(false);
+    expect(client.getQueryState(['projects-money', 'org-1', 'list-health', 'u1'])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['projects-money', 'org-2', 'list-health', 'u2'])?.isInvalidated).toBe(false);
   });
 
   it('refreshes the calendar dates after a milestone update only in the current org', async () => {

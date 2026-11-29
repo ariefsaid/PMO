@@ -17,7 +17,7 @@ export function ProjectOdooLink({ projectId, managerId }: { projectId: string; m
   const me = useAuth().currentUser;
   const { realRole, effectiveRole } = useEffectiveRole();
   const links = useOdooProjectLinks();
-  const conn = useOdooConnection().data;
+  const conn = useOdooConnection(true, { poll: false }).data;
   const link = useOdooSetup('link-project');
   const unlink = useOdooSetup('unlink-project');
   const setPlan = useOdooSetup('set-analytic-plan');

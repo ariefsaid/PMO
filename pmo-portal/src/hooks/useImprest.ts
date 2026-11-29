@@ -134,10 +134,12 @@ export function useImprestFloatClaims(floatId: string | undefined) {
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
-export function useImprestAwaiting() {
+/** `canDecide` false: a role that can never decide site cash asks for nothing (`enabled` false, as for a login with no organisation). */
+export function useImprestAwaiting(canDecide = true) {
   const orgId = useOrgId();
-  const query = useQuery({ queryKey: ['imprest-awaiting', orgId], queryFn: () => repositories.imprest.listAwaitingImprest(), enabled: Boolean(orgId) });
-  return { ...query, enabled: Boolean(orgId) };
+  const enabled = Boolean(orgId) && canDecide;
+  const query = useQuery({ queryKey: ['imprest-awaiting', orgId], queryFn: () => repositories.imprest.listAwaitingImprest(), enabled });
+  return { ...query, enabled };
 }
 export function useImprestProcurementLimit() {
   const orgId = useOrgId();

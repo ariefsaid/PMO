@@ -26,6 +26,7 @@ const baseProps = () => ({
   scope: 'mine' as TaskScope,
   setTaskScope: vi.fn(),
   workOrderFilter: 'all', onWorkOrderFilter: vi.fn(), workOrderOptions: [],
+  groupMode: 'phase' as const, onGroupMode: vi.fn(),
   statusFilter: 'all' as TaskStatus | 'all',
   onStatusFilter: vi.fn(),
   assigneeFilter: 'all',
@@ -114,5 +115,20 @@ describe('TasksToolbar — form B shared controls', () => {
     // ViewToggle defaults to tabs semantics (role=tab inside the "Task view" tablist).
     await userEvent.click(screen.getByRole('tab', { name: 'Board' }));
     expect(props.setTaskView).toHaveBeenCalledWith('board');
+  });
+});
+
+describe('TasksToolbar — group by (#3192)', () => {
+  it('offers group by work order on the list view and reports the choice', async () => {
+    const onGroupMode = vi.fn();
+    renderToolbar({ groupMode: 'phase', onGroupMode } as never);
+    const select = screen.getByLabelText('Group by');
+    await userEvent.selectOptions(select, 'workOrder');
+    expect(onGroupMode).toHaveBeenCalledWith('workOrder');
+  });
+
+  it('hides it on the board', () => {
+    renderToolbar({ groupMode: 'phase', onGroupMode: vi.fn(), view: 'board' } as never);
+    expect(screen.queryByLabelText('Group by')).toBeNull();
   });
 });

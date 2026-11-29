@@ -20,7 +20,7 @@ import { useMicrosoftDocuments, useSetDefaultLibrary } from '@/src/hooks/useMicr
 export const M365DefaultLibraryCard: React.FC = () => {
   const { t } = useTranslation();
   const permissions = useDocumentLinkPermissions();
-  const { connection, defaultLibrary, isPending, defaultError, refetch } = useMicrosoftDocuments();
+  const { connection, defaultLibrary, isPending, defaultPending, defaultError, refetch } = useMicrosoftDocuments({ deferConnectionUntilDefault: true });
   const setDefault = useSetDefaultLibrary();
   const [chooseOpen, setChooseOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
@@ -63,7 +63,7 @@ export const M365DefaultLibraryCard: React.FC = () => {
       </p>
 
       <div className="mt-3 min-w-0">
-        {isPending ? (
+        {defaultPending ? (
           <ListState variant="loading" rows={1} />
         ) : readFailed ? (
           <ListState

@@ -4,6 +4,7 @@ import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import { displayedConnection } from '@/src/lib/adapterSeam/odoo/connectionState';
 import { useOdooConnection } from './useOdoo';
+import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
 
 export const odooPurchaseCommandsKey = (orgId: string | undefined, procurementId: string) => ['odoo', 'purchase-commands', orgId, procurementId] as const;
 
@@ -14,13 +15,14 @@ export function useOdooPurchaseCommands(procurementId: string) {
     queryKey: odooPurchaseCommandsKey(orgId, procurementId),
     queryFn: () => repositories.odoo.listPurchaseCommands(procurementId),
     enabled: Boolean(orgId),
-    refetchInterval: 30_000,
+    refetchInterval: pollWhileActive(30_000),
+    meta: POLLED_META,
   });
 }
 
 /** True while PMO cannot reach Odoo or the stored check is stale (FR-OPP-091). Unknown reads as reachable: the write itself fails honestly. */
 export function useOdooUnreachable(enabled = true): { unreachable: boolean; lastOkAt: string | null } {
-  const read = useOdooConnection(enabled).data;
+  const read = useOdooConnection(enabled, { poll: false }).data;
   if (!enabled || !read) return { unreachable: false, lastOkAt: null };
   const state = displayedConnection(read.connection, new Date(), read);
   return { unreachable: state === 'unreachable' || state === 'unverified', lastOkAt: read.connection?.last_ok_at ?? null };

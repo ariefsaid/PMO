@@ -60,6 +60,8 @@ test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on da
       (res) => res.url().includes('/rpc/get_work_in_hand') && res.request().method() === 'POST',
     );
     await page.goto('/');
+    // The card is below the first screen and reads when it comes near the viewport (#3180): scroll to it, as a person would.
+    await page.getByTestId('dashboard-work-in-hand').scrollIntoViewIfNeeded();
     const baseline = (await (await baselineResp).json()) as { contracts?: RpcContract[] };
     const baselineLeftByCurrency = new Map<string, bigint>();
     for (const c of baseline.contracts ?? []) {
@@ -108,6 +110,7 @@ test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on da
     // 2. Executive verifies the unset-capacity empty state on Management Dashboard and /projects, plus un-converted other currency.
     await page.reload();
     const unsetDashCard = page.getByTestId('dashboard-work-in-hand');
+    await unsetDashCard.scrollIntoViewIfNeeded();
     await expect(unsetDashCard).toBeVisible();
     await expect(unsetDashCard.getByTestId('dashboard-work-in-hand-value')).toContainText(expectedOrgDigits);
     await expect(unsetDashCard.getByTestId('dashboard-work-in-hand-months')).toContainText('No monthly capacity set');
@@ -135,6 +138,7 @@ test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on da
     await signIn(page, 'exec@acme.test');
     await page.goto('/');
     const dashCard = page.getByTestId('dashboard-work-in-hand');
+    await dashCard.scrollIntoViewIfNeeded();
     await expect(dashCard).toBeVisible();
     await expect(dashCard.getByTestId('dashboard-work-in-hand-value')).toContainText(expectedOrgDigits);
     await expect(dashCard.getByTestId('dashboard-work-in-hand-months')).toContainText(expectedMonths);

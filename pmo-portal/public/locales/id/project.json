@@ -1258,6 +1258,7 @@
       "openCountTooltip": "Jumlah tugas yang terlihat pada tahap ini dengan status selain Selesai. Sumber: daftar tugas proyek dan filter saat ini.",
       "openCount": "{{count}} terbuka",
       "noFilteredTasksInGroup": "Tidak ada tugas pada tahap ini yang cocok dengan filter saat ini.",
+      "noFilteredTasksInWorkOrder": "Tidak ada tugas pada perintah kerja ini yang cocok dengan filter saat ini.",
       "doneCount": "{{count}} selesai",
       "openFullRecord": "Buka halaman lengkap",
       "drawer": {
@@ -1347,6 +1348,10 @@
         "moved": "Tugas dipindahkan"
       },
       "addGrouping": "Tambah grup",
+      "groupBy": { "label": "Kelompokkan menurut", "phase": "Menurut fase", "workOrder": "Menurut perintah kerja" },
+      "noWorkOrder": "Tanpa perintah kerja",
+      "groupDue": "Tenggat {{date}}",
+      "groupStarts": "Mulai {{date}}",
       "newTaskGroup": "Grup tugas",
       "newPhase": "Fase"
     },

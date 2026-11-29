@@ -1,7 +1,8 @@
 /**
  * #2583 (FR-VSR-012/014) — the read-time warning on a work order that has an open order from a supplier marked at risk
  * or inactive. Informational only: it never blocks issuing, receiving or billing (OD-VSR-4). The warning is in words,
- * not colour alone (NFR-VSR-002). One project-scoped read serves every row of a project (shared query key).
+ * not colour alone (NFR-VSR-002). A project list passes the default project scope so its cards share ONE read; a page
+ * for a single order passes `ownRow` to read only that order's rows (#3063).
  */
 import React, { useContext } from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
@@ -12,9 +13,9 @@ import { supplyRiskLabel } from '@/src/lib/supplyRiskLabels';
 import { useSupplyRiskWarnings } from '@/src/hooks/useSupplyRisk';
 import { useCompany } from '@/src/hooks/useCompanies';
 
-export const WorkOrderSupplyWarning: React.FC<{ workOrderId: string; projectId: string }> = ({ workOrderId, projectId }) => {
+export const WorkOrderSupplyWarning: React.FC<{ workOrderId: string; projectId: string; ownRow?: boolean }> = ({ workOrderId, projectId, ownRow }) => {
   const { t } = useTranslation('supplyRisk');
-  const warnings = useSupplyRiskWarnings({ projectId });
+  const warnings = useSupplyRiskWarnings(ownRow ? { workOrderId } : { projectId });
   const mine = (warnings.data ?? []).filter((w) => w.workOrderId === workOrderId);
   if (mine.length === 0) return null;
   return (

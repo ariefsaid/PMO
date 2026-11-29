@@ -9,7 +9,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import {
   useAdminDocumentTypes, useDocumentTypeMutations, useDocumentWarningDays, useSetDocumentWarningDays,
 } from '@/src/hooks/useDocumentExpiry';
-import { useRoleLabels } from '../admin-users/roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { DEFAULT_NOTIFY_ROLES, NOTIFY_ROLES, parseWarningDays, type AdminDocumentTypeRow, type NotifyRole, type SubjectKind } from '@/src/lib/db/documentExpiry';
 

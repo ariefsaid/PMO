@@ -4,6 +4,7 @@ import type { TimesheetAwaitingApproval, ReopenableApprovedTimesheet } from '@/s
 import { repositories } from '@/src/lib/repositories';
 import { awaitingApprovalKey } from './approvalsQueryKeys';
 import { timesheetApprovalRouteScope } from './useTimesheetApprovalRoute';
+import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
 
 export { awaitingApprovalKey } from './approvalsQueryKeys';
 import type { PushNeedingAttention, TimesheetPushState } from '@/src/lib/db/timesheetPush';
@@ -64,7 +65,8 @@ export function useTimesheetsAwaitingApproval() {
   return useQuery<TimesheetAwaitingApproval[]>({
     queryKey: awaitingApprovalKey(orgId, userId, role),
     queryFn: () => repositories.timesheet.listAwaitingApproval(userId!, role),
-    refetchInterval: ELIGIBILITY_REFRESH_MS,
+    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
+    meta: POLLED_META,
     enabled: Boolean(orgId && userId),
   });
 }
@@ -73,7 +75,7 @@ export function useTimesheetsAwaitingApproval() {
  * Does the signed-in user have any timesheet to approve or re-open? One narrow row per half, for the
  * rail and phone bar; the approvals page reads the full lists above (#2111).
  */
-export function useHasTimesheetApprovalWork() {
+export function useHasTimesheetApprovalWork(enabled = true) {
   const { currentUser, role } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
@@ -81,8 +83,9 @@ export function useHasTimesheetApprovalWork() {
   return useQuery<boolean>({
     queryKey: ['timesheet-approval-work', orgId, userId, role],
     queryFn: () => repositories.timesheet.hasApprovalWork(userId!, role),
-    refetchInterval: ELIGIBILITY_REFRESH_MS,
-    enabled: Boolean(orgId && userId),
+    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
+    meta: POLLED_META,
+    enabled: Boolean(orgId && userId) && enabled,
   });
 }
 
@@ -104,7 +107,8 @@ export function useReopenableApprovedTimesheets() {
   return useQuery<ReopenableApprovedTimesheet[]>({
     queryKey: reopenableApprovedKey(orgId, userId, role),
     queryFn: () => repositories.timesheet.listReopenableApproved(userId!, role),
-    refetchInterval: ELIGIBILITY_REFRESH_MS,
+    refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
+    meta: POLLED_META,
     enabled: Boolean(orgId && userId),
   });
 }
@@ -260,7 +264,7 @@ export function useEmployeeLinkConfirm() {
 
   const review = useQuery({
     queryKey: proposedLinksKey(orgId),
-    queryFn: listEmployeeMatchReview,
+    queryFn: () => listEmployeeMatchReview({ skipChoicesWhenEmpty: true }),
     enabled: Boolean(orgId),
   });
   // Preserve the existing queue-query shape for its only UI consumer, while supplying the active,

@@ -11,10 +11,10 @@ import { useTerms } from '@/src/lib/i18n/terms';
  * The home tile for work orders: the reader's open work orders with their status, and the way into the whole list.
  * The title is the terminology dictionary's term for a work order, the same word as the menu and the page.
  */
-export const WorkOrdersTile: React.FC = () => {
+export const WorkOrdersTile: React.FC<{ /** False until the tile is near the screen: it shows its loading state and reads nothing (#3180). */ enabled?: boolean }> = ({ enabled = true }) => {
   const { t } = useTranslation('workOrders');
   const terms = useTerms();
-  const list = useOpenWorkOrdersForHome();
+  const list = useOpenWorkOrdersForHome(enabled);
   const open = (list.data ?? []).filter((row) => row.status === 'Draft' || row.status === 'Issued');
   return (
     <Card data-testid="work-orders-tile">

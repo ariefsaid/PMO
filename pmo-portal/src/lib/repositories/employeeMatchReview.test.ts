@@ -166,6 +166,28 @@ describe('listEmployeeMatchReview (AC-S30-003)', () => {
     expect(result.profiles.map(({ id }) => id)).not.toContain('profile-confirmed');
   });
 
+  it('PERF-3182: with nothing waiting for review, asks only for the employee rows (no confirmed-link read, no organisation profile read)', async () => {
+    h.state.profiles = [profile('profile-one', 'Casey Reviewer', 'casey.one@example.test')];
+
+    const result = await listEmployeeMatchReview({ skipChoicesWhenEmpty: true });
+
+    expect(result).toEqual({ links: [], profiles: [] });
+    expect(h.calls.tables).toEqual(['erp_employees']);
+    expect(h.calls.profileReads).toBe(0);
+  });
+
+  it('PERF-3182: with a row waiting, the same option still returns the profile choices', async () => {
+    h.state.rows = [employee('emp-a', 'unlinked', null, null)];
+    h.state.profiles = [profile('profile-one', 'Casey Reviewer', 'casey.one@example.test')];
+
+    const result = await listEmployeeMatchReview({ skipChoicesWhenEmpty: true });
+
+    expect(result.links.map(({ id }) => id)).toEqual(['emp-a']);
+    expect(result.profiles.map(({ id }) => id)).toEqual(['profile-one']);
+    expect(h.calls.tables).toEqual(['erp_employees', 'erp_employees']);
+    expect(h.calls.profileReads).toBe(1);
+  });
+
   it('AC-V24P-011: omits duplicate-name candidates that have no distinguishing email', async () => {
     h.state.profiles = [
       profile('profile-no-email', '  Jordan Reviewer  ', '  '),

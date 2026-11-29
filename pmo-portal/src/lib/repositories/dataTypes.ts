@@ -11,6 +11,7 @@ export type {
   SalesPipeline,
   PipelineProject,
   BudgetReviewRow,
+  DealProjectRow,
 } from '@/src/lib/db/dashboard';
 export type { ProjectWithRefs, ProjectStatus } from '@/src/lib/db/projects';
 export type { OrgLocaleDefaultsRow } from '@/src/lib/db/orgs';

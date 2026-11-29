@@ -23,7 +23,7 @@ import { formatCurrency, formatDay } from '@/src/lib/format';
 import { dsrReportRevenue } from '@/src/lib/dsrRevenue';
 import { waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
 import { dsrWaitingForText, useDsrValidationRoute } from '@/src/hooks/useDsrValidationRoute';
-import { useRoleLabels } from '../admin-users/roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type { UserRole } from '@/src/lib/db/adminUsers';
 import type { DsrReportDetail } from '@/src/lib/db/dailySiteReports';
 import {
