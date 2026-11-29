@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.unmock('@/src/hooks/useProjectsMoneyCollection');
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
@@ -29,6 +29,17 @@ describe('useProjectsMoneyCollection', () => {
     await waitFor(() => expect(result.current.data).toHaveProperty('p3'));
     expect(repo.collection.mock.calls.map(([ids]) => ids)).toEqual([['p1', 'p2'], ['p3']]);
     expect(result.current.data).toEqual({ p2: { id: 'p2' }, p3: { id: 'p3' } });
+  });
+
+  it('a refetch of the same page reads again and a failed read is not answered from fresh cached rows', async () => {
+    repo.collection.mockReset();
+    repo.collection.mockResolvedValueOnce({ p1: { id: 'p1' } }).mockRejectedValueOnce(new Error('refresh failed'));
+    const { result } = renderHook(() => useProjectsMoneyCollection(['p1']), { wrapper: wrapper(client()) });
+    await waitFor(() => expect(result.current.data).toHaveProperty('p1'));
+    let outcome: { status: string; error: unknown } | undefined;
+    await act(async () => { const r = await result.current.refetch(); outcome = { status: r.status, error: r.error }; });
+    expect(outcome?.status).toBe('error');
+    expect(repo.collection).toHaveBeenCalledTimes(2);
   });
 
   it('does not reuse invalidated row data', async () => {
