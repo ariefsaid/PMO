@@ -54,10 +54,10 @@ afterEach(cleanup);
 
 describe('#2097: route preload rules load the route namespace in parallel with its chunk', () => {
   it.each([
-    ['/projects', ['projects']],
+    ['/projects', ['projects', 'ui', 'recordFolders', 'status']],
     // PH1 "one home at every width": / is the phone's landing route too, and its bottom bar
     // labels (PhoneNavBar) come from `home`, so the dashboard's first paint needs that catalogue.
-    ['/', ['dashboard', 'home']],
+    ['/', ['dashboard', 'home', 'workOrders', 'myHome', 'status', 'lostReason']],
     ['/procurement', ['procurement', 'procurementList']],
     ['/finance/receivables', ['finance', 'financeHub', 'commonPages']],
     ['/administration/users', ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages']],
@@ -70,7 +70,7 @@ describe('#2097: route preload rules load the route namespace in parallel with i
   it('preloadForPath asks i18next for the route namespaces (they ride with the chunk)', () => {
     const loadNamespaces = vi.spyOn(i18next, 'loadNamespaces').mockResolvedValue({} as never);
     preloadForPath('/projects');
-    expect(loadNamespaces).toHaveBeenCalledWith(['projects']);
+    expect(loadNamespaces).toHaveBeenCalledWith(['projects', 'ui', 'recordFolders', 'status']);
     loadNamespaces.mockRestore();
   });
 
