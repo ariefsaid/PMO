@@ -1437,7 +1437,14 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     reassign: (role, ctx) => ctx.record?.viewOnly !== true && role === 'Admin' && ctx.record?.status !== 'Approved'
       && ctx.record?.decider_active === false,
   },
-  crew: { view: allow(ALL), create: allowUnlessViewOnly(DELIVERY), manage: allowUnlessViewOnly(DELIVERY) },
+  // 2831: the HR Officer job role forms a crew (`create`) and adds or ends its placements (`edit`); editing and archiving the crew
+  // (`manage`) stay with the crew managers.
+  crew: {
+    view: allow(ALL),
+    create: (role, ctx) => ctx.record?.viewOnly !== true && (has(DELIVERY, role) || holds(ctx, 'hr_officer')),
+    edit: (role, ctx) => ctx.record?.viewOnly !== true && (has(DELIVERY, role) || holds(ctx, 'hr_officer')),
+    manage: allowUnlessViewOnly(DELIVERY),
+  },
   // 2041: lending a worker — a crew manager, or the Site Supervisor job role for a crew it leads (`record.leadsACrew`); the
   // database (actor_may_lend_workers) limits the supervisor to its own crew's workers, for one day.
   crewLoan: {
