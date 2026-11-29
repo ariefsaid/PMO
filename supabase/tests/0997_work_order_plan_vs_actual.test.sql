@@ -8,7 +8,7 @@
 -- Every denial asserts the errcode AND the message.
 begin;
 create extension if not exists pgtap;
-select plan(83);
+select plan(87);
 
 -- ── Fixtures: org A (several roles), org B (another tenant). Written as the table owner. ─────────────────
 insert into organizations (id, name, default_currency) values
@@ -503,6 +503,25 @@ select is(
 select pg_temp.act_as('25190000-0000-0000-0000-0000000000a4');
 select throws_ok($$select public.work_order_dashboard_costs(array['25190000-0000-0000-0000-0000000000d1']::uuid[])$$,
   '42501', 'not authorized', 'AC-2826-003 a reader without the plan right receives no money');
+
+-- 2874: a null project list is every work order the caller's row access shows (the board starts this read with its list).
+select pg_temp.act_as('25190000-0000-0000-0000-0000000000a2');
+select is(
+  (select jsonb_agg(row order by row ->> 'workOrderId') from jsonb_array_elements(public.work_order_dashboard_costs(null)) row),
+  (select jsonb_agg(row order by row ->> 'workOrderId') from jsonb_array_elements(public.work_order_dashboard_costs(
+    (select array_agg(id) from public.projects))) row),
+  '2874 a null project list equals the list of every project the caller sees');
+select ok(
+  (select count(*) from jsonb_array_elements(public.work_order_dashboard_costs(null)) row) >= 2,
+  '2874 a null project list returns the organisation''s work orders');
+select pg_temp.act_as('25190000-0000-0000-0000-0000000000b1');
+select is(
+  (select count(*) from jsonb_array_elements(public.work_order_dashboard_costs(null)) row
+    where row ->> 'workOrderId' like '25190000-0000-0000-0000-0000000004%'),
+  0::bigint, '2874 another organisation''s admin gets none of this organisation''s work orders with a null list');
+select pg_temp.act_as('25190000-0000-0000-0000-0000000000a4');
+select throws_ok($$select public.work_order_dashboard_costs(null)$$,
+  '42501', 'not authorized', '2874 a reader without the plan right is refused a null list too');
 reset role;
 
 -- Mutation check: a wrong project total must be distinguishable from the authoritative read.

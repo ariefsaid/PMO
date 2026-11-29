@@ -104,6 +104,25 @@ export async function listBoardWorkOrderSteps(projectId?: string): Promise<Board
   return rows.flatMap((w) => w.steps.map((r) => ({ ...toStep(r), workOrderLabel: w.wo_number ?? w.title, projectName: w.project?.name ?? '' })));
 }
 
+/** What the work-order dashboard counts from a step: whether it is open and how long it has run against its target. */
+export type DashboardOpenStep = Pick<WorkOrderStep, 'workOrderId' | 'startedOn' | 'doneOn' | 'skippedOn' | 'targetDays'>;
+
+/**
+ * The OPEN steps (not done, not skipped) of every issued work order the viewer may see, four columns each: all the work-order
+ * dashboard counts (open steps, steps past their target). Same rows `listBoardWorkOrderSteps` yields once done and skipped steps are dropped,
+ * without the work-order, project, assignee and document embeds the dashboard never shows.
+ */
+export async function listDashboardOpenSteps(projectId?: string): Promise<DashboardOpenStep[]> {
+  const rows = await fetchAllPages((from, to) => {
+    let q = supabase.from('work_order_billing_steps')
+      .select('id,work_order_id,started_on,target_days,work_orders!inner(status)')
+      .eq('work_orders.status', 'Issued').is('done_on', null).is('skipped_on', null);
+    if (projectId) q = q.eq('project_id', projectId);
+    return q.order('id').range(from, to);
+  });
+  return rows.map((r) => ({ workOrderId: r.work_order_id, startedOn: r.started_on, doneOn: null, skippedOn: null, targetDays: r.target_days }));
+}
+
 export async function getWaitingWorkOrderSteps(): Promise<WaitingWorkOrderStep[]> {
   const { data, error } = await supabase.rpc('my_waiting_work_order_steps');
   if (error) fail(error);
