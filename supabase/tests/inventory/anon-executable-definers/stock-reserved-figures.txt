@@ -1,2 +1,2 @@
-# stock screen reserved figures (2844): the read re-created with a third argument; authenticated only, member-only, own organisation; 2844 and 1315 pgTAP.
+# stock screen reserved figures (2873): the read re-created with a third argument; authenticated only, member-only, own organisation; 2873 and 1315 pgTAP.
 get_stock_free_reserved  # called by the stock on-hand screen; refuses an offboarded or light account, reads the caller's own organisation

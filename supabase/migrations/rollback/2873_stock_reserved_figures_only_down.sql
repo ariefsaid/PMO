@@ -1,4 +1,4 @@
--- 2844_stock_reserved_figures_only_down.sql — reverse 2844: the two-argument read as 1317 + the 2710 light-account guard + the 2690 search path left it.
+-- 2873_stock_reserved_figures_only_down.sql — reverse 2873: the two-argument read as 1317 + the 2710 light-account guard + the 2690 search path left it.
 drop function if exists public.get_stock_free_reserved(uuid, uuid, boolean);
 create or replace function public.get_stock_free_reserved(p_warehouse_id uuid DEFAULT NULL::uuid, p_item_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb

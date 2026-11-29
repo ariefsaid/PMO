@@ -1,11 +1,11 @@
--- 2844_stock_reserved_figures_only.sql — speed (#3014): the stock screen asked get_stock_free_reserved for EVERY item-and-location pair
+-- 2873_stock_reserved_figures_only.sql — speed (#3014): the stock screen asked get_stock_free_reserved for EVERY item-and-location pair
 -- (3,831 rows, 1.5 MB, about 1 s in the database on the large-org seed) to show a figure that is only different from "on hand" where a
 -- reservation exists. New third argument p_reserved_only (default false = the old rows): true returns only the pairs that hold an active
 -- reservation; the screen takes every other pair's figures from the on-hand rows it already has (free = on hand, reserved 0).
 -- The columns no screen read (item and location names, unit) are gone from both modes; the four figures and the holders are unchanged.
 -- Who may call it, which organisation's rows it reads and the off switch are exactly as in 1317 (+ the light-account guard of 2710).
--- One pass over the reservations instead of a correlated lookup per pair. Proven by supabase/tests/2844_stock_reserved_figures_only.test.sql.
--- ── REVERSE: rollback/2844_stock_reserved_figures_only_down.sql.
+-- One pass over the reservations instead of a correlated lookup per pair. Proven by supabase/tests/2873_stock_reserved_figures_only.test.sql.
+-- ── REVERSE: rollback/2873_stock_reserved_figures_only_down.sql.
 drop function if exists public.get_stock_free_reserved(uuid, uuid);
 drop function if exists public.get_stock_free_reserved(uuid, uuid, boolean);
 create function public.get_stock_free_reserved(p_warehouse_id uuid default null, p_item_id uuid default null, p_reserved_only boolean default false) returns jsonb
