@@ -47,11 +47,11 @@ describe('AC-TX-008 role names screen', () => {
     expect(english).toHaveValue('Yard Supervisor');
     expect(saveButton).toBeDisabled();
   });
-  it('lists all 28 roles with both languages', async () => {
+  it('lists all 29 roles with both languages', async () => {
     wrap();
     await screen.findByTestId('role-name-card-storekeeper');
-    expect(screen.getAllByTestId(/^role-name-card-/)).toHaveLength(28);
-    expect(screen.getAllByTestId(/^role-name-row-/)).toHaveLength(56);
+    expect(screen.getAllByTestId(/^role-name-card-/)).toHaveLength(29);
+    expect(screen.getAllByTestId(/^role-name-row-/)).toHaveLength(58);
   });
   it('shows an override, saves an edit with key, language and name', async () => {
     wrap();
