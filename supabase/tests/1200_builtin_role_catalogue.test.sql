@@ -2,7 +2,7 @@
 -- Migration under test: supabase/migrations/1200_builtin_role_catalogue.sql
 -- Expectations are INDEPENDENT literals written here, never derived from the tables under test.
 begin;
-select plan(56);
+select plan(57);
 
 select is((select count(*)::int from built_in_roles), 29, 'AC-001 29 built-in roles');
 select is((select count(*)::int from built_in_roles where tier = 'manager'), 12, 'AC-001 12 managers');
