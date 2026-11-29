@@ -89,9 +89,42 @@ export function blankDollarBodies(sql) {
   return sql.replace(/\$([A-Za-z_]*)\$([\s\S]*?)\$\1\$/g, (m) => m.replace(/[^\n]/g, ' '));
 }
 
-/** Comment-blanked, body-blanked text split on `;`: the top-level statements of one migration. */
+/**
+ * Comment-blanked, body-blanked text split on top-level `;`: the statements of one migration. A `;`
+ * inside a single-quoted string (`''` is an escaped quote) or a dollar-quoted body never splits; string
+ * contents are kept (parseLaAllow reads them), dollar bodies are blanked to spaces as before.
+ */
 export function topLevelStatements(sql) {
-  return blankDollarBodies(blankComments(sql)).split(';');
+  const text = blankComments(sql);
+  const statements = [];
+  let current = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "'") {
+      let j = i + 1;
+      while (j < text.length) {
+        if (text[j] === "'") {
+          if (text[j + 1] === "'") j += 2;
+          else break;
+        } else j++;
+      }
+      current += text.slice(i, j + 1);
+      i = j;
+    } else if (c === '$') {
+      const tag = text.slice(i).match(/^\$([A-Za-z_]*)\$/);
+      const end = tag ? text.indexOf(tag[0], i + tag[0].length) : -1;
+      if (end < 0) current += c;
+      else {
+        current += text.slice(i, end + tag[0].length).replace(/[^\n]/g, ' ');
+        i = end + tag[0].length - 1;
+      }
+    } else if (c === ';') {
+      statements.push(current);
+      current = '';
+    } else current += c;
+  }
+  statements.push(current);
+  return statements;
 }
 
 /* ─────────────────────────── per-migration parsers ─────────────────────────── */

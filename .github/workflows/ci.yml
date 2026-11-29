@@ -658,6 +658,16 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      # #1129: the assistant catalog's database facts (db-facts.generated.json) are read from the reset
+      # database, so every merged migration that adds a column or a client-callable function drifts them.
+      # Nothing else compared them to the schema; the diff surfaced one unrelated branch later.
+      - name: Assistant catalog database facts match the schema
+        run: |
+          node scripts/gen-assistant-catalog.mjs --check-db || {
+            echo "::error title=Assistant catalog database facts drifted::db-facts.generated.json no longer matches the migrated schema. Fix: on a freshly reset local DB run 'node scripts/gen-assistant-catalog.mjs --write-db && node scripts/gen-assistant-catalog.mjs', then commit supabase/functions/agent-chat/catalog/"
+            exit 1
+          }
+
       - name: Project short-name migration round trip
         run: scripts/with-db-lock.sh node scripts/check-project-short-name-reversal.mjs
 
