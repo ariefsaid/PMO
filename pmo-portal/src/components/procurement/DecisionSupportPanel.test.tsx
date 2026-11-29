@@ -1036,6 +1036,20 @@ describe('AC-RB-017 — unknown figures are not drawn', () => {
     renderPanel(asked());
     expect(screen.getByLabelText('Loading budget impact')).toBeInTheDocument();
   });
+
+  it('keeps the approval note focused while the budget impact finishes loading', () => {
+    budgetState.data = 1000;
+    positionState.isPending = true;
+    const panel = () => <ImpersonationProvider realRole="Finance"><MemoryRouter>
+      <DecisionSupportPanel projectId="p1" totalValue={25} projectName="X" status="Requested" currency="USD" bare aside={<textarea aria-label="Approval note" />} />
+    </MemoryRouter></ImpersonationProvider>;
+    const view = render(panel());
+    const note = screen.getByRole('textbox', { name: 'Approval note' });
+    note.focus();
+    positionState.isPending = false;
+    view.rerender(panel());
+    expect(note).toHaveFocus();
+  });
 });
 
 describe('S05 — the project\'s Budget used sits beside it', () => {

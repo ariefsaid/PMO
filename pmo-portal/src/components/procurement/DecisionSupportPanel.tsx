@@ -164,6 +164,8 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
   // The decision figure needs the reading and who owns purchasing, so the panel waits for both rather than flash "not known".
   const isPending = budget.isPending || committed.isPending || reservedQ.isPending || positions.isPending || committed.ownershipPending;
   const isError = budget.isError || committed.isError || reservedQ.isError;
+  // Keep the decision controls mounted as the budget reads settle or fail: an approver may already be typing.
+  const decision = aside && <div key="decision" className={bare ? 'mt-6 border-t border-warning/25 pt-4' : undefined}>{aside}</div>;
 
   // ── Loading state ──────────────────────────────────────────────────────────
   if (isPending) {
@@ -175,7 +177,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
             <div className="skel h-[14px] w-1/2" />
           </div>
           {totalRow}
-          {aside}
+          {decision}
         </Frame>
     );
   }
@@ -189,7 +191,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
             {t('decisionSupport.budgetUnavailable', "Budget unavailable: budget impact can't be shown right now.")}
           </p>
           {totalRow}
-          {aside}
+          {decision}
         </Frame>
     );
   }
@@ -205,7 +207,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
             {t('decisionSupport.noActiveBudget', 'No active budget set for this project.')}
           </p>
           {totalRow}
-          {aside}
+          {decision}
         </Frame>
     );
   }
@@ -221,7 +223,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
       <Frame bare={bare}>{heading}
         <UnavailableComparison reason={t('decisionSupport.currencyUnavailable', 'Budget comparison unavailable for these currencies.')} />
         {totalRow}
-          {aside}
+          {decision}
       </Frame>
     );
   }
@@ -253,7 +255,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
     return <Frame bare={bare}>{heading}
       <UnavailableComparison reason={t('decisionSupport.amountUnavailable', 'Budget comparison unavailable for these amounts.')} />
       {totalRow}
-          {aside}
+          {decision}
     </Frame>;
   }
   const { afterRequest, otherReserved } = signal;
@@ -417,7 +419,7 @@ export const DecisionSupportPanel: React.FC<DecisionSupportPanelProps> = ({
         )}
 
         {!bare && overBudget}
-        {bare && aside && <div className="mt-6 border-t border-warning/25 pt-4">{aside}</div>}
+        {bare && decision}
 
         {/* Explicit affordance to drill into the project budget detail.
             Styled as a quiet link (not a competing CTA) — the decision zone
