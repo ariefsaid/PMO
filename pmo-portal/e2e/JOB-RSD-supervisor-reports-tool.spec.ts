@@ -49,9 +49,22 @@ test('JOB-RSD the site supervisor reports a tool for a crew that names no field 
     expect(row.data.reported_by).toBe(supervisor.id);
     expect(row.data.status).toBe('open');
   } finally {
-    if (lineId) ok('tool reports cleanup', await svc.from('crew_tool_reports').delete().eq('line_id', lineId));
-    if (lineId) ok('tool line cleanup', await svc.from('crew_tool_lines').delete().eq('id', lineId));
-    if (crewId) ok('crew cleanup', await svc.from('crews').delete().eq('id', crewId));
-    await supervisor.cleanup();
+    // Reporting a tool opens a task for the equipment coordinator (it references the report): the tasks go first.
+    // Each step is contained, so nothing throws past the finally.
+    const step = async (name: string, fn: () => Promise<void>) => {
+      try { await fn(); } catch (err) { console.error(`JOB-RSD ${name} failed:`, err); }
+    };
+    if (lineId) {
+      await step('tool report tasks cleanup', async () => {
+        const reports = await svc.from('crew_tool_reports').select('id').eq('line_id', lineId);
+        ok('tool reports read', reports);
+        const ids = (reports.data ?? []).map((r) => r.id as string);
+        if (ids.length > 0) ok('tool report tasks cleanup', await svc.from('tasks').delete().in('crew_tool_report_id', ids));
+      });
+      await step('tool reports cleanup', async () => ok('tool reports cleanup', await svc.from('crew_tool_reports').delete().eq('line_id', lineId)));
+      await step('tool line cleanup', async () => ok('tool line cleanup', await svc.from('crew_tool_lines').delete().eq('id', lineId)));
+    }
+    if (crewId) await step('crew cleanup', async () => ok('crew cleanup', await svc.from('crews').delete().eq('id', crewId)));
+    await step('supervisor cleanup', () => supervisor.cleanup());
   }
 });

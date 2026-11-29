@@ -74,7 +74,10 @@ test('JOB-RSD the material coordinator decides the first chain step on a submitt
     if (step.error) throw new Error('step read: ' + step.error.message);
     expect(step.data.status).toBe('approved');
     expect(step.data.decided_by).toBe(coordinator.id);
+    // The list opens on "Waiting for me"; a request the coordinator has decided is no longer waiting for them, so
+    // they find it under "All requests".
     await page.goto('/material-requests');
+    await page.getByRole('tab', { name: /All requests/ }).click();
     await expect(page.getByText(number).first()).toBeVisible({ timeout: 15_000 });
   } finally {
     // The request history is append-only (MRQ_IMMUTABLE): the request rows go through the owner connection, the
