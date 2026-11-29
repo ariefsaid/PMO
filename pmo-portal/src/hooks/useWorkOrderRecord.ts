@@ -1,5 +1,5 @@
-import { workOrderAllocationsQuery, workOrderQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
-export { workOrderAllocationsQuery, workOrderQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
+import { workOrderAllocationsQuery, workOrderBoqQuery, workOrderQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
+export { workOrderAllocationsQuery, workOrderBoqQuery, workOrderQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
@@ -14,6 +14,12 @@ export function useWorkOrder(id: string | undefined) {
 
 export function useWorkOrderAllocations(id: string | undefined) {
   return useQuery(workOrderAllocationsQuery(useAuth().currentUser?.org_id, id));
+}
+
+/** The contract lines this work order allocates (#3063) — its own slice, not the project's whole BoQ. */
+
+export function useWorkOrderBoq(id: string | undefined) {
+  return useQuery(workOrderBoqQuery(useAuth().currentUser?.org_id, id));
 }
 
 /** Visible T&M sign-off documents linked to this work order. */

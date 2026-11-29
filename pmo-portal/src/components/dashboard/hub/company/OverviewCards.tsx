@@ -44,7 +44,9 @@ export const SalesOverviewCard: React.FC<{
   wide?: boolean;
   /** Drawn under the win rate (e.g. win and loss by client). */
   aside?: React.ReactNode;
-}> = ({ weighted, forecastMargin, stages, projects, pending, error, retry, currency, period, won, range, className, wide = false, aside }) => {
+  /** False until the card may read its win rate (#3180). */
+  readsEnabled?: boolean;
+}> = ({ weighted, forecastMargin, stages, projects, pending, error, retry, currency, period, won, range, className, wide = false, aside, readsEnabled = true }) => {
   const { t } = useTranslation('dashboard');
   const navigate = useNavigate();
   const statusLabel = useProjectStatusLabel();
@@ -101,7 +103,7 @@ export const SalesOverviewCard: React.FC<{
               )}
         </div>
         <div className={wide ? 'grid content-start gap-4' : 'contents'}>
-          <WinRateCard currency={currency} range={range} hidePeriodControl embedded helpInPage />
+          <WinRateCard currency={currency} range={range} hidePeriodControl embedded helpInPage enabled={readsEnabled} />
           {aside}
         </div>
       </CardPad>
@@ -203,10 +205,10 @@ export const PurchasingCard: React.FC<{ counts: Array<{ status: ProcurementStage
  * Why deals were lost: bars for the reasons that were recorded. With none recorded the chart is left out (and counted in
  * the page's hidden line); win and loss by client stay as rows under their own heading.
  */
-export const LossReasonsCard: React.FC<{ range: WinRateRange; className?: string; /** A titled section inside another card. */ embedded?: boolean; refreshToken?: number }> = ({ range, className, embedded = false, refreshToken = 0 }) => {
+export const LossReasonsCard: React.FC<{ range: WinRateRange; className?: string; /** A titled section inside another card. */ embedded?: boolean; refreshToken?: number; /** False until the card is near the screen (#3180). */ enabled?: boolean }> = ({ range, className, embedded = false, refreshToken = 0, enabled = true }) => {
   const { t } = useTranslation('dashboard');
   const { t: tl } = useTranslation('lostReason');
-  const { data, isPending, isError, refetch } = useLossBreakdown(range);
+  const { data, isPending, isError, refetch } = useLossBreakdown(range, enabled);
   const lastRefreshToken = useRef(refreshToken);
   useEffect(() => {
     if (lastRefreshToken.current !== refreshToken) {

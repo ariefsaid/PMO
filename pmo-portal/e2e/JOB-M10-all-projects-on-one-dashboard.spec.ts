@@ -71,6 +71,9 @@ test('JOB-M10 the Executive sees both contracts with their value, billed and lef
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
   // TC-M-10: the dashboard's project portfolio lists every project with its contract value and what is billed.
   const portfolio = page.getByTestId('project-portfolio-table');
+  await expect(portfolio).toBeAttached({ timeout: 30_000 });
+  // The table is below the first screen and reads when it comes near the viewport (#3180): scroll to it, as a person would.
+  await portfolio.scrollIntoViewIfNeeded();
   await expect(portfolio).toBeVisible({ timeout: 30_000 });
   for (const c of contracts) {
     const row = portfolio.getByRole('row').filter({ hasText: c.name }).first();

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { CanonicalBudgetReading } from '@/src/lib/db/projectMoney';
 import { useProjectListModel } from './useProjectListModel';
 
 const { state } = vi.hoisted(() => ({ state: {
-  projects: [] as unknown[], money: {} as Record<string, unknown>, pending: false, error: false, filter: 'All', tasks: [] as unknown[], tasksPending: false, lastOptions: undefined as unknown, tasksEnabled: undefined as unknown,
+  projects: [] as unknown[], money: {} as Record<string, unknown>, pending: false, error: false, filter: 'All', tasks: [] as unknown[], tasksPending: false, lastOptions: undefined as unknown, tasksEnabled: undefined as unknown, healthPending: false, moneyIds: [] as string[], deliveryIds: [] as string[],
 } }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => ({ data: state.projects, isPending: false, isError: false }),
@@ -15,8 +15,19 @@ vi.mock('@/src/hooks/useProjects', () => ({
 }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: (enabled?: boolean) => (state.tasksEnabled = enabled, { data: state.tasks, isPending: state.tasksPending, isError: false }) }));
-vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDeliverySummary: () => ({ data: {}, isPending: false, isError: false }) }));
-vi.mock('@/src/hooks/useProjectsMoneyCollection', () => ({ useProjectsMoneyCollection: () => ({ data: state.money, isPending: state.pending, isError: state.error }) }));
+vi.mock('@/src/hooks/useProjectsDelivery', () => ({ useProjectsDeliverySummary: (ids: string[]) => (state.deliveryIds = ids, { data: {}, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useProjectsMoneyCollection', () => ({ useProjectsMoneyCollection: (ids: string[]) => (state.moneyIds = ids, { data: state.money, isPending: state.pending, isError: state.error }) }));
+vi.mock('@/src/hooks/useProjectListHealth', async () => {
+  const { projectOverBudget } = await import('@/src/lib/projects/projectHealth');
+  return { useProjectListHealth: () => ({
+    data: Object.fromEntries(Object.entries(state.money).map(([id, value]) => {
+      const money = value as import('@/src/lib/db/projectMoney').ProjectMoneyRead;
+      return [id, { currency: money.budgetPosition?.currency, budgetCurrency: money.budgetPosition?.budgetCurrency,
+        atRisk: money.budgetPosition?.atRisk === true, overBudget: projectOverBudget({ currency: money.budgetPosition?.currency ?? '' }, money) }];
+    })),
+    isPending: state.healthPending || state.pending, fetchStatus: 'fetching', isError: state.error, refetch: vi.fn(),
+  }) };
+});
 vi.mock('@/src/hooks/useListWorkingSet', () => ({
   useListWorkingSet: (_l: string, o: unknown) => (state.lastOptions = o, { workingSet: { filter: state.filter, client: 'All', endClient: 'All', pm: 'All', view: 'table', q: '' }, setWorkingSet: vi.fn() }),
   useUrlSearchInput: () => ['', vi.fn()],
@@ -34,9 +45,28 @@ const money = { ledgerBasis: 'pmo', actuals: { currency: 'USD', total: '950', co
   activeBudgetAmount: '1000', activeBudgetCurrency: 'USD', hasActiveBudget: true, budgetPosition: position('pmo') };
 const t = ((key: string, fallback: string) => fallback || key) as TFunction;
 
-beforeEach(() => { state.projects = [safe, risky]; state.money = { risk: money }; state.pending = false; state.error = false; state.filter = 'All'; state.tasks = []; state.tasksPending = false; state.lastOptions = undefined; state.tasksEnabled = undefined; });
+beforeEach(() => { state.projects = [safe, risky]; state.money = { risk: money }; state.pending = false; state.error = false; state.filter = 'All'; state.tasks = []; state.tasksPending = false; state.lastOptions = undefined; state.tasksEnabled = undefined; state.healthPending = false; });
 
 describe('project risk classification', () => {
+  it('waits for list-wide health before requesting details and requests only the visible page', () => {
+    state.projects = Array.from({ length: 55 }, (_, index) => ({ ...safe, id: `p${index}` }));
+    state.healthPending = true;
+    const { result, rerender } = renderHook(() => useProjectListModel('Project Manager', null, t));
+    expect(state.moneyIds).toEqual([]);
+    expect(state.deliveryIds).toEqual([]);
+    state.healthPending = false;
+    rerender();
+    expect(state.moneyIds).toHaveLength(50);
+    expect(state.deliveryIds).toEqual(state.moneyIds);
+    act(() => result.current.setPage(2));
+    expect(state.moneyIds).toEqual(['p50', 'p51', 'p52', 'p53', 'p54']);
+    expect(state.deliveryIds).toEqual(state.moneyIds);
+    state.filter = 'Ongoing';
+    rerender();
+    expect(state.moneyIds).toHaveLength(50);
+    expect(state.moneyIds[0]).toBe('p0');
+    state.healthPending = false;
+  });
   it.each(['error', 'pending'] as const)('does not sort or filter retained data as risk when the read is %s', (flag) => {
     const { result, rerender } = renderHook(() => useProjectListModel('Project Manager', null, t));
     expect(result.current.filtered.map((p) => p.id)).toEqual(['risk', 'safe']);

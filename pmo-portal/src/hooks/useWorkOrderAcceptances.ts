@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { workOrderAcceptancesQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 import type { PrepareWorkOrderAcceptanceInput, WorkOrderLineInput } from '@/src/lib/db/workOrderAcceptances';
 
 /**
@@ -39,15 +40,12 @@ export function useWorkOrderAcceptances(projectId: string) {
 
 /**
  * The acceptances of ONE work order (its record page), not the whole project's. The key extends the project key,
- * so the acceptance mutations' `['work-order-acceptances', orgId, projectId]` invalidation refreshes it.
+ * so the acceptance mutations' `['work-order-acceptances', orgId, projectId]` invalidation refreshes it. The
+ * route preload seeds the same factory's cache entry, so the mounted page never re-requests it (#3063).
  */
 export function useWorkOrderAcceptancesFor(projectId: string, workOrderId: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({
-    queryKey: ['work-order-acceptances', orgId, projectId, 'work-order', workOrderId],
-    queryFn: () => repositories.workOrderAcceptance.listByWorkOrder(projectId, workOrderId as string),
-    enabled: Boolean(orgId) && Boolean(projectId) && Boolean(workOrderId),
-  });
+  return useQuery(workOrderAcceptancesQuery(orgId, projectId, workOrderId));
 }
 
 /** Every allocation on a project's work orders in ONE query (grouped by work order in the tab). */

@@ -17,6 +17,8 @@ export interface WorkInHandSummaryProps {
   /** Optional className on the outer card. */
   className?: string;
   testId?: string;
+  /** False until the summary is near the screen: it shows its loading state and reads nothing (#3180). */
+  enabled?: boolean;
 }
 
 /**
@@ -34,6 +36,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   showHeader = true,
   className,
   testId = 'work-in-hand-summary',
+  enabled = true,
 }) => {
   const { t } = useTranslation('workInHand');
   const locale = getNumberLocale();
@@ -41,7 +44,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   const canView = may('view', 'workInHand');
   const isProjectManager = may('viewAssigned', 'workInHand');
   const canManageCapacity = may('manage', 'workInHandCapacity');
-  const query = useWorkInHand(canView);
+  const query = useWorkInHand(canView && enabled);
 
   if (!canView) return null;
 
@@ -62,7 +65,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
     </Link>
   ) : undefined;
 
-  if (query.isLoading) {
+  if (query.isLoading || !enabled) {
     return (
       <Card role="region" aria-label={title} data-testid={testId} className={className}>
         {showHeader && <CardHead level={2} actions={actions}>{title}</CardHead>}

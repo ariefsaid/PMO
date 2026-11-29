@@ -1,0 +1,3 @@
+{
+  "definer_functions": ["project_list_money_availability(uuid[])"]
+}
