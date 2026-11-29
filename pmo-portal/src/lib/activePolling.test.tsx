@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDLE_AFTER_MS, POLLED_META, pollWhileActive, resetActivityForTests } from './activePolling';
 import { queryClient } from './queryClient';
 
+const flush = () => vi.dynamicImportSettled();
+
 const setVisibility = (state: 'visible' | 'hidden') => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
   document.dispatchEvent(new Event('visibilitychange'));
@@ -39,13 +41,14 @@ describe('pollWhileActive', () => {
     expect(interval()).toBe(false);
   });
 
-  it('after it parked, coming back refreshes the polled queries that are on screen and nothing else', () => {
+  it('after it parked, coming back refreshes the polled queries that are on screen and nothing else', async () => {
     const refetch = vi.spyOn(queryClient, 'refetchQueries').mockResolvedValue();
     const interval = pollWhileActive(60_000);
     vi.advanceTimersByTime(IDLE_AFTER_MS + 1);
     expect(interval()).toBe(false);
     expect(refetch).not.toHaveBeenCalled();
     document.dispatchEvent(new Event('keydown'));
+    await flush();
     expect(refetch).toHaveBeenCalledTimes(1);
     const arg = refetch.mock.calls[0][0]!;
     expect(arg.type).toBe('active');
@@ -53,13 +56,15 @@ describe('pollWhileActive', () => {
     expect(arg.predicate!(polled)).toBe(true);
     expect(arg.predicate!({ meta: undefined } as never)).toBe(false);
     document.dispatchEvent(new Event('keydown'));
+    await flush();
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('a tab that was never parked does no refresh on a touch', () => {
+  it('a tab that was never parked does no refresh on a touch', async () => {
     const refetch = vi.spyOn(queryClient, 'refetchQueries').mockResolvedValue();
     pollWhileActive(60_000);
     document.dispatchEvent(new Event('pointerdown'));
+    await flush();
     expect(refetch).not.toHaveBeenCalled();
   });
 });

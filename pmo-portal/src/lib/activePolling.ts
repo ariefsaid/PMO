@@ -1,5 +1,3 @@
-import { queryClient } from './queryClient';
-
 /** A signed-in tab nobody touches for this long stops polling; the next touch refreshes what was parked (3069). */
 export const IDLE_AFTER_MS = 5 * 60_000;
 
@@ -20,7 +18,8 @@ const active = () => visible() && !idle();
 function resume() {
   if (!parked || !active()) return;
   parked = false;
-  void queryClient.refetchQueries({ type: 'active', predicate: (q) => q.meta?.polled === true });
+  // Loaded on first use: a polled hook must not construct the app's query client just by being imported.
+  void import('./queryClient').then(({ queryClient }) => queryClient.refetchQueries({ type: 'active', predicate: (q) => q.meta?.polled === true }));
 }
 
 function listen() {
