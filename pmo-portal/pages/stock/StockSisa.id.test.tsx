@@ -13,7 +13,10 @@ const { master, reports, reorder } = vi.hoisted(() => ({
   reports: { onHand: vi.fn(), ledgerPage: vi.fn() },
   reorder: { worklist: vi.fn() },
 }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports, reorder } } }));
+vi.mock('@/src/lib/repositories', async () => {
+  const { onHandPageOver } = await import('./onHandPageDouble');
+  return { repositories: { stock: { master, reports: { ...reports, onHandPage: onHandPageOver((f) => reports.onHand(f)) }, reorder } } };
+});
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
