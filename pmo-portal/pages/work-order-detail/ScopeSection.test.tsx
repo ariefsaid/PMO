@@ -22,7 +22,9 @@ describe('AC-WSR-009 ScopeSection rate and value', () => {
     expect(row('b1').getByText('Area rate')).toBeInTheDocument();
     expect(row('b1').getByTestId('scope-value-b1')).toHaveTextContent('$850');
     expect(row('b2').getByTestId('scope-rate-b2')).toHaveTextContent('7');
+    expect(row('b2').getByText('Contract rate')).toBeInTheDocument();
     expect(row('b2').queryByText('Area rate')).toBeNull();
+    expect(row('b1').queryByText('Contract rate')).toBeNull();
     expect(row('b2').getByTestId('scope-value-b2')).toHaveTextContent('$70');
   });
   it('says so and links to the line in the rate list when no rate applies', () => {

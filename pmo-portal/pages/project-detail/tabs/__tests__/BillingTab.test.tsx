@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
   role: 'Finance' as string,
   effectiveRole: null as string | null,
   userId: 'u-fin',
+  jobRole: null as string | null,
   connected: true,
   revenueMode: null as 'native' | 'erp' | null,
   tmInvoice: vi.fn(),
@@ -53,7 +54,7 @@ vi.mock('@/src/hooks/useFxOrgDay', () => ({
   useFxOrgDay: () => ({ day: '2026-06-01', isPending: false, isError: false, retry: vi.fn() }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.effectiveRole ?? h.role }) }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'org-1' } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'org-1', built_in_role: h.jobRole } }) }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await vi.importActual<typeof import('@/src/auth/policy')>('@/src/auth/policy');
   return { usePermission: () => (action: never, entity: never, ctx: Record<string, unknown> = {}) => can(action, entity, { realRole: h.role, ...ctx } as never) };
@@ -110,6 +111,7 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
   } };
 });
 import { parseWorkbook } from '@/src/lib/import';
+import { setPricesHidden } from '@/src/lib/priceReadPath';
 import BillingTab from '../BillingTab';
 import { summarizeInvoiceSettlement } from '@/src/lib/invoiceSettlement';
 
@@ -138,7 +140,7 @@ const money = (value: number) => formatNumberMax2(value);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.role = 'Finance'; h.effectiveRole = null; h.userId = 'u-fin'; h.connected = true; h.routeReady = true;
+  h.role = 'Finance'; h.effectiveRole = null; h.jobRole = null; h.userId = 'u-fin'; h.connected = true; h.routeReady = true;
   h.billing = { data: FACTS, isPending: false, isError: false, refetch: vi.fn() };
   h.boq = BOQ; h.claims = CLAIMS; h.docs = DOCS;
   h.docsState = { isPending: false, isError: false, refetch: vi.fn() };
@@ -881,6 +883,33 @@ describe('BillingTab', () => {
     const rateLabels = within(drawer as HTMLElement).getAllByText('Rate (IDR)');
     expect(rateLabels.length).toBeGreaterThan(0);
     expect(within(rateLabels[0].closest('div')!).getByText('2.5')).toBeInTheDocument();
+  });
+
+  // #3191: a role that sees prices (the Lead Engineer, with the price right) reads a contract line's rate in the rate list, where the
+  // scope line's "No rate" link lands; the column follows the price right, not only a finance right. A role without it is unchanged.
+  describe('AC-WSR-012 the rate column follows the price right', () => {
+    const line = { id: 'r1', org_id: 'o', project_id: 'p1', earning_basis: 'unit_rate', line_no: null, import_key: null, item_code: 'PIPE', description: 'Pipe laying', unit: 'm', quantity: 4, rate: 8.5, created_at: '' };
+    afterEach(() => setPricesHidden(false, true));
+    it('an Engineer holding no price right reads no rate even while the organisation hides nothing', () => {
+      h.role = 'Engineer'; h.jobRole = 'engineer'; h.boq = [line]; setPricesHidden(false, true);
+      renderTab();
+      expect(screen.getAllByText('Pipe laying').length).toBeGreaterThan(0);
+      expect(screen.queryByText('Rate (IDR)')).toBeNull();
+    });
+    it.each([['list', '/'], ['line drawer', '/?open=r1&openType=billingBoq']])('a Lead Engineer (the price right, no finance right) reads the rate in the %s', (_where, entry) => {
+      h.role = 'Engineer'; h.jobRole = 'lead_engineer'; h.boq = [line]; setPricesHidden(false, true);
+      renderTab('c1', entry);
+      const scope = _where === 'list' ? document.body : (document.querySelector('[data-drawer-panel]') as HTMLElement);
+      expect(within(scope).getAllByText('Rate (IDR)').length).toBeGreaterThan(0);
+      expect(within(scope).getAllByText('8.5').length).toBeGreaterThan(0);
+    });
+    it.each([['list', '/'], ['line drawer', '/?open=r1&openType=billingBoq']])('an Engineer without the price right reads no rate in the %s, as before', (_where, entry) => {
+      h.role = 'Engineer'; h.jobRole = 'engineer'; h.boq = [line]; setPricesHidden(true, true);
+      renderTab('c1', entry);
+      expect(screen.getAllByText('Pipe laying').length).toBeGreaterThan(0);
+      expect(screen.queryByText('Rate (IDR)')).toBeNull();
+      expect(screen.queryByText('8.5')).toBeNull();
+    });
   });
 
   it('AC-1278 imports contract lines from a sheet: preview refuses the bad row with zero writes, apply writes only the valid one', async () => {

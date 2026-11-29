@@ -30,6 +30,7 @@ async function seed(jobRole: 'lead_engineer' | 'engineer', tag: string) {
   };
   const north = await line('L1', 'Pipe laying', 5, 100);
   await line('L2', 'Hot tapping', 7, 10);
+  await line('L3', 'Field joint coating', 0, 4); // no rate for the area, none on the contract
   ok('area rate', await db.from('boq_item_area_rates').insert({ org_id: orgId, project_id: projectId, boq_item_id: north, area_id: areaId, rate: 8.5, set_by: admin.id }));
   return { db, orgId, run, actor, adminId: admin.id, woId };
 }
@@ -46,7 +47,16 @@ test('AC-WSR-011 a Lead Engineer reads the area rate, the contract rate and each
     await expect(north).toContainText('Area rate');
     await expect(north).toContainText('$850');
     const plain = scope.getByRole('row', { name: new RegExp(`${s.run}-L2`) });
+    await expect(plain).toContainText('Contract rate');
     await expect(plain).not.toContainText('Area rate');
+    // a line with no rate says so and links to it in the rate list, where the Lead Engineer reads the rate column too
+    const none = scope.getByRole('row', { name: new RegExp(`${s.run}-L3`) });
+    await expect(none).toContainText('No rate');
+    await none.getByRole('link', { name: 'Open in the rate list' }).click();
+    const drawer = page.locator('[data-drawer-panel]');
+    await expect(drawer.getByText('Field joint coating').first()).toBeVisible({ timeout: 30_000 });
+    await expect(drawer.getByText('Rate (USD)')).toBeVisible();
+    await drawer.getByRole('link', { name: 'Open full page' }).waitFor({ state: 'visible' });
     await expect(plain).toContainText('$70');
   } finally {
     removeJobOrganization(s.orgId);
@@ -62,7 +72,7 @@ test('AC-WSR-011 an Engineer without the price right sees the scope lines with n
     const scope = page.getByRole('region', { name: 'Scope and progress' });
     await expect(scope.getByRole('row', { name: new RegExp(`${s.run}-L1`) })).toBeVisible({ timeout: 30_000 });
     await expect(scope.getByText('Pipe laying')).toBeVisible();
-    for (const text of ['Area rate', 'Line value', 'No rate', '$850', '$70']) await expect(scope.getByText(text)).toHaveCount(0);
+    for (const text of ['Area rate', 'Contract rate', 'Line value', 'No rate', '$850', '$70']) await expect(scope.getByText(text)).toHaveCount(0);
   } finally {
     removeJobOrganization(s.orgId);
     for (const id of [s.actor.id, s.adminId]) ok('login cleanup', await s.db.auth.admin.deleteUser(id));

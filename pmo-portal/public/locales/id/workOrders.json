@@ -25,7 +25,8 @@
     "rateUnavailable": "Tarif tidak tersedia",
     "noRate": "Belum ada tarif",
     "openRates": "Buka di daftar tarif",
-    "areaRate": "Tarif area"
+    "areaRate": "Tarif area",
+    "contractRate": "Tarif kontrak"
   },
   "costs": {
     "title": "Biaya",

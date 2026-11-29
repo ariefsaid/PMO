@@ -25,7 +25,8 @@
     "rateUnavailable": "Rate unavailable",
     "noRate": "No rate",
     "openRates": "Open in the rate list",
-    "areaRate": "Area rate"
+    "areaRate": "Area rate",
+    "contractRate": "Contract rate"
   },
   "costs": {
     "title": "Costs",

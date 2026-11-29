@@ -19,6 +19,8 @@ import type {
 } from '@/src/lib/db/progressBilling';
 import { useBoqItems, useProgressBillingMutations, useProjectBilling, useProjectClaims } from '@/src/hooks/useProgressBilling';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
+import { roleHasCapability } from '@/src/auth/builtInRoles';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useProjectWorkOrderLines } from '@/src/hooks/useWorkOrderAcceptances';
 import { useDocuments } from '@/src/hooks/useDocuments';
@@ -161,6 +163,10 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
     return () => { active = false; };
   }, [boqRows, projectId]);
   const canViewMoney = may('view', 'salesInvoice');
+  // #3191: the unit rate follows the price right too (the scope lines' rate and their link into this list), not only the finance right:
+  // a role that holds the price right, while the organisation's setting lets it see prices. A role without it is unchanged.
+  const maySeePrices = useMaySeePrices();
+  const canSeeRate = canViewMoney || (maySeePrices && roleHasCapability(currentUser?.built_in_role, 'sees_prices'));
   const canReadClaims = may('view', 'progressClaim');
   const openRecordId = searchParams.get('open');
   const openRecordType = searchParams.get('openType');
@@ -332,7 +338,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
       cell: (row) => <Tooltip content={t('projectDetail.billing.boq.source.contract', 'Source: priced contract line quantity and unit.')}><span className="cursor-help whitespace-nowrap tabular">{row.earning_basis === 'lump_sum'
         ? t('projectTabs:contractQuantities.billing.boq.lumpSum', 'Lump sum')
         : `${formatNumberExact(Number(row.quantity))} ${row.unit}`}</span></Tooltip> },
-    ...(canViewMoney ? [{ key: 'rate', header: t('projectDetail.billing.boq.column.rateWithCurrency', 'Rate ({{code}})', { code: currency }), align: 'num' as const, size: 176,
+    ...(canSeeRate ? [{ key: 'rate', header: t('projectDetail.billing.boq.column.rateWithCurrency', 'Rate ({{code}})', { code: currency }), align: 'num' as const, size: 176,
       // Round A items 1+7 (#1278): a unit rate shows its EXACT value (2.5 stays 2.5, a whole rate stays whole) —
       // never rounded to the currency's display decimals — and carries no currency symbol: the header names it once.
       cell: (row: BoqItemRow) => <span className="tabular">{formatNumberExact(Number(row.rate))}{row.catalogue_priced_as_of && <span className="block text-sm text-muted-foreground">{catalogueLocations[row.catalogue_variant_id ?? ''] ?? t('rateCatalogue.sourceUnavailable', 'Location unavailable')} · {formatDay(row.catalogue_priced_as_of)}</span>}</span> }] : []),
@@ -547,7 +553,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
       </div>}>
       <dl className="grid grid-cols-2 gap-4 p-4 text-sm">
         <SourcedFigure label={t('projectDetail.billing.boq.column.quantity', 'Contract')} value={quantityText(item, Number(item.quantity))} detail={t('projectDetail.billing.boq.source.contract', 'Source: priced contract line quantity and unit.')} />
-        {canViewMoney && <SourcedFigure label={t('projectDetail.billing.boq.column.rateWithCurrency', 'Rate ({{code}})', { code: currency })} value={formatNumberExact(Number(item.rate))} detail={t('projectDetail.billing.boq.rateSource', 'Source: the priced contract line rate.')} />}
+        {canSeeRate && <SourcedFigure label={t('projectDetail.billing.boq.column.rateWithCurrency', 'Rate ({{code}})', { code: currency })} value={formatNumberExact(Number(item.rate))} detail={t('projectDetail.billing.boq.rateSource', 'Source: the priced contract line rate.')} />}
         {fact && <>
           <SourcedFigure label={t('projectTabs:contractQuantities.billing.boq.column.ordered', 'Ordered')} value={quantityText(item, fact.orderedQuantity)} detail={t('projectDetail.billing.boq.source.ordered', 'Source: quantities allocated to customer orders.')} />
           <SourcedFigure label={t('projectDetail.cascade.colLeftToOrder', 'Left to order')} value={quantityText(item, fact.contractBalance)} detail={t('projectDetail.billing.boq.source.balance', 'Computed as contract quantity less ordered quantity.')} />

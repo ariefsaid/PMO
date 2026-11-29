@@ -45,7 +45,7 @@ export const ScopeSection: React.FC<Props> = ({ projectId, progress, isPending, 
     }
     return [
       <span key="r"><span data-testid={`scope-rate-${l.boqItemId}`}>{formatExactDecimal(picked.rate)}</span>
-        {picked.kind === 'area' && <span className={`block text-sm ${mute}`}>{t('scope.areaRate', 'Area rate')}</span>}</span>,
+        <span className={`block text-sm ${mute}`}>{picked.kind === 'area' ? t('scope.areaRate', 'Area rate') : t('scope.contractRate', 'Contract rate')}</span></span>,
       <span key="v" data-testid={`scope-value-${l.boqItemId}`}>{formatTableMoney(picked.value, prices.currency) ?? '—'}</span>,
     ];
   };
