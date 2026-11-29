@@ -132,7 +132,7 @@ async function loadMany(ids: readonly string[]): Promise<Record<string, ProjectP
 
 export const workOrderFinanceRepository = {
   projectsPlanVsActual: (ids: readonly string[]) => wrap(() => loadMany(ids)),
-  dashboardCosts: (projectIds: readonly string[]) => wrap(async () => {
+  dashboardCosts: (projectIds: readonly string[] | null) => wrap(async () => {
     try {
       return await getDashboardWorkOrderCosts(projectIds);
     } catch (error) {

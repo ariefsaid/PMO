@@ -10,7 +10,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
-import { useCrewMembers, useCrewMutations, useCrewRoles, useCrewWorkers, useCrews } from '@/src/hooks/useCrews';
+import { useCrewMembers, useCrewMutations, useCrewRoles, useCrewWorkers, useCrewWorkersByIds, useCrews } from '@/src/hooks/useCrews';
 import type { CrewKind, CrewMemberRow, CrewRow } from '@/src/lib/repositories/crews';
 import { formatDay } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -227,7 +227,7 @@ const CrewMembersCard: React.FC<{ crew: CrewRow; canPlace: boolean; onClose: () 
   const writeError = useCrewErrorText();
   const { toast } = useToast();
   const members = useCrewMembers(crew.id);
-  const workers = useCrewWorkers();
+  const workers = useCrewWorkersByIds((members.data ?? []).map((m) => m.worker_id));
   const roles = useCrewRoles(crew.id);
   const { endPlacement } = useCrewMutations();
   const [placing, setPlacing] = useState(false);
