@@ -6,6 +6,7 @@
 // the same route in that context (HTTP cache filled). main content = first moment with every API read finished and a visible
 // heading (the app's own route_first_data rule seen from outside); whole screen = last network or DOM activity before 1.5 s of
 // silence. Output files hold request paths and timings only (no tokens); keep them out of git anyway.
+/* global window, document, location, MutationObserver */ // INIT and the evaluate callbacks run in the page
 import { createRequire } from 'node:module';
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -63,9 +64,9 @@ console.error('pre-project'); const PROJECT = await projectId(); console.error('
 
 const INIT = () => {
   const p = (window.__p = { lcp: 0, fcp: 0, h1: null, lastMut: 0, long: [] });
-  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => (p.lcp = e.startTime))).observe({ type: 'largest-contentful-paint', buffered: true }); } catch {}
-  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => p.long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true }); } catch {}
-  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => e.name === 'first-contentful-paint' && (p.fcp = e.startTime))).observe({ type: 'paint', buffered: true }); } catch {}
+  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => (p.lcp = e.startTime))).observe({ type: 'largest-contentful-paint', buffered: true }); } catch { /* entry type not supported */ }
+  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => p.long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true }); } catch { /* entry type not supported */ }
+  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => e.name === 'first-contentful-paint' && (p.fcp = e.startTime))).observe({ type: 'paint', buffered: true }); } catch { /* entry type not supported */ }
   const chk = () => { p.lastMut = performance.now(); if (p.h1 == null) { const h = document.querySelector('main h1:not(.sr-only), h1:not(.sr-only)'); if (h && h.getBoundingClientRect().height > 0 && h.textContent.trim()) p.h1 = performance.now(); } };
   new MutationObserver(chk).observe(document, { subtree: true, childList: true, characterData: true });
 };
@@ -88,7 +89,7 @@ async function open(ctx, url, temp) {
   let ok = false;
   while (performance.now() - began < 45000) {
     await new Promise((r) => setTimeout(r, 250));
-    let sinceMut = 1e9; try { sinceMut = await page.evaluate(() => (window.__p?.lastMut ? performance.now() - window.__p.lastMut : 1e9)); } catch { continue; }
+    let sinceMut; try { sinceMut = await page.evaluate(() => (window.__p?.lastMut ? performance.now() - window.__p.lastMut : 1e9)); } catch { continue; }
     if (inflight <= 0 && performance.now() - lastNet > 1500 && sinceMut > 1500 && performance.now() - began > 2500) { ok = true; break; }
   }
   const d = await page.evaluate(() => ({ marks: performance.getEntriesByType('mark').filter((m) => /^perf:(query:added|Shell|RequireAuth)/.test(m.name)).map((m) => `${Math.round(m.startTime)} ${m.name.replace('perf:', '')}`), ...window.__p, path: location.pathname, title: document.title, h1t: document.querySelector('h1')?.textContent?.trim().slice(0, 60), body: document.body.innerText.length, err: /something went wrong|error/i.test(document.body.innerText.slice(0, 3000)) }));
