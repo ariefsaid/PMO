@@ -2,9 +2,9 @@
 import './index.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import Startup from './Startup';
+import App, { createAppRouter, preloadForPath } from './App';
 import { installChunkReloadGuard } from '@/src/lib/chunkReload';
-import { registerServiceWorker, subscribeAppUpdate, getAppUpdateState } from '@/src/lib/pwa';
+import { registerServiceWorker, subscribeAppUpdate, getAppUpdateState, noteNavigation } from '@/src/lib/pwa';
 
 // A stale lazy-route chunk (old tab, new deploy) auto-reloads ONCE — 2026-07-13
 // hardening fix (root cause: live PostHog captured
@@ -40,7 +40,22 @@ if (!rootElement) {
   throw new Error("Could not find root element to mount to");
 }
 
+// #2100: start the opening route's code and translations now, in parallel with the session and profile
+// round trip that gates the shell, instead of after it. Only downloads: who may see what is still decided
+// by RequireAuth once it settles.
+preloadForPath(window.location.pathname);
+
 const root = ReactDOM.createRoot(rootElement);
+// #1525: the router is created once, outside React (a data router must not be rebuilt on renders).
+const appRouter = createAppRouter();
+
+// #3027: the installed app looks for a newer release on every in-app navigation (spaced out in pwa.ts).
+let lastPath = window.location.pathname;
+appRouter.subscribe((routerState) => {
+  if (routerState.location.pathname === lastPath) return;
+  lastPath = routerState.location.pathname;
+  noteNavigation();
+});
 // The update notice is its own tiny root, created only when a newer release is actually waiting.
 const mountUpdateNotice = (): void => {
   if (getAppUpdateState().status === 'none') return;
@@ -54,6 +69,6 @@ const mountUpdateNotice = (): void => {
 const unsubscribeNotice = subscribeAppUpdate(mountUpdateNotice);
 root.render(
   <React.StrictMode>
-    <Startup />
+    <App router={appRouter} />
   </React.StrictMode>
 );

@@ -16,13 +16,13 @@ import {
   type RouterState,
 } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import type { QueryClient } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/src/lib/queryClient';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
 import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadWorkOrder } from '@/src/lib/routeData';
 import { LoadingFallback } from './components/LoadingFallback';
-import { AppProviders } from '@/src/auth/AppProviders';
+import { AuthProvider } from '@/src/auth/AuthProvider';
 import { I18nProvider } from '@/src/lib/i18n/I18nProvider';
 import { RequireAuth } from '@/src/auth/RequireAuth';
 import { RequireInviteAccepted } from '@/src/auth/RequireInviteAccepted';
@@ -1206,7 +1206,7 @@ export const createAppRouter = (): DataRouter => createBrowserRouter([
   },
 ]);
 
-// ── Routed application (auth provider lives in the eager Startup boundary) ─────────────────────────
+// ── Root (eager — auth layer is never lazy-split) ─────────────────────────
 export interface AppProps {
   /**
    * The router instance, created once by the entry point outside React. Tests that mount the root
@@ -1215,22 +1215,25 @@ export interface AppProps {
   router?: DataRouter;
 }
 
-export const RoutedApp: React.FC<AppProps> = ({ router: injectedRouter }) => {
+const App: React.FC<AppProps> = ({ router: injectedRouter }) => {
   const [router] = useState<DataRouter>(() => injectedRouter ?? createAppRouter());
   return (
     <>
       {/* Non-prod backend ribbon (renders null in prod) — see VITE_APP_ENV in docs/environments.md. */}
       <EnvBadge />
-      {/* Locale resolution needs the profile; every string-rendering subtree stays below it. */}
-      <I18nProvider>
-        <AppRouterContext.Provider value={router}>
-          <RouterProvider router={router} />
-        </AppRouterContext.Provider>
-      </I18nProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          {/* Locale resolution + i18next. Below AuthProvider because it needs the profile; above
+              the router because every string-rendering subtree sits under it (FR-L10N-003). */}
+          <I18nProvider>
+            <AppRouterContext.Provider value={router}>
+              <RouterProvider router={router} />
+            </AppRouterContext.Provider>
+          </I18nProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </>
   );
 };
-
-const App: React.FC<AppProps> = (props) => <AppProviders><RoutedApp {...props} /></AppProviders>;
 
 export default App;
