@@ -18,12 +18,13 @@ export const StockTransferSettings: React.FC = () => {
   const { t } = useTranslation('stock');
   const settings = useTransferSettings();
   const twoStep = settings.data?.mode === 'two_step';
-  const tags = useStockTags(false, twoStep);
-  const items = useStockItems(false);
+  const [open, setOpen] = useState(false);
+  // The tag rules and the quality list sit inside the closed panel: read them when it opens.
+  const tags = useStockTags(false, open && twoStep);
+  const items = useStockItems(false, { enabled: open && twoStep });
   const errorText = useStockErrorText();
   const refresh = useTransferRefresh();
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const change = useMutation({
     mutationFn: (fn: () => Promise<void>) => fn(),

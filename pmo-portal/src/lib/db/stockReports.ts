@@ -12,6 +12,20 @@ export interface StockOnHandRow {
   /** The organisation's own tag for this item (its word for client-supplied stock); absent on an ordinary item. */
   tagName?: string;
 }
+/** One server page of the on-hand list plus the summary of the whole filtered set (2879): the screen no longer reads every balance to show 25. */
+export interface StockOnHandPage {
+  rows: StockOnHandRow[];
+  /** The page served: the requested one, pulled back to the last page when it was past the end. */
+  page: number;
+  /** Rows after search and tag; `allTotal` is the count before them (warehouse and zero filter only). */
+  total: number; allTotal: number;
+  items: number; warehouses: number; central: number;
+  /** Sum of the value column over `total` rows; absent when the server sent no cost (below rank 20 or prices hidden). */
+  totalValue?: string;
+  tags: string[];
+  /** Location names two locations share (the screen then says the code too). */
+  sharedNames: string[];
+}
 export interface StockLedgerRow {
   seq: number; id: string; documentId: string; documentNumber: string; documentStatus: string; kind: string;
   postedAt: string; occurredOn: string; postedBy: string; actorName: string | null;
@@ -73,6 +87,31 @@ export async function getStockOnHand(f: { warehouseId?: string; itemId?: string;
     return out as StockOnHandRow;
   });
   return withStockItemTags(rows, () => tags);
+}
+
+export interface StockOnHandPageFilter { warehouseId?: string; includeZero?: boolean; search?: string; tag?: string; page: number; pageSize: number }
+
+export async function getStockOnHandPage(f: StockOnHandPageFilter): Promise<StockOnHandPage> {
+  const { data, error } = await supabase.rpc('get_stock_on_hand_page', {
+    p_warehouse_id: f.warehouseId, p_include_zero: f.includeZero, p_search: f.search, p_tag: f.tag, p_page: f.page, p_page_size: f.pageSize,
+  });
+  if (error) throw toAppError(error);
+  const d = (data ?? {}) as Json;
+  const rows = ((d.rows ?? []) as Json[]).map((r) => {
+    const out: Json = {
+      itemId: r.item_id, itemCode: r.item_code, itemName: r.item_name, unitCode: r.unit_code, wholeOnly: r.whole_only,
+      warehouseId: r.warehouse_id, warehouseCode: r.warehouse_code, warehouseName: r.warehouse_name, warehouseKind: r.warehouse_kind,
+      qtyOnHand: r.qty_on_hand,
+    };
+    optional(r, 'value_on_hand', 'valueOnHand', out); optional(r, 'avg_cost', 'avgCost', out);
+    if (r.vendor_name != null) out.vendorName = r.vendor_name;
+    if (r.tag_name != null) out.tagName = r.tag_name;
+    return out as StockOnHandRow;
+  });
+  return {
+    rows, page: d.page ?? 1, total: d.total ?? 0, allTotal: d.all_total ?? 0, items: d.items ?? 0, warehouses: d.warehouses ?? 0, central: d.central ?? 0,
+    ...(d.total_value != null ? { totalValue: d.total_value as string } : {}), tags: d.tags ?? [], sharedNames: d.shared_names ?? [],
+  };
 }
 
 export async function getStockAtRisk(): Promise<StockAtRiskRow[]> {

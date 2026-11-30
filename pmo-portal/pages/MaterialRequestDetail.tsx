@@ -55,7 +55,7 @@ const MaterialRequestDetailPage: React.FC = () => {
     || (r?.status === 'approved' && (!r.transferDocumentId || r.transferCancelled) && r.createdBy !== currentUser?.id));
   const waiting = useWaitingForMe(pending);
   const { data: dnSettings } = useDeliveryNoteSettings();
-  const { data: warehouses } = useStockWarehouses(false, pickSource);
+  const { data: warehouses } = useStockWarehouses(false, { enabled: pickSource });
   // Who keeps which warehouse matters only when keeping one is what lets this person send from it (an Admin may regardless).
   const myLocations = useMyStockLocations(pickSource && !may('create', 'stockDocument', { record: { isKeeper: false } }));
   const m = useMaterialRequestMutations();
