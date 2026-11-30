@@ -3,9 +3,9 @@ import { repositories } from '@/src/lib/repositories';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
 /** Per-organisation opt-in for the work-order import and opening-balances overview. */
-export function useSetupWorkflows() {
+export function useSetupWorkflows(enabled = true) {
   const queryClient = useQueryClient();
-  const query = useOrgQuery(['orgSetupWorkflows'], () => repositories.orgSettings.getSetupWorkflowsEnabled(), { staleness: 'session' });
+  const query = useOrgQuery(['orgSetupWorkflows'], () => repositories.orgSettings.getSetupWorkflowsEnabled(), { staleness: 'session', enabled });
   const mutation = useMutation({
     mutationFn: (enabled: boolean) => repositories.orgSettings.setSetupWorkflowsEnabled(enabled),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['orgSetupWorkflows'] }),

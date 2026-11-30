@@ -28,17 +28,18 @@ export const WorkOrderImport: React.FC<Props> = ({ projectId, currency, projectM
   const { t } = useTranslation('project');
   const may = usePermission();
   const { currentUser } = useAuth();
-  const setupWorkflows = useSetupWorkflows();
+  const canImport = may('create', 'workOrderImport', {
+    currentUserId: currentUser?.id,
+    record: { project_manager_id: projectManagerId },
+  });
+  const setupWorkflows = useSetupWorkflows(canImport);
   const queryClient = useQueryClient();
   const lists = useWorkOrderLists();
   const [descriptor, setDescriptor] = useState<ImportDescriptor<WorkOrderImportInput> | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  if (!setupWorkflows.enabled || !may('create', 'workOrderImport', {
-    currentUserId: currentUser?.id,
-    record: { project_manager_id: projectManagerId },
-  })) return null;
+  if (!setupWorkflows.enabled || !canImport) return null;
 
   const open = async () => {
     setLoading(true);

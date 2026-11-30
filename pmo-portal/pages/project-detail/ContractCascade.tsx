@@ -55,7 +55,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const invoices = useSalesInvoices(project.id, { enabled: canViewMoney });
   const orderBilling = useWorkOrderBilling(project.id, canViewMoney);
   // #1457: the org's business day (not the viewer's device day) bounds every overdue figure.
-  const orgDay = useFxOrgDay(canViewMoney).day;
+  const orgDay = useFxOrgDay(canViewMoney, true).day;
   const isCascadePending = boq.isPending || billing.isPending || orders.isPending;
   const isCascadeError = !isCascadePending && (boq.isError || billing.isError || orders.isError || !billing.data);
 

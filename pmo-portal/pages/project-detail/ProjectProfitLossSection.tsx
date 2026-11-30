@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { ProjectStatementCatalogueContext, type ProjectStatementCatalogueValue } from './ProjectStatementCatalogueContext';
+import { useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FinancialStatementsSection, type FinancialStatementsSectionState } from '@/src/components/financial-statements/FinancialStatementsSection';
 import { ProjectStatementTotals } from '@/src/components/financial-statements/ProjectStatementTotals';
@@ -47,10 +48,9 @@ function totalsContext(read: FinancialStatementRead, currentLabel: string): stri
   ].join(' · ');
 }
 
-const ErpnextProjectProfitLoss: React.FC<ProjectProfitLossSectionProps> = ({ projectId }) => {
+const ErpnextProjectProfitLoss: React.FC<ProjectProfitLossSectionProps & { catalogueQuery: ProjectStatementCatalogueValue['catalogue'] }> = ({ projectId, catalogueQuery }) => {
   const { t } = useTranslation('project');
   const today = useOrgToday();
-  const catalogueQuery = useFinancialStatementCatalogue({ kind: 'project', projectId });
   const catalogue = catalogueQuery.data;
   const [periodKind, setPeriodKind] = useState<StatementPeriodKind>('month');
   const [periodStart, setPeriodStart] = useState<string | null>(null);
@@ -194,11 +194,11 @@ const ErpnextProjectProfitLoss: React.FC<ProjectProfitLossSectionProps> = ({ pro
 };
 
 /** #1507 S7: an Odoo organisation reads project profit and loss from the Odoo ledger; the saved-report section is the ERPNext path and is left as it was. */
-const ProjectProfitLossSection: React.FC<ProjectProfitLossSectionProps> = ({ projectId }) => {
-  const { odoo, error, retry } = useOdooLedgerMode();
+const ProjectProfitLossWithReads: React.FC<ProjectStatementCatalogueValue> = ({ projectId, mode, catalogue }) => {
+  const { odoo, error, retry } = mode;
   const { t } = useTranslation();
   if (!odoo) {
-    return <>{error && <LedgerModeNotice className="mt-6" onRetry={retry} />}<ErpnextProjectProfitLoss projectId={projectId} /></>;
+    return <>{error && <LedgerModeNotice className="mt-6" onRetry={retry} />}<ErpnextProjectProfitLoss projectId={projectId} catalogueQuery={catalogue} /></>;
   }
   return (
     <div className="mt-6 min-w-0 border-t border-border/70 pt-4">
@@ -206,6 +206,19 @@ const ProjectProfitLossSection: React.FC<ProjectProfitLossSectionProps> = ({ pro
       <OdooStatementsSection projectId={projectId} />
     </div>
   );
+};
+
+const StandaloneProjectProfitLoss: React.FC<ProjectProfitLossSectionProps> = ({ projectId }) => {
+  const mode = useOdooLedgerMode();
+  const catalogue = useFinancialStatementCatalogue({ kind: 'project', projectId }, !mode.odoo);
+  return <ProjectProfitLossWithReads projectId={projectId} mode={mode} catalogue={catalogue} />;
+};
+
+const ProjectProfitLossSection: React.FC<ProjectProfitLossSectionProps> = ({ projectId }) => {
+  const shared = useContext(ProjectStatementCatalogueContext);
+  return shared?.projectId === projectId
+    ? <ProjectProfitLossWithReads {...shared} />
+    : <StandaloneProjectProfitLoss projectId={projectId} />;
 };
 
 export default ProjectProfitLossSection;
