@@ -15,6 +15,7 @@ test('JOB-RR1130-P1 an HR Officer reads a crew attendance rate', async ({ page }
   try {
     ok('organisation', await db.from('organizations').insert({ id: orgId, name: run, built_in_roles_enabled: true, default_timezone: 'UTC', attendance_target_rate: 90 }));
     hr = await createJobRoleUser(db, orgId, 'hr_officer');
+    // e2e-org-day: allow — this journey creates its own UTC organisation, so the UTC day is its organisation day
     const today = new Date().toISOString().slice(0, 10);
     const projectId = need('project', await db.from('projects').insert({ org_id: orgId, name: `${run} project`, status: 'Ongoing Project', currency: 'USD' }).select('id').single()).id as string;
     const woId = need('order', await db.from('work_orders').insert({ org_id: orgId, project_id: projectId, title: `${run} order`, status: 'Issued', order_value: 0, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD' }).select('id').single()).id as string;

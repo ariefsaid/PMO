@@ -19,6 +19,7 @@ test('JOB-RR1130-C2 a Lead Engineer sees the revenue plan of a Draft work order'
     const projectId = crypto.randomUUID();
     ok('project', await db.from('projects').insert({ id: projectId, org_id: orgId, name: `${run} project`, status: 'Ongoing Project', currency: 'USD', contract_value: 0, tax_treatment: 'exclusive', tax_amount: 0 }));
     const woId = need('draft work order', await db.from('work_orders').insert({ org_id: orgId, project_id: projectId, title: `${run} site works`, status: 'Draft', order_value: 150_000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD' }).select('id').single()).id as string;
+    // e2e-org-day: allow — this journey creates its own UTC organisation, so the UTC day is its organisation day
     ok('plan row', await db.from('work_order_revenue_plan').insert({ org_id: orgId, project_id: projectId, work_order_id: woId, plan_date: new Date().toISOString().slice(0, 10), amount: 12_345 }));
 
     await lead.signIn(page);

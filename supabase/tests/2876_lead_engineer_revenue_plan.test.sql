@@ -1,8 +1,9 @@
 -- 2905_lead_engineer_revenue_plan.test.sql — the Lead Engineer job role reads a work order's revenue plan against actual (migration 2876). Ids 28760000-… (synthetic).
+-- MUTATION (daily target): `actor_holds_job_role('lead_engineer')` (mut:rr_lead_daily_target) to `false` reddens 'lead engineer reads the work order''s daily target'.
 -- MUTATION: replace `actor_holds_job_role('lead_engineer')` (mut:rr_lead_revenue_plan) with `false` and 'lead engineer reads' goes red; with `true` and the refusals go red.
 begin;
 create extension if not exists pgtap;
-select plan(8);
+select plan(10);
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('28760000-0000-0000-0000-0000000000a1', 'LR Org A', 'IDR', 'UTC', true), ('28760000-0000-0000-0000-0000000000a2', 'LR Org B', 'IDR', 'UTC', true);
 insert into auth.users (id, email, banned_until) values
@@ -44,5 +45,7 @@ select is(pg_temp.err('b4', $$select wo_revenue_plan_vs_actual('28760000-0000-00
 select is(pg_temp.err('b5', $$select wo_revenue_plan_vs_actual('28760000-0000-0000-0000-000000000031')$$), '42501 not authorized', 'a lead engineer whose login is blocked is refused');
 select is(pg_temp.err('b1', $$select project_revenue_plan_vs_actual('28760000-0000-0000-0000-0000000000c1')$$), '42501 WRP_ROLE', 'lead engineer gains no project-level revenue read');
 select is(pg_temp.err('b1', $$select get_work_order_performance('28760000-0000-0000-0000-0000000000c1')$$), '42501 you cannot read revenue and cost on this project', 'lead engineer gains no revenue-and-cost read');
+select is(pg_temp.err('b1', $$select wo_daily_target_vs_actual('28760000-0000-0000-0000-000000000031')$$), 'ok', 'lead engineer reads the work order''s daily target');
+select is(pg_temp.err('b2', $$select wo_daily_target_vs_actual('28760000-0000-0000-0000-000000000031')$$), '42501 WDT_ROLE', 'engineer without the lead role is refused the daily target');
 select * from finish();
 rollback;

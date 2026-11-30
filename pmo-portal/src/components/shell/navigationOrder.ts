@@ -3,7 +3,7 @@ export const NAVIGATION_ORDER = [
   '/approvals', '/',
   '/sales', '/companies', '/contacts',
   '/projects', '/work-orders', '/procurement', '/stock', '/equipment', '/equipment/assets', '/safety', '/site-reports', '/crews', '/leave', '/companies?type=Vendor', '/incidents', '/meetings', '/calendar',
-  '/finance', '/finance/billing-board', '/finance/receivables', '/finance/payables', '/finance/reports', '/finance/statements', '/journals',
+  '/finance', '/finance/billing-board', '/finance/billing-plan', '/finance/receivables', '/finance/payables', '/finance/reports', '/finance/statements', '/journals',
   '/timesheets', '/expenses', '/imprest', '/material-requests', '/my-tasks', '/views',
   '/administration',
 ] as const;
