@@ -8,10 +8,14 @@ const h = vi.hoisted(() => ({ read: vi.fn(), user: { id: 'u1', org_id: 'org1' } 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: h.user }) }));
 vi.mock('@/src/lib/db/homeNeeds', () => ({ readHomeNeeds: h.read }));
 const snapshot = () => ({ sources: { approvals: [], organizationDay: '2026-11-30', manpower: [] }, failed: [], counts: {} });
-const mount = () => {
+const mount = (twice = false) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  return renderHook(() => useHomeNeedsSnapshot('Executive'), { wrapper });
+  return renderHook(() => {
+    const first = useHomeNeedsSnapshot('Executive');
+    const second = useHomeNeedsSnapshot(twice ? 'Executive' : null);
+    return twice ? second : first;
+  }, { wrapper });
 };
 beforeEach(() => { h.read.mockReset(); });
 
@@ -22,6 +26,13 @@ it('AC-S21-005 one snapshot supplies all source reads without further requests',
   expect(result.current.read('organizationDay').data).toBe('2026-11-30');
   expect(result.current.read('manpower')).toMatchObject({ data: [], isSuccess: true });
   expect(result.current.waiting).toMatchObject({ entries: [], count: 0, failedKinds: [] });
+  expect(h.read.mock.calls).toEqual([['Executive']]);
+});
+
+it('AC-S21-010 two home consumers share the same one snapshot request', async () => {
+  h.read.mockResolvedValue(snapshot());
+  const { result } = mount(true);
+  await waitFor(() => expect(result.current.waiting.isPending).toBe(false));
   expect(h.read.mock.calls).toEqual([['Executive']]);
 });
 

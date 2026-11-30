@@ -17,7 +17,7 @@
 -- percent; progress is 0 until a validated daily report says otherwise. WO two (project d2, no manager, no responsible person) is the nobody case.
 begin;
 create extension if not exists pgtap;
-select plan(49);
+select plan(50);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('26870000-0000-0000-0000-00000000010a', 'AHD Org', 'IDR', 'UTC', true), ('26870000-0000-0000-0000-00000000010b', 'AHD Other', 'IDR', 'UTC', true);
@@ -118,6 +118,7 @@ select is(pg_temp._notes('26870000-0000-0000-0000-0000000001a3', '%AHD WO one%')
 -- ── AC-MVP-008 who reads ────────────────────────────────────────────────────────────────────────────────────────────
 select pg_temp._as('26870000-0000-0000-0000-0000000001a2');
 select is((select count(*)::int from public.my_open_ahead_alerts()), 1, 'AC-MVP-008 the manager''s needs-you shows the work order they are told about');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'materialAlerts'), 1, 'AC-S21 home snapshot includes the same nonempty materialAlerts queue');
 select is((select item_count from public.my_open_ahead_alerts() limit 1), 1, 'AC-MVP-008 with the number of items ahead');
 select pg_temp._as('26870000-0000-0000-0000-0000000001a3');
 select is((select count(*)::int from public.my_open_ahead_alerts()), 0, 'AC-MVP-008 a person who is not the recipient has nothing waiting');

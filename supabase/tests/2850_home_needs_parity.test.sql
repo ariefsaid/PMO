@@ -320,7 +320,7 @@ select is((select count(*) from jsonb_array_elements(public.my_home_needs()->'so
 reset role;
 update work_order_acceptances set prepared_by = '28500000-0000-0000-0000-0000000000a1'
  where id = '28500000-0000-0000-0000-000000000dc1';
-update profiles set status = 'inactive'
+update profiles set status = 'disabled'
  where org_id = '28500000-0000-0000-0000-00000000000a' and id <> '28500000-0000-0000-0000-0000000000a1';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
@@ -330,7 +330,7 @@ update profiles set status = 'active' where id = '28500000-0000-0000-0000-000000
 set local role authenticated;
 select is(coalesce((public.my_home_needs()->'counts'->>'work_order_acceptance')::int, 0), 0, 'second active member excludes own BAST');
 reset role;
-update profiles set status = 'inactive' where id = '28500000-0000-0000-0000-0000000000a1';
+update profiles set status = 'disabled' where id = '28500000-0000-0000-0000-0000000000a1';
 update work_order_acceptances set prepared_by = '28500000-0000-0000-0000-0000000000a4'
  where id = '28500000-0000-0000-0000-000000000dc1';
 set local role authenticated;

@@ -3,7 +3,7 @@
 -- Org a1: b1 fin1 (claims), b2 fin2 (raises), b3 admin, b4 pm (manager of c1), b5 pm2 (manager of c2), b6 engineer. Org a2 (foreign): b8 admin, b9 finance.
 begin;
 create extension if not exists pgtap;
-select plan(159);
+select plan(160);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('26800000-0000-0000-0000-0000000000a1', 'CBS Org A', 'IDR', 'UTC'),
@@ -314,6 +314,7 @@ select lives_ok($q$select pg_temp.new_claim('X', '26800000-0000-0000-0000-000000
 select pg_temp.as_user('b1');
 select lives_ok($q$select pg_temp.new_claim('Y', '26800000-0000-0000-0000-0000000000c2', '26800000-0000-0000-0000-000000000e02')$q$, 'claim Y is created');
 select is((select count(*)::int from my_waiting_billing_steps() where project_id = '26800000-0000-0000-0000-0000000000c2'), 2, 'AC-CBS-011 Finance sees the two claims waiting on Finance');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'billingSteps'), 2, 'AC-S21 home snapshot includes the same nonempty billingSteps queue');
 select pg_temp.as_user('b3');
 select is((select count(*)::int from my_waiting_billing_steps() where project_id = '26800000-0000-0000-0000-0000000000c2'), 0, 'AC-CBS-011 an Admin is not waiting on a Finance step');
 select pg_temp.as_user('b5');

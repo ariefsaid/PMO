@@ -179,6 +179,7 @@ begin
     select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_part from public.my_manpower_to_fill() r;
     v_sources := v_sources || jsonb_build_object('manpower', v_part);
   exception when others then v_failed := v_failed || '"manpower"'::jsonb; end;
+  if v_home_role <> 'Engineer' then
   begin
     select coalesce(jsonb_agg(jsonb_build_object('stageId', r.stage_id, 'claimId', r.claim_id,
       'projectId', r.project_id, 'projectName', r.project_name, 'stepName', r.step_name,
@@ -186,6 +187,9 @@ begin
     from (select * from public.my_waiting_billing_steps() limit 200) r;
     v_sources := v_sources || jsonb_build_object('billingSteps', v_part);
   exception when others then v_failed := v_failed || '"billingSteps"'::jsonb; end;
+  else
+    v_sources := v_sources || jsonb_build_object('billingSteps', '[]'::jsonb);
+  end if;
   begin
     select coalesce(jsonb_agg(jsonb_build_object('stepId', r.step_id, 'workOrderId', r.work_order_id,
       'projectId', r.project_id, 'projectName', r.project_name, 'workOrderLabel', r.work_order_label,
