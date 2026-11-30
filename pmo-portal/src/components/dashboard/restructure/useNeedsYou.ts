@@ -8,7 +8,7 @@ import { can } from '@/src/auth/policy';
 import { useSupplierPayablesTotals } from '@/src/hooks/useProcurements';
 import { useOverdueInvoiceFacts } from '@/src/hooks/useRevenue';
 import { useUnbilledWorkOrders } from '@/src/hooks/useWorkOrderBilling';
-import { useHomeNeedsSnapshot } from '@/src/hooks/useHomeNeedsSnapshot';
+import { useHomeNeedsSnapshot, type HomeNeedsReader } from '@/src/hooks/useHomeNeedsSnapshot';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
 import { useTimesheets } from '@/src/hooks/useTimesheets';
 import { usePMDashboardProjects } from '@/src/hooks/useDashboard';
@@ -342,7 +342,7 @@ const isCompanyRole = (role: Role | null): boolean => role === 'Executive' || ro
 
 export interface NeedsYouResult {
   /** The home figures reuse the snapshot's already-read sources. */
-  sourceRead?: ReturnType<typeof useHomeNeedsSnapshot>['read'];
+  sourceRead?: HomeNeedsReader;
   items: NeedsItem[];
   /** Role queues reused by layout C to place each exception beside its owning area. */
   areaItems: NeedsItem[];

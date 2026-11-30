@@ -5,6 +5,15 @@ import { readHomeNeeds } from '@/src/lib/db/homeNeeds';
 import { approvalPopulation, type ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import { WAITING_KINDS, isDatabaseListedKind, type WaitingKind } from '@/src/lib/approvals/waitingKinds';
 
+export type HomeNeedsReader = <T>(key: string) => {
+  data: T | undefined;
+  isPending: boolean;
+  isError: boolean;
+  isSuccess: boolean;
+  fetchStatus: 'fetching' | 'paused' | 'idle';
+  refetch: () => Promise<unknown>;
+};
+
 /** Sources share a snapshot and retry, while retaining each queue's unknown/failed state. */
 export function useHomeNeedsSnapshot(role: Role | null, waitsOnly = false) {
   const { currentUser } = useAuth();
@@ -15,7 +24,9 @@ export function useHomeNeedsSnapshot(role: Role | null, waitsOnly = false) {
     queryFn: () => waitsOnly ? readHomeNeeds(role ?? undefined, true) : readHomeNeeds(role ?? undefined),
     enabled: Boolean(orgId && userId && role),
   });
-  const read = <T,>(key: string) => {
+  // A home refresh retries several displayed sources together; all join the same in-flight snapshot.
+  const refetch = () => query.refetch({ cancelRefetch: false });
+  const read: HomeNeedsReader = <T,>(key: string) => {
     const failed = query.isError || Boolean(query.data?.failed.includes(key));
     const data = failed ? undefined : query.data?.sources[key] as T | undefined;
     return {
@@ -24,7 +35,7 @@ export function useHomeNeedsSnapshot(role: Role | null, waitsOnly = false) {
       isError: failed,
       isSuccess: !failed && data !== undefined,
       fetchStatus: query.fetchStatus,
-      refetch: query.refetch,
+      refetch,
     };
   };
   const rawEntries = (query.data?.sources.approvals ?? []) as unknown as ApprovalPopulationEntry[];
@@ -42,7 +53,7 @@ export function useHomeNeedsSnapshot(role: Role | null, waitsOnly = false) {
       failedKinds,
       isPending: pendingKinds.length > 0 && failedKinds.length === 0,
       isError: failedKinds.length > 0,
-      refetch: () => { void query.refetch(); },
+      refetch: () => { void refetch(); },
     },
   };
 }

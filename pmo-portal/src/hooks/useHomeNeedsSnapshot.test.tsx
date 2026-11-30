@@ -43,6 +43,21 @@ it('the queue-only consumer requests no personal or company facts', async () => 
   expect(h.read.mock.calls).toEqual([['Executive', true]]);
 });
 
+it('AC-S21-012 refreshing several home sections joins one in-flight snapshot retry', async () => {
+  h.read.mockResolvedValueOnce(snapshot());
+  let resolve: (value: ReturnType<typeof snapshot>) => void = () => {};
+  h.read.mockImplementationOnce(() => new Promise<ReturnType<typeof snapshot>>((done) => { resolve = done; }));
+  const { result } = mount();
+  await waitFor(() => expect(result.current.waiting.count).toBe(0));
+  act(() => {
+    void result.current.read('dashboard').refetch();
+    void result.current.read('manpower').refetch();
+    result.current.waiting.refetch();
+  });
+  expect(h.read).toHaveBeenCalledTimes(2);
+  await act(async () => resolve(snapshot()));
+});
+
 it('AC-S21-006 a failed kind withholds the total while preserving successful rows and Retry', async () => {
   const entry = { key: 'timesheets:t1', kind: 'timesheets', createdAt: '2026-11-01', row: { id: 't1' } };
   h.read.mockResolvedValueOnce({ ...snapshot(), sources: { ...snapshot().sources, approvals: [entry] }, failed: ['procurement'], counts: { timesheets: 1 } })

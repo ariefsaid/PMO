@@ -224,7 +224,11 @@ select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bi
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","role":"authenticated"}';
 select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bigint, 200::bigint, 'Org B Admin: exactly org B''s 199 capped claims + 1 ERP draft — no org A kind leaks in');
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c1","role":"authenticated"}';
-select ok(jsonb_array_length(public.my_home_needs()->'sources'->'approvals') <= 4, 'Org C''s number comes from org C''s procurements alone');
+select is_empty($sql$
+  select e from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e
+  where not exists (select 1 from public.procurements p
+    where p.org_id = '28500000-0000-0000-0000-00000000000c' and e->>'key' = 'procurement:' || p.id)
+$sql$, 'Org C receives only its own procurement records, including the legacy requester-absent fixture');
 
 -- A light account and an offboarded member FAIL the read, as their list reads do — never a quiet 0.
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a7","role":"authenticated"}';

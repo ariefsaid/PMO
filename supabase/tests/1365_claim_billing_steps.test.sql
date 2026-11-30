@@ -314,7 +314,10 @@ select lives_ok($q$select pg_temp.new_claim('X', '26800000-0000-0000-0000-000000
 select pg_temp.as_user('b1');
 select lives_ok($q$select pg_temp.new_claim('Y', '26800000-0000-0000-0000-0000000000c2', '26800000-0000-0000-0000-000000000e02')$q$, 'claim Y is created');
 select is((select count(*)::int from my_waiting_billing_steps() where project_id = '26800000-0000-0000-0000-0000000000c2'), 2, 'AC-CBS-011 Finance sees the two claims waiting on Finance');
-select is(jsonb_array_length(public.my_home_needs()->'sources'->'billingSteps'), 2, 'AC-S21 home snapshot includes the same nonempty billingSteps queue');
+select results_eq(
+  $$ select e->>'stageId' from jsonb_array_elements(public.my_home_needs()->'sources'->'billingSteps') e order by 1 $$,
+  $$ select stage_id::text from public.my_waiting_billing_steps() order by 1 $$,
+  'AC-S21 home snapshot includes the exact billingSteps queue across every visible project');
 select pg_temp.as_user('b3');
 select is((select count(*)::int from my_waiting_billing_steps() where project_id = '26800000-0000-0000-0000-0000000000c2'), 0, 'AC-CBS-011 an Admin is not waiting on a Finance step');
 select pg_temp.as_user('b5');

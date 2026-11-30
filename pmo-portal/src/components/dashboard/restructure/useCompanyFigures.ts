@@ -13,7 +13,7 @@ import { useSupplierPayablesTotals } from '@/src/hooks/useProcurements';
 import { useUnbilledWorkOrders } from '@/src/hooks/useWorkOrderBilling';
 import { useOrgCurrency, useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
-import type { useHomeNeedsSnapshot } from '@/src/hooks/useHomeNeedsSnapshot';
+import type { HomeNeedsReader } from '@/src/hooks/useHomeNeedsSnapshot';
 import { formatDashboardPercent, moneyFigure } from '@/src/lib/dashboardMoney';
 import { formatTileMoney, formatPercent } from '@/src/lib/format';
 import type { ManagementPack } from '@/src/lib/reports/managementPack';
@@ -281,7 +281,7 @@ export function exactFromDashboard(rows: Array<{ currency: string; contract_valu
 export interface FigureReads { figures: boolean; trend: boolean; sales: boolean }
 const ALL_READS: FigureReads = { figures: true, trend: true, sales: true };
 
-export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = ALL_READS, sourceRead?: ReturnType<typeof useHomeNeedsSnapshot>['read']): CompanyFiguresResult {
+export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = ALL_READS, sourceRead?: HomeNeedsReader): CompanyFiguresResult {
   const { t } = useTranslation('dashboard');
   const standaloneDashboard = useDashboard(!sourceRead);
   const dashboard = sourceRead ? sourceRead<ReturnType<typeof useDashboard>['data']>('dashboard') : standaloneDashboard;
