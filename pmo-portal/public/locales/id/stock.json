@@ -1171,6 +1171,7 @@
     "item": "Bahan",
     "unit": "Satuan",
     "issued": "Dikeluarkan",
+    "used": "Dipakai",
     "returned": "Dikembalikan",
     "movedIn": "Masuk",
     "movedOut": "Keluar",
