@@ -101,9 +101,12 @@ begin
    where u.purchase_count > 0;
 end;
 $function$;
-create or replace function public._s26_old_project_pmo_positions(p_project_ids uuid[] default null)
-returns table(project_id uuid, spent numeric, spent_complete boolean, committed numeric, committed_complete boolean)
-language sql stable security invoker set search_path = public, pg_catalog as $$
+CREATE OR REPLACE FUNCTION public._s26_old_project_pmo_positions(p_project_ids uuid[] DEFAULT NULL::uuid[])
+ RETURNS TABLE(project_id uuid, spent numeric, spent_complete boolean, committed numeric, committed_complete boolean)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_catalog'
+AS $function$
   with g as materialized (                         -- the guards of both per-project functions, evaluated once
     select public.auth_org_id() as org_id,
            public.is_active_member() as active
@@ -113,7 +116,9 @@ language sql stable security invoker set search_path = public, pg_catalog as $$
     select p.id, p.org_id, p.currency, p.currency = o.default_currency as charge_in_project_currency
       from public.projects p join g on p.org_id = g.org_id
       join public.organizations o on o.id = p.org_id
-     where p_project_ids is null or p.id = any (p_project_ids)
+     where (p_project_ids is null or p.id = any (p_project_ids))
+       and ((select public.money_read_is_internal()) or (select not public.actor_money_scoped())
+            or p.id in (select public.actor_money_projects()))
   ),
   -- spent (project_pmo_spent_position): pre-tax paid purchases that carry a payment, plus the internal hire charge
   pay as (
@@ -224,7 +229,8 @@ language sql stable security invoker set search_path = public, pg_catalog as $$
     from proj cross join g
     join spent s on s.project_id = proj.id
     join committed c on c.project_id = proj.id
-$$;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._s26_old_get_project_finances(p_project_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -832,7 +838,7 @@ select md5('s26-invoice-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('
 case when n%2=0 then 'inclusive' else 'exclusive' end,10.01,
 case when n%3=0 then 'USD' else 'IDR' end,'Submitted',case when n=5 then 2 else 1 end,
 case when n=10 then null else 50 end,case when n=6 then now() end from generate_series(1,10)n;
-update sales_invoices set paired_erp_invoice_id=md5('s26-invoice-1')::uuid,paired_at=now(),paired_by=md5('s26-job-administrator')::uuid
+update sales_invoices set paired_erp_invoice_id=md5('s26-invoice-1')::uuid,paired_filled='{}'::jsonb,paired_at=now(),paired_by=md5('s26-job-administrator')::uuid
 where id=md5('s26-invoice-7')::uuid;
 -- One imported receipt allocates across invoices on two projects; direct, on-account and cancelled receipts coexist.
 insert into incoming_payments(id,org_id,sales_invoice_id,ip_number,amount,currency,status,erp_docstatus,allocation_details)
@@ -841,6 +847,15 @@ jsonb_build_array(jsonb_build_object('invoice_id',md5('s26-invoice-1')::uuid,'in
 (md5('s26-receipt-direct')::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-invoice-1')::uuid,'S26-DIRECT',30,'IDR','Paid',1,null),
 (md5('s26-receipt-account')::uuid,'28940000-0000-0000-0000-000000000001',null,'S26-ACCOUNT',99,'USD','Paid',1,null),
 (md5('s26-receipt-cancelled')::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-invoice-2')::uuid,'S26-CANCEL',999,'IDR','Paid',2,null);
+insert into companies(id,org_id,name,type) values
+(md5('s26-customer')::uuid,'28940000-0000-0000-0000-000000000001','S26 customer','Client');
+insert into sales_invoices(id,org_id,project_id,customer_id,invoice_date,amount,tax_treatment,tax_amount,currency,status,pmo_native,native_lines,erp_outstanding_amount)
+select md5('s26-native-invoice-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-project-'||n)::uuid,
+md5('s26-customer')::uuid,'2026-11-02',100,'inclusive',0,'IDR','Unpaid',true,'[]'::jsonb,50 from generate_series(1,2)n;
+insert into incoming_payments(id,org_id,customer_id,amount,received_amount,withheld_amount,currency,status,pmo_native)
+values(md5('s26-native-receipt')::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-customer')::uuid,100,100,0,'IDR','Paid',true);
+insert into incoming_payment_allocations(org_id,incoming_payment_id,sales_invoice_id,amount,cash_amount,withheld_amount,currency,request_id)
+select '28940000-0000-0000-0000-000000000001',md5('s26-native-receipt')::uuid,md5('s26-native-invoice-'||n)::uuid,50,50,0,'IDR',md5('s26-apply')::uuid from generate_series(1,2)n;
 set local session_replication_role=origin;
 
 -- Invoker throughout: the collector must not turn the client into a definer caller.
@@ -885,5 +900,17 @@ end $test$;
 select is(new_result,old_result,'AC-S26-PARITY '||label) from s26_results;
 select ok(exists(select 1 from s26_results where new_result ? 'rows') and exists(select 1 from s26_results where new_result ? 'state'),
  'AC-S26-PARITY comparison exercises successful reads and errors');
+set local role authenticated;
+select set_config('request.jwt.claims',jsonb_build_object('sub',md5('s26-job-project_manager')::uuid,'role','authenticated')::text,true);
+select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid)',md5('s26-project-1')::uuid)) ? 'rows',
+ 'AC-S26-SCOPE manager reads own project');
+select is(pg_temp.s26_capture(format('select get_project_finances(%L::uuid)',md5('s26-project-3')::uuid))->>'state','P0002',
+ 'AC-S26-SCOPE manager cannot read other project (scope mutation oracle)');
+select set_config('request.jwt.claims',jsonb_build_object('sub',md5('s26-job-deputy_project_manager')::uuid,'role','authenticated')::text,true);
+select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid)',md5('s26-project-1')::uuid)) ? 'rows',
+ 'AC-S26-SCOPE deputy reads named project');
+select is(pg_temp.s26_capture(format('select get_project_finances(%L::uuid)',md5('s26-project-2')::uuid))->>'state','P0002',
+ 'AC-S26-SCOPE deputy cannot read other project');
+reset role;
 select * from finish();
 rollback;
