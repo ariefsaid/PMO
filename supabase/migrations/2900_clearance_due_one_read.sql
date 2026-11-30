@@ -26,6 +26,8 @@ end $$;
 revoke all on function public.clearance_documents_done() from public, anon;
 grant execute on function public.clearance_documents_done() to authenticated;
 
+-- drops: person_clearance_due() | ")" | The per-person document-done call is replaced by one set-based read.
+-- drops: person_clearance_due() | "else public.clearance_document_done(p.id, i.document_type_id) end);" | The per-person document-done call is replaced by one set-based read.
 create or replace function public.person_clearance_due()
   returns table (person_id uuid, item_id uuid, due_on date, overdue boolean)
   language plpgsql stable security invoker set search_path = public, pg_temp as $$

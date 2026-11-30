@@ -64,6 +64,7 @@ create policy storage_objects_clearance_file_insert on storage.objects for inser
 
 -- ── the checklist read: the new state and fields ─────────────────────────────────────────────────────────────────────────────────
 drop function public.person_clearance_items(uuid);
+-- drops: person_clearance_items(uuid) | "i.document_type_id, dt.name" | The select list is re-laid out for the new columns (reference, file, waiting).
 create function public.person_clearance_items(p_person uuid)
   returns table (item_id uuid, name text, is_required boolean, sort_order integer, done_on date, expires_on date, note text, state text,
                  document_type_id uuid, document_type_name text, expected_on date, reference text, file_path text)
@@ -105,6 +106,7 @@ revoke all on function public.person_clearance_items(uuid) from public, anon;
 grant execute on function public.person_clearance_items(uuid) to authenticated;
 
 -- ── a waiting item is not done ───────────────────────────────────────────────────────────────────────────────────────────────────
+-- drops: person_clearance_summary() | "where c.item_id = r.id and c.person_id = p.id and (c.expires_on is null or c.expires_on >= ctx.today)))" | A waiting row is not done: only a row with a done date counts.
 create or replace function public.person_clearance_summary()
   returns table (person_id uuid, required_count integer, satisfied_count integer, cleared boolean)
   language sql stable security invoker set search_path = public, pg_temp as $$
@@ -129,6 +131,7 @@ create or replace function public.person_clearance_summary()
   select person_id, required_count, satisfied_count, (required_count > 0 and satisfied_count = required_count) from per
 $$;
 
+-- drops: person_clearance_due() | "then exists (select 1 from public.person_clearances c where c.person_id = p.id and c.item_id = i.id)" | A waiting row is not done: only a row with a done date counts.
 create or replace function public.person_clearance_due()
   returns table (person_id uuid, item_id uuid, due_on date, overdue boolean)
   language plpgsql stable security invoker set search_path = public, pg_temp as $$
@@ -154,6 +157,7 @@ begin
 end $$;
 
 -- The overdue runner (1832 body; only the person_clearances test changes).
+-- drops: notify_overdue_clearance_items() | "then exists (select 1 from public.person_clearances c where c.person_id = p.id and c.item_id = i.id)" | A waiting row is not done: only a row with a done date counts.
 create or replace function public.notify_overdue_clearance_items() returns integer
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare r record; v_who uuid; v_n integer := 0; v_over integer; v_title constant text := 'Clearance item is overdue';

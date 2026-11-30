@@ -113,7 +113,7 @@ test('JOB-H2b the HR Officer clears three items in one dialog, parks one as wait
 
     // The file is readable from the item.
     const [popup] = await Promise.all([page.waitForEvent('popup'), row(names.badge).getByRole('button', { name: `Open file ${names.badge}` }).click()]);
-    await popup.waitForLoadState('commit');
+    await popup.waitForURL(/\/storage\/v1\/object\/sign\//, { waitUntil: 'commit' });
     expect(popup.url()).toContain('/storage/v1/object/sign/expiry-documents/');
     await popup.close();
   } finally {
