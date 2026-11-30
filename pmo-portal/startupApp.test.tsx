@@ -13,11 +13,12 @@ vi.mock('./App', () => ({
 }));
 vi.mock('./src/lib/pwa', () => ({ noteNavigation: state.note }));
 
-it('checks for updates only when the pathname changes', async () => {
+it('preloads the opening path once and checks for updates only when the pathname changes', async () => {
   window.history.replaceState({}, '', '/projects');
   const { default: StartupApp } = await import('./startupApp');
   render(<StartupApp />);
   expect(screen.getByRole('main')).toHaveTextContent('Routed app');
+  expect(state.preload).toHaveBeenCalledExactlyOnceWith('/projects');
   const onNavigate = state.subscribe.mock.calls[0][0];
   onNavigate({ location: { pathname: '/projects' } });
   expect(state.note).not.toHaveBeenCalled();

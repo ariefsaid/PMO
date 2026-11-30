@@ -3,7 +3,6 @@ import './index.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import Startup from './Startup';
-import { preloadForPath } from './routePreload';
 import { installChunkReloadGuard } from '@/src/lib/chunkReload';
 import { registerServiceWorker, subscribeAppUpdate, getAppUpdateState } from '@/src/lib/pwa';
 
@@ -41,7 +40,6 @@ if (!rootElement) {
   throw new Error("Could not find root element to mount to");
 }
 
-preloadForPath(window.location.pathname);
 const root = ReactDOM.createRoot(rootElement);
 // The update notice is its own tiny root, created only when a newer release is actually waiting.
 const mountUpdateNotice = (): void => {
