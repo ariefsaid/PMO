@@ -1,0 +1,7 @@
+{
+  "definer_functions": [
+    "load_work_order_history(uuid,date,numeric,text)",
+    "reverse_work_order_history(uuid)",
+    "work_order_history_report()"
+  ]
+}
