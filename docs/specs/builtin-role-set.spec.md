@@ -135,3 +135,17 @@ purchase-order ordering setting, and decides "fills the role" through one functi
 
 Custom roles, custom approvals, automations, custom fields (Q1 2027). Light-account screens (separate ticket). Price hiding (#2699).
 A screen that needs a new capability adds one catalogue row and one gate in its own ticket.
+
+## Billing Officer: billing steps only (OD-SCOPE-3 amendment, migration 2895)
+
+- FR-BO-001: While a person holds the `billing_officer` key, the system shall let them run billing steps and raise a customer invoice.
+- FR-BO-002: When a person holding the `billing_officer` key approves, pays or decides any other Finance record (customer invoice approval or cancel after approval, purchase approve/return/amount/variation, purchase Paid and supplier payment, held-bill exception, expense claim and advance return, site cash top-up/plan/float change, subcontract certificate approve/return/cancel/bill, release of a held accounting-system command, journal, customer receipt incl. withholding, supplier bill or withholding slip void, budget activate/return), the system shall refuse it.
+- FR-BO-004: When a person holding the key sends a finance command (payment, receipt, bill, journal, expense or site cash posting, budget, or any sales-invoice command other than create) or an unknown kind to a connected accounting system, the dispatch shall refuse it before any write; non-finance kinds pass to their ordinary gates; asking the database with the caller's token (fail closed), and shall not replay such a stored command.
+- FR-BO-003: The system shall not name a Billing Officer as an approver on the invoice approval route or the default purchase approvers.
+- NFR-BO-001: The refusal is held-only: a Finance person with no key, and service paths with no signed-in user, are unchanged.
+- Customer receipts fail closed; MP may ask for receipt recording back.
+
+AC (owning layer pgTAP `2895_billing_officer_billing_steps_only.test.sql` unless noted): AC-BO-001..009 (first five actions),
+AC-BO-012..018 (each further decision refused, a Finance person with no key not refused), AC-BO-019 (each refusal removed, the
+role gets through), AC-BO-020 (ERP submit paths), AC-BO-021 (another organisation), AC-BO-022 (routes), AC-BO-023..026 (certificate cancel/bill, advance return, held commands, stored-actor test); AC-BO-027 (Deno, `adapter-dispatch/billingOfficer.test.ts`, the dispatch); AC-BO-010 (unit,
+`policy.billingOfficer.test.ts`); AC-BO-011 (e2e, the role on screen).

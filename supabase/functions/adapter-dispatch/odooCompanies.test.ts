@@ -56,6 +56,9 @@ function routes(unexpected: FetchCall[], st: State, world: World): MockRoute[] {
     supabaseSelect('profiles', (call) => call.url.searchParams.has('role') ? jsonResponse([{ id: CALLER }]) : objectResponse({ org_id: ORG_ID })),
     supabaseRpc('domain_owned_by_tier', (call) => jsonResponse(owns.includes((call.bodyJson as { p_tier: 'odoo' | 'erpnext' }).p_tier))),
     supabaseRpc('actor_authorization_state', () => jsonResponse({ role: 'Finance', active: true })),
+    // 2895: the caller holds no billing_officer key (the dispatch asks before a payment, receipt, invoice cancel or journal).
+    supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
+    supabaseRpc('billing_officer_key_held', () => jsonResponse(false)),
     supabaseRpc('read_vault_secret', () => jsonResponse(KEY)),
     supabaseSelect('external_org_bindings', (call) => param(call, 'external_tier') === 'odoo'
       ? (world.odooBinding === null ? nullObjectResponse() : objectResponse({

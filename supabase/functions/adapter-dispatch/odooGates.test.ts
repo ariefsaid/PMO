@@ -98,6 +98,9 @@ function routes(unexpected: FetchCall[], caller: string, world: World): MockRout
     supabaseRpc('domain_owned_by_tier', (call) => jsonResponse(owns.includes((call.bodyJson as { p_tier: Tier }).p_tier))),
     supabaseRpc('org_has_active_erpnext_binding', () => jsonResponse(owns.includes('erpnext'))),
     supabaseRpc('actor_authorization_state', () => jsonResponse({ role: world.role ?? 'Finance', active: true })),
+    // 2895: the caller holds no billing_officer key (the dispatch asks before a payment, receipt, invoice cancel or journal).
+    supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
+    supabaseRpc('billing_officer_key_held', () => jsonResponse(false)),
     supabaseRpc('pre_cutover_procurement', () => jsonResponse(false)),
     supabaseRpc('linked_step_state', () => jsonResponse('not_applicable')),
     supabaseRpc('record_only_step_refusal', () => jsonResponse(null)),

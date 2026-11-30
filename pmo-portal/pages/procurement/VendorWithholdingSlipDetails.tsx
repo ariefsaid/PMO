@@ -14,9 +14,9 @@ import { DateField } from '@/src/components/ui/DateField';
 
 interface Header { id: string; slip_number: string; slip_date: string; tax_period: string; pph_type: string; currency: string; tax_base: string; withheld_amount: string; status: string; validation_state: string; revision: number; void_reason?: string | null; linked_withheld_at_record?: string | null; linked_withheld_current?: string | null; difference?: string | null; }
 interface Bill { invoice_id: string; procurement_id: string; project_id?: string | null; reference_number?: string | null; vi_number?: string | null; invoice_date?: string | null; withheld_at_record: string; withheld_current?: string | null; difference?: string | null; currency: string; released_at?: string | null; coverage_state?: string; }
-export interface VendorWithholdingSlipDetailsProps { slipId: string; canWrite: boolean; onClose: () => void; onOpenProcurement?: (procurementId: string, slipId: string, invoiceId: string) => void; suppressArrivalFocus?: boolean; onReload?: () => void; }
+export interface VendorWithholdingSlipDetailsProps { slipId: string; canWrite: boolean; /** 2895: void is refused to the Billing Officer; defaults to canWrite. */ canVoid?: boolean; onClose: () => void; onOpenProcurement?: (procurementId: string, slipId: string, invoiceId: string) => void; suppressArrivalFocus?: boolean; onReload?: () => void; }
 
-export function VendorWithholdingSlipDetails({ slipId, canWrite, onClose, onOpenProcurement, suppressArrivalFocus = false, onReload }: VendorWithholdingSlipDetailsProps) {
+export function VendorWithholdingSlipDetails({ slipId, canWrite, canVoid = canWrite, onClose, onOpenProcurement, suppressArrivalFocus = false, onReload }: VendorWithholdingSlipDetailsProps) {
   const { t } = useTranslation();
   const query = useVendorWithholdingSlip(slipId);
   const mutations = useVendorWithholdingSlipMutations();
@@ -101,7 +101,7 @@ export function VendorWithholdingSlipDetails({ slipId, canWrite, onClose, onOpen
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}<Button variant="outline" onClick={() => { void query.refetch(); onReload?.(); }}>{t('bupot.reload', 'Reload')}</Button></p>}
       {canWrite && header.status === 'active' && <div className="mt-4 flex flex-wrap gap-2">
         {header.validation_state !== 'needs-review' && header.validation_state !== 'unavailable' && <Button variant="outline" onClick={() => { setNumber(header.slip_number); setDate(header.slip_date); setPeriod(header.tax_period); setReason(''); setShowCorrection(true); }}>{t('bupot.correct', 'Correct metadata')}</Button>}
-        <Button variant="destructive" onClick={() => { setReason(''); setShowVoid(true); }}>{t('bupot.void', 'Void PMO entry')}</Button>
+        {canVoid && <Button variant="destructive" onClick={() => { setReason(''); setShowVoid(true); }}>{t('bupot.void', 'Void PMO entry')}</Button>}
       </div>}
       <div className="mt-5"><RecordHistory entityType="vendor_withholding_slip" entityId={slipId} includeChildren /></div>
     </CardPad>

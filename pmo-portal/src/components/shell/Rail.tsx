@@ -138,7 +138,7 @@ export const ALL_ITEMS: NavItem[] = [
  */
 const NAV_PERMISSION: Partial<Record<string, [Action, Entity]>> = {
   '/finance': ['view', 'finance'],
-  '/finance/billing-board': ['view', 'finance'],
+  '/finance/billing-board': ['view', 'billingWork'],
   '/finance/billing-plan': ['view', 'billingPlan'],
   '/finance/receivables': ['view', 'finance'],
   '/finance/payables': ['view', 'finance'],

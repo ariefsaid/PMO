@@ -9,7 +9,7 @@ import { BackBar } from '@/src/components/shell';
 import { useNearOrIdle } from '@/src/hooks/useNearViewport';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { usePermission } from '@/src/auth/usePermission';
+import { usePermission, useBuiltInRoleKey } from '@/src/auth/usePermission';
 import {
   useExpenseAdvanceOutstanding, useExpenseClaim, useExpenseClaimLines, useExpenseClaimMutations, useExpenseClaimRoute,
 } from '@/src/hooks/useExpenseClaims';
@@ -41,6 +41,7 @@ const ExpenseClaimDetail: React.FC = () => {
   const navigate = useNavigate();
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
+  const builtInRoleKey = useBuiltInRoleKey();
   const may = usePermission();
   const query = useExpenseClaim(claimId);
   const claim = query.data ?? null;
@@ -80,6 +81,7 @@ const ExpenseClaimDetail: React.FC = () => {
     claim, userId, realRole, route, advanceOutstanding: claim.kind === 'advance' ? outstanding : null,
     // DD-IMP-7: the float's custodian (null when this float is not visible to the viewer: the ordinary rule shows, the RPC decides).
     floatCustodianId: claim.imprest_float_id ? claim.float?.custodian_id ?? null : null,
+    builtInRoleKey,
   });
   const actions = allActions;
   const canEdit = may('edit', 'expenseClaim', { currentUserId: userId, record: { claimant_id: claim.claimant_id, status: claim.status } });

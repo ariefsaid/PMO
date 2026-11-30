@@ -527,11 +527,12 @@ const AdministrationEntryRedirect: React.FC = () => {
   return <Navigate to={target} replace />;
 };
 
-export const FinanceAccessRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+// 2895: the billing board and billing plan gate on billingWork, so the Billing Officer job role reaches them without the rest of Finance.
+export const FinanceAccessRoute: React.FC<{ children: React.ReactNode; entity?: 'finance' | 'billingWork' }> = ({ children, entity = 'finance' }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const may = usePermission();
-  if (!may('view', 'finance')) {
+  if (!may('view', entity)) {
     return <AccessDenied title={t('financeHub:hub.noAccessTitle', 'Finance')} sub={t('financeHub:hub.noAccessDescription', 'Finance is available to Finance, Executive and Admin roles.')} onBack={() => navigate('/')} />;
   }
   return <>{children}</>;
@@ -701,7 +702,7 @@ export const appRouteConfig: RouteObject[] = [
   // Finance section. Each area has one canonical URL; Statements keeps its existing page.
   { path: '/finance', element: <FinanceAccessRoute><FinanceHubPage /></FinanceAccessRoute> },
   { path: '/finance/receivables', element: <FinanceAccessRoute><FeatureRoute feature="revenue" element={<ReceivablesPage />} /></FinanceAccessRoute> },
-  { path: '/finance/billing-board', element: <FinanceAccessRoute><FeatureRoute feature="revenue" element={<BillingBoardPage />} /></FinanceAccessRoute> },
+  { path: '/finance/billing-board', element: <FinanceAccessRoute entity="billingWork"><FeatureRoute feature="revenue" element={<BillingBoardPage />} /></FinanceAccessRoute> },
   { path: '/finance/billing-plan', element: <BillingPlanAccessRoute><FeatureRoute feature="revenue" element={<BillingPlanPage />} /></BillingPlanAccessRoute> },
   { path: '/finance/payables', element: <FinanceAccessRoute><FeatureRoute feature="procurement" element={<PayablesPage />} /></FinanceAccessRoute> },
   { path: '/finance/reports', element: <FinanceAccessRoute><FeatureRoute feature="management_pack" element={<ManagementPackPage />} /></FinanceAccessRoute> },

@@ -391,6 +391,8 @@ const ProcurementDetails: React.FC = () => {
 
   const p: ProcurementDetail = detailQuery.data;
   const role = realRole ?? '';
+  // 2895: marking Paid and recording a payment — Finance and Admin, never the Billing Officer job role.
+  const mayPay = INVOICE_PAY_ROLES.has(role) && may('pay', 'procurement');
   // The record's own project embed carries the manager (#2107): no second read, so no pending state to wait on.
   const managerId = p.project?.project_manager_id;
   // The requester always sees their own procurement, whatever project (or none) it sits on.
@@ -428,17 +430,18 @@ const ProcurementDetails: React.FC = () => {
     has_bill: hasPayableBill(p.invoices), viewOnly: effectiveRole !== realRole };
   const recordsSteps = may('recordSteps', 'procurement', { record: stepRecord });
   const recordsPayment = may('recordPayment', 'procurement', { record: stepRecord, currentUserId: currentUser?.id });
-  const invoicePays = INVOICE_PAY_ROLES.has(role) || recordsSteps;
+  const invoicePays = mayPay || recordsSteps; // 2895: the Billing Officer never pays; 2912: the Project Administrator records the steps
   const receives = isRequester || RECEIPT_ROLES.has(role) || recordsSteps;
   // D8: sort so primary → outline/success → destructive (Cancel/Reject always last)
   // #803 (FR-APR-030/031/035): routing narrows who may decide. UX only — transition_procurement enforces.
-  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, realRole === 'Admin');
+  // 2895: the Billing Officer job role never decides a purchase, whatever the route says.
+  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, realRole === 'Admin') && may('approve', 'procurement');
   const routeNote =
     p.approvalRoute && !routeAllows && !isRequester
       ? approvalRouteNote(p.approvalRoute, p.budget_category, t)
       : null;
   const hasValue = purchaseHasValue(p);
-  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext, recordsSteps, recordsPayment));
+  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext, recordsSteps, recordsPayment, mayPay));
   const actionFor = (to: ProcurementStatus) => actions.find((action) => action.to === to);
   const stateMain = stateMainAction(p.status, actions, t);
   const transitionMainAction = stateMain?.transition;
@@ -561,7 +564,7 @@ const ProcurementDetails: React.FC = () => {
   // 0349: where payment is blocked because the billed amount exceeds the approved amount, an eligible
   // approver (the Approve role set, never the requester) may approve the higher amount. UX only — the
   // server decides eligibility from the approval route and refuses the quote selector / bill recorder.
-  const canApproveAmount = !readOnlyDecision && canApproveReject(role) && !isRequester && !p.planPurchaseContext?.isSubmitter;
+  const canApproveAmount = !readOnlyDecision && canApproveReject(role) && may('approve', 'procurement') && !isRequester && !p.planPurchaseContext?.isSubmitter;
   const currentAmountApproval = canApproveAmount && !detailQuery.isPending && !detailQuery.isFetching && !detailQuery.isError && p.paymentEligibility === 'allowed';
   const approveHigherAmount = async (amount: number) => {
     if (!currentAmountApproval) return;
@@ -1124,6 +1127,7 @@ const ProcurementDetails: React.FC = () => {
       {bupotId && <VendorWithholdingSlipDetails
         slipId={bupotId}
         canWrite={!readOnlyDecision && may('edit', 'vendorWithholdingSlip', { record: { viewOnly: effectiveRole !== realRole } })}
+        canVoid={!readOnlyDecision && may('archive', 'vendorWithholdingSlip', { record: { viewOnly: effectiveRole !== realRole } })}
         onClose={() => setBupotSelection(null)}
         suppressArrivalFocus={Boolean(targetInvoiceId)}
         onOpenProcurement={(id, slipId, invoiceId) => {

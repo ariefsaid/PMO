@@ -25,8 +25,9 @@ describe('menu entries follow the destination page gate', () => {
     expect(paths(() => true)).toEqual(expect.arrayContaining(['/finance', '/finance/receivables', '/finance/payables', '/journals']));
   });
 
-  it('drops every Finance page for a reader the finance gate refuses, and keeps the rest of the menu', () => {
-    const refusedFinance = (_a: Action, e: Entity) => e !== 'finance';
+  it('drops every Finance page for a reader the finance gates refuse, and keeps the rest of the menu', () => {
+    // 2875/2895: the billing plan and billing board carry their own gates (billingPlan, billingWork).
+    const refusedFinance = (_a: Action, e: Entity) => e !== 'finance' && e !== 'billingWork' && e !== 'billingPlan';
     const listed = paths(refusedFinance);
     expect(listed.filter((p) => p.startsWith('/finance') && p !== '/finance/statements')).toEqual([]);
     expect(listed).toEqual(expect.arrayContaining(['/', '/projects', '/journals']));

@@ -47,6 +47,7 @@ function replayClient(stored: Record<string, unknown>, actorState: { role: strin
     rpc: (fn: string, _args: Record<string, unknown>) => {
       rpcCalls.push(fn);
       if (fn === 'domain_owned_by_tier') return Promise.resolve({ data: true, error: null });
+      if (fn === 'billing_officer_key_held') return Promise.resolve({ data: false, error: null }); // 2895: no key
       if (fn === 'actor_authorization_state') return Promise.resolve({ data: actorState, error: null });
       return Promise.resolve({ data: null, error: { code: 'unexpected-rpc', message: `unexpected rpc ${fn}` } });
     },
@@ -139,8 +140,8 @@ Deno.test('#2283 I1 revenue replay deps re-authorize the stored actor before the
 
   assertEquals(allowed, { ok: true, message: 'money-gate-passed' });
   assertEquals(count(), 1, 'the money gate is consulted only after the actor re-check passes');
-  assertEquals(rpcCalls, ['domain_owned_by_tier', 'actor_authorization_state'],
-    'the reissue re-check re-runs the REAL replay authorization (tier ownership, then actor standing)');
+  assertEquals(rpcCalls, ['domain_owned_by_tier', 'actor_authorization_state', 'billing_officer_key_held'],
+    'the reissue re-check re-runs the REAL replay authorization (tier ownership, actor standing, then the 2895 held-key test)');
 });
 
 Deno.test('#2283 I1 revenue replay deps refuse a recovery reissue when the actor re-check refuses', async () => {
@@ -167,7 +168,7 @@ Deno.test('#2283 I1 stock replay deps re-authorize the stored actor before the m
   assertEquals(allowed, { ok: true, message: 'money-gate-passed' });
   assertEquals(count(), 1, 'the money gate is consulted only after the actor re-check passes');
   assertEquals(rpcCalls, ['domain_owned_by_tier', 'actor_authorization_state'],
-    'the reissue re-check re-runs the REAL replay authorization (tier ownership, then actor standing)');
+    'the reissue re-check re-runs the REAL replay authorization (tier ownership, then actor standing; stock is not a finance kind)');
 });
 
 Deno.test('#2283 I1 stock replay deps refuse a recovery reissue when the actor re-check refuses', async () => {
