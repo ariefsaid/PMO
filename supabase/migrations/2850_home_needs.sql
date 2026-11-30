@@ -85,8 +85,11 @@ begin
       where p.org_id = v_org and p.status = 'Requested' and p.requested_by_id is distinct from v_uid;
       -- Route hints degrade to unrouted rows on their own failure, as attachApprovalRoutes does.
       begin
-        select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_routes
-        from public.get_procurement_approval_routes(coalesce(v_ids, '{}'::uuid[])) r;
+        v_routes := '[]'::jsonb;
+        if cardinality(v_ids) > 0 then
+          select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_routes
+          from public.get_procurement_approval_routes(v_ids) r;
+        end if;
       exception when others then v_routes := '[]'::jsonb; end;
       with wanted as materialized (
         select p.id, p.title, p.total_value, p.currency, p.created_at, p.requested_by_id
@@ -115,8 +118,11 @@ begin
       ) w;
       -- The expense hook likewise treats an unavailable route hint as a null route.
       begin
-        select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_routes
-        from public.get_expense_claim_approval_routes(coalesce(v_ids, '{}'::uuid[])) r;
+        v_routes := '[]'::jsonb;
+        if cardinality(v_ids) > 0 then
+          select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_routes
+          from public.get_expense_claim_approval_routes(v_ids) r;
+        end if;
       exception when others then v_routes := '[]'::jsonb; end;
       -- Cap the same claimant-agnostic list BEFORE applying the self exclusion.
       with wanted as materialized (
