@@ -1,7 +1,8 @@
 // @e2e-isolation: self-isolated — owns its Project Administrator login, a project and the two purchases on it (one it raises, one a manager raised); removes them in finally.
 // JOB-PAR (AC-PAR-013, #1409): the Project Administrator runs project purchasing without approving anything. They raise a request and
 // ask for approval, and are offered no Approve on it or on a manager's request waiting for approval. Once the manager's request is
-// approved they record its order, goods receipt, supplier invoice and payment, and the purchase is Paid.
+// approved they record its order and goods receipt; another person records the supplier invoice and the Project Administrator pays
+// it. A Project Administrator who recorded a bill themselves is offered no payment for it.
 import { test, expect, type Page } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
@@ -64,7 +65,7 @@ test('AC-PAR-013 a Project Administrator raises a project purchase and asks for 
     await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
 
     // The manager's request is approved (an Admin here, as any approver would on their own screen). The Project Administrator
-    // runs it from order to payment: it did not raise it or choose its supplier, so it may record the payment too.
+    // runs it from order to receipt and, once another person has recorded the bill, pays it: it did not raise the purchase, choose its supplier or record the bill.
     const admin = await userClient('admin@acme.test');
     ok('manager approves', await admin.rpc('transition_procurement', { p_id: waiting, p_to: 'Approved' }));
 
@@ -84,17 +85,14 @@ test('AC-PAR-013 a Project Administrator raises a project purchase and asks for 
     await confirmVia(page, 'Save GR');
     await expect(badge(page)).toHaveAttribute('data-status', 'Received', { timeout: 15_000 });
 
-    // 4. Record the supplier invoice.
-    await page.getByRole('button', { name: 'Record supplier invoice' }).click();
-    await expect(page.getByTestId('vi-inline-capture')).toBeVisible({ timeout: 10_000 });
-    await page.getByTestId('vi-status-select').selectOption('Scheduled');
-    await page.getByTestId('vi-date-input').fill('2026-11-20');
-    // The amount on the supplier's invoice: paying needs a bill that says what is owed.
-    await page.getByTestId('vi-amount-input').fill('450000');
-    await page.getByTestId('vi-tax-treatment-select').selectOption('exclusive');
-    await page.getByTestId('vi-tax-amount-input').fill('0');
-    await page.getByTestId('btn-submit-vi-capture').click();
-    await expect(badge(page)).toHaveAttribute('data-status', 'Vendor Invoiced', { timeout: 15_000 });
+    // 4. The supplier invoice is recorded by someone else (an Admin, as the finance side would): whoever records the bill does not pay it.
+    ok('admin records the supplier bill', await admin.rpc('create_procurement_invoice', {
+      p_procurement_id: waiting, p_status: 'Scheduled', p_invoice_date: '2026-11-20', p_reference_number: `${run}-INV`,
+      p_amount: 450000, p_tax_treatment: 'exclusive', p_tax_amount: 0,
+    }));
+    ok('admin marks it invoiced', await admin.rpc('transition_procurement', { p_id: waiting, p_to: 'Vendor Invoiced' }));
+    await page.reload();
+    await expect(badge(page)).toHaveAttribute('data-status', 'Vendor Invoiced', { timeout: 30_000 });
 
     // 5. Record the payment.
     await page.getByRole('button', { name: 'Record payment' }).click();
@@ -104,6 +102,24 @@ test('AC-PAR-013 a Project Administrator raises a project purchase and asks for 
     await expect(page.getByText(/^PO-\d{10}$/).first()).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/^GR-\d{10}$/).first()).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/^VI-\d{10}$/).first()).toBeVisible({ timeout: 10_000 });
+    // A Project Administrator who recorded the supplier bill themselves is offered no payment for it.
+    const own = need('own-bill purchase', await svc.from('procurements').insert({
+      org_id: ORG_ID, project_id: projectId, title: `${run} bill by the administrator`, status: 'Received', currency: 'IDR',
+      requested_by_id: PM_ID, approved_by_id: PM_ID, approved_total_value: 450000, vendor_id: SEED_SUPPLIER_ID, total_value: 450000,
+    }).select('id').single()).id as string;
+    purchaseIds.push(own);
+    await page.goto(`/procurement/${own}`);
+    await expect(badge(page)).toHaveAttribute('data-status', 'Received', { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Record supplier invoice' }).click();
+    await expect(page.getByTestId('vi-inline-capture')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('vi-status-select').selectOption('Scheduled');
+    await page.getByTestId('vi-date-input').fill('2026-11-20');
+    await page.getByTestId('vi-amount-input').fill('450000');
+    await page.getByTestId('vi-tax-treatment-select').selectOption('exclusive');
+    await page.getByTestId('vi-tax-amount-input').fill('0');
+    await page.getByTestId('btn-submit-vi-capture').click();
+    await expect(badge(page)).toHaveAttribute('data-status', 'Vendor Invoiced', { timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
   } finally {
     // Paid purchases and their trail are append-only by design: removed through the owner connection, scoped to this run's ids.
     const ids = purchaseIds.filter((x) => /^[0-9a-f-]{36}$/.test(x)).map((x) => `'${x}'`).join(',');
