@@ -3,6 +3,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { repositories, type ProcurementWithRefs, type ProjectCommittedSpend } from '@/src/lib/repositories';
 import { procurementsKey, requestedProcurementsKey } from './approvalsQueryKeys';
+import { useOrgReadsErpLedger } from './useOrgReadsErpLedger';
 
 export { procurementsKey } from './approvalsQueryKeys';
 
@@ -63,11 +64,7 @@ export function useProjectCommittedSpend(projectId: string | null | undefined, i
     enabled: Boolean(orgId && projectId),
   });
   const ownership = useExternalDomainOwnership(includeOwnership);
-  const ledger = useQuery<boolean>({
-    queryKey: ['org-reads-erp-ledger', orgId],
-    queryFn: () => repositories.revenue.getOrgReadsErpLedger(),
-    enabled: Boolean(orgId && includeOwnership),
-  });
+  const ledger = useOrgReadsErpLedger(includeOwnership);
   const commitmentSource: CommitmentSource | undefined = !includeOwnership
     ? undefined
     : ownership.isPending || ownership.isError || !ownership.data

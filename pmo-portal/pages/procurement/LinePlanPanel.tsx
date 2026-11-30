@@ -52,13 +52,16 @@ export const LinePlanPanel: React.FC<LinePlanPanelProps> = ({ procurementId, ite
   const refusalLine = useRefusalLine();
   const qc = useQueryClient();
 
-  const planningOn = useLinePlanningEnabled();
+  // A purchase with no lines draws no panel, so its settings are not read.
+  const planningOn = useLinePlanningEnabled(items.length > 0);
   const categories = useLineCategories(planningOn);
-  const required = usePoNeededByRequired();
+  const required = usePoNeededByRequired(items.length > 0);
   const orderRule = required.data === true;
   const header = useProcurementNeededBy(procurementId, orderRule);
   const orders = useProjectWorkOrders(projectId ?? '');
-  const disciplines = useCostDisciplines();
+  // The discipline list serves only the work-order columns, which show when the project has work orders or a line already names one.
+  const disciplines = useCostDisciplines(items.length > 0 && Boolean(projectId) && !orders.isLoading && !orders.isError
+    && ((orders.data ?? []).length > 0 || items.some((i) => i.work_order_id || i.discipline_id)));
 
   const signature = items.map((i) => `${i.id}:${i.category_id ?? ''}:${i.needed_by ?? ''}:${i.work_order_id ?? ''}:${i.discipline_id ?? ''}`).join('|');
   const [category, setCategory] = useState<Record<string, string>>({});

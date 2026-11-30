@@ -3,6 +3,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
 import type { ErpJournalAttachRow } from '@/src/lib/repositories/erpJournalLines';
 import { procurementKeys } from './procurementQueryKeys';
+import { useOrgReadsErpLedger } from './useOrgReadsErpLedger';
 
 /** FR-JEC-001 — a project's journal cost lines (ERP-purchase audience; the RPC returns none to other roles). */
 export function useProjectJournalLines(projectId: string | null | undefined, opts?: { enabled?: boolean }) {
@@ -17,11 +18,13 @@ export function useProjectJournalLines(projectId: string | null | undefined, opt
 /** FR-JEC-016 — the lines attached to one purchase: a filter of its project's lines, so every purchase of one project shares that one read (#2107). */
 export function usePurchaseJournalLines(procurementId: string | null | undefined, projectId: string | null | undefined, opts?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
+  // The server returns lines only for an organisation that reads its ledger from the ERP, so the read starts only for one.
+  const readsErpLedger = useOrgReadsErpLedger().data === true;
   return useQuery({
     queryKey: ['erp-journal-lines', orgId, projectId],
     queryFn: () => repositories.erpJournalLines.listProject(projectId as string),
     select: (lines) => lines.filter((l) => l.procurementId === procurementId),
-    enabled: Boolean(orgId && procurementId && projectId) && opts?.enabled !== false,
+    enabled: Boolean(orgId && procurementId && projectId) && readsErpLedger && opts?.enabled !== false,
   });
 }
 

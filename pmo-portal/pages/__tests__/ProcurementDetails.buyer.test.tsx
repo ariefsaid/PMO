@@ -1,5 +1,5 @@
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkedErpDocuments: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
-import { render as rtlRender, fireEvent, screen, waitFor } from '@testing-library/react';
+import { render as rtlRender, fireEvent, screen, waitFor, cleanup } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -94,10 +94,21 @@ beforeEach(() => {
 });
 
 describe('a Buyer (job role at Engineer access level) on an approved purchase it did not raise', () => {
-  it('starts Finance saved rental checks from the route id while the purchase is still loading', () => {
+  it('reads no saved rental checks while the purchase is loading (they are found through its supplier invoices)', () => {
     h.realRole = 'Finance'; h.effectiveRole = 'Finance';
     h.detail.data = undefined; h.detail.isPending = true;
     h.savedChecks.mockClear();
+    renderAt('/procurement/proc-001/overview');
+    expect(h.savedChecks).not.toHaveBeenCalled();
+  });
+  it('reads Finance saved rental checks only for a purchase that has a supplier invoice', () => {
+    h.realRole = 'Finance'; h.effectiveRole = 'Finance';
+    h.savedChecks.mockClear();
+    h.detail.data = { ...procurement, invoices: [] };
+    renderAt('/procurement/proc-001/overview');
+    expect(h.savedChecks).not.toHaveBeenCalled();
+    cleanup();
+    h.detail.data = { ...procurement, invoices: [{ id: 'bill-1', vi_number: 'VI-1' }] };
     renderAt('/procurement/proc-001/overview');
     expect(h.savedChecks).toHaveBeenCalledWith(undefined, 'proc-001');
   });
