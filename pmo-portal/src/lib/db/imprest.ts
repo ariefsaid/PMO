@@ -153,6 +153,21 @@ export async function getImprestRequesterRoute(kind: ImprestRequesterRouteKind, 
   fail(error);
   return parseImprestRequesterRoute(data);
 }
+/** N9 — one record the page asks the batch read about. */
+export interface ImprestRouteAsk { kind: ImprestRequesterRouteKind; id: string }
+/**
+ * N9 — every waiting line's route in one call: the database wraps the single read per (kind, id) pair, so each answer
+ * is exactly what `getImprestRequesterRoute` gives for that record. Keyed by record id (a uuid, unique across kinds).
+ */
+export async function getImprestRequesterRoutes(asks: readonly ImprestRouteAsk[]): Promise<Record<string, ImprestRequesterRoute | null>> {
+  const { data, error } = await supabase.rpc('get_imprest_requester_routes', {
+    p_kinds: asks.map((a) => a.kind), p_ids: asks.map((a) => a.id),
+  });
+  fail(error);
+  const out: Record<string, ImprestRequesterRoute | null> = {};
+  for (const row of data ?? []) out[row.record_id] = parseImprestRequesterRoute(row.route);
+  return out;
+}
 export async function listCounts(floatId: string): Promise<Bounded<ImprestCountRow>> {
   const { data, error } = await supabase.from('imprest_cash_counts').select('*').eq('float_id', floatId)
     .order('counted_at', { ascending: false }).limit(LIST_LIMIT + 1);

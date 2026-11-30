@@ -1,7 +1,8 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useOrgId } from '@/src/hooks/useOrgId';
-import type { BudgetCategory, ImprestRequesterAction, ImprestRequesterRouteKind } from '@/src/lib/db/imprest';
+import type { BudgetCategory, ImprestRequesterAction, ImprestRequesterRoute, ImprestRequesterRouteKind, ImprestRouteAsk } from '@/src/lib/db/imprest';
 import { EXPENSE_QUERY_ROOTS } from './useExpenseClaims';
 import { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
 import { useInboxQueryFn } from './useApprovalsInbox';
@@ -9,7 +10,7 @@ import { imprestAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Site imprest (#1515) over the repository seam (ADR-0017). Keys carry org_id (tenant scope). */
 export const IMPREST_QUERY_ROOTS = ['imprest-floats', 'imprest-float', 'imprest-position', 'imprest-plan-usage', 'imprest-open-requests', 'imprest-plans',
-  'imprest-replenishments', 'imprest-counts', 'imprest-float-choices', 'imprest-float-claims', 'imprest-limit', 'imprest-awaiting', 'imprest-float-changes', 'imprest-posting-states', 'imprest-requester-route'] as const;
+  'imprest-replenishments', 'imprest-counts', 'imprest-float-choices', 'imprest-float-claims', 'imprest-limit', 'imprest-awaiting', 'imprest-float-changes', 'imprest-posting-states', 'imprest-requester-route', 'imprest-requester-routes'] as const;
 
 
 export function useImprestFloats() {
@@ -104,21 +105,47 @@ export function useImprestFloatChanges(floatId: string | undefined) {
     enabled: Boolean(orgId) && Boolean(floatId),
   });
 }
+type RouteBatch = UseQueryResult<Record<string, ImprestRequesterRoute | null>>;
+/** N9 — set by the site-cash page: its waiting lines read their routes from ONE batch read instead of one read each. */
+export const ImprestRequesterRoutesContext = createContext<RouteBatch | null>(null);
+/** N9 — every waiting line's route in one read (one key, answers mapped back by record id). The previous answers stay while a changed list loads. */
+export function useImprestRequesterRoutes(asks: readonly ImprestRouteAsk[]) {
+  const orgId = useOrgId();
+  const wanted = [...new Map(asks.map((a) => [`${a.kind}:${a.id}`, a] as const)).entries()].sort(([x], [y]) => (x < y ? -1 : 1));
+  return useQuery({
+    queryKey: ['imprest-requester-routes', orgId, wanted.map(([k]) => k)],
+    queryFn: () => repositories.imprest.getRequesterRoutes(wanted.map(([, a]) => a)),
+    enabled: Boolean(orgId) && wanted.length > 0,
+    placeholderData: keepPreviousData,
+  });
+}
 /**
  * #1568 — who the database computes as the next decision actor for one site-cash record (a plan, a float limit change
- * or a replenishment). One record per call, so a list row mounts this for its own id; the key carries the org and the
- * expected action (an approval answer must never be served into a payment slot after a transition), and a write
- * refreshes every variant through IMPREST_QUERY_ROOTS' root prefix.
+ * or a replenishment). Standalone it reads one record per call; the key carries the org and the expected action (an
+ * approval answer must never be served into a payment slot after a transition), and a write refreshes every variant
+ * through IMPREST_QUERY_ROOTS' root prefix. Inside the site-cash page's batch (N9) it reads nothing itself: it takes
+ * its record's answer from the one batch read, with the same pending / error / answer states.
  */
 export function useImprestRequesterRoute(kind: ImprestRequesterRouteKind | null | undefined,
                                           recordId: string | null | undefined,
                                           expectAction: ImprestRequesterAction | null = null) {
   const orgId = useOrgId();
-  return useQuery({
+  const batch = useContext(ImprestRequesterRoutesContext);
+  const single = useQuery({
     queryKey: ['imprest-requester-route', orgId, kind, recordId, expectAction],
     queryFn: () => repositories.imprest.getRequesterRoute(kind as ImprestRequesterRouteKind, recordId as string),
-    enabled: Boolean(orgId) && Boolean(kind) && Boolean(recordId),
+    enabled: !batch && Boolean(orgId) && Boolean(kind) && Boolean(recordId),
   });
+  if (!batch) return single;
+  const answered = Boolean(recordId) && batch.data !== undefined && (recordId as string) in batch.data;
+  // ponytail: callers read only isError / isPending / data / refetch; the cast keeps one return type for both paths.
+  return {
+    ...single,
+    isError: batch.isError,
+    isPending: !batch.isError && (!recordId || batch.isPending || (batch.isPlaceholderData && !answered)),
+    data: answered ? (batch.data as Record<string, ImprestRequesterRoute | null>)[recordId as string] : (batch.isError ? undefined : null),
+    refetch: batch.refetch,
+  } as unknown as typeof single;
 }
 export function useImprestCounts(floatId: string | undefined) {
   const orgId = useOrgId();

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { ReactNode } from 'react';
 import i18next from 'i18next';
 import { fireEvent, render, screen, within, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -28,6 +29,7 @@ const h = vi.hoisted(() => ({
   warmed: [] as string[],
   m: {} as Record<string, { mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }>,
 }));
+vi.mock('./imprest/RequesterRoutesScope', () => ({ RequesterRoutesScope: ({ children }: { children: ReactNode }) => <>{children}</> })); // proven by its own test
 vi.mock('./imprest/OpenRequestsSection', () => ({ OpenRequestsSection: () => null })); // proven by its own test
 vi.mock('./imprest/FloatAmountSection', () => ({ FloatAmountSection: () => null })); // proven by its own test
 vi.mock('./imprest/CashAccountSection', () => ({ CashAccountSection: ({ account }: { account: string | null }) => <div data-testid="cash-account">{account ?? 'unset'}</div> }));
