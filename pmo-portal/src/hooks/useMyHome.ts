@@ -47,7 +47,7 @@ export const MY_ABSENCE_KEY = 'my-absence';
 /** Today's absence report of the signed-in person. */
 export function useMyAbsence(today: string) {
   const { currentUser } = useAuth();
-  return useQuery({ queryKey: [MY_ABSENCE_KEY, currentUser?.id, today], queryFn: () => myHomeRepository.myAbsence(today), enabled: Boolean(currentUser?.id && today) });
+  return useQuery({ queryKey: [MY_ABSENCE_KEY, currentUser?.id, today], queryFn: () => myHomeRepository.myAbsence(today, currentUser?.id ?? ''), enabled: Boolean(currentUser?.id && today) });
 }
 
 export function useReportAbsence() {

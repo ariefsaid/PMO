@@ -47,7 +47,7 @@ describe('phone home reads', () => {
     expect(h.myAbsence).not.toHaveBeenCalled();
     expect(h.deliveries).not.toHaveBeenCalled();
     act(() => reveal.forEach((show) => show()));
-    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21'));
+    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21', 'u1'));
     await waitFor(() => expect(h.deliveries).toHaveBeenCalledTimes(1));
   });
   it('the notices read starts with the home read, not after it', async () => {
@@ -88,6 +88,6 @@ describe('phone home reads', () => {
     h.get.mockResolvedValue(home([wo('pw1')]));
     mount();
     await screen.findByRole('heading', { name: 'Not coming in today?' });
-    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21'));
+    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21', 'u1'));
   });
 });

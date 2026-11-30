@@ -1,12 +1,17 @@
 /** AC-LA-006/012 (#2710) — the repository seam over my_home and the seat report. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ rpc: vi.fn(), update: vi.fn(), select: vi.fn() }));
+const h = vi.hoisted(() => ({ rpc: vi.fn(), update: vi.fn(), select: vi.fn(), rows: [] as Record<string, unknown>[] }));
 vi.mock('@/src/lib/supabase/client', () => ({
   supabase: {
     rpc: h.rpc,
     from: () => {
-      const read = { eq: () => read, order: () => read, range: () => h.select() };
+      // eq filters apply to h.rows, the rows RLS lets the caller read; limit returns what is left.
+      const where: [string, unknown][] = [];
+      const read = {
+        eq: (c: string, v: unknown) => { where.push([c, v]); return read; }, order: () => read, range: () => h.select(),
+        limit: (n: number) => Promise.resolve({ data: h.rows.filter((r) => where.every(([c, v]) => r[c] === v)).slice(0, n), error: null }),
+      };
       return { select: () => read, update: (v: unknown) => ({ eq: (c: string, id: string) => ({ select: () => h.update(v, c, id) }) }) };
     },
   },
@@ -43,6 +48,12 @@ describe('myHomeRepository', () => {
       { id: 't2', number: 'TST-2', note: null, sent_by: 'me', stock_transfer_lines: [{ id: 'l3' }] },
     ], error: null });
     await expect(myHomeRepository.deliveries('me')).resolves.toEqual([{ id: 't1', number: 'TST-1', description: 'cement', lineCount: 2 }]);
+  });
+  it('#3200 a foreman who can read a crew member\'s absence report gets only their own as theirs', async () => {
+    h.rows = [{ reason: 'sick', note: null, work_date: '2026-11-30', reported_by: 'crew-member' }];
+    await expect(myHomeRepository.myAbsence('2026-11-30', 'foreman')).resolves.toBeNull();
+    h.rows.push({ reason: 'other', note: 'site visit', work_date: '2026-11-30', reported_by: 'foreman' });
+    await expect(myHomeRepository.myAbsence('2026-11-30', 'foreman')).resolves.toEqual(expect.objectContaining({ reason: 'other' }));
   });
   it('AC-LA-012 reads the seat split', async () => {
     h.rpc.mockResolvedValue({ data: { full: 4, light: 2, total: 6 }, error: null });
