@@ -48,6 +48,11 @@ vi.mock('@/src/lib/repositories', () => ({
   },
 }));
 
+vi.mock("@/src/lib/db/homeNeeds", async () => {
+  const { homeNeedsSnapshot } = await import("@/src/test/homeNeedsSnapshot");
+  return { readHomeNeeds: () => Promise.resolve(homeNeedsSnapshot({}, ["pmProjects"])) };
+});
+
 import { useNeedsYou } from './useNeedsYou';
 
 describe('PM waits when the projects read fails', () => {

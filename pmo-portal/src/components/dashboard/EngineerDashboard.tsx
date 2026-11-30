@@ -7,7 +7,7 @@ import { useExpenseClaims } from '@/src/hooks/useExpenseClaims';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
 import { useTimesheets } from '@/src/hooks/useTimesheets';
-import { useWaitingForYou } from '@/src/hooks/useWaitingForYou';
+import { useHomeNeedsSnapshot } from '@/src/hooks/useHomeNeedsSnapshot';
 import { ApprovalItems } from './hub/company/ApprovalItems';
 import { Card, CardHead, CardPad } from '@/src/components/ui';
 import { recentEntries } from '@/src/lib/timesheet-derive';
@@ -54,7 +54,7 @@ function activeTask(status: string): boolean {
 /** fix-waiting item 1: an Engineer can be asked to decide too (a material-request step, a delivery to confirm); it shows here, from the one shared list. */
 const EngineerWaitingCard: React.FC = () => {
   const { t } = useTranslation('dashboard');
-  const waiting = useWaitingForYou();
+  const { waiting } = useHomeNeedsSnapshot('Engineer', true);
   if (waiting.entries.length === 0) return null;
   return (
     <Card role="region" aria-labelledby="eng-waiting-heading" data-testid="eng-waiting-for-you">

@@ -51277,6 +51277,16 @@
     },
     {
       "schema": "public",
+      "name": "my_home_needs",
+      "arguments": "p_home_role user_role DEFAULT NULL::user_role, p_waits_only boolean DEFAULT false",
+      "argumentNames": [
+        "p_home_role",
+        "p_waits_only"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "my_manpower_to_fill",
       "arguments": "",
       "argumentNames": [
