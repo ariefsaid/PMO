@@ -24,7 +24,7 @@ begin
 
   -- Ledger readers keep the existing mapped snapshot and attribution calculation row for row.
   if public.org_reads_erp_ledger() then
-    return query select * from public.project_mapped_actuals(p_project_id, null);
+    return query select * from public._s26_old_project_mapped_actuals(p_project_id, null);
     return;
   end if;
 
@@ -73,7 +73,7 @@ begin
     -- The hire charge is priced in the org currency; on a project in another currency it is unknown, never relabelled.
     select q.category, q.n, q.as_of,
            case when (select charge_in_project_currency from target_project) then q.amount end as amount
-      from public.equipment_charge_project_actuals(p_project_id, null) q
+      from public._s26_old_equipment_charge_project_actuals(p_project_id, null) q
   ), recency as (
     select greatest((select max(r.actuals_as_of) from paid_rows r),
                     (select max(q.as_of) from charges q)) as actuals_as_of
@@ -681,14 +681,14 @@ language sql stable security invoker set search_path = public, pg_catalog as $$
   ), erp_actual_rows as materialized (
     select a.project_id, a.mapped, a.actuals_to_date, a.equipment_charge_to_date
       from erp_enabled e
-      cross join lateral public.project_mapped_actuals_all(null) a
+      cross join lateral public._s26_old_project_mapped_actuals_all(null) a
       join projects p on p.id = a.project_id and p.uses_erp
      where not (select yes from erp_per_project)
     union all
     select p.id, a.mapped, a.actuals_to_date, a.equipment_charge_to_date
       from erp_enabled e
       cross join projects p
-      cross join lateral public.project_mapped_actuals(p.id, null) a
+      cross join lateral public._s26_old_project_mapped_actuals(p.id, null) a
      where p.uses_erp and (select yes from erp_per_project)
   ), erp_charge_rows as materialized (
     select c.project_id, c.n, c.amount
@@ -700,7 +700,7 @@ language sql stable security invoker set search_path = public, pg_catalog as $$
     select p.id, c.n, c.amount
       from erp_enabled e
       cross join projects p
-      cross join lateral public.equipment_charge_project_actuals(p.id, null) c
+      cross join lateral public._s26_old_equipment_charge_project_actuals(p.id, null) c
      where p.uses_erp and (select yes from erp_per_project)
   ), erp_charges as (
     -- Hire charges are priced in organizations.default_currency; preserve an unknown amount rather than coalescing it.
@@ -801,6 +801,173 @@ language sql stable security invoker set search_path = public, pg_catalog as $$
     from ratios r
 $$;
 
+CREATE OR REPLACE FUNCTION public._s26_old_project_mapped_actuals_all(p_fiscal_year text DEFAULT NULL::text)
+ RETURNS TABLE(project_id uuid, category budget_category, mapped boolean, has_rows boolean, actuals_to_date numeric, actuals_as_of timestamp with time zone, source_sum numeric, tagged_to_date numeric, attributed_to_date numeric, equipment_charge_to_date numeric)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with visible as (
+    select p.id from public.projects p
+  ), in_scope as (                                     -- a client's money reads only projects in scope (2751)
+    select v.id from visible v
+     where (select public.money_read_is_internal()) or (select not public.actor_money_scoped())
+        or v.id in (select public.actor_money_projects())
+  ), generation as (
+    select s.snapshot_id from public.erp_actuals_snapshot s
+    where s.org_id = public.auth_org_id()
+    order by s.created_at desc,s.id desc limit 1
+  ), reading as materialized (
+    select s.* from public.erp_actuals_snapshot s
+    where s.org_id = public.auth_org_id() and s.project_id in (select id from in_scope)
+      and s.snapshot_id = (select snapshot_id from generation)
+      and (p_fiscal_year is null or s.fiscal_year = p_fiscal_year)
+  ), mapped_categories as (
+    select distinct m.category from public.budget_category_account_map m
+    where m.org_id = public.auth_org_id()
+  ), actuals as (
+    select r.project_id,m.category,count(*) as n,
+      case when count(*) filter(where r.net is null or r.net::text in ('NaN','Infinity','-Infinity')) > 0
+           then null else sum(r.net) end as amount,
+      sum(r.net) as source_sum
+    from reading r join public.budget_category_account_map m
+      on m.org_id = r.org_id and m.erp_account = r.account
+    group by r.project_id,m.category
+  ), attributed as materialized (
+    select x.* from public.cost_attribution_org_actuals(p_fiscal_year) x
+    where x.project_id in (select id from in_scope)
+  ), charged as materialized (                                                       -- 0497
+    select x.* from public.equipment_charge_org_actuals(p_fiscal_year) x
+    where x.project_id in (select id from in_scope)
+  ), reading_as_of as (
+    select v.id as project_id,
+      greatest((select max(r.as_of) from reading r where r.project_id = v.id),
+               (select max(t.as_of) from attributed t where t.project_id = v.id),
+               (select max(q.as_of) from charged q where q.project_id = v.id)) as v   -- 0497
+    from visible v
+  )
+  select v.id,c.category,mc.category is not null,coalesce(a.n,0) + coalesce(t.n,0) + coalesce(q.n,0) > 0,   -- 0497 q
+    case when mc.category is null or o.v is null then null
+         when coalesce(a.n,0) + coalesce(t.n,0) + coalesce(q.n,0) = 0 then 0::numeric                     -- 0497 q
+         when (a.n > 0 and a.amount is null) or (t.n > 0 and t.amount is null) then null
+         else coalesce(a.amount,0) + coalesce(t.amount,0) + coalesce(q.amount,0) end,                     -- 0497 q
+    o.v,
+    case when coalesce(a.n,0) + coalesce(t.n,0) = 0                                  -- 0497 budget-vs-actual
+         then case when q.n > 0 then q.amount end                                    -- 0497 charge-only (null when none)
+         else (case when a.n > 0 and t.n > 0 then a.source_sum + t.source_sum        -- 0376 verbatim
+                    when a.n > 0 then a.source_sum
+                    when t.n > 0 then t.source_sum end)
+              + coalesce(case when q.n > 0 then q.amount end,0) end,                 -- 0497
+    case when mc.category is null or o.v is null then null
+         when a.n > 0 then a.amount else 0::numeric end,
+    case when mc.category is null or o.v is null then null
+         when t.n > 0 then t.amount else 0::numeric end,
+    case when mc.category is null or o.v is null then null
+         when q.n > 0 then q.amount else 0::numeric end                              -- 0497 equipment_charge_to_date
+  from visible v
+  join reading_as_of o on o.project_id = v.id
+  cross join unnest(enum_range(null::public.budget_category)) c(category)
+  left join mapped_categories mc on mc.category = c.category
+  left join actuals a on a.project_id = v.id and a.category = c.category
+  left join attributed t on t.project_id = v.id and t.category = c.category
+  left join charged q on q.project_id = v.id and q.category = c.category            -- 0497
+$function$
+;
+CREATE OR REPLACE FUNCTION public._s26_old_project_mapped_actuals(p_project_id uuid, p_fiscal_year text DEFAULT NULL::text)
+ RETURNS TABLE(category budget_category, mapped boolean, has_rows boolean, actuals_to_date numeric, actuals_as_of timestamp with time zone, source_sum numeric, tagged_to_date numeric, attributed_to_date numeric, equipment_charge_to_date numeric)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with generation as (
+    select s.snapshot_id from public.erp_actuals_snapshot s
+    where s.org_id = public.auth_org_id()
+    order by s.created_at desc,s.id desc limit 1
+  ), reading as (
+    select s.* from public.erp_actuals_snapshot s
+    where s.org_id = public.auth_org_id() and s.project_id = p_project_id
+      and s.snapshot_id = (select snapshot_id from generation)
+      and (p_fiscal_year is null or s.fiscal_year = p_fiscal_year)
+      and exists (select 1 from public.projects p where p.id = p_project_id
+                  and (public.money_read_is_internal() or public.project_money_in_scope(p.id)))
+  ), mapped_categories as (
+    select distinct m.category from public.budget_category_account_map m
+    where m.org_id = public.auth_org_id()
+  ), actuals as (
+    select m.category,count(*) as n,
+      case when count(*) filter(where r.net is null or r.net::text in ('NaN','Infinity','-Infinity')) > 0
+           then null else sum(r.net) end as amount,
+      sum(r.net) as source_sum
+    from reading r join public.budget_category_account_map m
+      on m.org_id = r.org_id and m.erp_account = r.account
+    group by m.category
+  ), attributed as (
+    -- #1271: rule-attributed untagged ledger lines, same category map (0376).
+    select x.* from public._s26_old_cost_attribution_project_actuals(p_project_id,p_fiscal_year) x
+    where exists (select 1 from public.projects p where p.id = p_project_id
+                  and (public.money_read_is_internal() or public.project_money_in_scope(p.id)))
+  ), charged as (                                                                   -- 0497 OQ-3 / FR-EQU-051
+    select x.* from public._s26_old_equipment_charge_project_actuals(p_project_id,p_fiscal_year) x
+    where exists (select 1 from public.projects p where p.id = p_project_id
+                  and (public.money_read_is_internal() or public.project_money_in_scope(p.id)))
+  ), reading_as_of as (
+    select greatest((select max(as_of) from reading),(select max(as_of) from attributed),
+                    (select max(as_of) from charged)) as v                           -- 0497
+  )
+  select c.category,mc.category is not null,coalesce(a.n,0) + coalesce(t.n,0) + coalesce(q.n,0) > 0,     -- 0497 q
+    case when mc.category is null or (select v from reading_as_of) is null then null
+         when coalesce(a.n,0) + coalesce(t.n,0) + coalesce(q.n,0) = 0 then 0::numeric                       -- 0497 q
+         when (a.n > 0 and a.amount is null) or (t.n > 0 and t.amount is null) then null
+         else coalesce(a.amount,0) + coalesce(t.amount,0) + coalesce(q.amount,0) end,                       -- 0497 q
+    (select v from reading_as_of),
+    case when coalesce(a.n,0) + coalesce(t.n,0) = 0                                  -- 0497 budget-vs-actual
+         then case when q.n > 0 then q.amount end                                    -- 0497 charge-only (null when none)
+         else (case when a.n > 0 and t.n > 0 then a.source_sum + t.source_sum        -- 0376 verbatim
+                    when a.n > 0 then a.source_sum
+                    when t.n > 0 then t.source_sum end)
+              + coalesce(case when q.n > 0 then q.amount end,0) end,                 -- 0497
+    case when mc.category is null or (select v from reading_as_of) is null then null
+         when a.n > 0 then a.amount else 0::numeric end,
+    case when mc.category is null or (select v from reading_as_of) is null then null
+         when t.n > 0 then t.amount else 0::numeric end,
+    case when mc.category is null or (select v from reading_as_of) is null then null
+         when q.n > 0 then q.amount else 0::numeric end                              -- 0497 equipment_charge_to_date
+  from unnest(enum_range(null::public.budget_category)) c(category)
+  left join mapped_categories mc on mc.category = c.category
+  left join actuals a on a.category = c.category
+  left join attributed t on t.category = c.category
+  left join charged q on q.category = c.category                                     -- 0497
+$function$
+;
+create function public._s26_old_cost_attribution_project_actuals_scoped(p_project_id uuid, p_fiscal_year text) returns TABLE(category budget_category, n bigint, amount numeric, source_sum numeric, as_of timestamp with time zone)
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select * from public.cost_attribution_project_actuals_core(p_project_id, p_fiscal_year) where public.assert_not_light() and public.project_money_in_scope(p_project_id)
+$$;
+create function public._s26_old_equipment_charge_project_actuals_scoped(p_project_id uuid, p_fiscal_year text) returns TABLE(category budget_category, n bigint, amount numeric, as_of timestamp with time zone)
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select * from public.equipment_charge_project_actuals_core(p_project_id, p_fiscal_year) where public.assert_not_light() and public.project_money_in_scope(p_project_id)
+$$;
+create function public._s26_old_cost_attribution_project_actuals(p_project_id uuid, p_fiscal_year text DEFAULT NULL::text) returns TABLE(category budget_category, n bigint, amount numeric, source_sum numeric, as_of timestamp with time zone)
+  language plpgsql stable set search_path = public, pg_temp as $$
+begin
+  -- A light account is refused on both paths: _core and _scoped each call assert_not_light (definer-only).
+  if public.money_read_is_internal() then
+    return query select * from public.cost_attribution_project_actuals_core(p_project_id, p_fiscal_year);
+  else
+    return query select * from public._s26_old_cost_attribution_project_actuals_scoped(p_project_id, p_fiscal_year);
+  end if;
+end $$;
+create function public._s26_old_equipment_charge_project_actuals(p_project_id uuid, p_fiscal_year text DEFAULT NULL::text) returns TABLE(category budget_category, n bigint, amount numeric, as_of timestamp with time zone)
+  language plpgsql stable set search_path = public, pg_temp as $$
+begin
+  -- A light account is refused on both paths: _core and _scoped each call assert_not_light (definer-only).
+  if public.money_read_is_internal() then
+    return query select * from public.equipment_charge_project_actuals_core(p_project_id, p_fiscal_year);
+  else
+    return query select * from public._s26_old_equipment_charge_project_actuals_scoped(p_project_id, p_fiscal_year);
+  end if;
+end $$;
+
 -- Every catalogue job role, every access level without a job role, inactive and foreign callers.
 create temp table s26_callers as
 select md5('s26-job-'||key)::uuid id, key label, base_level role, key built_in_role, 'active'::text status,
@@ -856,6 +1023,24 @@ insert into incoming_payments(id,org_id,customer_id,amount,received_amount,withh
 values(md5('s26-native-receipt')::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-customer')::uuid,100,100,0,'IDR','Paid',true);
 insert into incoming_payment_allocations(org_id,incoming_payment_id,sales_invoice_id,amount,cash_amount,withheld_amount,currency,request_id)
 select '28940000-0000-0000-0000-000000000001',md5('s26-native-receipt')::uuid,md5('s26-native-invoice-'||n)::uuid,50,50,0,'IDR',md5('s26-apply')::uuid from generate_series(1,2)n;
+
+-- Production-shaped money volume in addition to the edge-case rows above.
+insert into sales_invoices(id,org_id,project_id,customer_id,invoice_date,amount,tax_treatment,tax_amount,currency,status,pmo_native,native_lines,erp_outstanding_amount)
+select md5('s26-heavy-invoice-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-project-'||(1+n%12))::uuid,
+md5('s26-customer')::uuid,'2026-11-02',100,'inclusive',0,'IDR','Unpaid',true,'[]'::jsonb,50 from generate_series(1,400)n;
+insert into incoming_payments(id,org_id,customer_id,amount,received_amount,withheld_amount,currency,status,pmo_native)
+select md5('s26-heavy-receipt-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-customer')::uuid,100,100,0,'IDR','Paid',true from generate_series(1,200)n;
+insert into incoming_payment_allocations(org_id,incoming_payment_id,sales_invoice_id,amount,cash_amount,withheld_amount,currency,request_id)
+select '28940000-0000-0000-0000-000000000001',md5('s26-heavy-receipt-'||((n+1)/2))::uuid,md5('s26-heavy-invoice-'||n)::uuid,50,50,0,'IDR',md5('s26-heavy-apply-'||((n+1)/2))::uuid from generate_series(1,400)n;
+insert into projects(id,org_id,name,pmo_project_number,currency,status)
+select md5('s26-project-'||n)::uuid,'28940000-0000-0000-0000-000000000001','S26 background '||n,'S26-'||n,'IDR','Ongoing Project' from generate_series(13,500)n;
+insert into budget_category_account_map(org_id,category,erp_account,is_push_target)
+select '28940000-0000-0000-0000-000000000001',c,'S26-'||c,true from unnest(enum_range(null::budget_category))c;
+insert into erp_actuals_snapshot(org_id,project_id,account,fiscal_year,net,as_of,snapshot_id,created_at)
+select '28940000-0000-0000-0000-000000000001',md5('s26-project-'||n)::uuid,'S26-'||c,'2026',
+case when n=2 and c='Labor' then null else (n*100.01)::numeric end,'2026-11-30',md5('s26-generation')::uuid,'2026-11-30'
+from generate_series(1,500)n cross join unnest(enum_range(null::budget_category))c;
+
 set local session_replication_role=origin;
 
 -- Invoker throughout: the collector must not turn the client into a definer caller.
@@ -873,8 +1058,13 @@ create temp table s26_results(label text,old_result jsonb,new_result jsonb);
 grant all on s26_results to authenticated;
 
 do $test$
-declare u record; prices boolean; n int; q text; oldq text; label text;
+declare u record; ledger boolean; prices boolean; n int; q text; oldq text; label text;
 begin
+foreach ledger in array array[false,true] loop
+if ledger then
+insert into external_org_bindings(org_id,external_tier,site_url,secret_ref,config,activated_at,status)
+values('28940000-0000-0000-0000-000000000001','erpnext','https://example.test','test','{"company":"S26"}',now(),'active');
+end if;
 foreach prices in array array[false,true] loop
 update organizations set hide_prices_from_requesters=prices where id='28940000-0000-0000-0000-000000000001';
 for u in select * from s26_callers loop
@@ -883,7 +1073,7 @@ execute 'set local role authenticated';
 for n in 1..3 loop
 q:=format('select get_project_finances(%L::uuid) as payload',md5('s26-project-'||n)::uuid);
 oldq:=replace(q,'get_project_finances','_s26_old_get_project_finances');
-insert into s26_results values(u.label||' hidden='||prices||' finance project '||n,pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
+insert into s26_results values(u.label||' ledger='||ledger||' hidden='||prices||' finance project '||n,pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
 end loop;
 foreach q in array array[
 'select * from project_budget_positions(null) order by project_id',
@@ -891,9 +1081,10 @@ format('select * from project_budget_positions(array[%L::uuid]) order by project
 format('select * from project_budget_positions(array[%L::uuid,%L::uuid]) order by project_id',md5('s26-project-1')::uuid,md5('s26-project-2')::uuid),
 'select * from project_budget_positions(array[]::uuid[]) order by project_id'] loop
 oldq:=replace(q,'project_budget_positions','_s26_old_project_budget_positions');
-insert into s26_results values(u.label||' hidden='||prices||' '||q,pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
+insert into s26_results values(u.label||' ledger='||ledger||' hidden='||prices||' '||q,pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
 end loop;
 execute 'reset role';
+end loop;
 end loop;
 end loop;
 end $test$;
@@ -912,5 +1103,30 @@ select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as p
 select is(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as payload',md5('s26-project-2')::uuid))->>'state','P0002',
  'AC-S26-SCOPE deputy cannot read other project');
 reset role;
+
+create temp table s26_timings(label text,run int,ms numeric);
+grant all on s26_timings to authenticated;
+do $measure$
+declare u text; q text; label text; version text; run int; plan_json jsonb;
+begin
+foreach u in array array['administrator','finance_officer','project_manager'] loop
+perform set_config('request.jwt.claims',jsonb_build_object('sub',md5('s26-job-'||u)::uuid,'role','authenticated')::text,true);
+execute 'set local role authenticated';
+foreach label in array array['finance-one','positions-one','positions-all'] loop
+foreach version in array array['old','new'] loop
+q:=case label when 'finance-one' then format('select %sget_project_finances(%L::uuid)',case version when 'old' then '_s26_old_' else '' end,md5('s26-project-1')::uuid)
+when 'positions-one' then format('select * from %sproject_budget_positions(array[%L::uuid])',case version when 'old' then '_s26_old_' else '' end,md5('s26-project-1')::uuid)
+else format('select * from %sproject_budget_positions(null)',case version when 'old' then '_s26_old_' else '' end) end;
+for run in 1..3 loop
+execute 'explain(analyze,buffers,format json) '||q into plan_json;
+insert into s26_timings values(u||' '||label||' '||version,run,(plan_json->0->>'Execution Time')::numeric);
+end loop;
+end loop;
+end loop;
+execute 'reset role';
+end loop;
+end $measure$;
+select diag(label||' median_ms='||round(percentile_cont(0.5) within group(order by ms)::numeric,2)||' runs='||array_agg(round(ms,2) order by run)::text) from s26_timings group by label order by label;
+
 select * from finish();
 rollback;
