@@ -1,5 +1,5 @@
--- 2877_incident_files_video.test.sql — #3235: issue attachments accept video as proof.
--- Migration under test: 2877_incident_files_video.sql.
+-- 2917_incident_files_video.test.sql — #3235: issue attachments accept video as proof.
+-- Migration under test: 2917_incident_files_video.sql.
 -- Mutation check: drop the size rule from guard_incident_file (or make guard_incident_file_size return
 -- early) and the four refusal assertions go red; restore the 15 MB-only bucket row and the bucket
 -- assertions go red.

@@ -1,14 +1,19 @@
--- rollback/2877_incident_files_video_down.sql — undo #3235: back to the 1027 bucket and guard.
+-- 2917_incident_files_video.sql — #3235: issue attachments accept video as proof.
+-- The incident-files bucket takes the common phone-camera video formats (mp4/mov/webm) beside photos and PDF,
+-- and its size ceiling rises to 50 MB so a usable clip fits. The per-type caps move into guard_incident_file
+-- (photos and documents 15 MB, videos 50 MB, read from the storage object's own metadata), so the raised
+-- bucket ceiling cannot silently widen the old 15 MB rule. Rollback: rollback/2917_incident_files_video_down.sql.
+
 update storage.buckets
-   set file_size_limit = 15728640,
-       allowed_mime_types = array['image/jpeg','image/png','image/webp','image/heic','application/pdf']
+   set file_size_limit = 52428800,
+       allowed_mime_types = array['image/jpeg','image/png','image/webp','image/heic','application/pdf',
+                                  'video/mp4','video/quicktime','video/webm']
  where id = 'incident-files';
 
-drop function if exists public.guard_incident_file_size(text);
-
+-- The 1027 guard, plus the per-type size rule on the object it validates (insert and un-archive paths alike).
 create or replace function public.guard_incident_file() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
-declare v_org uuid; v_object_id uuid;
+declare v_org uuid; v_object_id uuid; v_meta jsonb;
 begin
   if tg_op = 'UPDATE' then
     if (to_jsonb(new) - 'archived_at') is distinct from (to_jsonb(old) - 'archived_at') then
@@ -27,6 +32,7 @@ begin
       if not exists (select 1 from storage.objects o where o.bucket_id = 'incident-files' and o.name = new.file_path) then
         raise exception 'evidence object is missing or invalid' using errcode = '23514';
       end if;
+      perform public.guard_incident_file_size(new.file_path);
     end if;
     return new;
   end if;
@@ -57,6 +63,29 @@ begin
       raise exception 'an issue holds at most 10 raise attachments' using errcode = '23514';
     end if;
   end if;
+  perform public.guard_incident_file_size(new.file_path);
   return new;
 end; $$;
 revoke all on function public.guard_incident_file() from public, anon, authenticated;
+
+-- The per-type size rule itself (2877): a photo or document over 15 MB, or a video over the bucket's 50 MB,
+-- is refused. Objects without stored metadata (never written by a real upload) are not sized here —
+-- the bucket's own ceiling still bounds every real upload.
+create or replace function public.guard_incident_file_size(p_path text) returns void
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_size bigint; v_type text;
+begin
+  select o.metadata->>'size', o.metadata->>'mimetype' into v_size, v_type
+    from storage.objects o
+   where o.bucket_id = 'incident-files' and o.name = p_path
+   order by o.created_at desc, o.id limit 1;
+  if v_size is null then return; end if;
+  if coalesce(v_type, '') like 'video/%' then
+    if v_size > 52428800 then
+      raise exception 'a video can be at most 50 MB' using errcode = '23514';
+    end if;
+  elsif v_size > 15728640 then
+    raise exception 'an attachment can be at most 15 MB' using errcode = '23514';
+  end if;
+end; $$;
+revoke all on function public.guard_incident_file_size(text) from public, anon, authenticated;
