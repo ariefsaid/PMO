@@ -37,7 +37,7 @@ insert into auth.users (id, email) values
   ('e0000000-0000-0000-0000-0000000000a3','drafter-actat@example.com');
 
 insert into profiles (id, org_id, full_name, email, role) values
-  ('e0000000-0000-0000-0000-0000000000a1','e0000000-0000-0000-0000-000000000001','PM ActAt','pm-actat@example.com','Project Manager'),
+  ('e0000000-0000-0000-0000-0000000000a1','e0000000-0000-0000-0000-000000000001','Exec ActAt','pm-actat@example.com','Executive'),  -- a Project Manager drafts, does not activate (#1407)
   -- MEDIUM-F: an OD-BUDGET-3 role who has been DEACTIVATED but still holds a valid JWT.
   ('e0000000-0000-0000-0000-0000000000a2','e0000000-0000-0000-0000-000000000001','Finance Offboarded','fin-offboarded@example.com','Finance'),
   -- OD-BUDGET-6: v2's drafter — a second person, so the PM below may activate it.
@@ -80,7 +80,7 @@ select is((select status::text from budget_versions where id = 'e2222222-0000-00
           'Active',
           'MEDIUM-F the refused call changed NOTHING — the incumbent Active version is untouched');
 
--- ── Become the PM (OD-BUDGET-3) ──────────────────────────────────────────────────────────────────
+-- ── Become the Executive (OD-BUDGET-3) ──────────────────────────────────────────────────────────────────
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"e0000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 

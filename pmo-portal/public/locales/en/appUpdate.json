@@ -1,0 +1,6 @@
+{
+  "action": "Update",
+  "ready": "A new version is ready.",
+  "required": "An update is required to keep using the app.",
+  "saveFirst": "Save what you are entering first, then update."
+}

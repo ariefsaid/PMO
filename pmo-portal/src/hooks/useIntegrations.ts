@@ -22,7 +22,10 @@ export function integrationHealthQueryKey(
  * Hook for managing integrations (connect/disconnect/status/health).
  * Wraps the IntegrationsRepository with React Query for query/mutation management.
  */
-export function useIntegrations() {
+export function useIntegrations({ loadCompanies = true, projectBindingsRequireClickup = false }: {
+  loadCompanies?: boolean;
+  projectBindingsRequireClickup?: boolean;
+} = {}) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const qc = useQueryClient();
@@ -86,7 +89,7 @@ export function useIntegrations() {
   const { data: erpnextCompanies = [], isPending: isCompaniesPending, isError: isCompaniesError, error: companiesError, refetch: refetchCompanies } = useQuery<Array<{ name: string }>>({
     queryKey: ['integrations', 'erpnext-companies', orgId],
     queryFn: () => repositories.integrations.listCompanies(orgId!, 'erpnext'),
-    enabled: Boolean(orgId) && isSuccess && !isError && getBinding('erpnext')?.status === 'active',
+    enabled: loadCompanies && Boolean(orgId) && isSuccess && !isError && getBinding('erpnext')?.status === 'active',
   });
 
   // Mutation: link project
@@ -119,7 +122,7 @@ export function useIntegrations() {
   const { data: projectBindings = [], isPending: isBindingsPending, isError: isBindingsError, error: bindingsError, refetch: refetchBindings } = useQuery<ProjectBinding[]>({
     queryKey: ['integrations', 'project-bindings', orgId],
     queryFn: () => repositories.integrations.listProjectBindings(orgId!),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && (!projectBindingsRequireClickup || (isSuccess && !isError && getBinding('clickup')?.status === 'active')),
   });
 
   return {

@@ -16,19 +16,21 @@ import type { RevenueMode } from './useRevenueMode';
 
 /**
  * ADR-0056 — seeds the ADR-0056 module-level ownership cache load-on-auth. Mounted ONCE in the
- * top-level authenticated shell (Shell in App.tsx). On a successful `useExternalDomainOwnership()`
+ * top-level authenticated shell (Shell in App.tsx). The read starts once the opening screen's own
+ * data has settled (`gated`, the shell's AfterFirstData gate) — a write routed before that fails
+ * closed to 'pmo', as it does on a cold cache. On a successful `useExternalDomainOwnership()`
  * resolve, calls `setTaskOwnership(data)`; while loading/absent (cold start, or a query error) and
  * on unmount (sign-out — this hook lives only inside the authenticated shell), calls
  * `clearOwnershipCache()` so `routeTaskWrite()` stays fail-closed to `'pmo'` until re-seeded.
  */
-export function useOwnershipCacheSync(): void {
+export function useOwnershipCacheSync(gated = true): void {
   const { currentUser } = useAuth();
-  const { data: ownership, isError: ownershipError } = useExternalDomainOwnership();
+  const { data: ownership, isError: ownershipError } = useExternalDomainOwnership(gated);
   const orgId = currentUser?.org_id;
   const { data: projectBindings, isError: bindingsError } = useQuery({
     queryKey: ['integrations', 'project-bindings', orgId],
     queryFn: () => repositories.integrations.listProjectBindings(orgId!),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && gated,
   });
 
   useLayoutEffect(() => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useFinancePosition } from '@/src/hooks/useFinancePosition';
+import { buildFinancePosition } from '@/src/lib/finance/financePosition';
 import { usePayablesPosition } from '@/src/lib/finance/payablesPosition';
 import { supplierUnpaid } from '@/src/lib/procurement/procurementMoney';
 import type { BudgetReviewRow } from '@/src/lib/db/dashboard';
@@ -10,9 +10,11 @@ import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
  * accounting-system documents linked to the procurement (`usePayablesPosition`), falling back to the PMO-recorded
  * figure. `null` = unknown (never 0).
  */
-export function useSupplierUnpaid(enabled: boolean): (row: ProcurementWithRefs) => number | null {
-  const finance = useFinancePosition(enabled);
-  const payables = usePayablesPosition(finance.position, enabled);
+export function useSupplierUnpaid(enabled: boolean, rows: ProcurementWithRefs[] | undefined): (row: ProcurementWithRefs) => number | null {
+  const position = React.useMemo(() => buildFinancePosition({
+    invoices: [], payments: [], procurements: rows ?? [], today: null, canApproveDraft: () => false,
+  }), [rows]);
+  const payables = usePayablesPosition(position, enabled);
   const byId = React.useMemo(() => new Map(payables.payables.map((p) => [p.procurement.id, p.amount])), [payables.payables]);
   return React.useCallback((row: ProcurementWithRefs) => {
     if (byId.has(row.id)) { const amount = byId.get(row.id); return amount == null ? null : amount / 100; }

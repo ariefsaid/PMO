@@ -33479,7 +33479,11 @@ export type Database = {
       reverse_order_receiving: { Args: { p_request: string; p_reason: string }; Returns: string }
       get_stock_erp_value: { Args: { p_document_id: string }; Returns: number }
       get_stock_free_reserved: {
-        Args: { p_item_id?: string; p_warehouse_id?: string }
+        Args: {
+          p_item_id?: string
+          p_reserved_only?: boolean
+          p_warehouse_id?: string
+        }
         Returns: Json
       }
       get_stock_ledger: {
@@ -35387,6 +35391,7 @@ export type Database = {
           title: string
         }[]
       }
+      my_waiting_for_you_count: { Args: never; Returns: number }
       my_waiting_work_order_steps: {
         Args: never
         Returns: {
@@ -36635,6 +36640,19 @@ export type Database = {
           earned_quantity: number
           earned_value: number
           rate: number
+        }[]
+      }
+      project_list_health: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      project_list_money_availability: {
+        Args: { p_ids: string[] }
+        Returns: {
+          has_actual: boolean
+          has_budget: boolean
+          project_id: string
+          restricted: boolean
         }[]
       }
       project_management_overview: {

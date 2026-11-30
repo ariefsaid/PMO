@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/src/lib/supabase/client', () => ({
-  supabase: { rpc: vi.fn() },
+  supabase: { rpc: vi.fn(), from: vi.fn() },
 }));
 
-import { getExecutiveDashboard, getFinanceBudgetReview, getPMDashboardProjects, getWinRate, getLossBreakdown, getSalesPipeline } from './dashboard';
+import { getExecutiveDashboard, getFinanceBudgetReview, getPMDashboardProjects, getWinRate, getLossBreakdown, getSalesPipeline, listDealProjects } from './dashboard';
 import { supabase } from '@/src/lib/supabase/client';
 
 const rpc = supabase.rpc as ReturnType<typeof vi.fn>;
@@ -169,5 +169,23 @@ describe('getSalesPipeline', () => {
     // error branch
     rpc.mockResolvedValue({ data: null, error: { message: 'sp-error' } });
     await expect(getSalesPipeline()).rejects.toThrow('sp-error');
+  });
+});
+
+describe('listDealProjects (the Sales page Won and Lost columns)', () => {
+  it('AC-1441 reads unarchived projects in the given statuses, one table, only the columns a deal card shows, in id order', async () => {
+    const calls: [string, ...unknown[]][] = [];
+    const q: Record<string, unknown> = {};
+    for (const m of ['select', 'in', 'is', 'order']) q[m] = (...a: unknown[]) => { calls.push([m, ...a]); return q; };
+    q.range = (...a: unknown[]) => { calls.push(['range', ...a]); return Promise.resolve({ data: [{ id: 'p1' }], error: null }); };
+    (supabase.from as ReturnType<typeof vi.fn>).mockReturnValue(q);
+    await expect(listDealProjects(['Loss Tender', 'Declined'])).resolves.toEqual([{ id: 'p1' }]);
+    expect(supabase.from).toHaveBeenCalledWith('projects');
+    expect(calls).toContainEqual(['in', 'status', ['Loss Tender', 'Declined']]);
+    expect(calls).toContainEqual(['is', 'archived_at', null]);
+    expect(calls).toContainEqual(['order', 'id', { ascending: true }]);
+    const select = String(calls[0][1]);
+    expect(select).not.toContain('*');
+    for (const col of ['contract_value', 'tax_treatment', 'end_client_id', 'last_update', 'decided_at', 'get_probability', 'pm:profiles!projects_project_manager_id_fkey(full_name)']) expect(select).toContain(col);
   });
 });

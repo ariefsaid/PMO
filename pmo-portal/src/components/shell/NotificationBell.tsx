@@ -27,6 +27,7 @@ import { repositories } from '@/src/lib/repositories';
 import type { NotificationCursor, NotificationListItem as NotificationRow } from '@/src/lib/db/notifications';
 import { NotificationItem } from './NotificationItem';
 import { entityRoute, readMetadata } from './notificationEntity';
+import { useAfterFirstData } from './afterFirstDataContext';
 
 type InboxState =
   | { status: 'idle' }
@@ -62,8 +63,11 @@ export const NotificationBell: React.FC = () => {
   // item 9: the badge must never go stale for a mounted session — refresh on mount, every 60s while
   // the tab is visible (a hidden tab sends no request; it refreshes the moment the tab returns, #2105),
   // and again after loadInbox/markRead resolve (below) so an in-session read/new-arrival is reflected
-  // promptly without waiting up to 60s.
+  // promptly without waiting up to 60s. The FIRST refresh waits for the opening screen's data (#3043):
+  // the dot is chrome, not first-screen content, and appears a moment later.
+  const afterFirstData = useAfterFirstData();
   useEffect(() => {
+    if (!afterFirstData) return;
     refreshUnreadCount();
     const refreshIfVisible = () => {
       if (document.visibilityState === 'visible') refreshUnreadCount();
@@ -74,7 +78,7 @@ export const NotificationBell: React.FC = () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', refreshIfVisible);
     };
-  }, [refreshUnreadCount]);
+  }, [refreshUnreadCount, afterFirstData]);
 
   const loadInbox = useCallback(() => {
     generation.current += 1;

@@ -2,7 +2,7 @@ import { deriveScopeProgress, type ProgressAcceptanceInput, type ProgressItemInp
 import { stepDaysOver } from './workOrderBillingSteps';
 import type { WorkOrderStatus } from './db/workOrders';
 import type { WorkOrderBillingRow } from './db/workOrderBilling';
-import type { WorkOrderStep } from './db/workOrderBillingSteps';
+import type { DashboardOpenStep } from './db/workOrderBillingSteps';
 import type { ExactMoney } from './projectFinances';
 
 /**
@@ -44,7 +44,7 @@ export interface DashboardInput {
   acceptances?: readonly DashboardAcceptance[];
   billing?: readonly WorkOrderBillingRow[];
   cost?: ReadonlyMap<string, NonNullable<DashboardRow['cost']>>;
-  steps?: readonly WorkOrderStep[];
+  steps?: readonly DashboardOpenStep[];
   closeoutOverdue?: ReadonlyMap<string, number>;
   today: string;
 }

@@ -93,6 +93,52 @@ export async function fetchAllPages<T>(
   return out;
 }
 
+/** A page result that may also carry the set's exact total (PostgREST `count: 'exact'`). */
+export interface CountedPageResult<T> extends PageResult<T> {
+  count?: number | null;
+}
+
+/** At most this many page reads in flight at once (the browser's per-host limit on HTTP/1.1). */
+const PARALLEL_PAGES = 6;
+
+/**
+ * `fetchAllPages` for a read-only LIST: the same set, without waiting page-after-page. The FIRST page
+ * (`withCount` = true: the builder asks for `count: 'exact'`) returns the set's total, then every
+ * remaining page is read together (bounded). A set that fits one page costs the one request it always
+ * did. Same total-order requirement and same wobble caveat as `fetchAllPages`; NOT for money sums.
+ *
+ * If the total is missing, or a page comes back with a different row count than the total says (rows
+ * deleted or capped by the server), it falls back to `fetchAllPages`, so a short answer is never
+ * mistaken for the whole set. A row added during the read shows on the next refetch, as with paging.
+ */
+export async function fetchAllPagesParallel<T>(
+  page: (from: number, to: number, withCount: boolean) => PromiseLike<CountedPageResult<T>>,
+): Promise<T[]> {
+  const first = await page(0, PAGE_SCAN_SIZE - 1, true);
+  if (first.error) throw new AppError(first.error.message, first.error.code);
+  const head = first.data ?? [];
+  if (head.length < PAGE_SCAN_SIZE) return head;
+  const total = first.count;
+  const sequential = () => fetchAllPages<T>((from, to) => page(from, to, false));
+  if (typeof total !== 'number' || total < head.length) return sequential();
+  const starts: number[] = [];
+  for (let from = PAGE_SCAN_SIZE; from < total; from += PAGE_SCAN_SIZE) starts.push(from);
+  const pages = await mapBounded(starts, PARALLEL_PAGES, async (from) => {
+    const res = await page(from, from + PAGE_SCAN_SIZE - 1, false);
+    if (res.error) throw new AppError(res.error.message, res.error.code);
+    return res.data ?? [];
+  });
+  const out = [...head];
+  for (let i = 0; i < pages.length; i++) {
+    const last = i === pages.length - 1;
+    const want = last ? total - starts[i]! : PAGE_SCAN_SIZE;
+    // ponytail: a page of the wrong size means the set moved under us; re-read it one page at a time.
+    if (pages[i]!.length !== want) return sequential();
+    for (const row of pages[i]!) out.push(row);
+  }
+  return out;
+}
+
 /**
  * KEYSET paging — the loop every MONEY SUM uses. The caller's `page` builder must apply
  * `.order('id', { ascending: true })`, `.gt('id', cursor)` when the cursor is non-null, and
@@ -103,6 +149,9 @@ export async function fetchAllPages<T>(
  */
 export async function fetchAllRowsByKeyset<T extends { id: string }>(
   page: (afterId: string | null, limit: number) => PromiseLike<PageResult<T>>,
+  /** Called with each page as it arrives, before the next page is requested: lets a caller start work that
+   *  needs only that page (a per-page follow-up read) while the next page loads. Must not throw. */
+  onPage?: (rows: T[]) => void,
 ): Promise<T[]> {
   const out: T[] = [];
   let cursor: string | null = null;
@@ -110,11 +159,78 @@ export async function fetchAllRowsByKeyset<T extends { id: string }>(
     const { data, error } = await page(cursor, PAGE_SCAN_SIZE);
     if (error) throw new AppError(error.message, error.code);
     const rows = data ?? [];
+    onPage?.(rows);
     for (const row of rows) out.push(row);
     if (rows.length < PAGE_SCAN_SIZE) break;
     cursor = String(rows[rows.length - 1]!.id);
   }
   return out;
+}
+
+/** A page that may also carry the server's row-count estimate (`Prefer: count=planned`). */
+export interface CountedPageResult<T> extends PageResult<T> {
+  count?: number | null;
+}
+
+/** Most boundary probes one scan sends: 8 probes cover 9,000 rows in three round trips; a longer list reads its tail by keyset. */
+const MAX_RANGE_PROBES = 8;
+
+/**
+ * KEYSET paging in a fixed number of round trips instead of one per 1,000 rows (PERF-1129). On a phone every
+ * sequential page costs a round trip plus a preflight, so five pages cost five of them.
+ *
+ *   1. Page 1, by keyset, with the server's planned row count.
+ *   2. A full page 1 and a count of 2,000 or more: `floor(count / 1000) - 1` tiny probes, in parallel, each naming the id
+ *      at row 1,999 / 2,999 / … — these are only the edges between ranges.
+ *   3. Every range `(edge k, edge k+1]` plus the open tail after the last edge, in parallel. Each range is read by
+ *      keyset like any other scan, and continues by keyset if concurrent inserts made it hold more than one page.
+ *
+ * The ranges are CONTIGUOUS and DISJOINT by id, so a concurrent write can neither duplicate nor skip a row inside
+ * the scan — the property every money sum relies on. The count is only a hint: a low estimate leaves a longer
+ * keyset tail (more round trips, same rows), a high one makes the last probes come back empty. A probe that is
+ * not strictly after the previous edge (rows deleted between the parallel probes) ends the edge list there, and
+ * the open tail covers the rest. `page`/`boundaryAt` must apply the SAME filters and `order('id')`.
+ */
+export async function fetchAllRowsByKeysetRanges<T extends { id: string }>(
+  page: (afterId: string | null, limit: number, upToId: string | null, withCount: boolean) => PromiseLike<CountedPageResult<T>>,
+  boundaryAt: (offset: number) => PromiseLike<PageResult<{ id: string }>>,
+  onPage?: (rows: T[]) => void,
+): Promise<T[]> {
+  /** One range by keyset: after `from` (exclusive), up to `upTo` (inclusive, or open). */
+  const readRange = async (from: string | null, upTo: string | null, first?: CountedPageResult<T>): Promise<T[]> => {
+    const out: T[] = [];
+    let cursor = from;
+    let result = first;
+    for (;;) {
+      result ??= await page(cursor, PAGE_SCAN_SIZE, upTo, false);
+      if (result.error) throw new AppError(result.error.message, result.error.code);
+      const rows = result.data ?? [];
+      result = undefined;
+      onPage?.(rows);
+      for (const row of rows) out.push(row);
+      if (rows.length < PAGE_SCAN_SIZE) return out;
+      cursor = String(rows[rows.length - 1]!.id);
+      if (upTo !== null && cursor >= upTo) return out;
+    }
+  };
+
+  const first = await page(null, PAGE_SCAN_SIZE, null, true);
+  if (first.error) throw new AppError(first.error.message, first.error.code);
+  const firstRows = first.data ?? [];
+  const probes = Math.min(MAX_RANGE_PROBES, Math.floor((first.count ?? 0) / PAGE_SCAN_SIZE) - 1);
+  if (firstRows.length < PAGE_SCAN_SIZE || probes < 1) return readRange(null, null, first);
+
+  const edges: string[] = [String(firstRows[firstRows.length - 1]!.id)];
+  const found = await Promise.all(Array.from({ length: probes }, (_, i) => boundaryAt((i + 2) * PAGE_SCAN_SIZE - 1)));
+  for (const { data, error } of found) {
+    if (error) throw new AppError(error.message, error.code);
+    const id = data?.[0]?.id;
+    if (id === undefined || String(id) <= edges[edges.length - 1]!) break;
+    edges.push(String(id));
+  }
+  onPage?.(firstRows);
+  const ranges = await Promise.all(edges.map((edge, i) => readRange(edge, i + 1 < edges.length ? edges[i + 1]! : null)));
+  return [...firstRows, ...ranges.flat()];
 }
 
 /**

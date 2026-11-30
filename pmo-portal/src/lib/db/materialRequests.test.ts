@@ -92,6 +92,25 @@ describe('AC-MRQ-013 waiting for me (unit half)', () => {
   });
 });
 
+describe('PERF-3182 the approvals inbox headers', () => {
+  const header = (id: string) => ({ id, number: `MR-${id}`, work_order_id: 'w1', project_id: 'p1', status: 'pending', needed_by: '2026-12-01', created_at: '2026-11-01T00:00:00Z', work_order: { wo_number: 'WO-1', title: 'Slab' } });
+  it('starts every chunk of ids together instead of one read after another', () => {
+    const ids = Array.from({ length: 250 }, (_, i) => `id-${i}`);
+    void dal.listMaterialRequestHeaders(ids);
+    // nothing has been awaited yet: a sequential loop would have asked for the first chunk only
+    expect((h.calls.in as unknown[]).length).toBe(3);
+  });
+  it('returns the rows of every chunk, in the order of the ids asked for', async () => {
+    h.result.value = { data: [header('a')], error: null };
+    const rows = await dal.listMaterialRequestHeaders(Array.from({ length: 150 }, (_, i) => `id-${i}`));
+    expect(rows.map((r) => r.id)).toEqual(['a', 'a']);
+  });
+  it('fails when any chunk fails, never returning a partial list', async () => {
+    h.result.value = { data: null, error: { message: 'boom', code: '500' } };
+    await expect(dal.listMaterialRequestHeaders(Array.from({ length: 150 }, (_, i) => `id-${i}`))).rejects.toBeTruthy();
+  });
+});
+
 describe('material request writes', () => {
   it('FR-MRQ-001 saveDraft sends the header and lines and a client request id — never org_id', async () => {
     h.result.value = { data: 'mr1', error: null };

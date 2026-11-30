@@ -48,8 +48,16 @@ const project = {
   tax_treatment: 'inclusive',
 } as unknown as ProjectWithRefs;
 
-const enCatalogue = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/common.json'), 'utf8')) as Record<string, unknown>;
-const idCatalogue = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/common.json'), 'utf8')) as Record<string, unknown>;
+const enCatalogue = {
+  ...(JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/common.json'), 'utf8')) as Record<string, unknown>),
+  // The app reads `commonPages` as the second fallback namespace (src/lib/i18n), so its keys resolve as if they were in `common`.
+  ...(JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/commonPages.json'), 'utf8')) as Record<string, unknown>),
+};
+const idCatalogue = {
+  ...(JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/common.json'), 'utf8')) as Record<string, unknown>),
+  // The app reads `commonPages` as the second fallback namespace (src/lib/i18n), so its keys resolve as if they were in `common`.
+  ...(JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/commonPages.json'), 'utf8')) as Record<string, unknown>),
+};
 const enProjectCatalogue = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/project.json'), 'utf8')) as Record<string, unknown>;
 const idProjectCatalogue = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/id/project.json'), 'utf8')) as Record<string, unknown>;
 const enFinanceCatalogue = JSON.parse(readFileSync(join(process.cwd(), 'public/locales/en/finance.json'), 'utf8')) as Record<string, unknown>;

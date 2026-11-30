@@ -17,6 +17,7 @@ import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 
 interface ProjectTableColumnInputs {
   filtered: ProjectWithRefs[];
+  availability?: Record<string, { hasBudget: boolean; hasBudgetUsed: boolean; hasDelivery: boolean; hasActual: boolean; restricted: boolean }>;
   deliverySummary: ReturnType<typeof useProjectsDeliverySummary>['data'];
   deliveryPending: boolean;
   deliveryError: boolean;
@@ -36,13 +37,13 @@ interface ProjectTableColumnInputs {
   t: TFunction;
 }
 
-export function projectTableColumns({ filtered, deliverySummary, deliveryPending, deliveryError, projectMoney,
+export function projectTableColumns({ filtered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney,
   moneyPending, moneyError, canViewMoney, viewerId, isAtRiskActual, isOverBudget = () => false, lateDays = () => null,
   onOpen, onPrefetch, t }: ProjectTableColumnInputs) {
   // An internal project has no customer contract: its Contract cell is absent (—), never a figure.
   const contractAbsent = (p: ProjectWithRefs) => INTERNAL_STATUSES.includes(p.status as string) || p.contract_value == null;
-  const hasDeliveryData = deliveryPending || deliveryError || filtered.some((project) => deliverySummary?.[project.id]?.deliveryPct != null);
-  const hasBudgetData = moneyPending || moneyError || filtered.some((project) => projectMoney?.[project.id]?.hasActiveBudget);
+  const hasDeliveryData = deliveryPending || deliveryError || filtered.some((project) => availability?.[project.id]?.hasDelivery ?? (deliverySummary?.[project.id]?.deliveryPct != null));
+  const hasBudgetData = moneyPending || moneyError || filtered.some((project) => availability?.[project.id]?.hasBudget ?? projectMoney?.[project.id]?.hasActiveBudget);
   // #2060: the table renders the SAME Actual the Cards view does, from the same collection read.
   const actualPosition = (project: ProjectWithRefs) => deriveCollectionActual({
     projectCurrency: project.currency,
@@ -55,6 +56,8 @@ export function projectTableColumns({ filtered, deliverySummary, deliveryPending
   // (no data, no error) has nothing to set up, so it gets no line.
   const actualHidden = !moneyPending && (moneyError || projectMoney !== undefined) && filtered.length > 0
     && filtered.every((project) => {
+      const fact = availability?.[project.id];
+      if (typeof fact?.hasActual === 'boolean') return !fact.hasActual && !fact.restricted;
       const position = actualPosition(project);
       return !position.text && !position.restricted;
     });
@@ -398,13 +401,13 @@ export function projectTableColumns({ filtered, deliverySummary, deliveryPending
   // A reason is named only for a column that stays on screen: some rows carry the figure, some the dash.
   const mixed = (absent: (p: ProjectWithRefs) => boolean) => filtered.some(absent) && filtered.some((p) => !absent(p));
   if (shown('contract') && mixed(contractAbsent)) reasons.push(t('projects:absence.internal', 'internal'));
-  if (shown('actual') && !moneyPending && !moneyError && mixed((p) => { const position = actualPosition(p); return !position.text && !position.restricted; })) {
+  if (shown('actual') && !moneyPending && !moneyError && mixed((p) => { const fact = availability?.[p.id]; if (typeof fact?.hasActual === 'boolean') return !fact.hasActual && !fact.restricted; const position = actualPosition(p); return !position.text && !position.restricted; })) {
     reasons.push(t('projects:absence.noSpending', 'no spending linked'));
   }
-  if (shown('progress') && !deliveryPending && !deliveryError && mixed((p) => deliverySummary?.[p.id]?.deliveryPct == null)) {
+  if (shown('progress') && !deliveryPending && !deliveryError && mixed((p) => !(availability?.[p.id]?.hasDelivery ?? (deliverySummary?.[p.id]?.deliveryPct != null)))) {
     reasons.push(t('projects:absence.noPhases', 'no phases'));
   }
-  if (shown('budget-used') && !moneyPending && !moneyError && mixed((p) => typeof budgetExport(p) === 'string')) {
+  if (shown('budget-used') && !moneyPending && !moneyError && mixed((p) => !(availability?.[p.id]?.hasBudgetUsed ?? (typeof budgetExport(p) !== 'string')))) {
     reasons.push(t('projects:absence.noBudget', 'no budget'));
   }
   const absenceNote = reasons.length > 0 ? t('projects:absence.note', '— : {{reasons}}', { reasons: reasons.join(' · ') }) : null;

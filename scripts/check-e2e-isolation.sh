@@ -58,6 +58,20 @@ check_dir() {
     if grep -vE '^\s*(//|\*|/\*)' "$f" | grep -qE "process\\.env\\.CI"; then
       echo "  gates on process.env.CI — gate on the dependency instead (e.g. SUPABASE_FUNCTIONS_URL): $f" >&2; rc=1
     fi
+    # ⚑ #3186: Sign out is GLOBAL — it deletes every refresh token of that user, including the shared
+    # fixture session signIn() replays, so every later spec signing in as that seed user lands on /login
+    # once its access token expires (long lanes). A spec may click Sign out only as its own throwaway
+    # user: the last sign-in before each sign-out must not be a literal seed email.
+    if grep -vE '^\s*(//|\*|/\*)' "$f" | grep -qiE "name: /\^?sign out"; then
+      if awk '
+        /(signIn|login)\(page, *'"'"'[^'"'"']*@(acme|pmo)\.test'"'"'/ { seed = 1; next }
+        /(signIn|login)\(|\.signIn\(/ { seed = 0 }
+        /^\s*(\/\/|\*)/ { next }
+        /name: \/\^?sign out/ { if (seed) bad = 1 }
+        END { exit bad ? 0 : 1 }' "$f"; then
+        echo "  signs out as a shared seed user (global sign-out kills its fixture session) — use throwawayLike() from e2e/support/throwawaySession.ts: $f" >&2; rc=1
+      fi
+    fi
   done < <(find "$root/e2e" -name '*.spec.ts' | sort)
   # isVisible/isHidden/isEnabled return at once; their `timeout` option is ignored, so a call that
   # passes one reads as a wait and is not (a test race). Use expect(...).toBeVisible() etc. instead.
@@ -88,6 +102,11 @@ if [[ "${1:-}" == "--self-test" ]]; then
   printf '// @e2e-isolation: read-only\nconst SERVED = !process.env.CI;\n' > "$tmp/e2e/cigate.spec.ts"
   if check_dir "$tmp" >/dev/null 2>&1; then echo "self-test FAIL: process.env.CI gate not caught" >&2; exit 1; fi
   rm "$tmp/e2e/cigate.spec.ts"
+  printf '// @e2e-isolation: read-only\nawait signIn(page, '"'"'pm@acme.test'"'"');\nawait page.getByRole('"'"'menuitem'"'"', { name: /sign out/i }).click();\n' > "$tmp/e2e/signout.spec.ts"
+  if check_dir "$tmp" >/dev/null 2>&1; then echo "self-test FAIL: sign-out as a shared seed user not caught" >&2; exit 1; fi
+  printf '// @e2e-isolation: self-isolated\nawait signIn(page, '"'"'pm@acme.test'"'"');\nawait user.signIn(page);\nawait page.getByRole('"'"'menuitem'"'"', { name: /sign out/i }).click();\nawait signIn(page, '"'"'admin@acme.test'"'"');\n' > "$tmp/e2e/signout.spec.ts"
+  check_dir "$tmp" >/dev/null 2>&1 || { echo "self-test FAIL: throwaway sign-out flagged" >&2; exit 1; }
+  rm "$tmp/e2e/signout.spec.ts"
   mkdir -p "$tmp/e2e/support"
   printf 'await page.getByRole("menu").isVisible({ timeout: 2000 });\n' > "$tmp/e2e/support/nowait.ts"
   if check_dir "$tmp" >/dev/null 2>&1; then echo "self-test FAIL: non-waiting isVisible with timeout not caught" >&2; exit 1; fi

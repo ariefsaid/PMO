@@ -21,6 +21,7 @@ import { can } from '@/src/auth/policy';
 import { useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useProjects } from '@/src/hooks/useProjects';
+import { useNearViewport, whenBrowserIdle } from '@/src/hooks/useNearViewport';
 import { useProjectManagementOverview, useProjectsDelivery, useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
 import { useFinancePosition } from '@/src/hooks/useFinancePosition';
 import { useErpPurchases } from '@/src/hooks/useErpPurchases';
@@ -51,6 +52,7 @@ import { BudgetReviewCard, FinanceAnalysis, PHONE_TABLE_HOLD, ReadyToPayCard } f
 import { useSupplierUnpaid } from './financeData';
 import { InvoicedCollectedCard, LossReasonsCard, PurchasingCard, ReceivablesAgeCard, SalesOverviewCard } from './OverviewCards';
 import { ApprovalItems } from './ApprovalItems';
+import { scopeLabelText } from '@/src/lib/approvals/waitingKinds';
 import { FindingLine, PipelineCurrencyReport, UncheckedReport } from './FindingLine';
 import { ProjectHealthCard } from './ProjectHealthCard';
 import { FinancesCard, LeftToBillSection } from './FinancesCard';
@@ -77,9 +79,35 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const overview = useHomeLayout().homeLayout === 'overview';
   const canOpenAccounting = can('edit', 'budgetLine', { realRole });
   const periodState = usePeriod();
-  const figures = useCompanyFigures(periodState.period);
+  // #3180: below the first screen, each section's reads start when it comes near the viewport, not on mount.
+  // The focused layout has no such sections to watch, so it reads everything at once as before.
+  const [bandRef, bandNear] = useNearViewport();
+  const [billingRef, billingNear] = useNearViewport();
+  const [salesRef, salesNear] = useNearViewport();
+  const [workOrdersRef, workOrdersNear] = useNearViewport();
+  const [workInHandRef, workInHandNear] = useNearViewport();
+  const [portfolioRef, portfolioNear] = useNearViewport();
+  const [readyRef, readyNear] = useNearViewport();
+  // Sections below the first screen also start once the first screen has settled and the browser is idle, so the page
+  // settles without a scroll; the burst stays in two parts (first screen, then the rest).
+  const [afterFirstScreen, setAfterFirstScreen] = React.useState(false);
+  const near = (seen: boolean) => !overview || seen || afterFirstScreen;
+  // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
+  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) });
+  // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
+  const financeNear = near(billingNear) || figures.mayBeEmpty;
+  const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;
   const needs = useNeedsYou(role);
-  const projects = useProjects();
+  // The executive dashboard read and the waits-on-you reads are the first screen's on any size of screen. Waiting on them, not on
+  // every read in flight: shell reads and polling may never all be idle at once, which would hold the rest back for good.
+  const firstScreenSettled = !figures.dashboardPending && !needs.isPending;
+  React.useEffect(() => {
+    if (!overview || afterFirstScreen || !firstScreenSettled) return;
+    return whenBrowserIdle(() => setAfterFirstScreen(true));
+  }, [overview, afterFirstScreen, firstScreenSettled]);
+  // The portfolio table is the only overview reader of the project list, and only with management views on.
+  const projectsWanted = managementViewsEnabled && (near(portfolioNear) || figures.mayBeEmpty) || !overview;
+  const projects = useProjects({ enabled: projectsWanted });
   const portfolioProjects = managementViewsEnabled
     ? (projects.data ?? []).filter((project) => ON_HAND_STATUSES.includes(project.status))
     : [];
@@ -88,19 +116,22 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const portfolioDelivery = useProjectsDeliverySummary(portfolioIds);
   const finance = role === 'Finance';
   // #3045: only Finance's Ready to pay list needs the purchase rows; every home figure comes summed from the server.
-  const procurements = useProcurements({ lean: true, enabled: finance });
-  const pipeline = useSalesPipeline();
+  const financeReads = finance && financeNear;
+  // The home's narrow Vendor Invoiced read feeds only the Ready to pay card, far down the page.
+  const purchaseReads = finance && (near(readyNear) || figures.mayBeEmpty);
+  const procurements = useProcurements({ homeReadyToPay: true, enabled: purchaseReads });
+  const pipeline = useSalesPipeline({ enabled: near(salesNear) || figures.mayBeEmpty });
   const budgetReview = useFinanceBudgetReview();
   const orgCurrency = useOrgCurrency();
   const data = figures.dashboard;
   // Finance's billing chart grows to the ageing list beside it on a wide screen; on a phone it is the usual chart height.
   const wide = useIsDesktop(900);
-  const unpaidOf = useSupplierUnpaid(finance);
-  const financePosition = useFinancePosition(finance);
+  const unpaidOf = useSupplierUnpaid(purchaseReads, procurements.data);
+  const financePosition = useFinancePosition(financeReads, { purchases: false });
   // Finance only: the Ready to pay list's linked accounting documents; present so Retry can re-run it.
-  const erpPurchases = useErpPurchases(undefined, { enabled: finance });
+  const erpPurchases = useErpPurchases(undefined, { enabled: purchaseReads });
   // refetch() runs even a disabled query, so the rows are re-read only where they are read at all.
-  const refetchPurchaseRows = () => { if (finance) { void procurements.refetch(); void erpPurchases.refetch(); } };
+  const refetchPurchaseRows = () => { if (purchaseReads) { void procurements.refetch(); void erpPurchases.refetch(); } };
   const [refreshToken, setRefreshToken] = React.useState(0);
   const todayFigure = (id: string) => figures.today.find((figure) => figure.id === id);
   // ponytail: one browser-wide hint (not per organisation); a sign-in to a different organisation can still jump once.
@@ -158,7 +189,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const refresh = () => {
     figures.todayRetry(); figures.periodRetry(); figures.dashboardRetry(); figures.pipelineRetry(); needs.refetch();
     refetchPurchaseRows(); void budgetReview.refetch();
-    void projects.refetch();
+    if (projectsWanted) void projects.refetch();
     if (finance) void financePosition.retry();
     if (attention.length > 0) void healthDelivery.refetch();
     figures.trendRetry();
@@ -315,7 +346,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const analysis = finance ? <>{planCard}<FinanceAnalysis /></> : (
     <>
       {planCard}
-      <Card><CardPad><WinRateCard currency={orgCurrency} range={figures.winRateRange} hidePeriodControl embedded helpInPage /></CardPad></Card>
+      <Card><CardPad><WinRateCard currency={orgCurrency} range={figures.winRateRange} hidePeriodControl embedded helpInPage enabled={figures.periodKnown} /></CardPad></Card>
       {purchasingCard}
       {billingCard}
     </>
@@ -442,16 +473,20 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
         budgetLinkOnOverBudget={finance} />
     );
-    const approvalsTotal = needs.approvals?.length ?? 0;
+    const availableApprovals = needs.availableApprovals ?? needs.approvals;
+    const approvalsTotal = availableApprovals?.length ?? 0;
     const otherWaits = waitRows.filter((row) => row.id !== 'approvals');
     const nothingYet = otherWaits.length === 0 && approvalsTotal === 0;
     // The badge counts the items themselves (each approval, each invoice in a row), never the number of rows.
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     const waits = (
-      <DashboardWaitsOnYou plain count={waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} className="max-[899px]:order-3" rows={otherWaits}
+      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} className="max-[899px]:order-3" rows={otherWaits}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
-        lead={needs.approvals && needs.approvals.length > 0 ? <ApprovalItems entries={needs.approvals} /> : undefined}
-        actions={approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
+        lead={availableApprovals?.length || needs.approvalsPendingKinds?.length ? <>
+          {availableApprovals && <ApprovalItems entries={availableApprovals} />}
+          {needs.approvalsPendingKinds?.map((kind) => <li key={kind} role="status" className="py-2.5 text-control text-muted-foreground">{scopeLabelText(kind, (key, fallback) => t(key, fallback))}: {t('common:loading', 'Loading…')}</li>)}
+        </> : undefined}
+        actions={!needs.approvalsPending && !needs.approvalsError && approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
     );
     const firstRow = (
       <>
@@ -466,7 +501,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     );
     // Money in: invoiced and collected by month beside what is left to bill on signed work (one band, one card).
     const billingBand = (
-      <Card data-testid="billing" className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-6')}>
+      <div ref={billingRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-6')}>
+      <Card data-testid="billing">
         <CardHead level={2} actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
         {/* With the monthly chart withheld (too few months), what is left to bill takes the whole card. */}
         <CardPad className="grid gap-x-[var(--space-panel-gap)] gap-y-5 min-[900px]:grid-cols-12 min-[900px]:[&>:only-child]:col-span-12">
@@ -478,6 +514,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           </div>
         </CardPad>
       </Card>
+      </div>
     );
     const portfolio = managementViewsEnabled
       ? <ProjectPortfolioTable rows={portfolioRows} pending={portfolioPending} error={portfolioError} retry={retryPortfolio} />
@@ -487,12 +524,14 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const lowerRows = finance ? (
       <>
         <div className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-7')}>{overdueCard}</div>
-        <div className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-9')}>{readyCard}</div>
+        <div ref={readyRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-9')}>{readyCard}</div>
       </>
     ) : (
       <>
-        <SalesOverviewCard wide className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-8')} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
-          aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} />} />
+        <div ref={salesRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-8')}>
+        <SalesOverviewCard wide readsEnabled={salesReads} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
+          aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} enabled={salesReads} />} />
+        </div>
       </>
     );
     return (
@@ -518,17 +557,17 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
           <div data-testid="home-grid" className="grid items-start gap-[var(--space-panel-gap)] max-[899px]:grid-cols-1 min-[900px]:grid-cols-12">
             {firstRow}
-            <div className="min-w-0 max-[899px]:order-5 min-[900px]:col-span-12">{band}</div>
+            <div ref={bandRef} className="min-w-0 max-[899px]:order-5 min-[900px]:col-span-12">{band}</div>
             {billingBand}
             {lowerRows}
-            <div className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-10')}>
-              <WorkOrdersTile />
+            <div ref={workOrdersRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-10')}>
+              <WorkOrdersTile enabled={near(workOrdersNear)} />
             </div>
-            <div className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-11')}>
-              <WorkInHandSummary testId="dashboard-work-in-hand" />
+            <div ref={workInHandRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-11')}>
+              <WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} />
             </div>
           </div>
-          {portfolio}
+          {portfolio && <div ref={portfolioRef}>{portfolio}</div>}
           {finance && <Analysis title={t('home.analysis', 'Analysis')}><FinanceAnalysis /></Analysis>}
         </div>
       </FigureScope>

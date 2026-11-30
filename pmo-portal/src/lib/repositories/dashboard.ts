@@ -6,6 +6,7 @@ import {
   getLossBreakdown,
   getSalesPipeline,
   getFinanceBudgetReview,
+  listDealProjects,
 } from '@/src/lib/db/dashboard';
 import { wrap } from './repositoryErrors';
 import type { DashboardRepository } from './contracts/dashboard';
@@ -17,4 +18,5 @@ export const dashboardRepository: DashboardRepository = {
   lossBreakdown: (from, to) => wrap(() => getLossBreakdown(from, to)),
   salesPipeline: () => wrap(() => getSalesPipeline()),
   financeBudgetReview: () => wrap(() => getFinanceBudgetReview()),
+  dealProjects: (statuses) => wrap(() => listDealProjects(statuses)),
 };

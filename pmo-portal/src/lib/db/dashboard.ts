@@ -1,5 +1,6 @@
 import type { ProjectClassification } from '../projectClassification';
 import { supabase } from '@/src/lib/supabase/client';
+import { fetchAllPages } from '@/src/lib/pagedRead';
 import { toIso } from '@/src/lib/calendar/monthMatrix';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
@@ -272,6 +273,28 @@ export async function getLossBreakdown(from?: Date, to?: Date): Promise<LossBrea
   const { data, error } = await supabase.rpc('get_loss_breakdown', { p_from, p_to });
   if (error) throw new Error(error.message);
   return data as unknown as LossBreakdown;
+}
+
+/** What a Won or Lost card needs from a project (the same fields `projects.*` gave, without the ~50 others the Sales page never shows). */
+export type DealProjectRow = Pick<Tables<'projects'>,
+  'id' | 'name' | 'short_name' | 'pmo_project_number' | 'code' | 'status' | 'contract_value' | 'currency' | 'tax_treatment' | 'tax_rate'
+  | 'tax_base_numerator' | 'tax_base_denominator' | 'get_probability' | 'end_client_id' | 'last_update' | 'contract_date' | 'decided_at'
+  | 'service_line' | 'sector' | 'location' | 'award_type' | 'bidding_entity'> & {
+  client: { name: string; short_name?: string | null } | null;
+  end_client: { name: string; short_name?: string | null } | null;
+  pm: { full_name: string } | null;
+};
+
+const DEAL_SELECT = 'id,name,short_name,pmo_project_number,code,status,contract_value,currency,tax_treatment,tax_rate,tax_base_numerator,tax_base_denominator,get_probability,end_client_id,last_update,contract_date,decided_at,service_line,sector,location,award_type,bidding_entity,'
+  + 'client:companies!projects_client_id_fkey(name,short_name),end_client:companies!projects_end_client_id_fkey(name,short_name),pm:profiles!projects_project_manager_id_fkey(full_name)';
+
+/**
+ * The unarchived projects in the given statuses, for the Sales page's Won and Lost columns: the rows `listProjects({ statuses })` returns
+ * (same table, same row access, same filter and order), narrowed to the columns a deal card shows.
+ */
+export async function listDealProjects(statuses: readonly ProjectStatus[]): Promise<DealProjectRow[]> {
+  return fetchAllPages<DealProjectRow>((from, to) => supabase.from('projects').select(DEAL_SELECT)
+    .in('status', statuses as ProjectStatus[]).is('archived_at', null).order('id', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: DealProjectRow[] | null; error: { message: string; code?: string } | null }>);
 }
 
 /**

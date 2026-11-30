@@ -107,17 +107,17 @@ beforeEach(() => { h.dash = { ...base }; h.win = null; h.pack = pack; h.procurem
 afterEach(async () => { await act(async () => { await i18next.changeLanguage('en'); }); });
 
 describe('company dashboard procurement reads (PERF-FIN-1)', () => {
-  it('fetches the org procurement list once, routed, and renders the company figures', async () => {
+  it('fetches the narrow ready-to-pay list once, routed, and renders the company figures', async () => {
     renderExec();
     const figures = await screen.findByRole('region', { name: /Company figures|Angka perusahaan/ });
     const label = await within(figures).findByText('Invoiced', { exact: true });
     expect(label.parentElement?.parentElement?.parentElement).toHaveTextContent('$0');
     await waitFor(() => expect(h.procurementList).toHaveBeenCalled());
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-        // fix-waiting: the shared waiting list reads the small Requested-only list; the organisation's lean list is still read exactly once.
-    const leanReads = h.procurementList.mock.calls.filter(([filter]) => (filter as { lean?: boolean } | undefined)?.lean === true);
-    expect(leanReads).toHaveLength(1);
-    expect(leanReads[0][0]).toEqual({ lean: true });
+    const homeReads = h.procurementList.mock.calls.filter(([filter]) => (filter as { homeReadyToPay?: boolean } | undefined)?.homeReadyToPay);
+    expect(homeReads).toHaveLength(1);
+    expect(homeReads[0][0]).toEqual({ homeReadyToPay: true });
+    expect(h.procurementList.mock.calls.some(([filter]) => (filter as { lean?: boolean } | undefined)?.lean)).toBe(false);
   });
 
   it('shows and retries a failed supplier figures read on the Executive company home', async () => {
@@ -142,15 +142,14 @@ describe('company dashboard procurement reads (PERF-FIN-1)', () => {
 });
 
 describe('company dashboard layout stability (CLS) and loading gates', () => {
-  it('while the procurement list loads, the figures band shows its figures, the supplier side holds a loading state and the approvals line keeps its loaded height', () => {
+  it('while procurement loads, settled figures remain visible and procurement is explicitly pending', () => {
     h.procurementList.mockReset().mockReturnValue(new Promise(() => {}));
     h.supplierTotals.mockReset().mockReturnValue(new Promise(() => {}));
     renderExec();
     const band = screen.getByRole('region', { name: 'Company figures' });
     expect(within(band).queryAllByTestId('kpi-skeleton')).toHaveLength(0);
     expect(within(screen.getByTestId('owed-to-suppliers')).getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
-    // The approvals list holds its rows while the queue loads (row silhouettes, not a collapsed line).
-    const approvals = within(screen.getByTestId('waits-on-you')).getAllByTestId('liststate-loading')[0];
-    expect(approvals.querySelectorAll('[data-skeleton-shape="items"] > *').length).toBeGreaterThanOrEqual(3);
+    expect(within(screen.getByTestId('waits-on-you')).getByText(/Procurement.*Loading/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('waits-on-you')).queryByText('Nothing waits on you.')).toBeNull();
   });
 });

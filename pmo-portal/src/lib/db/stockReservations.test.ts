@@ -34,6 +34,12 @@ describe('stockReservations DAL', () => {
     expect(rows).toEqual([{ itemId: 'i', warehouseId: 'w', qtyOnHand: '10', reservedQty: '4', freeQty: '6', shortBy: '0', reservations: [{ reservationId: 'r', workOrderId: 'wo', workOrderNumber: 'WO-1', workOrderTitle: 'Slab', remainingQty: '4', expiresOn: null }] }]);
   });
 
+  it('AC-RSV-017 the stock screen asks only for the pairs that hold a reservation (the reply is those rows, not every item at every location)', async () => {
+    h.queue.push({ data: [], error: null });
+    await getFreeReserved(undefined, undefined, true);
+    expect(h.rpc).toHaveBeenCalledWith('get_stock_free_reserved', { p_warehouse_id: null, p_item_id: null, p_reserved_only: true });
+  });
+
   it('AC-RSV-007 settings read as off when absent, and write the mode, role and label', async () => {
     h.queue.push({ data: null, error: null });
     expect(await getReservationSettings()).toEqual({ enabled: false, borrowMode: 'approve', borrowRole: null, borrowLabel: null });

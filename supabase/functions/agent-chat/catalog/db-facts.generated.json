@@ -42596,6 +42596,13 @@
     },
     {
       "schema": "public",
+      "name": "budget_activator",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "budget_archive_target_inventory",
       "arguments": "p_version_id uuid",
       "argumentNames": [
@@ -47215,10 +47222,11 @@
     {
       "schema": "public",
       "name": "get_stock_free_reserved",
-      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_item_id uuid DEFAULT NULL::uuid",
+      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_item_id uuid DEFAULT NULL::uuid, p_reserved_only boolean DEFAULT false",
       "argumentNames": [
         "p_warehouse_id",
-        "p_item_id"
+        "p_item_id",
+        "p_reserved_only"
       ],
       "execute": true
     },
@@ -51336,6 +51344,13 @@
     },
     {
       "schema": "public",
+      "name": "my_waiting_for_you_count",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "my_waiting_work_order_steps",
       "arguments": "",
       "argumentNames": [
@@ -53959,6 +53974,26 @@
         "earned_quantity",
         "rate",
         "earned_value"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_list_health",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_list_money_availability",
+      "arguments": "p_ids uuid[]",
+      "argumentNames": [
+        "p_ids",
+        "project_id",
+        "has_budget",
+        "has_actual",
+        "restricted"
       ],
       "execute": true
     },
@@ -60382,6 +60417,18 @@
       "arguments": "",
       "argumentNames": null,
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "vendor_ap_aging_totals",
+      "arguments": "p_company_id uuid",
+      "argumentNames": [
+        "p_company_id",
+        "currency",
+        "unpaid_amount",
+        "over60_amount"
+      ],
+      "execute": true
     },
     {
       "schema": "public",

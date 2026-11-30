@@ -4,6 +4,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { trackAuthLogoutSucceeded } from '@/src/lib/analytics';
 import { queryClient } from '@/src/lib/queryClient';
 import { startQueryPersistence, stopQueryPersistence } from '@/src/lib/queryPersistence';
+import { purgeNonBuildCaches } from '@/src/lib/pwa';
 import { AuthContext, type Profile } from './AuthContext';
 import { readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
 
@@ -149,7 +150,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .getSession()
       .then(({ data }) => { if (!authEventReceived) void apply(data.session); })
       .catch(() => { if (!authEventReceived) void apply(null); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      // #3027: nothing but build files may stay on the device after sign-out or an account switch.
+      if (e === 'SIGNED_OUT') void purgeNonBuildCaches();
       authEventReceived = true;
       void apply(s);
     });

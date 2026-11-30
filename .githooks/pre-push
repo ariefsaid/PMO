@@ -1,9 +1,13 @@
 #!/bin/sh
 # Refuse a push CI will test unless the rules were read for this commit; refuse a fourth round without the
-# owner's OK. Rules: docs/ci-push-rules.md. Logic and self-test: scripts/ci-round.sh.
+# owner's OK; refuse commits carrying attribution. Rules: docs/ci-push-rules.md. Logic and self-test: scripts/ci-round.sh.
 root="$(git rev-parse --show-toplevel)"
 while read -r _local sha ref _remote; do
   case "$sha" in 0000000000000000000000000000000000000000) continue ;; esac   # branch deletion
-  case "$ref" in refs/heads/*) "$root/scripts/ci-round.sh" check "${ref#refs/heads/}" "$sha" || exit 1 ;; esac
+  case "$ref" in refs/heads/*)
+    "$root/scripts/ci-round.sh" check "${ref#refs/heads/}" "$sha" || exit 1
+    # the same author/committer/trailer check CI's checks job runs, so CI never sees an attributed commit
+    node "$root/scripts/check-no-attribution.mjs" origin/dev "$sha" || exit 1 ;;
+  esac
 done
 exit 0

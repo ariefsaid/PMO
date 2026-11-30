@@ -14,7 +14,7 @@ export { procurementsKey } from './approvalsQueryKeys';
  * adds the batched money/stage inputs needed by the shared procurement block under a third cache key.
  * `status: 'Requested'` is the approvals queue (Approvals page, nav count, approval tiles): the default row, server-filtered, under its own key.
  */
-export function useProcurements(opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; status?: 'Requested'; enabled?: boolean; scopeUserId?: string }) {
+export function useProcurements(opts?: { withRefs?: boolean; withSharedDetails?: boolean; lean?: boolean; homeReadyToPay?: boolean; status?: 'Requested'; enabled?: boolean; scopeUserId?: string }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const withRefs = opts?.withRefs === true;
@@ -22,8 +22,8 @@ export function useProcurements(opts?: { withRefs?: boolean; withSharedDetails?:
   const lean = opts?.lean === true;
   const requested = opts?.status === 'Requested';
   return useQuery<ProcurementWithRefs[]>({
-    queryKey: requested ? requestedProcurementsKey(orgId) : procurementsKey(orgId, withRefs, withSharedDetails, lean, opts?.scopeUserId),
-    queryFn: () => repositories.procurement.list(requested ? { status: 'Requested' } : lean ? { lean: true } : withSharedDetails
+    queryKey: opts?.homeReadyToPay ? ['procurements', orgId, 'home-ready-to-pay'] : requested ? requestedProcurementsKey(orgId) : procurementsKey(orgId, withRefs, withSharedDetails, lean, opts?.scopeUserId),
+    queryFn: () => repositories.procurement.list(opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : lean ? { lean: true } : withSharedDetails
       ? { withRefs: true, withSharedDetails: true, ...(opts?.scopeUserId ? { scope: { userId: opts.scopeUserId } } : {}) }
       : withRefs ? { withRefs: true } : undefined),
     enabled: Boolean(orgId) && opts?.enabled !== false,

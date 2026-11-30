@@ -1,6 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, toAppError } from '@/src/lib/appError';
-import { listItemTagNames, withStockItemTags, type ReadStockItemTags } from './stockMaster';
+import { listItemTagNames, startTagRead, withStockItemTags, type ReadStockItemTags } from './stockMaster';
 
 /** Quantities and money arrive as decimal strings from the read RPCs and stay strings (NFR-STK-007). Cost keys are absent below rank 20. */
 export interface StockOnHandRow {
@@ -59,6 +59,7 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 const optional = (o: Json, k: string, to: string, out: Json) => { if (o[k] !== undefined) out[to] = o[k]; };
 
 export async function getStockOnHand(f: { warehouseId?: string; itemId?: string; includeZero?: boolean }, readTags: ReadStockItemTags = listItemTagNames): Promise<StockOnHandRow[]> {
+  const tags = startTagRead(readTags);   // asked for with the balances, not after them (speed #3014)
   const { data, error } = await supabase.rpc('get_stock_on_hand', { p_warehouse_id: f.warehouseId, p_item_id: f.itemId, p_include_zero: f.includeZero });
   if (error) throw toAppError(error);
   const rows = ((data ?? []) as Json[]).map((r) => {
@@ -71,7 +72,7 @@ export async function getStockOnHand(f: { warehouseId?: string; itemId?: string;
     if (r.vendor_name != null) out.vendorName = r.vendor_name;
     return out as StockOnHandRow;
   });
-  return withStockItemTags(rows, readTags);
+  return withStockItemTags(rows, () => tags);
 }
 
 export async function getStockAtRisk(): Promise<StockAtRiskRow[]> {

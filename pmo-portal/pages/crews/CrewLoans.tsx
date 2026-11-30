@@ -7,7 +7,7 @@ import {
 } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useCrewMembers, useCrewSchedule, useCrewWorkers, useCrews } from '@/src/hooks/useCrews';
+import { useCrewMembers, useCrewSchedule, useCrewWorkersByIds, useCrews } from '@/src/hooks/useCrews';
 import { useCrewLoanMutations, useCrewLoans, useSupervisorLoanCrews } from '@/src/hooks/useCrewLoans';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import type { CrewLoanRow } from '@/src/lib/repositories/crews';
@@ -23,7 +23,6 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
   const { toast } = useToast();
   const { lend } = useCrewLoanMutations();
   const crews = useCrews();
-  const workers = useCrewWorkers();
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
   const today = useOrgToday();
   const form = useEntityForm({
@@ -33,6 +32,8 @@ const LendWorkerModal: React.FC<{ onClose: () => void; allowedCrewIds?: string[]
     validate: (v) => (v.to && v.from && v.to < v.from ? { to: t('crews:loans.toBeforeFrom', 'The end cannot be before the start') } : {}),
   });
   const members = useCrewMembers(form.values.home || null);
+  // Names for the home crew's people only, not the whole directory.
+  const workers = useCrewWorkersByIds((members.data ?? []).map((m) => m.worker_id));
   const hostSchedule = useCrewSchedule(form.values.host || null);
   // A lent person shows on a roster only on days the host crew is on a work order: say so before lending.
   const uncovered = form.values.host && hostSchedule.data
@@ -112,7 +113,8 @@ export const CrewLoans: React.FC = () => {
   const leadsACrew = !!userId && (crews.data ?? []).some((c) => c.field_controller_id === userId && !c.archived_at);
   const scope = useSupervisorLoanCrews();
   const canManage = may('manage', 'crewLoan', { record: { viewOnly: realRole !== effectiveRole, leadsACrew, supervisesACrew: (scope.data?.length ?? 0) > 0 } });
-  const workers = useCrewWorkers();
+  // Names for the people on the listed loans only, not the whole directory.
+  const workers = useCrewWorkersByIds((loans.data ?? []).map((l) => l.worker_id), on);
   const { endLoan } = useCrewLoanMutations();
   const [lending, setLending] = useState(false);
   const [ending, setEnding] = useState<CrewLoanRow | null>(null);

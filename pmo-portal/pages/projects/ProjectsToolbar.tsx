@@ -1,7 +1,7 @@
 import { ProjectFilterBuilder } from './ProjectFilterBuilder';
 import type { TFunction } from 'i18next';
 import { SearchMini, ViewToggle, MobileToolbarDisclosure, type Column, type IconName } from '@/src/components/ui';
-import { ExportButton } from '@/src/components/export';
+import { ProjectsExportButton } from './ProjectsExportButton';
 import { ImportButton } from '@/src/components/import';
 import { trackFilterApplied } from '@/src/lib/analytics';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
@@ -12,23 +12,22 @@ import { SelectedInView } from './SelectedInView';
 const FILTERS: StatusFilter[] = ['All', 'My Projects', 'Ongoing', 'Completed', 'at-risk'];
 interface ProjectsToolbarInputs {
   model: ReturnType<typeof useProjectListModel>;
-  exportColumns: Column<ProjectWithRefs>[];
+  prepareExport: () => Promise<{ rows: ProjectWithRefs[]; columns: Column<ProjectWithRefs>[] }>;
   t: TFunction;
   canViewMoney: boolean;
   moreOpen: boolean;
   setMoreOpen: (open: boolean) => void;
 }
-export function projectsToolbar({ model, exportColumns, t, canViewMoney, moreOpen, setMoreOpen }: ProjectsToolbarInputs) {
+export function projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen }: ProjectsToolbarInputs) {
   const { isEngineer, setWorkingSet, search, setSearch, filter, view, onViewChange, filtered, filterLabels,
     importDescriptor, budgetImportDescriptor, refetch, tasksPending, tasksError } = model;
   const exportDisabled = isEngineer && filter === 'My Projects' && (tasksPending || tasksError);
   const builder = <ProjectFilterBuilder model={model} t={t} canViewMoney={canViewMoney} />;
   const moreActionsChildren = [
-    <ExportButton
+    <ProjectsExportButton
       key="export"
-      rows={filtered}
-      disabled={exportDisabled}
-      columns={exportColumns}
+      prepare={prepareExport}
+      disabled={exportDisabled || filtered.length === 0}
       entity={t('projects.title', 'Projects')}
       label={t('projects.export', 'Export')}
       onExport={() => setMoreOpen(false)}
@@ -148,7 +147,7 @@ export function projectsToolbar({ model, exportColumns, t, canViewMoney, moreOpe
       panelClassName="mt-1 shadow-md"
     >
       <div className="flex flex-col items-stretch gap-2">
-        <ExportButton rows={filtered} disabled={exportDisabled} columns={exportColumns} entity={t('projects.title', 'Projects')} label={t('projects.export', 'Export')} onExport={() => setMoreOpen(false)} />
+        <ProjectsExportButton prepare={prepareExport} disabled={exportDisabled || filtered.length === 0} entity={t('projects.title', 'Projects')} label={t('projects.export', 'Export')} onExport={() => setMoreOpen(false)} />
         <ImportButton entity="project" descriptor={importDescriptor} onImported={() => void refetch()} label={t('projects.import', 'Import')} />
         <ImportButton entity="budgetLine" label={t('projects.importBudgets', 'Import budgets')} descriptor={budgetImportDescriptor} onImported={() => void refetch()} />
       </div>

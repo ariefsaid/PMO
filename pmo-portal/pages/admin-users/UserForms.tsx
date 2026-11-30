@@ -13,7 +13,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { UserDirectoryRow, UserManagerChoice, UserRole } from '@/src/lib/db/adminUsers';
-import { useRoleLabels } from './roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { BUILT_IN_ROLES, baseLevelOf } from '@/src/auth/builtInRoles';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';

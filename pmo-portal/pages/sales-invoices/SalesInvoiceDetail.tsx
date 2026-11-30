@@ -7,7 +7,7 @@ import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { invoiceTimelineSteps } from './invoiceTimeline';
 import { usePermission } from '@/src/auth/usePermission';
 import { invoiceWaitingForText, useInvoiceApprovalRoute } from '@/src/hooks/useInvoiceApprovalRoute';
-import { useRoleLabels } from '@/pages/admin-users/roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type { UserRole } from '@/src/lib/db/adminUsers';
 import { useInvoicePdfDownload } from '@/src/hooks/useInvoicePdfDownload';
 import { formatCurrency, formatDayYear } from '@/src/lib/format';
