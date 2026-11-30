@@ -38,6 +38,10 @@ on:
   # no PR, i.e. nothing ran pgTAP on it yet).
   workflow_dispatch:
     inputs:
+      read_budget_full:
+        description: Run all read-budget role-route pairs (dedicated rich-seed job)
+        type: boolean
+        default: false
       run_pgtap:
         description: Also run pgTAP (set when no PR's pgtap job covers this branch)
         type: boolean
@@ -1650,3 +1654,36 @@ jobs:
           test "${{ needs.integration-serial.result }}" = success
           test "${{ needs.integration-smoke.result }}" = success
           test "${{ needs.integration-full.result }}" = success
+
+  read-budget:
+    if: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'workflow_dispatch' && inputs.read_budget_full) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
+        with:
+          version: 2.122.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pmo-portal/package-lock.json
+      - run: npm ci --prefix pmo-portal
+      - run: npx --prefix pmo-portal playwright install --with-deps chromium
+      - name: Start isolated local stack
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io supabase start -x studio,realtime,vector
+      - name: Configure local production build
+        run: |
+          eval "$(supabase status -o env)"
+          echo "VITE_SUPABASE_URL=${API_URL}" > pmo-portal/.env.local
+          echo "VITE_SUPABASE_ANON_KEY=${ANON_KEY}" >> pmo-portal/.env.local
+      - name: Rich-seed read ceilings (two workers, 15 minute browser cap)
+        env:
+          PERF_BUDGET_FULL: ${{ inputs.read_budget_full && '1' || '0' }}
+        run: scripts/with-db-lock.sh bash scripts/perf/check-read-budget.sh
