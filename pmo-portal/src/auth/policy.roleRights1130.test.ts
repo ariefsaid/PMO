@@ -1,0 +1,18 @@
+// Role rights mirrored from migrations 2875–2880: each job role is allowed, another job role and a person with no key are refused. UX only; the database decides.
+import { describe, expect, it } from 'vitest';
+import { can, type PolicyContext, type Role } from './policy';
+
+const as = (realRole: Role, builtInRoleKey: string | null, extra: Partial<PolicyContext> = {}): PolicyContext =>
+  ({ realRole, builtInRoleKey, currentUserId: 'me', ...extra });
+
+describe('role rights 2875–2880', () => {
+  it('2875 the billing plan page opens for the Project Control Manager and the Lead Engineer, not another officer or a no-key Engineer', () => {
+    expect(can('view', 'billingPlan', as('Engineer', 'lead_engineer'))).toBe(true);
+    expect(can('view', 'billingPlan', as('Project Manager', 'project_control_manager'))).toBe(true);
+    expect(can('view', 'billingPlan', as('Finance', null))).toBe(true);
+    expect(can('view', 'billingPlan', as('Engineer', 'engineer'))).toBe(false);
+    expect(can('view', 'billingPlan', as('Engineer', null))).toBe(false);
+    expect(can('view', 'billingPlan', as('Project Manager', 'construction_manager'))).toBe(false);
+  });
+
+});

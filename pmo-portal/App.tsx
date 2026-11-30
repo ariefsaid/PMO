@@ -537,6 +537,16 @@ export const FinanceAccessRoute: React.FC<{ children: React.ReactNode }> = ({ ch
   return <>{children}</>;
 };
 
+export const BillingPlanAccessRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const may = usePermission();
+  if (!may('view', 'billingPlan')) {
+    return <AccessDenied title={t('financeHub:hub.noAccessTitle', 'Finance')} sub={t('financeHub:hub.noAccessDescription', 'Finance is available to Finance, Executive and Admin roles.')} onBack={() => navigate('/')} />;
+  }
+  return <>{children}</>;
+};
+
 const WorkInHandAccessRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { t } = useTranslation('workInHand');
   const navigate = useNavigate();
@@ -692,7 +702,7 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/finance', element: <FinanceAccessRoute><FinanceHubPage /></FinanceAccessRoute> },
   { path: '/finance/receivables', element: <FinanceAccessRoute><FeatureRoute feature="revenue" element={<ReceivablesPage />} /></FinanceAccessRoute> },
   { path: '/finance/billing-board', element: <FinanceAccessRoute><FeatureRoute feature="revenue" element={<BillingBoardPage />} /></FinanceAccessRoute> },
-  { path: '/finance/billing-plan', element: <FinanceAccessRoute><FeatureRoute feature="revenue" element={<BillingPlanPage />} /></FinanceAccessRoute> },
+  { path: '/finance/billing-plan', element: <BillingPlanAccessRoute><FeatureRoute feature="revenue" element={<BillingPlanPage />} /></BillingPlanAccessRoute> },
   { path: '/finance/payables', element: <FinanceAccessRoute><FeatureRoute feature="procurement" element={<PayablesPage />} /></FinanceAccessRoute> },
   { path: '/finance/reports', element: <FinanceAccessRoute><FeatureRoute feature="management_pack" element={<ManagementPackPage />} /></FinanceAccessRoute> },
   { path: '/finance/work-in-hand', element: <WorkInHandAccessRoute><FeatureRoute feature="revenue" element={<WorkInHandPage />} /></WorkInHandAccessRoute> },

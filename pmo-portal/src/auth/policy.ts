@@ -186,6 +186,7 @@ export type Entity =
   | 'odooLedgerLines'
   | 'odooLedgerBasis'
   | 'finance'
+  | 'billingPlan'
   | 'openingBalance'
   | 'workInHand'
   | 'stockItem'
@@ -909,6 +910,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     delete: allow(ADMIN),
   },
   finance: { view: allow(MONEY_AUTHORITY), act: allow(REVENUE_WRITE) },
+  // 2875: the billing plan page also opens for the Project Control Manager and the Lead Engineer (the candidates read admits both). UX only.
+  billingPlan: { view: (role, ctx) => has(MONEY_AUTHORITY, role) || holds(ctx, 'project_control_manager') || holds(ctx, 'lead_engineer') },
   // Work in hand is server scoped to a PM's assigned projects; company-wide readers retain the finance roles.
   workInHand: {
     view: allow([...MONEY_AUTHORITY, 'Project Manager']),
