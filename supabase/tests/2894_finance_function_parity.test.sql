@@ -1024,6 +1024,14 @@ values(md5('s26-native-receipt')::uuid,'28940000-0000-0000-0000-000000000001',md
 insert into incoming_payment_allocations(org_id,incoming_payment_id,sales_invoice_id,amount,cash_amount,withheld_amount,currency,request_id)
 select '28940000-0000-0000-0000-000000000001',md5('s26-native-receipt')::uuid,md5('s26-native-invoice-'||n)::uuid,50,50,0,'IDR',md5('s26-apply')::uuid from generate_series(1,2)n;
 
+-- Imported receipts exercise the JSON identity joins as well as native allocations.
+insert into sales_invoices(id,org_id,project_id,si_number,invoice_date,amount,tax_treatment,tax_amount,currency,status,erp_docstatus,erp_outstanding_amount)
+select md5('s26-import-invoice-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-project-'||(1+n%12))::uuid,
+'S26-IMPORT-'||n,'2026-11-02',100,'inclusive',0,'IDR','Submitted',1,50 from generate_series(1,400)n;
+insert into incoming_payments(id,org_id,ip_number,amount,received_amount,withheld_amount,currency,status,erp_docstatus,allocation_details)
+select md5('s26-import-receipt-'||n)::uuid,'28940000-0000-0000-0000-000000000001','S26-IP-'||n,100,100,0,'IDR','Paid',1,
+jsonb_build_array(jsonb_build_object('invoice_id',md5('s26-import-invoice-'||(2*n-1))::uuid,'invoice_number',null,'amount','50.00','currency','IDR'),
+jsonb_build_object('invoice_id',md5('s26-import-invoice-'||(2*n))::uuid,'invoice_number',null,'amount','50.00','currency','IDR')) from generate_series(1,200)n;
 -- Production-shaped money volume in addition to the edge-case rows above.
 insert into sales_invoices(id,org_id,project_id,customer_id,invoice_date,amount,tax_treatment,tax_amount,currency,status,pmo_native,native_lines,erp_outstanding_amount)
 select md5('s26-heavy-invoice-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-project-'||(1+n%12))::uuid,
@@ -1126,7 +1134,12 @@ end loop;
 execute 'reset role';
 end loop;
 end $measure$;
-select diag(label||' median_ms='||round(percentile_cont(0.5) within group(order by ms)::numeric,2)||' runs='||array_agg(round(ms,2) order by run)::text) from s26_timings group by label order by label;
+do $$ declare r record; begin
+for r in select label,round(percentile_cont(0.5) within group(order by ms)::numeric,2) median_ms,array_agg(round(ms,2) order by run) runs from s26_timings group by label order by label loop
+raise notice 'S26 % median_ms=% runs=%',r.label,r.median_ms,r.runs;
+end loop; end $$;
+select ok(percentile_cont(0.5) within group(order by ms) < case when label like '%positions-all%' then 300 else 100 end,
+ 'AC-S26-LATENCY '||label) from s26_timings where label like '% new' group by label order by label;
 
 select * from finish();
 rollback;
