@@ -1,4 +1,14 @@
 {
+  "tables": [
+    {
+      "table": "work_order_history",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "own-org-only",
+      "by_id": "applicable"
+    }
+  ],
   "definer_functions": [
     "load_work_order_history(uuid,date,numeric,text)",
     "reverse_work_order_history(uuid)",

@@ -39101,6 +39101,101 @@
     },
     {
       "schema": "public",
+      "name": "work_order_history",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "work_order_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "closed_on",
+          "udt_name": "date",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "currency",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "sales_amount",
+          "udt_name": "numeric",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "cost_amount",
+          "udt_name": "numeric",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "note",
+          "udt_name": "text",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "loaded_by",
+          "udt_name": "uuid",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "loaded_at",
+          "udt_name": "timestamptz",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reversed_by",
+          "udt_name": "uuid",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reversed_at",
+          "udt_name": "timestamptz",
+          "ordinal": 12,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "work_order_lines",
       "kind": "r",
       "description": null,
@@ -49932,6 +50027,18 @@
     },
     {
       "schema": "public",
+      "name": "load_work_order_history",
+      "arguments": "p_work_order_id uuid, p_closed_on date, p_cost numeric, p_note text DEFAULT NULL::text",
+      "argumentNames": [
+        "p_work_order_id",
+        "p_closed_on",
+        "p_cost",
+        "p_note"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "load_work_order_opening",
       "arguments": "p_work_order_id uuid, p_as_of date, p_lines jsonb, p_note text DEFAULT NULL::text",
       "argumentNames": [
@@ -56243,6 +56350,15 @@
     },
     {
       "schema": "public",
+      "name": "reverse_work_order_history",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "rfqs_native_mirror_guard",
       "arguments": "",
       "argumentNames": null,
@@ -60825,6 +60941,26 @@
       "arguments": "p_project_ids uuid[]",
       "argumentNames": [
         "p_project_ids"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "work_order_history_report",
+      "arguments": "",
+      "argumentNames": [
+        "id",
+        "work_order_id",
+        "label",
+        "project_name",
+        "closed_on",
+        "currency",
+        "sales_amount",
+        "cost_amount",
+        "margin",
+        "note",
+        "loaded_at",
+        "loaded_by_name"
       ],
       "execute": true
     },

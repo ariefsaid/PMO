@@ -30,6 +30,8 @@ alter table public.work_order_history enable row level security; alter table pub
 create policy work_order_history_select on public.work_order_history for select to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
          and (select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance'));     -- mut:read_roles
+create policy light_account_deny_select on public.work_order_history as restrictive for select to authenticated
+  using ((select public.actor_is_light()) is not true);
 revoke all on public.work_order_history from public, anon, authenticated;
 grant select on public.work_order_history to authenticated;
 
