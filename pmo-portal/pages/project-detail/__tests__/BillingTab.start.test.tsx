@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   claims: [] as unknown[],
   workOrders: [] as unknown[],
   docs: [] as unknown[],
+  readIds: { claims: [] as string[], allocations: [] as string[], documents: [] as string[] },
   mutations: {} as Record<string, { mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }>,
 }));
 
@@ -33,15 +34,15 @@ vi.mock('@/src/hooks/useOwnershipCacheSync', () => ({ useRevenueRouteReady: () =
 vi.mock('@/src/hooks/useProgressBilling', () => ({
   useProjectBilling: () => h.billing,
   useBoqItems: () => ({ data: h.boq, isPending: false, isError: false, refetch: vi.fn() }),
-  useProjectClaims: () => ({ data: h.claims, isPending: false, isError: false, refetch: vi.fn() }),
+  useProjectClaims: (id: string) => { h.readIds.claims.push(id); return { data: h.claims, isPending: false, isError: false, refetch: vi.fn() }; },
   useProgressBillingMutations: () => h.mutations,
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.workOrders, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
   useWorkOrderLines: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
-  useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useProjectWorkOrderLines: (id: string) => { h.readIds.allocations.push(id); return { data: [], isPending: false, isError: false, refetch: vi.fn() }; },
 }));
-vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: () => ({ data: h.docs, isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useDocuments', () => ({ useDocuments: (id: string) => { h.readIds.documents.push(id); return { data: h.docs, isPending: false, isError: false }; } }));
 vi.mock('../TimeAndMaterials', () => ({ default: () => null }));
 vi.mock('@/src/hooks/useTimeAndMaterials', () => ({ useInvoiceTmClaimNative: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock('@/src/hooks/useClaimOverCap', () => ({ useClaimOverCap: () => ({ data: 'warn' }) }));
@@ -61,6 +62,7 @@ beforeEach(() => {
   h.claims = [];
   h.workOrders = [];
   h.docs = [];
+  h.readIds = { claims: [], allocations: [], documents: [] };
   h.mutations = Object.fromEntries(
     ['createBoq', 'updateBoq', 'deleteBoq', 'recordAssessment', 'createClaim', 'attachEvidence', 'withdrawClaim', 'raiseInvoice']
       .map((name) => [name, { mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false }]),
@@ -85,6 +87,18 @@ const RouteProbe: React.FC = () => {
 };
 
 describe('AC-S15-001 / M18 project billing start', () => {
+  it('waits for the contract drawer before starting its supporting reads', async () => {
+    const user = userEvent.setup();
+    renderTab('Finance', 'client-synthetic', 'contract-tools');
+    expect(h.readIds.claims.every((id) => id === '')).toBe(true);
+    expect(h.readIds.allocations.every((id) => id === '')).toBe(true);
+    expect(h.readIds.documents.every((id) => id === '')).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Edit contract lines' }));
+    expect(h.readIds.claims).toContain('project-synthetic');
+    expect(h.readIds.allocations).toContain('project-synthetic');
+    expect(h.readIds.documents).toContain('project-synthetic');
+  });
+
   it('offers billing terms on the contract area to Finance', () => {
     renderTab('Finance', 'client-synthetic', 'contract-tools');
     expect(screen.getByRole('button', { name: 'Billing terms' })).toBeInTheDocument();

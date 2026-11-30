@@ -53,10 +53,9 @@ function preloadProjectAndOrders(client: QueryClient, orgId: string, projectId: 
   if (viewer) void client.prefetchQuery(projectWorkOrdersQuery(viewer, projectId));
 }
 
-/** The contract tab's shared project, work-order list and billing reconciliation reads. */
-export function preloadContractProject(client: QueryClient, orgId: string, projectId: string, canViewBilling: boolean, viewer?: ProjectOrdersViewer): void {
+/** The contract tab's shared project and work-order list. Reconciliation belongs to its lower section. */
+export function preloadContractProject(client: QueryClient, orgId: string, projectId: string, _canViewBilling: boolean, viewer?: ProjectOrdersViewer): void {
   preloadProjectAndOrders(client, orgId, projectId, viewer);
-  if (canViewBilling) void client.prefetchQuery(billingReconciliationQuery(orgId, projectId, null));
 }
 
 export function preloadClaimDrawer(client: QueryClient, orgId: string, projectId: string, claimId: string): void {
