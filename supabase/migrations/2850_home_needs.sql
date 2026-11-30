@@ -1,6 +1,6 @@
 -- Home snapshot: caller privileges and the existing queues remain the authority.
 -- Rollback: rollback/2850_home_needs_down.sql.
-create or replace function public.my_home_needs(p_home_role user_role default null)
+create or replace function public.my_home_needs(p_home_role user_role default null, p_waits_only boolean default false)
 returns jsonb language plpgsql stable security invoker set search_path = public, pg_temp as $$
 declare
   v_org uuid := public.auth_org_id();
@@ -15,6 +15,8 @@ declare
   v_home_role user_role := coalesce(p_home_role, public.auth_role());
   v_day date;
   v_projects uuid[];
+  v_routes jsonb;
+  v_ids uuid[];
 begin
   if not public.is_active_member() or public.actor_is_light() or v_org is null or v_uid is null then
     raise exception 'Home queues require an active full member' using errcode = '42501';
@@ -79,12 +81,19 @@ begin
 
   if v_role in ('Admin', 'Executive', 'Project Manager', 'Finance') then
     begin
+      select array_agg(p.id) into v_ids from public.procurements p
+      where p.org_id = v_org and p.status = 'Requested' and p.requested_by_id is distinct from v_uid;
+      -- Route hints degrade to unrouted rows on their own failure, as attachApprovalRoutes does.
+      begin
+        select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_routes
+        from public.get_procurement_approval_routes(coalesce(v_ids, '{}'::uuid[])) r;
+      exception when others then v_routes := '[]'::jsonb; end;
       with wanted as materialized (
         select p.id, p.title, p.total_value, p.currency, p.created_at, p.requested_by_id
         from public.procurements_masked p
-        where p.org_id = v_org and p.status = 'Requested' and p.requested_by_id <> v_uid
+        where p.org_id = v_org and p.status = 'Requested' and p.requested_by_id is distinct from v_uid
       ), routes as materialized (
-        select r.* from public.get_procurement_approval_routes(array(select id from wanted)) r
+        select r.* from jsonb_to_recordset(v_routes) as r(procurement_id uuid, route text, approvers jsonb)
       )
       select coalesce(jsonb_agg(jsonb_build_object('key', 'procurement:' || w.id,
         'kind', 'procurement', 'createdAt', w.created_at, 'row', to_jsonb(w) ||
@@ -100,12 +109,21 @@ begin
     exception when others then v_failed := v_failed || '"procurement"'::jsonb; end;
 
     begin
+      select array_agg(w.id) into v_ids from (
+        select e.id from public.expense_claims e where e.org_id = v_org and e.status = 'Submitted'
+        order by e.created_at desc, e.id desc limit 200
+      ) w;
+      -- The expense hook likewise treats an unavailable route hint as a null route.
+      begin
+        select coalesce(jsonb_agg(to_jsonb(r)), '[]') into v_routes
+        from public.get_expense_claim_approval_routes(coalesce(v_ids, '{}'::uuid[])) r;
+      exception when others then v_routes := '[]'::jsonb; end;
       -- Cap the same claimant-agnostic list BEFORE applying the self exclusion.
       with wanted as materialized (
         select e.* from public.expense_claims e where e.org_id = v_org and e.status = 'Submitted'
         order by e.created_at desc, e.id desc limit 200
       ), routes as materialized (
-        select r.* from public.get_expense_claim_approval_routes(array(select id from wanted)) r
+        select r.* from jsonb_to_recordset(v_routes) as r(claim_id uuid, route text, approvers jsonb)
       )
       select coalesce(jsonb_agg(jsonb_build_object('key', 'expense:' || w.id, 'kind', 'expense',
         'createdAt', w.created_at, 'row', jsonb_build_object('claim', jsonb_build_object(
@@ -173,6 +191,10 @@ begin
     select e->>'kind' as kind, count(*) as n from jsonb_array_elements(v_entries) e group by e->>'kind'
   ) c;
   v_sources := jsonb_build_object('approvals', v_entries);
+  -- The Engineer's separate decision card needs only this population; its personal sections keep their own bounded reads.
+  if p_waits_only then
+    return jsonb_build_object('sources', v_sources, 'failed', v_failed, 'counts', v_counts);
+  end if;
   v_day := public.org_today(v_org);
   v_sources := v_sources || jsonb_build_object('organizationDay', v_day);
   begin
@@ -309,5 +331,5 @@ begin
   end if;
   return jsonb_build_object('sources', v_sources, 'failed', v_failed, 'counts', v_counts);
 end $$;
-revoke all on function public.my_home_needs(user_role) from public, anon;
-grant execute on function public.my_home_needs(user_role) to authenticated;
+revoke all on function public.my_home_needs(user_role,boolean) from public, anon;
+grant execute on function public.my_home_needs(user_role,boolean) to authenticated;

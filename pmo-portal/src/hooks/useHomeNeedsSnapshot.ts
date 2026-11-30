@@ -6,13 +6,13 @@ import { approvalPopulation, type ApprovalPopulationEntry } from '@/src/lib/sele
 import { WAITING_KINDS, isDatabaseListedKind, type WaitingKind } from '@/src/lib/approvals/waitingKinds';
 
 /** Sources share a snapshot and retry, while retaining each queue's unknown/failed state. */
-export function useHomeNeedsSnapshot(role: Role | null) {
+export function useHomeNeedsSnapshot(role: Role | null, waitsOnly = false) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
   const query = useQuery({
-    queryKey: ['home-needs', orgId, userId, role],
-    queryFn: () => readHomeNeeds(role ?? undefined),
+    queryKey: ['home-needs', orgId, userId, role, waitsOnly],
+    queryFn: () => waitsOnly ? readHomeNeeds(role ?? undefined, true) : readHomeNeeds(role ?? undefined),
     enabled: Boolean(orgId && userId && role),
   });
   const read = <T,>(key: string) => {

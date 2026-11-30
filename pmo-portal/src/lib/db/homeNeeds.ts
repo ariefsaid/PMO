@@ -10,9 +10,9 @@ export interface HomeNeedsSnapshot {
 }
 
 /** One caller-scoped snapshot; failed sources remain unknown rather than becoming zeroes. */
-export async function readHomeNeeds(homeRole?: Role): Promise<HomeNeedsSnapshot> {
-  const { data, error } = homeRole
-    ? await supabase.rpc('my_home_needs', { p_home_role: homeRole })
+export async function readHomeNeeds(homeRole?: Role, waitsOnly = false): Promise<HomeNeedsSnapshot> {
+  const { data, error } = homeRole || waitsOnly
+    ? await supabase.rpc('my_home_needs', { ...(homeRole ? { p_home_role: homeRole } : {}), ...(waitsOnly ? { p_waits_only: true } : {}) })
     : await supabase.rpc('my_home_needs');
   if (error) throw new AppError(error.message, error.code);
   if (!data || typeof data !== 'object' || Array.isArray(data)

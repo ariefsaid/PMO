@@ -8,11 +8,11 @@ const h = vi.hoisted(() => ({ read: vi.fn(), user: { id: 'u1', org_id: 'org1' } 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: h.user }) }));
 vi.mock('@/src/lib/db/homeNeeds', () => ({ readHomeNeeds: h.read }));
 const snapshot = () => ({ sources: { approvals: [], organizationDay: '2026-11-30', manpower: [] }, failed: [], counts: {} });
-const mount = (twice = false) => {
+const mount = (twice = false, waitsOnly = false) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   return renderHook(() => {
-    const first = useHomeNeedsSnapshot('Executive');
+    const first = useHomeNeedsSnapshot('Executive', waitsOnly);
     const second = useHomeNeedsSnapshot(twice ? 'Executive' : null);
     return twice ? second : first;
   }, { wrapper });
@@ -34,6 +34,13 @@ it('AC-S21-010 two home consumers share the same one snapshot request', async ()
   const { result } = mount(true);
   await waitFor(() => expect(result.current.waiting.isPending).toBe(false));
   expect(h.read.mock.calls).toEqual([['Executive']]);
+});
+
+it('the queue-only consumer requests no personal or company facts', async () => {
+  h.read.mockResolvedValue(snapshot());
+  const { result } = mount(false, true);
+  await waitFor(() => expect(result.current.waiting.isPending).toBe(false));
+  expect(h.read.mock.calls).toEqual([['Executive', true]]);
 });
 
 it('AC-S21-006 a failed kind withholds the total while preserving successful rows and Retry', async () => {

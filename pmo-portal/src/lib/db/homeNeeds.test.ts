@@ -33,3 +33,14 @@ it('passes a presentation role while keeping the database as the access authorit
   await readHomeNeeds('Engineer');
   expect(h.rpc.mock.calls).toEqual([['my_home_needs', { p_home_role: 'Engineer' }]]);
 });
+
+it('the Engineer decision card asks for queues only, without rereading its personal sections', async () => {
+  h.rpc.mockResolvedValue({ data: { sources: { approvals: [] }, failed: [], counts: {} }, error: null });
+  await readHomeNeeds('Engineer', true);
+  expect(h.rpc.mock.calls).toEqual([['my_home_needs', { p_home_role: 'Engineer', p_waits_only: true }]]);
+});
+
+it.each([-1, '2', null])('rejects an invalid per-kind count %s', async (count) => {
+  h.rpc.mockResolvedValue({ data: { sources: {}, failed: [], counts: { timesheets: count } }, error: null });
+  await expect(readHomeNeeds()).rejects.toThrow('Home queues unavailable');
+});

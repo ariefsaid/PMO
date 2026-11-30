@@ -138,15 +138,16 @@ select x.id::uuid, '28500000-0000-0000-0000-00000000000c', x.title, 'Requested',
     ('28500000-0000-0000-0000-0000000000e8','within budget, deputy named',500::numeric,'28500000-0000-0000-0000-00000000000d','28500000-0000-0000-0000-0000000000c2'),
     ('28500000-0000-0000-0000-0000000000e9','over budget',2000,'28500000-0000-0000-0000-00000000000d','28500000-0000-0000-0000-0000000000c2'),
     ('28500000-0000-0000-0000-0000000000ea','own request',300,'28500000-0000-0000-0000-00000000000d','28500000-0000-0000-0000-0000000000c3'),
-    ('28500000-0000-0000-0000-0000000000eb','no project, flat',100,null,'28500000-0000-0000-0000-0000000000c2')
+    ('28500000-0000-0000-0000-0000000000eb','no project, flat',100,null,'28500000-0000-0000-0000-0000000000c2'),
+    ('28500000-0000-0000-0000-0000000000e0','legacy requester absent',100,null,null)
   ) x(id, title, amount, project, requester)
   join purchase_types t on t.org_id = '28500000-0000-0000-0000-00000000000c' and t.name = 'Goods';
 
 -- ── the calls ─────────────────────────────────────────────────────────────
 -- The grants: exactly authenticated may execute this read — never anon, never the public role.
 -- (Privilege inspection of another role needs the connection owner, so this runs before the JWT blocks.)
-select is(has_function_privilege('anon', 'public.my_home_needs(user_role)', 'execute'), false, 'anon cannot execute the waiting count');
-select is(has_function_privilege('authenticated', 'public.my_home_needs(user_role)', 'execute'), true, 'authenticated can execute the waiting count');
+select is(has_function_privilege('anon', 'public.my_home_needs(user_role,boolean)', 'execute'), false, 'anon cannot execute the waiting count');
+select is(has_function_privilege('authenticated', 'public.my_home_needs(user_role,boolean)', 'execute'), true, 'authenticated can execute the waiting count');
 
 set local role authenticated;
 
@@ -193,7 +194,7 @@ select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bi
   with wanted as (
     select p.id from public.procurements p
      where p.org_id = '28500000-0000-0000-0000-00000000000c'
-       and p.status = 'Requested' and p.requested_by_id <> '28500000-0000-0000-0000-0000000000c1'
+       and p.status = 'Requested' and p.requested_by_id is distinct from '28500000-0000-0000-0000-0000000000c1'
      order by p.id),
   routes as (select r.* from public.get_procurement_approval_routes(array(select id from wanted)) r)
   select count(*)::bigint from wanted w left join routes rr on rr.procurement_id = w.id
@@ -207,7 +208,7 @@ select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bi
   with wanted as (
     select p.id from public.procurements p
      where p.org_id = '28500000-0000-0000-0000-00000000000c'
-       and p.status = 'Requested' and p.requested_by_id <> '28500000-0000-0000-0000-0000000000c3'
+       and p.status = 'Requested' and p.requested_by_id is distinct from '28500000-0000-0000-0000-0000000000c3'
      order by p.id),
   routes as (select r.* from public.get_procurement_approval_routes(array(select id from wanted)) r)
   select count(*)::bigint from wanted w left join routes rr on rr.procurement_id = w.id
@@ -286,6 +287,10 @@ select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs(
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a5","role":"authenticated"}';
 select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array[]::text[], 'Engineer: exact eligible legacy client-composed keys');
 
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c1","role":"authenticated"}';
+select ok(exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000e0'), 'legacy requester-absent purchase remains in the same client population');
+select is(public.my_home_needs(null, true)->'sources', jsonb_build_object('approvals', public.my_home_needs()->'sources'->'approvals'), 'queue-only read preserves rows without other home sources');
+
 -- Hidden-price full member: the home offers their own queues, with no company money sources.
 reset role;
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
@@ -340,5 +345,22 @@ reset role;
 update profiles set status = 'active' where id = '28500000-0000-0000-0000-0000000000a1';
 set local role authenticated;
 select is(coalesce((public.my_home_needs()->'counts'->>'work_order_acceptance')::int, 0), 0, 'second active member excludes Finance own BAST');
+-- Optional route hints have the same fallback as the old two client adapters.
+reset role;
+create or replace function public.get_procurement_approval_routes(p_ids uuid[])
+returns table (procurement_id uuid, route text, reason text, approvers jsonb,
+               request_amount numeric, line_budget numeric, line_used numeric)
+language plpgsql stable security invoker as $$ begin raise exception 'test route hint unavailable'; end $$;
+create or replace function public.get_expense_claim_approval_routes(p_ids uuid[])
+returns table (claim_id uuid, route text, reason text, approvers jsonb,
+               request_amount numeric, line_budget numeric, line_used numeric, is_exception boolean)
+language plpgsql stable security invoker as $$ begin raise exception 'test route hint unavailable'; end $$;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c1","role":"authenticated"}';
+select is((public.my_home_needs()->'counts'->>'procurement')::int, 5, 'unavailable procurement hints preserve the legacy unrouted population');
+select is((public.my_home_needs()->'failed') ? 'procurement', false, 'an optional route hint failure is not a failed procurement list');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select is((public.my_home_needs()->'counts'->>'expense')::int, 199, 'unavailable expense hints preserve the same capped claimant-excluded population');
+select is((public.my_home_needs()->'failed') ? 'expense', false, 'an optional route hint failure is not a failed expense list');
 select * from finish();
 rollback;
