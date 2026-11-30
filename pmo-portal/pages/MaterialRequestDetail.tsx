@@ -51,9 +51,14 @@ const MaterialRequestDetailPage: React.FC = () => {
   const r = q.data;
   const pending = r?.status === 'pending';
   const openStep = r ? openStepOf(r.steps, r.round) : undefined;
-  const pickSource = Boolean(r) && ((pending && openStep?.isLast === true)
-    || (r?.status === 'approved' && (!r.transferDocumentId || r.transferCancelled) && r.createdBy !== currentUser?.id));
   const waiting = useWaitingForMe(pending);
+  // While a step is open the warehouse list serves only the approve dialog of the person deciding it, so only that person reads it.
+  const decidesOpenStep = Boolean(r && pending && openStep && may('decide', 'materialRequest', {
+    record: { status: r.status, created_by: r.createdBy, inMyQueue: (waiting.data ?? []).some((w) => w.requestId === r.id && w.stepPosition === openStep.position) },
+    currentUserId: currentUser?.id,
+  }));
+  const pickSource = Boolean(r) && ((pending && openStep?.isLast === true && decidesOpenStep)
+    || (r?.status === 'approved' && (!r.transferDocumentId || r.transferCancelled) && r.createdBy !== currentUser?.id));
   const { data: dnSettings } = useDeliveryNoteSettings();
   const { data: warehouses } = useStockWarehouses(false, { enabled: pickSource });
   // Who keeps which warehouse matters only when keeping one is what lets this person send from it (an Admin may regardless).
