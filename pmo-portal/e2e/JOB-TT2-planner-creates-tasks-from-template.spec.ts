@@ -1,4 +1,4 @@
-// @e2e-isolation: self-isolated — owns its Admin, planner and engineer logins, one on-demand task template, a project, a work order and the tasks created from it; all deleted in finally.
+// @e2e-isolation: self-isolated — owns its Admin, planner, engineer and project manager logins, one on-demand task template, a project, a work order and the tasks created from it; all deleted in finally.
 /** JOB-TT2 (#3194, AC-TTPL-004) — a planner (Engineer access level, not a manager) sets up a work order's usual group of
  *  tasks in one step: Tasks ▸ Create ▸ Create from template, picks the template and the work order, and sees the group with
  *  its subtask, the order between tasks, owners by name and computed dates. The Admin's template is set up as an Admin
@@ -17,9 +17,12 @@ test('AC-TTPL-004 a planner creates a work order\'s tasks from a template', asyn
   const admin = await roleJobUser(db, 'administrator', `${run}-admin`, 'Admin');
   const planner = await roleJobUser(db, 'planner', `${run}-planner`);
   const responsible = await roleJobUser(db, 'engineer', `${run}-responsible`);
+  // Owners come from record fields, not a job role: a role owner resolves only when one person holds it, and parallel
+  // journeys create planners of their own.
+  const manager = await roleJobUser(db, 'project_manager', `${run}-pm`);
   let project = ''; let order = ''; let templateId = '';
   try {
-    project = need('project', await db.from('projects').insert({ org_id: ORG_ID, name: `${run} project`, status: 'Ongoing Project', currency: 'USD' }).select('id').single()).id;
+    project = need('project', await db.from('projects').insert({ org_id: ORG_ID, name: `${run} project`, status: 'Ongoing Project', currency: 'USD', project_manager_id: manager.id }).select('id').single()).id;
     const woNumber = `WO-${run}`;
     order = need('order', await db.from('work_orders').insert({
       org_id: ORG_ID, project_id: project, title: `${run} pipe rack`, wo_number: woNumber, status: 'Draft', order_value: 0, tax_treatment: 'exclusive', tax_amount: 0,
@@ -31,7 +34,7 @@ test('AC-TTPL-004 a planner creates a work order\'s tasks from a template', asyn
       name: templateName, record_type: 'work_order', auto_event: null, items: [
         { key: 'a', parent_key: null, name: `${run} mobilise crew`, description: null, owner: { kind: 'field', field: 'responsible_person' }, timing: { anchor: 'start', start_offset_days: 0, duration_days: 2 }, depends_on: [] },
         { key: 'b', parent_key: 'a', name: `${run} site permit`, description: null, owner: { kind: 'none' }, timing: null, depends_on: [] },
-        { key: 'c', parent_key: null, name: `${run} first coat`, description: null, owner: { kind: 'job_role', job_role: 'planner' }, timing: { anchor: 'start', start_offset_days: 3, duration_days: 1 }, depends_on: ['a'] },
+        { key: 'c', parent_key: null, name: `${run} first coat`, description: null, owner: { kind: 'field', field: 'project_manager' }, timing: { anchor: 'start', start_offset_days: 3, duration_days: 1 }, depends_on: ['a'] },
       ] } });
     templateId = need('template', saved) as string;
 
@@ -59,7 +62,7 @@ test('AC-TTPL-004 a planner creates a work order\'s tasks from a template', asyn
     await expect(first).toContainText(`${run}-responsible`);
     await expect(first).toContainText('3 Dec');
     const coat = page.locator('table tbody tr').filter({ has: page.getByRole('button', { name: `Open task ${run} first coat` }) });
-    await expect(coat).toContainText(`${run}-planner`);
+    await expect(coat).toContainText(`${run}-pm`);
     // The order between the copies: the coat starts after the crew is mobilised.
     await page.getByRole('button', { name: `Open task ${run} first coat` }).click();
     await expect(page.getByText('Depends on').locator('..')).toContainText(`${run} mobilise crew`);
@@ -76,6 +79,6 @@ test('AC-TTPL-004 a planner creates a work order\'s tasks from a template', asyn
     if (order) ok('order cleanup', await db.from('work_orders').delete().eq('id', order));
     if (project) ok('project cleanup', await db.from('projects').delete().eq('id', project));
     if (templateId) ok('template cleanup', await db.from('task_templates').delete().eq('id', templateId));
-    for (const person of [planner, responsible, admin]) await person.cleanup();
+    for (const person of [planner, responsible, manager, admin]) await person.cleanup();
   }
 });

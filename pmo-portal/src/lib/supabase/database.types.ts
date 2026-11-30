@@ -24082,10 +24082,10 @@ export type Database = {
           milestone_id: string | null
           name: string
           org_id: string
-          project_id: string
-          sort_order: number
           procurement_id: string | null
           progress_claim_id: string | null
+          project_id: string
+          sort_order: number
           source_record_id: string | null
           source_template_id: string | null
           source_template_name: string | null
@@ -24098,10 +24098,10 @@ export type Database = {
           milestone_id?: string | null
           name: string
           org_id?: string
-          project_id: string
-          sort_order?: number
           procurement_id?: string | null
           progress_claim_id?: string | null
+          project_id: string
+          sort_order?: number
           source_record_id?: string | null
           source_template_id?: string | null
           source_template_name?: string | null
@@ -24114,10 +24114,10 @@ export type Database = {
           milestone_id?: string | null
           name?: string
           org_id?: string
-          project_id?: string
-          sort_order?: number
           procurement_id?: string | null
           progress_claim_id?: string | null
+          project_id?: string
+          sort_order?: number
           source_record_id?: string | null
           source_template_id?: string | null
           source_template_name?: string | null
@@ -24139,10 +24139,59 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "task_groups_procurement_id_fkey"
+            columns: ["procurement_id"]
+            isOneToOne: false
+            referencedRelation: "procurements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_groups_procurement_id_fkey"
+            columns: ["procurement_id"]
+            isOneToOne: false
+            referencedRelation: "procurements_masked"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_groups_progress_claim_id_fkey"
+            columns: ["progress_claim_id"]
+            isOneToOne: false
+            referencedRelation: "progress_claims"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "task_groups_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_groups_source_template_id_fkey"
+            columns: ["source_template_id"]
+            isOneToOne: false
+            referencedRelation: "task_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_groups_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_billing"
+            referencedColumns: ["work_order_id"]
+          },
+          {
+            foreignKeyName: "task_groups_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_uninvoiced_acceptance"
+            referencedColumns: ["work_order_id"]
+          },
+          {
+            foreignKeyName: "task_groups_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
             referencedColumns: ["id"]
           },
         ]
@@ -24176,6 +24225,13 @@ export type Database = {
             columns: ["item_id"]
             isOneToOne: false
             referencedRelation: "task_template_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_template_item_dependencies_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -24228,6 +24284,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "task_template_items_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "task_template_items_parent_item_id_fkey"
             columns: ["parent_item_id"]
             isOneToOne: false
@@ -24275,6 +24338,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "task_templates_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
         ]
       }
       task_proofs: {
@@ -38992,9 +39062,17 @@ export type Database = {
         Args: { p_id: string | null; p_payload: Json }
         Returns: string
       }
-      set_work_order_check_template: {
-        Args: { p_items: Json }
-        Returns: number
+      task_template_apply_core: {
+        Args: { p_record: string; p_template: string; p_today: string }
+        Returns: Json
+      }
+      task_template_migrate_checks: { Args: never; Returns: number }
+      task_template_record_fields: {
+        Args: { p_record_type: string }
+        Returns: {
+          key: string
+          kind: string
+        }[]
       }
       set_stock_issue_cost_date: {
         Args: { p_effective_on: string | null }

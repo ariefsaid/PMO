@@ -1,10 +1,11 @@
-// @e2e-isolation: serial — it sets the seed organisation's capture-triggered task template (an org-global rule every captured work order follows), archives the live ones first and restores them in finally; it owns its template, project, project-control and Admin logins and work order.
+// @e2e-isolation: serial — it sets the seed organisation's capture-triggered task template (an org-global rule every captured work order follows), archives the live ones first and restores them in finally; it owns its template, project, project-control, quality-inspector and Admin logins and work order. Serial also keeps its inspector the one active holder of that job role, so the check's owner resolves.
 /**
  * JOB-3192 (#3192, map #2516) — the project-control manager who captures a client's work order opens the project's tasks
  * and sees the standard checks together in ONE task group named after the work order, with its done/open roll-up; grouping
  * the list by work order puts the same checks under that work order.
  * Setup an Admin would do: the organisation's standard checks are a "Checks" task template applied when a work order is
  * captured (#3194), with two checks (a job role and days each), saved through the Administration screen's save.
+ * AC-TTPL-016: the check owned by the quality inspector role lands in that person's My tasks.
  */
 import { expect, test } from '@playwright/test';
 import { cleanupAll, need, ok, ORG_ID, runId, serviceClient } from '../support/jobFixtures';
@@ -16,6 +17,7 @@ test.setTimeout(180_000);
 const svc = serviceClient('JOB-3192');
 let pcm: Awaited<ReturnType<typeof roleJobUser>> | undefined;
 let admin: Awaited<ReturnType<typeof roleJobUser>> | undefined;
+let inspector: Awaited<ReturnType<typeof roleJobUser>> | undefined;
 let projectId = '';
 let liveBefore: string[] = [];
 let mine = '';
@@ -30,13 +32,15 @@ test.afterEach(async () => {
   if (liveBefore.length) await svc.from('task_templates').update({ archived_at: null }).in('id', liveBefore);
   await pcm?.cleanup();
   await admin?.cleanup();
-  mine = ''; liveBefore = []; projectId = ''; pcm = undefined; admin = undefined;
+  await inspector?.cleanup();
+  mine = ''; liveBefore = []; projectId = ''; pcm = undefined; admin = undefined; inspector = undefined;
 });
 
-test('JOB-3192 the captured work order shows its standard checks in one task group, and the list groups by work order', async ({ page }) => {
+test('AC-TTPL-016 JOB-3192 the captured work order shows its standard checks in one task group, and the list groups by work order', async ({ page }) => {
   const run = runId('J3192');
   const title = `${run} pump skid`;
   pcm = await roleJobUser(svc, 'project_control_manager', `${run}-pcm`);
+  inspector = await roleJobUser(svc, 'quality_inspector', `${run}-qi`);
   projectId = need('project', await svc.from('projects').insert({
     org_id: ORG_ID, name: `${run} project`, status: 'Ongoing Project', currency: 'USD',
     contract_value: 900_000_000_000, tax_treatment: 'exclusive', tax_amount: 0,
@@ -49,7 +53,7 @@ test('JOB-3192 the captured work order shows its standard checks in one task gro
   const asAdmin = await seedSession(admin.email, admin.password);
   mine = need('checks template', await asAdmin.rpc('set_task_template', { p_id: null, p_payload: {
     name: 'Checks', record_type: 'work_order', auto_event: 'work_order_captured', items: [
-      { key: 'a', parent_key: null, name: `${run} drawings checked`, description: null, owner: { kind: 'job_role', job_role: 'engineer' }, timing: { anchor: 'applied', start_offset_days: 0, duration_days: 3 }, depends_on: [] },
+      { key: 'a', parent_key: null, name: `${run} drawings checked`, description: null, owner: { kind: 'job_role', job_role: 'quality_inspector' }, timing: { anchor: 'applied', start_offset_days: 0, duration_days: 3 }, depends_on: [] },
       { key: 'b', parent_key: null, name: `${run} material checked`, description: null, owner: { kind: 'job_role', job_role: 'storekeeper' }, timing: { anchor: 'applied', start_offset_days: 0, duration_days: 5 }, depends_on: [] },
     ] } })) as string;
 
@@ -84,4 +88,9 @@ test('JOB-3192 the captured work order shows its standard checks in one task gro
   await expect(page.getByRole('row').filter({ hasText: `${title}: Checks` })).toHaveCount(0);
   await expect(page.getByRole('button', { name: `Open task ${run} drawings checked` })).toBeVisible();
   await expect(page.getByRole('button', { name: `Open task ${run} material checked` })).toBeVisible();
+
+  // 4. The check owned by the quality inspector role is in that person's My tasks.
+  await signInJourneyActor(page, inspector.email, inspector.password);
+  await page.goto('/my-tasks');
+  await expect(page.getByRole('main').getByRole('link', { name: `${run} drawings checked` })).toBeVisible({ timeout: 20_000 });
 });
