@@ -41,7 +41,7 @@ const contracts = [
   { domain: 'closeoutChecklist', module: './closeoutChecklist', exported: 'closeoutChecklistRepository' },
   { domain: 'surveyRecord', module: './surveyRecords', exported: 'surveyRecordRepository' },
   { domain: 'dailySiteReport', module: './dailySiteReports', exported: 'dailySiteReportRepository' },
-  { domain: 'workOrderCheckTemplate', module: './workOrderCheckTemplate', exported: 'workOrderCheckTemplateRepository' },
+  { domain: 'taskTemplate', module: './taskTemplates', exported: 'taskTemplateRepository' },
   { domain: 'safetyDay', module: './safetyDays', exported: 'safetyDayRepository' },
   { domain: 'workInHand', module: './workInHand', exported: 'workInHandRepository' },
   { domain: 'openingBalances', module: './openingBalances', exported: 'openingBalanceRepository' },

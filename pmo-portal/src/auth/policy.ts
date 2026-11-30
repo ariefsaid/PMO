@@ -4,6 +4,7 @@ import type { Role } from './AuthContext';
 import { ALL_ROLES, MASTER_DATA_ROLES, REVENUE_WRITE_ROLES } from './coarseRoles';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
 import { baseLevelOf, roleHasCapability } from './builtInRoles';
+import { isLightRoleKey } from './lightAccount';
 
 /**
  * FE authorization primitive (ADR-0016).
@@ -90,7 +91,8 @@ export type Action =
   | 'recordSteps'
   | 'recordPayment'
   | 'review'
-  | 'reopen';
+  | 'reopen'
+  | 'apply';
 
 export type Entity =
   | 'project'
@@ -170,7 +172,7 @@ export type Entity =
   | 'revenuePlanSettings'
   | 'siteCheckpoint'
   | 'siteCheckpointList'
-  | 'workOrderCheckTemplate'
+  | 'taskTemplate'
   | 'workOrderCheck'
   | 'costDiscipline'
   | 'workOrderList'
@@ -1316,8 +1318,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // UX ONLY — RLS is the enforcement authority (ADR-0016), and the FE may be stricter, never looser.
   orgProjectClassification: { manage: allow(ADMIN) },
   orgStageNames: { manage: allow(ADMIN) },
-  // #2898: the standard checks copied onto each new Draft work order. Admin-only (set_work_order_check_template). UX ONLY; the database decides.
-  workOrderCheckTemplate: { manage: allow(ADMIN) },
+  // #3194 FR-TTPL-006/020: Admin defines; delivery roles or a held planner apply; never a light account (apply_task_template decides).
+  taskTemplate: { manage: allow(ADMIN), apply: (role, ctx) => !isLightRoleKey(ctx.builtInRoleKey) && (has(DELIVERY, role) || holds(ctx, 'planner')) },
   // #2898: adding a check (a task linked to the work order). Mirrors check_task_work_order's manager trio (2680). UX ONLY.
   workOrderCheck: { create: allow(DELIVERY) },
   // #2621: the site report idle-reason and weather lists. Mirrors the Admin-only insert/update policies of 1040. UX ONLY.

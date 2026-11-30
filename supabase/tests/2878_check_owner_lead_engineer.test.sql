@@ -32,6 +32,8 @@ insert into work_order_checklist_items (org_id, label, position, required, owner
   ('28780000-0000-0000-0000-0000000000a1', 'Scope check', 1, true, 'engineer', 3), ('28780000-0000-0000-0000-0000000000a2', 'Scope check', 1, true, 'engineer', 3),
   ('28780000-0000-0000-0000-0000000000a3', 'Scope check', 1, true, 'engineer', 3), ('28780000-0000-0000-0000-0000000000a4', 'Scope check', 1, true, 'engineer', 3),
   ('28780000-0000-0000-0000-0000000000a5', 'Scope check', 1, true, 'engineer', 3);
+-- 2922: the checks list now arrives through its migrated "Checks" task template, applied on capture.
+select public.task_template_migrate_checks();
 create function pg_temp.capture(p_user text, p_project text, p_wo text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', '{"sub":"28780000-0000-0000-0000-0000000000' || p_user || '","role":"authenticated"}', true);

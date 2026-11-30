@@ -120,7 +120,7 @@ select is(array(select column_name::text from information_schema.column_privileg
  'AC-SRCAT-ACL exact placement creation columns retain server organisation stamp');
 -- Exhaustive new admission edges across ALL public functions and policies at migrated head.
 select is(array(select proname from cat_functions where prosrc ~* $re$actor_holds_job_role[[:space:]]*\([[:space:]]*'planner'$re$ order by proname),
- array['check_task_work_order','enforce_assignee_status_only','guard_work_order_section','wo_daily_target_vs_actual','wo_revenue_plan_vs_actual','wrp_writable_work_order'],
+ array['apply_task_template','check_task_work_order','enforce_assignee_status_only','guard_work_order_section','wo_daily_target_vs_actual','wo_revenue_plan_vs_actual','wrp_writable_work_order'],
  'AC-SRCAT-PLANNER no other direct Planner function admission');
 select is(array(select proname from cat_functions where prosrc ~* $re$actor_holds_job_role[[:space:]]*\([[:space:]]*'equipment_officer'$re$ order by proname),
  array['actor_bill_job_role','create_rented_equipment_asset','equipment_can_edit_terms','equipment_metrics','expiry_document_object_renewable','expiry_documents_guard'],
