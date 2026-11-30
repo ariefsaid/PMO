@@ -425,6 +425,26 @@ describe('rollupProject — actuals and roll-ups (FR-WPVA-010..032)', () => {
     expect(r.workOrders[0].crewSize).toBe(2);
   });
 
+  it('a Project Manager\'s crew hours include no-login attendance and head count hours (2875, #2822); no money is added', () => {
+    const r = rollupProject({
+      workOrders: [wo('A', 'WO-1')],
+      lines: [
+        line({ workOrderId: 'A', source: 'timesheet_entry', recordId: null, amount: '400000.00', reason: 'counted', quantity: 8, quantityUnit: 'hours', personId: null, labourClassId: 'c1' }),
+        // the masked class-priced money: no quantity
+        line({ workOrderId: 'A', source: 'attendance_day', recordId: null, amount: '560000.00', reason: 'counted', quantity: null, quantityUnit: 'hours', personId: null }),
+        line({ workOrderId: 'A', source: 'headcount_day', recordId: null, amount: '1600000.00', reason: 'counted', quantity: null, quantityUnit: 'hours', personId: null }),
+        // and its hours, with no money
+        line({ workOrderId: 'A', source: 'attendance_day', recordId: null, amount: null, currency: null, reason: 'hours-only', quantity: 14, quantityUnit: 'hours', personId: null }),
+        line({ workOrderId: 'A', source: 'headcount_day', recordId: null, amount: null, currency: null, reason: 'hours-only', quantity: 16, quantityUnit: 'hours', personId: null }),
+      ],
+      plans: [], split: null, restricted: false,
+    });
+    expect(r.workOrders[0].crewHours).toBe(38);
+    expect(r.workOrders[0].uncostedHours).toBe(0);
+    expect(r.workOrders[0].direct).toBe('2560000.00');
+    expect(r.hours).toMatchObject({ crewHours: 38 });
+  });
+
   it('AC-WPVA-017 crew hours and crew size count approved weeks only; hours not yet approved are named apart (FR-WPVA-012)', () => {
     const r = rollupProject({
       workOrders: [wo('A', 'WO-1')],

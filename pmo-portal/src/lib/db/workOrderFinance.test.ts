@@ -123,6 +123,21 @@ describe('listProjectCostAmounts', () => {
     expect(lines[0]).toMatchObject({ personId: null, labourClassId: 'cls-guard', quantity: 24, quantityUnit: 'hours' });
   });
 
+  it('a Project Manager\'s crew-hours row (2875, #2822) parses: hours per source and work order, no money, no record', async () => {
+    h.queue.push({ data: [
+      row({ source: 'attendance_day', record_id: null, occurred_on: null, person_id: null, labour_class_id: null, discipline_id: null, currency: null, amount: null, reason: 'hours-only', quantity: 14, quantity_unit: 'hours', work_order_id: 'A' }),
+      row({ source: 'headcount_day', record_id: null, occurred_on: null, person_id: null, labour_class_id: null, discipline_id: null, currency: null, amount: null, reason: 'hours-only', quantity: 16, quantity_unit: 'hours', work_order_id: 'A' }),
+    ], error: null });
+    const lines = await dal.listProjectCostAmounts('p1');
+    expect(lines.map((l) => [l.source, l.recordId, l.reason, l.amount, l.quantity])).toEqual([
+      ['attendance_day', null, 'hours-only', null, 14],
+      ['headcount_day', null, 'hours-only', null, 16],
+    ]);
+    // an hours-only row of any other source is not a shape the read returns
+    h.queue.push({ data: [row({ source: 'vendor_bill', record_id: null, amount: null, currency: null, reason: 'hours-only', quantity: 3, quantity_unit: 'hours' })], error: null });
+    await expect(dal.listProjectCostAmounts('p1')).rejects.toBeInstanceOf(AppError);
+  });
+
   it('a project with an expense claim naming a work order parses (a counted and a not-posted claim)', async () => {
     h.queue.push({ data: [
       row({ source: 'expense_claim', record_id: 'claim-1', amount: '150000.00', reference: 'EC-1', work_order_id: 'A' }),

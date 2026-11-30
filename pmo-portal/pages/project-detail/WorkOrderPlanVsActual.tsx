@@ -149,6 +149,7 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
     'outside-basis': t('reason.outsideBasis', 'Not part of project actuals'),
     'unresolved-direct': t('reason.unresolvedDirect', 'Work-order cost cannot be determined'),
     'other-revenue': t('reason.otherRevenue', 'Other billed work'),
+    'hours-only': t('reason.hoursOnly', 'Crew hours, cost in the labour total'),
   })[l.reason];
 
   const sourceText = (l: CostAmountLine) => t(`source.${l.source}`, l.source);
@@ -165,8 +166,8 @@ const WorkOrderPlanVsActual: React.FC<Props> = ({ projectId }) => {
             <th scope="col" className="py-1 pr-4 text-right font-normal">{t('col.amount', 'Amount')}</th>
             <th scope="col" className="py-1 font-normal">{t('col.counted', 'How it counts')}</th>
           </tr></thead>
-          <tbody>{lines.map((l) => (
-            <tr key={`${l.source}:${l.recordId}`} className="border-t border-border">
+          <tbody>{lines.map((l, i) => (
+            <tr key={`${l.source}:${l.recordId ?? `${l.reason}-${i}`}`} className="border-t border-border">
               <td className="py-1 pr-4">{sourceText(l)}{l.reference ? ` ${l.reference}` : ''}</td>
               <td className="py-1 pr-4">{disciplineName(l.disciplineId)}</td>
               <td className="py-1 pr-4 text-right tabular-nums">
