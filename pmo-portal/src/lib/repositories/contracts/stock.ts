@@ -18,6 +18,7 @@ export interface StockMasterRepository {
   listWarehouses(includeArchived?: boolean): Promise<StockWarehouseRow[]>;
   listKeepers(): Promise<StockKeeperRow[]>;
   listMyDefaultKept(): Promise<string[]>;
+  listMySupervisedSites(): Promise<string[]>;
   createUnit(input: StockUnitInput): Promise<StockUnitRow>;
   updateUnit(id: string, input: StockUnitInput): Promise<void>;
   createItem(input: StockItemInput): Promise<StockItemRow>;

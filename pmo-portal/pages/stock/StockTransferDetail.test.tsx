@@ -32,7 +32,7 @@ vi.mock('@/src/hooks/useStockTransfers', () => ({
   useTransferRefresh: () => async () => [],
 }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({ useDeliveryNoteSettings: () => ({ data: { enabled: h.dn, signatureBlocks: [] } }) }));
-vi.mock('@/src/hooks/useStock', () => ({ useStockItems: () => ({ data: h.items }), useStockUnits: () => ({ data: [] }), useStockWarehouses: () => ({ data: [{ id: 'w1', name: 'Central store' }, { id: 'w2', name: 'Site one' }] }) }));
+vi.mock('@/src/hooks/useStock', () => ({ useMyStockLocations: () => ({ ids: new Set<string>(), keeps: (id?: string | null) => id === 'w2', keepsAny: true, isError: false, isPending: false, refetch: () => undefined }), useStockItems: () => ({ data: h.items }), useStockUnits: () => ({ data: [] }), useStockWarehouses: () => ({ data: [{ id: 'w1', name: 'Central store' }, { id: 'w2', name: 'Site one' }] }) }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ({ data: h.tags }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'me', full_name: 'Dest Keeper' }] }) }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({

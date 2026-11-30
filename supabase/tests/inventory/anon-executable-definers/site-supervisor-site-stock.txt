@@ -1,0 +1,3 @@
+# 2886 site supervisor site stock: stock_supervises_site is internal; one client-callable read returns only the
+# signed-in supervisor's own site locations (the send screen's source list).
+stock_my_supervised_sites

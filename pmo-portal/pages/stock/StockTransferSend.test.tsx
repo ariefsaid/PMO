@@ -7,7 +7,7 @@ import { ToastProvider } from '@/src/components/ui';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ twoStep: true, send: vi.fn(), navigate: vi.fn() }));
+const h = vi.hoisted(() => ({ twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[] }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({ useIsTwoStep: () => h.twoStep, useTransferRefresh: () => async () => [] }));
 vi.mock('@/src/hooks/useStock', () => ({
@@ -18,6 +18,7 @@ vi.mock('@/src/hooks/useStock', () => ({
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })([{ user_id: 'me', warehouse_id: 'w1' }], 'me'),
   useStockItems: () => ({ data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1', archived_at: null }] }),
   useStockUnits: () => ({ data: [{ id: 'u1', code: 'pc', whole_only: false }] }),
+  useMySupervisedSites: () => ({ data: h.supervised }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'p2', full_name: 'Site Foreman', is_active: true }, { id: 'p3', full_name: 'Central Clerk', is_active: true }, { id: 'me', full_name: 'Me', is_active: true }] }) }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({ stockTransfersRepository: { send: h.send } }));

@@ -39213,6 +39213,7 @@ export type Database = {
         Returns: undefined
       }
       stock_my_default_kept_warehouses: { Args: never; Returns: string[] }
+      stock_my_supervised_sites: { Args: never; Returns: string[] }
       stock_org_today: { Args: { p_org: string }; Returns: string }
       stock_post_core: { Args: { p_document_id: string }; Returns: undefined }
       stock_post_leg: {

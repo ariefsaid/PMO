@@ -97,6 +97,12 @@ export async function listMyDefaultKeptWarehouses(): Promise<string[]> {
   if (error) throw toAppError(error);
   return data ?? [];
 }
+/** 2886: the site locations of the work orders the signed-in site supervisor supervises (stock_supervises_site decides). */
+export async function listMySupervisedSites(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('stock_my_supervised_sites');
+  if (error) throw toAppError(error);
+  return data ?? [];
+}
 
 export async function createStockUnit(i: StockUnitInput): Promise<StockUnitRow> {
   const { data, error } = await supabase.from('stock_units').insert({ code: i.code.trim(), name: i.name.trim(), whole_only: i.wholeOnly }).select('*').single();

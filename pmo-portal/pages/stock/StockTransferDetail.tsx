@@ -11,7 +11,8 @@ import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
-import { useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
+import { useMyStockLocations, useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
+import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useProofStatus, useStockTransfer, useTransferConfirmations, useTransferRefresh, useTransferSettings } from '@/src/hooks/useStockTransfers';
@@ -57,6 +58,8 @@ const StockTransferDetail: React.FC = () => {
   const warehouses = useStockWarehouses(true);
   const units = useStockUnits(true);
   const profiles = useAssignableProfiles();
+  const mineLocations = useMyStockLocations();
+  const may = usePermission();
   const [counts, setCounts] = useState<Record<string, Count>>({});
   const [handover, setHandover] = useState<HandoverValue>(emptyHandover());
   const [withHandover, setWithHandover] = useState(false);
@@ -86,6 +89,11 @@ const StockTransferDetail: React.FC = () => {
   const blocking = needsProof && settings.data?.proofTiming !== 'may_follow';
   const proofRow = (proof.data ?? []).find((p) => p.movementId === transfer.id);
   const openShort = openShortfalls(transfer);
+  // A shortfall is settled by a party to the transfer (stock_transfer_actor_ok 'any'): a named keeper of the source, a keeper of the
+  // destination, the sender or the addressed receiver. A site supervisor who only counted the delivery leaves it to them (2886).
+  const isParty = me?.id === transfer.sentBy || (!!me?.id && me.id === transfer.toUserId)
+    || mineLocations.ids.has(transfer.fromWarehouseId) || mineLocations.keeps(transfer.toWarehouseId);
+  const canResolve = may('resolve', 'stockTransfer', { record: { viewOnly, isParty } });
   const mine = me?.id === transfer.sentBy;
   // The sender never counts their own shipment (a second person recounts); only an Admin may, and the database audits it (STK_SELF_RECEIVE).
   const canCount = !mine || isAdmin;
@@ -215,7 +223,7 @@ const StockTransferDetail: React.FC = () => {
           </RecordSection>
         )}
 
-        {transfer.status === 'Received' && openShort.length > 0 && !viewOnly && (
+        {transfer.status === 'Received' && openShort.length > 0 && canResolve && (
           <RecordSection title={t('transfers.shortfalls')} className="bg-waiting-surface">
             <div className="space-y-4">
               <div className="max-w-md"><TextField id="short-reason" label={t('transfers.shortReason')} value={reason} onChange={setReason} /></div>

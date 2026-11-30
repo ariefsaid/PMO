@@ -1,0 +1,6 @@
+{
+  "definer_functions": [
+    "stock_supervises_site(uuid)",
+    "stock_my_supervised_sites()"
+  ]
+}

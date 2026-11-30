@@ -8,7 +8,8 @@ import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
-import { useStockKeepers, useMyStockLocations, useStockUnits, useStockItems, useStockWarehouses } from '@/src/hooks/useStock';
+import { useStockKeepers, useMyStockLocations, useMySupervisedSites, useStockUnits, useStockItems, useStockWarehouses } from '@/src/hooks/useStock';
+import { usePermission } from '@/src/auth/usePermission';
 import { useTransferRefresh, useIsTwoStep } from '@/src/hooks/useStockTransfers';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
@@ -48,9 +49,12 @@ const StockTransferSend: React.FC = () => {
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
   const [confirming, setConfirming] = useState(false);
-  const isAdmin = realRole === 'Admin';
   const mine = useMyStockLocations();
-  const sources = useMemo(() => (warehouses.data ?? []).filter((w) => w.kind !== 'transit' && (isAdmin || mine.keeps(w.id))), [warehouses.data, isAdmin, mine]);
+  const supervised = useMySupervisedSites();
+  const may = usePermission();
+  // The source's keeper sends; a site supervisor also sends back from the site of a work order they supervise (2886).
+  const sources = useMemo(() => (warehouses.data ?? []).filter((w) => w.kind !== 'transit'
+    && may('send', 'stockTransfer', { record: { isKeeper: mine.keeps(w.id), supervisesSite: (supervised.data ?? []).includes(w.id) } })), [warehouses.data, may, mine, supervised.data]);
   const destinations = useMemo(() => (warehouses.data ?? []).filter((w) => w.kind !== 'transit' && w.id !== from), [warehouses.data, from]);
   const whole = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.whole_only])), [units.data]);
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
