@@ -38,7 +38,7 @@ test('AC-EMX-001 an equipment manager approves the held rental bill an equipment
     await row.getByRole('button', { name: /Row actions/ }).click();
     await page.getByRole('menuitem', { name: 'Three-way match', exact: true }).click();
     const drawer = page.getByRole('dialog', { name: /Three-way match/ });
-    await expect(drawer.getByText('Held')).toBeVisible();
+    await expect(drawer.getByText('Held', { exact: true })).toBeVisible();
     await drawer.getByRole('button', { name: 'Approve exception' }).click();
     const confirm = page.getByRole('dialog', { name: /Approve an exception for/ });
     await confirm.getByLabel('Reason').fill('Hours confirmed against the site log');
