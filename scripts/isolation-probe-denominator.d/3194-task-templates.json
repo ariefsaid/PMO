@@ -1,0 +1,9 @@
+{
+  "definer_functions": [
+    "set_task_template(uuid,jsonb)",
+    "archive_task_template(uuid)",
+    "apply_task_template(uuid,uuid)",
+    "task_template_apply_core(uuid,uuid,date)",
+    "task_template_migrate_checks()"
+  ]
+}
