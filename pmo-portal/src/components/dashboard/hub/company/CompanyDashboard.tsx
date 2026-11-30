@@ -92,7 +92,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [afterFirstScreen, setAfterFirstScreen] = React.useState(false);
   const near = (seen: boolean) => !overview || seen || afterFirstScreen;
   // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
-  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) });
+  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, role);
   // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
   const financeNear = near(billingNear) || figures.mayBeEmpty;
   const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;
