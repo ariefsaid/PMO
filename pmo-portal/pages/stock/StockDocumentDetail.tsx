@@ -12,7 +12,7 @@ import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { STOCK_COMMAND_IN_FLIGHT, useProjectConsumption, useStockDocument, useStockErpState, useStockDocumentCosts, useStockDocumentEntries, useStockDocumentMutations, useMyStockLocations, useStockOnHand } from '@/src/hooks/useStock';
-import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
+import { useStockCurrency } from '@/src/hooks/useStockCurrency';
 import { formatQuantity, formatStockValue, stockValuePreview, subtractDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { isSetupRefusal, parseRefusalEvidence } from '@/src/lib/adapterSeam/odoo/stock/refusal';
@@ -65,7 +65,7 @@ const StockDocumentDetail: React.FC = () => {
   const { realRole, effectiveRole } = useEffectiveRole();
   const currentUser = useAuth().currentUser;
   const me = currentUser?.id;
-  const currency = useOrgCurrency();
+  const currency = useStockCurrency();
   const loc = getNumberLocale();
   const notify = useStockFailureNotice();
   const doc = useStockDocument(documentId);
