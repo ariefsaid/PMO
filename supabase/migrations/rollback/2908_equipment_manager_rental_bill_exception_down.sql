@@ -1,4 +1,4 @@
--- Rollback of 2875: restores the Admin/Finance-only body (1018 + 1530 + 2690).
+-- Rollback of 2908: restores the Admin/Finance-only body (1018 + 1530 + 2690).
 CREATE OR REPLACE FUNCTION public.approve_bill_match_exception(p_invoice_id uuid, p_reason text)
  RETURNS jsonb
  LANGUAGE plpgsql

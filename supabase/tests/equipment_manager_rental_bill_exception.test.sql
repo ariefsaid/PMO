@@ -1,4 +1,4 @@
--- 2875: the equipment manager approves the three-way match exception on a held rental bill (AC-EMX-001..006).
+-- 2908: the equipment manager approves the three-way match exception on a held rental bill (AC-EMX-001..006).
 -- Held-only: a Project Manager with no job role is refused; a non-rental purchase stays Admin/Finance; never the bill's
 -- author; another organisation's bill is not found; an inactive holder is refused. The mutation section rewrites the
 -- SHIPPED body (pg_get_functiondef + replace) at each mut: site and shows the refused action then goes through.

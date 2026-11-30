@@ -22,7 +22,7 @@ it('AC-VBJR-001 job roles read bills and matches without approval rights', () =>
   expect(can('create', 'procurementInvoice', { realRole: 'Engineer', builtInRoleKey: 'equipment_officer', record: { viewOnly: true } })).toBe(false);
 });
 
-it('AC-EMX-001 an equipment manager approves a rental bill exception only; no key gains nothing (2875)', () => {
+it('AC-EMX-001 an equipment manager approves a rental bill exception only; no key gains nothing (2908)', () => {
   const eqm = { realRole: 'Project Manager' as const, builtInRoleKey: 'equipment_manager' };
   expect(can('approve', 'billMatch', { ...eqm, record: { rental: true } })).toBe(true);
   expect(can('approve', 'billMatch', { ...eqm, record: { rental: false } })).toBe(false);

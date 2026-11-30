@@ -17,7 +17,7 @@ export interface BillMatchDrawerProps {
   invoiceId: string;
   /** The bill's own number or reference, for the title. */
   billLabel: string;
-  /** The purchase is a rental: an equipment manager may then approve its exception (2875). */
+  /** The purchase is a rental: an equipment manager may then approve its exception (2908). */
   rental?: boolean;
   onClose: () => void;
 }

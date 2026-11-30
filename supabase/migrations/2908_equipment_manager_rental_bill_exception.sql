@@ -1,11 +1,11 @@
--- 2875_equipment_manager_rental_bill_exception.sql: the equipment manager approves the three-way match exception on a
+-- 2908_equipment_manager_rental_bill_exception.sql: the equipment manager approves the three-way match exception on a
 -- held bill of a rental purchase (the rental vendor's bill is the equipment manager's step).
 -- Held-only (actor_holds_job_role): a person with no job role gains nothing; Admin and Finance are unchanged. A rental
 -- purchase is one whose purchase type is a rental type of the same organisation; any other purchase stays Admin/Finance.
 -- Separation of duties is unchanged: never the bill's author, never the person who recorded its lines. Organisation
 -- isolation, active membership and the field-account refusal hold.
 -- Restated from the latest body (1018, field guard 1530, search_path 2690), every other line kept.
--- Rollback: rollback/2875_equipment_manager_rental_bill_exception_down.sql
+-- Rollback: rollback/2908_equipment_manager_rental_bill_exception_down.sql
 -- drops: approve_bill_match_exception(uuid,text) | "if public.auth_role() not in ('Admin','Finance') then" | Admin/Finance stays; an equipment manager key holder also passes, then only on a rental purchase
 
 create or replace function public.approve_bill_match_exception(p_invoice_id uuid, p_reason text)

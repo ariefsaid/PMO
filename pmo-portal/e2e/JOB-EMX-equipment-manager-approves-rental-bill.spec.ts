@@ -6,7 +6,7 @@ import { jobRoleUser } from './support/jobRole';
 
 test.setTimeout(180_000);
 
-// AC-EMX-001 (2875): the equipment manager approves the three-way match exception on a held rental bill that an
+// AC-EMX-001 (2908): the equipment manager approves the three-way match exception on a held rental bill that an
 // equipment officer recorded; the bill then shows the exception as approved.
 test('AC-EMX-001 an equipment manager approves the held rental bill an equipment officer recorded', async ({ page }) => {
   const db = serviceClient('equipment manager rental exception');
