@@ -42775,6 +42775,17 @@
     },
     {
       "schema": "public",
+      "name": "calendar_tasks",
+      "arguments": "p_from date, p_to date, p_project_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_from",
+        "p_to",
+        "p_project_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "can_add_incident_evidence",
       "arguments": "p_incident uuid",
       "argumentNames": [
