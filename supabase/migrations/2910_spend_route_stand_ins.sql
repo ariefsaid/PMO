@@ -1,4 +1,4 @@
--- 2876_spend_route_stand_ins.sql — a manager's stand-in decides purchases and expense claims routed to that manager (#3233).
+-- 2910_spend_route_stand_ins.sql — a manager's stand-in decides purchases and expense claims routed to that manager (#3233).
 -- Reuses the approval stand-ins Admins (or the person away) already set for material requests (approval_stand_ins, 1000).
 -- One rule, at the route every decision, notification and screen reads (spend_approval_route_from_figures, 10 arguments):
 -- on a 'project' or 'org' route, a named approver's in-window, unrevoked stand-in is named too, when the stand-in is an
@@ -11,8 +11,8 @@
 -- drops: spend_approval_route_from_figures(uuid,uuid,budget_category,numeric,text,uuid,uuid,timestamptz,jsonb,uuid) | "return query select 'flat'::text, r.reason, v_def, r.line_budget, r.line_used;                        -- mut:default_named" | the same flat route, through the stand-in rule (flat adds nobody)
 -- drops: spend_approval_route_from_figures(uuid,uuid,budget_category,numeric,text,uuid,uuid,timestamptz,jsonb,uuid) | "return query select 'project'::text, r.reason, v_def, r.line_budget, r.line_used;                     -- mut:default_admin_filled" | the default approvers' stand-ins are named too
 -- drops: get_expense_claim_approval_routes(uuid[]) | "else '{}'::jsonb end) r)," | read the 10-argument route so the stand-in rule applies
--- Proven by supabase/tests/2876_spend_route_stand_ins.test.sql.
--- Rollback: supabase/migrations/rollback/2876_spend_route_stand_ins_down.sql
+-- Proven by supabase/tests/2910_spend_route_stand_ins.test.sql.
+-- Rollback: supabase/migrations/rollback/2910_spend_route_stand_ins_down.sql
 
 create or replace function public.spend_route_stand_ins(p_org uuid, p_route text, p_ids uuid[], p_requester uuid, p_procurement uuid)
 returns uuid[]
@@ -66,7 +66,7 @@ begin
       if r.route = 'admin' then v_route := 'project'; end if;                                             -- mut:default_admin_filled
     end if;
   end if;
-  -- 2876: a named approver's stand-in is named too (one hop, never the requester).
+  -- 2910: a named approver's stand-in is named too (one hop, never the requester).
   return query select v_route, r.reason,
          public.spend_route_stand_ins(p_org_id, v_route, v_ids, p_requester_id, p_procurement),           -- mut:standin_applied
          r.line_budget, r.line_used;
@@ -102,7 +102,7 @@ returns table (claim_id uuid, route text, reason text, approvers jsonb,
              c.claimant_id, nullif(auth.uid(), c.claimant_id), c.submitted_at,
              case when pj.project_id is not null and c.budget_category is not null and c.amount >= 0
                   then pj.figures || coalesce(lf.figures, '{"other_used":0,"foreign":false}'::jsonb)
-                  else '{}'::jsonb end, null::uuid) r),   -- 2876: the 10-argument route (the stand-in rule)
+                  else '{}'::jsonb end, null::uuid) r),   -- 2910: the 10-argument route (the stand-in rule)
   routed as (
     select b.*, case when b.exc then s.ids else b.approver_ids end as ids
       from base b

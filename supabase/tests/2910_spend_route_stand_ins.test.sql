@@ -1,14 +1,14 @@
--- 2876_spend_route_stand_ins.test.sql — a manager's stand-in decides purchases and expense claims routed to that manager (#3233).
--- Migration under test: 2876_spend_route_stand_ins.sql.
+-- 2910_spend_route_stand_ins.test.sql — a manager's stand-in decides purchases and expense claims routed to that manager (#3233).
+-- Migration under test: 2910_spend_route_stand_ins.sql.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
---   2876: return v_ids instead of spend_route_stand_ins(...) (mut:standin_applied) ........ 'SRS-001 ...', 'SRS-002 ...'
---   2876: delete the window line (mut:standin_window) ..................................... 'SRS-005 a lapsed stand-in ...'
---   2876: delete the authority line (mut:standin_rank) .................................... 'SRS-004 an Engineer stand-in ...'
---   2876: delete the requester line (mut:standin_not_requester) ........................... 'SRS-003 ...'
---   2876: delete `s.revoked_at is null` ................................................... 'SRS-006 a revoked stand-in ...'
---   2876: `s.delegator_id = any (p_ids)` -> `true` ........................................ 'SRS-007 one hop ...'
+--   2910: return v_ids instead of spend_route_stand_ins(...) (mut:standin_applied) ........ 'SRS-001 ...', 'SRS-002 ...'
+--   2910: delete the window line (mut:standin_window) ..................................... 'SRS-005 a lapsed stand-in ...'
+--   2910: delete the authority line (mut:standin_rank) .................................... 'SRS-004 an Engineer stand-in ...'
+--   2910: delete the requester line (mut:standin_not_requester) ........................... 'SRS-003 ...'
+--   2910: delete `s.revoked_at is null` ................................................... 'SRS-006 a revoked stand-in ...'
+--   2910: `s.delegator_id = any (p_ids)` -> `true` ........................................ 'SRS-007 one hop ...'
 --   (SRS-009 is held twice: the org line and the caller's row access on stand-ins and profiles; neither alone turns it red)
---   2876: drop `, null::uuid` in get_expense_claim_approval_routes ......................... 'SRS-008 the claim screen ...'
+--   2910: drop `, null::uuid` in get_expense_claim_approval_routes ......................... 'SRS-008 the claim screen ...'
 begin;
 create extension if not exists pgtap;
 select plan(18);
