@@ -15,6 +15,8 @@
 --   make opm_spend_write_guard return at once (mut:opm_write_guard) ......... AC-OPM-012 (definer step functions)
 --   stop opm_row_reaches_hidden following a key beyond the first level ....... AC-OPM-012 (bill/receipt match, receiving, mapping)
 --   drop the guard trigger from any table below a procurement ............... AC-OPM-012 (catalogue sweep)
+--   drop the cached answer (mut:opm_fast_path) ................................ AC-OPM-012 (no profile read per row)
+--   make the depth cap return false (mut:opm_depth_closed) ................... AC-OPM-012 (depth cap refuses)
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -236,6 +238,13 @@ insert into procurement_receipts (id, org_id, procurement_id, status) values
  ('28410000-0000-0000-0000-0000000000ee', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 'Partial');
 insert into stock_units (id, org_id, code, name, whole_only) values ('28410000-0000-0000-0000-0000000000ef', '28410000-0000-0000-0000-000000000001', 'ea', 'Each', true);
 insert into stock_items (id, org_id, code, name, unit_id) values ('28410000-0000-0000-0000-0000000000f0', '28410000-0000-0000-0000-000000000001', 'LSE', 'Lease item', '28410000-0000-0000-0000-0000000000ef');
+-- a purchase on the project the Operational Manager manages, with a bill, for the positive grandchild write
+insert into procurements (id, org_id, project_id, title, requested_by_id, currency) values
+ ('28410000-0000-0000-0000-0000000000f7', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c3', 'Site C cement', '28410000-0000-0000-0000-0000000000a2', 'IDR');
+insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) values
+ ('28410000-0000-0000-0000-0000000000f8', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000f7', 'Cement', 2, 5);
+insert into procurement_invoices (id, org_id, procurement_id, status, tax_treatment, tax_amount, amount) values
+ ('28410000-0000-0000-0000-0000000000f9', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000f7', 'Scheduled', 'exclusive', 0, 10);
 set local role authenticated;
 select pg_temp.act('a1');
 select is((select string_agg(slip_number, ',') from vendor_withholding_slips), 'SLIP-P', 'AC-OPM-012 the Operational Manager reads no withholding slip covering another person''s overhead bill, alone or with a project bill');
@@ -255,6 +264,8 @@ select throws_ok($$select record_bill_match_lines('28410000-0000-0000-0000-00000
   'AC-OPM-012 the Operational Manager does not match, nor read the item prices of, another person''s overhead bill');
 select throws_ok($$select * from record_receipt_match_lines('28410000-0000-0000-0000-0000000000ee', '[{"item_id":"28410000-0000-0000-0000-0000000000ec","quantity":1}]')$$, '42501', null,
   'AC-OPM-012 the Operational Manager does not record receipt lines on another person''s overhead');
+select lives_ok($$select record_bill_match_lines('28410000-0000-0000-0000-0000000000f9', '[{"item_id":"28410000-0000-0000-0000-0000000000f8","quantity":2,"rate":5}]')$$,
+  'AC-OPM-012 the Operational Manager matches the bill lines of a purchase on the project they manage (two keys below it)');
 select throws_ok($$select approve_order_receiving('28410000-0000-0000-0000-0000000000e9', 'excess ok')$$, '42501', null,
   'AC-OPM-012 the Operational Manager does not approve a receiving count on another person''s overhead order');
 select throws_ok($$select map_order_stock('28410000-0000-0000-0000-0000000000ec', '28410000-0000-0000-0000-0000000000f0')$$, '42501', null,
@@ -265,6 +276,18 @@ select ok(opm_row_reaches_hidden('public.purchase_order_lines', jsonb_build_obje
   'AC-OPM-012 an order line on another person''s overhead order is guarded (subcontract order lines)');
 select ok(opm_row_reaches_hidden('public.subcontract_acceptances', jsonb_build_object('org_id', '28410000-0000-0000-0000-000000000001', 'project_id', '28410000-0000-0000-0000-0000000000c1', 'po_id', '28410000-0000-0000-0000-0000000000e8')),
   'AC-OPM-012 a subcontract acceptance on another person''s overhead order is guarded');
+select ok(opm_row_reaches_hidden('public.payments', jsonb_build_object('procurement_id', '28410000-0000-0000-0000-0000000000d1'),
+          array['public.tasks', 'public.projects', 'public.companies', 'public.profiles', 'public.organizations', 'public.stock_items', 'public.stock_units', 'public.boq_items']::regclass[]),
+  'AC-OPM-012 a walk past the depth cap refuses rather than allows');
+select cmp_ok((
+  with recursive p(rel, path) as (
+    select 'public.procurements'::regclass::oid, array['public.procurements'::regclass::oid]
+    union all
+    select k.conrelid, p.path || k.conrelid from p join pg_constraint k on k.confrelid = p.rel and k.contype = 'f'
+     where k.conrelid <> all (p.path) and cardinality(p.path) < 10
+       and exists (select 1 from pg_trigger t where t.tgrelid = k.conrelid and t.tgfoid = 'public.opm_spend_write_guard()'::regprocedure))
+  select max(cardinality(path)) - 1 from p), '<=', 7,
+  'AC-OPM-012 no chain of keys below a procurement is longer than the guard walks (7 keys)');
 select ok(not opm_row_reaches_hidden('public.purchase_order_lines', jsonb_build_object('org_id', '28410000-0000-0000-0000-000000000001', 'po_id', '28410000-0000-0000-0000-0000000000e7')),
   'AC-OPM-012 an order line on a project order is not guarded');
 set local role authenticated;
@@ -273,6 +296,13 @@ select is((select count(*)::int from vendor_withholding_slips), 2, 'AC-OPM-012 a
 select is((select count(*)::int from jsonb_array_elements(list_receiving_orders())), 2, 'AC-OPM-012 another manager role still lists the overhead order for receiving');
 select lives_ok($$select create_purchase_order('28410000-0000-0000-0000-0000000000d2', 'PO-Y', 'Issued', '2026-11-07', 1)$$,
   'AC-OPM-012 another manager role still raises an order on an overhead');
+-- the guard reads a person's job role once per transaction, keyed by their id: a bulk write by anyone else pays no profile read per row
+select is(current_setting('pmo.opm_actor', true), '28410000-0000-0000-0000-0000000000a3f',
+  'AC-OPM-012 the write guard keeps another role''s answer for the transaction (no profile read per row)');
+select pg_temp.act('a1');
+select throws_ok($$select create_purchase_order('28410000-0000-0000-0000-0000000000d2', 'PO-Z', 'Issued', '2026-11-07', 1)$$, '42501', null,
+  'AC-OPM-012 when the transaction acts for the Operational Manager next, the guard reads their role afresh and refuses');
+select pg_temp.act('a3');
 
 select pg_temp.act('a2');
 select is(pg_temp.affected($q$update projects set name = name where id = '28410000-0000-0000-0000-0000000000c1'$q$), 1,

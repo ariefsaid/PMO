@@ -317,7 +317,7 @@ do $$ declare r record; begin
   loop execute format('drop trigger %I on public.%I', r.tgname, r.relname); end loop;
 end $$;
 drop function public.opm_spend_write_guard();
-drop function public.opm_row_reaches_hidden(regclass, jsonb, int);
+drop function public.opm_row_reaches_hidden(regclass, jsonb, regclass[]);
 -- 2220_order_receiving.sql
 create or replace function public.list_receiving_orders() returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$

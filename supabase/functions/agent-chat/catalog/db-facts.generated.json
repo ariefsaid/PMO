@@ -52563,11 +52563,11 @@
     {
       "schema": "public",
       "name": "opm_row_reaches_hidden",
-      "arguments": "p_rel regclass, p_row jsonb, p_depth integer DEFAULT 0",
+      "arguments": "p_rel regclass, p_row jsonb, p_seen regclass[] DEFAULT '{}'::regclass[]",
       "argumentNames": [
         "p_rel",
         "p_row",
-        "p_depth"
+        "p_seen"
       ],
       "execute": false
     },

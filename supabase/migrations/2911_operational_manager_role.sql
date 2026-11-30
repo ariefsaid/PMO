@@ -164,11 +164,14 @@ end $$;
 -- read, nor any row that reaches one through any chain of keys. Table rules do not bind a definer function, so the rule is a
 -- trigger on the procurement and on every table below it. The chain is followed at write time, as the table's owner reads it.
 -- True when the row, through any key to a guarded table, reaches a procurement the Operational Manager may not read.
-create function public.opm_row_reaches_hidden(p_rel regclass, p_row jsonb, p_depth int default 0) returns boolean
+-- Each table is visited once per walk (two tables key to each other: bill and certificate, task and tool report, stock document
+-- and transfer); a walk deeper than any chain in the catalogue (6 keys today) refuses rather than allows.
+create function public.opm_row_reaches_hidden(p_rel regclass, p_row jsonb, p_seen regclass[] default '{}') returns boolean
   language plpgsql stable set search_path = public, pg_temp as $$
 declare k record; v_parent jsonb;
 begin
-  if p_row is null or p_depth > 8 then return false; end if;  -- ponytail: depth cap for self-keyed tables (a task under a task)
+  if p_row is null then return false; end if;
+  if cardinality(p_seen) >= 8 then return true; end if;                                          -- mut:opm_depth_closed
   if p_rel = 'public.procurements'::regclass then
     return not public.actor_sees_spend((p_row ->> 'project_id')::uuid, (p_row ->> 'requested_by_id')::uuid);
   end if;
@@ -180,27 +183,35 @@ begin
       join pg_attribute a on a.attrelid = c.conrelid and a.attnum = u.ck
       join pg_attribute pa on pa.attrelid = c.confrelid and pa.attnum = u.fk
      where c.conrelid = p_rel and c.contype = 'f' and c.confrelid <> p_rel::oid
+       and c.confrelid::regclass <> all (p_seen)
        and exists (select 1 from pg_trigger t where t.tgrelid = c.confrelid and t.tgfoid = 'public.opm_spend_write_guard()'::regprocedure)
      group by c.oid, c.confrelid
   loop
     continue when k.has_null;
     execute format('select to_jsonb(z) from %s z where %s', k.parent, k.pred) into v_parent using p_row;
-    if public.opm_row_reaches_hidden(k.parent, v_parent, p_depth + 1) then return true; end if;
+    if public.opm_row_reaches_hidden(k.parent, v_parent, p_seen || p_rel) then return true; end if;
   end loop;
   return false;
 end $$;
 create function public.opm_spend_write_guard() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
--- ponytail: one indexed profile read per written row for a signed-in person; the chain walk runs for this role only.
+-- The person's job role is read once per transaction and kept in a transaction-local setting keyed by their id (the id changes
+-- when a transaction acts for several people), so a bulk write by anyone else pays no profile read per row.
+declare v_uid text := auth.uid()::text; v_seen text := current_setting('pmo.opm_actor', true);
 begin
-  if auth.uid() is null or public.actor_built_in_role() is distinct from 'operational_manager' then return coalesce(new, old); end if;
+  if v_uid is null or v_seen = v_uid || 'f' then return coalesce(new, old); end if;            -- mut:opm_fast_path
+  if v_seen is distinct from v_uid || 't' then
+    v_seen := v_uid || case when public.actor_built_in_role() = 'operational_manager' then 't' else 'f' end;
+    perform set_config('pmo.opm_actor', v_seen, true);
+    if v_seen = v_uid || 'f' then return coalesce(new, old); end if;
+  end if;
   if (tg_op <> 'INSERT' and public.opm_row_reaches_hidden(tg_relid::regclass, to_jsonb(old)))
      or (tg_op <> 'DELETE' and public.opm_row_reaches_hidden(tg_relid::regclass, to_jsonb(new))) then
     raise exception 'OPM_OVERHEAD: this purchase is not tied to a project' using errcode = '42501';
   end if;
   return coalesce(new, old);
 end $$;
-revoke all on function public.opm_spend_write_guard(), public.opm_row_reaches_hidden(regclass, jsonb, int) from public, anon, authenticated;
+revoke all on function public.opm_spend_write_guard(), public.opm_row_reaches_hidden(regclass, jsonb, regclass[]) from public, anon, authenticated;
 -- every table that reaches a procurement through a chain of keys, the procurement included
 do $$
 declare r record;
