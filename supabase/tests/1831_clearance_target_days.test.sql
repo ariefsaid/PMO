@@ -19,7 +19,7 @@
 --        reddens the role-parity assertions ('AC-CTD-007 an Engineer reads no notice, exactly as no clearance row')
 --   1935 read person_clearance_due's document-tied items from expiry_documents again (invoker)
 --        reddens 'AC-CTD-008 a manager sees a done medical item as done'
---   2875 drop the reader test in clearance_documents_done (mut:reader)
+--   2900 drop the reader test in clearance_documents_done (mut:reader)
 --        reddens 'AC-CTD-008 the helper answers no about a person the caller cannot read'
 begin;
 create extension if not exists pgtap;

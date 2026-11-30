@@ -1,5 +1,5 @@
 -- 2901_clearance_waiting_reference_file.test.sql — a checklist item can wait, carry the client's reference and hold its proof file (#3120, #3119),
--- and the clearance due list reads the people's documents in one read (2875, #3121). Migrations under test: 2875, 2901.
+-- and the clearance due list reads the people's documents in one read (2900, #3121). Migrations under test: 2900, 2901.
 -- Role contract: the HR Officer JOB ROLE (access level Engineer + built_in_role 'hr_officer') does every step; a Storekeeper, a field account,
 -- a Finance reader and another organisation's HR Officer are the refused sides.
 -- MUTATION NOTES (remove the tagged condition in the migration; the named assertion must go red; restore):
@@ -8,7 +8,7 @@
 --   mut:file_scope ...... 2901 guard, drop the org/person/shape test ......... 'FILE-02', 'FILE-03', 'FILE-04'
 --   mut:file_write ...... 2901 clearance_file_object_writable, drop the tick right ... 'AC-CLR-022 FILE-06' and 'FILE-12'
 --   mut:file_read ....... 2901 clearance_file_object_readable, drop the role test ..... 'AC-CLR-022 FILE-13'
---   mut:reader .......... 2875 clearance_documents_done, drop the reader test ......... 'AC-CLR-023 DUE-03 a Project Manager is answered the same'
+--   mut:reader .......... 2900 clearance_documents_done, drop the reader test ......... 'AC-CLR-023 DUE-03 a Project Manager is answered the same'
 begin;
 create extension if not exists pgtap;
 select plan(34);
@@ -73,7 +73,7 @@ create function pg_temp.pc(p_person text, p_item text, p_cols text, p_vals text)
 create function pg_temp.up(p_user text, p_name text) returns text language sql as $$
   select pg_temp.err(p_user, format('insert into storage.objects (bucket_id, name) values (%L, %L)', 'expiry-documents', p_name)) $$;
 
--- ── 2875: the due list in one read, per job role ─────────────────────────────────────────────────────────────────────────────────
+-- ── 2900: the due list in one read, per job role ─────────────────────────────────────────────────────────────────────────────────
 -- the due day only exists for an item with a target; the document-tied item gets one so the list has something to say.
 update clearance_items set target_days = 1 where id = '29010000-0000-0000-0000-000000000063';
 select is(pg_temp.val('a2', $$select count(*)::text from person_clearance_due() where item_id = '29010000-0000-0000-0000-000000000063' and person_id = '29010000-0000-0000-0000-000000000051'$$), '0',

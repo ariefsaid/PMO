@@ -1,4 +1,4 @@
--- 2875_clearance_due_one_read.sql — #3121: the clearance due list reads the people's documents once, not once per person and item.
+-- 2900_clearance_due_one_read.sql — #3121: the clearance due list reads the people's documents once, not once per person and item.
 -- person_clearance_due asked a SECURITY DEFINER yes/no function (clearance_document_done, 1935) for every person × document-tied item;
 -- each call re-ran the caller's role and capability lookups, so the list grew with people × items and on a loaded database a
 -- contractor-size organisation (about 150 people, most items tied to a document type) ran into the statement limit for the HR Officer.
@@ -6,7 +6,7 @@
 -- pairs with a live, dated document. Who may be answered about is unchanged (people_select as 1935 stated it); it answers yes or no
 -- only, never a date, status or row, so a manager who cannot read medical documents still gets a done medical item right.
 -- drops: clearance_document_done(uuid, uuid) — its one caller was person_clearance_due.
--- Proven by supabase/tests/1831_clearance_target_days.test.sql (AC-CTD-008). Rollback: rollback/2875_clearance_due_one_read_down.sql
+-- Proven by supabase/tests/1831_clearance_target_days.test.sql (AC-CTD-008). Rollback: rollback/2900_clearance_due_one_read_down.sql
 
 create function public.clearance_documents_done() returns table (person_id uuid, type_id uuid)
   language plpgsql stable security definer set search_path = public, pg_temp as $$
