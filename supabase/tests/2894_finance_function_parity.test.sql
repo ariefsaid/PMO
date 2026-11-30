@@ -1173,7 +1173,7 @@ select is(new_result,old_result,'AC-S26-PARITY '||label) from s26_results;
 select ok(exists(select 1 from s26_results where new_result ? 'rows') and exists(select 1 from s26_results where new_result ? 'state'),
  'AC-S26-PARITY comparison exercises successful reads and errors');
 select is((select (new_result#>>'{rows,0,payload,actuals,total}')::numeric from s26_results
- where label='Finance ledger=true hidden=false finance project 3'),3000.30::numeric,
+ where label='Finance ledger=true hidden=false finance project 3'),3710.30::numeric,   -- 3000.30 snapshot + 560 attributed (40% of 1000 + 400) + 150 hire charge
  'AC-S26-FIXTURE ledger snapshot values are exercised rather than empty readings');
 select is((select (new_result#>>'{rows,0,payload,cash_received,buckets,0,amount}')::numeric from s26_results
  where label='Finance ledger=true hidden=false finance project 3'),:s26_project_three_cash::numeric,
