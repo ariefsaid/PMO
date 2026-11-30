@@ -2,12 +2,15 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListState, StatusPill } from '@/src/components/ui';
 import { useWorkOrderCostVariations } from '@/src/hooks/useSubcontract';
+import { useContractOrderReads } from '@/src/components/contract/ContractOrderReads';
 import { formatCurrency } from '@/src/lib/format';
 
 /** Read-only client work-order view of cost variations linked from subcontract POs. */
 export const WorkOrderCostVariations: React.FC<{ workOrderId: string; currency: string }> = ({ workOrderId, currency }) => {
   const { t } = useTranslation('procurement');
-  const query = useWorkOrderCostVariations(workOrderId);
+  const shared = useContractOrderReads();
+  const individual = useWorkOrderCostVariations(workOrderId, !shared);
+  const query = shared ? { ...shared.variations, data: shared.variations.data?.filter((row) => row.work_order_id === workOrderId) } : individual;
 
   return (
     <section aria-label={t('subcontract.variations.workOrderHeading', 'Cost variations')} className="flex flex-wrap items-center gap-2 text-sm">

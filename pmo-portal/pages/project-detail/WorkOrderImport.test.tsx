@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   enabled: true,
+  setupCalls: [] as boolean[],
   currentUserId: 'pm-1',
   projectManagerId: 'pm-1',
   permissions: { workOrder: true, workOrderImport: true },
@@ -22,7 +23,7 @@ vi.mock('@/src/auth/usePermission', () => ({
   },
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: state.currentUserId, org_id: 'org-1' } }) }));
-vi.mock('@/src/hooks/useSetupWorkflows', () => ({ useSetupWorkflows: () => ({ enabled: state.enabled }) }));
+vi.mock('@/src/hooks/useSetupWorkflows', () => ({ useSetupWorkflows: (enabled = true) => { state.setupCalls.push(enabled); return { enabled: state.enabled }; } }));
 vi.mock('@/src/hooks/useWorkOrderLists', () => ({ useWorkOrderLists: () => ({ liveAreas: [] }) }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: {
   progressBilling: { listBoq: state.listBoq },
@@ -54,6 +55,7 @@ function renderImport(withAllocation = false) {
 
 beforeEach(() => {
   state.enabled = true;
+  state.setupCalls = [];
   state.currentUserId = 'pm-1';
   state.projectManagerId = 'pm-1';
   state.permissions = { workOrder: true, workOrderImport: true };
@@ -79,6 +81,7 @@ describe('work-order import gate and refresh (FR-WOI-005)', () => {
     state.projectManagerId = 'pm-other';
     renderImport();
     expect(screen.queryByRole('button', { name: /Import work orders/ })).toBeNull();
+    expect(state.setupCalls).toEqual([false]);
   });
 
   it('AC-WOI-007 a successful import refreshes allocation and billing reads', async () => {
