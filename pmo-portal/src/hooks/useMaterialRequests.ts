@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { materialRequestRepository as repo } from '@/src/lib/repositories/materialRequests';
 import type {
-  ChainStepInput, MaterialRequestFilter, MaterialRequestHeader, MaterialRequestLineInput, StepDecision,
+  ChainStepInput, MaterialRequestFilter, MaterialRequestHeader, MaterialRequestLineInput, MaterialRequestSettings, StepDecision,
 } from '@/src/lib/repositories/materialRequests';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useEnabledOffWhenModuleOff } from '@/src/hooks/moduleGate';
@@ -57,27 +57,28 @@ export function useApprovalChain() {
   const orgId = useOrgId();
   return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'chain'], queryFn: () => repo.chain(), enabled: Boolean(orgId) });
 }
-export function useMaterialRequestCutoff() {
+/** The org's one settings row, read once and shared: every setting hook below selects its slice from this query. */
+export function useMaterialRequestSetting<T>(pick: (s: MaterialRequestSettings) => T, enabled = true) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'cutoff'], queryFn: () => repo.cutoff(), enabled: Boolean(orgId) });
+  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'settings'], queryFn: () => repo.settings(), select: pick, enabled: enabled && Boolean(orgId) });
+}
+const pickCutoff = (s: MaterialRequestSettings) => s.cutoff;
+const pickDeliveryNote = (s: MaterialRequestSettings) => s.deliveryNote;
+const pickUsageInstalledSource = (s: MaterialRequestSettings) => s.usageInstalledSource;
+export function useMaterialRequestCutoff() {
+  return useMaterialRequestSetting(pickCutoff);
 }
 export function useDeliveryNoteSettings() {
-  const orgId = useOrgId();
-  return useEnabledOffWhenModuleOff('modulePurchasingExtras', useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'delivery-note-settings'], queryFn: () => repo.deliveryNoteSettings(), enabled: Boolean(orgId) }));
+  return useEnabledOffWhenModuleOff('modulePurchasingExtras', useMaterialRequestSetting(pickDeliveryNote));
 }
 
-export function useUsageThresholds() {
-  const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'usage-thresholds'], queryFn: () => repo.usageThresholds(), enabled: Boolean(orgId) });
-}
 /** Installed-material warnings recorded on a work order, for its card. */
 export function useInstalledUsageWarnings(workOrderId: string | undefined) {
   const orgId = useOrgId();
   return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'installed-usage-warnings', workOrderId], queryFn: () => repo.installedUsageWarnings(workOrderId as string), enabled: Boolean(orgId) && Boolean(workOrderId) });
 }
 export function useUsageInstalledSource() {
-  const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'usage-installed-source'], queryFn: () => repo.usageInstalledSource(), enabled: Boolean(orgId) });
+  return useMaterialRequestSetting(pickUsageInstalledSource);
 }
 export function useStandIns() {
   const orgId = useOrgId();

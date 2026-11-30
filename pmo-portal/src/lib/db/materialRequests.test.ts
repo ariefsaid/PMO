@@ -204,22 +204,28 @@ describe('FR-MRQ-019 list', () => {
 describe('material request detail read', () => {
   it('FR-MRQ-008 one request returns its lines, every step of every round and its history, newest numbers as numbers', async () => {
     const head = { id: 'mr1', number: 'MR-1', work_order_id: 'wo1', project_id: 'p1', to_warehouse_id: null, needed_by: '2026-11-25', note: null, status: 'pending', round: 2, created_by: 'u1', created_at: '2026-11-18T00:00:00Z', submitted_at: null, transfer_document_id: null, transfer_cancelled: false };
-    const queue: unknown[] = [
-      [head],
-      [{ id: 'l1', line_no: '1', item_id: 'i1', quantity: '12.5', plan_qty: null, plan_source: null, prior_qty: '3', over_plan_reason: null }],
-      [{ id: 's1', round: 2, position: 1, role: 'Engineer', job_role: 'storekeeper', label: 'Plan check', status: 'open', decided_by: null, acted_for: null, decided_at: null, reason: null }],
-      [{ id: 'e1', action: 'returned', from_status: 'pending', to_status: 'draft', step_position: 1, actor_id: 'u2', acted_for: 'u3', reason: 'split it', created_at: '2026-11-19T00:00:00Z' }],
-    ];
-    let i = 0;
-    // the four reads share one builder; hand each its own result in call order
-    Object.defineProperty(h.result, 'value', { configurable: true, get: () => ({ data: queue[i++], error: null }) });
+    h.result.value = { data: [{ ...head,
+      lines: [{ id: 'l1', line_no: '1', item_id: 'i1', quantity: '12.5', plan_qty: null, plan_source: null, prior_qty: '3', over_plan_reason: null }],
+      steps: [{ id: 's1', round: 2, position: 1, role: 'Engineer', job_role: 'storekeeper', label: 'Plan check', status: 'open', decided_by: null, acted_for: null, decided_at: null, reason: null }],
+      events: [{ id: 'e1', action: 'returned', from_status: 'pending', to_status: 'draft', step_position: 1, actor_id: 'u2', acted_for: 'u3', reason: 'split it', created_at: '2026-11-19T00:00:00Z' }],
+    }], error: null };
     const d = await dal.getMaterialRequest('mr1');
-    Object.defineProperty(h.result, 'value', { configurable: true, writable: true, value: { data: null, error: null } });
+    // one read: the lines, steps and history are embedded in the request row
+    expect(h.calls.from).toEqual(['material_requests']);
     expect(d?.round).toBe(2);
-    expect(d?.lines).toEqual([{ id: 'l1', lineNo: 1, itemId: 'i1', quantity: 12.5, planQty: null, planSource: null, priorQty: 3, overPlanReason: null }]);
+    expect(d?.lines).toEqual([{ id: 'l1', lineNo: 1, itemId: 'i1', quantity: 12.5, planQty: null, planSource: null, priorQty: 3, overPlanReason: null, itemCode: null, itemName: null, unitCode: null }]);
     expect(d?.steps[0]).toMatchObject({ position: 1, role: 'Engineer', jobRole: 'storekeeper', status: 'open', decidedBy: null });
-    expect(h.calls.select[2]).toContain('job_role');
+    expect(h.calls.select[0]).toContain('steps:material_request_steps(');
+    expect(h.calls.select[0]).toContain('job_role');
     expect(d?.events[0]).toMatchObject({ action: 'returned', actorId: 'u2', actedFor: 'u3', reason: 'split it', stepPosition: 1 });
+  });
+  it('FR-MRQ-008 the names the record shows come with it: work order, project, destination, item and unit', async () => {
+    h.result.value = { data: [{ id: 'mr1', status: 'approved', work_order: { wo_number: 'WO-1', title: 'Slab' }, project: { name: 'Tower', short_name: null },
+      to_warehouse: { code: 'S1', name: 'Site 1' }, steps: [], events: [],
+      lines: [{ id: 'l1', line_no: 1, item_id: 'i1', quantity: 2, item: { code: 'C1', name: 'Cement', unit: { code: 'bag' } } }, { id: 'l2', line_no: 2, item_id: 'i2', quantity: 1, item: null }] }], error: null };
+    const d = await dal.getMaterialRequest('mr1');
+    expect(d).toMatchObject({ workOrder: { wo_number: 'WO-1', title: 'Slab' }, project: { name: 'Tower' }, toWarehouse: { code: 'S1', name: 'Site 1' } });
+    expect(d?.lines.map((l) => [l.itemCode, l.itemName, l.unitCode])).toEqual([['C1', 'Cement', 'bag'], [null, null, null]]);
   });
   it('FR-MRQ-008 an unknown request is null, a failed read throws with its code', async () => {
     h.result.value = { data: [], error: null };

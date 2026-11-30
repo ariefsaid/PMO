@@ -62,6 +62,10 @@ export interface MaterialRequestLine {
   planSource: PlanSource | null;
   priorQty: number | null;
   overPlanReason: string | null;
+  /** The item's code, name and unit, read with the line (null where the reader cannot see the item). */
+  itemCode?: string | null;
+  itemName?: string | null;
+  unitCode?: string | null;
 }
 
 export interface MaterialRequestStep {
@@ -92,6 +96,10 @@ export interface MaterialRequestEvent {
 }
 
 export interface MaterialRequestDetail extends MaterialRequestRow {
+  /** The names the record shows, read with it (null where the reader cannot see the row). */
+  workOrder?: { wo_number: string | null; title: string } | null;
+  project?: { name: string; short_name: string | null } | null;
+  toWarehouse?: { code: string; name: string } | null;
   lines: MaterialRequestLine[];
   steps: MaterialRequestStep[];
   events: MaterialRequestEvent[];
@@ -306,33 +314,43 @@ export async function listMaterialRequestHeaders(ids: string[]): Promise<Materia
   return pages.flat();
 }
 
-/** One request with its lines, every step of every round and its history. */
+type LineItemRow = { code: string; name: string; unit: { code: string } | null };
+const lineItem = (i: LineItemRow | null | undefined) => ({ itemCode: i?.code ?? null, itemName: i?.name ?? null, unitCode: i?.unit?.code ?? null });
+
+/** One request with its lines, every step of every round and its history, in one read (each embedded table keeps its own RLS). */
 export async function getMaterialRequest(id: string): Promise<MaterialRequestDetail | null> {
-  const [req, lines, steps, events] = await Promise.all([
-    supabase.from('material_requests').select(REQUEST_COLUMNS).eq('id', id).limit(1) as unknown as DbResult<RequestDbRow[]>,
-    supabase.from('material_request_lines').select('id, line_no, item_id, quantity, plan_qty, plan_source, prior_qty, over_plan_reason')
-      .eq('request_id', id).order('line_no', { ascending: true }).limit(200) as unknown as DbResult<Array<Record<string, unknown>>>,
-    supabase.from('material_request_steps').select('id, round, position, role, job_role, label, status, decided_by, acted_for, decided_at, reason')
-      .eq('request_id', id).order('round', { ascending: true }).order('position', { ascending: true }).limit(500) as unknown as DbResult<Array<Record<string, unknown>>>,
-    supabase.from('material_request_events').select('id, action, from_status, to_status, step_position, actor_id, acted_for, reason, created_at')
-      .eq('request_id', id).order('created_at', { ascending: true }).order('id', { ascending: true }).limit(1000) as unknown as DbResult<Array<Record<string, unknown>>>,
-  ]);
-  for (const r of [req, lines, steps, events]) if (r.error) fail(r.error);
+  const req = await (supabase.from('material_requests').select(`${REQUEST_COLUMNS}, `
+      + 'work_order:work_orders!material_requests_work_order_id_fkey(wo_number, title), project:projects!material_requests_project_id_fkey(name, short_name), '
+      + 'to_warehouse:stock_warehouses!material_requests_to_warehouse_id_fkey(code, name), '
+      + 'lines:material_request_lines!material_request_lines_request_id_fkey(id, line_no, item_id, quantity, plan_qty, plan_source, prior_qty, over_plan_reason, '
+      + 'item:stock_items!material_request_lines_item_id_fkey(code, name, unit:stock_units!stock_items_unit_id_fkey(code))), '
+      + 'steps:material_request_steps!material_request_steps_request_id_fkey(id, round, position, role, job_role, label, status, decided_by, acted_for, decided_at, reason), '
+      + 'events:material_request_events!material_request_events_request_id_fkey(id, action, from_status, to_status, step_position, actor_id, acted_for, reason, created_at)')
+    .eq('id', id)
+    .order('line_no', { referencedTable: 'lines', ascending: true }).limit(200, { referencedTable: 'lines' })
+    .order('round', { referencedTable: 'steps', ascending: true }).order('position', { referencedTable: 'steps', ascending: true }).limit(500, { referencedTable: 'steps' })
+    .order('created_at', { referencedTable: 'events', ascending: true }).order('id', { referencedTable: 'events', ascending: true }).limit(1000, { referencedTable: 'events' })
+    .limit(1) as unknown as DbResult<Array<RequestDbRow & Record<'lines' | 'steps' | 'events', Array<Record<string, unknown>> | null> & {
+      work_order?: MaterialRequestDetail['workOrder']; project?: MaterialRequestDetail['project']; to_warehouse?: MaterialRequestDetail['toWarehouse'];
+    }>>);
+  if (req.error) fail(req.error);
   const head = req.data?.[0];
   if (!head) return null;
   return {
     ...toRow(head),
-    lines: (lines.data ?? []).map((l) => ({
+    workOrder: head.work_order ?? null, project: head.project ?? null, toWarehouse: head.to_warehouse ?? null,
+    lines: (head.lines ?? []).map((l) => ({
       id: String(l.id), lineNo: Number(l.line_no), itemId: String(l.item_id), quantity: Number(l.quantity),
       planQty: l.plan_qty == null ? null : Number(l.plan_qty), planSource: asPlanSource(l.plan_source), priorQty: l.prior_qty == null ? null : Number(l.prior_qty),
       overPlanReason: (l.over_plan_reason as string | null) ?? null,
+      ...lineItem(l.item as LineItemRow | null | undefined),
     })),
-    steps: (steps.data ?? []).map((s) => ({
+    steps: (head.steps ?? []).map((s) => ({
       id: String(s.id), round: Number(s.round), position: Number(s.position), role: s.role as Role, jobRole: (s.job_role as string | null) ?? null, label: String(s.label),
       status: s.status as StepStatus, decidedBy: (s.decided_by as string | null) ?? null, actedFor: (s.acted_for as string | null) ?? null,
       decidedAt: (s.decided_at as string | null) ?? null, reason: (s.reason as string | null) ?? null,
     })),
-    events: (events.data ?? []).map((e) => ({
+    events: (head.events ?? []).map((e) => ({
       id: String(e.id), action: String(e.action), fromStatus: (e.from_status as string | null) ?? null, toStatus: (e.to_status as string | null) ?? null,
       stepPosition: e.step_position == null ? null : Number(e.step_position), actorId: (e.actor_id as string | null) ?? null,
       actedFor: (e.acted_for as string | null) ?? null, reason: (e.reason as string | null) ?? null, createdAt: String(e.created_at),
@@ -394,11 +412,35 @@ export async function listApprovalChain(): Promise<ChainStep[]> {
   return (data ?? []).map((s) => ({ id: s.id, position: s.position, role: s.role, jobRole: s.job_role ?? null, label: s.label, onlyOverPlan: s.only_over_plan }));
 }
 
-export async function getMaterialRequestCutoff(): Promise<string | null> {
-  const { data, error } = await (supabase.from('material_request_settings').select('cutoff_time').limit(1) as unknown as DbResult<Array<{ cutoff_time: string | null }>>);
-  if (error) fail(error);
-  return data?.[0]?.cutoff_time ?? null;
+/** Every material-request setting in one read of the org's one row (absent row = defaults); the screens share it through one query. */
+export interface MaterialRequestSettings {
+  cutoff: string | null;
+  deliveryNote: DeliveryNoteSettings;
+  usageThresholds: UsageThresholds;
+  approverInbox: boolean;
+  usageInstalledSource: UsageInstalledSource;
 }
+
+export async function getMaterialRequestSettings(): Promise<MaterialRequestSettings> {
+  const { data, error } = await (supabase.from('material_request_settings')
+    .select('cutoff_time, delivery_note_enabled, delivery_note_signature_blocks, usage_warn_pct_1, usage_warn_pct_2, approver_inbox, usage_installed_source')
+    .limit(1) as unknown as DbResult<Array<{
+      cutoff_time: string | null; delivery_note_enabled: boolean | null; delivery_note_signature_blocks: string[] | null;
+      usage_warn_pct_1: number | string | null; usage_warn_pct_2: number | string | null; approver_inbox: boolean | null; usage_installed_source: string | null;
+    }>>);
+  if (error) fail(error);
+  const r = data?.[0];
+  const n = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
+  return {
+    cutoff: r?.cutoff_time ?? null,
+    deliveryNote: { enabled: Boolean(r?.delivery_note_enabled), signatureBlocks: r?.delivery_note_signature_blocks?.length ? r.delivery_note_signature_blocks : DEFAULT_DELIVERY_NOTE_SIGNATURE_BLOCKS },
+    usageThresholds: { pct1: n(r?.usage_warn_pct_1), pct2: n(r?.usage_warn_pct_2) },
+    approverInbox: r?.approver_inbox ?? false,
+    usageInstalledSource: r?.usage_installed_source === 'stock_issues' ? 'stock_issues' : 'site_reports',
+  };
+}
+
+export const getMaterialRequestCutoff = async (): Promise<string | null> => (await getMaterialRequestSettings()).cutoff;
 
 export interface DeliveryNoteSettings {
   enabled: boolean;
@@ -407,24 +449,9 @@ export interface DeliveryNoteSettings {
 
 export const DEFAULT_DELIVERY_NOTE_SIGNATURE_BLOCKS = ['Dispatched by', 'Delivered by', 'Received by'];
 
-export async function getDeliveryNoteSettings(): Promise<DeliveryNoteSettings> {
-  const { data, error } = await (supabase
-    .from('material_request_settings')
-    .select('delivery_note_enabled, delivery_note_signature_blocks')
-    .limit(1) as unknown as DbResult<Array<{ delivery_note_enabled: boolean | null; delivery_note_signature_blocks: string[] | null }>>);
-  if (error) fail(error);
-  return {
-    enabled: Boolean(data?.[0]?.delivery_note_enabled),
-    signatureBlocks: data?.[0]?.delivery_note_signature_blocks?.length ? data[0].delivery_note_signature_blocks : DEFAULT_DELIVERY_NOTE_SIGNATURE_BLOCKS,
-  };
-}
+export const getDeliveryNoteSettings = async (): Promise<DeliveryNoteSettings> => (await getMaterialRequestSettings()).deliveryNote;
 
-export async function getUsageThresholds(): Promise<UsageThresholds> {
-  const { data, error } = await (supabase.from('material_request_settings').select('usage_warn_pct_1, usage_warn_pct_2').limit(1) as unknown as DbResult<Array<{ usage_warn_pct_1: number | string | null; usage_warn_pct_2: number | string | null }>>);
-  if (error) fail(error);
-  const n = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
-  return { pct1: n(data?.[0]?.usage_warn_pct_1), pct2: n(data?.[0]?.usage_warn_pct_2) };
-}
+export const getUsageThresholds = async (): Promise<UsageThresholds> => (await getMaterialRequestSettings()).usageThresholds;
 
 export async function listStandIns(): Promise<StandIn[]> {
   const { data, error } = await (supabase.from('approval_stand_ins').select('id, delegator_id, stand_in_id, starts_on, ends_on, revoked_at')
@@ -497,11 +524,7 @@ export async function setApprovalChain(steps: ChainStepInput[]): Promise<void> {
 }
 
 /** FR-MRI-001: whether open steps notify their approvers and list in the approvals inbox. Absent row = off. */
-export async function getApproverInboxSetting(): Promise<boolean> {
-  const { data, error } = await (supabase.from('material_request_settings').select('approver_inbox').limit(1) as unknown as DbResult<Array<{ approver_inbox: boolean }>>);
-  if (error) fail(error);
-  return data?.[0]?.approver_inbox ?? false;
-}
+export const getApproverInboxSetting = async (): Promise<boolean> => (await getMaterialRequestSettings()).approverInbox;
 
 export async function setApproverInboxSetting(on: boolean): Promise<void> {
   const { error } = await supabase.rpc('mrq_set_approver_inbox', { p_on: on });
@@ -549,11 +572,7 @@ export async function setStepPin(projectId: string, position: number, approverId
 
 /** What counts as installed for the usage warning (1861): validated site reports, or storekeeper issues to the work order. */
 export type UsageInstalledSource = 'site_reports' | 'stock_issues';
-export async function getUsageInstalledSource(): Promise<UsageInstalledSource> {
-  const { data, error } = await supabase.from('material_request_settings').select('usage_installed_source').limit(1);
-  if (error) fail(error);
-  return data?.[0]?.usage_installed_source === 'stock_issues' ? 'stock_issues' : 'site_reports';
-}
+export const getUsageInstalledSource = async (): Promise<UsageInstalledSource> => (await getMaterialRequestSettings()).usageInstalledSource;
 export async function setUsageInstalledSource(source: UsageInstalledSource): Promise<void> {
   const { error } = await supabase.rpc('set_usage_installed_source', { p_source: source });
   if (error) fail(error);
