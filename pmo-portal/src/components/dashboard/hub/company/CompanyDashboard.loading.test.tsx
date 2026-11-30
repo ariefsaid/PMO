@@ -45,6 +45,16 @@ const read = (name: string) => {
   return { ...result, isLoading: result.isPending, refetch: vi.fn() };
 };
 
+vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
+  const { homeNeedsSnapshot, homeNeedsHookFixture } = await import("@/src/test/homeNeedsSnapshot");
+  const { useSupplierPayablesTotals } = await import("@/src/hooks/useProcurements");
+  return { useHomeNeedsSnapshot: () => {
+    const fixture = homeNeedsHookFixture(homeNeedsSnapshot());
+    const states: Record<string, unknown> = { dashboard: read("dashboard"), salesInvoices: read("invoices"), supplierTotals: useSupplierPayablesTotals("2026-10-27") };
+    return { ...fixture, read: (key: string) => states[key] ?? fixture.read(key), waiting: useWaitingForYou() };
+  } };
+});
+
 vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({
   phoneCheckInRepository: {
     requests: () => h.checkInRequests(),

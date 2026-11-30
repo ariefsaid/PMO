@@ -22,13 +22,13 @@ export function usePMDashboardProjects() {
   });
 }
 
-export function useDashboard() {
+export function useDashboard(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<ExecutiveDashboard>({
     queryKey: ['dashboard', orgId],
     queryFn: () => repositories.dashboard.executive(),
-    enabled: Boolean(orgId),
+    enabled: enabled && Boolean(orgId),
     ...MONEY_QUERY_OPTIONS,
   });
 }

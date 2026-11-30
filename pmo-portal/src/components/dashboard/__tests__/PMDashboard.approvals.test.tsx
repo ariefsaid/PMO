@@ -123,6 +123,17 @@ vi.mock('@/src/lib/repositories', async () => {
 
 import { PMDashboard } from '../PMDashboard';
 
+vi.mock("@/src/lib/db/homeNeeds", async () => {
+  const { homeNeedsSnapshot } = await import("@/src/test/homeNeedsSnapshot");
+  return { readHomeNeeds: () => Promise.resolve(homeNeedsSnapshot({
+    pmProjects: [project], billingSteps: h.steps,
+    approvals: [
+      ...h.procurements.map((row) => ({ key: `procurement:${(row as { id: string }).id}`, kind: "procurement", createdAt: "2026-10-20", row })),
+      ...h.timesheetsAwaiting.map((row) => ({ key: `timesheets:${row.id}`, kind: "timesheets", createdAt: "2026-10-20", row })),
+    ],
+  }, [], { procurement: h.procurements.length, timesheets: h.timesheetsAwaiting.length })) };
+});
+
 const renderDashboard = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(waitingDecisionsKey('org-1', 'pm-1'), []);
@@ -150,8 +161,7 @@ beforeEach(() => {
   h.procurements = [
     // Approvable: requested by someone else on the PM's project.
     { id: 'pr1', project_id: 'p1', status: 'Requested', requested_by_id: 'someone-else', approvalRoute: null, title: 'Inverter spares' },
-    // Not approvable by the PM: their own request (approver ≠ requester).
-    { id: 'pr-own', project_id: 'p1', status: 'Requested', requested_by_id: 'pm-1', approvalRoute: null, title: 'Own request' },
+
   ];
   h.timesheetsAwaiting = [
     { id: 't1', entries: [{ hours: 8 }] },
@@ -169,7 +179,7 @@ describe('PMDashboard approvals queue (ported N15)', () => {
     const timesheets = screen.getByRole('link', { name: /^2\s*team timesheets to approve/i });
     expect(timesheets).toHaveAttribute('href', '/approvals?scope=timesheets');
 
-    // The PM's own request is never counted as waiting for them; nothing is double-counted.
+    // Only eligible server rows count; pgTAP owns requester self-exclusion.
     expect(screen.queryByRole('link', { name: /^2\s*approvals waiting for you$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^4\s*approvals waiting for you$/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Procurement approvals — coming soon/i)).not.toBeInTheDocument();
