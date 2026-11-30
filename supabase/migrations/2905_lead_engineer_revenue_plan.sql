@@ -1,7 +1,7 @@
--- 2876_lead_engineer_revenue_plan.sql: the Lead Engineer job role reads a work order's dated revenue plan against actual, so cost can be put against revenue.
+-- 2905_lead_engineer_revenue_plan.sql: the Lead Engineer job role reads a work order's dated revenue plan against actual, so cost can be put against revenue.
 -- Held-only (actor_holds_job_role). Read only: the plan stays writable by its 2515 writers. The body is 2515's, with one more admission in the read test;
 -- the organisation, membership, field-account and plan-switch checks are unchanged.
--- Rollback: rollback/2876_lead_engineer_revenue_plan_down.sql
+-- Rollback: rollback/2905_lead_engineer_revenue_plan_down.sql
 -- drops: wo_revenue_plan_vs_actual(uuid,date,date,date) | "or public.actor_holds_job_role('planner')) then -- mut:sr_plan_read" | the read test also admits the Lead Engineer job role
 -- drops: wo_revenue_plan_vs_actual(uuid,date,date,date) | "or public.actor_holds_job_role('planner')) then" | the same line, comment trimmed: the parenthesis moves after the Lead Engineer test
 

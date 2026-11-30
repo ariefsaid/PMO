@@ -1,4 +1,4 @@
--- 2876_lead_engineer_revenue_plan.test.sql — the Lead Engineer job role reads a work order's revenue plan against actual (migration 2876). Ids 28760000-… (synthetic).
+-- 2905_lead_engineer_revenue_plan.test.sql — the Lead Engineer job role reads a work order's revenue plan against actual (migration 2876). Ids 28760000-… (synthetic).
 -- MUTATION: replace `actor_holds_job_role('lead_engineer')` (mut:rr_lead_revenue_plan) with `false` and 'lead engineer reads' goes red; with `true` and the refusals go red.
 begin;
 create extension if not exists pgtap;
