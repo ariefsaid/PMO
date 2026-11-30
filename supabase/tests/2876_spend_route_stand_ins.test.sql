@@ -58,7 +58,7 @@ create or replace function pg_temp.route_ids(p_proc uuid) returns uuid[] languag
    where p.id = p_proc
 $$;
 grant execute on function pg_temp.route_ids(uuid) to authenticated;
-create temp table srs_day as select public.stock_org_today('28760000-0000-0000-0000-00000000000a') as t;
+create temp table srs_day as select public.org_today('28760000-0000-0000-0000-00000000000a') as t;
 grant select on srs_day to authenticated;
 set local role authenticated;
 

@@ -29,7 +29,7 @@ returns uuid[]
         join public.profiles d on d.id = s.delegator_id and d.org_id = p_org and d.status = 'active'
         join public.profiles me on me.id = s.stand_in_id and me.org_id = p_org and me.status = 'active'
        where s.org_id = p_org and s.delegator_id = any (p_ids) and s.revoked_at is null
-         and public.stock_org_today(p_org) between s.starts_on and s.ends_on                               -- mut:standin_window
+         and public.org_today(p_org) between s.starts_on and s.ends_on                                     -- mut:standin_window
          and public.holds_spend_approval_authority(me.role)                                                -- mut:standin_rank
          and s.stand_in_id is distinct from p_requester                                                    -- mut:standin_not_requester
          and s.stand_in_id is distinct from (select pr.requested_by_id from public.procurements pr
