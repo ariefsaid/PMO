@@ -34,15 +34,14 @@ test('AC-PCH-001 #2698: payment channels are on for everyone, Finance sets a cha
   // The Admin finds the starter channels in Administration; there is no switch to turn on.
   await login(page, 'admin@acme.test');
   await page.goto('/administration/accounting');
-  // A cold open of a route takes several seconds on a CI runner (app start, route chunk, then the settings read before the list read).
-  await expect(page.getByRole('list', { name: /Channels|Kanal/ }).getByRole('listitem').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('list', { name: /Channels|Kanal/ }).getByRole('listitem').first()).toBeVisible();
 
   // Finance picks a channel; it survives a reload.
   await login(page, 'finance@acme.test');
   await page.goto(`/procurement/${id}`);
   await page.getByRole('tab', { name: /Details|Detail/ }).click();
   const section = page.getByTestId('payment-channel-section');
-  await expect(section).toBeVisible({ timeout: 20_000 });
+  await expect(section).toBeVisible();
   await section.getByRole('combobox').selectOption({ label: 'Bank transfer' });
   await section.getByRole('button', { name: /Save channel|Simpan kanal/ }).click();
   await page.reload();
