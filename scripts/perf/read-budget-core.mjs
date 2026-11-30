@@ -63,17 +63,18 @@ export function expectedOutcome(route, role) {
 }
 
 export function screenReady(outcome = 'content') {
-  const main = document.querySelector('main');
-  if (!main || main.querySelector('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')) return false;
-  if ([...main.querySelectorAll('[role="status"]')].some((el) => /loading|memuat/iu.test(el.textContent ?? ''))) return false;
-  const visible = (el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().width > 0;
-  const alert = [...main.querySelectorAll('[role="alert"]')].some(visible);
-  const headings = [...main.querySelectorAll('h1:not(.sr-only)')].filter(visible);
-  const deniedHeading = headings.some((el) => /no access|access denied|not found|tidak.*akses/iu.test(el.textContent ?? ''));
-  const editDenied = [...main.querySelectorAll('h2,h3,p')].some((el) => visible(el) && /you cannot edit this view|anda tidak dapat mengedit/iu.test(el.textContent ?? ''));
-  if (outcome === 'denied') return alert || deniedHeading || editDenied;
-  if (alert || deniedHeading || editDenied) return false;
-  return headings.length > 0 || (['/', '/finance'].includes(location.pathname) && main.textContent.trim().length > 200);
+  const root = document.querySelector('main') ?? document.body;
+  if (!root) return false;
+  const visible = (el) => el.getBoundingClientRect().height >= 2 && el.getBoundingClientRect().width >= 2;
+  const text = (root.innerText ?? root.textContent ?? '').trim();
+  const alert = [...root.querySelectorAll('[role="alert"]')].some(visible);
+  const headings = [...root.querySelectorAll('h1:not(.sr-only)')].filter(visible);
+  if (headings.some((el) => /^(something went wrong|ada yang salah|terjadi kesalahan)$/iu.test((el.textContent ?? '').trim()))) return false;
+  const denied = /you cannot edit this view|you don't have access|access denied|operator-only access|tidak.*akses|anda tidak dapat mengedit/iu.test(text);
+  if (outcome === 'denied') return alert || denied;
+  // A ready page may contain a failed or lazily deferred card. Those states are content,
+  // not outstanding network work; first-content and data quiet are separate signals.
+  return headings.length > 0 || alert || denied || text.length > 80;
 }
 
 /** Installed before navigation. The mutation callback snapshots started reads at first content,
@@ -128,11 +129,24 @@ export async function measurePairs(pairs, measure) {
   return { results, failures };
 }
 
+/** Walk rendered scroll surfaces; one-pixel assistive text is not a scroll surface. */
+export function scrollPage() {
+  let changed = false;
+  for (const el of new Set([document.scrollingElement, ...document.querySelectorAll('main, main *, body, body *')])) {
+    if (!el || el.clientHeight < 2 || el.scrollHeight <= el.clientHeight) continue;
+    const before = el.scrollTop;
+    el.scrollTop += Math.max(1, el.clientHeight * 0.8);
+    changed ||= el.scrollTop !== before;
+  }
+  return changed;
+}
+
 /** Fail on incomplete loads; never turn a timeout into a misleading low count. */
 export async function measureReads(page, url, apiOrigin, outcome = 'content') {
   if (!['content', 'denied'].includes(outcome)) throw new Error(`invalid expected outcome: ${outcome}`);
   await page.addInitScript(`(${installReadObserver.toString()})(${JSON.stringify(apiOrigin)}, ${JSON.stringify(outcome)}, ${screenReady.toString()}, ${readName.toString()});`);
   const reads = [];
+  let walkSteps = 0;
   const pending = new Set();
   let last = Date.now();
   const started = (request) => {
@@ -146,7 +160,7 @@ export async function measureReads(page, url, apiOrigin, outcome = 'content') {
   const settle = async () => {
     const deadline = Date.now() + 30000;
     while (Date.now() < deadline) {
-      const ready = await page.evaluate(screenReady, outcome);
+      const ready = await page.evaluate(() => window.__readBudget?.first !== null && window.__readBudget?.first !== undefined);
       if (ready && reads.length && !pending.size && Date.now() - last >= 800) return;
       await page.waitForTimeout(100);
     }
@@ -161,7 +175,7 @@ export async function measureReads(page, url, apiOrigin, outcome = 'content') {
         const first = await page.evaluate(() => window.__readBudget?.first);
         if (Number.isInteger(first)) {
           if (new URL(page.url()).pathname !== new URL(url).pathname || first > reads.length) throw new Error(`invalid denied snapshot: ${url}`);
-          return { first, total: first, names: reads.slice(0, first) };
+          return { first, total: first, names: reads.slice(0, first), walkSteps: 0 };
         }
         await page.waitForTimeout(100);
       }
@@ -172,20 +186,15 @@ export async function measureReads(page, url, apiOrigin, outcome = 'content') {
     const first = await page.evaluate(() => window.__readBudget?.first);
     if (!Number.isInteger(first) || first > reads.length) throw new Error(`missing/invalid first-content snapshot: ${url}`);
     for (let step = 0; step < 1000; step++) {
-      const moved = await page.evaluate(() => {
-        let changed = false;
-        for (const el of [document.scrollingElement, ...document.querySelectorAll('main, main *')]) {
-          if (!el || el.clientHeight < 1 || el.scrollHeight <= el.clientHeight) continue;
-          const before = el.scrollTop;
-          el.scrollTop += Math.max(1, el.clientHeight * 0.8);
-          changed ||= el.scrollTop !== before;
-        }
-        return changed;
-      });
+      walkSteps = step + 1;
+      const moved = await page.evaluate(scrollPage);
       await page.waitForTimeout(100); await settle();
-      if (!moved) return { first, total: reads.length, names: reads };
+      if (!moved) return { first, total: reads.length, names: reads, walkSteps };
     }
     throw new Error(`scroll did not reach bottom: ${url} reads=${reads.length}`);
+  } catch (error) {
+    error.walkSteps = walkSteps;
+    throw error;
   } finally {
     page.off('request', started); page.off('requestfinished', finished); page.off('requestfailed', finished);
   }

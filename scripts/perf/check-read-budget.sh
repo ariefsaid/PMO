@@ -20,6 +20,8 @@ for i in {1..30}; do if curl -fsS "$PERF_URL" >/dev/null 2>&1; then break; fi; s
 if [ "${1:-}" = --baseline ]; then
   export PERF_BASE_SHA="${PERF_BASE_SHA:-$(git rev-parse origin/dev)}"
   node scripts/perf/read-budget.mjs --initialize
+elif [ "${1:-}" = --remeasure ]; then
+  node scripts/perf/read-budget.mjs --write
 else
   node scripts/perf/read-budget.mjs --prepare
   (cd pmo-portal && npx playwright test --config e2e/read-budget.config.ts)

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readName, compareBudget, budgetWarnings, lowerBudget, measureReads, screenReady, validateRatchet, installReadObserver, expectedOutcome, measurePairs } from './read-budget-core.mjs';
+import { readName, compareBudget, budgetWarnings, lowerBudget, measureReads, screenReady, validateRatchet, installReadObserver, expectedOutcome, measurePairs, scrollPage } from './read-budget-core.mjs';
 
 test('counts sweep data endpoints, excluding auth, static and preflight', () => {
   for (const path of ['/rest/v1/projects', '/rest/v1/rpc/totals', '/functions/v1/report', '/storage/v1/object/a']) {
@@ -31,7 +31,7 @@ function fakePage(finish = true) {
   page.addInitScript = async () => {};
   page.waitForTimeout = async () => {};
   page.url = () => 'http://localhost:4173/projects';
-  page.evaluate = async (fn) => fn.toString().includes('__readBudget') ? 1 : fn.toString().includes('let changed') ? false : true;
+  page.evaluate = async (fn) => fn.toString().includes('__readBudget') ? 1 : fn.name === 'scrollPage' ? false : true;
   page.goto = async () => {
     const request = { resourceType: () => 'fetch', url: () => 'http://127.0.0.1:54321/rest/v1/projects', method: () => 'GET' };
     page.emit('request', request);
@@ -43,7 +43,7 @@ test('measures both phases and always removes listeners', async (t) => {
   let now = 0;
   t.mock.method(Date, 'now', () => now += 1000);
   const page = fakePage();
-  assert.deepEqual(await measureReads(page, page.url(), 'http://127.0.0.1:54321'), { first: 1, total: 1, names: ['GET /rest/v1/projects'] });
+  assert.deepEqual(await measureReads(page, page.url(), 'http://127.0.0.1:54321'), { first: 1, total: 1, names: ['GET /rest/v1/projects'], walkSteps: 1 });
   assert.equal(page.listenerCount('request'), 0);
 });
 test('unfinished reads fail rather than supplying a low ceiling', async (t) => {
@@ -101,7 +101,7 @@ test('first snapshots three reads at content, total includes five later reads', 
   t.mock.method(Date, 'now', () => now += 1000);
   const page = fakePage();
   page.addInitScript = async () => {};
-  page.evaluate = async (fn) => fn.toString().includes('__readBudget') ? 3 : fn.toString().includes('let changed') ? false : true;
+  page.evaluate = async (fn) => fn.toString().includes('__readBudget') ? 3 : fn.name === 'scrollPage' ? false : true;
   page.goto = async () => {
     for (let i = 0; i < 8; i++) {
       const request = { resourceType: () => 'fetch', url: () => 'http://127.0.0.1:54321/rest/v1/projects', method: () => 'GET' };
@@ -156,7 +156,7 @@ test('measurement continues after failures and preserves every failing URL', asy
   assert.match(result.failures.join(' '), /http:\/\/localhost\/one.*http:\/\/localhost\/three/);
 });
 
-test('an error screen is ready only for a declared denied pair', (t) => {
+test('a terminal error is settled content as well as an expected denied state', (t) => {
   const oldDocument = globalThis.document;
   globalThis.document = { querySelector: () => ({
     querySelector: () => null,
@@ -164,7 +164,7 @@ test('an error screen is ready only for a declared denied pair', (t) => {
   }) };
   t.after(() => { if (oldDocument === undefined) delete globalThis.document; else globalThis.document = oldDocument; });
   assert.equal(screenReady('denied'), true);
-  assert.equal(screenReady('content'), false);
+  assert.equal(screenReady('content'), true);
 });
 
 test('denied reads are budgeted up to the declared error state', async (t) => {
@@ -200,4 +200,46 @@ test('a tracked unsettled pair becomes enforced after successful remeasurement',
 test('first-only baseline changes do not fail the total-only ratchet', () => {
   const row = { route: '/', role: 'admin', first: 3, total: 15 };
   assert.doesNotThrow(() => validateRatchet({ routes: [row] }, { routes: [{ ...row, first: 9 }] }));
+});
+
+test('scroll ignores one-pixel sr-only spans and walks the actual container', (t) => {
+  const old = globalThis.document;
+  const hidden = { clientHeight: 1, scrollHeight: 620, scrollTop: 0 };
+  const main = { clientHeight: 900, scrollHeight: 3215, scrollTop: 0 };
+  Object.defineProperty(main, 'scrollTop', { get() { return this.position ?? 0; }, set(value) { this.position = Math.min(value, this.scrollHeight - this.clientHeight); } });
+  globalThis.document = { scrollingElement: main, querySelectorAll: () => [hidden] };
+  t.after(() => { if (old === undefined) delete globalThis.document; else globalThis.document = old; });
+  let steps = 0;
+  while (scrollPage()) { steps++; assert.ok(steps < 6); }
+  assert.equal(hidden.scrollTop, 0);
+  assert.equal(main.scrollTop, 2315);
+});
+test('readiness uses the body when a light route has no main and recognises div denial titles', (t) => {
+  const old = globalThis.document;
+  const body = { textContent: 'You cannot edit this view. Go to My Views', querySelectorAll: () => [] };
+  globalThis.document = { querySelector: () => null, body };
+  t.after(() => { if (old === undefined) delete globalThis.document; else globalThis.document = old; });
+  assert.equal(screenReady('denied'), true);
+  body.textContent = 'Profile preferences';
+  body.querySelectorAll = () => [{ getBoundingClientRect: () => ({ height: 30, width: 200 }) }];
+  assert.equal(screenReady(), true);
+});
+
+test('an app error boundary is not mistaken for route content or a business denial', (t) => {
+  const old = globalThis.document;
+  const heading = { textContent: 'Something went wrong', getBoundingClientRect: () => ({ height: 30, width: 200 }) };
+  globalThis.document = { querySelector: () => ({ innerText: 'Something went wrong The page hit an unexpected error', querySelectorAll: () => [heading] }) };
+  t.after(() => { if (old === undefined) delete globalThis.document; else globalThis.document = old; });
+  assert.equal(screenReady(), false);
+  assert.equal(screenReady('denied'), false);
+});
+
+test('quiet data settles after first content even when a deferred card is not ready', async (t) => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => now += 1000);
+  const page = fakePage();
+  page.evaluate = async (fn) => fn === screenReady ? false : fn.name === 'scrollPage' ? false : 1;
+  const measured = await measureReads(page, page.url(), 'http://127.0.0.1:54321');
+  assert.equal(measured.first, 1);
+  assert.equal(measured.total, 1);
 });

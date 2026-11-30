@@ -60,17 +60,17 @@ try {
     } catch (error) {
       if (isUnsettled(ceiling)) {
         console.warn(`UNSETTLED ${ceiling.role} ${url}: ${ceiling.issue}: ${error.message}`);
-        return { first: null, total: null, status: 'unsettled', issue: ceiling.issue, expectedOutcome: ceiling.expectedOutcome, names: [] };
+        return { first: null, total: null, status: 'unsettled', issue: ceiling.issue, url, failureReason: error.message, walkSteps: error.walkSteps ?? 0, expectedOutcome: ceiling.expectedOutcome, names: [] };
       }
-      throw new Error(`${url}: ${error.message}`, { cause: error });
+      throw new Error(`${url}: walkSteps=${error.walkSteps ?? 0}: ${error.message}`, { cause: error });
     }
   });
   writeFileSync(`${process.env.PERF_OUTPUT}/measurements.json`, JSON.stringify(results, null, 2));
   writeFileSync(`${process.env.PERF_OUTPUT}/failures.json`, JSON.stringify(loadFailures, null, 2));
   const table = ['| Route | Role | Outcome | First | Total | Gap to 8 | Gap to 15 |', '|---|---|---|---:|---:|---:|---:|', ...results.map((r) => `| ${r.route} | ${r.role} | ${r.expectedOutcome} | ${r.first} | ${r.total} | ${Math.max(0, r.first - 8)} | ${Math.max(0, r.total - 15)} |`)];
   writeFileSync(`${process.env.PERF_OUTPUT}/table.md`, `${table.join('\n')}\n`);
-  if (loadFailures.length) throw new Error(`${loadFailures.length} pairs failed after measuring all ${selected.length}:\n${loadFailures.join('\n')}`);
-  const failures = [];
+  if (loadFailures.length && initialize) throw new Error(`${loadFailures.length} pairs failed after measuring all ${selected.length}:\n${loadFailures.join('\n')}`);
+  const failures = [...loadFailures];
   budget.routes = budget.routes.map((ceiling) => {
     const actual = results.find((r) => r.route === ceiling.route && r.role === ceiling.role);
     if (!actual || actual.status === 'unsettled') return ceiling;
