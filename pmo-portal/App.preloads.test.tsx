@@ -207,8 +207,7 @@ it('#2919 starts the work order record and its allocations at route entry; #3079
     preloadForPath('/work-orders/w1#wo-cost', { orgId: 'o1', client: queryClient });
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toEqual([
       ['work-order', 'o1', 'w1'],
-      ['work-order-lines', 'o1', 'wo', 'w1'],
-      ['work-order-lines', 'o1', 'wo', 'w1', 'boq'],
+      ['work-order-lines', 'o1', 'wo', 'w1', 'scope'],
     ]);
     prefetch.mockClear();
     preloadForPath('/work-orders/w1');
@@ -234,7 +233,7 @@ it('#2919 starts work order reads during navigation, before the new page can com
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toContainEqual(['work-order', 'o1', 'w1']);
     finishLoader();
     await navigation;
-    expect(prefetch).toHaveBeenCalledTimes(3);
+    expect(prefetch).toHaveBeenCalledTimes(2);
   } finally {
     finishLoader();
     unsubscribe?.();

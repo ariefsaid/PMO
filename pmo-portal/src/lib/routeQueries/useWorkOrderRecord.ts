@@ -1,18 +1,17 @@
 import { repositories } from '../repositories';
 
 export const workOrderAllocationsQuery = (orgId: string | undefined, id: string | undefined) => ({
-  queryKey: ['work-order-lines', orgId, 'wo', id],
-  queryFn: () => repositories.workOrderAcceptance.listLines(id as string),
+  queryKey: ['work-order-lines', orgId, 'wo', id, 'scope'],
+  queryFn: () => repositories.workOrderAcceptance.listScope(id as string),
+  select: (scope: Awaited<ReturnType<typeof repositories.workOrderAcceptance.listScope>>) => scope.allocations,
   enabled: Boolean(orgId) && Boolean(id),
 });
 
-/** The contract lines this work order allocates (#3063) — its own slice, not the project's whole BoQ.
- *  Nested under the allocations key so the allocation and BoQ writes that already invalidate
- *  `['work-order-lines', orgId]` refresh it too. */
+/** The contract lines from the same allocation read, with a separate observer projection.
+ * Allocation and BoQ writes invalidate the shared `['work-order-lines', orgId]` prefix. */
 export const workOrderBoqQuery = (orgId: string | undefined, id: string | undefined) => ({
-  queryKey: ['work-order-lines', orgId, 'wo', id, 'boq'],
-  queryFn: () => repositories.workOrderAcceptance.listBoq(id as string),
-  enabled: Boolean(orgId) && Boolean(id),
+  ...workOrderAllocationsQuery(orgId, id),
+  select: (scope: Awaited<ReturnType<typeof repositories.workOrderAcceptance.listScope>>) => scope.boq,
 });
 
 /** This work order's BAST list. The key extends the project key, so the acceptance mutations'

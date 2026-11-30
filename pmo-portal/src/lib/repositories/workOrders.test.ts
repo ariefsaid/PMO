@@ -97,6 +97,7 @@ describe('workOrderAcceptanceRepository', () => {
   itDelegates(workOrderAcceptanceRepository as never, acceptances, [
     ['listByProject', 'listProjectAcceptances', ['p1']],
     ['listLines', 'listWorkOrderLines', ['wo1']],
+    ['listScope', 'listWorkOrderScope', ['wo1']],
     ['listProjectLines', 'listProjectWorkOrderLines', ['p1']],
     ['createLine', 'createWorkOrderLine', [{ workOrderId: 'wo1', quantity: 2 }]],
     ['updateLine', 'updateWorkOrderLine', ['l1', 3]],
