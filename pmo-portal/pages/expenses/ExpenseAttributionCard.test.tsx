@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/src/components/ui';
 
 /** AC-SCWO-013 (#2732) — the claim detail shows the work order and discipline and lets a permitted person correct them. */
-const h = vi.hoisted(() => ({ set: vi.fn(), error: false, retry: vi.fn() }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'wo-1', wo_number: 'WO-001', title: 'Pipe rack', status: 'Issued' }] }) }));
-vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: () => ({ isError: h.error, refetch: h.retry, data: [{ id: 'disc-1', code: 'CIV', name: 'Civil' }] }) }));
+const h = vi.hoisted(() => ({ set: vi.fn(), error: false, retry: vi.fn(), woProjects: [] as string[], disciplineReads: [] as boolean[] }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: (projectId: string) => { h.woProjects.push(projectId); return ({ isError: h.error, refetch: h.retry, data: [{ id: 'wo-1', wo_number: 'WO-001', title: 'Pipe rack', status: 'Issued' }] }); } }));
+vi.mock('@/src/hooks/useWorkOrderCosts', () => ({ useCostDisciplines: (enabled = true) => { h.disciplineReads.push(enabled); return ({ isError: h.error, refetch: h.retry, data: [{ id: 'disc-1', code: 'CIV', name: 'Civil' }] }); } }));
 vi.mock('@/src/components/workOrders/CostAttributionFields', () => ({
   CostAttributionFields: ({ onChange }: { onChange: (v: { workOrderId: string | null; disciplineId: string | null }) => void }) => (
     <button type="button" onClick={() => onChange({ workOrderId: null, disciplineId: 'disc-1' })}>pick</button>
@@ -24,13 +24,28 @@ const claim = { id: 'c1', kind: 'claim', project_id: 'p1', work_order_id: 'wo-1'
 const renderCard = (canEdit: boolean, c = claim) => render(<QueryClientProvider client={new QueryClient()}><ToastProvider><ExpenseAttributionCard claim={c} canEdit={canEdit} /></ToastProvider></QueryClientProvider>);
 
 describe('AC-SCWO-013 claim detail work order and discipline', () => {
-  beforeEach(() => { h.error = false; vi.clearAllMocks(); h.set.mockResolvedValue(1); });
+  beforeEach(() => { h.error = false; h.woProjects = []; h.disciplineReads = []; vi.clearAllMocks(); h.set.mockResolvedValue(1); });
 
   it('shows the work order and says "No discipline" when none is set', () => {
     renderCard(false);
     expect(screen.getByTestId('expense-work-order')).toHaveTextContent('WO-001');
     expect(screen.getByTestId('expense-discipline')).toHaveTextContent('No discipline');
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+  });
+
+  it('reads the work orders and disciplines only for what the claim names; a claim naming neither reads neither', () => {
+    renderCard(false, { ...claim, work_order_id: null, discipline_id: null });
+    expect(h.woProjects.every((projectId) => projectId === '')).toBe(true);
+    expect(h.disciplineReads.every((enabled) => enabled === false)).toBe(true);
+    expect(screen.getByTestId('expense-work-order')).toHaveTextContent('Project level');
+    expect(screen.getByTestId('expense-discipline')).toHaveTextContent('No discipline');
+  });
+
+  it('a claim naming a work order and a discipline reads both lists', () => {
+    renderCard(false, { ...claim, work_order_id: 'wo-1', discipline_id: 'disc-1' });
+    expect(h.woProjects).toContain('p1');
+    expect(h.disciplineReads).toContain(true);
+    expect(screen.getByTestId('expense-discipline')).toHaveTextContent('Civil');
   });
 
   it('a permitted person changes it through the one attribution path', async () => {
