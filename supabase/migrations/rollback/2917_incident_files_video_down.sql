@@ -1,4 +1,4 @@
--- rollback/2917_incident_files_video_down.sql — undo #3235: back to the 1027 bucket and guard.
+-- rollback/2917_incident_files_video_down.sql — undo #3235: back to the 1027 bucket and the 1112 guard.
 update storage.buckets
    set file_size_limit = 15728640,
        allowed_mime_types = array['image/jpeg','image/png','image/webp','image/heic','application/pdf']
@@ -13,6 +13,17 @@ begin
   if tg_op = 'UPDATE' then
     if (to_jsonb(new) - 'archived_at') is distinct from (to_jsonb(old) - 'archived_at') then
       raise exception 'only archiving evidence is allowed' using errcode = '42501';
+    end if;
+    -- Closed issues keep their close proof: the last live close file of a closed High or Critical issue stays.
+    if old.archived_at is null and new.archived_at is not null and new.kind = 'at_close' then
+      perform 1 from public.incident_reports i where i.id = new.incident_id for update;
+      if exists (select 1 from public.incident_reports i
+                  where i.id = new.incident_id and i.status = 'Closed' and i.severity in ('High','Critical'))
+         and not exists (select 1 from public.incident_files f
+                          where f.incident_id = new.incident_id and f.kind = 'at_close' and f.archived_at is null
+                            and f.id <> new.id) then
+        raise exception 'a closed High or Critical issue keeps at least one close photo' using errcode = '23514';
+      end if;
     end if;
     if old.archived_at is not null and new.archived_at is null then
       perform 1 from public.incident_reports i where i.id = new.incident_id for update;
@@ -48,6 +59,7 @@ begin
   if v_object_id is null then
     raise exception 'evidence object is missing or invalid' using errcode = '23514';
   end if;
+  new.storage_object_id := v_object_id;
   if new.archived_at is null and (select count(*) from public.incident_files f
         where f.incident_id = new.incident_id and f.kind = new.kind and f.archived_at is null)
         >= (case when new.kind = 'at_close' then 5 else 10 end) then

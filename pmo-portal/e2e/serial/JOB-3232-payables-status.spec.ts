@@ -4,6 +4,7 @@
 // Goal oracle: the held purchase is named in words on the list and the held-only filter keeps exactly it.
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from '../support/jobFixtures';
+import { orgDay } from '../support/orgDay';
 import { roleJobUser } from '../support/roleJobUser';
 
 test.setTimeout(180_000);
@@ -37,7 +38,7 @@ test('#3232 the finance officer reads each bill status on the payables list and 
     // A bill with no recorded match lines is held by the gate the moment the match is on (no_lines).
     ok('bill on the held purchase', await svc.from('procurement_invoices').insert({
       org_id: ORG_ID, procurement_id: heldId, status: 'Received', amount: 1000,
-      invoice_date: new Date().toISOString().slice(0, 10), tax_treatment: 'exclusive', tax_amount: 0,
+      invoice_date: await orgDay(), tax_treatment: 'exclusive', tax_amount: 0,
     }));
 
     await financeOfficer.signIn(page);
