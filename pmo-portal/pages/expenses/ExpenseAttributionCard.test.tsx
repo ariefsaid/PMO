@@ -20,7 +20,7 @@ vi.unmock('@/pages/expenses/ExpenseAttributionCard'); // test/setup.ts stubs it 
 import { ExpenseAttributionCard } from './ExpenseAttributionCard';
 import { canAttributeExpenseClaim } from './canAttributeExpenseClaim';
 
-const claim = { id: 'c1', kind: 'claim', project_id: 'p1', work_order_id: 'wo-1', discipline_id: null as string | null };
+const claim = { id: 'c1', kind: 'claim', project_id: 'p1', work_order_id: 'wo-1' as string | null, discipline_id: null as string | null };
 const renderCard = (canEdit: boolean, c = claim) => render(<QueryClientProvider client={new QueryClient()}><ToastProvider><ExpenseAttributionCard claim={c} canEdit={canEdit} /></ToastProvider></QueryClientProvider>);
 
 describe('AC-SCWO-013 claim detail work order and discipline', () => {

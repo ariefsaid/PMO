@@ -214,8 +214,10 @@ export function createFigureAgreementRepositoryModule<T extends { repositories: 
  * same repository answers the other screens use, so every surface still agrees on one reading. Other roles' homes stay
  * unanswered (as before: this harness never gave them a snapshot).
  */
+const ANSWERED_HOME_ROLES: ReadonlySet<string> = new Set(['Project Manager']);
+
 export async function figureAgreementHomeNeeds(homeRole?: Role) {
-  if (homeRole !== 'Project Manager') throw new Error('The figure-agreement harness answers the Project Manager home only');
+  if (!homeRole || !ANSWERED_HOME_ROLES.has(homeRole)) throw new Error('The figure-agreement harness answers the Project Manager home only');
   const { repositories } = await import('@/src/lib/repositories') as unknown as {
     repositories: { dashboard: { pmProjects: () => Promise<Array<{ id: string }>> }; projectMoney: { budgetPositions: (ids: string[]) => Promise<Record<string, unknown>> } };
   };
