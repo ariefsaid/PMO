@@ -1,4 +1,4 @@
--- 2876_clearance_waiting_reference_file.sql — #3120, #3119: a checklist item can wait, carry the client's reference, and hold its proof file.
+-- 2901_clearance_waiting_reference_file.sql — #3120, #3119: a checklist item can wait, carry the client's reference, and hold its proof file.
 -- A person's checklist item was open (no row) or done (a row with a done date, which the row required). It now has a third state, waiting:
 -- a row with no done date, an expected date or a reason (the note), and no expiry. A waiting item is NOT done: it does not count toward
 -- "cleared", it stays on the overdue list and the overdue runner still tells about it. Two optional fields join the row: `reference`
@@ -8,7 +8,7 @@
 -- uploads it (actor_may_tick_clearances, so the HR Officer never for themself). No overwrite and no delete here, as 2822's officer files.
 -- person_clearance_items is dropped and re-created for its new columns (state gains 'waiting'); person_clearance_summary, person_clearance_due
 -- and notify_overdue_clearance_items are restated with ONE added test each (done_on is not null). person_clearances_guard gains the file check.
--- Proven by supabase/tests/2876_clearance_waiting_reference_file.test.sql. Rollback: rollback/2876_clearance_waiting_reference_file_down.sql
+-- Proven by supabase/tests/2901_clearance_waiting_reference_file.test.sql. Rollback: rollback/2901_clearance_waiting_reference_file_down.sql
 
 alter table public.person_clearances alter column done_on drop not null;
 alter table public.person_clearances
