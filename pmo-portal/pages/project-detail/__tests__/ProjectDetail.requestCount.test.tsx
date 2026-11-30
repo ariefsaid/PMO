@@ -22,10 +22,10 @@ import React from 'react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
+import { AuthContext, type AuthContextValue, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
-import type { Role } from '@/src/auth/types';
 import { ToastProvider } from '@/src/components/ui';
+import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
 
 const stub = vi.hoisted(() => {
   type Endpoint = { kind: 'table' | 'write' | 'rpc'; label: string };
@@ -323,7 +323,9 @@ function renderProjectDetail(tab = "", role: Role = 'Finance', performanceEnable
     },
   });
   if (performanceEnabled) {
-    client.setQueryData(['org-locale-defaults', 'org-1'], { default_timezone: 'Asia/Jakarta' });
+    client.setQueryData(['org-locale-defaults', 'org-1'], { defaultLocale: null, defaultNumberLocale: null, defaultTimezone: 'Asia/Jakarta' });
+    // The indices sit behind the site-day module; the stub's organisation row carries no module column, which reads as off.
+    client.setQueryData(orgSwitchKey('org-1', 'moduleSiteDay'), true);
     client.setQueryData(['org-performance-settings', 'org-1'], { enabled: true, bands: { low: '0.90', high: '1.10' } });
   }
   activeClient = client;
