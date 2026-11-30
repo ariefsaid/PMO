@@ -82,13 +82,13 @@ export function useVariationRoute(id: string | undefined) {
     enabled: Boolean(orgId && id),
   });
 }
-export function useWorkOrderCostVariations(workOrderId: string | undefined) {
+export function useWorkOrderCostVariations(workOrderId: string | undefined, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: subcontractKeys.workOrderVariations(orgId, workOrderId),
     queryFn: () => repositories.subcontracts.listWorkOrderCostVariations(workOrderId!),
-    enabled: Boolean(orgId && workOrderId),
+    enabled: enabled && Boolean(orgId && workOrderId),
   });
 }
 

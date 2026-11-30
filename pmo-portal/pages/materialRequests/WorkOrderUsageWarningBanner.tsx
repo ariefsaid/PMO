@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
+import { useContractOrderReads } from '@/src/components/contract/ContractOrderReads';
 import { useInstalledUsageWarnings } from '@/src/hooks/useMaterialRequests';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatQuantity } from '@/src/lib/stockFormat';
@@ -13,7 +14,9 @@ import { ListState } from '@/src/components/ui';
  */
 const Inner: React.FC<{ workOrderId: string }> = ({ workOrderId }) => {
   const { t } = useTranslation('materialRequests');
-  const query = useInstalledUsageWarnings(workOrderId);
+  const shared = useContractOrderReads();
+  const individual = useInstalledUsageWarnings(workOrderId, !shared);
+  const query = shared ? { ...shared.alerts, data: shared.alerts.data?.warnings[workOrderId] ?? [] } : individual;
   if (query.isError) return <ListState variant="error" quiet title={t('usage.warningLoadError', 'Material usage warnings are unavailable.')} onRetry={() => void query.refetch()} />;
   const rows = query.data ?? [];
   if (rows.length === 0) return null;

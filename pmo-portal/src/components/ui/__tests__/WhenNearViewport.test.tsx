@@ -93,4 +93,12 @@ describe('WhenNearViewport (AC-PERF-003)', () => {
     act(() => observer.trigger(false));
     expect(screen.getByText('The work-order billing block')).toBeInTheDocument();
   });
+  it('mounts a deep-linked section immediately and keeps it mounted when the link changes', () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    const { rerender } = render(<WhenNearViewport force><input aria-label="draft" defaultValue="kept" /></WhenNearViewport>);
+    expect(screen.getByLabelText('draft')).toBeInTheDocument();
+    rerender(<WhenNearViewport force={false}><input aria-label="draft" defaultValue="kept" /></WhenNearViewport>);
+    expect(screen.getByLabelText('draft')).toBeInTheDocument();
+  });
+
 });
