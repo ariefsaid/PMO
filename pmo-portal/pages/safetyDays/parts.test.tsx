@@ -291,6 +291,25 @@ describe('ChecklistPart', () => {
     await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c1', answer: 'yes', note: null }));
   });
 
+  it('#3127 All yes answers every question that is not yet yes, leaving the rest to change by hand', async () => {
+    const user = userEvent.setup();
+    const checklist = [
+      { id: 'c1', label: 'Harnesses inspected', position: 1, answer: null, note: null },
+      { id: 'c2', label: 'Area barricaded', position: 2, answer: 'yes' as const, note: null },
+      { id: 'c3', label: 'Permits displayed', position: 3, answer: 'no' as const, note: 'Missing' },
+    ];
+    view(<ChecklistPart detail={{ ...base, checklist }} editable />);
+    await user.click(screen.getByRole('button', { name: 'Answer all yes' }));
+    await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c1', answer: 'yes', note: null });
+    expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c3', answer: 'yes', note: 'Missing' });
+  });
+
+  it('#3127 a read-only viewer gets no All yes button', () => {
+    view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'x', position: 1, answer: null, note: null }] }} editable={false} />);
+    expect(screen.queryByRole('button', { name: 'Answer all yes' })).not.toBeInTheDocument();
+  });
+
   it('offers a note once the answer is no, and commits it on blur', async () => {
     const user = userEvent.setup();
     view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'Harnesses inspected', position: 1, answer: 'no', note: null }] }} editable />);

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RecordSection, SelectField, TextField, useToast } from '@/src/components/ui';
+import { Button, RecordSection, SelectField, TextField, useToast } from '@/src/components/ui';
 import { useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { SafetyChecklistAnswer, SafetyDayDetail } from '@/src/lib/db/safetyDays';
@@ -21,8 +21,10 @@ export const ChecklistPart: React.FC<{ detail: SafetyDayDetail; editable: boolea
   if (detail.checklist.length === 0) {
     return <RecordSection title={t('checklist.title', 'Pre-work checklist')} data-testid="safety-checklist"><p className="text-muted-foreground">{t('checklist.none', 'No checklist is set up yet. An Admin adds the items under Safety records in Project setup.')}</p></RecordSection>;
   }
+  const allYes = () => void Promise.all(detail.checklist.filter((c) => c.answer !== 'yes').map((c) => save(c, 'yes', c.note)));
   return (
     <RecordSection title={t('checklist.title', 'Pre-work checklist')} data-testid="safety-checklist">
+      {editable && <div className="mb-2"><Button variant="outline" onClick={allYes} data-testid="safety-checklist-all-yes">{t('checklist.allYes', 'Answer all yes')}</Button></div>}
       <ul className="divide-y divide-border">
         {detail.checklist.map((c) => (
           <li key={c.id} className="grid gap-2 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)] sm:items-end" data-testid="safety-checklist-row" data-answer={c.answer ?? ''}>

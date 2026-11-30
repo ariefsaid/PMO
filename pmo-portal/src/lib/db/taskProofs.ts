@@ -23,15 +23,23 @@ export const PROOF_ALLOWED_MIME = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'message/rfc822', // .eml
+  'application/vnd.ms-outlook', // .msg
 ] as const;
+
+/** The MIME type a proof is stored under: browsers often report an email file with no type, so its extension decides (#3123). */
+export function proofMime(file: { type: string; name?: string }): string {
+  const ext = file.name?.toLowerCase().match(/\.(eml|msg)$/)?.[1];
+  return ext === 'eml' ? 'message/rfc822' : ext === 'msg' ? 'application/vnd.ms-outlook' : file.type;
+}
 
 export type ProofRefusal = 'count' | 'size' | 'type';
 
 /** FR-TWOP-015 / AC-TWOP-012: why a file may not be attached (null = fine). Mirrors the bucket and the DB cap. */
-export function proofRefusal(file: { size: number; type: string }, liveCount: number): ProofRefusal | null {
+export function proofRefusal(file: { size: number; type: string; name?: string }, liveCount: number): ProofRefusal | null {
   if (liveCount >= PROOF_MAX_COUNT) return 'count';
   if (file.size > PROOF_MAX_BYTES) return 'size';
-  if (!(PROOF_ALLOWED_MIME as readonly string[]).includes(file.type)) return 'type';
+  if (!(PROOF_ALLOWED_MIME as readonly string[]).includes(proofMime(file))) return 'type';
   return null;
 }
 
@@ -64,7 +72,7 @@ export async function addTaskProof(taskId: string, file: File, liveCount: number
   if (!task) throw new AppError('Task not found or you do not have permission to attach proof.', '42501');
   const proofId = crypto.randomUUID();
   const path = buildProofPath((task as { org_id: string }).org_id, taskId, proofId, file.name);
-  const up = await supabase.storage.from('task-proofs').upload(path, file, { contentType: file.type, upsert: false });
+  const up = await supabase.storage.from('task-proofs').upload(path, file, { contentType: proofMime(file), upsert: false });
   if (up.error) throw toStorageAppError(up.error);
   const { data, error } = await supabase
     .from('task_proofs')

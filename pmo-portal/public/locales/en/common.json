@@ -1670,6 +1670,8 @@
         "supersededBy": "Superseded by"
       },
       "fileValidationFailed": "File validation failed",
+      "uploadDestinationUnknown": "Could not tell where to store files yet. Wait a moment and try again.",
+      "uploadNotAllowed": "Could not attach the file: this document can no longer take one, or you may not change it.",
       "form": {
         "category": "Category",
         "code": "Code",
@@ -1681,8 +1683,9 @@
           "categoryRequired": "Category is required.",
           "titleRequired": "Title is required."
         },
+        "file": "File",
         "legend": "Document",
-        "newSubtitle": "Record a drawing, specification, or transmittal. Upload a file once the draft is created.",
+        "newSubtitle": "Record a drawing, specification, or transmittal. Pick its file here, or add it later.",
         "revision": "Revision",
         "revisionPlaceholder": "e.g. A",
         "save": "Save document",

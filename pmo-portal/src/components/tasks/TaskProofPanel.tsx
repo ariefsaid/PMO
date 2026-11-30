@@ -38,19 +38,18 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
 
   if (!proofRequired && proofs.length === 0 && !canAttach) return null;
 
-  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  // #3123: the document picker takes several files at once; each is checked against the count so far, then added in turn.
+  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!file) return;
-    const refusal = proofRefusal(file, proofs.length);
-    if (refusal) {
-      setMessage(t(`proof.refused.${refusal}`));
-      return;
-    }
     setMessage(null);
-    add.mutate({ file, liveCount: proofs.length }, {
-      onError: (err) => setMessage(classifyMutationError(err, undefined, { suppressCapture: true }).detail),
-    });
+    let live = proofs.length;
+    for (const file of files) {
+      const refusal = proofRefusal(file, live);
+      if (refusal) { setMessage(t(`proof.refused.${refusal}`)); return; }
+      try { await add.mutateAsync({ file, liveCount: live }); live += 1; }
+      catch (err) { setMessage(classifyMutationError(err, undefined, { suppressCapture: true }).detail); return; }
+    }
   };
 
   const missing = proofRequired && !done && proofs.length === 0;
@@ -90,9 +89,9 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
         <div className="flex flex-wrap gap-2">
           {/* The camera input: on a phone, accept=image/* + capture opens the camera directly. */}
           <input ref={photoRef} type="file" accept="image/*" capture="environment" className="sr-only"
-            aria-label={t('proof.photoInput')} data-testid="proof-photo-input" onChange={onPick} />
-          <input ref={docRef} type="file" accept={PROOF_ALLOWED_MIME.join(',')} className="sr-only"
-            aria-label={t('proof.documentInput')} data-testid="proof-document-input" onChange={onPick} />
+            aria-label={t('proof.photoInput')} data-testid="proof-photo-input" onChange={(e) => void onPick(e)} />
+          <input ref={docRef} type="file" multiple accept={[...PROOF_ALLOWED_MIME, '.eml', '.msg'].join(',')} className="sr-only"
+            aria-label={t('proof.documentInput')} data-testid="proof-document-input" onChange={(e) => void onPick(e)} />
           <Button type="button" size="sm" variant="outline" disabled={add.isPending} onClick={() => photoRef.current?.click()}>
             {t('proof.addPhoto')}
           </Button>
