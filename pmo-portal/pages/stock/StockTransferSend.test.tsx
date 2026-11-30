@@ -7,28 +7,34 @@ import { ToastProvider } from '@/src/components/ui';
 import i18next from 'i18next';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[] }));
+const h = vi.hoisted(() => ({ twoStep: true, send: vi.fn(), navigate: vi.fn(), supervised: [] as string[], kept: ['w1', 'w2'] as string[], key: null as string | null }));
 vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => h.navigate }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({ useIsTwoStep: () => h.twoStep, useTransferRefresh: () => async () => [] }));
 vi.mock('@/src/hooks/useStock', () => ({
   useStockWarehouses: () => ({ data: [
     { id: 'w1', code: 'CEN', name: 'Central', kind: 'central' }, { id: 'w2', code: 'SITE1', name: 'Site one', kind: 'site' },
-    { id: 'w9', code: 'TRN-1', name: 'In transit TST-1', kind: 'transit' }] }),
+    { id: 'w3', code: 'SITE2', name: 'Site two', kind: 'site' }, { id: 'w9', code: 'TRN-1', name: 'In transit TST-1', kind: 'transit' }] }),
   useStockKeepers: () => ({ data: [{ user_id: 'me', warehouse_id: 'w1' }, { user_id: 'p2', warehouse_id: 'w2' }, { user_id: 'p3', warehouse_id: 'w1' }] }),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })([{ user_id: 'me', warehouse_id: 'w1' }], 'me'),
   useStockItems: () => ({ data: [{ id: 'i1', code: 'PIPE', name: 'Pipe', unit_id: 'u1', archived_at: null }] }),
   useStockUnits: () => ({ data: [{ id: 'u1', code: 'pc', whole_only: false }] }),
   useMySupervisedSites: () => ({ data: h.supervised }),
+  useKeptLocations: () => ({ data: h.kept }),
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'p2', full_name: 'Site Foreman', is_active: true }, { id: 'p3', full_name: 'Central Clerk', is_active: true }, { id: 'me', full_name: 'Me', is_active: true }] }) }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({ stockTransfersRepository: { send: h.send } }));
-vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1', built_in_role: h.key } }) }));
+vi.mock('@/src/auth/usePermission', async () => {
+  const { can } = await import('@/src/auth/policy');
+  const may = (action: never, entity: never, ctx?: object) => can(action, entity, { realRole: 'Engineer', builtInRoleKey: h.key, ...ctx });
+  return { usePermission: () => may };
+});
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 
 import StockTransferSend from './StockTransferSend';
 
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
-beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.send.mockResolvedValue('tr-1'); });
+beforeEach(() => { vi.clearAllMocks(); h.twoStep = true; h.supervised = []; h.kept = ['w1', 'w2']; h.key = null; h.send.mockResolvedValue('tr-1'); });
 const renderPage = () => render(<ToastProvider><MemoryRouter><StockTransferSend /></MemoryRouter></ToastProvider>);
 
 describe('StockTransferSend (AC-TST-023)', () => {
@@ -105,3 +111,25 @@ describe('StockTransferSend (AC-TST-023)', () => {
 });
 
 it("asks before leaving a transfer with a note", async () => { renderPage(); await userEvent.type(screen.getByRole("textbox", {name: /note/i}), "Keep this draft"); await userEvent.click(screen.getByRole("button", {name: "Cancel"})); expect(h.navigate).not.toHaveBeenCalled(); expect(screen.getByRole("button", {name: /keep editing/i})).toBeInTheDocument(); });
+
+describe('StockTransferSend: a site supervisor sends only from a keeperless site (2886)', () => {
+  it('S1 a kept site is not offered to its supervisor as a source; a keeperless one is, and only to a location with a keeper', async () => {
+    h.key = 'site_supervisor'; h.supervised = ['w2', 'w3']; h.kept = ['w1', 'w2'];
+    renderPage();
+    const from = screen.getByRole('combobox', { name: /From warehouse/ });
+    expect(within(from).queryByRole('option', { name: /SITE1/ })).not.toBeInTheDocument();   // kept: its keeper sends
+    expect(within(from).getByRole('option', { name: 'SITE2 - Site two' })).toBeInTheDocument();
+    await userEvent.selectOptions(from, 'w3');
+    const to = screen.getByRole('combobox', { name: /To warehouse/ });
+    expect(within(to).getByRole('option', { name: 'CEN - Central' })).toBeInTheDocument();
+    expect(within(to).getByRole('option', { name: 'SITE1 - Site one' })).toBeInTheDocument();
+  });
+  it('S1 on a supervisor\'s send a destination with no keeper is not offered', async () => {
+    h.key = 'site_supervisor'; h.supervised = ['w3']; h.kept = ['w1'];
+    renderPage();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /From warehouse/ }), 'w3');
+    const to = screen.getByRole('combobox', { name: /To warehouse/ });
+    expect(within(to).getByRole('option', { name: 'CEN - Central' })).toBeInTheDocument();
+    expect(within(to).queryByRole('option', { name: /SITE1/ })).not.toBeInTheDocument();
+  });
+});

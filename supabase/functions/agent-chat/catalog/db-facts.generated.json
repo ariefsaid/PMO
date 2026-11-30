@@ -59087,6 +59087,13 @@
     },
     {
       "schema": "public",
+      "name": "stock_kept_locations",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "stock_location_has_keeper",
       "arguments": "p_org uuid, p_warehouse uuid",
       "argumentNames": [

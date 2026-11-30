@@ -98,6 +98,12 @@ export async function listMyDefaultKeptWarehouses(): Promise<string[]> {
   return data ?? [];
 }
 /** 2886: the site locations of the work orders the signed-in site supervisor supervises (stock_supervises_site decides). */
+/** 2886: the organisation's locations that have a keeper (named, or a keeper by default, 2825). */
+export async function listKeptLocations(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('stock_kept_locations');
+  if (error) throw toAppError(error);
+  return data ?? [];
+}
 export async function listMySupervisedSites(): Promise<string[]> {
   const { data, error } = await supabase.rpc('stock_my_supervised_sites');
   if (error) throw toAppError(error);

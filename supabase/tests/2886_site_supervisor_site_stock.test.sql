@@ -1,14 +1,17 @@
 -- 2886_site_supervisor_site_stock.test.sql. Migration under test: 2886_site_supervisor_site_stock.sql.
 -- The supervisor files, the keeper posts. The site supervisor counts a delivery to the site of a work order they supervise; the
 -- keeper (or the named receiver) posts it, and only a location with no keeper takes the supervisor's count as the receipt. The
--- supervisor sends leftover only to a kept location and its keeper and never settles a shortfall on their own send. As a default
+-- supervisor sends leftover only from a site with no keeper (out of a kept site the keeper sends), only to a kept location and its
+-- keeper, and never settles a shortfall on their own send. As a default
 -- validator the supervisor validates, returns and corrects other people's reports on the work orders they supervise only.
 -- MUTATION NOTES (break the marked line in the migration; the named assertion must go red; restore):
 --   mut:ss_receive_arm ......... 'S1 the supervisor counts a delivery to their work order''s site, 9 of 10'
 --   mut:ss_files_only .......... 'S1 the supervisor''s count posts nothing where the site has a keeper'
 --   mut:ss_count_once .......... 'S1 the supervisor counts a delivery once'
 --   mut:ss_scope ............... (drop the work-order test) 'S1 the supervisor cannot count a delivery to another work order''s site'
---   mut:ss_send_arm ............ 'S1 the supervisor sends 3 back from their site to the store'
+--   mut:ss_send_arm ............ 'S1 the supervisor sends 3 back from their keeperless site to the store'
+--   mut:ss_send_unkept_source .. 'S1 out of a site that has a keeper, the keeper sends: the supervisor cannot'
+--   mut:ss_keeper_level ........ 'S1 a site an unkeyed member at the storekeeper level works on has a keeper (2825''s level default)'
 --   mut:ss_send_receiver ....... 'S1 the supervisor cannot name a receiver who does not keep the destination'
 --   mut:ss_send_kept ........... 'S1 the supervisor cannot send to a location with no keeper'
 --   mut:ss_sender_settles ...... 'S1 the supervisor cannot settle the shortfall on their own send'
@@ -22,11 +25,12 @@
 --   mut:ss_route_held .......... 'S1 the route does not name the site supervisor for an organisation with no key holder'
 begin;
 create extension if not exists pgtap;
-select plan(57);
+select plan(71);
 
 -- ── fixtures ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 -- org A: two-step, every location names its keeper, a storekeeper key holder. org B: another organisation's supervisor.
--- org C: no key holders (the route). org D: two-step, no keeper anywhere and no storekeeper key holder.
+-- org C: no key holders (the route). org D: two-step, no storekeeper key holder; only its store names a keeper, the yard and the
+-- supervisor's site have none, one site is kept by its level default (an unkeyed Engineer on its work order).
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('28860000-0000-0000-0000-00000000000a', 'SS Org',    'IDR', 'UTC', true),
   ('28860000-0000-0000-0000-00000000000b', 'SS Other',  'IDR', 'UTC', true),
@@ -44,7 +48,9 @@ insert into auth.users (id, email) values
   ('28860000-0000-0000-0000-0000000000c3', 'ss-plain-eng@example.com'),
   ('28860000-0000-0000-0000-0000000000d1', 'ss-unkept-admin@example.com'),
   ('28860000-0000-0000-0000-0000000000d2', 'ss-unkept-sup@example.com'),
-  ('28860000-0000-0000-0000-0000000000d3', 'ss-unkept-eng@example.com');
+  ('28860000-0000-0000-0000-0000000000d3', 'ss-unkept-eng@example.com'),
+  ('28860000-0000-0000-0000-0000000000d4', 'ss-unkept-keeper@example.com'),
+  ('28860000-0000-0000-0000-0000000000a6', 'ss-field@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
   ('28860000-0000-0000-0000-0000000000a1', '28860000-0000-0000-0000-00000000000a', 'SS Admin',   'ss-admin@example.com',   'Admin',    'active', null),
   ('28860000-0000-0000-0000-0000000000a2', '28860000-0000-0000-0000-00000000000a', 'SS Sup',     'ss-sup@example.com',     'Engineer', 'active', 'site_supervisor'),
@@ -57,7 +63,9 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
   ('28860000-0000-0000-0000-0000000000c3', '28860000-0000-0000-0000-00000000000c', 'SS P Eng',   'ss-plain-eng@example.com', 'Engineer', 'active', null),
   ('28860000-0000-0000-0000-0000000000d1', '28860000-0000-0000-0000-00000000000d', 'SS U Admin', 'ss-unkept-admin@example.com', 'Admin', 'active', null),
   ('28860000-0000-0000-0000-0000000000d2', '28860000-0000-0000-0000-00000000000d', 'SS U Sup',   'ss-unkept-sup@example.com', 'Engineer', 'active', 'site_supervisor'),
-  ('28860000-0000-0000-0000-0000000000d3', '28860000-0000-0000-0000-00000000000d', 'SS U Eng',   'ss-unkept-eng@example.com', 'Engineer', 'active', null);
+  ('28860000-0000-0000-0000-0000000000d3', '28860000-0000-0000-0000-00000000000d', 'SS U Eng',   'ss-unkept-eng@example.com', 'Engineer', 'active', null),
+  ('28860000-0000-0000-0000-0000000000d4', '28860000-0000-0000-0000-00000000000d', 'SS U Keeper', 'ss-unkept-keeper@example.com', 'Engineer', 'active', 'safety_officer'),
+  ('28860000-0000-0000-0000-0000000000a6', '28860000-0000-0000-0000-00000000000a', 'SS Field',   'ss-field@example.com',   'Engineer', 'active', 'field_user');
 insert into projects (id, org_id, name, status) values
   ('28860000-0000-0000-0000-0000000000e1', '28860000-0000-0000-0000-00000000000a', 'SS Job', 'Ongoing Project'),
   ('28860000-0000-0000-0000-0000000000e3', '28860000-0000-0000-0000-00000000000c', 'SS Plain Job', 'Ongoing Project'),
@@ -73,13 +81,17 @@ insert into stock_warehouses (id, org_id, code, name, kind, project_id) values
   ('28860000-0000-0000-0000-000000002002', '28860000-0000-0000-0000-00000000000a', 'SS-S1',  'Site one', 'site', '28860000-0000-0000-0000-0000000000e1'),
   ('28860000-0000-0000-0000-000000002003', '28860000-0000-0000-0000-00000000000a', 'SS-S2',  'Site two', 'site', '28860000-0000-0000-0000-0000000000e1'),
   ('28860000-0000-0000-0000-000000002041', '28860000-0000-0000-0000-00000000000d', 'SS-UC',  'Unkept store', 'central', null),
-  ('28860000-0000-0000-0000-000000002042', '28860000-0000-0000-0000-00000000000d', 'SS-US',  'Unkept site', 'site', '28860000-0000-0000-0000-0000000000e4');
+  ('28860000-0000-0000-0000-000000002042', '28860000-0000-0000-0000-00000000000d', 'SS-US',  'Unkept site', 'site', '28860000-0000-0000-0000-0000000000e4'),
+  ('28860000-0000-0000-0000-000000002043', '28860000-0000-0000-0000-00000000000d', 'SS-UY',  'Unkept yard', 'central', null),
+  ('28860000-0000-0000-0000-000000002044', '28860000-0000-0000-0000-00000000000d', 'SS-UL',  'Level site', 'site', '28860000-0000-0000-0000-0000000000e4'),
+  ('28860000-0000-0000-0000-000000002045', '28860000-0000-0000-0000-00000000000d', 'SS-UB',  'Bare site', 'site', '28860000-0000-0000-0000-0000000000e4');
 insert into stock_warehouse_keepers (org_id, warehouse_id, user_id) values
   ('28860000-0000-0000-0000-00000000000a', '28860000-0000-0000-0000-000000002001', '28860000-0000-0000-0000-0000000000a4'),
   ('28860000-0000-0000-0000-00000000000a', '28860000-0000-0000-0000-000000002002', '28860000-0000-0000-0000-0000000000a4'),
-  ('28860000-0000-0000-0000-00000000000a', '28860000-0000-0000-0000-000000002003', '28860000-0000-0000-0000-0000000000a4');
+  ('28860000-0000-0000-0000-00000000000a', '28860000-0000-0000-0000-000000002003', '28860000-0000-0000-0000-0000000000a4'),
+  ('28860000-0000-0000-0000-00000000000d', '28860000-0000-0000-0000-000000002041', '28860000-0000-0000-0000-0000000000d4');
 -- WO 1: the unkeyed Engineer is its responsible person; the supervisor controls a crew rostered on it today. WO 2: nobody's.
--- WO 4 (org D): the supervisor is its responsible person.
+-- WO 4 (org D): the supervisor is its responsible person. WO 5 (org D): the unkeyed Engineer is, so its site is kept by level.
 insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount, responsible_person_id, site_warehouse_id) values
   ('28860000-0000-0000-0000-000000000401', '28860000-0000-0000-0000-00000000000a', '28860000-0000-0000-0000-0000000000e1', 'SS WO one', 'Issued', 0, 'exclusive', 0,
    '28860000-0000-0000-0000-0000000000a3', '28860000-0000-0000-0000-000000002002'),
@@ -87,7 +99,9 @@ insert into work_orders (id, org_id, project_id, title, status, order_value, tax
    null, '28860000-0000-0000-0000-000000002003'),
   ('28860000-0000-0000-0000-000000000403', '28860000-0000-0000-0000-00000000000c', '28860000-0000-0000-0000-0000000000e3', 'SS plain WO', 'Issued', 0, 'exclusive', 0, null, null),
   ('28860000-0000-0000-0000-000000000404', '28860000-0000-0000-0000-00000000000d', '28860000-0000-0000-0000-0000000000e4', 'SS unkept WO', 'Issued', 0, 'exclusive', 0,
-   '28860000-0000-0000-0000-0000000000d2', '28860000-0000-0000-0000-000000002042');
+   '28860000-0000-0000-0000-0000000000d2', '28860000-0000-0000-0000-000000002042'),
+  ('28860000-0000-0000-0000-000000000405', '28860000-0000-0000-0000-00000000000d', '28860000-0000-0000-0000-0000000000e4', 'SS level WO', 'Issued', 0, 'exclusive', 0,
+   '28860000-0000-0000-0000-0000000000d3', '28860000-0000-0000-0000-000000002044');
 insert into crews (id, org_id, code, name, field_controller_id) values
   ('28860000-0000-0000-0000-000000000501', '28860000-0000-0000-0000-00000000000a', 'SS-K', 'SS crew', '28860000-0000-0000-0000-0000000000a2');
 insert into work_order_crews (org_id, work_order_id, crew_id, valid_from) values
@@ -204,7 +218,8 @@ select is(pg_temp.err('28860000-0000-0000-0000-0000000000a3', pg_temp.recv(curre
 select is(pg_temp.err('28860000-0000-0000-0000-0000000000b1', pg_temp.recv(current_setting('ss.t3')::uuid, 5)), 'STK_NOT_FOUND',
   'S1 another organisation''s supervisor cannot count the delivery');
 update profiles set status = 'disabled' where id = '28860000-0000-0000-0000-0000000000a2';
-select isnt(pg_temp.err('28860000-0000-0000-0000-0000000000a2', pg_temp.recv(current_setting('ss.t3')::uuid, 5)), 'ok', 'S1 an inactive supervisor cannot count');
+select ok(pg_temp.err('28860000-0000-0000-0000-0000000000a2', pg_temp.recv(current_setting('ss.t3')::uuid, 5)) like 'your account is not an active member of this organisation%',
+  'S1 an inactive supervisor cannot count: refused as not an active member');
 select is(pg_temp.val('28860000-0000-0000-0000-0000000000a1', $$ select public.dsr_supervisor_validates_wo('28860000-0000-0000-0000-00000000000a',
   '28860000-0000-0000-0000-0000000000a2', '28860000-0000-0000-0000-000000000401')::text $$), 'error permission denied for function dsr_supervisor_validates_wo',
   'S1 the validator rule is internal: no signed-in caller runs it');
@@ -225,39 +240,47 @@ select is(pg_temp.err('28860000-0000-0000-0000-0000000000d2', pg_temp.recv(curre
   'S1 the supervisor counts a delivery addressed to someone else');
 select is(pg_temp.status(current_setting('ss.d2')), 'Sent', 'S1 a delivery addressed to another receiver waits for them after the supervisor''s count');
 select is(pg_temp.err('28860000-0000-0000-0000-0000000000d3', pg_temp.recv(current_setting('ss.d2')::uuid, 4)), 'ok', 'S1 the named receiver receives it');
-select is(pg_temp.err('28860000-0000-0000-0000-0000000000d2', pg_temp.recv(current_setting('ss.d1')::uuid, 10)), 'ok',
-  'S1 the supervisor counts a delivery to a site with no keeper and no named receiver');
-select is(pg_temp.status(current_setting('ss.d1')) || ' ' || pg_temp.bal('28860000-0000-0000-0000-000000002042'), 'Closed 14',
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000d2', pg_temp.recv(current_setting('ss.d1')::uuid, 9)), 'ok',
+  'S1 the supervisor counts a delivery to a site with no keeper and no named receiver, 9 of 10');
+select is(pg_temp.status(current_setting('ss.d1')) || ' ' || pg_temp.bal('28860000-0000-0000-0000-000000002042'), 'Received 13',
   'S1 where the site has no keeper at all, the supervisor''s count is the receipt');
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000d2', pg_temp.settle(current_setting('ss.d1')::uuid, 'delivered')), 'STK_NOT_KEEPER',
+  'S1 the shortfall on the supervisor''s receipt waits for a keeper or an Admin');
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000d1', pg_temp.settle(current_setting('ss.d1')::uuid, 'returned')), 'ok',
+  'S1 the Admin settles it');
 select is(pg_temp.err('28860000-0000-0000-0000-0000000000d2', $$ select public.receive_stock_transfer(gen_random_uuid(), '[]'::jsonb,
   jsonb_build_object('stage', 'receive')) $$), 'STK_NOT_FOUND', 'fixture: an unknown delivery is refused');
 
--- ── the send: from the supervisor's site, to a kept location, its keeper receives ────────────────────────────────────────
+-- ── the send: out of a kept site the keeper sends; from a keeperless site the supervisor sends to a kept location ──────
+select is(pg_temp.val('28860000-0000-0000-0000-0000000000a2',
+  pg_temp.send('28860000-0000-0000-0000-000000002002', '28860000-0000-0000-0000-000000002001', 1)), 'error STK_NOT_KEEPER: you do not keep this warehouse',
+  'S1 out of a site that has a keeper, the keeper sends: the supervisor cannot');                              -- mut:ss_send_unkept_source
 select is(pg_temp.val('28860000-0000-0000-0000-0000000000d2',
-  pg_temp.send('28860000-0000-0000-0000-000000002042', '28860000-0000-0000-0000-000000002041', 1, null, '28860000-0000-0000-0000-000000001004')),
+  pg_temp.send('28860000-0000-0000-0000-000000002042', '28860000-0000-0000-0000-000000002043', 1, null, '28860000-0000-0000-0000-000000001004')),
   'error STK_NO_KEEPER: send it to a location that has a keeper: that keeper receives it',
   'S1 the supervisor cannot send to a location with no keeper');                                               -- mut:ss_send_kept
-select is(pg_temp.val('28860000-0000-0000-0000-0000000000a2',
-  pg_temp.send('28860000-0000-0000-0000-000000002002', '28860000-0000-0000-0000-000000002001', 1, '28860000-0000-0000-0000-0000000000a5')),
+select is(pg_temp.val('28860000-0000-0000-0000-0000000000d2',
+  pg_temp.send('28860000-0000-0000-0000-000000002042', '28860000-0000-0000-0000-000000002041', 1, '28860000-0000-0000-0000-0000000000d3', '28860000-0000-0000-0000-000000001004')),
   'error STK_RECEIVER_NOT_KEEPER: name the destination''s keeper as the receiver, or leave it to them',
   'S1 the supervisor cannot name a receiver who does not keep the destination');                               -- mut:ss_send_receiver
-select set_config('ss.r1', pg_temp.val('28860000-0000-0000-0000-0000000000a2',
-  pg_temp.send('28860000-0000-0000-0000-000000002002', '28860000-0000-0000-0000-000000002001', 3)), true);
-select ok(current_setting('ss.r1') ~ '^[0-9a-f-]{36}$', 'S1 the supervisor sends 3 back from their site to the store');   -- mut:ss_send_arm
-select set_config('ss.r2', pg_temp.val('28860000-0000-0000-0000-0000000000a2',
-  pg_temp.send('28860000-0000-0000-0000-000000002002', '28860000-0000-0000-0000-000000002001', 1, '28860000-0000-0000-0000-0000000000a4')), true);
+select set_config('ss.r1', pg_temp.val('28860000-0000-0000-0000-0000000000d2',
+  pg_temp.send('28860000-0000-0000-0000-000000002042', '28860000-0000-0000-0000-000000002041', 3, null, '28860000-0000-0000-0000-000000001004')), true);
+select ok(current_setting('ss.r1') ~ '^[0-9a-f-]{36}$', 'S1 the supervisor sends 3 back from their keeperless site to the store');   -- mut:ss_send_arm
+select set_config('ss.r2', pg_temp.val('28860000-0000-0000-0000-0000000000d2',
+  pg_temp.send('28860000-0000-0000-0000-000000002042', '28860000-0000-0000-0000-000000002041', 1, '28860000-0000-0000-0000-0000000000d4', '28860000-0000-0000-0000-000000001004')), true);
 select ok(current_setting('ss.r2') ~ '^[0-9a-f-]{36}$', 'S1 the supervisor may name the store''s keeper as the receiver');
-select is(pg_temp.bal('28860000-0000-0000-0000-000000002002'), '5', 'S1 the 4 left the site');
-select is(pg_temp.err('28860000-0000-0000-0000-0000000000a2', pg_temp.recv(current_setting('ss.r1')::uuid, 3)), 'STK_NOT_RECEIVER',
+select is(pg_temp.bal('28860000-0000-0000-0000-000000002042'), '9', 'S1 the 4 left the site');
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000d2', pg_temp.recv(current_setting('ss.r1')::uuid, 3)), 'STK_NOT_RECEIVER',
   'S1 the supervisor cannot receive their own return');
-select is(pg_temp.err('28860000-0000-0000-0000-0000000000a4', pg_temp.recv(current_setting('ss.r1')::uuid, 2)), 'ok',
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000d4', pg_temp.recv(current_setting('ss.r1')::uuid, 2)), 'ok',
   'S1 the store''s keeper receives the return, 2 of 3');
-select is(pg_temp.err('28860000-0000-0000-0000-0000000000a2', pg_temp.settle(current_setting('ss.r1')::uuid, 'returned')), 'STK_NOT_KEEPER',
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000d2', pg_temp.settle(current_setting('ss.r1')::uuid, 'returned')), 'STK_NOT_KEEPER',
   'S1 the supervisor cannot settle the shortfall on their own send');                                          -- mut:ss_sender_settles
-select is(pg_temp.err('28860000-0000-0000-0000-0000000000a2', pg_temp.settle(current_setting('ss.r1')::uuid, 'delivered')), 'STK_NOT_KEEPER',
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000d2', pg_temp.settle(current_setting('ss.r1')::uuid, 'delivered')), 'STK_NOT_KEEPER',
   'S1 nor mark it delivered');
-select is(pg_temp.err('28860000-0000-0000-0000-0000000000a4', pg_temp.settle(current_setting('ss.r1')::uuid, 'returned')), 'ok',
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000d4', pg_temp.settle(current_setting('ss.r1')::uuid, 'returned')), 'ok',
   'S1 the keeper settles the return''s shortfall');
+select is(pg_temp.bal('28860000-0000-0000-0000-000000002042'), '10', 'S1 the site holds 9 plus the 1 the keeper sent back');
 select is(pg_temp.val('28860000-0000-0000-0000-0000000000a2',
   pg_temp.send('28860000-0000-0000-0000-000000002003', '28860000-0000-0000-0000-000000002001', 1)), 'error STK_NOT_KEEPER: you do not keep this warehouse',
   'S1 the supervisor cannot send from another work order''s site');
@@ -271,11 +294,36 @@ update organizations set stock_transfer_mode = 'two_step' where id = '28860000-0
 select is(split_part(pg_temp.val('28860000-0000-0000-0000-0000000000b1',
   pg_temp.send('28860000-0000-0000-0000-000000002002', '28860000-0000-0000-0000-000000002001', 1)), ':', 1), 'error STK_NOT_FOUND',
   'S1 another organisation''s supervisor cannot send from the site even with two-step transfers on');
-select is(pg_temp.bal('28860000-0000-0000-0000-000000002002'), '6', 'S1 the site holds 5 plus the 1 the keeper sent back; the refused sends moved nothing');
+select is(pg_temp.bal('28860000-0000-0000-0000-000000002002'), '9', 'S1 the refused sends moved nothing from the kept site');
 select is(pg_temp.val('28860000-0000-0000-0000-0000000000a2', $$ select public.stock_my_supervised_sites()::text $$),
   '{28860000-0000-0000-0000-000000002002}', 'S1 the send screen lists the supervisor''s own site only');
 select is(pg_temp.val('28860000-0000-0000-0000-0000000000a3', $$ select public.stock_my_supervised_sites()::text $$),
   '{}', 'S1 an unkeyed Engineer supervises no site');
+
+-- ── which locations have a keeper ────────────────────────────────────────────────────────────────────────────────────────
+select is(public.stock_location_has_keeper('28860000-0000-0000-0000-00000000000d', '28860000-0000-0000-0000-000000002044'), true,
+  'S1 a site an unkeyed member at the storekeeper level works on has a keeper (2825''s level default)');   -- mut:ss_keeper_level
+select is(public.stock_location_has_keeper('28860000-0000-0000-0000-00000000000d', '28860000-0000-0000-0000-000000002045'), false, 'S1 a site nobody keeps has no keeper');
+select is(pg_temp.val('28860000-0000-0000-0000-0000000000d2', $$ select public.stock_kept_locations()::text $$),
+  '{28860000-0000-0000-0000-000000002041,28860000-0000-0000-0000-000000002044}', 'S1 the send screen learns which of its organisation''s locations have a keeper');
+select is(pg_temp.val('28860000-0000-0000-0000-0000000000b1', $$ select public.stock_kept_locations()::text $$),
+  '{}', 'S1 another organisation''s member learns none of them');
+
+-- ── the site count record: read inside the organisation only, written by the receipt only ───────────────────────────────
+select is(pg_temp.val('28860000-0000-0000-0000-0000000000a4', $$ select count(*)::text from public.stock_transfer_site_counts $$), '1',
+  'S1 the keeper reads the supervisor''s count on record');
+select is(pg_temp.val('28860000-0000-0000-0000-0000000000b1', $$ select count(*)::text from public.stock_transfer_site_counts $$), '0',
+  'S1 another organisation''s member reads no site count');
+select is(pg_temp.val('28860000-0000-0000-0000-0000000000a6', $$ select count(*)::text from public.stock_transfer_site_counts $$), '0',
+  'S1 a field account reads no site count of a delivery not addressed to it');
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000a2', format($$ insert into public.stock_transfer_site_counts (org_id, transfer_id, counted_by, counts)
+  values ('28860000-0000-0000-0000-00000000000a', %L, '28860000-0000-0000-0000-0000000000a2', '[{}]') $$, current_setting('ss.t3'))),
+  'permission denied for table stock_transfer_site_counts', 'S1 nobody writes a site count directly');
+select is(pg_temp.err('28860000-0000-0000-0000-0000000000a2', $$ update public.stock_transfer_site_counts set counts = '[{}]' $$),
+  'permission denied for table stock_transfer_site_counts', 'S1 nobody changes a site count');
+set local role anon;
+select throws_ok($$ select count(*) from public.stock_transfer_site_counts $$, '42501', null, 'S1 an anonymous caller reads no site count');
+reset role;
 
 -- ── daily-report validation by default: on the supervisor's work orders only ─────────────────────────────────────────────
 select is(pg_temp.val('28860000-0000-0000-0000-0000000000a2', $$ select string_agg(report_id::text, ',' order by report_id) from public.dsr_validation_queue() $$),

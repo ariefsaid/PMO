@@ -2,8 +2,9 @@
 /**
  * JOB-RR-S1 the site supervisor's site job (2886): the supervisor files, the keeper posts. A delivery of 10 reaches the site of a
  * work order the supervisor runs. The supervisor counts 9 and records it; nothing posts. The site's keeper receives the delivery
- * from that count, so it reads "Received, shortfall open", and settles the 1 short. The supervisor then sends 2 left over back
- * to the store, and validates the quantity surveyor's daily report from the queue.
+ * from that count, so it reads "Received, shortfall open", and settles the 1 short. Out of a kept site the keeper sends: the
+ * supervisor is not offered the site, its keeper sends 2 left over back to the store. The supervisor validates the quantity
+ * surveyor's daily report from the queue.
  */
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
@@ -18,7 +19,7 @@ test.setTimeout(240_000);
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
-test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, sends leftover back and validates a daily report', async ({ page }) => {
+test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, leaves the send-back to the keeper and validates a daily report', async ({ page }) => {
   const db = serviceClient('JOB-RR-S1');
   const must = need('JOB-RR-S1');
   const org = must('organisation', await db.from('organizations').insert({
@@ -96,8 +97,12 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, s
     await page.getByRole('region', { name: 'Shortfalls' }).getByRole('button', { name: 'Send back' }).click();
     await expect(page.getByText('Received, shortfall open')).toHaveCount(0, { timeout: 20_000 });
 
-    // 3. The supervisor sends 2 left over from the site back to the store.
+    // 3. The site has a keeper, so the keeper sends the 2 left over back to the store: the supervisor is not offered the site.
     await supervisor.signIn(page);
+    await page.goto('/stock/transfers/new');
+    await expect(page.getByRole('combobox', { name: /To warehouse/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('combobox', { name: /From warehouse/ }).getByRole('option', { name: `${site.code} - ${site.name}` })).toHaveCount(0);
+    await keeper.signIn(page);
     await page.goto('/stock/transfers/new');
     await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${site.code} - ${site.name}` });
     await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${central.code} - ${central.name}` });
@@ -106,10 +111,11 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, s
     await page.getByRole('button', { name: 'Send stock transfer' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Send transfer' }).click();
     await expect(page).toHaveURL(/\/stock\/transfers\/[0-9a-f-]{36}$/, { timeout: 20_000 });
-    // Goal: the return is on its way, and the store's keeper counts it in (never the supervisor who sent it).
+    // Goal: the return is on its way, and the store's keeper counts it in (never the keeper who sent it).
     await expect(page.getByText(/You sent this stock transfer, so someone else counts it on arrival/)).toBeVisible({ timeout: 20_000 });
 
     // 4. The supervisor validates the quantity surveyor's report from the queue.
+    await supervisor.signIn(page);
     await page.goto('/site-reports');
     const link = page.getByTestId('dsr-queue').getByRole('link', { name: /Quay wall/ });
     await expect(link).toBeVisible({ timeout: 20_000 });

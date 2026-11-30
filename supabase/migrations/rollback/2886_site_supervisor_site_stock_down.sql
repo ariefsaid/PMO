@@ -558,5 +558,6 @@ end; $function$;
 drop table public.stock_transfer_site_counts;
 drop function public.stock_my_supervised_sites();
 drop function public.stock_supervises_site(uuid);
+drop function public.stock_kept_locations();
 drop function public.stock_location_has_keeper(uuid, uuid);
 drop function public.dsr_supervisor_validates_wo(uuid, uuid, uuid);

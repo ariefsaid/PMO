@@ -3,11 +3,11 @@
 --      and corrects daily reports on the work orders they supervise today (responsible person, or field controller of a crew
 --      rostered on it), never another work order's and never their own (dsr_supervisor_validates_wo). The route names the key.
 --   §2 site stock, receive: the supervisor counts a sent transfer to the site location of a work order they supervise. Where
---      that location has a keeper (a named keeper, or a holder of the storekeeper key keeping it by default) or the sender
+--      that location has a keeper (a named keeper, or either keeper by default of 2825) or the sender
 --      named a receiver, the count is recorded (stock_transfer_site_counts) and nothing posts: the keeper or the named
 --      receiver receives. Only where the location has no keeper at all and no receiver is named does the supervisor's count post.
---   §3 site stock, send: the supervisor sends from the site location of a work order they supervise, only to a location that
---      has a keeper; a named receiver must be that location's keeper. A sender who keeps neither end never settles a
+--   §3 site stock, send: out of a site that has a keeper, the keeper sends; the supervisor sends only from the site location of a
+--      work order they supervise that has no keeper, only to a location that has a keeper; a named receiver must be that keeper. A sender who keeps neither end never settles a
 --      shortfall on their own send (resolve_stock_transfer_shortfall).
 -- Every grant is held-only (the site_supervisor key itself); organisation isolation, active membership and the light-account refusal hold.
 -- Restated from the latest bodies: get_dsr_validation_route (2825), daily_report_may_decide (2765), dsr_return (1041 as 1209
@@ -289,17 +289,46 @@ begin
 end $$;
 revoke all on function public.stock_supervises_site(uuid) from public, anon, authenticated, service_role;
 
--- Does this location have a keeper: a keeper named for it, or (none named) an active holder of the storekeeper key, who keeps
--- every location with no named keeper (stock_default_keeper, 2825)? Internal.
+-- Does this location have a keeper? A keeper named for it, or (none named) one of the two keepers by default of 2825
+-- (stock_default_keeper): an active holder of the storekeeper key, who keeps every location with no named keeper, or an active
+-- member with no key at the storekeeper's level who works on a work order whose site this is (its responsible person, or in a
+-- crew rostered on it today, as actor_engineer_work_orders 2822 asks it of the caller). Internal.
 create function public.stock_location_has_keeper(p_org uuid, p_warehouse uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(exists (select 1 from public.stock_warehouses w where w.id = p_warehouse and w.org_id = p_org)
      and (exists (select 1 from public.stock_warehouse_keepers k where k.org_id = p_org and k.warehouse_id = p_warehouse)
           or exists (select 1 from public.profiles p
                       where p.org_id = p_org and p.status = 'active' and p.built_in_role = 'storekeeper'
-                        and public.holds_job_role(p.id, 'storekeeper'))), false)
+                        and public.holds_job_role(p.id, 'storekeeper'))
+          or exists (select 1 from public.work_orders wo
+                       join public.profiles p on p.org_id = wo.org_id and p.status = 'active' and p.built_in_role is null
+                                             and p.role = public.built_in_role_base('storekeeper')
+                      where wo.org_id = p_org and wo.site_warehouse_id = p_warehouse                       -- mut:ss_keeper_level
+                        and (wo.responsible_person_id = p.id
+                             or exists (select 1 from public.work_order_crews c
+                                          join public.crew_members m on m.crew_id = c.crew_id and m.org_id = c.org_id
+                                          join public.people pe on pe.id = m.worker_id and pe.org_id = m.org_id
+                                         where c.work_order_id = wo.id and pe.profile_id = p.id and pe.archived_at is null
+                                           and c.valid_from <= public.native_org_today(wo.org_id)
+                                           and (c.valid_to is null or c.valid_to >= public.native_org_today(wo.org_id))
+                                           and m.valid_from <= public.native_org_today(wo.org_id)
+                                           and (m.valid_to is null or m.valid_to >= public.native_org_today(wo.org_id)))))), false)
 $$;
 revoke all on function public.stock_location_has_keeper(uuid, uuid) from public, anon, authenticated, service_role;
+
+-- The organisation's locations that have a keeper (the rule above): the send screen hides a kept source from a site supervisor
+-- (its keeper sends) and a destination with no keeper (nobody would receive it). It names locations only, never people.
+create function public.stock_kept_locations() returns uuid[]
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  if not coalesce(public.is_active_member(), false) then return '{}'; end if;
+  return (select coalesce(array_agg(w.id order by w.id), '{}') from public.stock_warehouses w
+           where w.org_id = public.auth_org_id() and w.archived_at is null and w.kind <> 'transit'
+             and public.stock_location_has_keeper(w.org_id, w.id));
+end $$;
+revoke all on function public.stock_kept_locations() from public, anon;
+grant execute on function public.stock_kept_locations() to authenticated;
 
 -- The site locations the signed-in member supervises (the send screen's source list). It returns only the caller's own ids.
 create function public.stock_my_supervised_sites() returns uuid[]
@@ -460,12 +489,13 @@ begin
   end if;
   if exists (select 1 from public.stock_warehouses w where w.id in (v_from, v_to) and w.kind = 'transit') then
     raise exception 'STK_TRANSIT_LOCATION: a transit location is not a source or destination' using errcode = 'P0001'; end if;
-  -- 2886: a site supervisor who does not keep the source sends material back from the site location of a work order they
-  -- supervise (a return to the store, or a move to another work order's site), only to a location that has a keeper; that
-  -- keeper receives it, so a named receiver must be one. Never an override.
+  -- 2886: out of a site that has a keeper, the keeper sends. A site supervisor sends only from the site location of a work order
+  -- they supervise that has no keeper at all (a return to the store, or a move to another work order's site), only to a location
+  -- that has a keeper; that keeper receives it, so a named receiver must be one. Never an override.
   v_sup := not coalesce(public.role_rank(public.auth_role()) >= 50, false)
            and not exists (select 1 from public.stock_warehouse_keepers k where k.org_id = v_org and k.warehouse_id = v_from and k.user_id = v_uid)
            and not public.stock_default_keeper(v_org, v_from, v_uid)
+           and not public.stock_location_has_keeper(v_org, v_from)                                      -- mut:ss_send_unkept_source
            and public.stock_supervises_site(v_from);                                                    -- mut:ss_send_arm
   if v_sup then
     v_override := false;

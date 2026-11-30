@@ -30269,6 +30269,7 @@ export type Database = {
         Returns: boolean
       }
       actor_may_order_purchases: { Args: never; Returns: boolean }
+      stock_kept_locations: { Args: never; Returns: string[] }
       stock_transfer_receiving_items: { Args: { p_transfer: string }; Returns: { item_id: string; item_code: string; item_name: string; needs_quality_check: boolean; from_name: string; to_name: string; proof_rule: string }[] }
       assign_closeout_item_owner: { Args: { p_item: string; p_role?: string }; Returns: undefined }
       supervisor_loan_crews: { Args: Record<PropertyKey, never>; Returns: string[] }

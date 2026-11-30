@@ -19,6 +19,8 @@ export interface StockMasterRepository {
   listKeepers(): Promise<StockKeeperRow[]>;
   listMyDefaultKept(): Promise<string[]>;
   listMySupervisedSites(): Promise<string[]>;
+  /** 2886: the organisation's locations that have a keeper. */
+  listKeptLocations(): Promise<string[]>;
   createUnit(input: StockUnitInput): Promise<StockUnitRow>;
   updateUnit(id: string, input: StockUnitInput): Promise<void>;
   createItem(input: StockItemInput): Promise<StockItemRow>;
