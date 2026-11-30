@@ -1,7 +1,8 @@
-// @e2e-isolation: read-only — reads seeded projects only; the device copy lives in this browser's IndexedDB, and the
-// sign-out call is answered locally so the shared captured session is never revoked server-side.
+// @e2e-isolation: self-isolated — the first person is a throwaway clone of the PM (so Sign out, which is global, never
+// revokes a shared seed session); reads seeded projects only; the device copy lives in this browser's IndexedDB.
 import { test, expect, type Page } from '@playwright/test';
 import { signIn } from './helpers';
+import { throwawayLike } from './support/throwawaySession';
 
 /**
  * AC-PQC-001  A screen reopens from the device copy before the network answers, then refreshes (#3021, ADR-0129).
@@ -52,8 +53,10 @@ async function holdDataReads(page: Page): Promise<() => Promise<void>> {
 }
 
 test('AC-PQC-001 + AC-PQC-002: the Projects list reopens from the device copy while reads are held, then refreshes; after sign-out another person sees none of it', async ({ page }) => {
+  const first = await throwawayLike('pm@acme.test');
+  try {
   // ── AC-PQC-001 — first person sees the list, it is kept on the device ───────────────
-  await signIn(page, 'pm@acme.test');
+  await first.signIn(page);
   await page.goto('/projects');
   await expect(page.getByText(PROJECT).first()).toBeVisible({ timeout: 20_000 });
   await expect.poll(async () => (await deviceCopy(page)).text.includes(PROJECT), { timeout: 15_000 }).toBe(true);
@@ -72,7 +75,6 @@ test('AC-PQC-001 + AC-PQC-002: the Projects list reopens from the device copy wh
   await expect(page.getByText(PROJECT).first()).toBeVisible();
 
   // ── AC-PQC-002 — sign-out leaves nothing; the next person gets nothing of the first ─
-  await page.route('**/auth/v1/logout**', (route) => route.fulfill({ status: 204, body: '' }));
   await page.getByRole('button', { name: /account menu/i }).click();
   await page.getByRole('menuitem', { name: /sign out/i }).click();
   await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
@@ -89,4 +91,5 @@ test('AC-PQC-001 + AC-PQC-002: the Projects list reopens from the device copy wh
   await releaseSecond();
   // The second person's own fresh read then shows what they may see.
   await expect(page.getByText(PROJECT).first()).toBeVisible({ timeout: 20_000 });
+  } finally { await first.cleanup(); }
 });
