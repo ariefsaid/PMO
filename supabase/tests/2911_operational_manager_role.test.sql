@@ -13,6 +13,8 @@
 --   drop a write rule or a guard trigger, or the deputy / own-overhead arm ... AC-OPM-010
 --   drop the slip rule (mut:opm_slip) or a receiving condition (mut:opm_recv_*) AC-OPM-012
 --   make opm_spend_write_guard return at once (mut:opm_write_guard) ......... AC-OPM-012 (definer step functions)
+--   stop opm_row_reaches_hidden following a key beyond the first level ....... AC-OPM-012 (bill/receipt match, receiving, mapping)
+--   drop the guard trigger from any table below a procurement ............... AC-OPM-012 (catalogue sweep)
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -41,9 +43,9 @@ insert into procurements (id, org_id, project_id, title, requested_by_id, curren
  ('28410000-0000-0000-0000-0000000000d1', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c1', 'Project pipe', '28410000-0000-0000-0000-0000000000a2', 'IDR'),
  ('28410000-0000-0000-0000-0000000000d2', '28410000-0000-0000-0000-000000000001', null, 'Office lease', '28410000-0000-0000-0000-0000000000a2', 'IDR'),
  ('28410000-0000-0000-0000-0000000000d3', '28410000-0000-0000-0000-000000000001', null, 'Own overhead', '28410000-0000-0000-0000-0000000000a1', 'IDR');
-insert into procurement_items (org_id, procurement_id, name, quantity, rate) values
- ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 'Pipe', 10, 5),
- ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 'Lease', 1, 900);
+insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) values
+ ('28410000-0000-0000-0000-0000000000ed', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 'Pipe', 10, 5),
+ ('28410000-0000-0000-0000-0000000000ec', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 'Lease', 1, 900);
 insert into payments (org_id, procurement_id, status, date, amount, currency) values
  ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 'Paid', '2026-11-01', 50, 'IDR'),
  ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 'Paid', '2026-11-01', 900, 'IDR');
@@ -198,19 +200,28 @@ select is_empty($$
      and not exists (select 1 from pg_policy po where po.polrelid = c.oid and po.polname like 'opm_writes_managed_%' and po.polcmd = w.polcmd)$$,
   'AC-OPM-010 no writable table keyed to a procurement is left without the write rule');
 select is_empty($$
-  select distinct c.relname::text from pg_constraint k join pg_class c on c.oid = k.conrelid
-   where k.contype = 'f' and k.confrelid = 'public.procurements'::regclass and c.relkind in ('r', 'p')
+  with recursive below(oid) as (
+    select 'public.procurements'::regclass::oid
+    union
+    select k.conrelid from pg_constraint k join below b on k.confrelid = b.oid where k.contype = 'f' and k.conrelid <> b.oid)
+  select c.relname::text from below b join pg_class c on c.oid = b.oid
+   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
      and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgfoid = 'public.opm_spend_write_guard()'::regprocedure)$$,
-  'AC-OPM-012 every table keyed to a procurement carries the overhead write guard');
+  'AC-OPM-012 every table that reaches a procurement through any chain of keys carries the overhead write guard');
+select cmp_ok((select count(*)::int from pg_trigger where tgfoid = 'public.opm_spend_write_guard()'::regprocedure), '>=', 60,
+  'AC-OPM-012 the guard reaches the grandchildren of a procurement too');
 
 -- AC-OPM-012 the definer step functions refuse another person's overhead; withholding slips and goods receiving follow the read rule
 select set_config('request.jwt.claims', '', true);
+insert into procurement_invoices (id, org_id, procurement_id, status, tax_treatment, tax_amount, amount) values
+ ('28410000-0000-0000-0000-0000000000e6', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 'Scheduled', 'exclusive', 0, 50);
 insert into vendor_withholding_slips (id, org_id, vendor_id, slip_number, slip_date, tax_period, pph_type, currency, tax_base, withheld_amount, invoice_count, created_by, create_payload) values
  ('28410000-0000-0000-0000-0000000000e5', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c9', 'SLIP-P', '2026-11-05', '2026-11-01', 'pph23', 'IDR', 50, 1, 1, '28410000-0000-0000-0000-0000000000a2', '{}'),
- ('28410000-0000-0000-0000-0000000000e6', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c9', 'SLIP-O', '2026-11-05', '2026-11-01', 'pph23', 'IDR', 900, 18, 1, '28410000-0000-0000-0000-0000000000a2', '{}');
+ ('28410000-0000-0000-0000-0000000000e4', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c9', 'SLIP-M', '2026-11-05', '2026-11-01', 'pph23', 'IDR', 950, 19, 2, '28410000-0000-0000-0000-0000000000a2', '{}');
 insert into vendor_withholding_slip_bills (org_id, slip_id, invoice_id, procurement_id, withheld_at_record, type_source, currency) values
  ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e5', '28410000-0000-0000-0000-0000000000d7', '28410000-0000-0000-0000-0000000000d1', 1, 'declared', 'IDR'),
- ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e6', '28410000-0000-0000-0000-0000000000d8', '28410000-0000-0000-0000-0000000000d2', 18, 'declared', 'IDR');
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e4', '28410000-0000-0000-0000-0000000000e6', '28410000-0000-0000-0000-0000000000d1', 1, 'declared', 'IDR'),
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e4', '28410000-0000-0000-0000-0000000000d8', '28410000-0000-0000-0000-0000000000d2', 18, 'declared', 'IDR');
 insert into order_receiving_settings (org_id, enabled) values ('28410000-0000-0000-0000-000000000001', true)
   on conflict (org_id) do update set enabled = true;
 update procurements set status = 'Ordered', vendor_id = '28410000-0000-0000-0000-0000000000c9' where id in ('28410000-0000-0000-0000-0000000000d1', '28410000-0000-0000-0000-0000000000d2');
@@ -221,9 +232,13 @@ insert into stock_warehouses (id, org_id, code, name, kind) values ('28410000-00
 insert into order_receiving_requests (id, org_id, po_id, receiver_id, warehouse_id, receipt_date, counted_lines) values
  ('28410000-0000-0000-0000-0000000000e9', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e8', '28410000-0000-0000-0000-0000000000a2', '28410000-0000-0000-0000-0000000000eb', '2026-11-06', '[]'),
  ('28410000-0000-0000-0000-0000000000ea', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e7', '28410000-0000-0000-0000-0000000000a2', '28410000-0000-0000-0000-0000000000eb', '2026-11-06', '[]');
+insert into procurement_receipts (id, org_id, procurement_id, status) values
+ ('28410000-0000-0000-0000-0000000000ee', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 'Partial');
+insert into stock_units (id, org_id, code, name, whole_only) values ('28410000-0000-0000-0000-0000000000ef', '28410000-0000-0000-0000-000000000001', 'ea', 'Each', true);
+insert into stock_items (id, org_id, code, name, unit_id) values ('28410000-0000-0000-0000-0000000000f0', '28410000-0000-0000-0000-000000000001', 'LSE', 'Lease item', '28410000-0000-0000-0000-0000000000ef');
 set local role authenticated;
 select pg_temp.act('a1');
-select is((select string_agg(slip_number, ',') from vendor_withholding_slips), 'SLIP-P', 'AC-OPM-012 the Operational Manager reads no withholding slip of another person''s overhead bill');
+select is((select string_agg(slip_number, ',') from vendor_withholding_slips), 'SLIP-P', 'AC-OPM-012 the Operational Manager reads no withholding slip covering another person''s overhead bill, alone or with a project bill');
 select is((select string_agg(x->>'number', ',' order by x->>'number') from jsonb_array_elements(list_receiving_orders()) x), 'PO-SITE',
   'AC-OPM-012 the receiving list shows no order of another person''s overhead');
 select throws_ok($$select read_order_receiving('28410000-0000-0000-0000-0000000000e8')$$, 'P0002', null, 'AC-OPM-012 the receiving lines of another person''s overhead order are refused');
@@ -236,6 +251,23 @@ select throws_ok($$select create_purchase_order('28410000-0000-0000-0000-0000000
   'AC-OPM-012 the Operational Manager does not raise an order on another person''s overhead');
 select throws_ok($$select transition_procurement('28410000-0000-0000-0000-0000000000d2', 'Received', null)$$, '42501', null,
   'AC-OPM-012 the Operational Manager does not move another person''s overhead along');
+select throws_ok($$select record_bill_match_lines('28410000-0000-0000-0000-0000000000d8', '[{"item_id":"28410000-0000-0000-0000-0000000000ec","quantity":1,"rate":900}]')$$, '42501', null,
+  'AC-OPM-012 the Operational Manager does not match, nor read the item prices of, another person''s overhead bill');
+select throws_ok($$select * from record_receipt_match_lines('28410000-0000-0000-0000-0000000000ee', '[{"item_id":"28410000-0000-0000-0000-0000000000ec","quantity":1}]')$$, '42501', null,
+  'AC-OPM-012 the Operational Manager does not record receipt lines on another person''s overhead');
+select throws_ok($$select approve_order_receiving('28410000-0000-0000-0000-0000000000e9', 'excess ok')$$, '42501', null,
+  'AC-OPM-012 the Operational Manager does not approve a receiving count on another person''s overhead order');
+select throws_ok($$select map_order_stock('28410000-0000-0000-0000-0000000000ec', '28410000-0000-0000-0000-0000000000f0')$$, '42501', null,
+  'AC-OPM-012 the Operational Manager does not map a line of another person''s overhead to stock');
+reset role;
+-- order lines and subcontract acceptances reach the procurement two keys down: the guard follows the chain
+select ok(opm_row_reaches_hidden('public.purchase_order_lines', jsonb_build_object('org_id', '28410000-0000-0000-0000-000000000001', 'po_id', '28410000-0000-0000-0000-0000000000e8')),
+  'AC-OPM-012 an order line on another person''s overhead order is guarded (subcontract order lines)');
+select ok(opm_row_reaches_hidden('public.subcontract_acceptances', jsonb_build_object('org_id', '28410000-0000-0000-0000-000000000001', 'project_id', '28410000-0000-0000-0000-0000000000c1', 'po_id', '28410000-0000-0000-0000-0000000000e8')),
+  'AC-OPM-012 a subcontract acceptance on another person''s overhead order is guarded');
+select ok(not opm_row_reaches_hidden('public.purchase_order_lines', jsonb_build_object('org_id', '28410000-0000-0000-0000-000000000001', 'po_id', '28410000-0000-0000-0000-0000000000e7')),
+  'AC-OPM-012 an order line on a project order is not guarded');
+set local role authenticated;
 select pg_temp.act('a3');
 select is((select count(*)::int from vendor_withholding_slips), 2, 'AC-OPM-012 another manager role still reads every withholding slip');
 select is((select count(*)::int from jsonb_array_elements(list_receiving_orders())), 2, 'AC-OPM-012 another manager role still lists the overhead order for receiving');

@@ -109,10 +109,12 @@ begin
     v_done := v_done || v_layer;
   end loop;
 end $$;
--- A withholding slip is the parent of the bills it covers, so the sweep does not reach it: it is hidden when every bill under it is.
+-- A withholding slip is the parent of the bills it covers, so the sweep does not reach it: it reads only when every bill under it
+-- reads (its totals include each bill's share). invoice_count is the slip's bill count, held by its integrity trigger.
 create policy opm_no_overhead on public.vendor_withholding_slips as restrictive for select to authenticated
   using ((select public.actor_built_in_role()) is distinct from 'operational_manager'                -- mut:opm_slip
-         or exists (select 1 from public.vendor_withholding_slip_bills b where b.slip_id = vendor_withholding_slips.id));
+         or vendor_withholding_slips.invoice_count = (select count(*) from public.vendor_withholding_slip_bills b
+                                                       where b.slip_id = vendor_withholding_slips.id));
 
 -- mut:opm_writes — writes on projects the Operational Manager does not manage: none (read-only), whatever the access level allows.
 create policy opm_writes_managed_update on public.projects as restrictive for update to authenticated
@@ -157,45 +159,62 @@ begin
   end loop;
 end $$;
 
--- mut:opm_write_guard — every write path, the definer step functions included (payment, order, bill, supplier, approval,
--- receiving): an Operational Manager changes no procurement they cannot read, nor any row recorded against one. Table
--- rules do not bind a definer function, so the rule is a trigger on the procurement and every table keyed to it.
+-- mut:opm_write_guard — every write path, the definer step functions included (payment, order, bill, bill and receipt match,
+-- supplier, approval, receiving, subcontract lines and acceptances): an Operational Manager changes no procurement they cannot
+-- read, nor any row that reaches one through any chain of keys. Table rules do not bind a definer function, so the rule is a
+-- trigger on the procurement and on every table below it. The chain is followed at write time, as the table's owner reads it.
+-- True when the row, through any key to a guarded table, reaches a procurement the Operational Manager may not read.
+create function public.opm_row_reaches_hidden(p_rel regclass, p_row jsonb, p_depth int default 0) returns boolean
+  language plpgsql stable set search_path = public, pg_temp as $$
+declare k record; v_parent jsonb;
+begin
+  if p_row is null or p_depth > 8 then return false; end if;  -- ponytail: depth cap for self-keyed tables (a task under a task)
+  if p_rel = 'public.procurements'::regclass then
+    return not public.actor_sees_spend((p_row ->> 'project_id')::uuid, (p_row ->> 'requested_by_id')::uuid);
+  end if;
+  for k in
+    select c.confrelid::regclass as parent, bool_or(p_row ->> a.attname is null) as has_null,
+           string_agg(format('z.%I = ($1 ->> %L)::%s', pa.attname, a.attname, format_type(pa.atttypid, pa.atttypmod)), ' and ') as pred
+      from pg_constraint c
+      cross join lateral unnest(c.conkey, c.confkey) u(ck, fk)
+      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = u.ck
+      join pg_attribute pa on pa.attrelid = c.confrelid and pa.attnum = u.fk
+     where c.conrelid = p_rel and c.contype = 'f' and c.confrelid <> p_rel::oid
+       and exists (select 1 from pg_trigger t where t.tgrelid = c.confrelid and t.tgfoid = 'public.opm_spend_write_guard()'::regprocedure)
+     group by c.oid, c.confrelid
+  loop
+    continue when k.has_null;
+    execute format('select to_jsonb(z) from %s z where %s', k.parent, k.pred) into v_parent using p_row;
+    if public.opm_row_reaches_hidden(k.parent, v_parent, p_depth + 1) then return true; end if;
+  end loop;
+  return false;
+end $$;
 create function public.opm_spend_write_guard() returns trigger
-  language plpgsql set search_path = public, pg_temp as $$
--- ponytail: one indexed profile read per written row for a signed-in person; a statement-level check if bulk writes ever feel it.
+  language plpgsql security definer set search_path = public, pg_temp as $$
+-- ponytail: one indexed profile read per written row for a signed-in person; the chain walk runs for this role only.
 begin
   if auth.uid() is null or public.actor_built_in_role() is distinct from 'operational_manager' then return coalesce(new, old); end if;
-  if tg_table_name = 'procurements' then
-    if (tg_op <> 'INSERT' and not public.actor_sees_spend(old.project_id, old.requested_by_id))
-       or (tg_op <> 'DELETE' and not public.actor_sees_spend(new.project_id, new.requested_by_id)) then
-      raise exception 'OPM_OVERHEAD: this purchase is not tied to a project' using errcode = '42501';
-    end if;
-  elsif (tg_op <> 'INSERT' and not public.actor_sees_procurement((to_jsonb(old) ->> tg_argv[0])::uuid))
-     or (tg_op <> 'DELETE' and not public.actor_sees_procurement((to_jsonb(new) ->> tg_argv[0])::uuid)) then
+  if (tg_op <> 'INSERT' and public.opm_row_reaches_hidden(tg_relid::regclass, to_jsonb(old)))
+     or (tg_op <> 'DELETE' and public.opm_row_reaches_hidden(tg_relid::regclass, to_jsonb(new))) then
     raise exception 'OPM_OVERHEAD: this purchase is not tied to a project' using errcode = '42501';
   end if;
   return coalesce(new, old);
 end $$;
-revoke all on function public.opm_spend_write_guard() from public, anon, authenticated;
-create trigger zz_opm_spend_guard before insert or update or delete on public.procurements
-  for each row execute function public.opm_spend_write_guard();
+revoke all on function public.opm_spend_write_guard(), public.opm_row_reaches_hidden(regclass, jsonb, int) from public, anon, authenticated;
+-- every table that reaches a procurement through a chain of keys, the procurement included
 do $$
 declare r record;
 begin
   for r in
-    select distinct c.relname as tbl, a.attname as col
-      from pg_constraint k
-      join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
-      join lateral (select u.ck from unnest(k.conkey, k.confkey) u(ck, fk)
-                       join pg_attribute o on o.attrelid = k.conrelid and o.attnum = u.ck
-                      where cardinality(k.conkey) = 1 or o.attname <> 'org_id') fk_col on true
-      join pg_attribute a on a.attrelid = k.conrelid and a.attnum = fk_col.ck
-     where k.contype = 'f' and (cardinality(k.conkey) = 1 or (cardinality(k.conkey) = 2 and exists (select 1 from pg_attribute o where o.attrelid = k.conrelid
-                and o.attnum = any (k.conkey) and o.attname = 'org_id'))) and k.confrelid = 'public.procurements'::regclass
-       and c.oid <> 'public.procurements'::regclass and c.relkind in ('r', 'p')
+    with recursive below(oid) as (
+      select 'public.procurements'::regclass::oid
+      union
+      select k.conrelid from pg_constraint k join below b on k.confrelid = b.oid
+       where k.contype = 'f' and k.conrelid <> b.oid)
+    select c.relname from below b join pg_class c on c.oid = b.oid
+     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
   loop
-    execute format('create trigger %I before insert or update or delete on public.%I for each row execute function public.opm_spend_write_guard(%L)',
-                   'zz_opm_spend_guard_' || r.col, r.tbl, r.col);
+    execute format('create trigger zz_opm_spend_guard before insert or update or delete on public.%I for each row execute function public.opm_spend_write_guard()', r.relname);
   end loop;
 end $$;
 
