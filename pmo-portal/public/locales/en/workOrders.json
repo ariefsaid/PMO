@@ -26,6 +26,8 @@
     "error": "Couldn't load the costs",
     "empty": "No costs are visible to you for this work order.",
     "noDiscipline": "No discipline",
+    "machineTotal": "{{machine}}: total",
+    "machineUnnamed": "Equipment",
     "unknownDiscipline": "Discipline",
     "restricted": "Amount restricted for your role",
     "loadingTotal": "Total loading…",

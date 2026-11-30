@@ -278,6 +278,7 @@ const StockDocumentDetail: React.FC = () => {
             <div><dt className="text-sm text-muted-foreground">{t('detail.fields.author')}</dt><dd>{d.author?.full_name ?? ''}</dd></div>
             <div><dt className="text-sm text-muted-foreground">{t('detail.fields.created')}</dt><dd className="tabular-nums">{formatDay(d.created_at)}</dd></div>
             {d.reason && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.reason')}</dt><dd>{d.reason}</dd></div>}
+            {d.external_ref && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.externalRef')}</dt><dd>{d.external_ref}</dd></div>}
             {d.note && <div className="col-span-full"><dt className="text-sm text-muted-foreground">{t('detail.fields.note')}</dt><dd>{d.note}</dd></div>}
           </dl>
           {!maySeePrices && <WithheldPrice />}

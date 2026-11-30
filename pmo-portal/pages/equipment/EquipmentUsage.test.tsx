@@ -84,6 +84,7 @@ const ViewAs: React.FC<{ role: Role }> = ({ role }) => {
 
 describe('/equipment usage grid (AC-EQU-017)', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 8, 11, 9, 0, 0)); // Fri 11 Sep 2026: the week is Mon 7 - Sun 13 Sep
     h.userId = 'u-eng';
@@ -446,6 +447,22 @@ describe('/equipment usage grid (AC-EQU-017)', () => {
     await waitFor(() => expect(h.save).toHaveBeenCalledWith(expect.objectContaining({
       asset_id: 'a1', project_id: 'pj1', work_date: '2026-09-10', quantity: 3, kind: 'work',
     })));
+  });
+
+  it('#3160 an added row with no number typed is still there after a reload', async () => {
+    h.entries = [];
+    const user = userEvent.setup();
+    const first = renderPage();
+    await user.click(screen.getByRole('button', { name: 'Add row' }));
+    await user.click(screen.getByRole('combobox', { name: 'Equipment' }));
+    await user.click(await screen.findByRole('option', { name: /EQU-1 · Loader 1/ }));
+    await user.click(screen.getByRole('combobox', { name: 'Project' }));
+    await user.click(await screen.findByRole('option', { name: /^EQU P1$/ }));
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('row', { name: /Loader 1/ })).toBeInTheDocument();
+    first.unmount(); // the reload: the page mounts again, only the tab's storage is left
+    renderPage();
+    expect(screen.getByRole('row', { name: /Loader 1/ })).toBeInTheDocument();
   });
 
   it('AC-EQU-017 Cancel closes the add form without adding a row', async () => {
