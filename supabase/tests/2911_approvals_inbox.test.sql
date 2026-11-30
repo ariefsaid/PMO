@@ -7,7 +7,7 @@
 -- narrowing or price gate turns an assertion red. Arrays are compared as sets (PostgREST's embedded
 -- arrays and list orders carry no promise beyond the ones the page re-sorts itself).
 begin;
-select plan(44);
+select plan(45);
 
 -- ── organisations and people ──────────────────────────────────────────────
 insert into organizations (id, name, default_currency, leave_requests_enabled, leave_approver_role) values
@@ -147,7 +147,9 @@ select x.id::uuid, '29110000-0000-0000-0000-00000000000c', x.title, 'Requested',
 -- timesheet entries (the embedded project/work-order), an ERP mirror, an in-flight push, a sheet past the window
 insert into timesheets (id, org_id, user_id, week_start_date, status) values
   ('29110000-0000-0000-0000-0000000000e1','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000a5',(date_trunc('week', current_date)::date - 21),'Approved'),
-  ('29110000-0000-0000-0000-0000000000e2','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000a5',(date_trunc('week', current_date)::date - 140),'Approved');
+  ('29110000-0000-0000-0000-0000000000e2','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000a5',(date_trunc('week', current_date)::date - 140),'Approved'),
+  -- an Approved sheet whose owner has no manager: the Executive's re-open queue holds only this one
+  ('29110000-0000-0000-0000-0000000000e7','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000a3',(date_trunc('week', current_date)::date - 28),'Approved');
 insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date, hours) values
   ('29110000-0000-0000-0000-0000000000e3','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000d5','29110000-0000-0000-0000-00000000000c','2026-11-23',8),
   ('29110000-0000-0000-0000-0000000000e4','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000d5','29110000-0000-0000-0000-00000000000c','2026-11-24',7.5),
@@ -432,12 +434,13 @@ select is(public.t2911_srt((public.approvals_inbox('Project Manager') - 'failed'
 
 -- not vacuous: the figures the equalities above compare are real
 select is(jsonb_array_length(public.approvals_inbox() -> 'timesheets'), 2, 'Admin: the two other people''s Submitted sheets (their own d8 is not offered)');
-select is(jsonb_array_length(public.approvals_inbox() -> 'reopenable'), 2, 'Admin: two Approved sheets inside the 90-day window (the 140-day-old one is out)');
+select is(jsonb_array_length(public.approvals_inbox() -> 'reopenable'), 3, 'Admin: three Approved sheets inside the 90-day window (the 140-day-old one is out)');
 select is((select r -> 'mirror' ->> 'ts_number' from jsonb_array_elements(public.approvals_inbox() -> 'reopenable') r where r ->> 'id' = '29110000-0000-0000-0000-0000000000d7'), 'TS-0001', 'the pushed sheet carries its ERP mirror');
 select is((select r ->> 'push_command_state' from jsonb_array_elements(public.approvals_inbox() -> 'reopenable') r where r ->> 'id' = '29110000-0000-0000-0000-0000000000e1'), 'pending', 'a push still in flight shows its command state (a settled one does not)');
 select is((public.approvals_inbox() -> 'pushes' -> 0 ->> 'owner_name') || '/' || (public.approvals_inbox() -> 'pushes' -> 0 ->> 'push_state'), 'A Eng/failed', 'Admin: the failed ERP push names its sheet''s owner');
 set local request.jwt.claims = '{"sub":"29110000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select is(jsonb_array_length(public.approvals_inbox() -> 'timesheets'), 2, 'Executive: the sheets of the two unmanaged owners (the Admin''s own sheet is theirs to decide)');
+select is((select jsonb_agg(r ->> 'id') from jsonb_array_elements(public.approvals_inbox() -> 'reopenable') r), '["29110000-0000-0000-0000-0000000000e7"]'::jsonb, 'Executive: only the Approved sheet of the unmanaged owner is theirs to re-open');
 set local request.jwt.claims = '{"sub":"29110000-0000-0000-0000-0000000000a3","role":"authenticated"}';
 select is(jsonb_array_length(public.approvals_inbox() -> 'timesheets'), 1, 'Project Manager: only the sheet of the person they manage');
 set local request.jwt.claims = '{"sub":"29110000-0000-0000-0000-0000000000a5","role":"authenticated"}';

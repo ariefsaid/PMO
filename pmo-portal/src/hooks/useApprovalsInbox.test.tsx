@@ -51,6 +51,7 @@ vi.mock('@/src/lib/db/waitingDecisions', async (importOriginal) => ({
   hasDecisionStanding: h.own.standing,
 }));
 
+import { resetActivityForTests } from '@/src/lib/activePolling';
 import { ApprovalsInboxProvider } from './useApprovalsInbox';
 import { useProcurements } from './useProcurements';
 import { usePushesNeedingAttention, useReopenableApprovedTimesheets, useTimesheetsAwaitingApproval } from './useTimesheetApproval';
@@ -156,5 +157,33 @@ describe('approvals inbox: one request for every list on the page', () => {
     await waitFor(() => expect(late.result.current.isPending).toBe(false));
     expect(h.read).toHaveBeenCalledTimes(1);
     expect(h.own.material).not.toHaveBeenCalled();
+  });
+
+  it('AC-N7-015 a poll tick keeps the two timesheet lists on their own narrow reads and never asks the inbox; a decision still does', async () => {
+    const original = globalThis.setInterval;
+    const timer = vi.spyOn(globalThis, 'setInterval').mockImplementation((fn, delay, ...args) => original(fn, delay === 60_000 ? 20 : delay, ...args));
+    try {
+      resetActivityForTests();
+      const { result } = renderHook(() => ({ awaiting: useTimesheetsAwaitingApproval(), reopenable: useReopenableApprovedTimesheets() }), { wrapper: inProvider });
+      await waitFor(() => expect(result.current.awaiting.isPending || result.current.reopenable.isPending).toBe(false));
+      await waitFor(() => expect(h.own.awaiting.mock.calls.length).toBeGreaterThanOrEqual(2));
+      await waitFor(() => expect(h.own.reopenable.mock.calls.length).toBeGreaterThanOrEqual(2));
+      expect(h.read).toHaveBeenCalledTimes(1);
+      await act(async () => { await client.invalidateQueries({ queryKey: ['timesheets-awaiting'] }); });
+      await waitFor(() => expect(h.read).toHaveBeenCalledTimes(2));
+    } finally {
+      timer.mockRestore();
+    }
+  });
+
+  it('AC-N7-016 when the inbox request fails, every list reads for itself (one failed request, not one per list)', async () => {
+    h.read.mockRejectedValue(new Error('canceling statement due to statement timeout'));
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
+    await waitFor(() => expect(settled(result.current)).toBe(true));
+    expect(h.read).toHaveBeenCalledTimes(1);
+    expect(result.current.queries.proc.data?.map((p) => p.id)).toEqual(['own-p']);
+    expect(result.current.queries.timesheets.data?.map((t) => t.id)).toEqual(['own-t']);
+    expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['own-c']);
+    expect(Object.values(result.current.queries).some((q) => q.isError)).toBe(false);
   });
 });

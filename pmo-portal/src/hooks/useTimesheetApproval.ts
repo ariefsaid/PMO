@@ -64,7 +64,7 @@ export function useTimesheetsAwaitingApproval() {
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
 
-  const queryFn = useInboxQueryFn(() => repositories.timesheet.listAwaitingApproval(userId!, role), (inbox) => timesheetsAwaitingOf(inbox, userId!, role));
+  const queryFn = useInboxQueryFn(() => repositories.timesheet.listAwaitingApproval(userId!, role), (inbox) => timesheetsAwaitingOf(inbox, userId!, role), true);
   return useQuery<TimesheetAwaitingApproval[]>({
     queryKey: awaitingApprovalKey(orgId, userId, role),
     queryFn,
@@ -107,7 +107,7 @@ export function useReopenableApprovedTimesheets() {
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
 
-  const queryFn = useInboxQueryFn(() => repositories.timesheet.listReopenableApproved(userId!, role), (inbox) => reopenableOf(inbox, userId!, role));
+  const queryFn = useInboxQueryFn(() => repositories.timesheet.listReopenableApproved(userId!, role), (inbox) => reopenableOf(inbox, userId!, role), true);
   return useQuery<ReopenableApprovedTimesheet[]>({
     queryKey: reopenableApprovedKey(orgId, userId, role),
     queryFn,
