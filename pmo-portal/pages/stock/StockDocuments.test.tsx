@@ -78,7 +78,8 @@ describe('StockDocuments (AC-STK-032)', () => {
     renderPage();
     await screen.findByText('ISS-1');
 
-    expect(screen.getByText('Showing 50 of 51')).toBeInTheDocument();
+    // The count is asked once the first page is known to be full, so the total arrives a beat after the list.
+    expect(await screen.findByText('Showing 50 of 51')).toBeInTheDocument();
     expect(documents.count).toHaveBeenCalledWith({});
     expect(screen.queryByText('Documents 50')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
