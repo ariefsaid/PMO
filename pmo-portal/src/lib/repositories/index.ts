@@ -118,7 +118,7 @@ export const repositories: Repositories = {
   surveyRecord: lazyRepository(() => import('./surveyRecords').then((module) => module.surveyRecordRepository),
     { list: true, record: true, attachDocuments: true, confirm: true, discard: true }),
   dailySiteReport: lazyRepository(() => import('./dailySiteReports').then((module) => module.dailySiteReportRepository),
-    { list: true, get: true, listIdleReasons: true, listWeatherConditions: true, listListItems: true, addListItem: true, renameListItem: true, setListItemArchived: true, listContractItems: true, listLinkPeople: true, personName: true, reportHours: true, saveDraft: true, submit: true, withdraw: true, validate: true, returnReport: true, correct: true, revenue: true, workOrderRevenue: true, queue: true, validationRoute: true, validateRoles: true, setValidateRoles: true, uploadPhoto: true, photoUrl: true }),
+    { list: true, get: true, listIdleReasons: true, listWeatherConditions: true, listListItems: true, addListItem: true, renameListItem: true, setListItemArchived: true, listContractItems: true, listLinkPeople: true, personName: true, reportHours: true, saveDraft: true, submit: true, withdraw: true, validate: true, returnReport: true, correct: true, revenue: true, workOrderRevenue: true, queue: true, mySupervisedWorkOrders: true, validationRoute: true, validateRoles: true, setValidateRoles: true, uploadPhoto: true, photoUrl: true }),
   workOrderCheckTemplate: lazyRepository(() => import('./workOrderCheckTemplate').then((module) => module.workOrderCheckTemplateRepository),
     { list: true, save: true }),
   safetyDay: lazyRepository(() => import('./safetyDays').then((module) => module.safetyDayRepository),

@@ -41,6 +41,7 @@ const h = vi.hoisted(() => ({
   peopleHours: '8',
   userId: 'eng',
   builtInRoleKey: null as string | null,
+  supervisedWos: [] as string[],
   qsRevenue: true,
   realRole: 'Engineer',
   pm: 'pm' as string | null,
@@ -60,6 +61,7 @@ vi.mock('@/src/hooks/useWorkOrderSections', () => ({
   useWorkOrderSectionRollup: () => ({ data: [{ sectionId: 'section-a', code: 'A', name: 'Front A', archivedAt: null }] }),
 }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
+  useMySupervisedWorkOrders: () => ({ data: h.supervisedWos }),
   useDailySiteReport: () => ({ data: h.detail, isPending: false, isError: false, refetch: vi.fn() }),
   useDailySiteReportRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? h.revenue : undefined, isPending: h.revenuePending, isError: h.revenueError, refetch: h.retryRevenue }),
   useWorkOrderValidatedRevenue: (_id: string, enabled: boolean) => ({ data: enabled ? 140 : undefined }),
@@ -129,7 +131,7 @@ const renderPage = (lng: 'en' | 'id' = 'en') => render(
 );
 
 beforeEach(() => {
-  h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.qsRevenue = true;
+  h.revenuePending = false; h.revenueError = false; h.builtInRoleKey = null; h.supervisedWos = []; h.qsRevenue = true;
   h.userId = 'eng'; h.realRole = 'Engineer'; h.pm = 'pm'; h.pmName = 'Rina Wati'; h.noItems = false; h.equipment = []; h.peopleHours = '8';
   h.route = { routeKind: 'finance_admin', approvers: [] };
   h.routeError = false;
@@ -234,6 +236,17 @@ describe('site report record', () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Validate' }));
     expect(h.m.validate.mutateAsync).toHaveBeenCalledWith('r1');
+  });
+
+  it('S1 a site supervisor is offered Validate on a report of a work order it supervises, and not on another work order (2886)', async () => {
+    h.detail = make('submitted'); h.userId = 'sup'; h.builtInRoleKey = 'site_supervisor';
+    h.supervisedWos = ['w1'];
+    const { unmount } = renderPage();
+    expect(screen.getByRole('button', { name: 'Validate' })).toBeInTheDocument();
+    unmount();
+    h.supervisedWos = ['w2'];
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Validate' })).toBeNull();
   });
 
   it('AC-DSR-008 a returned report shows its reason and lets the author edit and resubmit', async () => {

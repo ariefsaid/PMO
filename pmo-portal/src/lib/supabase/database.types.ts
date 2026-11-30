@@ -22572,6 +22572,62 @@ export type Database = {
           },
         ]
       }
+      stock_transfer_site_counts: {
+        Row: {
+          counted_at: string
+          counted_by: string
+          counts: Json
+          id: string
+          org_id: string
+          transfer_id: string
+        }
+        Insert: {
+          counted_at?: string
+          counted_by: string
+          counts: Json
+          id?: string
+          org_id: string
+          transfer_id: string
+        }
+        Update: {
+          counted_at?: string
+          counted_by?: string
+          counts?: Json
+          id?: string
+          org_id?: string
+          transfer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_transfer_site_counts_counted_by_fkey"
+            columns: ["counted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_site_counts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_site_counts_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transfers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_site_counts_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transit_reconciliation"
+            referencedColumns: ["transfer_id"]
+          },
+        ]
+      }
       stock_transfers: {
         Row: {
           cancel_reason: string | null
@@ -39427,6 +39483,7 @@ export type Database = {
         Args: { p_certificate: string }
         Returns: undefined
       }
+      supervisor_task_issue_work_orders: { Args: never; Returns: string[] }
       survey_lock_draft: {
         Args: { p_id: string }
         Returns: {

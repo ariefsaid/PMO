@@ -361,11 +361,13 @@ const DSR_ENTER: Role[] = ['Admin', 'Engineer'];
 const DSR_VALIDATE: Role[] = ['Admin', 'Finance'];
 /** 2043 + 2290: dsr_may_validate also admits a job role an Admin gave the daily_report_validate capability (none by default).
  *  2825 RR-3: while the Admin set no validator roles, quantity_surveyor and project_control_manager validate by default
- *  (fillsRole — held key, or no key and the base level); 2886 adds a held site_supervisor key. An Admin list admits key holders only. */
+ *  (fillsRole — held key, or no key and the base level); 2886 adds a held site_supervisor key on the work orders it supervises
+ *  (`record.supervisesWorkOrder`: false on a report of another work order; absent at list level, where the queue decides). An Admin
+ *  list admits key holders only. */
 const dsrDefaultFills = (ctx: PolicyContext): boolean =>
   ctx.builtInRoleKey === 'project_control_manager' // 2835: a held PCM validates in any setting state, like dsr_may_validate
   || (Boolean(ctx.dailyReportValidateRoles) && !ctx.dailyReportValidateRoles!.length
-    && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager') || holds(ctx, 'site_supervisor')));  // 2886: the key holder only
+    && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager') || (holds(ctx, 'site_supervisor') && ctx.record?.supervisesWorkOrder !== false)));  // 2886: the key holder, on its work orders
 /** The shipped correct audience: Admin, Finance and the project's own manager — their correction right (1041's
  *  dsr_correct admits them, their own reports included) predates this round and is untouched by it. */
 const dsrShippedValidator = (role: Role | null, ctx: PolicyContext): boolean =>

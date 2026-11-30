@@ -1,8 +1,9 @@
 // @e2e-isolation: self-isolated — its own organisation (two-step transfers, built-in roles on), role logins, locations, item, work order, delivery and report; deletes the organisation and its users in finally.
 /**
- * JOB-RR-S1 the site supervisor's site job (2886). A delivery of 10 reaches the site of a work order the supervisor runs.
- * The supervisor counts 9: the delivery reads "Received, shortfall open" and the 1 waits for the keeper, who settles it.
- * The supervisor sends 2 left over back to the store, and validates the quantity surveyor's daily report from the queue.
+ * JOB-RR-S1 the site supervisor's site job (2886): the supervisor files, the keeper posts. A delivery of 10 reaches the site of a
+ * work order the supervisor runs. The supervisor counts 9 and records it; nothing posts. The site's keeper receives the delivery
+ * from that count, so it reads "Received, shortfall open", and settles the 1 short. The supervisor then sends 2 left over back
+ * to the store, and validates the quantity surveyor's daily report from the queue.
  */
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
@@ -17,7 +18,7 @@ test.setTimeout(240_000);
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
-test('JOB-RR-S1 the site supervisor records a delivery shortfall, sends leftover back and validates a daily report', async ({ page }) => {
+test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, sends leftover back and validates a daily report', async ({ page }) => {
   const db = serviceClient('JOB-RR-S1');
   const must = need('JOB-RR-S1');
   const org = must('organisation', await db.from('organizations').insert({
@@ -67,7 +68,7 @@ test('JOB-RR-S1 the site supervisor records a delivery shortfall, sends leftover
     if (sent.error) throw new Error(`paper form upload: ${sent.error.message}`);
     must('paper form', await db.from('dsr_photos').insert({ org_id: org.id, report_id: report.id, kind: 'paper_form', file_path: photoPath }).select('id'));
 
-    // 1. The supervisor opens the delivery from Stock → Transfers and counts 9 of the 10.
+    // 1. The supervisor opens the delivery from Stock → Transfers, counts 9 of the 10 and records the count.
     await supervisor.signIn(page);
     await page.goto('/stock/transfers');
     await page.locator(`a[href="/stock/transfers/${delivery.id}"]`).click();
@@ -76,13 +77,27 @@ test('JOB-RR-S1 the site supervisor records a delivery shortfall, sends leftover
     await expect(counted).toHaveValue(/10/);
     await counted.fill('9');
     await expect(page.getByText(/1 (\S+ )?short: it stays in transit/)).toBeVisible();
+    await page.getByRole('button', { name: 'Record count' }).click();
+    await expect(visibleToast(page, 'Count recorded')).toBeVisible({ timeout: 20_000 });
+    // Goal: the count of 9 is on record for the keeper, and nothing was received on it.
+    await expect(page.getByText('Your count is on record. The keeper receives the delivery.')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('transfer-site-counts')).toContainText(/9 \/ 10/);
+    await expect(page.getByText('Received, shortfall open')).toHaveCount(0);
+
+    // 2. The site's keeper receives the delivery from the supervisor's count, then settles the shortfall: the 1 goes back to the store.
+    await keeper.signIn(page);
+    await page.goto(`/stock/transfers/${delivery.id}`);
+    await expect(page.getByTestId('transfer-site-counts')).toContainText(/Counted on site by/, { timeout: 20_000 });
+    await expect(page.getByRole('textbox', { name: /^Counted/ })).toHaveValue('9');
     await page.getByRole('button', { name: 'Confirm receipt' }).click();
     await expect(visibleToast(page, 'Receipt recorded')).toBeVisible({ timeout: 20_000 });
-    // Goal: the shortfall is recorded on the delivery, and settling it is left to the keeper.
+    // Goal: the shortfall is recorded on the delivery, and the keeper settles it.
     await expect(page.getByText('Received, shortfall open')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('button', { name: 'Send back' })).toHaveCount(0);
+    await page.getByRole('region', { name: 'Shortfalls' }).getByRole('button', { name: 'Send back' }).click();
+    await expect(page.getByText('Received, shortfall open')).toHaveCount(0, { timeout: 20_000 });
 
-    // 2. The supervisor sends 2 left over from the site back to the store.
+    // 3. The supervisor sends 2 left over from the site back to the store.
+    await supervisor.signIn(page);
     await page.goto('/stock/transfers/new');
     await page.getByRole('combobox', { name: /From warehouse/ }).selectOption({ label: `${site.code} - ${site.name}` });
     await page.getByRole('combobox', { name: /To warehouse/ }).selectOption({ label: `${central.code} - ${central.name}` });
@@ -94,19 +109,13 @@ test('JOB-RR-S1 the site supervisor records a delivery shortfall, sends leftover
     // Goal: the return is on its way, and the store's keeper counts it in (never the supervisor who sent it).
     await expect(page.getByText(/You sent this stock transfer, so someone else counts it on arrival/)).toBeVisible({ timeout: 20_000 });
 
-    // 3. The supervisor validates the quantity surveyor's report from the queue.
+    // 4. The supervisor validates the quantity surveyor's report from the queue.
     await page.goto('/site-reports');
     const link = page.getByTestId('dsr-queue').getByRole('link', { name: /Quay wall/ });
     await expect(link).toBeVisible({ timeout: 20_000 });
     await link.click();
     await page.getByRole('button', { name: 'Validate' }).click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated', { timeout: 15_000 });
-
-    // 4. The site's keeper settles the shortfall: the 1 goes back to the store.
-    await keeper.signIn(page);
-    await page.goto(`/stock/transfers/${delivery.id}`);
-    await page.getByRole('region', { name: 'Shortfalls' }).getByRole('button', { name: 'Send back' }).click();
-    await expect(page.getByText('Received, shortfall open')).toHaveCount(0, { timeout: 20_000 });
   } finally {
     if (photoPath) await db.storage.from('site-report-photos').remove([photoPath]);
     removeJobOrganization(org.id);

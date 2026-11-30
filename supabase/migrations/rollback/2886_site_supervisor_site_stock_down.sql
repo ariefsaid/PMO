@@ -1,23 +1,7 @@
--- 2886_site_supervisor_site_stock_down.sql: reverse of 2886. Restores dsr_fills_validate_role and get_dsr_validation_route (2825),
--- transfer_receipt_may_decide (2765) and send_stock_transfer (1591, 2690's search path); drops the two 2886 helpers.
-
-create or replace function public.dsr_fills_validate_role(p_org uuid, p_profile uuid) returns boolean
-  language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select exists (
-    select 1
-      from public.organizations o
-     where o.id = p_org
-       and case
-             when cardinality(o.daily_report_validate_roles) > 0 then
-               exists (select 1 from public.profiles pr
-                        where pr.id = p_profile
-                          and pr.built_in_role = any (o.daily_report_validate_roles))
-             else public.holds_job_role(p_profile, 'quantity_surveyor')
-                  or public.holds_job_role(p_profile, 'project_control_manager')    -- mut:rsd_dsr_default_includes
-           end)
-$$;
-revoke all on function public.dsr_fills_validate_role(uuid, uuid) from public, anon, authenticated, service_role;
-grant execute on function public.dsr_fills_validate_role(uuid, uuid) to service_role;
+-- 2886_site_supervisor_site_stock_down.sql: reverse of 2886. Restores get_dsr_validation_route and dsr_validation_queue (2825),
+-- daily_report_may_decide, transfer_receipt_may_decide and receive_stock_transfer (2765), dsr_return (1041 as guarded later),
+-- dsr_correct (1325), my_waiting_decisions (2795), send_stock_transfer (1591, 2690's search path) and
+-- resolve_stock_transfer_shortfall (1308 as guarded later); drops the 2886 helpers and the supervisor's count table.
 
 create or replace function public.get_dsr_validation_route(p_report_id uuid)
   returns jsonb
@@ -214,5 +198,365 @@ end $$;
 revoke all on function public.send_stock_transfer(jsonb, jsonb, uuid, uuid) from public, anon;
 grant execute on function public.send_stock_transfer(jsonb, jsonb, uuid, uuid) to authenticated;
 
+create or replace function public.daily_report_may_decide(p_record uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (
+    select from public.daily_site_reports d
+     where d.id = p_record and d.org_id = public.auth_org_id()
+       and d.author_id is distinct from auth.uid()
+       and public.dsr_may_validate(d.project_id)
+  );
+$function$;
+
+create or replace function public.dsr_return(p_report uuid, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_org uuid; r public.daily_site_reports; v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  v_org := public.dsr_require_member();
+  if char_length(v_reason) not between 1 and 500 then raise exception 'a reason is required to return a report' using errcode = '22023'; end if;
+  select * into r from public.daily_site_reports where id = p_report and org_id = v_org for update;
+  if r.id is null then raise exception 'report not found' using errcode = 'P0002'; end if;
+  if r.status <> 'submitted' then raise exception 'only a submitted report can be returned' using errcode = '42501'; end if;
+  if r.author_id = auth.uid() or not public.dsr_may_validate(r.project_id) then
+    raise exception 'you cannot return this report' using errcode = '42501';
+  end if;
+  update public.daily_site_reports set status = 'returned', returned_reason = v_reason, updated_at = now() where id = r.id;
+  perform public.dsr_log(r.id, v_org, 'returned', v_reason);
+end $function$;
+
+create or replace function public.dsr_correct(p_report uuid, p_reason text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_org uuid; r public.daily_site_reports; n public.daily_site_reports; v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  v_org := public.dsr_require_member();
+  if char_length(v_reason) not between 1 and 500 then raise exception 'a reason is required to correct a report' using errcode = '22023'; end if;
+  select * into r from public.daily_site_reports where id = p_report and org_id = v_org for update;
+  if r.id is null then raise exception 'report not found' using errcode = 'P0002'; end if;
+  if r.status <> 'validated' or r.superseded_at is not null then
+    raise exception 'only the current validated report can be corrected' using errcode = '42501';
+  end if;
+  if not public.dsr_may_validate(r.project_id) then raise exception 'you cannot correct this report' using errcode = '42501'; end if;
+  if exists (select 1 from public.daily_site_reports d where d.supersedes_id = r.id) then
+    raise exception 'a correction of this report already exists' using errcode = '23505';
+  end if;
+  insert into public.daily_site_reports (org_id, project_id, work_order_id, work_date, version, supersedes_id, correction_reason,
+         author_id, area_id, crew_id, person_id, variant_id, start_time, end_time, weather_id, weather_note, note)
+  values (v_org, r.project_id, r.work_order_id, r.work_date, r.version + 1, r.id, v_reason,
+         auth.uid(), r.area_id, r.crew_id, r.person_id, r.variant_id, r.start_time, r.end_time, r.weather_id, r.weather_note, r.note)
+  returning * into n;
+  insert into public.dsr_progress_lines (org_id, report_id, position, work_order_line_id, section_id, sub_stage, quantity, unit, crew_id)   -- 1184: crew carried, 1171: section carried
+    select org_id, n.id, position, work_order_line_id, section_id, sub_stage, quantity, unit, crew_id from public.dsr_progress_lines where report_id = r.id;
+  insert into public.dsr_idle_periods (org_id, report_id, position, minutes, reason_id)
+    select org_id, n.id, position, minutes, reason_id from public.dsr_idle_periods where report_id = r.id;
+  insert into public.dsr_consumables (org_id, report_id, position, stock_item_id, quantity, unit, work_order_line_id)   -- 2676 carried
+    select org_id, n.id, position, stock_item_id, quantity, unit, work_order_line_id from public.dsr_consumables where report_id = r.id;   -- 2676 carried
+  insert into public.dsr_photos (org_id, report_id, kind, file_path, uploaded_by_id)
+    select org_id, n.id, kind, file_path, uploaded_by_id from public.dsr_photos where report_id = r.id;
+  perform public.dsr_log(n.id, v_org, 'corrected', v_reason);
+  return n.id;
+end $function$;
+
+create or replace function public.dsr_validation_queue()
+ RETURNS TABLE(report_id uuid, project_id uuid, work_order_id uuid, work_order_label text, work_date date, author_id uuid, author_name text, submitted_at timestamp with time zone, total_revenue numeric, unrated_lines integer, age_days integer, waiting_for_validator boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public.assert_not_light();
+  perform public.dsr_require_member();
+  return query
+  select d.id, d.project_id, d.work_order_id, coalesce(w.wo_number || ' · ', '') || w.title, d.work_date, d.author_id,
+         a.full_name, d.submitted_at,
+         case
+           when public.dsr_may_see_revenue(d.project_id) then -- mut:dsr_queue_revenue_mask
+             coalesce((select sum(public.dsr_line_amount(l.quantity, v.rate)) from public.dsr_progress_lines l
+                       left join lateral public.dsr_line_rate(l.work_order_line_id, l.sub_stage, d.variant_id, d.work_date, d.area_id) v on true
+                       where l.report_id = d.id), 0)
+           else null::numeric
+         end,
+         (select count(*)::integer from public.dsr_progress_lines l
+           where l.report_id = d.id and not exists (select 1 from public.dsr_line_rate(l.work_order_line_id, l.sub_stage, d.variant_id, d.work_date, d.area_id))),
+         greatest(0, (public.equipment_org_today(d.org_id) - d.work_date) - 1),
+         not exists (select 1 from public.profiles pr join public.projects p on p.id = d.project_id
+                      where pr.org_id = d.org_id and pr.status = 'active' and pr.id <> d.author_id
+                        and not public.is_light_role_key(pr.built_in_role)
+                        and (pr.role in ('Admin','Finance')
+                             or (pr.role = 'Project Manager' and p.project_manager_id = pr.id)
+                             or public.dsr_fills_validate_role(d.org_id, pr.id)))  -- mut:dsr_validate_org_role
+    from public.daily_site_reports d
+    join public.work_orders w on w.id = d.work_order_id
+    left join public.profiles a on a.id = d.author_id
+   where d.org_id = public.auth_org_id() and d.status = 'submitted' and d.archived_at is null
+     and d.author_id is distinct from auth.uid()                                          -- mut:rsd_queue_author
+     and public.dsr_may_validate(d.project_id)
+   order by d.submitted_at, d.id
+   limit 500;
+end $function$;
+
+create or replace function public.receive_stock_transfer(p_transfer uuid, p_lines jsonb, p_confirmation jsonb DEFAULT NULL::jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  t public.stock_transfers; v_uid uuid := auth.uid(); e jsonb; l public.stock_transfer_lines; v_item record; v_c numeric; v_a numeric; v_r numeric;
+  v_q text; v_reason text; v_acc jsonb := '[]'::jsonb; v_rej jsonb := '[]'::jsonb; v_open boolean; v_missing text; v_seen uuid[] := '{}';
+begin
+  perform public.assert_is_active_member();
+  t := public.stock_lock_transfer(p_transfer, true);
+  if t.status <> 'Sent' then raise exception 'STK_INVALID: this transfer was already received or cancelled' using errcode = 'P0001'; end if;
+  if not public.transfer_receipt_may_decide(t.id) then
+    if not public.stock_transfer_actor_ok(t, 'receive') then
+      raise exception 'STK_NOT_RECEIVER: you do not keep the destination and the transfer is not addressed to you' using errcode = 'P0001'; end if;
+    raise exception 'STK_SELF_RECEIVE: the person who sent a transfer cannot be the one who receives it' using errcode = 'P0001';
+  end if;
+  if t.sent_by = v_uid then
+    perform public.stock_assert_not_self_receive(t);
+  end if;
+  if p_lines is null or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) <> (select count(*) from public.stock_transfer_lines x where x.transfer_id = t.id) then
+    raise exception 'STK_INVALID: give a count for every line of the transfer' using errcode = 'P0001'; end if;
+  for e in select x from jsonb_array_elements(p_lines) as x loop
+    select * into l from public.stock_transfer_lines x where x.id = (e->>'line_id')::uuid and x.transfer_id = t.id for update;
+    if not found or l.id = any (v_seen) then raise exception 'STK_INVALID: a count names an unknown or repeated line' using errcode = 'P0001'; end if;
+    v_seen := v_seen || l.id;
+    v_c := (e->>'counted')::numeric; v_a := (e->>'accepted')::numeric; v_r := coalesce((e->>'rejected')::numeric, v_c - v_a);
+    if v_c is null or v_a is null or v_c <> round(v_c, 3) or v_a <> round(v_a, 3) or v_r <> round(v_r, 3) then
+      raise exception 'STK_INVALID: a count needs counted and accepted quantities (3 decimals at most)' using errcode = 'P0001'; end if;
+    select i.needs_quality_check, u.whole_only into v_item from public.stock_items i join public.stock_units u on u.id = i.unit_id where i.id = l.item_id;
+    if v_item.whole_only and (v_c <> trunc(v_c) or v_a <> trunc(v_a)) then
+      raise exception 'STK_FRACTION: this item is counted in whole units' using errcode = 'P0001'; end if;
+    v_q := nullif(e->>'quality_result', '');
+    if v_item.needs_quality_check then
+      if v_q is null or v_q not in ('pass', 'fail') then
+        raise exception 'STK_QUALITY: this item needs a quality check: record pass or fail' using errcode = 'P0001'; end if;
+    else v_q := null; end if;
+    v_reason := nullif(btrim(coalesce(e->>'reject_reason', '')), '');
+    update public.stock_transfer_lines set qty_counted = v_c, qty_accepted = v_a, qty_rejected = v_r, reject_reason = case when v_r > 0 then v_reason end,
+           quality_result = v_q where id = l.id;                                  -- the table checks bound counted, accepted + rejected and a failed quality check
+    if v_a > 0 then v_acc := v_acc || jsonb_build_object('item_id', l.item_id, 'quantity', v_a); end if;
+    if v_r > 0 then v_rej := v_rej || jsonb_build_object('item_id', l.item_id, 'quantity', v_r); end if;
+  end loop;
+  if p_confirmation is not null then
+    perform public.stock_insert_handover(t, p_confirmation || jsonb_build_object('stage', 'receive'));
+  end if;
+  v_missing := public.stock_proof_missing(t.id);
+  if v_missing is not null and public.stock_proof_timing_of(t.org_id) = 'before_posting' then           -- mut:proof_check
+    raise exception 'STK_PROOF_REQUIRED: this transfer needs its proof (%) before it can be received', v_missing using errcode = 'P0001'; end if;
+  if jsonb_array_length(v_acc) > 0 then perform public.stock_post_leg(t, 'transfer', t.transit_warehouse_id, t.to_warehouse_id, v_acc, t.work_order_id, null); end if;
+  if jsonb_array_length(v_rej) > 0 then perform public.stock_post_leg(t, 'transfer', t.transit_warehouse_id, t.from_warehouse_id, v_rej, null, null); end if;
+  select exists (select 1 from public.stock_transfer_lines x where x.transfer_id = t.id and x.qty_counted < x.qty_sent and x.short_resolution is null) into v_open;
+  update public.stock_transfers set status = case when v_open then 'Received' else 'Closed' end, received_by = v_uid, received_at = now() where id = t.id;
+  if not v_open then perform public.stock_close_transit(t); end if;
+  perform public.log_audit('stock.transfer.receive', t.org_id, v_uid, t.id, jsonb_build_object('number', t.number, 'short_open', v_open));
+end $function$;
+
+create or replace function public.resolve_stock_transfer_shortfall(p_line uuid, p_resolution text, p_reason text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare t public.stock_transfers; l public.stock_transfer_lines; v_short numeric; v_lines jsonb; v_open boolean; v_tid uuid;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  select x.transfer_id into v_tid from public.stock_transfer_lines x where x.id = p_line and x.org_id = public.auth_org_id();
+  if v_tid is null then raise exception 'STK_NOT_FOUND: the line is not in your organisation' using errcode = 'P0001'; end if;
+  t := public.stock_lock_transfer(v_tid, true);
+  select * into l from public.stock_transfer_lines x where x.id = p_line for update;
+  if t.status <> 'Received' or l.qty_counted is null or l.qty_counted >= l.qty_sent or l.short_resolution is not null then
+    raise exception 'STK_INVALID: there is no open shortfall on this line' using errcode = 'P0001'; end if;
+  if p_resolution is null or p_resolution not in ('delivered', 'returned', 'written_off') then
+    raise exception 'STK_INVALID: resolve a shortfall as delivered, returned or written_off' using errcode = 'P0001'; end if;
+  if not public.stock_transfer_actor_ok(t, 'any') then
+    raise exception 'STK_NOT_KEEPER: you do not keep either end of this transfer' using errcode = 'P0001'; end if;
+  if p_resolution = 'written_off' and (not coalesce(public.role_rank(public.auth_role()) >= 50, false)) then                  -- mut:writeoff_admin
+    raise exception 'STK_FORBIDDEN: only an Admin writes a shortfall off' using errcode = '42501'; end if;
+  if p_resolution = 'written_off' and (nullif(btrim(p_reason), '') is null or length(p_reason) > 500) then
+    raise exception 'STK_INVALID: a write-off needs a reason' using errcode = 'P0001'; end if;
+  v_short := l.qty_sent - l.qty_counted;
+  v_lines := jsonb_build_array(jsonb_build_object('item_id', l.item_id, 'quantity', v_short) ||
+                               case when p_resolution = 'written_off' then jsonb_build_object('direction', 'out') else '{}'::jsonb end);
+  if p_resolution = 'delivered' then perform public.stock_post_leg(t, 'transfer', t.transit_warehouse_id, t.to_warehouse_id, v_lines, t.work_order_id, null);
+  elsif p_resolution = 'returned' then perform public.stock_post_leg(t, 'transfer', t.transit_warehouse_id, t.from_warehouse_id, v_lines, null, null);
+  else perform public.stock_post_leg(t, 'adjustment', t.transit_warehouse_id, null, v_lines, null, btrim(p_reason)); end if;
+  update public.stock_transfer_lines set short_resolution = p_resolution, short_reason = nullif(btrim(p_reason), ''), short_resolved_by = auth.uid(), short_resolved_at = now()
+   where id = l.id;
+  select exists (select 1 from public.stock_transfer_lines x where x.transfer_id = t.id and x.qty_counted < x.qty_sent and x.short_resolution is null) into v_open;
+  if not v_open then
+    update public.stock_transfers set status = 'Closed' where id = t.id;
+    perform public.stock_close_transit(t);
+  end if;
+  perform public.log_audit(case when p_resolution = 'written_off' then 'stock.transfer.write_off' else 'stock.transfer.shortfall' end, t.org_id, auth.uid(), t.id,
+            jsonb_build_object('number', t.number, 'line_id', l.id, 'resolution', p_resolution, 'quantity', v_short, 'reason', nullif(btrim(p_reason), '')));
+end $function$;
+
+create or replace function public.my_waiting_decisions()
+ RETURNS TABLE(kind text, record_id uuid, project_id uuid, title text, created_at timestamp with time zone)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_role user_role := public.auth_role();
+begin
+  perform public.assert_is_active_member();
+  perform public.assert_not_light();   -- a light account decides nothing and sees no list (1209)
+  if v_role is null or v_uid is null then return; end if;
+  return query
+  -- Each decision helper below depends on the caller (constant for this call) and on a few columns of its row, not on the row's
+  -- identity. It is therefore run once per distinct combination of those columns (on one representative row) instead of once per
+  -- row; the helper stays the single rule, and the rows listed are the same.
+  with dr_ok as materialized (
+    select g.project_id, g.is_author
+      from (select distinct on (d.project_id, (d.author_id is not distinct from v_uid))
+                   d.project_id, (d.author_id is not distinct from v_uid) as is_author, d.id
+              from public.daily_site_reports d
+             where d.org_id = v_org and d.status = 'submitted'
+             order by d.project_id, (d.author_id is not distinct from v_uid), d.id) g
+     where public.daily_report_may_decide(g.id)
+  ), wo_ok as materialized (
+    select g.non_positive, g.value_set, g.value_setter
+      from (select distinct on ((coalesce(w.order_value, 0) <= 0), (w.order_value_set_at is not null), w.order_value_set_by)
+                   (coalesce(w.order_value, 0) <= 0) as non_positive, (w.order_value_set_at is not null) as value_set,
+                   w.order_value_set_by as value_setter, w.id
+              from public.work_orders w
+             where w.org_id = v_org and w.status = 'Draft'
+             order by (coalesce(w.order_value, 0) <= 0), (w.order_value_set_at is not null), w.order_value_set_by, w.id) g
+     where public.work_order_issue_may_decide(g.id)
+  ), dl_ok as materialized (
+    select g.requester
+      from (select distinct on (pr.requested_by_id) pr.requested_by_id as requester, pr.id
+              from public.procurements pr
+             where pr.org_id = v_org and pr.status = 'Ordered'
+             order by pr.requested_by_id, pr.id) g
+     where public.delivery_record_may_decide(g.id)
+  )
+  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at
+    from (
+  -- daily_report
+  select 'daily_report'::text, d.id, d.project_id,
+         (coalesce(w.wo_number || ' · ', '') || w.title || ' · ' || to_char(d.work_date, 'YYYY-MM-DD'))::text,
+         coalesce(d.submitted_at, d.updated_at)
+    from public.daily_site_reports d
+    join public.work_orders w on w.id = d.work_order_id
+    join dr_ok on dr_ok.project_id = d.project_id and dr_ok.is_author = (d.author_id is not distinct from v_uid)
+   where d.org_id = v_org and d.status = 'submitted'
+  union all
+  -- work_order_issue: the gate's role set; a Project Manager only for the projects they manage; money rows follow the SoD predicate
+  select 'work_order_issue'::text, w.id, w.project_id, (coalesce(w.wo_number || ' · ', '') || w.title)::text, w.created_at
+    from public.work_orders w
+    join public.projects p on p.id = w.project_id
+    join wo_ok on wo_ok.non_positive = (coalesce(w.order_value, 0) <= 0) and wo_ok.value_set = (w.order_value_set_at is not null)
+              and wo_ok.value_setter is not distinct from w.order_value_set_by
+   where w.org_id = v_org and w.status = 'Draft'
+     and (v_role <> 'Project Manager' or p.project_manager_id = v_uid)
+     and coalesce(w.order_value, 0) > 0 and w.order_value_set_by is not null and w.order_value_set_by is distinct from v_uid
+  union all
+  -- delivery_record
+  select 'delivery_record'::text, pr.id, pr.project_id, pr.title::text, pr.updated_at
+    from public.procurements pr
+    left join public.projects p on p.id = pr.project_id
+    join dl_ok on dl_ok.requester is not distinct from pr.requested_by_id
+   where pr.org_id = v_org and pr.status = 'Ordered'
+     and (v_role <> 'Project Manager' or pr.requested_by_id = v_uid or p.project_manager_id = v_uid)
+  union all
+  -- quantity_change
+  select 'quantity_change'::text, q.id, q.project_id, coalesce(w.wo_number || ' · ', '') || w.title, coalesce(q.submitted_at, q.updated_at)
+    from public.quantity_change_requests q
+    join public.work_orders w on w.id = q.work_order_id
+   where q.org_id = v_org and q.status = 'pending_approval' and public.quantity_change_may_decide(q.id)
+  union all
+  -- certificate
+  select 'certificate'::text, c.id, c.project_id, pr.title::text, coalesce(c.submitted_at, c.created_at)
+    from public.subcontract_certificates c
+    join public.procurements pr on pr.id = c.procurement_id
+   where c.org_id = v_org and c.status = 'submitted' and public.certificate_may_decide(c.id)
+  union all
+  -- transfer_receipt: narrower than the gate on purpose (a senior role may receive any transfer; only those addressed to the caller or kept by them are waiting for them)
+  select 'transfer_receipt'::text, x.id, w.project_id, (x.number || ' · ' || w.name)::text, x.sent_at
+    from public.stock_transfers x
+    join public.stock_warehouses w on w.id = x.to_warehouse_id
+   where x.org_id = v_org and x.status = 'Sent' and x.sent_by is distinct from v_uid
+     and public.transfer_receipt_may_decide(x.id)
+     and (x.to_user_id = v_uid or exists (select 1 from public.stock_warehouse_keepers k
+                                           where k.org_id = x.org_id and k.user_id = v_uid and k.warehouse_id = x.to_warehouse_id))
+  union all
+  -- equipment_plan
+  select 'equipment_plan'::text, e.id, e.project_id, (pj.name || ' · ' || to_char(e.plan_month, 'YYYY-MM'))::text, coalesce(e.submitted_at, e.created_at)
+    from public.equipment_plans e
+    join public.projects pj on pj.id = e.project_id
+   where e.org_id = v_org and e.status = 'Submitted' and public.equipment_plan_approver_ok(e.id)
+  union all
+  -- stock_writeoff: a Draft adjustment, or a count with a difference, that the caller may post (stock_assert_writeoff_approver, 0416:
+  -- never its author, and rank 20 or above). A count with no difference is not listed: its author posts it (FR-STK-062).
+  select 'stock_writeoff'::text, sd.id, wh.project_id, (sd.number || ' · ' || wh.name)::text, sd.created_at
+    from public.stock_documents sd
+    join public.stock_warehouses wh on wh.id = sd.warehouse_id
+   where sd.org_id = v_org and sd.status = 'Draft' and sd.kind in ('adjustment', 'count')
+     and public.stock_writeoff_may_decide(sd.id)
+     and (sd.kind = 'adjustment'
+          or exists (select 1 from public.stock_document_lines sl
+                       left join public.stock_balances sb on sb.item_id = sl.item_id and sb.warehouse_id = sd.warehouse_id
+                      where sl.document_id = sd.id and sl.counted_quantity is distinct from coalesce(sb.qty_on_hand, 0)))
+  union all
+  -- attendance_decision: a work order's day with a second time record that disagrees with the site report's figure and is not decided,
+  -- for the people attendance_second_record_may_decide() names, never one who recorded either figure (attendance_second_record_decide, 1701).
+  -- One row per report: the decision is made on the site report of that day, which is where the row opens.
+  select 'attendance_decision'::text, dr.id, dr.project_id,
+         (coalesce(aw.wo_number || ' · ', '') || aw.title || ' · ' || to_char(dr.work_date, 'YYYY-MM-DD'))::text,
+         min(asr.recorded_at)
+    from public.daily_site_reports dr
+    join public.work_orders aw on aw.id = dr.work_order_id
+    join public.attendance_second_records asr on asr.work_order_id = dr.work_order_id and asr.work_date = dr.work_date and asr.org_id = v_org
+    join public.attendance_days ad on ad.worker_id = asr.worker_id and ad.work_order_id = asr.work_order_id and ad.work_date = asr.work_date
+   where dr.org_id = v_org and dr.supersedes_id is null and dr.archived_at is null
+     and asr.decided_at is null and ad.locked_at is null and ad.submitted_at is null
+     and public.attendance_decision_may_decide(asr.id)
+     and public.attendance_day_undecided(asr.worker_id, asr.work_order_id, asr.work_date)
+   group by dr.id, dr.project_id, aw.wo_number, aw.title, dr.work_date
+  union all
+  -- One decision job per order; the order receiving screen presents every pending count on it.
+  select 'order_receiving'::text, po.id, p.project_id, (coalesce(po.po_number, p.title))::text, min(r.created_at)
+    from public.order_receiving_requests r
+    join public.purchase_orders po on po.id=r.po_id
+    join public.procurements p on p.id=po.procurement_id
+    join public.order_receiving_settings s on s.org_id=r.org_id and s.enabled
+   where r.org_id=v_org and not public.order_receiving_approval_current(r.id) and r.stock_document_id is null and r.receiver_id<>v_uid
+     and public.order_receiving_purchaser()
+     and not coalesce(public.domain_externally_owned(v_org,'procurement'),false)
+     and not coalesce(public.domain_externally_owned(v_org,'inventory'),false)
+   group by po.id,p.project_id,po.po_number,p.title
+  union all
+  -- check_in: an outside-area phone clock-in waiting for the supervisor named to decide it (the same gate the Crews cards use)
+  select 'check_in'::text, q.id, w.project_id, (pe.name || ' · ' || w.title)::text, q.checked_in_at
+    from public.phone_check_ins q
+    join public.work_orders w on w.id = q.work_order_id
+    join public.people pe on pe.id = q.worker_id
+   where q.org_id = v_org and q.status = 'pending' and public.phone_check_in_may_decide(q.id)
+    ) as waiting(kind, record_id, project_id, title, created_at)
+   order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;
+end; $function$;
+
+drop table public.stock_transfer_site_counts;
 drop function public.stock_my_supervised_sites();
 drop function public.stock_supervises_site(uuid);
+drop function public.stock_location_has_keeper(uuid, uuid);
+drop function public.dsr_supervisor_validates_wo(uuid, uuid, uuid);

@@ -59,7 +59,10 @@ const StockTransferSend: React.FC = () => {
   const whole = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.whole_only])), [units.data]);
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   // Who may be named: a keeper of the destination or a field account (the delivery addressed to me); never the sender.
-  const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? ''), [profiles.data, keepers.data, to, me]);
+  // 2886: a send from a site the sender supervises but does not keep goes to the destination's keeper, so only a keeper may be named.
+  const keepersOnly = Boolean(from) && !mine.keeps(from) && realRole !== 'Admin' && (supervised.data ?? []).includes(from);
+  const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? '')
+    .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly]);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   if (!twoStep) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} /></div>;

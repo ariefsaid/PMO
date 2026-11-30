@@ -44,6 +44,12 @@ export function useWorkOrderValidatedRevenue(workOrderId: string | undefined, en
   });
 }
 
+/** 2886: the work orders the signed-in site supervisor supervises today (only asked for a site supervisor). */
+export function useMySupervisedWorkOrders(enabled: boolean) {
+  const orgId = useOrg();
+  return useQuery({ queryKey: [...dsrKeys.queue(orgId), 'supervised'], queryFn: () => repo().mySupervisedWorkOrders(), enabled: Boolean(orgId) && enabled });
+}
+
 export function useDsrValidationQueue(enabled: boolean) {
   const orgId = useOrg();
   return useQuery({ queryKey: dsrKeys.queue(orgId), queryFn: () => repo().queue(), enabled: Boolean(orgId) && enabled });

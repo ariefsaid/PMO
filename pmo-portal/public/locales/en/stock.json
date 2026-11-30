@@ -851,6 +851,11 @@
     "recallAction": "Recall",
     "recalledToast": "Stock transfer recalled",
     "receivedToast": "Receipt recorded",
+    "recordCountAction": "Record count",
+    "countRecordedToast": "Count recorded",
+    "countOnlyNote": "Your count goes on record. The keeper of this location, or the person the delivery is addressed to, receives it into stock.",
+    "siteCountWaits": "Your count is on record. The keeper receives the delivery.",
+    "siteCounted": "Counted on site by {{name}}, {{at}}: {{lines}}",
     "proofAddedToast": "Proof recorded",
     "senderWaits": "You sent this stock transfer, so someone else counts it on arrival. It is waiting for the receiver.",
     "print": {
