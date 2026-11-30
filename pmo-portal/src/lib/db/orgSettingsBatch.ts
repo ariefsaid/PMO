@@ -1,11 +1,11 @@
 import { supabase } from '@/src/lib/supabase/client';
 
 /**
- * ONE shared organisation read per screen open (#3051). Setting readers that fire in the same moment (a screen asking
+ * ONE shared organisation read per session (#3051). Setting readers that fire in the same moment (a screen asking
  * for five switches, the shell asking for the leave and module settings) share ONE `organizations` request: each asks
  * for its columns, the union is selected once (with the shell's own columns, `SHELL_ORG_COLUMNS`, whenever one of them is asked for), and every
  * reader takes its own columns from the row. A reader of the shell's columns that asks a moment later (currency and
- * locale, lifecycle, leave, people-and-crews module) takes them from that row for `SHARE_MS` instead of asking again.
+ * locale, lifecycle, leave, people-and-crews module) takes them from that row for the session instead of asking again.
  * Any other setting is always read fresh. The share is dropped on a sign-in, sign-out or token change and on every
  * mutation (a saved setting reads back new), and a read that began before such a moment is never kept. The same table
  * grant and row policy apply, so each caller reads what it read before.
@@ -33,7 +33,7 @@ export const SHELL_ORG_COLUMNS = [
 ] as const;
 
 /** How long a finished read serves later readers of columns it already holds. */
-const SHARE_MS = 5_000;
+const SHARE_MS = Infinity;
 interface Recent { at: number; columns: Set<string>; result: Promise<Shared> }
 let recent: Recent[] = [];
 let epoch = 0;

@@ -43,3 +43,20 @@ it('AC-IRUX-009: ownership rows are fetched and cached separately for each activ
     { id: 'b', orgId: 'org-b', externalTier: 'erpnext', domain: 'procurement' },
   ]);
 });
+
+it('navigation remounts reuse ownership; an Admin invalidation refreshes it', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  state.listOwn.mockResolvedValue([]);
+  const first = renderHook(() => useExternalDomainOwnership(), { wrapper });
+  await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+  first.unmount();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600_000);
+  try {
+    const next = renderHook(() => useExternalDomainOwnership(), { wrapper });
+    await waitFor(() => expect(next.result.current.isSuccess).toBe(true));
+    expect(state.listOwn).toHaveBeenCalledTimes(1);
+    await client.invalidateQueries({ queryKey: externalDomainOwnershipKey('org-a') });
+    expect(state.listOwn).toHaveBeenCalledTimes(2);
+  } finally { clock.mockRestore(); client.clear(); }
+});
