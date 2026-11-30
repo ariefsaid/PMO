@@ -28,6 +28,15 @@ export function currentStageIndex(stages: ReadonlyArray<{ completedOn: string | 
 }
 
 /**
+ * #3151 — the stages the invoice waits for: open (not completed, not marked not needed) and before the invoice step, or every open
+ * stage when the list names no invoice step. The same rule as the database's `billing_stages_open` (2783), for naming them.
+ */
+export function stagesBlockingInvoice<S extends { completedOn: string | null; skippedOn?: string | null; invoiceStep?: boolean }>(stages: ReadonlyArray<S>): S[] {
+  const invoiceAt = stages.findIndex((s) => s.invoiceStep);
+  return stages.filter((s, i) => !s.completedOn && !s.skippedOn && (invoiceAt === -1 || i < invoiceAt));
+}
+
+/**
  * #2592 — a current stage is overdue when its age in calendar days is greater than its target (FR-BSX-010). Returns the age and
  * the target for the label, or null: no target, not started, completed or skipped, or still within the target. The server's job
  * applies the same rule on the organisation's calendar (`notify_overdue_billing_stages`).
