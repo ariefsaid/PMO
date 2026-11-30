@@ -10,10 +10,12 @@
 \set s26_projects 500
 \set s26_invoices 400
 \set s26_receipts 200
+\set s26_project_three_cash 3400
 \else
 \set s26_projects 12
 \set s26_invoices 24
 \set s26_receipts 12
+\set s26_project_three_cash 200
 \endif
 begin;
 create extension if not exists pgtap;
@@ -1126,6 +1128,12 @@ end $test$;
 select is(new_result,old_result,'AC-S26-PARITY '||label) from s26_results;
 select ok(exists(select 1 from s26_results where new_result ? 'rows') and exists(select 1 from s26_results where new_result ? 'state'),
  'AC-S26-PARITY comparison exercises successful reads and errors');
+select is((select (new_result#>>'{rows,0,payload,actuals,total}')::numeric from s26_results
+ where label='Finance ledger=true hidden=false finance project 3'),3000.30::numeric,
+ 'AC-S26-FIXTURE ledger snapshot values are exercised rather than empty readings');
+select is((select (new_result#>>'{rows,0,payload,cash_received,buckets,0,amount}')::numeric from s26_results
+ where label='Finance ledger=true hidden=false finance project 3'),:s26_project_three_cash::numeric,
+ 'AC-S26-FIXTURE native and imported cross-project receipts contribute exact cash');
 set local role authenticated;
 select set_config('request.jwt.claims',jsonb_build_object('sub',md5('s26-job-project_manager')::uuid,'role','authenticated')::text,true);
 select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as payload',md5('s26-project-1')::uuid)) ? 'rows',
