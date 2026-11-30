@@ -29,7 +29,7 @@ it('rejects a malformed partial snapshot rather than losing failure state', asyn
 });
 
 it('passes a presentation role while keeping the database as the access authority', async () => {
-  h.rpc.mockResolvedValue({ data: { sources: {}, failed: [], counts: {} }, error: null });
+  h.rpc.mockResolvedValue({ data: { sources: { approvals: [] }, failed: [], counts: {} }, error: null });
   await readHomeNeeds('Engineer');
   expect(h.rpc.mock.calls).toEqual([['my_home_needs', { p_home_role: 'Engineer' }]]);
 });
@@ -41,6 +41,11 @@ it('the Engineer decision card asks for queues only, without rereading its perso
 });
 
 it.each([-1, '2', null])('rejects an invalid per-kind count %s', async (count) => {
-  h.rpc.mockResolvedValue({ data: { sources: {}, failed: [], counts: { timesheets: count } }, error: null });
+  h.rpc.mockResolvedValue({ data: { sources: { approvals: [] }, failed: [], counts: { timesheets: count } }, error: null });
+  await expect(readHomeNeeds()).rejects.toThrow('Home queues unavailable');
+});
+
+it('an absent approvals source remains unknown rather than a fabricated empty queue', async () => {
+  h.rpc.mockResolvedValue({ data: { sources: {}, failed: [], counts: {} }, error: null });
   await expect(readHomeNeeds()).rejects.toThrow('Home queues unavailable');
 });

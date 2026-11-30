@@ -17,6 +17,7 @@ export async function readHomeNeeds(homeRole?: Role, waitsOnly = false): Promise
   if (error) throw new AppError(error.message, error.code);
   if (!data || typeof data !== 'object' || Array.isArray(data)
     || !data.sources || typeof data.sources !== 'object' || Array.isArray(data.sources)
+    || !Array.isArray(data.sources.approvals)
     || !Array.isArray(data.failed) || !data.failed.every((source) => typeof source === 'string')
     || !data.counts || typeof data.counts !== 'object' || Array.isArray(data.counts)) {
     throw new AppError('Home queues unavailable', 'PGRST103');
