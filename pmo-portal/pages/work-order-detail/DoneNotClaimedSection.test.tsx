@@ -5,8 +5,8 @@ import React from 'react';
 import type { PlanCandidate } from '@/src/lib/billingPlan';
 
 /** #3130: the work order's accepted work not yet claimed, line by line with its value, from the billing plan's one read. */
-const h = vi.hoisted(() => ({ state: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() } }));
-vi.mock('@/src/hooks/useBillingPlan', () => ({ useBillingPlanCandidates: () => h.state }));
+const h = vi.hoisted(() => ({ args: [] as unknown[], state: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() } }));
+vi.mock('@/src/hooks/useBillingPlan', () => ({ useBillingPlanCandidates: (...args: unknown[]) => { h.args = args; return h.state; } }));
 
 import { DoneNotClaimedSection } from './DoneNotClaimedSection';
 
@@ -36,6 +36,22 @@ describe('DoneNotClaimedSection', () => {
     expect(items[0]).toHaveTextContent(/IDR\s?700,000/);
     expect(screen.getByTestId('wo-done-not-claimed-total')).toHaveTextContent(/IDR\s?1,000,000/);
     expect(screen.queryByText('Other order line')).not.toBeInTheDocument();
+  });
+
+  it('#3130 reads only this work order, and a capped read never says "all claimed" but how many lines it covers', () => {
+    h.state.data = { truncated: true, rows: [cand({ key: 'a' }), cand({ key: 'b', boqItemId: 'b2', value: 300_000 })] };
+    renderIt();
+    expect(h.args).toEqual(['p1', true, 'w1']);
+    expect(screen.getByTestId('wo-done-not-claimed-capped')).toHaveTextContent('Showing the first 2 lines only; more accepted work is waiting to be claimed.');
+    expect(screen.getByTestId('wo-done-not-claimed-total')).toHaveTextContent(/Left to claim on the lines shown/);
+    expect(screen.queryByText('All accepted work on this work order is claimed.')).not.toBeInTheDocument();
+  });
+
+  it('#3130 a capped read with no line of this order still never says "all claimed"', () => {
+    h.state.data = { truncated: true, rows: [] };
+    renderIt();
+    expect(screen.queryByText('All accepted work on this work order is claimed.')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wo-done-not-claimed-capped')).toBeInTheDocument();
   });
 
   it('#3130 says plainly when nothing accepted is waiting to be claimed', () => {

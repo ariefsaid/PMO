@@ -97,7 +97,9 @@
       "allClaimed": "Semua pekerjaan yang diterima pada SPK ini sudah diklaim.",
       "leftToClaim": "Sisa untuk diklaim",
       "unclaimedQty": "{{qty}} {{unit}} diterima, belum diklaim",
-      "moneyOnly": "Tanpa baris kontrak"
+      "moneyOnly": "Tanpa baris kontrak",
+      "capped": "Hanya {{count}} baris pertama yang ditampilkan; masih ada pekerjaan diterima yang menunggu diklaim.",
+      "leftToClaimShown": "Sisa untuk diklaim pada baris yang ditampilkan"
     }
   },
   "documents": {

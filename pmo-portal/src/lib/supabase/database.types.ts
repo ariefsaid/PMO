@@ -30762,7 +30762,7 @@ export type Database = {
         }[]
       }
       billing_plan_candidates: {
-        Args: { p_project?: string }
+        Args: { p_project?: string; p_work_order?: string }
         Returns: {
           accepted_on: string
           accepted_quantity: number

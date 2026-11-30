@@ -11,7 +11,8 @@ import { formatCurrency, formatNumberExact } from '@/src/lib/format';
  */
 export const DoneNotClaimedSection: React.FC<{ projectId: string; workOrderId: string }> = ({ projectId, workOrderId }) => {
   const { t } = useTranslation('workOrders');
-  const q = useBillingPlanCandidates(projectId);
+  // #3130 review M1: read only this work order (filtered in the database, before the read's bound).
+  const q = useBillingPlanCandidates(projectId, true, workOrderId);
   const title = t('billing.doneNotClaimed.title', 'Done, not yet claimed');
   const rows = (q.data?.rows ?? []).filter((c) => c.workOrderId === workOrderId);
   const currency = rows[0]?.currency ?? '';
@@ -20,7 +21,11 @@ export const DoneNotClaimedSection: React.FC<{ projectId: string; workOrderId: s
     <RecordSection title={title} data-testid="wo-done-not-claimed">
       {q.isPending && <ListState variant="loading" rows={1} />}
       {q.isError && <ListState variant="error" title={t('billing.doneNotClaimed.loadError', "Couldn't load the work not yet claimed")} onRetry={() => void q.refetch()} />}
-      {q.data && rows.length === 0 && <p className="text-control text-muted-foreground">{t('billing.doneNotClaimed.allClaimed', 'All accepted work on this work order is claimed.')}</p>}
+      {/* A capped read is never "all claimed": it says how many lines it covers. */}
+      {q.data?.truncated && <p className="text-control text-muted-foreground" data-testid="wo-done-not-claimed-capped">
+        {t('billing.doneNotClaimed.capped', 'Showing the first {{count}} lines only; more accepted work is waiting to be claimed.', { count: rows.length })}
+      </p>}
+      {q.data && !q.data.truncated && rows.length === 0 && <p className="text-control text-muted-foreground">{t('billing.doneNotClaimed.allClaimed', 'All accepted work on this work order is claimed.')}</p>}
       {rows.length > 0 && <>
         <ul aria-label={title} className="divide-y divide-border">
           {rows.map((c) => (
@@ -36,7 +41,7 @@ export const DoneNotClaimedSection: React.FC<{ projectId: string; workOrderId: s
           ))}
         </ul>
         <div className="flex items-baseline justify-between gap-2 border-t border-border pt-2 font-medium" data-testid="wo-done-not-claimed-total">
-          <span>{t('billing.doneNotClaimed.leftToClaim', 'Left to claim')}</span>
+          <span>{q.data?.truncated ? t('billing.doneNotClaimed.leftToClaimShown', 'Left to claim on the lines shown') : t('billing.doneNotClaimed.leftToClaim', 'Left to claim')}</span>
           <span className="tabular-nums">{formatCurrency(totalCents / 100, currency)}</span>
         </div>
       </>}

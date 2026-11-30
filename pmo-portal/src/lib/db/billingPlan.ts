@@ -49,8 +49,11 @@ function fail(error: { message: string; code?: string; details?: string | null }
   throw new AppError(error.message, detail ?? error.code);
 }
 
-export async function getPlanCandidates(projectId: string | null): Promise<PlanCandidatesResult> {
-  const { data, error } = await supabase.rpc('billing_plan_candidates', projectId ? { p_project: projectId } : {});
+/** `workOrderId` narrows the read in the database (2930), before its bound, so one work order's list is complete (#3130). */
+export async function getPlanCandidates(projectId: string | null, workOrderId?: string): Promise<PlanCandidatesResult> {
+  const { data, error } = await supabase.rpc('billing_plan_candidates', {
+    ...(projectId ? { p_project: projectId } : {}), ...(workOrderId ? { p_work_order: workOrderId } : {}),
+  });
   if (error) throw new AppError(error.message, error.code);
   const all = data ?? [];
   return {
