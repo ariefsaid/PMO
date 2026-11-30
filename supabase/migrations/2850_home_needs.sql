@@ -276,7 +276,97 @@ begin
 
   if v_home_role = 'Project Manager' then
     begin
-      v_part := public.get_pm_dashboard_projects()::jsonb;
+      -- The 2799 project rows and figures, with one grouped actuals read instead of
+      -- invoking project_mapped_actuals once for every owned project.
+      with owned as materialized (
+        select p.*, o.default_currency
+        from public.projects p join public.organizations o on o.id = p.org_id
+        where p.org_id = v_org and p.project_manager_id = v_uid
+      ), flag as materialized (
+        select public.org_reads_erp_ledger() as erp,
+          coalesce(public.holds_spend_approval_authority(v_role), false) as holds
+      ), active_versions as materialized (
+        select v.* from public.budget_versions v join owned p on p.id = v.project_id
+        where v.status = 'Active'
+      ), latest_budget as (
+        select distinct on (v.project_id) v.project_id, v.currency
+        from active_versions v order by v.project_id, v.version desc, v.created_at desc, v.id desc
+      ), budget_lines as materialized (
+        select v.project_id, li.category, li.budgeted_amount
+        from active_versions v join public.budget_line_items li on li.budget_version_id = v.id
+      ), budgets as (
+        select project_id, sum(budgeted_amount) as amount from budget_lines group by project_id
+      ), pma as materialized (
+        select a.* from (select null::text as fiscal_year where (select erp from flag)) gated
+        cross join lateral public.project_mapped_actuals_all(gated.fiscal_year) a
+        join owned p on p.id = a.project_id
+      ), actuals as (
+        select project_id, count(*) as n, bool_and(mapped and actuals_to_date is not null) as all_ok,
+          sum(actuals_to_date) as spent,
+          count(*) filter (where mapped and actuals_to_date is not null)::int as coverage_count,
+          count(*) filter (where mapped)::int as coverage_total
+        from pma group by project_id
+      ), category_coverage as (
+        select r.project_id, count(r.category) as n, count(ok.category) as n_ok
+        from (select distinct project_id, category from budget_lines) r
+        left join pma ok on ok.project_id = r.project_id and ok.category = r.category
+          and ok.mapped and ok.actuals_to_date is not null
+        group by r.project_id
+      ), pmo_spent as materialized (
+        select s.project_id, s.spent, s.spent_complete
+        from public.project_pmo_positions(coalesce((select array_agg(id) from owned), '{}')) s
+        where not (select erp from flag)
+      ), billed_work as (
+        select si.project_id, si.currency, sum(w.net + w.recovery) as revenue,
+          bool_or(w.net is null or w.recovery is null
+            or w.net::text in ('NaN','Infinity','-Infinity')
+            or w.recovery::text in ('NaN','Infinity','-Infinity')) as incomplete
+        from public.sales_invoice_work_billed w
+        join public.sales_invoices si on si.id = w.id and si.org_id = w.org_id
+        join owned p on p.id = si.project_id
+        where si.org_id = v_org and si.status in ('Submitted','Unpaid','Paid')
+          and coalesce(si.erp_docstatus, 1) <> 2 and si.erp_cancelled_at is null and not w.is_down_payment
+        group by si.project_id, si.currency
+      ), billed as (
+        select p.id, max(bw.revenue) filter (where bw.currency = p.currency) as revenue,
+          coalesce(bool_or(bw.incomplete) filter (where bw.currency = p.currency), false)
+            or coalesce(bool_or(bw.currency <> p.currency), false) as incomplete
+        from owned p left join billed_work bw on bw.project_id = p.id group by p.id, p.currency
+      ), rows as (
+        select p.id, p.name, p.short_name, coalesce(nullif(btrim(c.short_name), ''), c.name) as client_name,
+          p.contract_value, p.currency, p.status, b.amount as budget, lb.currency as budget_currency,
+          case when f.erp then p.default_currency else p.currency end as actual_currency,
+          case when not f.erp then ps.spent_complete
+            when lb.project_id is null then coalesce(a.n > 0 and a.all_ok, false) and f.holds
+            else coalesce(cc.n > 0 and cc.n = cc.n_ok, false) end as actual_complete,
+          case when f.erp then case when p.default_currency = p.currency then a.spent end
+            else ps.spent end as spent,
+          f.erp as ledger_owned,
+          case when f.erp then coalesce(a.coverage_count, 0) else 1 end as actual_coverage_count,
+          case when f.erp then coalesce(a.coverage_total, 0) else 1 end as actual_coverage_total,
+          bw.revenue as billed_revenue, bw.incomplete as billed_incomplete
+        from owned p cross join flag f left join public.companies c on c.id = p.client_id
+        left join latest_budget lb on lb.project_id = p.id
+        left join budgets b on b.project_id = p.id
+        left join actuals a on a.project_id = p.id
+        left join category_coverage cc on cc.project_id = p.id
+        left join pmo_spent ps on ps.project_id = p.id
+        left join billed bw on bw.id = p.id
+      )
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', p.id, 'name', p.name, 'short_name', p.short_name, 'client_name', p.client_name,
+        'contract_value', p.contract_value, 'currency', p.currency, 'status', p.status,
+        'budget', p.budget, 'budget_currency', p.budget_currency, 'spent', p.spent,
+        'actual_currency', p.actual_currency, 'actual_complete', p.actual_complete,
+        'actual_coverage_count', p.actual_coverage_count, 'actual_coverage_total', p.actual_coverage_total,
+        'realized_margin', case when p.spent is null or not p.actual_complete or p.actual_currency <> p.currency or p.billed_incomplete
+          then null else coalesce(p.billed_revenue, 0) - p.spent end,
+        'realized_margin_pct', case when p.spent is null or not p.actual_complete or p.actual_currency <> p.currency
+          or p.billed_incomplete or coalesce(p.billed_revenue, 0) <= 0 then null
+          else (p.billed_revenue - p.spent) / p.billed_revenue end,
+        'contract_remaining', case when p.spent is null or not p.actual_complete or p.actual_currency <> p.currency
+          then null else p.contract_value - p.spent end
+      ) order by p.name), '[]') into v_part from rows p;
       v_sources := v_sources || jsonb_build_object('pmProjects', v_part);
       select array_agg((p->>'id')::uuid) into v_projects from jsonb_array_elements(v_part) p;
     exception when others then v_failed := v_failed || '"pmProjects"'::jsonb; end;
