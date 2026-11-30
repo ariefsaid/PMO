@@ -113,6 +113,7 @@ describe('ProjectProfitLossSection floor', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Period type' }), 'quarter');
     await waitFor(() => expect(readSpy).toHaveBeenCalledWith(
       expect.objectContaining({ periodKind: 'quarter', periodStart: '2026-07-01', statement: 'profit_and_loss', projectId, viewKind: 'project_totals' }),
+      expect.objectContaining({ scopes: catalogue.scopes }),
     ));
     expect(await screen.findByText('900.00')).toBeInTheDocument();
     expect(screen.getByText('300.0')).toBeInTheDocument();
@@ -128,6 +129,7 @@ describe('ProjectProfitLossSection floor', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Period' }), '2026-08-01');
     await waitFor(() => expect(readSpy).toHaveBeenCalledWith(
       expect.objectContaining({ periodKind: 'month', periodStart: '2026-08-01', statement: 'profit_and_loss', projectId, viewKind: 'project_totals' }),
+      expect.objectContaining({ scopes: catalogue.scopes }),
     ));
     expect(await screen.findByText('777.00')).toBeInTheDocument();
     expect(screen.getByText('88.0')).toBeInTheDocument();

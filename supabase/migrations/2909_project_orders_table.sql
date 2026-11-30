@@ -8,7 +8,7 @@ with rights as materialized (
   select public.is_active_member() and not public.actor_is_light()
     and public.auth_role() in ('Admin','Executive','Finance','Project Manager')
     and public.project_money_in_scope(p_project_id) as money,
-    public.native_org_today(public.auth_org_id()) as today
+    public.org_today(public.auth_org_id()) as today
 ), orders as materialized (
   select w.id, w.wo_number, w.title, w.status, w.project_id, w.end_date, w.created_at
   from public.work_orders w

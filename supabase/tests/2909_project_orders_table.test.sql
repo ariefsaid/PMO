@@ -66,9 +66,9 @@ create function pg_temp.legacy(p_project uuid,p_billing boolean,p_cost boolean) 
  select w.id,w.created_at,
   (select count(*) from work_order_billing_steps s where s.work_order_id=w.id and w.status='Issued'
     and s.done_on is null and s.skipped_on is null and s.started_on is not null
-    and s.target_days is not null and native_org_today(auth_org_id())-s.started_on>s.target_days)
+    and s.target_days is not null and org_today(auth_org_id())-s.started_on>s.target_days)
   +(select count(*) from work_order_closeout_items c where c.work_order_id=w.id and w.status='Issued'
-    and c.done_on is null and c.due_on<native_org_today(auth_org_id())) as late,
+    and c.done_on is null and c.due_on<org_today(auth_org_id())) as late,
   jsonb_build_object('id',w.id,'wo_number',w.wo_number,'title',w.title,'status',w.status,
     'project_id',w.project_id,'project_name',null,'end_date',w.end_date,
     'disciplineIds',coalesce((select jsonb_agg(discipline_id order by first_line) from (
