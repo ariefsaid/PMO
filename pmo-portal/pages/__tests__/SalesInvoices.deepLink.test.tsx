@@ -107,6 +107,8 @@ const SEED_PAYMENTS = structuredClone(incomingPaymentsState.data);
 beforeEach(() => {
   hoisted.received.mockReset().mockResolvedValue(undefined);
   salesInvoicesState.data = structuredClone(SEED_INVOICES);
+  // The record address reads its invoice by id: the same row the list holds.
+  hoisted.getInvoice.mockReset().mockImplementation(async (id: string) => salesInvoicesState.data?.find((row) => row.id === id) ?? null);
   salesInvoicesState.isPending = false;
   salesInvoicesState.isError = false;
   invoiceEvidenceState.isPending = false;
@@ -630,17 +632,14 @@ describe('SalesInvoices — deep link (#787)', () => {
   });
 
   it('UXS-014 a failed load on a record link is an error with retry, never "not found"', async () => {
-    const prev = { isError: salesInvoicesState.isError, data: salesInvoicesState.data };
-    Object.assign(salesInvoicesState, { isError: true, data: undefined });
-    try {
-      renderAt('/sales-invoices/inv-1');
-      expect(screen.queryByText('Invoice not found')).not.toBeInTheDocument();
-      expect(screen.getByText("Couldn't load sales invoices")).toBeInTheDocument();
-      await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
-      expect(salesInvoicesState.refetch).toHaveBeenCalled();
-    } finally {
-      Object.assign(salesInvoicesState, prev);
-    }
+    hoisted.getInvoice.mockRejectedValue(new Error('network'));
+    salesInvoicesState.data = undefined as unknown as SalesInvoiceRow[]; // a record address does not read the list
+    renderAt('/sales-invoices/inv-1');
+    expect(await screen.findByText("Couldn't load sales invoices")).toBeInTheDocument();
+    expect(screen.queryByText('Invoice not found')).not.toBeInTheDocument();
+    const reads = hoisted.getInvoice.mock.calls.length;
+    await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    await waitFor(() => expect(hoisted.getInvoice.mock.calls.length).toBeGreaterThan(reads));
   });
 });
 
