@@ -4,7 +4,7 @@
 -- AC-OPB-015 the report: sales against cost, Admin and Finance only, own organisation only.
 begin;
 create extension if not exists pgtap;
-select plan(42);
+select plan(45);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('29030000-0000-0000-0000-000000000001', 'WOH Org',   'IDR', 'Asia/Jakarta'),
@@ -160,6 +160,16 @@ select throws_ok($$select public.reverse_work_order_history(current_setting('woh
 reset role;
 select is((select status::text || coalesce(closed_at::text, '') from work_orders where id = '29030000-0000-0000-0000-000000000031'), 'Draft',
   'AC-OPB-014 the work order is Draft again with no close date, ready for a corrected load');
+
+-- The command line tool: the past-record calls are in the active-Admin `pmo rpc` tier, and a Finance token is refused there.
+select set_config('request.jwt.claims','{"sub":"29030000-0000-0000-0000-0000000000a1","role":"authenticated","client_id":"pmo-cli"}',true);
+select set_config('request.method','POST',true), set_config('request.path','/rpc/load_work_order_history',true);
+select lives_ok('select api_client_request_guard()', 'AC-OPB-010 an Admin''s CLI token may load a past record');
+select set_config('request.path','/rpc/work_order_history_report',true);
+select lives_ok('select api_client_request_guard()', 'AC-OPB-015 an Admin''s CLI token may read the past-record report');
+select set_config('request.jwt.claims','{"sub":"29030000-0000-0000-0000-0000000000a2","role":"authenticated","client_id":"pmo-cli"}',true);
+select set_config('request.path','/rpc/load_work_order_history',true);
+select throws_ok('select api_client_request_guard()', '42501', null, 'AC-OPB-010 a Finance CLI token cannot load a past record');
 
 select * from finish();
 rollback;
