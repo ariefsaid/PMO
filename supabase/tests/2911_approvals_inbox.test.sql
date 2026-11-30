@@ -175,7 +175,7 @@ insert into profiles (id, org_id, full_name, email, role, status) values
   ('29110000-0000-0000-0000-0000000000d2','29110000-0000-0000-0000-00000000000d','D PM field','inbox-d-pm-field@example.test','Project Manager','active'),
   ('29110000-0000-0000-0000-0000000000d3','29110000-0000-0000-0000-00000000000d','D Finance','inbox-d-fin@example.test','Finance','active');
 update profiles set built_in_role = 'equipment_officer' where id = '29110000-0000-0000-0000-0000000000d2';
-insert into companies (id, org_id, name) values ('29110000-0000-0000-0000-0000000000d4','29110000-0000-0000-0000-00000000000d','D vendor');
+insert into companies (id, org_id, name, type) values ('29110000-0000-0000-0000-0000000000d4','29110000-0000-0000-0000-00000000000d','D vendor','Vendor');
 insert into projects (id, org_id, name, status, currency) values
   ('29110000-0000-0000-0000-0000000000d5','29110000-0000-0000-0000-00000000000d','2911 D project','Ongoing Project','USD');
 select public.seed_purchase_types('29110000-0000-0000-0000-00000000000d');
@@ -184,7 +184,7 @@ select '29110000-0000-0000-0000-0000000000d6', '29110000-0000-0000-0000-00000000
        '29110000-0000-0000-0000-0000000000d4', 'USD', 'Materials', '29110000-0000-0000-0000-0000000000d1', t.id
   from purchase_types t where t.org_id = '29110000-0000-0000-0000-00000000000d' and t.name = 'Goods';
 -- org C's procurements get a vendor so the embed is exercised with price hiding OFF
-insert into companies (id, org_id, name) values ('29110000-0000-0000-0000-0000000000c4','29110000-0000-0000-0000-00000000000c','C vendor');
+insert into companies (id, org_id, name, type) values ('29110000-0000-0000-0000-0000000000c4','29110000-0000-0000-0000-00000000000c','C vendor','Vendor');
 update procurements set vendor_id = '29110000-0000-0000-0000-0000000000c4' where org_id = '29110000-0000-0000-0000-00000000000c';
 
 -- ── the reference: each old per-kind list read, restated ───────────────────────────────
