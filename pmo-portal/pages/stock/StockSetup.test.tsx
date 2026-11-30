@@ -116,6 +116,19 @@ describe('StockSetup screen states (AC-STK-032)', () => {
   });
 });
 
+describe('StockSetup reads only the open tab', () => {
+  it('the Units tab reads the units once; items, locations, keepers, people and projects wait for their tab', async () => {
+    renderPage();
+    expect(await screen.findByText('Bag')).toBeInTheDocument();
+    expect(master.listUnits).toHaveBeenCalledOnce();
+    for (const read of [master.listItems, master.listWarehouses, master.listKeepers, profile.listOrgProfiles, project.listIdentity, reports.onHand]) expect(read).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Warehouses' }));
+    expect(await screen.findByText('Central store')).toBeInTheDocument();
+    expect(master.listKeepers).toHaveBeenCalledOnce();
+    expect(master.listItems).not.toHaveBeenCalled();
+  });
+});
+
 describe('StockSetup section navigation', () => {
   it('offers the Stock section strip and returns to On hand from Setup', async () => {
     renderPage();

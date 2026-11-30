@@ -8,31 +8,42 @@ import type { StockLedgerFilters, StockOnHandPageFilter } from '@/src/lib/db/sto
 import type { MaterialAllowanceInput } from '@/src/lib/db/stockAllowances';
 
 /** Stock master data reads (#1512 S1). Every key carries the org id so the cache is tenant-scoped. */
-export function useStockUnits(includeArchived = false) {
+// One read of a master list per org, archived rows included; a screen that hides archived rows filters them here, so the
+// active and the full list never cost two reads (units, locations and the plain item list are small org-wide lists).
+const activeOnly = <T extends { archived_at: string | null }>(rows: T[]) => rows.filter((r) => !r.archived_at);
+export function useStockUnits(includeArchived = false, options?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-units', orgId, includeArchived], queryFn: () => repositories.stock.master.listUnits(includeArchived), enabled: Boolean(orgId) });
+  return useQuery({
+    queryKey: ['stock-units', orgId, 'all'], queryFn: () => repositories.stock.master.listUnits(true),
+    select: includeArchived ? undefined : activeOnly, enabled: Boolean(orgId) && (options?.enabled ?? true),
+  });
 }
 export function useStockItems(filters: boolean | StockItemFilters = false, options?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
+  const plain = typeof filters === 'boolean' || (!filters.tagId && !filters.tagIds && filters.limit === undefined);
   const f: StockItemFilters = typeof filters === 'boolean' ? { includeArchived: filters } : filters;
   return useQuery({
-    queryKey: ['stock-items', orgId, f],
-    queryFn: () => repositories.stock.master.listItems(f),
+    queryKey: plain ? ['stock-items', orgId, 'all'] : ['stock-items', orgId, f],
+    queryFn: () => repositories.stock.master.listItems(plain ? true : f),
+    select: plain && !f.includeArchived ? activeOnly : undefined,
     enabled: Boolean(orgId) && (options?.enabled ?? true),
   });
 }
-export function useStockWarehouses(includeArchived = false) {
+export function useStockWarehouses(includeArchived = false, options?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-warehouses', orgId, includeArchived], queryFn: () => repositories.stock.master.listWarehouses(includeArchived), enabled: Boolean(orgId) });
+  return useQuery({
+    queryKey: ['stock-warehouses', orgId, 'all'], queryFn: () => repositories.stock.master.listWarehouses(true),
+    select: includeArchived ? undefined : activeOnly, enabled: Boolean(orgId) && (options?.enabled ?? true),
+  });
 }
 /** #2694: stock value held per location against its recorded cover; money keys absent below rank 20. */
 export function useStockAtRisk() {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({ queryKey: ['stock-at-risk', orgId], queryFn: () => repositories.stock.reports.atRisk(), enabled: Boolean(orgId) });
 }
-export function useStockKeepers() {
+export function useStockKeepers(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-keepers', orgId], queryFn: () => repositories.stock.master.listKeepers(), enabled: Boolean(orgId) });
+  return useQuery({ queryKey: ['stock-keepers', orgId], queryFn: () => repositories.stock.master.listKeepers(), enabled: Boolean(orgId) && enabled });
 }
 
 /** The locations the signed-in person keeps (#2749). The one place `user_id === me` is read; screens ask `keeps(id)` per location or `keepsAny` for a header action. An Admin is not listed here: `can()` grants Admin on its own.
@@ -84,14 +95,14 @@ export function useStockMasterMutations() {
 }
 
 /** Active org members a warehouse keeper can be picked from (RLS scopes the org). */
-export function useStockKeeperCandidates() {
+export function useStockKeeperCandidates(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: ['org-profiles', orgId],
     queryFn: () => repositories.profile.listOrgProfiles(),
     select: (rows) => rows.filter((p) => p.status === 'active'),
     staleTime: 5 * 60_000,
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
 }
 
@@ -178,9 +189,9 @@ export function useProjectIssueLines(projectId: string | undefined) {
   return useQuery({ queryKey: ['stock-issue-lines', orgId, projectId], queryFn: () => repositories.stock.documents.issueLines(projectId as string), enabled: Boolean(orgId && projectId) });
 }
 /** Ongoing projects: the only ones stock can be issued to (FR-STK-020). */
-export function useIssuableProjects() {
+export function useIssuableProjects(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-issuable-projects', orgId], queryFn: () => repositories.project.list({ status: 'Ongoing Project' }), enabled: Boolean(orgId) });
+  return useQuery({ queryKey: ['stock-issuable-projects', orgId], queryFn: () => repositories.project.list({ status: 'Ongoing Project' }), enabled: Boolean(orgId) && enabled });
 }
 
 /** Every mutation refreshes what a posting moves: balances, the trace, the lists, and the project's consumption (S5 key). */

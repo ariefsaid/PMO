@@ -75,8 +75,10 @@ const StockMovementForm: React.FC = () => {
   const warehouses = useStockWarehouses(false);
   const items = useStockItems(false);
   const units = useStockUnits(true);
-  const tags = useStockTags(true);
-  const projects = useIssuableProjects();
+  // Only a receipt prices its lines (a zero-cost tag fixes the cost), and only an issue or a return picks a project.
+  const kindNow = isMovement(kindParam) ? kindParam : null;
+  const tags = useStockTags(true, kindNow === 'receive');
+  const projects = useIssuableProjects(kindNow === 'issue' || kindNow === 'return');
 
   const requestId = useRef<string>(crypto.randomUUID()); // stable across retries of one submit (FR-STK-015)
   const nextKey = useRef(2);
@@ -94,7 +96,7 @@ const StockMovementForm: React.FC = () => {
   const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
   const initialSnapshot = useRef(JSON.stringify({ warehouseId, toWarehouseId, projectId: params.get('project') ?? '', occurredOn, note, lines: [] }));
 
-  const kind = isMovement(kindParam) ? kindParam : null;
+  const kind = kindNow;
   const snapshot = JSON.stringify({ warehouseId, toWarehouseId, projectId, occurredOn, note, lines: lines.filter((l) => l.itemId || l.quantity || l.unitCost || l.boqItemId || l.sourceLineId).map(({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality }) => ({ itemId, quantity, unitCost, boqItemId, sourceLineId, quality })) });
   const dirty = !saved && snapshot !== initialSnapshot.current;
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({ leave, stay }) });
