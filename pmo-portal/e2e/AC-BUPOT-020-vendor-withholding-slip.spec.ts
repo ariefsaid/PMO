@@ -11,6 +11,7 @@ import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/supabase/database.types';
 import { login, requireServiceRoleKey } from './helpers';
+import { e2eDbContainer } from './support/jobFixtures';
 import { inDays, orgToday } from './support/jobJourney';
 
 const SUPABASE_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321';
@@ -55,7 +56,7 @@ function cleanupFixture(): void {
   }
 
   const dockerArgs = [
-    'exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres',
+    'exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres',
     '-X', '-v', 'ON_ERROR_STOP=1',
     '-v', `org_id=${ORG_ID}`,
     '-v', `vendor_id=${ids.vendor}`,
