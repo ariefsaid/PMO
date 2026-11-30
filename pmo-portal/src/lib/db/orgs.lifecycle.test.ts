@@ -26,12 +26,14 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
 
 import { getOrgLifecycleState } from './orgs';
+import { invalidateOrgReads } from './orgSettingsBatch';
 
 // AC-AUTH-013/014 — the org-state read behind the demo-restricted Admin view-as control
 // (FR-AUTH-036/037). `organizations` is RLS-scoped to the caller's own org (its ONLY policy is
 // `organizations_select`), so the read never sends `org_id` and returns at most one row.
 describe('getOrgLifecycleState — signed-in org lifecycle marker (DD-ORG-3, migration 0191)', () => {
   beforeEach(() => {
+    invalidateOrgReads();
     h.calls.from.length = 0;
     h.calls.select.length = 0;
     h.calls.limit.length = 0;
@@ -42,8 +44,9 @@ describe('getOrgLifecycleState — signed-in org lifecycle marker (DD-ORG-3, mig
     h.result.value = { data: [{ lifecycle_state: 'demo' }], error: null };
     await expect(getOrgLifecycleState()).resolves.toBe('demo');
     expect(h.calls.from).toEqual(['organizations']);
-    expect(h.calls.select).toEqual(['lifecycle_state']);
-    expect(h.calls.limit).toEqual([1]);
+    expect(h.calls.select).toHaveLength(1);
+    expect(String(h.calls.select[0]).split(',')).toContain('lifecycle_state'); // one shared read with the other shell columns
+    expect(h.calls.limit).toEqual([2]);
   });
 
   it.each([

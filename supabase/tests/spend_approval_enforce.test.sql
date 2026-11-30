@@ -81,7 +81,8 @@ insert into spend_approvers (org_id, project_id, profile_id) values
   ('02343000-0000-0000-0000-00000000000a',null,'02343000-0000-0000-0000-0000000000a3'),
   ('02343000-0000-0000-0000-00000000000a',null,'02343000-0000-0000-0000-0000000000a4'),
   ('02343000-0000-0000-0000-00000000000a','02343000-0000-0000-0000-000000000110','02343000-0000-0000-0000-0000000000a1'),
-  ('02343000-0000-0000-0000-00000000000a','02343000-0000-0000-0000-000000000111','02343000-0000-0000-0000-0000000000a1'),
+  -- Project S's approver is Fin Z: an approver who may also activate (a Project Manager no longer activates, #1407).
+  ('02343000-0000-0000-0000-00000000000a','02343000-0000-0000-0000-000000000111','02343000-0000-0000-0000-0000000000a5'),
   ('02343000-0000-0000-0000-00000000000a','02343000-0000-0000-0000-000000000112','02343000-0000-0000-0000-0000000000a1'),
   ('02343000-0000-0000-0000-00000000000a','02343000-0000-0000-0000-000000000113','02343000-0000-0000-0000-0000000000a1'),
   ('02343000-0000-0000-0000-00000000000d',null,'02343000-0000-0000-0000-0000000000d2'),
@@ -120,11 +121,12 @@ insert into procurement_items (org_id, procurement_id, name, quantity, rate) val
 
 set local role authenticated;
 
--- DD-APR-3 setup: PM A (the project approver) activates R's bigger v2 and S's v1; PM B activates T's and U's.
-set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select activate_budget_version('02343000-0000-0000-0000-000000000211');
+-- DD-APR-3 setup: the Admin activates R's bigger v2, T's and U's; S's approver (Fin Z) activates S's v1 themselves.
+-- (A Project Manager drafts but does not activate, #1407.)
+set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a5","role":"authenticated"}';
 select activate_budget_version('02343000-0000-0000-0000-000000000212');
-set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a0","role":"authenticated"}';
+select activate_budget_version('02343000-0000-0000-0000-000000000211');
 select activate_budget_version('02343000-0000-0000-0000-000000000213');
 select activate_budget_version('02343000-0000-0000-0000-000000000214');
 reset role;
@@ -222,9 +224,11 @@ set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a1","r
 select throws_ok($$ select transition_procurement('02343000-0000-0000-0000-000000000410','Approved') $$,
   '42501', 'approval routing: budget_changed requires a named approver',
   'DD-APR-3: a project approver who activated a bigger budget after submission cannot approve against it');
+set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a5","role":"authenticated"}';
 select throws_ok($$ select transition_procurement('02343000-0000-0000-0000-000000000411','Approved') $$,
   '42501', 'approval routing: budget_changed requires a named approver',
   'DD-APR-3: a project approver who activated the budget themselves cannot approve against it');
+set local request.jwt.claims = '{"sub":"02343000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select throws_ok($$ select transition_procurement('02343000-0000-0000-0000-000000000412','Approved') $$,
   '42501', 'approval routing: budget_changed requires a named approver',
   'DD-APR-3: a budget someone else activated after submission still routes to the senior set');

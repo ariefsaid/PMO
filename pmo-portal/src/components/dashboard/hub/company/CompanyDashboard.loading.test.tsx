@@ -45,6 +45,16 @@ const read = (name: string) => {
   return { ...result, isLoading: result.isPending, refetch: vi.fn() };
 };
 
+vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
+  const { homeNeedsSnapshot, homeNeedsHookFixture } = await import("@/src/test/homeNeedsSnapshot");
+  const { useSupplierPayablesTotals } = await import("@/src/hooks/useProcurements");
+  return { useHomeNeedsSnapshot: () => {
+    const fixture = homeNeedsHookFixture(homeNeedsSnapshot());
+    const states: Record<string, unknown> = { dashboard: read("dashboard"), salesInvoices: read("invoices"), supplierTotals: useSupplierPayablesTotals("2026-10-27") };
+    return { ...fixture, read: (key: string) => states[key] ?? fixture.read(key), waiting: useWaitingForYou() };
+  } };
+});
+
 vi.mock('@/src/lib/repositories/phoneCheckIn', () => ({
   phoneCheckInRepository: {
     requests: () => h.checkInRequests(),
@@ -156,8 +166,10 @@ beforeEach(() => {
 it('AC-MV-007 keeps the portfolio hidden and its dedicated reads disabled until the organisation opts in', () => {
   renderExec();
   expect(screen.queryByTestId('project-portfolio-table')).toBeNull();
-  expect(h.projectListEnabled).toBe(true);
-  expect(h.portfolioIds).toEqual([[], []]);
+  // #3180: only the portfolio table reads the project list on the overview, so without it nothing downloads the list.
+  expect(h.projectListEnabled).toBe(false);
+  expect(h.portfolioIds.length).toBeGreaterThan(0);
+  expect(h.portfolioIds.every((ids) => ids.length === 0)).toBe(true);
   expect(tile('Contract on hand · excl. tax')).toHaveTextContent('$8M');
   expect(within(screen.getByTestId('project-health')).getByRole('link', { name: /River project/ })).toBeInTheDocument();
 });

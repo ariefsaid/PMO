@@ -15,10 +15,10 @@ export function useReservationsEnabled(): boolean {
   const erpOwnsStock = useStockOwnedByErp();
   return useReservationSettings().data?.enabled === true && moduleOn && !erpOwnsStock;
 }
-/** Free and reserved per item and location; fetched only while reservations are on. */
+/** Free and reserved for the item-and-location pairs that hold a reservation (every other pair is all free: `withUnreservedFigures`); fetched only while reservations are on. */
 export function useFreeReserved(enabled: boolean, warehouseId?: string) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: ['stock-free-reserved', orgId, warehouseId ?? 'all'], queryFn: () => repo.freeReserved(warehouseId), enabled: Boolean(orgId) && enabled, retry: false });
+  return useQuery({ queryKey: ['stock-free-reserved', orgId, warehouseId ?? 'all'], queryFn: () => repo.freeReserved(warehouseId, undefined, true), enabled: Boolean(orgId) && enabled, retry: false });
 }
 export function useWorkOrderReservations(workOrderId: string | undefined, enabled: boolean) {
   const orgId = useOrgId();

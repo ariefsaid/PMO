@@ -280,7 +280,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { exportXlsx, busy: exportBusy } = useExport();
-  const listScope = useProcurementListScope(realRole === 'Project Manager');
+  // A project's own list is not narrowed by the Project Manager scope, so its two reads are not made there.
+  const listScope = useProcurementListScope(!projectId && realRole === 'Project Manager');
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !projectId && listScope.ready });
   const projectQuery = useProjectProcurements(projectId);
   const procurementQuery = projectId ? projectQuery : companyQuery;

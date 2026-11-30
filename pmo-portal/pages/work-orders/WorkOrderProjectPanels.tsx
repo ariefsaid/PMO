@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
+import { WhenNearViewport } from '@/src/components/ui';
 
 import WorkOrderPlanVsActual from '../project-detail/WorkOrderPlanVsActual';
 import DisciplineProfit from '../project-detail/DisciplineProfit';
@@ -37,5 +38,5 @@ const WorkOrderProjectPanelsBody: React.FC<{ projectId: string }> = ({ projectId
 export const WorkOrderProjectPanels: React.FC<{ projectId: string }> = (props) => {
   const auth = useContext(AuthContext);
   if (!auth) return null;
-  return <WorkOrderProjectPanelsBody {...props} />;
+  return <WhenNearViewport minHeight={1}><WorkOrderProjectPanelsBody {...props} /></WhenNearViewport>;
 };

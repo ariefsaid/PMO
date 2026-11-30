@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "vendor_ap_aging_totals(uuid)"
+  ]
+}

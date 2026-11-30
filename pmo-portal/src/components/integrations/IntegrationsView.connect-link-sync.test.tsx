@@ -18,6 +18,7 @@ const db = vi.hoisted(() => ({
   projectBindings: [] as unknown[],
   connect: vi.fn(),
   link: vi.fn(),
+  companies: vi.fn(async (_org: string, _tier: string) => [{ name: 'Synthetic company' }]),
 }));
 
 vi.mock('@/src/auth/useAuth', () => ({
@@ -43,6 +44,7 @@ vi.mock('@/src/lib/repositories', () => ({
       })),
       listProjectLists: vi.fn(async () => [{ id: 'list-9001', name: 'Probe List', space_name: 'Space', folder_name: null }]),
       listProjectBindings: vi.fn(async () => [...db.projectBindings]),
+      listCompanies: (org: string, tier: string) => db.companies(org, tier),
       linkProject: vi.fn(async (_org: string, input: { projectId: string; listId: string; direction: string }) => {
         db.link(input);
         db.projectBindings = [
@@ -79,6 +81,21 @@ afterEach(() => {
 });
 
 describe('Connect then link ClickUp (AC-EAC-018)', () => {
+  it('does not ask ERP for companies until the Admin opens the company picker', async () => {
+    db.bindings = [{
+      org_id: 'org-1', external_tier: 'erpnext', site_url: 'https://erp.example.com',
+      status: 'active', connected_by: 'admin-1', connected_at: '2026-01-01T00:00:00Z', disconnected_at: null, config: {},
+    } satisfies IntegrationBinding];
+    const user = userEvent.setup();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><ImpersonationProvider realRole="Admin"><MemoryRouter><IntegrationsView /></MemoryRouter></ImpersonationProvider></QueryClientProvider>);
+    await screen.findByRole('button', { name: /^Select Company$/i });
+    expect(db.companies).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /^Select Company$/i }));
+    await user.click(await screen.findByRole('combobox', { name: 'Company' }));
+    expect(await screen.findByRole('option', { name: 'Synthetic company' })).toBeInTheDocument();
+    expect(db.companies).toHaveBeenCalledTimes(1);
+  });
   it('AC-EAC-018: connecting shows the connection and its owner, then linking a project names the list on the project card', async () => {
     const user = userEvent.setup();
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

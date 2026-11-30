@@ -53,6 +53,14 @@ export const listStockItems = (filters: boolean | StockItemFilters = false): Pro
 export interface StockItemTagName { itemId: string; tagName: string }
 export type ReadStockItemTags = () => Promise<StockItemTagName[]>;
 
+/** Start the tag read now and hand back its promise, so a screen's balance read and its tag read go out together. A read nobody awaits
+ * (empty balances, a failed balance read) is not an unhandled rejection; `withStockItemTags` still treats a failed tag read as no tags. */
+export function startTagRead(readTags: ReadStockItemTags): Promise<StockItemTagName[]> {
+  const started = readTags();
+  started.catch(() => undefined);
+  return started;
+}
+
 export async function withStockItemTags<T extends { itemId: string; tagName?: string }>(
   rows: T[], readTags: ReadStockItemTags,
 ): Promise<T[]> {

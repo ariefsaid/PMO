@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import { readOrgColumns } from '@/src/lib/db/orgSettingsBatch';
 import { AppError, assertWriteLanded } from '@/src/lib/appError';
 import { wireValidator, type WireRecord } from '@/src/lib/wireDoc';
 import type { AcStatus, Bands, PerformanceRow, PerformanceWorkOrderStatus } from '@/src/lib/workOrderPerformance';
@@ -76,10 +77,9 @@ export async function getProjectPerformance(projectId: string, asOf?: string): P
 
 /** The organisation's switch and bands; readable by every active member (the panels gate on it). */
 export async function getPerformanceSettings(): Promise<PerformanceSettings> {
-  const { data, error } = await supabase.from('organizations')
-    .select('performance_indices_enabled, performance_band_low, performance_band_high').limit(1);
+  const { data: row, error } = await readOrgColumns<{ performance_indices_enabled?: unknown; performance_band_low?: unknown; performance_band_high?: unknown }>(
+    ['performance_indices_enabled', 'performance_band_low', 'performance_band_high']);
   if (error) throw new AppError(error.message, error.code);
-  const row = data?.[0];
   if (!row) return { enabled: false, bands: DEFAULT_BANDS };
   const fix = (n: unknown, f: string) => (typeof n === 'number' && Number.isFinite(n) ? n.toFixed(2) : band(n, f));
   return {

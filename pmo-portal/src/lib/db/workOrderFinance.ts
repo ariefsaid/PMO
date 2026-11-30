@@ -24,8 +24,10 @@ export interface DashboardWorkOrderCost {
   plan: string | null;
 }
 
-export async function getDashboardWorkOrderCosts(projectIds: readonly string[]): Promise<DashboardWorkOrderCost[]> {
-  const { data, error } = await supabase.rpc('work_order_dashboard_costs', { p_project_ids: [...projectIds] });
+/** `null` asks for every work order the reader's row access shows (migration 2874), so a board need not wait for its list. */
+export async function getDashboardWorkOrderCosts(projectIds: readonly string[] | null): Promise<DashboardWorkOrderCost[]> {
+  // The generated Args type has no nullable form for an array argument; the function takes null (2874).
+  const { data, error } = await supabase.rpc('work_order_dashboard_costs', { p_project_ids: (projectIds ? [...projectIds] : null) as unknown as string[] });
   if (error) throw new AppError(error.message, error.code);
   return data as unknown as DashboardWorkOrderCost[];
 }

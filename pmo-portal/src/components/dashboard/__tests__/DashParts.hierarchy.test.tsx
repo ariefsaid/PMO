@@ -4,6 +4,12 @@ import { MemoryRouter } from 'react-router';
 import { WaitsOnYou } from '../DashParts';
 
 describe('WaitsOnYou rows', () => {
+  it('JOB-T3 shows answered rows while another source is pending', () => {
+    render(<MemoryRouter><WaitsOnYou pending rows={[{ id: 'billing', count: 1, label: 'billing step', href: '/projects', tone: 'warn' }]} onRetry={() => {}} /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: '1 billing step' })).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waits on you.')).toBeNull();
+  });
+
   it('each row reads as its count and what it counts, and opens the place where it is done', () => {
     render(
       <MemoryRouter>

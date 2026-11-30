@@ -22,6 +22,7 @@ export function useTaskGroupMutations(projectId: string) {
     void qc.invalidateQueries({ queryKey: ['milestones', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['tasks', orgId, projectId] });
     void qc.invalidateQueries({ predicate: q => q.queryKey[0] === 'projects-delivery' && q.queryKey[2] === orgId });
+    void qc.invalidateQueries({ queryKey: ['projects-money', orgId, 'list-health'] });
   };
   const create = useMutation({
     mutationFn: (input: TaskGroupInput) => repositories.milestone.createTaskGroup(input, projectId),

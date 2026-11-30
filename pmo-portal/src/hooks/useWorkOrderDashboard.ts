@@ -9,7 +9,7 @@ import { useAllWorkOrders, useProjectWorkOrders } from './useWorkOrders';
 import { useBoqItems } from './useProgressBilling';
 import { useProjectWorkOrderLines, useWorkOrderAcceptances } from './useWorkOrderAcceptances';
 import { useWorkOrderBilling } from './useWorkOrderBilling';
-import { useBoardWorkOrderSteps } from './useBillingSteps';
+import { useDashboardOpenSteps } from './useBillingSteps';
 import { useOpenCloseoutDue } from './useCloseoutChecklist';
 import { useCostDisciplines } from './useWorkOrderCosts';
 import { workOrderDashboardRepository } from '@/src/lib/repositories/workOrderDashboard';
@@ -47,7 +47,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
   const projectItems = useBoqItems(pid);
   const projectAcceptances = useWorkOrderAcceptances(pid);
   const projectBilling = useWorkOrderBilling(pid, canBilling);
-  const steps = useBoardWorkOrderSteps(projectId);
+  const steps = useDashboardOpenSteps(projectId);
   const closeout = useOpenCloseoutDue();
   const disciplines = useCostDisciplines();
 
@@ -62,11 +62,15 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     project_name: 'project_name' in o ? (o.project_name as string | null) : null, end_date: o.end_date,
   })), [orders.data]);
 
-  const costIds = useMemo(() => scoped ? [pid] : [...new Set(costProjectIds ?? workOrders.map((w) => w.project_id))].sort(),
-    [scoped, pid, costProjectIds, workOrders]);
-  const readCosts = Boolean(orgId) && canPlan && costIds.length > 0;
+  // Costs start with the list, not after it: no project filter means "every work order I may see" (null), asked of the database in the
+  // same round as the list. A project tab or a project filter names its projects up front.
+  const costIds = useMemo<readonly string[] | null>(
+    () => scoped ? [pid] : costProjectIds ? [...new Set(costProjectIds)].sort() : null,
+    [scoped, pid, costProjectIds],
+  );
+  const readCosts = Boolean(orgId) && canPlan && (costIds === null || costIds.length > 0);
   const costRead = useQuery({
-    queryKey: ['work-order-plan-vs-actual', orgId, 'dashboard', costIds, currentUser?.id, currentUser?.role],
+    queryKey: ['work-order-plan-vs-actual', orgId, 'dashboard', costIds ?? 'all', currentUser?.id, currentUser?.role],
     queryFn: () => workOrderFinanceRepository.dashboardCosts(costIds),
     enabled: readCosts,
   });

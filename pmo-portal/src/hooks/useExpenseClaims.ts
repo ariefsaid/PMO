@@ -99,7 +99,7 @@ export function useOwnExpenseAdvances() {
  * unrouted (the FR-APR-035 fallback): the inbox then shows them to every approval-rank viewer and the RPC still
  * refuses anyone the route excludes.
  */
-export function useExpenseClaimsAwaitingDecision() {
+export function useExpenseClaimsAwaitingDecision(enabled = true) {
   const orgId = useOrgId();
   return useQuery({
     queryKey: expenseClaimsAwaitingKey(orgId),
@@ -109,7 +109,7 @@ export function useExpenseClaimsAwaitingDecision() {
       const byId = new Map(routes.map((r) => [r.claimId, r]));
       return rows.map((claim) => ({ claim, route: byId.get(claim.id) ?? null }));
     },
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
 }
 

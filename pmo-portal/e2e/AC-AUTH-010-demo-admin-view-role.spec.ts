@@ -1,9 +1,11 @@
-// @e2e-isolation: read-only — seeded demo Admin changes presentation role only; no DB write.
+// @e2e-isolation: self-isolated — presentation role only, then signs out as its own throwaway Admin (global sign-out must not touch shared fixture sessions, #3186).
 import { test, expect } from '@playwright/test';
-import { signIn } from './helpers';
+import { throwawayLike } from './support/throwawaySession';
 
 test('AC-AUTH-010: demo Admin can view the Engineer navigation without changing identity', async ({ page }) => {
-  await signIn(page, 'admin@acme.test');
+  const admin = await throwawayLike('admin@acme.test');
+  try {
+  await admin.signIn(page);
   const nav = page.getByRole('navigation', { name: 'Primary navigation' });
   const administration = page.getByRole('link', { name: 'Administration' });
   await expect(administration).toBeVisible({ timeout: 15_000 });
@@ -35,4 +37,5 @@ test('AC-AUTH-010: demo Admin can view the Engineer navigation without changing 
   await page.getByRole('button', { name: /account menu/i }).click();
   await page.getByRole('menuitem', { name: /sign out/i }).click();
   await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
+  } finally { await admin.cleanup(); }
 });

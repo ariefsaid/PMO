@@ -1,6 +1,6 @@
 // @e2e-isolation: serial — mutates org-global state (see design 2026-07-11-e2e-parallel-isolation).
 import { test, expect, type Page } from '@playwright/test';
-import { signIn } from '../helpers';
+import { throwawayLike } from '../support/throwawaySession';
 import { clearFeatureOverride } from './_orgFeatureHelpers';
 
 /**
@@ -35,7 +35,10 @@ test.setTimeout(120_000);
 
 // The seed has no `org_features` row for incidents (module off by default); the journey writes one. Remove it after the
 // run so the org returns to its plan default instead of keeping an override row that reads "on".
-test.afterEach(() => clearFeatureOverride('incidents'));
+let operator: Awaited<ReturnType<typeof throwawayLike>> | undefined;
+let admin: typeof operator;
+// Own Operator login: its sign-outs are global and would kill the shared fixture session (#3186).
+test.afterEach(async () => { await clearFeatureOverride('incidents'); await operator?.cleanup(); await admin?.cleanup(); operator = admin = undefined; });
 
 /** The Incidents rail nav link (text "Incidents"). */
 const incidentsRail = (page: Page) => page.getByRole('link', { name: /^incidents$/i });
@@ -47,7 +50,8 @@ test(
   'AC-ENT-005: the Operator disables incidents — an org member loses the rail item + /incidents shows the unavailable state, then re-enabling restores both (goal oracle: disable = hide, never destroy)',
   async ({ page }) => {
     // ── Given: the Operator on /administration › Features ──
-    await signIn(page, 'operator@pmo.test');
+    operator = await throwawayLike('operator@pmo.test', { operator: true });
+    await operator.signIn(page);
     await page.goto('/administration');
     // Administration's index lands on Users (#676); the Operator opens Features from the section nav.
     await page.getByRole('main').getByRole('link', { name: /^features$/i }).click();
@@ -77,7 +81,8 @@ test(
     await page.getByRole('button', { name: /account menu/i }).click();
     await page.getByRole('menuitem', { name: /^sign out$/i }).click();
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
-    await signIn(page, 'admin@acme.test');
+    admin = admin ?? await throwawayLike('admin@acme.test');
+    await admin.signIn(page);
 
     // The rail renders on the dashboard. Incidents must be ABSENT (the feature is hidden for this org).
     await expect(incidentsRail(page)).not.toBeVisible({ timeout: 20_000 });
@@ -92,7 +97,7 @@ test(
     await page.getByRole('button', { name: /account menu/i }).click();
     await page.getByRole('menuitem', { name: /^sign out$/i }).click();
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
-    await signIn(page, 'operator@pmo.test');
+    await operator.signIn(page);
     await page.goto('/administration');
     // Administration's index lands on Users (#676); the Operator opens Features from the section nav.
     await page.getByRole('main').getByRole('link', { name: /^features$/i }).click();
@@ -108,7 +113,8 @@ test(
     await page.getByRole('button', { name: /account menu/i }).click();
     await page.getByRole('menuitem', { name: /^sign out$/i }).click();
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
-    await signIn(page, 'admin@acme.test');
+    admin = admin ?? await throwawayLike('admin@acme.test');
+    await admin.signIn(page);
 
     // GOAL ORACLE: the Incidents rail item is back, and /incidents renders the page.
     await expect(incidentsRail(page)).toBeVisible({ timeout: 20_000 });

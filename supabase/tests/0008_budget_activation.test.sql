@@ -10,8 +10,8 @@ insert into auth.users (id, email) values
   ('d0000000-0000-0000-0000-0000000000a2','drafter-act@example.com');
 
 insert into profiles (id, org_id, full_name, email, role) values
-  ('d0000000-0000-0000-0000-0000000000a1','d0000000-0000-0000-0000-000000000001','PM Act','pm-act@example.com','Project Manager'),
-  -- OD-BUDGET-6: v2's drafter — a second person, so the PM may activate it.
+  ('d0000000-0000-0000-0000-0000000000a1','d0000000-0000-0000-0000-000000000001','Finance Act','pm-act@example.com','Finance'),
+  -- OD-BUDGET-6: v2's drafter is a Project Manager, a second person; Finance activates (#1407: a Project Manager drafts, does not activate).
   ('d0000000-0000-0000-0000-0000000000a2','d0000000-0000-0000-0000-000000000001','Drafter Act','drafter-act@example.com','Project Manager');
 
 insert into projects (id, org_id, name, status) values
@@ -27,14 +27,14 @@ insert into budget_versions (id, org_id, project_id, version, name, status, crea
 insert into budget_line_items (org_id, budget_version_id, category, description, budgeted_amount, actual_amount) values
   ('d0000000-0000-0000-0000-000000000001','d2222222-0000-0000-0000-000000000002','Labor','Team costs',500000,0);
 
--- Become the PM.
+-- Become Finance.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"d0000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 -- Activate v2 (Draft → Active).
 select lives_ok(
   $$ select activate_budget_version('d2222222-0000-0000-0000-000000000002') $$,
-  'AC-727: activate_budget_version succeeds for PM on a Draft version');
+  'AC-727: activate_budget_version succeeds for Finance on a Draft version (a Project Manager drafts but does not activate, #1407)');
 
 -- AC-727: v2 is now Active.
 select is(

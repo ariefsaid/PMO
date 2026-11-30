@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { useTranslation } from 'react-i18next';
 import {
   Combobox,
@@ -47,10 +48,11 @@ const ActionItemModal: React.FC<ActionItemModalProps> = ({
   const nameField = form.fieldProps('name');
   const assigneeField = form.fieldProps('assigneeId');
   const endDateField = form.fieldProps('endDate');
+  const roleLabel = usePersonRoleLabel();
   const assigneeOptions: ComboboxOption[] = (profiles ?? []).map((profile) => ({
     value: profile.id,
     label: profile.full_name,
-    sub: profile.role,
+    sub: roleLabel(profile),
   }));
   const selectedAssignee = assigneeOptions.find((option) => option.value === assigneeField.value) ?? null;
   const [saveError, setSaveError] = useState<SubmitError | null>(null);

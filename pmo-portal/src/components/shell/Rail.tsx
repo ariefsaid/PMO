@@ -1,4 +1,5 @@
 import { RailDrawerContext } from './railDrawerContext';
+import { useAfterFirstData } from './afterFirstDataContext';
 import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -287,7 +288,7 @@ export const Rail: React.FC<RailProps> = React.memo(function Rail(props) {
 });
 
 const RailWithDecisionStanding: React.FC<RailProps> = (props) => {
-  const offered = useApprovalsEntryOffered();
+  const offered = useApprovalsEntryOffered(useAfterFirstData());
   return <RailContent {...props} hasEligibleTimesheets={offered} />;
 };
 
@@ -316,10 +317,13 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   // the deployment turned off, and flipping the env var still hides the surface for every org.
   const userViewsEnabled = useFeature('user_views');
   // The saved-views read only runs for an org that has the module (the rail is on every page).
-  const { data: userViews } = useUserViews(userViewsEnabled);
+  // The rail's own facts start after the opening screen's data (the shell's AfterFirstData gate):
+  // same figures, a moment later — they are not needed to use the first screen.
+  const afterFirstData = useAfterFirstData();
+  const { data: userViews } = useUserViews(userViewsEnabled && afterFirstData);
   const agentAssistantEnabled = useFeature('agent_assistant');
-  const leaveEnabled = useLeaveEnabled();
-  const safetyEnabled = useSafetyMenuOn();
+  const leaveEnabled = useLeaveEnabled(afterFirstData);
+  const safetyEnabled = useSafetyMenuOn(afterFirstData);
   const terms = useTerms();
   // The person's function (HR, safety, stock…) orders the menu by what they do daily; absent for a legacy account.
   const authCtx = useContext(AuthContext);
@@ -332,7 +336,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const isOperator = useIsOperator();
   // The people-documents capability reaches the People register (the person list and their documents) from an officer level too.
   const holdsPersonDocuments = roleHasCapability(useBuiltInRoleKey(), 'people_documents_view');
-  const mayOrderPurchases = useMayOrderPurchases();
+  const mayOrderPurchases = useMayOrderPurchases(afterFirstData);
   const railId = useId().replaceAll(':', '');
   const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
   const scrollRegionRef = useRef<HTMLDivElement>(null);
@@ -375,7 +379,11 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     const region = scrollRegionRef.current;
     if (!region) return;
     const reveal = () => {
-      const active = region.querySelector<HTMLElement>('a[aria-current="page"]');
+      // Late entitlement reads re-run this effect: never pull the scroll away from a destination the keyboard is on.
+      const focused = document.activeElement;
+      const active = focused instanceof HTMLElement && focused !== region && region.contains(focused)
+        ? focused
+        : region.querySelector<HTMLElement>('a[aria-current="page"]');
       if (!active) return false;
       active.scrollIntoView?.({ block: 'nearest' });
       return true;

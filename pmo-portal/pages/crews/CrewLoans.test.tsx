@@ -20,7 +20,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 vi.mock('@/src/hooks/useCrews', () => ({
   useCrews: () => ({ data: [{ id: 'a', code: 'A1', name: 'Home crew', archived_at: null }, { id: 'b', code: 'B1', name: 'Host crew', archived_at: null }] }),
   useCrewSchedule: (crewId: string | null) => ({ data: crewId === 'b' ? h.schedule : [] }),
-  useCrewWorkers: () => ({ data: [{ id: 'w1', display_name: 'Lent Worker' }] }),
+  useCrewWorkersByIds: () => ({ data: [{ id: 'w1', display_name: 'Lent Worker' }] }),
   useCrewMembers: (crewId: string | null) => ({ data: crewId === 'a' ? [{ id: 'm1', crew_id: 'a', worker_id: 'w1', valid_from: '2000-01-01', valid_to: null }] : [] }),
 }));
 vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => ({ data: h.enabled }) }));

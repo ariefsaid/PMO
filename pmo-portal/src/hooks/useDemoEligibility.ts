@@ -22,9 +22,9 @@ import { SERVER_SESSION_STALE_TIME } from '@/src/lib/queryPolicies';
  * background checks keep the already verified selection until their result settles. The provider clears
  * any stale view-as selection when eligibility disappears (AC-AUTH-015).
  */
-export function useDemoEligibility(): DemoEligibility {
+export function useDemoEligibility(gated = true): DemoEligibility {
   const { currentUser, role } = useAuth();
-  const enabled = Boolean(currentUser) && role === 'Admin';
+  const enabled = gated && Boolean(currentUser) && role === 'Admin';
   const orgId = currentUser?.org_id;
   const settled = useRef({ orgId, enabled, hasVerified: false });
   if (settled.current.orgId !== orgId || settled.current.enabled !== enabled) {

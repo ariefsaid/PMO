@@ -1,10 +1,14 @@
 import { supabase } from '@/src/lib/supabase/client';
 
 /**
- * Setting readers that fire in the same moment (a screen asking for five switches, the shell asking for the
- * leave and module settings) share ONE `organizations` request: each asks for its columns, the union is selected
- * once, and every reader takes its own columns from the row. Nothing is kept after the batch resolves, so
- * freshness is unchanged; the same table grant and row policy apply, so each caller reads what it read before.
+ * ONE shared organisation read per screen open (#3051). Setting readers that fire in the same moment (a screen asking
+ * for five switches, the shell asking for the leave and module settings) share ONE `organizations` request: each asks
+ * for its columns, the union is selected once (with the shell's own columns, `SHELL_ORG_COLUMNS`, whenever one of them is asked for), and every
+ * reader takes its own columns from the row. A reader of the shell's columns that asks a moment later (currency and
+ * locale, lifecycle, leave, people-and-crews module) takes them from that row for `SHARE_MS` instead of asking again.
+ * Any other setting is always read fresh. The share is dropped on a sign-in, sign-out or token change and on every
+ * mutation (a saved setting reads back new), and a read that began before such a moment is never kept. The same table
+ * grant and row policy apply, so each caller reads what it read before.
  *
  * The shared read uses only `.select(columns)`. If it fails in any way (an error, a thrown exception, an
  * unexpected response), each reader runs its own single read exactly as it did before, so one failure cannot
@@ -19,8 +23,63 @@ const isRow = (value: unknown): value is Row => typeof value === 'object' && val
 interface Batch { columns: Set<string>; readers: number; strict: boolean; result: Promise<Shared> }
 let open: Batch | null = null;
 
+/**
+ * The columns every signed-in screen needs in its first second (currency and locale, lifecycle, leave, people-and-crews
+ * module). Every shared read fetches them with whatever else was asked, so one request serves the shell's readers.
+ */
+export const SHELL_ORG_COLUMNS = [
+  'default_currency', 'default_locale', 'default_number_locale', 'default_timezone', 'lifecycle_state',
+  'leave_requests_enabled', 'leave_approver_role', 'module_people_crews',
+] as const;
+
+/** How long a finished read serves later readers of columns it already holds. */
+const SHARE_MS = 5_000;
+interface Recent { at: number; columns: Set<string>; result: Promise<Shared> }
+let recent: Recent[] = [];
+let epoch = 0;
+let watchingAuth = false;
+
+/** Forget every kept read; a read already in flight is not kept when it lands. */
+export function invalidateOrgReads(): void {
+  epoch += 1;
+  recent = [];
+}
+
+let lastUserId: string | null | undefined; // undefined: none seen yet; null: signed out
+/**
+ * The listener's start-up calls (INITIAL_SESSION, and SIGNED_IN / TOKEN_REFRESHED for the session already in use) change
+ * nothing the kept read depends on: the organisation is the same. A different user, a sign-out or a profile change drops it.
+ */
+function watchAuth(): void {
+  if (watchingAuth) return;
+  watchingAuth = true;
+  supabase.auth?.onAuthStateChange?.((event?: string, session?: { user?: { id?: string } } | null) => {
+    const userId = session?.user?.id;
+    const same = userId !== undefined && (lastUserId === undefined || lastUserId === userId);
+    if (userId !== undefined) lastUserId = userId;
+    else if (event === 'SIGNED_OUT') lastUserId = null;
+    if (event === 'INITIAL_SESSION' || (same && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED'))) return;
+    invalidateOrgReads();
+  });
+}
+
+/** Only the shell's own columns are ever served from a kept read; every other setting is read fresh, as before. */
+const SHELL_SET: ReadonlySet<string> = new Set(SHELL_ORG_COLUMNS);
+
+function kept(columns: readonly string[]): Promise<Shared> | null {
+  if (!columns.every((c) => SHELL_SET.has(c))) return null;
+  const now = Date.now();
+  recent = recent.filter((r) => now - r.at < SHARE_MS);
+  const hit = recent.find((r) => columns.every((c) => r.columns.has(c)));
+  return hit ? hit.result : null;
+}
+
 function join(columns: readonly string[], strict: boolean): Promise<Shared> {
+  watchAuth();
   if (!open) {
+    const hit = kept(columns);
+    if (hit) return hit;
+    const startedAt = epoch; // a read that begins before an invalidation is not kept
     const batch: Batch = {
       columns: new Set(), readers: 0, strict: false,
       result: new Promise<Shared>((resolve) => {
@@ -28,15 +87,23 @@ function join(columns: readonly string[], strict: boolean): Promise<Shared> {
           if (open === batch) open = null; // later readers start a new batch
           const readers = batch.readers;
           try {
+            // A read that includes any shell column carries all of them and two rows, so any later reader of those is served from it.
+            const shell = [...batch.columns].some((c) => SHELL_SET.has(c));
+            const asked = new Set(shell ? [...batch.columns, ...SHELL_ORG_COLUMNS] : batch.columns);
+            // The read is shared from the moment it starts (a reader arriving while it is in flight waits for it).
+            const entry: Recent | null = shell && startedAt === epoch ? { at: Date.now(), columns: asked, result: batch.result } : null;
+            if (entry) recent.push(entry);
+            const drop = () => { recent = recent.filter((r) => r !== entry); };
             // Two rows only when a reader must see a second visible organisation (the `.maybeSingle()` readers).
-            const res = await supabase.from('organizations').select([...batch.columns].join(',')).limit(batch.strict ? 2 : 1);
-            if (!res || !('data' in res)) { resolve({ rows: null, error: null, readers }); return; }
-            if (res.error) { resolve({ rows: null, error: res.error, readers }); return; }
+            const res = await supabase.from('organizations').select([...asked].join(',')).limit(shell || batch.strict ? 2 : 1);
+            if (!res || !('data' in res)) { drop(); resolve({ rows: null, error: null, readers }); return; }
+            if (res.error) { drop(); resolve({ rows: null, error: res.error, readers }); return; }
             const rows: Row[] = [];
             const list: unknown[] = Array.isArray(res.data) ? res.data : res.data ? [res.data] : [];
             for (const row of list) if (isRow(row)) rows.push(row);
             resolve({ rows, error: null, readers });
           } catch {
+            recent = recent.filter((r) => r.result !== batch.result);
             resolve({ rows: null, error: null, readers });
           }
         }, 0);
@@ -69,7 +136,7 @@ async function single(columns: readonly string[], opts: { strict: boolean; limit
 }
 
 /** The first visible organisation's row with the given columns (the `.limit(1)` read); `data` is null when none is visible. */
-export async function readOrgColumns<T = Row>(columns: readonly string[]): Promise<OrgRead<T>> {
+export async function readOrgColumns<T = Row>(columns: readonly string[], ): Promise<OrgRead<T>> {
   const shared = await join(columns, false);
   if (needsOwnRead(shared)) return (await single(columns, { strict: false, limit: true })) as OrgRead<T>;
   if (shared.error) return { data: null, error: shared.error };

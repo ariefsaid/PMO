@@ -44,6 +44,8 @@ vi.mock('@/src/hooks/useProjectsDelivery', () => ({
 vi.mock('@/src/hooks/useProjectsMoneyCollection', () => ({
   useProjectsMoneyCollection: () => ({ data: {}, isPending: false, isError: false, refetch: vi.fn() }),
 }));
+vi.mock('@/src/hooks/useProjectListHealth', () => ({ useProjectListHealth: () => ({ data: {}, isPending: false, fetchStatus: 'idle', isError: false, refetch: vi.fn() }) }));
+vi.mock('./projects/projectExportData', () => ({ readProjectExportData: async () => ({ money: {}, delivery: {} }) }));
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'u-pm', org_id: 'org-1' }, role: roleBox.value }),
 }));
