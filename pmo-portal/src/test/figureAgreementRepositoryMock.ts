@@ -1,5 +1,7 @@
 import { figureAgreementFixture as fixture } from './fixtures/figureAgreement';
 import type { CanonicalBudgetReading } from '@/src/lib/db/projectMoney';
+import type { Role } from '@/src/auth/AuthContext';
+import { homeNeedsSnapshot } from './homeNeedsSnapshot';
 
 let procurementOverride: Array<Record<string, unknown>> | undefined;
 export function setFigureAgreementProcurementOverride(rows: Array<Record<string, unknown>> | undefined): void { procurementOverride = rows; }
@@ -205,4 +207,19 @@ export function createFigureAgreementRepositoryModule<T extends { repositories: 
   };
 
   return { ...actual, repositories };
+}
+
+/**
+ * The Project Manager's home reads their projects and budget positions from the one home snapshot. Composed here from the
+ * same repository answers the other screens use, so every surface still agrees on one reading. Other roles' homes stay
+ * unanswered (as before: this harness never gave them a snapshot).
+ */
+export async function figureAgreementHomeNeeds(homeRole?: Role) {
+  if (homeRole !== 'Project Manager') throw new Error('The figure-agreement harness answers the Project Manager home only');
+  const { repositories } = await import('@/src/lib/repositories') as unknown as {
+    repositories: { dashboard: { pmProjects: () => Promise<Array<{ id: string }>> }; projectMoney: { budgetPositions: (ids: string[]) => Promise<Record<string, unknown>> } };
+  };
+  const pmProjects = await repositories.dashboard.pmProjects();
+  const pmBudgetPositions = await repositories.projectMoney.budgetPositions(pmProjects.map((project) => project.id));
+  return homeNeedsSnapshot({ pmProjects, pmBudgetPositions });
 }
