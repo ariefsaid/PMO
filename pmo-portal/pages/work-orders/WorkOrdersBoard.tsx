@@ -249,7 +249,7 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
       {all.figuresError && (
         <p className="mt-2 text-control text-muted-foreground" role="status">
           {t('all.figuresError', "Some figures couldn't load.")}{' '}
-          <button type="button" className="font-medium text-primary-text hover:underline" onClick={all.retryFigures}>{ts('ui.listState.retry', 'Retry')}</button>
+          <button type="button" className="font-medium text-primary-text hover:underline" onClick={() => { void all.retryFigures(); }}>{ts('ui.listState.retry', 'Retry')}</button>
         </p>
       )}
       {creating && projectChoices.data && (
