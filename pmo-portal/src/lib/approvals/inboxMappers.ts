@@ -10,6 +10,7 @@ import { expenseClaimsAwaitingFromRaw } from '@/src/lib/db/expenseClaims';
 import { toSalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import type { listAwaitingImprest } from '@/src/lib/db/imprest';
+import type { PushNeedingAttention } from '@/src/lib/db/timesheetPush';
 
 /**
  * N7: each kind's rows out of the one `approvals_inbox()` read, shaped exactly as that kind's own list read returned them.
@@ -27,6 +28,8 @@ export const timesheetsAwaitingOf = (i: ApprovalsInboxRaw, selfId: string, role:
   finishAwaitingApproval(inboxRows(i, 'timesheets') as unknown as Parameters<typeof finishAwaitingApproval>[0], selfId, role);
 export const reopenableOf = (i: ApprovalsInboxRaw, selfId: string, role: TimesheetApprovalViewerRole | null) =>
   finishReopenableApproved(inboxRows(i, 'reopenable') as unknown as Parameters<typeof finishReopenableApproved>[0], selfId, role);
+
+export const pushesNeedingAttentionOf = (i: ApprovalsInboxRaw) => inboxRows(i, 'pushes') as unknown as PushNeedingAttention[];
 
 export const requestedProcurementsOf = (i: ApprovalsInboxRaw): ProcurementWithRefs[] =>
   attachRawApprovalRoutes(inboxRows(i, 'procurements') as { id: string }[], inboxRows(i, 'procurementRoutes', 'procurements')) as unknown as ProcurementWithRefs[];

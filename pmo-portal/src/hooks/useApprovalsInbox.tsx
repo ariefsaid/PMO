@@ -7,7 +7,7 @@ import { readApprovalsInbox, type ApprovalsInboxRaw } from '@/src/lib/db/approva
 const FED_ROOTS = new Set([
   'procurements', 'timesheets-awaiting', 'timesheets-reopenable-approved', 'expense-claims-awaiting', 'imprest-awaiting', 'salesInvoices',
   'leave-requests', 'medical-releases', 'medical-release-can-enter', 'material-requests', 'work-order-acceptances',
-  'waiting-decisions', 'decision-standing',
+  'waiting-decisions', 'decision-standing', 'timesheet-pushes-attention',
 ]);
 const SHARED_WINDOW_MS = 10_000;
 const inboxKey = (orgId: string | undefined, userId: string | undefined, role: string | null) => ['approvals-inbox', orgId, userId, role] as const;

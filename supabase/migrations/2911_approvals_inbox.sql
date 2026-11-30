@@ -116,6 +116,19 @@ begin
     v_out := v_out || jsonb_build_object('reopenable', v_part);
   exception when others then v_failed := v_failed || '"reopenable"'::jsonb; end;
 
+  -- ── ERP pushes that failed or are held (the "needs attention" strip): mirror rows with their sheet's week and owner ─────
+  begin
+    select coalesce(jsonb_agg(jsonb_build_object(
+        'timesheet_id', m.timesheet_id, 'push_state', m.push_state, 'push_error', m.push_error, 'ts_number', m.ts_number,
+        'week_start_date', coalesce(t.week_start_date::text, ''), 'approved_by', t.approved_by,
+        'owner_name', coalesce(o.full_name, 'Unknown')) order by m.id), '[]') into v_part
+      from public.timesheet_erp_mirror m
+      left join public.timesheets t on t.id = m.timesheet_id
+      left join public.profiles o on o.id = t.user_id
+     where m.push_state in ('failed', 'held');
+    v_out := v_out || jsonb_build_object('pushes', v_part);
+  exception when others then v_failed := v_failed || '"pushes"'::jsonb; end;
+
   -- ── procurement cases waiting for a decision, with their routing hints ─────────────────────
   if v_role in ('Admin', 'Executive', 'Project Manager', 'Finance') then
     begin

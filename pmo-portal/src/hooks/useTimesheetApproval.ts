@@ -10,7 +10,7 @@ export { awaitingApprovalKey } from './approvalsQueryKeys';
 import type { PushNeedingAttention, TimesheetPushState } from '@/src/lib/db/timesheetPush';
 import { listEmployeeMatchReview } from '@/src/lib/repositories/employeeMatchReview';
 import { useInboxQueryFn } from './useApprovalsInbox';
-import { reopenableOf, timesheetsAwaitingOf } from '@/src/lib/approvals/inboxMappers';
+import { pushesNeedingAttentionOf, reopenableOf, timesheetsAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 
 /**
  * P3b (FR-TSP-006, ADR-0059 §3.2): the ERP push is a CONSEQUENCE of approval, dispatched via the
@@ -236,9 +236,10 @@ export function usePushesNeedingAttention() {
   const userId = currentUser?.id;
   const queryClient = useQueryClient();
 
+  const queryFn = useInboxQueryFn(() => repositories.timesheet.listPushesNeedingAttention(), pushesNeedingAttentionOf);
   const query = useQuery<PushNeedingAttention[]>({
     queryKey: pushesAttentionKey(orgId),
-    queryFn: () => repositories.timesheet.listPushesNeedingAttention(),
+    queryFn,
     enabled: Boolean(orgId),
   });
 

@@ -7,7 +7,7 @@
 -- narrowing or price gate turns an assertion red. Arrays are compared as sets (PostgREST's embedded
 -- arrays and list orders carry no promise beyond the ones the page re-sorts itself).
 begin;
-select plan(43);
+select plan(44);
 
 -- ── organisations and people ──────────────────────────────────────────────
 insert into organizations (id, name, default_currency, leave_requests_enabled, leave_approver_role) values
@@ -155,6 +155,8 @@ insert into timesheet_entries (id, org_id, timesheet_id, project_id, entry_date,
   ('29110000-0000-0000-0000-0000000000e6','29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000d7','29110000-0000-0000-0000-00000000000c',(date_trunc('week', current_date)::date - 14),6);
 insert into timesheet_erp_mirror (org_id, timesheet_id, ts_number, push_state) values
   ('29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000d7','TS-0001','pushed');
+insert into timesheet_erp_mirror (org_id, timesheet_id, ts_number, push_state, push_error) values
+  ('29110000-0000-0000-0000-00000000000a','29110000-0000-0000-0000-0000000000e1','TS-0009','failed','ERP said no');
 insert into external_command_outbox (org_id, domain, pmo_record_id, idempotency_key, external_tier, operation, state) values
   ('29110000-0000-0000-0000-00000000000a','timesheets','29110000-0000-0000-0000-0000000000e1','k-inflight','erpnext','create','pending'),
   ('29110000-0000-0000-0000-00000000000a','timesheets','29110000-0000-0000-0000-0000000000d7','k-done','erpnext','create','confirmed');
@@ -269,6 +271,15 @@ begin
                        else o.manager_id = p_uid end
      order by t.week_start_date desc limit 100) x;
   v_out := v_out || jsonb_build_object('reopenable', v_part);
+
+  -- the "needs attention" strip: failed or held pushes, joined to their sheet's week and owner
+  select coalesce(jsonb_agg(jsonb_build_object('timesheet_id', m.timesheet_id, 'push_state', m.push_state, 'push_error', m.push_error, 'ts_number', m.ts_number,
+           'week_start_date', coalesce(t.week_start_date::text, ''), 'approved_by', t.approved_by, 'owner_name', coalesce(o.full_name, 'Unknown'))), '[]') into v_part
+    from public.timesheet_erp_mirror m
+    left join public.timesheets t on t.id = m.timesheet_id
+    left join public.profiles o on o.id = t.user_id
+   where m.push_state in ('failed', 'held');
+  v_out := v_out || jsonb_build_object('pushes', v_part);
 
   if p_role in ('Admin', 'Executive', 'Project Manager', 'Finance') then
     -- Requested purchases: the masked view unless the organisation switched price hiding off
@@ -424,6 +435,7 @@ select is(jsonb_array_length(public.approvals_inbox() -> 'timesheets'), 2, 'Admi
 select is(jsonb_array_length(public.approvals_inbox() -> 'reopenable'), 2, 'Admin: two Approved sheets inside the 90-day window (the 140-day-old one is out)');
 select is((select r -> 'mirror' ->> 'ts_number' from jsonb_array_elements(public.approvals_inbox() -> 'reopenable') r where r ->> 'id' = '29110000-0000-0000-0000-0000000000d7'), 'TS-0001', 'the pushed sheet carries its ERP mirror');
 select is((select r ->> 'push_command_state' from jsonb_array_elements(public.approvals_inbox() -> 'reopenable') r where r ->> 'id' = '29110000-0000-0000-0000-0000000000e1'), 'pending', 'a push still in flight shows its command state (a settled one does not)');
+select is((public.approvals_inbox() -> 'pushes' -> 0 ->> 'owner_name') || '/' || (public.approvals_inbox() -> 'pushes' -> 0 ->> 'push_state'), 'A Eng/failed', 'Admin: the failed ERP push names its sheet''s owner');
 set local request.jwt.claims = '{"sub":"29110000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select is(jsonb_array_length(public.approvals_inbox() -> 'timesheets'), 1, 'Executive: only the unmanaged owner''s sheet');
 set local request.jwt.claims = '{"sub":"29110000-0000-0000-0000-0000000000a3","role":"authenticated"}';

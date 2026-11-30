@@ -12,6 +12,7 @@ const h = vi.hoisted(() => {
     procurements: vi.fn(async () => [{ id: 'own-p' }]),
     awaiting: vi.fn(async () => [{ id: 'own-t' }]),
     reopenable: vi.fn(async () => [{ id: 'own-r' }]),
+    pushes: vi.fn(async () => []),
     expenseList: vi.fn(async () => ({ rows: [{ id: 'own-c' }], truncated: false })),
     expenseRoutes: vi.fn(async () => []),
     imprest: vi.fn(async () => ({ plans: [], replenishments: [] })),
@@ -34,7 +35,7 @@ vi.mock('@/src/lib/db/approvalsInbox', async (importOriginal) => ({ ...(await im
 vi.mock('@/src/lib/repositories', () => ({
   repositories: {
     procurement: { list: h.own.procurements },
-    timesheet: { listAwaitingApproval: h.own.awaiting, listReopenableApproved: h.own.reopenable },
+    timesheet: { listAwaitingApproval: h.own.awaiting, listReopenableApproved: h.own.reopenable, listPushesNeedingAttention: h.own.pushes },
     expenseClaim: { list: h.own.expenseList, routes: h.own.expenseRoutes },
     imprest: { listAwaitingImprest: h.own.imprest },
     workOrderAcceptance: { listAwaitingConfirmation: h.own.acceptances },
@@ -51,7 +52,7 @@ vi.mock('@/src/lib/db/waitingDecisions', async (importOriginal) => ({
 
 import { ApprovalsInboxProvider } from './useApprovalsInbox';
 import { useProcurements } from './useProcurements';
-import { useReopenableApprovedTimesheets, useTimesheetsAwaitingApproval } from './useTimesheetApproval';
+import { usePushesNeedingAttention, useReopenableApprovedTimesheets, useTimesheetsAwaitingApproval } from './useTimesheetApproval';
 import { useExpenseClaimsAwaitingDecision } from './useExpenseClaims';
 import { useImprestAwaiting } from './useImprest';
 import { useAcceptancesAwaitingConfirmation } from './useWorkOrderAcceptances';
@@ -64,6 +65,7 @@ const everyKind = () => ({
   proc: useProcurements({ status: 'Requested' }),
   timesheets: useTimesheetsAwaitingApproval(),
   reopenable: useReopenableApprovedTimesheets(),
+  pushes: usePushesNeedingAttention(),
   expenses: useExpenseClaimsAwaitingDecision(true),
   imprest: useImprestAwaiting(true),
   bast: useAcceptancesAwaitingConfirmation(true),
@@ -81,6 +83,7 @@ const inbox = (over: Record<string, unknown> = {}) => ({
   standing: true,
   material: [], acceptances: [], leave: [], medical: [], medicalCanEnter: true,
   timesheets: [], reopenable: [],
+  pushes: [{ timesheet_id: 't1', push_state: 'failed', push_error: 'x', ts_number: null, week_start_date: '2026-11-16', approved_by: null, owner_name: 'Ayu' }],
   procurements: [{ id: 'p1', status: 'Requested' }], procurementRoutes: [],
   expenses: [{ id: 'c1' }], expenseRoutes: [],
   imprestPlans: [], imprestReplenishments: [],
@@ -101,7 +104,7 @@ beforeEach(() => {
 });
 
 describe('approvals inbox: one request for every list on the page', () => {
-  it('AC-N7-010 twelve lists are served by ONE inbox request; none makes its own read', async () => {
+  it('AC-N7-010 thirteen lists are served by ONE inbox request; none makes its own read', async () => {
     const { result } = renderHook(everyKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(h.read).toHaveBeenCalledTimes(1);
@@ -111,6 +114,7 @@ describe('approvals inbox: one request for every list on the page', () => {
     expect(result.current.decisions.data).toEqual([{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'T', createdAt: '2026-11-01T00:00:00Z' }]);
     expect(result.current.standing.data).toBe(true);
     expect(result.current.canEnter).toBe(true);
+    expect(result.current.pushes.data?.map((x) => x.owner_name)).toEqual(['Ayu']);
   });
 
   it('AC-N7-011 off the Approvals page every list keeps its own read and the inbox is never asked', async () => {

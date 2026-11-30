@@ -22,6 +22,7 @@ export interface ApprovalsInboxRaw {
   medicalCanEnter?: boolean;
   timesheets?: RawRows;
   reopenable?: RawRows;
+  pushes?: RawRows;
   procurements?: RawRows;
   procurementRoutes?: RawRows;
   expenses?: RawRows;
@@ -49,7 +50,7 @@ export async function readApprovalsInbox(viewRole: Role | null): Promise<Approva
     failed: data.failed.filter((kind): kind is string => typeof kind === 'string'),
     decisions: rowsOf(data.decisions), standing: flagOf(data.standing), material: rowsOf(data.material),
     acceptances: rowsOf(data.acceptances), leave: rowsOf(data.leave), medical: rowsOf(data.medical), medicalCanEnter: flagOf(data.medicalCanEnter),
-    timesheets: rowsOf(data.timesheets), reopenable: rowsOf(data.reopenable),
+    timesheets: rowsOf(data.timesheets), reopenable: rowsOf(data.reopenable), pushes: rowsOf(data.pushes),
     procurements: rowsOf(data.procurements), procurementRoutes: rowsOf(data.procurementRoutes),
     expenses: rowsOf(data.expenses), expenseRoutes: rowsOf(data.expenseRoutes),
     imprestPlans: rowsOf(data.imprestPlans), imprestReplenishments: rowsOf(data.imprestReplenishments),
@@ -57,7 +58,7 @@ export async function readApprovalsInbox(viewRole: Role | null): Promise<Approva
   };
 }
 
-type RowKind = 'decisions' | 'material' | 'acceptances' | 'leave' | 'medical' | 'timesheets' | 'reopenable' | 'procurements'
+type RowKind = 'decisions' | 'material' | 'acceptances' | 'leave' | 'medical' | 'timesheets' | 'reopenable' | 'pushes' | 'procurements'
   | 'procurementRoutes' | 'expenses' | 'expenseRoutes' | 'imprestPlans' | 'imprestReplenishments' | 'invoices';
 
 /** The raw rows of one kind (empty when the caller's role never read that kind), or the failure that kind alone had. */
