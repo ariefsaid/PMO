@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, ListState, SearchMini, StatusPill, Toolbar, useUrlFilters, isMostUrgentLateRow, type Column } from '@/src/components/ui';
+import { Button, DataTable, ListPage, ListState, SearchMini, SelectField, StatusPill, Toolbar, useUrlFilters, isMostUrgentLateRow, type Column } from '@/src/components/ui';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useFinanceAccess } from '@/src/components/finance/useFinanceAccess';
@@ -17,6 +18,8 @@ import { initials } from '@/src/lib/initials';
 import { usePaymentChannelNames, usePaymentChannelsOn } from '@/src/hooks/usePaymentChannels';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { usePayablesPagePosition } from '@/src/hooks/usePayablesPagePosition';
+import { usePayablesHoldStates, useThreeWayMatchOn } from '@/src/hooks/useThreeWayMatch';
+import { payablesBillStatus, type PayablesBillStatus } from '@/src/lib/finance/financePosition';
 import { NewVendorBillDialog } from './NewVendorBillDialog';
 import { usePermission } from '@/src/auth/usePermission';
 
@@ -24,6 +27,11 @@ import { usePermission } from '@/src/auth/usePermission';
 const AGEING_PANEL = 'panel-card mb-5 min-w-0 p-[var(--space-content-inset)]';
 
 type PayableRow = FinancePosition['payables'][number];
+
+/** #3232: the bill status words, in the reader's language through i18n; the English words as fallback defaults. */
+const BILL_STATUS_WORDS: Record<PayablesBillStatus, string> = { held: 'Held', scheduled: 'Scheduled', awaiting: 'Awaiting payment' };
+const billStatusWord = (t: TFunction, status: PayablesBillStatus): string =>
+  t(`financeHub:hub.fix.payables.status.${status}`, { defaultValue: BILL_STATUS_WORDS[status] });
 
 /** Known unpaid balances by currency; unknown balances are counted separately, never as zero. */
 function currencyTotals(rows: PayableRow[]): Record<string, number> {
@@ -63,15 +71,19 @@ const PayablesPage: React.FC = () => {
   const orgCurrency = currencyState.isResolved ? currencyState.currency : null;
   const home = orgCurrency ?? 'IDR';
   const { exportXlsx, busy } = useExport();
-  // R2: the search box is URL-owned (`?q=`) so Back/refresh (and a shared link) keep it.
-  const { values, setFilter } = useUrlFilters(['q', 'overdue']);
+  // R2: the search box is URL-owned (`?q=`) so Back/refresh (and a shared link) keep it; the bill-status filter
+  // is URL-owned the same way (#3232).
+  const { values, setFilter } = useUrlFilters(['q', 'overdue', 'status']);
   const search = values.q;
   const setSearch = (value: string) => setFilter('q', value);
   const overdueFilter = values.overdue === 'true';
+  const statusFilter = values.status;
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [newBillOpen, setNewBillOpen] = useState(false);
-  // UX only: the database decides who may record a supplier bill.
-  const canRecordBill = usePermission()('create', 'procurementInvoice');
+  // UX only: the database decides who may record a supplier bill, and who may read a bill's match.
+  const may = usePermission();
+  const canRecordBill = may('create', 'procurementInvoice');
+  const canViewMatch = may('view', 'billMatch');
 
   const projectManagers = useMemo(() => new Map((projects.data ?? []).map((project) => [project.id, project.pm?.full_name ?? ''])), [projects.data]);
   const query = search.trim().toLocaleLowerCase();
@@ -81,13 +93,20 @@ const PayablesPage: React.FC = () => {
     return [procurement.vendor?.name, procurement.title, procurement.code, procurement.project?.name, procurement.project?.short_name, manager]
       .some((value) => value?.toLocaleLowerCase().includes(query));
   }), [payablesPosition.payables, projectManagers, query]);
+  // #3232: whether payment on each row's bills is held by the three-way match — the gate's own answer, one read.
+  // Off while the match is off (then nothing is held) or this reader may not see matches.
+  const { on: matchOn } = useThreeWayMatchOn(canViewMatch);
+  const holdIds = useMemo(() => searchRows.map((row) => row.procurement.id), [searchRows]);
+  const holds = usePayablesHoldStates(holdIds, canViewMatch && matchOn);
+  const statusOf = useCallback((row: PayableRow): PayablesBillStatus => payablesBillStatus(row, holds.data?.get(row.procurement.id) === true), [holds.data]);
   const lateRows = useMemo(
     () => searchRows
       .filter((row) => row.ageDays !== null && row.ageDays > 90)
       .sort((a, b) => (b.ageDays ?? 0) - (a.ageDays ?? 0)),
     [searchRows],
   );
-  const visibleRows = overdueFilter ? lateRows : searchRows;
+  const statusFiltered = statusFilter ? searchRows.filter((row) => statusOf(row) === statusFilter) : searchRows;
+  const visibleRows = overdueFilter ? lateRows.filter((row) => !statusFilter || statusOf(row) === statusFilter) : statusFiltered;
   const tablePending = isPending || (overdueFilter && agePending);
   const tableError = isError || (overdueFilter && ageError);
   const overdueCountAvailable = !isPending && !isError && !agePending && !ageError;
@@ -135,6 +154,19 @@ const PayablesPage: React.FC = () => {
       exportValue: (row: PayableRow) => channelNames.data?.[row.procurement.id] ?? '',
     }] : []),
     {
+      // #3232: each bill's payment state — held by the match, waiting scheduled, or awaiting payment.
+      key: 'status',
+      header: t('financeHub:hub.fix.payables.statusHeader', 'Status'),
+      kind: 'status',
+      size: 150,
+      cell: (row) => {
+        const status = statusOf(row);
+        const variant = status === 'held' ? 'lost' : status === 'scheduled' ? 'warn' : 'neutral';
+        return <StatusPill variant={variant}>{billStatusWord(t, status)}</StatusPill>;
+      },
+      exportValue: (row) => billStatusWord(t, statusOf(row)),
+    },
+    {
       key: 'age',
       header: t('financeHub:hub.invoiceAge', 'Invoice age'),
       kind: 'status',
@@ -162,7 +194,7 @@ const PayablesPage: React.FC = () => {
       cell: (row) => row.amount === null ? null : formatTableMoney(row.amount / 100, row.procurement.currency),
       exportValue: (row) => (row.amount === null ? '' : row.amount / 100),
     },
-  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t]);
+  ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t, statusOf]);
 
   const totalValues = useMemo(() => currencyTotals(visibleRows), [visibleRows]);
   const totals = (isPending || isError ? [] : Object.entries(totalValues)).map(([currency, amount]) => ({
@@ -232,6 +264,23 @@ const PayablesPage: React.FC = () => {
       <Toolbar data-testid="finance-payables-table-toolbar" className="gap-2 sm:gap-3">
         <SearchMini aria-label={t('financeHub:hub.searchPayables', 'Search payables')} placeholder={t('financeHub:hub.searchPayables', 'Search payables')} value={search} onChange={(event) => setSearch(event.target.value)} searchSurface="finance-payables" module="finance" resultCount={visibleRows.length} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <SelectField
+            hideLabel
+            compact
+            inline
+            label={t('financeHub:hub.fix.payables.statusFilterLabel', 'Status')}
+            aria-label={t('financeHub:hub.fix.payables.statusFilterLabel', 'Status')}
+            data-testid="payables-status-filter"
+            value={statusFilter ?? ''}
+            onChange={(value) => setFilter('status', value)}
+            options={[
+              { value: '', label: t('financeHub:hub.fix.payables.statusAll', 'All statuses') },
+              { value: 'held', label: t('financeHub:hub.fix.payables.status.held', 'Held') },
+              { value: 'scheduled', label: t('financeHub:hub.fix.payables.status.scheduled', 'Scheduled') },
+              { value: 'awaiting', label: t('financeHub:hub.fix.payables.status.awaiting', 'Awaiting payment') },
+            ]}
+            wrapperClassName="shrink-0"
+          />
           {canRecordBill && <Button variant="primary" size="sm" data-testid="new-vendor-bill" onClick={() => setNewBillOpen(true)}>{t('financeHub:hub.newVendorBill.button', 'New vendor bill')}</Button>}
           {/* The overdue filter is the outlined toggle Receivables uses for the same job, with its count
               in the label: a red pill reads as a status label, never as the control that filters the list. */}
@@ -263,7 +312,10 @@ const PayablesPage: React.FC = () => {
         ]}
         totals={totals}
         state={tablePending ? 'loading' : tableError ? 'error' : visibleRows.length === 0 ? 'empty' : undefined}
-        emptyTitle={overdueFilter ? t('financeHub:hub.noOverduePayablesMatch', 'No supplier invoices over 90 days match the current filters.') : search ? t('financeHub:hub.noPayablesMatch', 'No payables match this search.') : t('financeHub:hub.noPayables', 'No supplier invoices waiting to be paid.')}
+        emptyTitle={overdueFilter && statusFilter ? t('financeHub:hub.fix.payables.noStatusOverdueMatch', 'No supplier invoices over 90 days match this status.')
+          : overdueFilter ? t('financeHub:hub.noOverduePayablesMatch', 'No supplier invoices over 90 days match the current filters.')
+          : statusFilter ? t('financeHub:hub.fix.payables.noStatusMatch', 'No supplier invoices match this status.')
+          : search ? t('financeHub:hub.noPayablesMatch', 'No payables match this search.') : t('financeHub:hub.noPayables', 'No supplier invoices waiting to be paid.')}
         errorTitle={overdueFilter && ageError && !isError ? t('financeHub:hub.positionError', "Couldn't load balance ageings") : t('financeHub:hub.payablesLoadError', "Couldn't load supplier invoices")}
         onRetry={overdueFilter && ageError && !isError ? payablesPosition.retryAge : payablesPosition.retry}
         accessibleName={t('financeHub:hub.payablesTable', 'Supplier invoices waiting to be paid')}

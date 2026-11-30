@@ -138,7 +138,17 @@
         "unknownNote_other": "{{count}} invoices have no amount and are left out of the total",
         "oldestBasis": "since invoice date",
         "unknownSupplierInvoices_one": "{{count}} invoice, supplier not recorded",
-        "unknownSupplierInvoices_other": "{{count}} invoices, supplier not recorded"
+        "unknownSupplierInvoices_other": "{{count}} invoices, supplier not recorded",
+        "statusHeader": "Status",
+        "status": {
+          "held": "Held",
+          "scheduled": "Scheduled",
+          "awaiting": "Awaiting payment"
+        },
+        "statusFilterLabel": "Bill status",
+        "statusAll": "All statuses",
+        "noStatusMatch": "No supplier invoices match this status.",
+        "noStatusOverdueMatch": "No supplier invoices over 90 days match this status."
       },
       "attention": {
         "finance": "Needs attention",
