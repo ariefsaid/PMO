@@ -473,8 +473,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // across unrelated re-renders and the memoised tables bail out.
   // JOB-F17: the source-issue read is one per page; the Map itself is the read's cached result, so its
   // identity changes only when a refetch lands.
-  const sourceIssues = useTaskSourceIssues(all.map((task) => task.id));
-  const sourceIssueMap = useMemo(() => sourceIssues.data ?? new Map<string, string>(), [sourceIssues.data]);
+  // The tab read already carries each task's source issue; the by-ids read stays only for a tab read that did not arrive.
+  const tabSourceIssues = related?.sourceIssues;
+  const sourceIssues = useTaskSourceIssues(tabSourceIssues ? [] : all.map((task) => task.id));
+  const sourceIssueMap = useMemo(() => tabSourceIssues ?? sourceIssues.data ?? new Map<string, string>(), [tabSourceIssues, sourceIssues.data]);
   const taskColumnDeps = useMemo(() => ({
     today,
     highlightedTaskId,
