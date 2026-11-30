@@ -49,8 +49,12 @@ export function useStockKeepers(enabled = true) {
 /** The locations the signed-in person keeps (#2749). The one place `user_id === me` is read; screens ask `keeps(id)` per location or `keepsAny` for a header action. An Admin is not listed here: `can()` grants Admin on its own.
  *  2825 RR-3: plus the keeperless locations the server says the person keeps by default (stock_default_keeper: a
  *  storekeeper key holder any keeperless location; an unkeyed Engineer only their work order's keeperless site). */
-export function useMyStockLocations(enabled = true) {
+export function useMyStockLocations(enabled = true, opts?: { skipAdmin?: boolean }) {
+  // An Admin's rights never wait on the keeper list (can() grants Admin on its own), so a screen that says so asks no one.
+  // Off, the lists are neither read nor pending: an Admin keeps nothing here, and nothing is waited for.
   const { currentUser } = useAuth();
+  const skip = opts?.skipAdmin === true && currentUser?.role === 'Admin'; // the signed-in role, never the view-as one
+  enabled = enabled && !skip;
   const me = currentUser?.id;
   const orgId = currentUser?.org_id;
   const keepers = useStockKeepers(enabled);
@@ -64,10 +68,10 @@ export function useMyStockLocations(enabled = true) {
       keeps: (id: string | null | undefined) => !!id && (ids.has(id) || byDefault.has(id)),
       keepsAny: ids.size > 0 || byDefault.size > 0,
       isError: keepers.isError,
-      isPending: keepers.isPending || defaults.isPending,
+      isPending: !skip && (keepers.isPending || defaults.isPending),
       refetch: () => { keepers.refetch(); defaults.refetch(); },
     };
-  }, [defaults, keepers, me]);
+  }, [defaults, keepers, me, skip]);
 }
 
 type MasterTable = 'stock_units' | 'stock_items' | 'stock_warehouses';

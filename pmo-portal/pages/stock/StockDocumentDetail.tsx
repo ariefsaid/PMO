@@ -12,7 +12,6 @@ import { routeDomainWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { STOCK_COMMAND_IN_FLIGHT, useProjectConsumption, useStockDocument, useStockErpState, useStockDocumentCosts, useStockDocumentEntries, useStockDocumentMutations, useMyStockLocations, useStockOnHand } from '@/src/hooks/useStock';
-import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { formatQuantity, formatStockValue, stockValuePreview, subtractDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
@@ -23,11 +22,9 @@ import type { StockLedgerRow } from '@/src/lib/db/stockReports';
 import { StockDocumentAttachments } from './StockDocumentAttachments';
 import { StockItemTag } from '@/src/components/stock/StockItemTag';
 
-function StockWorkOrder({ id }: { id: string }) {
+function StockWorkOrder({ order }: { order: { id: string; wo_number: string | null; title: string } }) {
   const { t } = useTranslation('stock');
-  const order = useWorkOrder(id);
-  if (!order.data) return null;
-  return <span>{t('detail.workOrder', 'Work order')} · <Link className="underline" to={`/work-orders/${order.data.id}`}>{order.data.wo_number ?? order.data.title}</Link></span>;
+  return <span>{t('detail.workOrder', 'Work order')} · <Link className="underline" to={`/work-orders/${order.id}`}>{order.wo_number ?? order.title}</Link></span>;
 }
 
 /** OQ-STK-7: after an issue posts, flag any of its work-item lines now over allowance (to the issue's date). Never blocks. */
@@ -73,7 +70,6 @@ const StockDocumentDetail: React.FC = () => {
   const notify = useStockFailureNotice();
   const doc = useStockDocument(documentId);
   const entries = useStockDocumentEntries(documentId);
-  const mine = useMyStockLocations();
   const m = useStockDocumentMutations();
   const [filesOpen, setFilesOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -90,6 +86,9 @@ const StockDocumentDetail: React.FC = () => {
   const refusal = command?.state === 'failed' && evidence?.state === 'failed' && evidence.exception ? parseRefusalEvidence(evidence.exception) : null;
 
   const d = doc.data;
+  // Who keeps which location decides only a Draft's Post and Cancel and the files panel's upload, so a posted or cancelled record
+  // asks for it when the files open, and an Admin never asks (can() grants Admin on its own).
+  const mine = useMyStockLocations(d?.status === 'Draft' || filesOpen, { skipAdmin: true });
   // The warehouse a refusal names, when it is one of this document's two.
   const refusedWarehouse = refusal?.subjectId === undefined ? null : refusal.subjectId === d?.warehouse_id ? d?.warehouse : refusal.subjectId === d?.to_warehouse_id ? d?.to_warehouse : null;
   const refusalFact = !refusal ? '' : refusedWarehouse && i18n.exists(`stock:refusalWarehouse.${refusal.reason}`)
@@ -232,7 +231,7 @@ const StockDocumentDetail: React.FC = () => {
             className="!mb-4"
             headingLevel={2}
             name={t(`kinds.${d.kind}`)}
-            meta={<>{formatDay(d.occurred_on)}{d.work_order_id && <> · <StockWorkOrder id={d.work_order_id} /></>}</>}
+            meta={<>{formatDay(d.occurred_on)}{d.work_order && <> · <StockWorkOrder order={d.work_order} /></>}</>}
             status={<StatusPill record="stockDocument" state={d.status === 'Draft' && held ? 'On hold' : d.status} />}
             primaryAction={canPost
               ? <Button variant="primary" size="sm" loading={m.post.isPending} onClick={() => setConfirmPost(true)}>{t('detail.post')}</Button>

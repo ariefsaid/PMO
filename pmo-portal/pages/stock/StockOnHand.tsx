@@ -67,7 +67,7 @@ const StockOnHand: React.FC = () => {
   const { canRequest, request: requestPurchase } = useRequestPurchase();
 
   const warehouses = useStockWarehouses(false);
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   // The worklist always loads: its size is the one thing on this page that waits on someone.
   const below = useBelowReorder(belowOnly);
   // The default list is one server page with the whole filtered set's summary (2879). The below-level view merges the worklist
