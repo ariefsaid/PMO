@@ -119,11 +119,11 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
   it('1201 a draft keeps the place of its action while the keeper list is read, then shows Post there', async () => {
     let release: (rows: unknown[]) => void = () => undefined;
     master.listKeepers.mockReturnValue(new Promise((r) => { release = r; }));
-    documents.get.mockResolvedValue(adjDraft());
+    documents.get.mockResolvedValue(detail({ status: 'Draft', posted_at: null, posted_by: null }));
     renderPage('Project Manager');
     expect(await screen.findByTestId('draft-action-space')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
-    release([]);
+    release([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
     expect(await screen.findByRole('button', { name: 'Post' })).toBeInTheDocument();
     expect(screen.queryByTestId('draft-action-space')).not.toBeInTheDocument();
   });

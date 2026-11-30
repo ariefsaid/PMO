@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { can } from '@/src/auth/policy';
 import type { StockItemFilters, StockItemInput, StockUnitInput, StockWarehouseInput } from '@/src/lib/db/stockMaster';
 import type { StockDocumentFilters, StockDocumentInput } from '@/src/lib/db/stockDocuments';
 import type { StockLedgerFilters, StockOnHandPageFilter } from '@/src/lib/db/stockReports';
@@ -53,7 +54,8 @@ export function useMyStockLocations(enabled = true, opts?: { skipAdmin?: boolean
   // An Admin's rights never wait on the keeper list (can() grants Admin on its own), so a screen that says so asks no one.
   // Off, the lists are neither read nor pending: an Admin keeps nothing here, and nothing is waited for.
   const { currentUser } = useAuth();
-  const skip = opts?.skipAdmin === true && currentUser?.role === 'Admin'; // the signed-in role, never the view-as one
+  // The signed-in role, never the view-as one; the question is the policy's: who needs no keeper row to post stock documents.
+  const skip = opts?.skipAdmin === true && can('create', 'stockDocument', { realRole: currentUser?.role ?? null, builtInRoleKey: null, record: { isKeeper: false } });
   enabled = enabled && !skip;
   const me = currentUser?.id;
   const orgId = currentUser?.org_id;
