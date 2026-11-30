@@ -21,6 +21,8 @@ import { FreeFigure, ReserveAction, ReservedFigure } from '@/src/components/stoc
 import { StockItemTag } from '@/src/components/stock/StockItemTag';
 import { ReservationForm } from '@/src/components/stock/ReservationForm';
 import { mayReserve, useFreeReserved, useReservationsEnabled } from '@/src/hooks/useStockReservations';
+import { withUnreservedFigures } from '@/src/lib/reservedFigures';
+import type { FreeReservedRow } from '@/src/lib/repositories/stockReservations';
 
 const NEW_KINDS = ['receive', 'transfer', 'issue', 'return', 'count', 'adjustment'] as const;
 
@@ -74,7 +76,7 @@ const StockOnHand: React.FC = () => {
   const figures = useFreeReserved(rsvOn);
   const [reserving, setReserving] = useState<StockOnHandRow | null>(null);
   const [overflowing, setOverflowing] = useState(false);
-  const figureOf = useMemo(() => new Map((figures.data ?? []).map((f) => [`${f.itemId}:${f.warehouseId}`, f])), [figures.data]);
+  const figureOf = useMemo(() => (figures.data ? withUnreservedFigures(figures.data, onHand.data ?? []) : new Map<string, FreeReservedRow>()), [figures.data, onHand.data]);
   const mayReserveAt = useCallback((r: StockOnHandRow): boolean => r.warehouseKind !== 'vendor'
     && mayReserve(realRole, realRole !== effectiveRole, mine.keeps(r.warehouseId)),
   [realRole, effectiveRole, mine]);

@@ -3,7 +3,7 @@ export type { Role } from './AuthContext';
 import type { Role } from './AuthContext';
 import { ALL_ROLES, MASTER_DATA_ROLES, REVENUE_WRITE_ROLES } from './coarseRoles';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
-import { roleHasCapability } from './builtInRoles';
+import { baseLevelOf, roleHasCapability } from './builtInRoles';
 
 /**
  * FE authorization primitive (ADR-0016).
@@ -359,13 +359,23 @@ const TM_CONFIRM: Role[] = ['Admin', 'Finance'];
 const DSR_ENTER: Role[] = ['Admin', 'Engineer'];
 const DSR_VALIDATE: Role[] = ['Admin', 'Finance'];
 /** 2043 + 2290: dsr_may_validate also admits a job role an Admin gave the daily_report_validate capability (none by default).
- *  2835: and the Project Control Manager job role on every project. */
+ *  2825 RR-3: while the Admin set no validator roles, quantity_surveyor and project_control_manager validate by default
+ *  (fillsRole — held key, or no key and the base level). An Admin list admits key holders only. */
+const dsrDefaultFills = (ctx: PolicyContext): boolean =>
+  ctx.builtInRoleKey === 'project_control_manager' // 2835: a held PCM validates in any setting state, like dsr_may_validate
+  || (Boolean(ctx.dailyReportValidateRoles) && !ctx.dailyReportValidateRoles!.length
+    && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager')));
+/** The shipped correct audience: Admin, Finance and the project's own manager — their correction right (1041's
+ *  dsr_correct admits them, their own reports included) predates this round and is untouched by it. */
+const dsrShippedValidator = (role: Role | null, ctx: PolicyContext): boolean =>
+  has(DSR_VALIDATE, role) || isOwnProjectPm(role, ctx);
+/** The widened audience: the capability and validator-role routes of 2043/2290 plus the working default (FR-RSD-003). */
+const dsrWidenedValidator = (role: Role | null, ctx: PolicyContext): boolean =>
+  roleHasCapability(ctx.builtInRoleKey, 'daily_report_validate')
+  || Boolean(ctx.builtInRoleKey && ctx.dailyReportValidateRoles?.includes(ctx.builtInRoleKey))
+  || dsrDefaultFills(ctx);
 const dsrValidator = (role: Role | null, ctx: PolicyContext): boolean =>
-  has(DSR_VALIDATE, role)
-  || isOwnProjectPm(role, ctx)
-  || holds(ctx, 'project_control_manager')
-  || roleHasCapability(ctx.builtInRoleKey, 'daily_report_validate')
-  || Boolean(ctx.builtInRoleKey && ctx.dailyReportValidateRoles?.includes(ctx.builtInRoleKey));
+  dsrShippedValidator(role, ctx) || dsrWidenedValidator(role, ctx);
 const DSR_REVENUE: Role[] = ['Admin', 'Finance', 'Executive'];
 
 // #2578 quantity change requests (1127/1128, OD-QCR-2): author roles raise, edit and record; approver roles approve, never
@@ -426,6 +436,16 @@ export const projectMoneyInScope = (
 // A Lead Engineer holds every right the engineer key holds (2837, actor_holds_job_role).
 const holds = (ctx: PolicyContext, key: string): boolean =>
   ctx.builtInRoleKey === key || (key === 'engineer' && ctx.builtInRoleKey === 'lead_engineer');
+
+/**
+ * 2825 RR-3: does this member FILL a built-in job role — the held key, or no key and the role's base access level
+ * (the one frontend mirror of holds_job_role, 1840)? A member holding a DIFFERENT key never fills another role.
+ * The database decides; screens and gates ask this so the working defaults reach people without assigned keys.
+ */
+export const fillsRole = (
+  ctx: { realRole: Role | null; builtInRoleKey?: string | null },
+  key: string,
+): boolean => ctx.builtInRoleKey === key || (!ctx.builtInRoleKey && baseLevelOf(key) === ctx.realRole);
 
 /** WON / on-hand statuses for the contract_value SoD (ADR-0019). A value on any of
  *  these is past the pre-win boundary and edits require money authority (Exec/Finance).
@@ -585,7 +605,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     approve: (role, ctx) =>
       ctx.record?.viewOnly !== true && !!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId &&
       dsrValidator(role, ctx),
-    revise: (role, ctx) => ctx.record?.viewOnly !== true && dsrValidator(role, ctx),
+    // A widened validator is never the report's own author: the default must not hand someone their own report
+    // to correct. The shipped audience (Admin, Finance, the project's own manager) keeps 1041's correction right,
+    // their own reports included.
+    revise: (role, ctx) =>
+      ctx.record?.viewOnly !== true
+      && (dsrShippedValidator(role, ctx)
+          || (!!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId && dsrWidenedValidator(role, ctx))),
   },
   // 2046: the Project Control Manager reads revenue on every project of its organisation (dsr_may_see_revenue); it writes none.
   dailySiteReportRevenue: { view: (role, ctx) => has(DSR_REVENUE, role) || isOwnProjectPm(role, ctx) || holds(ctx, 'project_control_manager') || (holds(ctx, 'quantity_surveyor') && ctx.record?.status === 'validated' && ctx.record?.qs_report_revenue_enabled === true) },
@@ -1497,7 +1523,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     manage: (role, ctx) => ctx.record?.viewOnly !== true && (has(DELIVERY, role) || (holds(ctx, 'storekeeper') && ctx.record?.keepsCrewSite === true)),
     report: (role, ctx) => ctx.record?.viewOnly !== true && (
       has(DELIVERY, role) || (holds(ctx, 'storekeeper') && ctx.record?.keepsCrewSite === true)
-      || (!!ctx.currentUserId && ctx.record?.field_controller_id === ctx.currentUserId)),
+      || (!!ctx.currentUserId && ctx.record?.field_controller_id === ctx.currentUserId)
+      // 2825 RR-3: a crew naming no field controller is looked after by a site supervisor (mirrors report_crew_tool).
+      || (ctx.record?.field_controller_id == null && fillsRole(ctx, 'site_supervisor'))),
     close: (role, ctx) => ctx.record?.viewOnly !== true && (
       has(DELIVERY, role) || (!!ctx.currentUserId && ctx.record?.assignee_id === ctx.currentUserId)),
     configure: allowUnlessViewOnly(EQUIPMENT_REGISTER_WRITE),

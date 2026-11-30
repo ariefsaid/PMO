@@ -11,11 +11,11 @@ import { WorkOrderSupplyWarning } from './SupplyRiskWarning';
 import { I18nextProvider } from 'react-i18next';
 import { supplyRiskTestI18n, supplyRiskTestI18nReady } from '../../test/supplyRiskI18nTestInstance';
 
-function renderWarning(workOrderId: string) {
+function renderWarning(workOrderId: string, ownRow = false) {
   render(
     <I18nextProvider i18n={supplyRiskTestI18n}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter><WorkOrderSupplyWarning workOrderId={workOrderId} projectId="p1" /></MemoryRouter>
+        <MemoryRouter><WorkOrderSupplyWarning workOrderId={workOrderId} projectId="p1" ownRow={ownRow} /></MemoryRouter>
       </QueryClientProvider>
     </I18nextProvider>,
   );
@@ -51,5 +51,14 @@ describe('WorkOrderSupplyWarning (AC-VSR-013)', () => {
     renderWarning('wo-1');
     await vi.waitFor(() => expect(h.warnings).toHaveBeenCalled());
     expect(screen.queryByTestId('supply-risk-warning')).toBeNull();
+  });
+
+  it('#3063 ownRow reads only that work order\'s rows and renders the same warning', async () => {
+    h.warnings.mockResolvedValue([{ workOrderId: 'wo-1', supplierId: 's1', supplierName: 'Apex Supply', status: 'at_risk' }]);
+    renderWarning('wo-1', true);
+    const note = await screen.findByTestId('supply-risk-warning');
+    expect(note).toHaveTextContent('Apex Supply is at risk and has an open order on this work order.');
+    expect(h.warnings).toHaveBeenCalledWith({ workOrderId: 'wo-1' });
+    expect(h.warnings).not.toHaveBeenCalledWith({ projectId: 'p1' });
   });
 });

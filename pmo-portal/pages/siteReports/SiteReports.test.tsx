@@ -79,12 +79,22 @@ describe('site reports list', () => {
     expect(queue).toHaveTextContent('1 without rate');
   });
 
-  it('a field role gets the New report doorway and no queue', () => {
+  // FR-RSD-003 (28 Nov ruling): the field role (Engineer) now validates by default, so the queue doorway follows
+  // the database queue, which returns rows for reports authored by others (pgTAP AC-RSD-003).
+  it('the field role (Engineer) gets the New report doorway and the validation queue', () => {
     h.realRole = 'Engineer';
     h.queue = [{ report_id: 'r9' }];
     renderAt();
-    expect(screen.queryByTestId('dsr-queue')).toBeNull();
+    expect(screen.getByTestId('dsr-queue')).toBeVisible();
     expect(screen.getAllByRole('button', { name: 'New report' }).length).toBeGreaterThan(0);
+  });
+
+  it('a field account gets neither the New report doorway nor the queue', () => {
+    h.realRole = 'Field user';
+    h.queue = [{ report_id: 'r9' }];
+    renderAt();
+    expect(screen.queryByRole('button', { name: 'New report' })).toBeNull();
+    expect(screen.queryByTestId('dsr-queue')).toBeNull();
   });
 
   it('a Finance user (validator, not enterer) gets no New report action', () => {

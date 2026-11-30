@@ -53,6 +53,14 @@ export const listStockItems = (filters: boolean | StockItemFilters = false): Pro
 export interface StockItemTagName { itemId: string; tagName: string }
 export type ReadStockItemTags = () => Promise<StockItemTagName[]>;
 
+/** Start the tag read now and hand back its promise, so a screen's balance read and its tag read go out together. A read nobody awaits
+ * (empty balances, a failed balance read) is not an unhandled rejection; `withStockItemTags` still treats a failed tag read as no tags. */
+export function startTagRead(readTags: ReadStockItemTags): Promise<StockItemTagName[]> {
+  const started = readTags();
+  started.catch(() => undefined);
+  return started;
+}
+
 export async function withStockItemTags<T extends { itemId: string; tagName?: string }>(
   rows: T[], readTags: ReadStockItemTags,
 ): Promise<T[]> {
@@ -83,6 +91,12 @@ export const listStockWarehouses = (includeArchived = false) =>
   });
 export const listWarehouseKeepers = () =>
   readAll<StockKeeperRow>((a, b) => supabase.from('stock_warehouse_keepers').select('*').order('warehouse_id').order('user_id').range(a, b));
+/** 2825 RR-3: the keeperless locations the signed-in member keeps by default (stock_default_keeper decides). */
+export async function listMyDefaultKeptWarehouses(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('stock_my_default_kept_warehouses');
+  if (error) throw toAppError(error);
+  return data ?? [];
+}
 
 export async function createStockUnit(i: StockUnitInput): Promise<StockUnitRow> {
   const { data, error } = await supabase.from('stock_units').insert({ code: i.code.trim(), name: i.name.trim(), whole_only: i.wholeOnly }).select('*').single();

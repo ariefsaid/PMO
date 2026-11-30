@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
 
 export const odooRevenueCommandsKey = (orgId: string | undefined, invoiceId?: string) => ['odoo', 'revenue-commands', orgId, invoiceId ?? 'visible-invoices'] as const;
 
@@ -11,7 +12,8 @@ export function useOdooRevenueCommands(invoiceId: string | undefined, enabled = 
     queryKey: odooRevenueCommandsKey(orgId, invoiceId),
     queryFn: () => repositories.odoo.listRevenueCommands(invoiceId!),
     enabled: Boolean(orgId && invoiceId && enabled),
-    refetchInterval: 30_000,
+    refetchInterval: pollWhileActive(30_000),
+    meta: POLLED_META,
   });
 }
 
@@ -22,7 +24,8 @@ export function useOdooRevenueCommandsForInvoices(invoiceIds: string[], enabled 
     queryKey: odooRevenueCommandsKey(orgId, ids.join(',')),
     queryFn: () => repositories.odoo.listRevenueCommandsForInvoices(ids),
     enabled: Boolean(orgId && enabled && ids.length),
-    refetchInterval: 30_000,
+    refetchInterval: pollWhileActive(30_000),
+    meta: POLLED_META,
   });
 }
 

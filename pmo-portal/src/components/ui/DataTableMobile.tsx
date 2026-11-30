@@ -12,7 +12,7 @@ import type {
 } from './DataTable';
 import { LeadSlot, PrimaryCell } from './DataTableShared';
 import type { GroupedRowEntry } from './DataTableShared';
-import { isNumericColumn } from './dataTableColumns';
+import { isBlankCell, isNumericColumn } from './dataTableColumns';
 
 /**
  * Strips responsive-hide classes (e.g. "hidden xl:table-cell") from colClassName
@@ -170,7 +170,7 @@ function DataTableMobileCardInner<Row>({
         <dl className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
           {restCols.map((col) => {
             const content = col.cell(row);
-            if (content == null || content === false) return null;
+            if (isBlankCell(content)) return null;
             return (
               <React.Fragment key={col.key}>
                 <dt className={cn('text-control font-semibold text-muted-foreground self-start', stripHiddenClasses(col.colClassName))}>

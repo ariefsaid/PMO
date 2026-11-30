@@ -5,7 +5,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.fr
 
 import {
   addWorkOrderStep, assignWorkOrderStep, attachWorkOrderStepDocument, completeWorkOrderStep, getWaitingWorkOrderSteps, getWorkOrderChecklistEnabled,
-  listWorkOrderSteps, saveWorkOrderChecklistAsTemplate, setDefaultStepTemplate, setWorkOrderChecklistEnabled,
+  listDashboardOpenSteps, listWorkOrderSteps, saveWorkOrderChecklistAsTemplate, setDefaultStepTemplate, setWorkOrderChecklistEnabled,
   setWorkOrderStepClaimEvidence, skipWorkOrderStep,
 } from './workOrderBillingSteps';
 
@@ -110,5 +110,34 @@ describe('work-order billing steps DAL (migrations 1770-1774)', () => {
     expect(chain.eq).toHaveBeenCalledWith('work_order_id', 'w1');
     expect(rows[0]).toMatchObject({ id: 's1', assigneeName: 'Dewi', ownerRoleKey: 'quantity_surveyor', skippedReason: 'Client waived it' });
     expect(rows[0].documents.map((d) => d.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('listDashboardOpenSteps (the work-order board counts)', () => {
+  const query = (rows: unknown[]) => {
+    const calls: [string, ...unknown[]][] = [];
+    const q: Record<string, unknown> = {};
+    for (const m of ['select', 'eq', 'is', 'order']) q[m] = (...a: unknown[]) => { calls.push([m, ...a]); return q; };
+    q.range = (...a: unknown[]) => { calls.push(['range', ...a]); return Promise.resolve({ data: rows, error: null }); };
+    return { q, calls };
+  };
+
+  it('AC-WOD-006 reads only the open steps of issued work orders, from the steps table, four columns each', async () => {
+    const { q, calls } = query([{ id: 's1', work_order_id: 'w1', started_on: '2026-01-02', target_days: 3 }]);
+    h.from.mockReturnValue(q);
+    await expect(listDashboardOpenSteps()).resolves.toEqual([{ workOrderId: 'w1', startedOn: '2026-01-02', doneOn: null, skippedOn: null, targetDays: 3 }]);
+    expect(h.from).toHaveBeenCalledWith('work_order_billing_steps');
+    expect(calls).toContainEqual(['eq', 'work_orders.status', 'Issued']);
+    expect(calls).toContainEqual(['is', 'done_on', null]);
+    expect(calls).toContainEqual(['is', 'skipped_on', null]);
+    expect(calls.some(([m, col]) => m === 'eq' && col === 'project_id')).toBe(false);
+    expect(String(calls[0][1])).not.toMatch(/documents|assignee|project:/);
+  });
+
+  it('narrows to one project when a project tab asks', async () => {
+    const { q, calls } = query([]);
+    h.from.mockReturnValue(q);
+    await listDashboardOpenSteps('p1');
+    expect(calls).toContainEqual(['eq', 'project_id', 'p1']);
   });
 });

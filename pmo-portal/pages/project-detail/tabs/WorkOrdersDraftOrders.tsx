@@ -64,7 +64,7 @@ const WorkOrdersDraftOrders: React.FC<{
       size: 220, minSize: 220,
       cell: (row) => (
         <div className="min-w-0">
-          <Link to={`/work-orders/${row.id}`} data-wo-anchor={row.id} data-testid={`wo-page-link-${row.id}`} className="block truncate rounded-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          <Link to={`/work-orders/${row.id}`} data-wo-anchor={row.id} data-testid={`wo-page-link-${row.id}`} className="block truncate rounded-sm font-medium text-primary-text underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             title={row.wo_number ? `${row.wo_number} ${row.title}` : row.title}>
             {row.wo_number ?? row.title}
           </Link>
@@ -74,15 +74,15 @@ const WorkOrdersDraftOrders: React.FC<{
         </div>
       ),
     },
-    { key: 'status', header: t('projectDetail.workOrders.filter.status', 'Status'), kind: 'status', cell: (row) => <StatusPill variant="neutral">{statusLabel('workOrder', row.status, t)}</StatusPill> },
-    { key: 'customerPo', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.clientPo', 'Customer PO')}</span>, kind: 'meta', minSize: 56, cell: (row) => row.client_po_number ?? EMPTY },
+    { key: 'status', header: t('projectDetail.workOrders.filter.status', 'Status'), kind: 'status', size: 112, maxSize: 112, cell: (row) => <StatusPill variant="neutral">{statusLabel('workOrder', row.status, t)}</StatusPill> },
+    { key: 'customerPo', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.clientPo', 'Customer PO')}</span>, kind: 'meta', colClassName: 'whitespace-nowrap', size: 150, minSize: 56, cell: (row) => row.client_po_number ?? EMPTY },
     ...(lists.hasLists ? [
-      { key: 'area', header: t('projectDetail.workOrders.areaLabel', 'Area'), kind: 'meta' as const, minSize: 56, cell: (row: WorkOrderRow) => { const name = lists.areas.find((e) => e.id === row.area_id)?.name; return name ? <span data-testid={`wo-area-${row.id}`}>{name}</span> : EMPTY; } },
-      { key: 'group', header: t('projectDetail.workOrders.groupLabel', 'Group'), kind: 'meta' as const, minSize: 56, cell: (row: WorkOrderRow) => { const name = lists.groups.find((e) => e.id === row.group_id)?.name; return name ? <span data-testid={`wo-group-${row.id}`}>{name}</span> : EMPTY; } },
+      { key: 'area', header: t('projectDetail.workOrders.areaLabel', 'Area'), kind: 'meta' as const, colClassName: 'whitespace-nowrap', size: 140, minSize: 56, cell: (row: WorkOrderRow) => { const name = lists.areas.find((e) => e.id === row.area_id)?.name; return name ? <span data-testid={`wo-area-${row.id}`}>{name}</span> : EMPTY; } },
+      { key: 'group', header: t('projectDetail.workOrders.groupLabel', 'Group'), kind: 'meta' as const, colClassName: 'whitespace-nowrap', size: 140, minSize: 56, cell: (row: WorkOrderRow) => { const name = lists.groups.find((e) => e.id === row.group_id)?.name; return name ? <span data-testid={`wo-group-${row.id}`}>{name}</span> : EMPTY; } },
     ] : []),
     { key: 'orderDate', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.orderDate', 'Order date')}</span>, kind: 'date', colClassName: 'whitespace-nowrap', minSize: 56, cell: (row) => (row.order_date ? formatDay(row.order_date) : EMPTY) },
     // Prices hidden: the column is not rendered for a person outside the project's money scope.
-    ...(canViewBilling ? [{ key: 'value', header: t('projectDetail.workOrders.export.value', 'Order value'), kind: 'money' as const, colClassName: 'whitespace-nowrap', minSize: 56, cell: (row: WorkOrderRow) => (row.order_value == null ? EMPTY : formatCurrency(row.order_value, row.currency)) }] : []),
+    ...(canViewBilling ? [{ key: 'value', header: <span className="whitespace-nowrap">{t('projectDetail.workOrders.export.value', 'Order value')}</span>, kind: 'money' as const, colClassName: 'whitespace-nowrap', minSize: 56, cell: (row: WorkOrderRow) => (row.order_value == null ? EMPTY : formatCurrency(row.order_value, row.currency)) }] : []),
     {
       key: 'actions',
       header: <span className="sr-only">{t('projectDetail.workOrders.action.columnActions', 'Actions')}</span>,

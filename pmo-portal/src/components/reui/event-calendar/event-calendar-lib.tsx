@@ -35,14 +35,43 @@ function toZoned(date: Date, timeZone: string): TZDate {
   return new TZDate(date.getTime(), timeZone)
 }
 
+/**
+ * Zoned day maths is the index build's hot loop (every segment of every event asks for the same few
+ * dozen days), and each zoned Date costs an Intl offset lookup. These answers depend only on
+ * (instant, zone), so they are remembered; the cached Dates are shared and never mutated (date-fns
+ * clones its input). Bounded: the maps are dropped whole past MEMO_MAX entries.
+ */
+const MEMO_MAX = 5000
+const dayStartMemo = new Map<string, TZDate>()
+const nextDayStartMemo = new Map<string, TZDate>()
+const dayKeyMemo = new Map<string, string>()
+
+function memo<V>(cache: Map<string, V>, date: Date, timeZone: string, make: () => V): V {
+  const key = `${timeZone}|${date.getTime()}`
+  let value = cache.get(key)
+  if (value === undefined) {
+    if (cache.size >= MEMO_MAX) cache.clear()
+    value = make()
+    cache.set(key, value)
+  }
+  return value
+}
+
 /** Zoned midnight of the day containing the instant. */
 function zonedStartOfDay(date: Date, timeZone: string): TZDate {
-  return startOfDay(toZoned(date, timeZone))
+  return memo(dayStartMemo, date, timeZone, () => startOfDay(toZoned(date, timeZone)))
+}
+
+/** Zoned midnight of the day after the one containing the instant (DST-safe: calendar day, not +24h). */
+function zonedNextDayStart(date: Date, timeZone: string): TZDate {
+  return memo(nextDayStartMemo, date, timeZone, () =>
+    zonedStartOfDay(addDays(toZoned(date, timeZone), 1), timeZone)
+  )
 }
 
 /** Stable per-day key in the display time zone. */
 function getDayKey(date: Date, timeZone: string): string {
-  return format(toZoned(date, timeZone), "yyyy-MM-dd")
+  return memo(dayKeyMemo, date, timeZone, () => format(toZoned(date, timeZone), "yyyy-MM-dd"))
 }
 
 /** Day length in minutes; 1380/1500 on DST transition days - never assume 1440. */
@@ -191,10 +220,7 @@ function segmentOccurrence<TData>(
   let cursor = zonedStartOfDay(clampStart, timeZone)
 
   while (cursor < clampEnd || (isZeroLength && segments.length === 0)) {
-    const next = zonedStartOfDay(
-      addDays(toZoned(cursor, timeZone), 1),
-      timeZone
-    )
+    const next = zonedNextDayStart(cursor, timeZone)
     const segStart = clampStart > cursor ? clampStart : cursor
     const segEnd = clampEnd < next ? clampEnd : next
 
@@ -544,6 +570,7 @@ function buildEventIndex<TData>(
 
   const byDay = new Map<string, EventCalendarDayBucket<TData>>()
   const barSegmentsByRow = new Map<number, EventCalendarSegment<TData>[]>()
+  const rowByDay = new Map<string, number>() // a day's row never changes within one build
   const firstRowStart = startOfWeek(toZoned(visibleRange.start, timeZone), {
     weekStartsOn,
   })
@@ -563,10 +590,14 @@ function buildEventIndex<TData>(
         // calendar-day math, not a fixed 168h divisor: DST transition weeks
         // are 167/169h long and the fixed divisor mis-buckets every later
         // Sunday one row early (which then clamps into the wrong column)
-        const rowIndex = Math.floor(
-          differenceInCalendarDays(toZoned(seg.day, timeZone), firstRowStart) /
-            7
-        )
+        let rowIndex = rowByDay.get(key)
+        if (rowIndex === undefined) {
+          rowIndex = Math.floor(
+            differenceInCalendarDays(toZoned(seg.day, timeZone), firstRowStart) /
+              7
+          )
+          rowByDay.set(key, rowIndex)
+        }
         const rowBucket = barSegmentsByRow.get(rowIndex) ?? []
         rowBucket.push(seg)
         barSegmentsByRow.set(rowIndex, rowBucket)

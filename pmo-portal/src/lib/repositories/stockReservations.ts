@@ -7,7 +7,7 @@ export type { ReservationSettings, FreeReservedRow, ReservingWorkOrder, ReserveI
 export const stockReservationsRepository = {
   settings: () => wrap(() => db.getReservationSettings()),
   setSettings: (s: db.ReservationSettings) => wrap(() => db.setReservationSettings(s)),
-  freeReserved: (warehouseId?: string, itemId?: string) => wrap(() => db.getFreeReserved(warehouseId, itemId)),
+  freeReserved: (warehouseId?: string, itemId?: string, reservedOnly?: boolean) => wrap(() => db.getFreeReserved(warehouseId, itemId, reservedOnly)),
   reserve: (i: db.ReserveInput, requestId: string) => wrap(() => db.reserveStock(i, requestId)),
   release: (id: string, quantity: string | null, reason: string) => wrap(() => db.releaseReservation(id, quantity, reason)),
   forWorkOrder: (workOrderId: string) => wrap(() => db.listWorkOrderReservations(workOrderId)),

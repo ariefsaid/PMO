@@ -91,6 +91,24 @@ describe('AC-RSV-017 stock reads x free + y reserved', () => {
     expect(screen.queryByRole('button', { name: 'Reserve' })).not.toBeInTheDocument();
   });
 
+  it('AC-RSV-017 an item nobody reserved reads all free, from its on-hand figure: the server sends only the reserved pairs', async () => {
+    h.state.figs = [figure];
+    h.reports.onHand.mockResolvedValue([row, { ...row, itemId: 'i2', itemCode: 'SND', itemName: 'Sand', unitCode: 'm3', wholeOnly: false, qtyOnHand: '12.5' }]);
+    renderPage('Engineer');
+    await screen.findByRole('table');
+    expect(tableCell(ON_HAND, 'SND', 'Free')).toHaveTextContent(/^12\.5 m3$/);
+    expect(tableCell(ON_HAND, 'SND', 'Reserved')).toHaveTextContent(/^0 m3$/);
+    expect(tableCell(ON_HAND, 'CEM', 'Free')).toHaveTextContent(/^50 bag$/);
+  });
+
+  it('AC-RSV-017 an item with nothing on hand and nothing reserved shows a dash, not 0 free', async () => {
+    h.state.figs = [];
+    h.reports.onHand.mockResolvedValue([{ ...row, qtyOnHand: '0' }]);
+    renderPage('Engineer');
+    await screen.findByRole('table');
+    expect(tableCell(ON_HAND, 'CEM', 'Free')).toHaveTextContent(/^—$/);
+  });
+
   it('AC-RSV-005 offers Reserve to a planner but not to an Engineer who keeps nothing here', async () => {
     const planner = renderPage('Project Manager');
     expect((await screen.findAllByRole('button', { name: 'Reserve' })).length).toBeGreaterThan(0);

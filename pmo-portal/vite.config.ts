@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { routeRepositoryPreload } from './src/lib/build/routeRepositoryPreload';
 import { catalogueBase, versionedCatalogues } from './src/lib/build/catalogueVersion';
+import { appFileCache } from './src/lib/build/appFileCache';
 import { apiPreconnect } from './src/lib/build/apiPreconnect';
 import { vendorChunkFor } from './src/lib/build/vendorChunk';
 import { isDeployBuild } from '../scripts/sourcemapPolicy.mjs';
@@ -167,7 +168,7 @@ export default defineConfig({
     port: 3000,
     host: '0.0.0.0',
   },
-  plugins: [routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), react(), tailwindcss()],
+  plugins: [routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),

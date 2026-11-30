@@ -6,6 +6,7 @@
  * callbacks; the modal keeps its persistent save-error evidence and the sequential
  * dependency mutations contract on the update path.
  */
+import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   EntityFormModal,
@@ -188,10 +189,11 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   const descriptionField = form.fieldProps('description');
   const priorityField = form.fieldProps('priority');
 
+  const roleLabel = usePersonRoleLabel();
   const assigneeOptions: ComboboxOption[] = (profiles ?? []).map((p) => ({
     value: p.id,
     label: p.full_name,
-    sub: p.role,
+    sub: roleLabel(p),
   }));
   const selectedAssignee = assigneeOptions.find((o) => o.value === assigneeField.value) ?? null;
 

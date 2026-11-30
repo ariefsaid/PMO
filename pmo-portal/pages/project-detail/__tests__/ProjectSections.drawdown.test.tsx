@@ -140,7 +140,7 @@ it("JOB-BQ5 a permitted claims reader at Engineer level can reach Contract", () 
   expect(screen.getByRole("option", { name: "Contract" })).toBeVisible();
 });
 
-it('#2895 preloads the orders data and chunk while the reader points at the tab', () => {
+it('loads only the orders chunk when the reader points at the tab', () => {
   const client = new QueryClient();
   const viewer = { id: 'u1', org_id: 'org-1', role: 'Finance', manager_id: null };
   const setArea = vi.fn();
@@ -156,6 +156,6 @@ it('#2895 preloads the orders data and chunk while the reader points at the tab'
 
   fireEvent.pointerOver(screen.getByRole('tab', { name: 'Work order' }));
   expect(state.preloadTab).toHaveBeenCalledWith('orders');
-  expect(state.preloadOrders).toHaveBeenCalledWith(client, 'org-1', 'p1', true, viewer);
+  expect(state.preloadOrders).not.toHaveBeenCalled();
   expect(setArea).not.toHaveBeenCalled();
 });

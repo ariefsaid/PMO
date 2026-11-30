@@ -37,6 +37,14 @@ describe('#769 external reference — ledger, list search keys, RPC args', () =>
     expect(externalRefsOf({} as ProcurementWithRefs)).toEqual([]);
   });
 
+  it('PERF-1130: a row read without the reference embeds gives the same references from its nested PR, PO and invoice rows', () => {
+    const p = {
+      purchase_requests: [{ external_ref: 'A' }, { external_ref: null }], purchase_orders: [{ external_ref: 'B' }],
+      procurement_invoices: [{ external_ref: 'C' }, { external_ref: 'B' }],
+    } as unknown as ProcurementWithRefs;
+    expect(externalRefsOf(p)).toEqual(['A', 'B', 'C', 'B']);
+  });
+
   it('AC-EXT-001: create PR / PO send p_external_ref only when given', async () => {
     await createPurchaseRequest('p1', null, null, null, null, undefined, undefined, undefined, 'PRQ-001');
     expect(h.rpc).toHaveBeenLastCalledWith('create_purchase_request', expect.objectContaining({ p_external_ref: 'PRQ-001' }));

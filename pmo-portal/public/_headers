@@ -26,6 +26,8 @@
 # The unversioned /locales copy (older clients) revalidates on every use.
 /catalogues/*
   Cache-Control: public, max-age=31536000, immutable
+/version.json
+  Cache-Control: no-store
 /locales/*
   Cache-Control: no-cache
 /index.html

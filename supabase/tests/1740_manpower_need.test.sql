@@ -2,7 +2,7 @@
 -- AC-MPN-001..007. Mutation markers (`mut:`) in 1740/1741 name the rules the spec's mutation check breaks.
 begin;
 create extension if not exists pgtap;
-select plan(45);
+select plan(46);
 
 insert into organizations (id, name, default_currency) values
   ('17400000-0000-0000-0000-00000000000a', 'MPN Org',       'IDR'),
@@ -100,6 +100,7 @@ select throws_ok($$ insert into manpower_need_people (need_id, person_id) values
 select is((select (filled, in_progress, open_count) from manpower_need_progress() where need_id = '17400000-0000-0000-0000-000000000a01')::text, '(0,3,0)', 'AC-MPN-004 linked people who are not cleared are in progress, not filled');
 -- AC-MPN-011 the writer is pointed at the need that still has places to fill (a01 is full of links, a02 is empty)
 select is((select count(*)::int from public.my_manpower_to_fill()), 1, 'AC-MPN-011 a writer sees the one open need with places to fill');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'manpower'), 1, 'AC-S21 home snapshot includes the same nonempty manpower queue');
 select is((select open_count from public.my_manpower_to_fill()), 2, 'AC-MPN-011 the pointer carries the open places');
 reset role;
 insert into person_clearances (org_id, person_id, item_id, done_on) values

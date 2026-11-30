@@ -36,6 +36,22 @@ it('starts overview reads from route navigation with resolved hook access', () =
   client.clear();
 });
 
+it.each(['activity', 'procurement', 'tasks', 'documents', 'budget', 'contract', 'orders'])(
+  'S19: /projects/:id/%s starts shared header reads and only visible summaries',
+  (tab) => {
+    setHidePricesActive(false);
+    setPricesHidden(false, true);
+    const client = new QueryClient();
+    const prefetch = vi.spyOn(client, 'prefetchQuery').mockResolvedValue();
+    preloadForPath(`/projects/p1/${tab}`, { orgId: 'org', client, overviewAccess: { may: () => true, realRole: 'Finance' } });
+    const keys = prefetch.mock.calls.map(([query]) => query.queryKey);
+    if (tab === 'activity') expect(keys).toContainEqual(['project-overview-read', 'org', 'p1', { money: true, commitments: true, budget: true }]);
+    expect(keys).toContainEqual(['project-budget-positions', 'org', 'p1']);
+    expect(keys.filter((key) => key[0] === 'project-overview-read')).toHaveLength(tab === 'activity' ? 1 : 0);
+    client.clear();
+  },
+);
+
 it('#2972 keeps the chart out of navigation preloads', () => {
   for (const tab of ['documents', 'tasks', 'budget', 'contract', 'orders', 'activity']) {
     expect(preloadsForPath(`/projects/p1/${tab}`)).not.toContain(ProjectSCurve);
@@ -192,6 +208,7 @@ it('#2919 starts the work order record and its allocations at route entry; #3079
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toEqual([
       ['work-order', 'o1', 'w1'],
       ['work-order-lines', 'o1', 'wo', 'w1'],
+      ['work-order-lines', 'o1', 'wo', 'w1', 'boq'],
     ]);
     prefetch.mockClear();
     preloadForPath('/work-orders/w1');
@@ -217,7 +234,7 @@ it('#2919 starts work order reads during navigation, before the new page can com
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toContainEqual(['work-order', 'o1', 'w1']);
     finishLoader();
     await navigation;
-    expect(prefetch).toHaveBeenCalledTimes(2);
+    expect(prefetch).toHaveBeenCalledTimes(3);
   } finally {
     finishLoader();
     unsubscribe?.();
@@ -226,7 +243,7 @@ it('#2919 starts work order reads during navigation, before the new page can com
   }
 });
 
-it('#2895 starts the project orders panel reads at entry and respects the billing extra switches', async () => {
+it('#2895 starts the project orders list at entry and defers rollups', () => {
   const orgId = 'o1';
   const fetch = vi.spyOn(queryClient, 'fetchQuery').mockResolvedValue(true);
   const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue(undefined);
@@ -236,21 +253,12 @@ it('#2895 starts the project orders panel reads at entry and respects the billin
       viewer: { org_id: orgId, id: 'u1', role: 'Finance' as const, manager_id: null },
     };
     preloadForPath('/projects/p1/orders', context);
-    expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toEqual(expect.arrayContaining([
+    expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toContainEqual(
       ['work-orders', orgId, 'p1', 'u1', 'Finance', null],
-      ['work-order-plan-vs-actual', orgId, 'p1'],
-    ]));
-    expect(fetch.mock.calls.map(([options]) => options.queryKey)).toEqual([
-      ['org-setting', orgId, 'moduleBillingExtras'],
-      ['org-setting', orgId, 'disciplineProfit'],
-    ]);
-    await vi.waitFor(() => expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toContainEqual(['earned-billed', orgId, 'p1']));
-
-    fetch.mockResolvedValue(false);
-    prefetch.mockClear();
-    preloadForPath('/projects/p2/orders', context);
-    await Promise.resolve();
-    expect(prefetch.mock.calls.map(([options]) => options.queryKey)).not.toContainEqual(['earned-billed', orgId, 'p2']);
+    );
+    expect(prefetch.mock.calls.map(([options]) => options.queryKey)).not.toContainEqual(['work-order-plan-vs-actual', orgId, 'p1']);
+    expect(prefetch.mock.calls.map(([options]) => options.queryKey)).not.toContainEqual(['earned-billed', orgId, 'p1']);
+    expect(fetch).not.toHaveBeenCalled();
   } finally {
     fetch.mockRestore();
     prefetch.mockRestore();

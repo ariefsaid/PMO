@@ -18,7 +18,7 @@ import { scrollBehavior } from '@/src/lib/motion';
 import type { UserDirectoryRow } from '@/src/lib/db/adminUsers';
 import { Avatar } from '@/src/components/ui/Avatar';
 import { initialsOf } from './avatar';
-import { useRoleLabels } from './roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useAllCrewMembers } from '@/src/hooks/useCrews';

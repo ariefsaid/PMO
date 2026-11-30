@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const h = vi.hoisted(() => ({
   role: 'Executive' as string,
+  readHomeNeeds: vi.fn(),
   timesheetList: vi.fn(() => Promise.resolve([])),
   listByAssignee: vi.fn(() => Promise.resolve([])),
   procurementsOpts: [] as unknown[],
@@ -46,6 +47,8 @@ vi.mock('@/src/lib/repositories', () => ({
   },
 }));
 
+vi.mock("@/src/lib/db/homeNeeds", () => ({ readHomeNeeds: h.readHomeNeeds }));
+import { homeNeedsSnapshot } from "@/src/test/homeNeedsSnapshot";
 import { useNeedsYou } from './useNeedsYou';
 
 function render(role: 'Executive' | 'Engineer') {
@@ -55,7 +58,7 @@ function render(role: 'Executive' | 'Engineer') {
   return renderHook(() => useNeedsYou(role), { wrapper });
 }
 
-beforeEach(() => { h.timesheetList.mockClear(); h.listByAssignee.mockClear(); h.procurementsOpts = []; });
+beforeEach(() => { h.readHomeNeeds.mockReset().mockResolvedValue(homeNeedsSnapshot({ ownTimesheets: [{ id: 'sheet-1', status: 'Submitted', week_start_date: '2026-10-26', entries: [] }] })); h.timesheetList.mockClear(); h.listByAssignee.mockClear(); h.procurementsOpts = []; });
 
 describe('useNeedsYou reads only what the role renders (PERF-DASH-1)', () => {
   it('a company role does not request the Engineer-only own timesheets and own tasks', async () => {
@@ -68,14 +71,15 @@ describe('useNeedsYou reads only what the role renders (PERF-DASH-1)', () => {
   it('an Engineer still reads its own timesheets and tasks', async () => {
     const { result } = render('Engineer');
     await waitFor(() => expect(result.current.isPending).toBe(false));
-    expect(h.timesheetList).toHaveBeenCalledTimes(1);
-    expect(h.listByAssignee).toHaveBeenCalledTimes(1);
+    expect(result.current.engineerTimesheet).toMatchObject({ id: 'sheet-1', status: 'Submitted' });
+    expect(h.readHomeNeeds.mock.calls).toEqual([['Engineer']]);
+    expect(h.timesheetList).not.toHaveBeenCalled();
+    expect(h.listByAssignee).not.toHaveBeenCalled();
   });
 
-  it('the procurement list the hook reads is the lean one', () => {
+  it('the company home starts only its snapshot read', async () => {
     render('Executive');
-    // The shared waiting list reads the small Requested-only list; every other read of the hook is the lean one.
-    const others = h.procurementsOpts.filter((o) => (o as { status?: string }).status !== 'Requested');
-    expect(others.every((o) => (o as { lean?: boolean }).lean === true)).toBe(true);
+    await waitFor(() => expect(h.readHomeNeeds).toHaveBeenCalledOnce());
+    expect(h.procurementsOpts).toEqual([]);
   });
 });

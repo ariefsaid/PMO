@@ -156,6 +156,8 @@ select pg_temp.mutate('public.add_work_order_step(uuid,integer,jsonb)', 'and not
 select is(pg_temp.err('a2', $$select add_work_order_step('28350000-0000-0000-0000-000000000031', 3, '{"name":"Mutated"}'::jsonb)$$), '42501 WBS_STEP_ADD_PM',
   'AC-PCM-006 without the 2835 arm the control manager is refused adding a step');
 select pg_temp.mutate('public.dsr_may_validate(uuid)', 'or (select public.actor_holds_job_role(''project_control_manager''))', 'or false');
+-- the role-setting default (2825) also admits a held control manager through the capability arm; remove it too so the refusal is tested
+select pg_temp.mutate('public.dsr_may_validate(uuid)', 'or public.actor_has_role_capability(''daily_report_validate'')', 'or false');
 select is(pg_temp.err('a2', $$select dsr_validate('28350000-0000-0000-0000-000000000051')$$), '42501 you cannot validate site reports on this project',
   'AC-PCM-006 without the 2835 arm the control manager does not validate');
 do $$ declare d text; begin for d in select def from saved_defs loop execute d; end loop; end $$;

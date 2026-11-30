@@ -31,6 +31,10 @@ const { projectsState, myTasksState, deliverySummaryState, projectMoneyState } =
 // FR-L10N-020: this tree reads useOrgCurrency (org-denominated aggregates). Pinned here rather
 // than left to a real query. ⚑ At LINE-START — inside a neighbouring vi.mock it parses as a
 // syntax error and hides every real error beneath it.
+vi.mock('@/src/hooks/useProjectListHealth', async () => {
+  const { healthFromMoney } = await import('@/src/test/projectListHealthFromMoney');
+  return { useProjectListHealth: () => ({ data: healthFromMoney(projectMoneyState.data, deliverySummaryState as never), isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }) };
+});
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
 vi.mock('../../components/ProjectStatusControl', () => ({ default: () => null }));
 

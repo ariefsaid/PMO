@@ -13,6 +13,7 @@ import type { TFunction } from 'i18next';
 
 vi.unmock('@/src/hooks/useProjectsMoneyCollection');
 
+vi.mock('@/src/hooks/useProjectListHealth', () => ({ useProjectListHealth: () => ({ data: undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }) }));
 vi.mock('@/src/lib/supabase/client', () => ({
   supabase: {
     auth: {

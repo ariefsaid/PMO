@@ -194,7 +194,10 @@ begin
     elsif a.typname = 'uuid' then
       select c.confrelid as refrel, (select attname from pg_attribute where attrelid = c.confrelid and attnum = c.confkey[1]) as refcol
         into fk from pg_constraint c where c.conrelid = rel and c.contype = 'f' and c.conkey = array[a.attnum]::smallint[] limit 1;
-      if fk.refrel is not null and p_depth < 4 and fk.refrel <> rel then
+      -- an owner column always names the fixture Admin: any member of the org could be the role under test, who may read their own row
+      if a.attname in ('owner_id','user_id','claimant_id','author_id','created_by','requested_by_id','logged_by_id','set_by','actor_id','reported_by','recorded_by') then
+        v := quote_literal(owner_id::text);
+      elsif fk.refrel is not null and p_depth < 4 and fk.refrel <> rel then
         if fk.refrel::regclass::text = 'organizations' then
           v := quote_literal(p_org::text);
         else
@@ -293,6 +296,8 @@ insert into matrix_foreign select 'timesheets', to_jsonb(r) from (select "id", "
 select is((select count(*)::int from matrix_entities), 82, 'AC-ACG-017 the matrix covers every catalog table entity (count read from the generated read matrix)');
 select is((select coalesce(string_agg(entity || ' ' || outcome, '; '), '') from matrix_seed_log where outcome like 'FAILED%'), '', 'AC-ACG-017 every entity has a fixture row in both organizations');
 select is((select count(*)::int from matrix_entities e where (select count(distinct l.org) from matrix_seed_log l where l.entity = e.entity and l.outcome in ('ok', 'existing')) = 2), 82, 'AC-ACG-017 every catalog entity has a same-org and an other-org fixture');
+select is((select count(*)::int from public.expense_claims where org_id = 'ac000000-0000-0000-0000-000000000001' and claimant_id = 'ac000000-0000-0000-0000-000000000104'), 0, 'AC-ACG-017 the same-org expense claim fixture is not the Engineer''s own claim');
+select cmp_ok((select count(*)::int from public.expense_claims where org_id = 'ac000000-0000-0000-0000-000000000001'), '>=', 1, 'AC-ACG-017 the same-org expense claim fixture exists for the Engineer to be refused');
 grant select on matrix_foreign to authenticated;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"ac000000-0000-0000-0000-000000000100","role":"authenticated"}';

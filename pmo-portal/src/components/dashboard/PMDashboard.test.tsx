@@ -47,7 +47,7 @@ vi.mock('@/src/hooks/useTimesheetApproval', () => ({
   useTimesheetsAwaitingApproval: () => state.timesheets,
 }));
 vi.mock('@/src/hooks/useProcurements', () => ({
-  useProcurements: () => state.procurements,
+  useProcurements: (opts?: unknown) => { procurementAsks.push(opts); return state.procurements; },
 }));
 vi.mock('@/src/hooks/usePMOverdueTasks', () => ({
   usePMOverdueTasks: () => state.projectTasks,
@@ -219,10 +219,18 @@ beforeEach(() => {
 });
 
 const waitsRegion = () => screen.getByTestId('waits-on-you');
+const procurementAsks: unknown[] = [];
 const projectsRegion = () => screen.getByTestId('pm-projects');
 const rowFor = (name: string) => within(projectsRegion()).getByRole('link', { name: new RegExp(name) });
 
 describe('Project Manager home (one question: what needs me, which of my projects is in trouble?)', () => {
+  it('#3059 asks only for the purchases awaiting a decision, never the whole purchase list', () => {
+    procurementAsks.length = 0;
+    renderDashboard();
+    expect(procurementAsks.length).toBeGreaterThan(0);
+    expect(procurementAsks.every((ask) => (ask as { status?: string } | undefined)?.status === 'Requested')).toBe(true);
+  });
+
   it('renders my project rows when procurement data fails', () => {
     state.procurements.isError = true;
     state.needs.isError = true;

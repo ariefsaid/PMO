@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // OD-TAX-1 (#548): the money forms pre-select the org's `default_tax_treatment` via a live read;
 // stub the read only (same rationale as Projects.test.tsx).
+vi.mock('../projects/projectExportData', () => ({ readProjectExportData: async (_ids: string[], mayReadMoney: boolean) => ({ money: mayReadMoney ? projectMoneyState.data : {}, delivery: deliveryState.data }) }));vi.mock('@/src/hooks/useProjectListHealth', () => ({ useProjectListHealth: () => ({ data: undefined, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => Promise.resolve() }) }));
 vi.mock('@/src/hooks/useOrgTaxDefault', async (orig) => {
   const actual = (await orig()) as Record<string, unknown>;
   return { ...actual, useOrgTaxDefault: () => 'exclusive' };

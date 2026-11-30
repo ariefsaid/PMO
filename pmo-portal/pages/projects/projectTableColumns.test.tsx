@@ -22,6 +22,22 @@ const columnsFor = (rows: ProjectWithRefs[], onOpen = vi.fn(), onPrefetch = vi.f
 });
 
 describe('Projects list columns', () => {
+  it('keeps columns and the spending explanation when only an off-page project has data', () => {
+    const other = { ...project, id: 'project-other', currency: 'IDR' } as ProjectWithRefs;
+    const common = { filtered: [project, other], deliveryPending: false, deliveryError: false,
+      moneyPending: false, moneyError: false, canViewMoney: true, viewerId: null,
+      isAtRiskActual: () => false, onOpen: vi.fn(), t };
+    const allMoney = { [other.id]: { ledgerBasis: 'pmo', hasActiveBudget: true,
+      activeBudgetAmount: '100', activeBudgetCurrency: 'IDR', actuals: { currency: 'IDR', total: '10', complete: true, excludesRestrictedRows: false, categories: [] } } } as never;
+    const allDelivery = { [other.id]: { deliveryPct: 50, committedSpend: 0, budget: 100 } };
+    const previous = projectTableColumns({ ...common, projectMoney: allMoney, deliverySummary: allDelivery });
+    const paged = projectTableColumns({ ...common, projectMoney: {}, deliverySummary: {}, availability: {
+      [other.id]: { hasBudget: true, hasBudgetUsed: false, hasDelivery: true, hasActual: true, restricted: false },
+    } });
+    expect(paged.visibleColumns.map((column) => column.key)).toEqual(previous.visibleColumns.map((column) => column.key));
+    expect(paged.actualHiddenReason).toBe(previous.actualHiddenReason);
+    expect(paged.absenceNote).toBe(previous.absenceNote);
+  });
   it('keeps every separator with the clause after it, so a line never ends on "·"', () => {
     const projectColumn = columnsFor([project]).tableColumns.find((column) => column.key === 'project')!;
     render(<MemoryRouter>{projectColumn.secondaryCell!(project)}</MemoryRouter>);

@@ -21,6 +21,22 @@ export const ProjectPerformance: React.FC<{ projectId: string }> = ({ projectId 
   return <PerformanceGate><ProjectPerformancePanel projectId={projectId} /></PerformanceGate>;
 };
 
+/**
+ * Starts the panel's own read (same key, same gate, same scope) as soon as the project is known, instead of after the
+ * Overview's summaries have landed: the settings read and the performance read then overlap the Overview read rather
+ * than following it. Renders nothing; where the panel makes no request (off, no right, outside the money scope), this makes none.
+ */
+export const ProjectPerformancePrefetch: React.FC<{ projectId: string }> = ({ projectId }) => {
+  const inScope = React.useContext(ProjectMoneyScopeContext);
+  if (!inScope) return null;
+  return <PerformanceGate><PerformanceRead projectId={projectId} /></PerformanceGate>;
+};
+
+const PerformanceRead: React.FC<{ projectId: string }> = ({ projectId }) => {
+  useProjectPerformance(projectId, true);
+  return null;
+};
+
 const ProjectPerformancePanel: React.FC<{ projectId: string }> = ({ projectId }) => {
   const { t } = useTranslation('workOrderPva');
   const query = useProjectPerformance(projectId, true);

@@ -10,6 +10,10 @@ export type ImprestAction =
 const APPROVAL_RANK: readonly Role[] = ['Admin', 'Executive', 'Finance', 'Project Manager'];
 const FINANCE_OR_ADMIN: readonly Role[] = ['Admin', 'Finance'];
 
+/** Whether this role can ever decide a site-cash plan or top-up. A role outside it has no row to be shown on "Site cash awaiting you",
+ *  so the screens do not read the list for them (the database still decides everything; this only skips a read with no possible row). */
+export const canDecideImprest = (realRole: Role | null | undefined): boolean => Boolean(realRole) && APPROVAL_RANK.includes(realRole as Role);
+
 /** A money string from an RPC (`'1234.50'`) or number to integer cents; never float arithmetic on money. */
 export function toCents(v: string | number | null | undefined): number {
   if (v == null) return 0;
