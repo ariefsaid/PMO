@@ -1264,5 +1264,23 @@ select ok(percentile_cont(0.5) within group(order by ms) < case when label like 
  'AC-S26-LATENCY '||label) from s26_timings where label like '% new' group by label order by label;
 
 \endif
+-- S26c: the light (field) refusal always runs in both flattened wrappers, even for an organisation with no configuration.
+insert into organizations (id,name,default_currency,default_timezone,built_in_roles_enabled) values('28940000-0000-0000-0000-0000000000a1','S26c Light','IDR','UTC',true);
+insert into auth.users (id,email) values('28940000-0000-0000-0000-000000000b01','s26c-field@example.com');
+insert into profiles (id,org_id,full_name,email,role,status,built_in_role) values
+ ('28940000-0000-0000-0000-000000000b01','28940000-0000-0000-0000-0000000000a1','S26c Field','s26c-field@example.com','Engineer','active','field_user');
+insert into projects (id,org_id,name,status) values('28940000-0000-0000-0000-0000000000d1','28940000-0000-0000-0000-0000000000a1','S26c P','Ongoing Project');
+select set_config('request.jwt.claims',json_build_object('sub','28940000-0000-0000-0000-000000000b01','role','authenticated')::text,true);
+set local role authenticated;
+select throws_ok($$select * from public.cost_attribution_project_actuals_scoped('28940000-0000-0000-0000-0000000000d1',null)$$,'42501',
+ 'LIGHT_ACCOUNT: this account has one phone home screen and cannot read this','AC-S26-LIGHT a field account is refused by cost_attribution_project_actuals_scoped');
+select throws_ok($$select * from public.equipment_charge_project_actuals_scoped('28940000-0000-0000-0000-0000000000d1',null)$$,'42501',
+ 'LIGHT_ACCOUNT: this account has one phone home screen and cannot read this','AC-S26-LIGHT a field account is refused by equipment_charge_project_actuals_scoped');
+select throws_ok($$select * from public.cost_attribution_project_actuals('28940000-0000-0000-0000-0000000000d1',null)$$,'42501',
+ 'LIGHT_ACCOUNT: this account has one phone home screen and cannot read this','AC-S26-LIGHT a field account is refused by cost_attribution_project_actuals');
+select throws_ok($$select * from public.equipment_charge_project_actuals('28940000-0000-0000-0000-0000000000d1',null)$$,'42501',
+ 'LIGHT_ACCOUNT: this account has one phone home screen and cannot read this','AC-S26-LIGHT a field account is refused by equipment_charge_project_actuals');
+reset role;
+
 select * from finish();
 rollback;
