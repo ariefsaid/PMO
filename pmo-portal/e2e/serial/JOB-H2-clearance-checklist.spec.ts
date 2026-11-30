@@ -112,10 +112,16 @@ test('JOB-H2b the HR Officer clears three items in one dialog, parks one as wait
     expect(filePath.startsWith(`${ORG_ID}/clearance/${personId}/`)).toBe(true);
 
     // The file is readable from the item.
-    const [popup] = await Promise.all([page.waitForEvent('popup'), row(names.badge).getByRole('button', { name: `Open file ${names.badge}` }).click()]);
-    await popup.waitForURL(/\/storage\/v1\/object\/sign\//, { waitUntil: 'commit' });
-    expect(popup.url()).toContain('/storage/v1/object/sign/expiry-documents/');
-    await popup.close();
+    const [signed] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/storage/v1/object/sign/expiry-documents/')),
+      page.waitForEvent('popup'),
+      row(names.badge).getByRole('button', { name: `Open file ${names.badge}` }).click(),
+    ]);
+    expect(signed.status()).toBe(200);
+    const link = (await signed.json()) as { signedURL: string };
+    const served = await fetch(new URL(`/storage/v1${link.signedURL}`, process.env.SUPABASE_URL));
+    expect(served.status).toBe(200);
+    expect(await served.text()).toContain('attendance list');
   } finally {
     if (filePath) await svc.storage.from('expiry-documents').remove([filePath]);
     if (personId) {
