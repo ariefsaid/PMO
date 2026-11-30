@@ -46824,6 +46824,19 @@
     },
     {
       "schema": "public",
+      "name": "get_imprest_requester_routes",
+      "arguments": "p_kinds text[], p_ids text[]",
+      "argumentNames": [
+        "p_kinds",
+        "p_ids",
+        "kind",
+        "record_id",
+        "route"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_invoice_approval_route",
       "arguments": "p_invoice_id uuid",
       "argumentNames": [

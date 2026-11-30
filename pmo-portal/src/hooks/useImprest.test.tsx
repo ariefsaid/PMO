@@ -11,7 +11,7 @@ const { imprest, orgSettings } = vi.hoisted(() => ({
     deletePlanLine: vi.fn(), setProcurementLimit: vi.fn(), establishFloat: vi.fn(), proposeFloatAmount: vi.fn(),
     decideFloatChange: vi.fn(), transitionPlan: vi.fn(), requestReplenishment: vi.fn(), transitionReplenishment: vi.fn(),
     recordCount: vi.fn(), listPostingStates: vi.fn(), setCashAccount: vi.fn(), countFloats: vi.fn(),
-    getRequesterRoute: vi.fn(),
+    getRequesterRoute: vi.fn(), getRequesterRoutes: vi.fn(),
   },
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { imprest, orgSettings } }));
@@ -22,7 +22,7 @@ import {
   IMPREST_QUERY_ROOTS, useImprestFloats, useImprestFloatPages, useImprestPosition, useImprestPlans, useImprestReplenishments,
   useImprestCounts, useImprestFloatChoices, useImprestFloat, useRequestReplenishment, useTransitionPlan, useRecordCount, useEstablishFloat,
   useImprestPostingStates, useSetCashAccount,
-  useImprestAwaiting, useImprestRequesterRoute,
+  useImprestAwaiting, useImprestRequesterRoute, useImprestRequesterRoutes, ImprestRequesterRoutesContext,
 } from './useImprest';
 import { EXPENSE_QUERY_ROOTS } from './useExpenseClaims';
 import { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
@@ -167,5 +167,69 @@ describe('#1568 requester who-next', () => {
     const keys = client.getQueryCache().getAll().map((q) => JSON.stringify(q.queryKey));
     expect(keys.some((k) => k.includes('"pay"'))).toBe(true);
     expect(keys.some((k) => k.includes('"approve"'))).toBe(true);
+  });
+});
+
+describe('N9 one read for every waiting line', () => {
+  const route = (action: 'approve' | 'pay') => ({ route_kind: 'finance_admin', approvers: [], action, admin_breakglass: false });
+  const asks = [
+    { kind: 'replenishment' as const, id: 'r1' }, { kind: 'replenishment' as const, id: 'r2' },
+    { kind: 'plan' as const, id: 'pl1' }, { kind: 'limit_change' as const, id: 'ch1' },
+  ];
+  // The page: one batch read; every note's own hook call then reads its record's answer from it.
+  const page = (client: QueryClient) => renderHook(() => useImprestRequesterRoutes(asks), { wrapper: wrap(client) });
+
+  it('N9 asks the database once for N rows and each row finds its own answer', async () => {
+    imprest.getRequesterRoutes.mockResolvedValue({
+      r1: route('approve'), r2: route('pay'), pl1: null, ch1: route('approve'),
+    });
+    const client = fresh();
+    const { result: batch } = page(client);
+    await waitFor(() => expect(batch.current.data).toBeDefined());
+    expect(imprest.getRequesterRoutes).toHaveBeenCalledTimes(1);
+    expect(imprest.getRequesterRoutes).toHaveBeenCalledWith([...asks].sort((x, y) => (`${x.kind}:${x.id}` < `${y.kind}:${y.id}` ? -1 : 1)));
+    const wrapped = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <ImprestRequesterRoutesContext.Provider value={batch.current}>{children}</ImprestRequesterRoutesContext.Provider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => ({
+      r1: useImprestRequesterRoute('replenishment', 'r1', 'approve'),
+      r2: useImprestRequesterRoute('replenishment', 'r2', 'pay'),
+      pl1: useImprestRequesterRoute('plan', 'pl1', 'approve'),
+      ch1: useImprestRequesterRoute('limit_change', 'ch1', 'approve'),
+    }), { wrapper: wrapped });
+    expect(result.current.r1.data?.action).toBe('approve');
+    expect(result.current.r2.data?.action).toBe('pay');
+    expect(result.current.pl1.data).toBeNull();
+    expect(result.current.ch1.isPending).toBe(false);
+    // No per-row read: the single route read was never issued.
+    expect(imprest.getRequesterRoute).not.toHaveBeenCalled();
+    expect(imprest.getRequesterRoutes).toHaveBeenCalledTimes(1);
+  });
+
+  it('N9 a refused batch is the error state on every row, with a retry that asks again', async () => {
+    imprest.getRequesterRoutes.mockRejectedValueOnce(new Error('refused')).mockResolvedValueOnce({ r1: route('approve') });
+    const client = fresh();
+    const { result: batch } = page(client);
+    await waitFor(() => expect(batch.current.isError).toBe(true));
+    const wrapped = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <ImprestRequesterRoutesContext.Provider value={batch.current}>{children}</ImprestRequesterRoutesContext.Provider>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(() => useImprestRequesterRoute('replenishment', 'r1', 'approve'), { wrapper: wrapped });
+    expect(result.current.isError).toBe(true);
+    expect(result.current.isPending).toBe(false);
+    await act(async () => { await result.current.refetch(); });
+    await waitFor(() => expect(batch.current.data).toEqual({ r1: route('approve') }));
+    expect(imprest.getRequesterRoutes).toHaveBeenCalledTimes(2);
+  });
+
+  it('N9 stays idle with nothing waiting', async () => {
+    const client = fresh();
+    renderHook(() => useImprestRequesterRoutes([]), { wrapper: wrap(client) });
+    await act(async () => { await Promise.resolve(); });
+    expect(imprest.getRequesterRoutes).not.toHaveBeenCalled();
   });
 });

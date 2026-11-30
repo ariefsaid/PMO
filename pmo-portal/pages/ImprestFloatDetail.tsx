@@ -17,7 +17,8 @@ import {
 } from '@/src/hooks/useImprest';
 import { availableFloatActions, availableReplenishmentActions, booksState, toCents, type ImprestAction } from '@/src/lib/imprest/imprestRules';
 import { RequesterRouteNote } from './imprest/RequesterRouteNote';
-import { LIST_LIMIT, type ImprestReplenishmentWithRejecter as ImprestReplenishmentRow } from '@/src/lib/db/imprest';
+import { RequesterRoutesScope } from './imprest/RequesterRoutesScope';
+import { LIST_LIMIT, type ImprestReplenishmentWithRejecter as ImprestReplenishmentRow, type ImprestRouteAsk } from '@/src/lib/db/imprest';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { formatCurrency, formatDay, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
@@ -56,11 +57,10 @@ const ImprestFloatDetail: React.FC = () => {
   const floats = useImprestFloat(floatId);
   // The change and plan sections mount once the float is read; their reads need only the route id, so start them now.
   const limitChanges = useImprestFloatChanges(floatId);
-  useImprestPlans(floatId);
+  const plans = useImprestPlans(floatId);
   const position = useImprestPosition(floatId);
   const reps = useImprestReplenishments(floatId);
   const counts = useImprestCounts(floatId);
-  useImprestPlans(floatId);
   const claims = useImprestFloatClaims(floatId);
   const postings = useImprestPostingStates(floatId);
   const requestRep = useRequestReplenishment();
@@ -122,6 +122,12 @@ const ImprestFloatDetail: React.FC = () => {
   // A proposed limit still waiting for its approver: said beside the Limit figure, so "IDR 0" is not read as the agreed limit.
   const pendingLimit = (limitChanges.data?.rows ?? []).find((c) => c.status === 'Proposed') ?? null;
   const books = pos ? booksState(pos) : null;
+  // N9: the waiting lines (Requested/Approved top-up, Submitted plan, Proposed limit) ask their routes in ONE read.
+  const routeAsks: ImprestRouteAsk[] = [
+    ...repRows.filter((r) => r.status === 'Requested' || r.status === 'Approved').map((r) => ({ kind: 'replenishment' as const, id: r.id })),
+    ...(plans?.data?.rows ?? []).filter((p) => p.status === 'Submitted').map((p) => ({ kind: 'plan' as const, id: p.id })),
+    ...(pendingLimit ? [{ kind: 'limit_change' as const, id: pendingLimit.id }] : []),
+  ];
 
   const run = async (work: () => Promise<unknown>, success: string) => {
     setDialogError(null);
@@ -189,6 +195,7 @@ const ImprestFloatDetail: React.FC = () => {
   const historyEmpty = noReceipts && noReps && noCounts;
 
   return (
+    <RequesterRoutesScope asks={routeAsks}>
     <div>
       <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>
       {/* The project names the float; the short identifier is a muted second element (floats carry no human number). */}
@@ -406,6 +413,7 @@ const ImprestFloatDetail: React.FC = () => {
         onCancel={close}
       />
     </div>
+    </RequesterRoutesScope>
   );
 };
 export default ImprestFloatDetail;
