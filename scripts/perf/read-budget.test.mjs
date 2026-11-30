@@ -171,3 +171,24 @@ test('denied reads are budgeted up to the declared error state', async (t) => {
   assert.equal(actual.first, 1);
   assert.equal(actual.total, 1);
 });
+
+test('tracked unsettled ceilings report without blocking; bare null still fails', () => {
+  const ceiling = { route: '/', role: 'pm', first: null, total: null, status: 'unsettled', issue: '#3220' };
+  assert.deepEqual(compareBudget({ first: 99, total: 100 }, ceiling), []);
+  assert.doesNotThrow(() => validateRatchet({ routes: [] }, { routes: [ceiling] }));
+  assert.throws(() => validateRatchet({ routes: [] }, { routes: [{ ...ceiling, issue: undefined }] }), /issue/);
+  assert.throws(() => validateRatchet({ routes: [{ ...ceiling, first: 8, total: 15, status: 'measured' }] }, { routes: [ceiling] }), /reason/);
+});
+test('seed-owned view edits and administration gates classify from their rules', () => {
+  for (const role of ['pm', 'engineer', 'executive', 'finance']) assert.equal(expectedOutcome('/views/:viewId/edit', role), 'denied');
+  assert.equal(expectedOutcome('/views/:viewId/edit', 'admin'), 'content');
+  for (const role of ['admin', 'executive']) for (const route of ['/administration/features', '/administration/usage']) assert.equal(expectedOutcome(route, role), 'denied');
+  for (const route of ['/administration/document-categories', '/administration/exchange-rates', '/administration/scheduled-reports']) assert.equal(expectedOutcome(route, 'executive'), 'denied');
+});
+
+test('a tracked unsettled pair becomes enforced after successful remeasurement', () => {
+  const before = { route: '/', role: 'pm', first: null, total: null, status: 'unsettled', issue: '#3220', reason: 'Tracked baseline timeout.' };
+  const after = lowerBudget(before, { first: 3, total: 8 });
+  assert.deepEqual(after, { route: '/', role: 'pm', first: 3, total: 8, status: 'measured' });
+  assert.doesNotThrow(() => validateRatchet({ routes: [before] }, { routes: [after] }));
+});

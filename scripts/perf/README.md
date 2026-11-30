@@ -74,3 +74,15 @@ and a 15-minute browser cap: every route once, in its worst measured role. That 
 rich seed, production build and preview; it resets to the normal seed on exit. The manual
 `read_budget_full` workflow input runs all pairs; locally export `PERF_BUDGET_FULL=1` before
 calling the same locked shell runner. The full sweep has a 30-minute browser cap.
+
+
+The current baseline comes from the batch D Part 2 tables (0fc3d4f89, merged to dev).
+412 pairs have numeric ceilings. The remaining 151 retain null ceilings with
+`status: "unsettled"` and issue #3220, as approved by the coordinator; this includes
+11 access-denied pairs for which the source report supplies no counts. Missing
+counts are never inferred from another role or the previous build. The ratchet
+prints every tracked exception, and the browser check attaches an unsettled
+annotation instead of claiming to measure it. Untracked null values still fail.
+A successful `--write` remeasurement replaces a tracked null with numeric ceilings
+and removes its exception. Changing a measured ceiling into an exception requires
+a new written reason and an issue.

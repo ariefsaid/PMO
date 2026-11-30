@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { compareBudget, lowerBudget, measureReads, measurePairs, expectedOutcome } from './read-budget-core.mjs';
+import { compareBudget, lowerBudget, measureReads, measurePairs, expectedOutcome, isUnsettled } from './read-budget-core.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const budgetPath = `${root}docs/perf/read-budget.json`;
@@ -57,7 +57,13 @@ try {
         console.log(`${ceiling.role} ${ceiling.route} first=${actual.first} total=${actual.total} outcome=${ceiling.expectedOutcome}`);
         return { expectedOutcome: ceiling.expectedOutcome, ...actual };
       } finally { await ctx.close(); }
-    } catch (error) { throw new Error(`${url}: ${error.message}`, { cause: error }); }
+    } catch (error) {
+      if (isUnsettled(ceiling)) {
+        console.warn(`UNSETTLED ${ceiling.role} ${url}: ${ceiling.issue}: ${error.message}`);
+        return { first: null, total: null, status: 'unsettled', issue: ceiling.issue, expectedOutcome: ceiling.expectedOutcome, names: [] };
+      }
+      throw new Error(`${url}: ${error.message}`, { cause: error });
+    }
   });
   writeFileSync(`${process.env.PERF_OUTPUT}/measurements.json`, JSON.stringify(results, null, 2));
   writeFileSync(`${process.env.PERF_OUTPUT}/failures.json`, JSON.stringify(loadFailures, null, 2));
@@ -67,7 +73,7 @@ try {
   const failures = [];
   budget.routes = budget.routes.map((ceiling) => {
     const actual = results.find((r) => r.route === ceiling.route && r.role === ceiling.role);
-    if (!actual) return ceiling;
+    if (!actual || actual.status === 'unsettled') return ceiling;
     if (initialize) return { ...ceiling, first: actual.first, total: actual.total };
     failures.push(...compareBudget(actual, ceiling).map((f) => `${ceiling.route} ${ceiling.role}: ${f}`));
     return process.argv.includes('--write') ? lowerBudget(ceiling, actual) : ceiling;

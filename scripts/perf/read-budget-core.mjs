@@ -6,7 +6,12 @@ export function readName(url, method, origin) {
   return /^\/(rest|functions|storage)\/v1\//u.test(u.pathname) ? u.pathname : null;
 }
 
+export function isUnsettled(ceiling) {
+  return ceiling.status === 'unsettled' && ceiling.first === null && ceiling.total === null && /^#\d+$/u.test(ceiling.issue ?? '');
+}
+
 export function compareBudget(actual, ceiling) {
+  if (isUnsettled(ceiling)) return [];
   if (![ceiling.first, ceiling.total].every(Number.isInteger)) throw new Error('unmeasured ceiling');
   const failures = ['first', 'total'].filter((phase) => actual[phase] > ceiling[phase])
     .map((phase) => `${phase}=${actual[phase]} ceiling=${ceiling[phase]}`);
@@ -14,18 +19,24 @@ export function compareBudget(actual, ceiling) {
 }
 
 export function lowerBudget(ceiling, actual) {
+  if (isUnsettled(ceiling)) {
+    const updated = { ...ceiling, first: actual.first, total: actual.total, status: 'measured' };
+    delete updated.issue; delete updated.reason;
+    return updated;
+  }
   compareBudget(actual, ceiling);
   return { ...ceiling, first: Math.min(ceiling.first, actual.first), total: Math.min(ceiling.total, actual.total) };
 }
 
 export function validateRatchet(before, after) {
   for (const row of after.routes) {
-    if (![row.first, row.total].every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`unmeasured: ${row.route} ${row.role}`);
+    if (row.status === 'unsettled' && !isUnsettled(row)) throw new Error(`unsettled requires null ceilings and an issue: ${row.route} ${row.role}`);
+    if (!isUnsettled(row) && ![row.first, row.total].every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`unmeasured: ${row.route} ${row.role}`);
   }
   for (const previous of before.routes) {
     const current = after.routes.find((row) => row.route === previous.route && row.role === previous.role);
     if (!current) throw new Error(`removed budget: ${previous.route} ${previous.role}`);
-    if ((current.first > previous.first || current.total > previous.total)
+    if (((Number.isInteger(previous.first) && current.first > previous.first) || (Number.isInteger(previous.total) && current.total > previous.total) || (!isUnsettled(previous) && isUnsettled(current)))
       && (!current.reason?.trim() || current.reason === previous.reason)) {
       throw new Error(`ceiling increase requires a new written reason: ${previous.route} ${previous.role}`);
     }
@@ -36,6 +47,11 @@ export function validateRatchet(before, after) {
  * PurchaseOrderPrint reads purchase_orders, whose shipped restrictive price gate denies these roles.
  */
 export function expectedOutcome(route, role) {
+  // ViewBuilder + policy.userView: the fixed saved-view fixture is Admin-owned (seed W.5).
+  if (route === '/views/:viewId/edit' && role !== 'admin') return 'denied';
+  // Administration's operator-only panels; the performance seed roles are not platform operators.
+  if (['/administration/features', '/administration/usage'].includes(route)) return 'denied';
+  if (role === 'executive' && ['/administration/document-categories', '/administration/exchange-rates', '/administration/scheduled-reports'].includes(route)) return 'denied';
   return route === '/procurement/:procurementId/purchase-orders/:orderId/print'
     && ['engineer', 'field'].includes(role) ? 'denied' : 'content';
 }
@@ -48,8 +64,9 @@ export function screenReady(outcome = 'content') {
   const alert = [...main.querySelectorAll('[role="alert"]')].some(visible);
   const headings = [...main.querySelectorAll('h1:not(.sr-only)')].filter(visible);
   const deniedHeading = headings.some((el) => /no access|access denied|not found|tidak.*akses/iu.test(el.textContent ?? ''));
-  if (outcome === 'denied') return alert || deniedHeading;
-  if (alert || deniedHeading) return false;
+  const editDenied = [...main.querySelectorAll('h2,h3,p')].some((el) => visible(el) && /you cannot edit this view|anda tidak dapat mengedit/iu.test(el.textContent ?? ''));
+  if (outcome === 'denied') return alert || deniedHeading || editDenied;
+  if (alert || deniedHeading || editDenied) return false;
   return headings.length > 0 || (['/', '/finance'].includes(location.pathname) && main.textContent.trim().length > 200);
 }
 

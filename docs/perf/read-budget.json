@@ -3,3948 +3,4815 @@
     "first": 8,
     "total": 15
   },
-  "baseline": null,
+  "baseline": "0fc3d4f89",
   "routes": [
     {
       "route": "/calendar",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 25,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/calendar",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 25,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/calendar",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 25,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/calendar",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 28,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/calendar",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 25,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/reports",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/reports",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/activity",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 21,
+      "total": 27,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/crews",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/sales",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/sales",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/crews",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/work-orders",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/crews",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/sales",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 17,
+      "total": 23,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/sales",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 37,
+      "total": 42,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/reports",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/procurement",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 40,
+      "total": 45,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 40,
+      "total": 45,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/approvals",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/finance/receivables",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 15,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 22,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 61,
+      "total": 68,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/crews",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/finance/receivables",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 14,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/work-in-hand",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/approvals",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/finance/receivables",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 14,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/crews",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/work-in-hand",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/work-in-hand",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/work-in-hand",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 15,
+      "total": 21,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 15,
+      "total": 21,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 14,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/sales-invoices/:invoiceId",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/approvals",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/new",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/approvals",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/sales-invoices/:invoiceId",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/finance/receivables",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/receivables",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 19,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/ledger",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/companies/:companyId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 16,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "denied"
+      "first": 10,
+      "total": 10,
+      "expectedOutcome": "denied",
+      "status": "measured"
     },
     {
       "route": "/finance",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/companies/:companyId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 16,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/approvals",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/new/issue",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/ledger",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/sales-invoices/:invoiceId",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/sales-invoices/:invoiceId",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/ledger",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/companies/:companyId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/companies/:companyId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/contacts",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/contacts",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/setup",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/site-reports",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/setup",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/new/receive",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 17,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/setup",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests/:requestId",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/setup",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/ledger",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/setup",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/site-reports/:reportId",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 27,
+      "total": 27,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/billing-plan",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/timesheets",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/companies",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/ledger",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports/:reportId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 27,
+      "total": 27,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports/:reportId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 27,
+      "total": 27,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/issue",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/new/return",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/site-reports/crews",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/new/issue",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/incidents",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/reorder",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/expenses/:claimId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/receive",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/return",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/new/transfer",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/expenses/:claimId",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 23,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/companies",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/transfer",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/return",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests/settings",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/new",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports/:reportId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 24,
+      "total": 24,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/return",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/new/issue",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests/:requestId",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/finance/billing-plan",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/:requestId",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/new",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/meetings/new",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/receive",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/payables",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 14,
+      "total": 22,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/new",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/contacts",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/return",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests/:requestId",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/new/receive",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 20,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports/:reportId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 27,
+      "total": 27,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/billing-plan",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/transfer",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/new",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/contacts",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/transfer",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/meetings/new",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/new",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/documents",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/transfer",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests/settings",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/incidents",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/new/issue",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/new/receive",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/expenses/:claimId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/payables",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 14,
+      "total": 22,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/payables",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 14,
+      "total": 22,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/:requestId",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment/assets/:assetId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/expenses/new",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/companies",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incoming-payments/:receiptId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/contacts/:contactId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/documents/:documentId",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/reorder",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/contacts/:contactId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/documents/:documentId",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/expenses/:claimId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/documents",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/expenses/new",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/reorder",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/incoming-payments/:receiptId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/availability",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/availability",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/reorder",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/expenses/new",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/incoming-payments/:receiptId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/companies",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings/new",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/reorder",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/expenses/:claimId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/new",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/contacts/:contactId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/payables",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/documents/:documentId",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/meetings/:meetingId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/documents/:documentId",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/documents/:documentId",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/incoming-payments/:receiptId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/contacts/:contactId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/usage-standards",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/imprest/:floatId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings/new",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/timesheets",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings/new",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/expenses/new",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/documents",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings/:meetingId",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings/:meetingId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/expenses/new",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/opening",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/documents",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/timesheets",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/assets",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment-plans",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/timesheets",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/:viewId/edit",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/all-settings",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/opening",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests/:requestId/edit",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment/availability",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/usage-standards",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/availability",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/assets",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/at-risk",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/payables",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/at-risk",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/opening",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/documents",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/opening",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/usage-standards",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/usage-standards",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/assets",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/reports",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/transfers/new",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/assets",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/all-settings",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/at-risk",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/:viewId/edit",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/usage-standards",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/:viewId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment/assets",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/:viewId/edit",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/at-risk",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/my-tasks",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/transfers/new",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/transfers/new",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/opening",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/transfers/new",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/my-tasks",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/new",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/at-risk",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/transfers/new",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/quantity-changes",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/new",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/views/:viewId/edit",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/views/:viewId/edit",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/:viewId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment/availability",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/my-tasks",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/new",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/my-tasks",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/reports",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/new",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/people/:personId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/new",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/account",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/warehouse",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/:viewId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/my-tasks",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/incidents/closing-time",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/timesheets/review",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/imprest/:floatId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/finance/statements",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/work-order-transfer",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/views/:viewId",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 14,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/people/:personId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views/:viewId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/warehouse",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/people/:personId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/expenses",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/account",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/settings",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/stock/transfers",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 25,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/new",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/master-data/warehouse",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 22,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/warehouse",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/purchase-types/settings",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/people/:personId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/clearance/:personId",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/transfers",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/subcontract-certificates",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/clearance/:personId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/new",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment-plans",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/expenses",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 22,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/quantity-changes",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/journals",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/transfers",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/quantity-changes",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents/closing-time",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/billing-board",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/transfers",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/account",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/transfers",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/journals",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/warehouse",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/safety",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/quantity-changes",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/subcontract-certificates",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/subcontract-certificates",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/master-data/product",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/settings",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 22,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/journals",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/purchase-types/settings",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 22,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/imprest/:floatId",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/clearance/:personId",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/billing-board",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/billing-board",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/quantity-changes",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/subcontract-certificates",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/clearance/:personId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/subcontract-certificates",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/expenses",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/billing-board",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/expenses",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/expiring",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment-plans",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment-plans",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/journals",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/expiring",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment-plans",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/safety",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/material-requests/settings",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/integrations",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/integrations",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/equipment/expiring",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/expenses",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/imprest/:floatId",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/expiring",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports/crews",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/leave",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents/closing-time",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 15,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/billing-board",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment/expiring",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/material-requests",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports/crews",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/settings/profile",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/journals",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/opening-balances",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/opening-balances",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports/crews",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/purchase-types/settings",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 7,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/incidents/closing-time",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/finance/opening-balances",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/leave",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/leave",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/purchase-types/settings",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/opening-balances",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/purchase-types/settings",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/integrations",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/imprest",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/leave",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/site-reports/crews",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/imprest",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/safety",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/leave",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 13,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/billing-plan",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/imprest",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/imprest",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/imprest",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/equipment-plans/settings",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/safety",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/safety",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/integrations",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/incidents/closing-time",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/work-in-hand",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/views",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/integrations",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/finance/opening-balances",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/finance/billing-plan",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/tasks",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 30,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/features",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/accounting",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/:procurementId/quotes",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/clearance",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 16,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/people",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/people",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 34,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/scheduled-reports",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/work-in-hand",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/clearance",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/procurement",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/document-categories",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/people",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/terminology",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/document-types",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/people",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 62,
+      "total": 68,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/documents",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/terminology",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 1,
+      "total": 9,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/plan",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/integrations",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 14,
+      "total": 21,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/modules",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/document-types",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 4,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/exchange-rates",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/files",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/accounting",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/document-types",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 14,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/details",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/modules",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/features",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 34,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/tasks",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 30,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/procurement",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/items",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/projects",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 21,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/integrations",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 26,
+      "total": 26,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 19,
+      "total": 23,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/documents",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/exchange-rates",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/people",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/usage",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/work-orders/:id",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 21,
+      "total": 29,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/credits",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 22,
+      "total": 28,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/cost-attribution",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/tasks",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 30,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/users",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 21,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/credits",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/details",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 21,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/plan",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 10,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/usage",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/work-in-hand",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 3,
+      "total": 3,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 13,
+      "total": 20,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/quotes",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/document-types",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 27,
+      "total": 27,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 11,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 34,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/items",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/exchange-rates",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 22,
+      "total": 28,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/items",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/items",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/work-orders/:id",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 21,
+      "total": 29,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/items",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/documents",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/files",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/document-categories",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 24,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/activity",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 21,
+      "total": 27,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders/:id",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 21,
+      "total": 29,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/work-in-hand",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 62,
+      "total": 68,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/details",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/projects",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/documents",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/cost-attribution",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/quotes",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/administration/cost-attribution",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 12,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/work-orders/:id",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 20,
+      "total": 29,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/users",
       "role": "admin",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 8,
+      "total": 21,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/scheduled-reports",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "denied",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "executive",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 17,
+      "total": 23,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/files",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 16,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/clearance",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 16,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/files",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/work-orders/:id",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 20,
+      "total": 32,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/work-in-hand",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 6,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/documents",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 18,
+      "total": 18,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 21,
+      "total": 21,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/procurement",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 15,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/procurement",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 9,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/activity",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 23,
+      "total": 23,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/quotes",
       "role": "finance",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 23,
+      "total": 29,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/clearance",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 16,
+      "total": 16,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 25,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/administration/document-types",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 11,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/activity",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 21,
+      "total": 27,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/overview (seed demo project)",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 26,
+      "total": 26,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/tasks",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 21,
+      "total": 32,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/:procurementId",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/settings/profile",
       "role": "field",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "engineer",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 17,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/",
       "role": "pm",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/:procurementId/quotes",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/overview",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 10,
+      "total": 17,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/materials",
       "role": "finance",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 12,
+      "total": 19,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/:projectId/activity",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 24,
+      "total": 24,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId/details",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/projects/:projectId/tasks",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 14,
+      "total": 31,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/projects/work-in-hand",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 5,
+      "total": 15,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/procurement/:procurementId",
       "role": "admin",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/:procurementId/files",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/",
       "role": "executive",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement/:procurementId/details",
       "role": "engineer",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     },
     {
       "route": "/procurement",
       "role": "pm",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 21,
+      "total": 21,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/my",
       "role": "field",
-      "first": null,
-      "total": null,
-      "expectedOutcome": "content"
+      "first": 2,
+      "total": 5,
+      "expectedOutcome": "content",
+      "status": "measured"
     },
     {
       "route": "/stock/transfers/new",
       "role": "field",
       "first": null,
       "total": null,
-      "expectedOutcome": "content"
+      "expectedOutcome": "content",
+      "status": "unsettled",
+      "issue": "#3220",
+      "reason": "Baseline measurement did not settle; awaiting tracked remeasurement."
     }
-  ]
+  ],
+  "baselineDev": "0ab92681c",
+  "measurementSource": "2026-11-30 batch D, Part 2: 412 measured pairs and 151 unresolved pairs"
 }

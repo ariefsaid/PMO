@@ -2,12 +2,12 @@
 // Full sweep requires the rich performance seed; the PR subset uses normal seed routes.
 import { test, expect, type Browser, type BrowserContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { compareBudget, measureReads } from '../../scripts/perf/read-budget-core.mjs';
+import { compareBudget, measureReads, isUnsettled } from '../../scripts/perf/read-budget-core.mjs';
 
-interface Ceiling { route: string; role: string; first: number; total: number; expectedOutcome: 'content' | 'denied' }
+interface Ceiling { route: string; role: string; first: number | null; total: number | null; status: string; issue?: string; expectedOutcome: 'content' | 'denied' }
 const budget = JSON.parse(readFileSync(new URL('../../docs/perf/read-budget.json', import.meta.url), 'utf8'));
 const full = process.env.PERF_BUDGET_FULL === '1';
-const ranked: Ceiling[] = [...budget.routes].sort((a, b) => b.total - a.total || b.first - a.first);
+const ranked: Ceiling[] = [...budget.routes].sort((a, b) => (b.total ?? 0) - (a.total ?? 0) || (b.first ?? 0) - (a.first ?? 0));
 const worst = [...new Map([...ranked].reverse().map((row) => [row.route, row])).values()];
 const rows = full ? ranked : process.env.PERF_BUDGET_RELEASE === '1' ? worst : ranked.filter((row) => !row.route.includes(':') && row.role !== 'field').slice(0, 20);
 const emails: Record<string, string> = { admin: 'admin@acme.test', executive: 'exec@acme.test', finance: 'finance@acme.test', pm: 'pm@acme.test', engineer: 'engineer@acme.test', field: 'lf-field_user-1@perf.test' };
@@ -31,7 +31,13 @@ async function session(browser: Browser, baseURL: string, role: string) {
 }
 
 for (const ceiling of rows) {
-  test(`PERF-BUDGET-001 ${ceiling.role} ${ceiling.route}`, async ({ browser, baseURL }) => {
+  test(`PERF-BUDGET-001 ${ceiling.role} ${ceiling.route}`, async ({ browser, baseURL }, testInfo) => {
+    if (isUnsettled(ceiling)) {
+      const notice = `UNSETTLED ${ceiling.role} ${ceiling.route}: ${ceiling.issue}; no ceiling enforced`;
+      testInfo.annotations.push({ type: 'unsettled', description: notice });
+      console.warn(notice);
+      return;
+    }
     test.setTimeout(60000);
     const context = await browser.newContext({ storageState: await session(browser, baseURL!, ceiling.role), viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', locale: 'en-US', timezoneId: 'UTC' });
     try {

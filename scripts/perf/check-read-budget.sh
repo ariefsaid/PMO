@@ -10,6 +10,7 @@ cleanup() {
   supabase db reset --local
 }
 trap cleanup EXIT
+if [ "${1:-}" != --baseline ]; then node scripts/perf/read-budget-ratchet.mjs; fi
 supabase db reset --local
 psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f scripts/perf/large-org-seed.sql -f scripts/perf/large-org-field-seed.sql
 (cd pmo-portal && npx vite build --mode perf --outDir /tmp/pmo-read-budget-dist)
