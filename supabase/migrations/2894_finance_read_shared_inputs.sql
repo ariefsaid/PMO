@@ -1,3 +1,8 @@
+-- drops: get_project_finances(uuid) | "count(*) filter (where not (ni.pmo_native and ni.status in ('Unpaid','Paid') and ni.erp_docstatus is null" | Group the same receipt reasons once and join the same live native allocations through a materialized invoice match.
+-- drops: get_project_finances(uuid) | "and ni.erp_cancelled_at is null))::int as native_lifecycle_bad," | Group the same receipt reasons once and join the same live native allocations through a materialized invoice match.
+-- drops: get_project_finances(uuid) | "count(*) filter (where a.currency is distinct from ni.currency or a.currency is distinct from r.currency)::int as native_currency_bad" | Group the same receipt reasons once and join the same live native allocations through a materialized invoice match.
+-- drops: get_project_finances(uuid) | "coalesce((select array_agg(distinct rr.reason order by rr.reason)" | Group the same receipt reasons once and join the same live native allocations through a materialized invoice match.
+-- drops: get_project_finances(uuid) | "from receipt_reason_rows rr where rr.receipt_id = rf.id), array[]::text[]) as reasons," | Group the same receipt reasons once and join the same live native allocations through a materialized invoice match.
 -- drops: get_project_finances(uuid) | "), candidate_receipt_ids as (" | Compute the same deduplicated receipt IDs once before joining receipts.
 -- drops: get_project_finances(uuid) | "declare v_result jsonb; v_role public.user_role := public.auth_role();" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
 -- drops: get_project_finances(uuid) | "if not exists(select 1 from public.projects p where p.id = p_project_id and p.org_id = public.auth_org_id()) or not public.project_money_in_scope(p_project_id) then" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
@@ -220,18 +225,22 @@ begin
            coalesce(bool_or(ra.source_invoice_id = ra.receipt_invoice_id) filter (where ra.allocation_ordinal is not null), false) as fk_allocation_matches
       from receipt_allocations ra
      group by ra.receipt_id
+  ), native_invoice_allocations as materialized (
+    select a.incoming_payment_id, a.cash_amount, a.currency, ni.pmo_native, ni.status,
+           ni.erp_docstatus, ni.erp_cancelled_at, ni.currency as invoice_currency
+      from public.incoming_payment_allocations a
+      join target_invoices ni on ni.org_id = a.org_id and ni.id = a.sales_invoice_id
+     where a.org_id = v_org and a.reversed_at is null
   ), native_alloc as (
     -- 0731: per PMO receipt, what its live allocations on THIS project's invoices carry in cash, and whether any of them fails the
     -- invoice lifecycle or currency check (the checks the receipt's one invoice link used to carry).
     select a.incoming_payment_id as receipt_id,
            coalesce(sum(a.cash_amount), 0::numeric) as native_cash,
-           count(*) filter (where not (ni.pmo_native and ni.status in ('Unpaid','Paid') and ni.erp_docstatus is null
-                                       and ni.erp_cancelled_at is null))::int as native_lifecycle_bad,
-           count(*) filter (where a.currency is distinct from ni.currency or a.currency is distinct from r.currency)::int as native_currency_bad
-      from public.incoming_payment_allocations a
-      join target_invoices ni on ni.org_id = a.org_id and ni.id = a.sales_invoice_id
+           count(*) filter (where not (a.pmo_native and a.status in ('Unpaid','Paid') and a.erp_docstatus is null
+                                       and a.erp_cancelled_at is null))::int as native_lifecycle_bad,
+           count(*) filter (where a.currency is distinct from a.invoice_currency or a.currency is distinct from r.currency)::int as native_currency_bad
+      from native_invoice_allocations a
       join receipt_scope r on r.id = a.incoming_payment_id
-     where a.org_id = v_org and a.reversed_at is null
      group by a.incoming_payment_id
   ), receipt_facts as (
     select r.*,
@@ -320,14 +329,17 @@ begin
          or rf.allocated_total <> rf.amount or rf.invalid_allocation_count > 0
          or rf.unresolved_allocation_count > 0 or rf.currency_mismatch_count > 0
          or rf.invalid_invoice_lifecycle_count > 0)
+  ), receipt_reasons as (
+    select rr.receipt_id, array_agg(distinct rr.reason order by rr.reason) as reasons
+      from receipt_reason_rows rr group by rr.receipt_id
   ), receipt_classified as (
     select rf.*,
-           coalesce((select array_agg(distinct rr.reason order by rr.reason)
-                       from receipt_reason_rows rr where rr.receipt_id = rf.id), array[]::text[]) as reasons,
+           coalesce(rr.reasons, array[]::text[]) as reasons,
            case when rf.pmo_native then rf.native_cash
                 when rf.withheld_amount > 0 then rf.received_amount
                 else rf.target_allocated_total end as cash_amount
       from receipt_facts rf
+      left join receipt_reasons rr on rr.receipt_id = rf.id
      where not rf.is_excluded
   ), receipt_cash_buckets as (
     select rc.currency, sum(rc.cash_amount)::text as amount
