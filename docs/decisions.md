@@ -4248,3 +4248,11 @@ the owner may revisit it after the client's tests.
 - **DD-R1127-3 The purchasing Pay stage counts invoices and payments separately.** One invoice and one payment read as one invoice and one payment; recording a payment never increases the invoice count. The purchase still reaches Paid through the existing payment journey (fd538e6722d).
 
 - **DD-R1127-4 A billing step list may name one invoice step; the invoice waits only for the steps before it** (ruling, 27 November 2026, #3022). The invoice step and the later steps stay open and completable after the invoice; nothing completes them automatically. A list with no invoice step keeps the full gate. Only Finance or an Admin sets or moves the mark (the same right that edits a list or removes a claim step); it is fixed once the claim has an invoice. Billing steps do not gate payment recording, before or after this ruling. Invoice approval and the other separation-of-duties rules are unchanged.
+
+## OD-PERF-1 — Speed comes from the read refactor first, not a larger database (owner, 2026-11-29, map #3014)
+
+The production database keeps its current size. Slow opens are fixed by making each screen do less work per open (#3180, then #3182 across the app; #3181 for background load). Revisit only with measured before-and-after numbers from those builds.
+
+## OD-PERF-2 — Speed target: 2 s every open, 3.5 s the first open after a release, at 100 users (owner, 2026-11-29, map #3014)
+
+Every route shows its content within 2 s on an old phone over 4G with 100 concurrent users. The first open right after a release, which pays the full first download, may take up to 3.5 s. Measured with the all-routes sweep (4x CPU, Fast 4G) and a 100-user load run on the large-organisation seed.

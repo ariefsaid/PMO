@@ -1,0 +1,301 @@
+{
+  "actions": [
+    {
+      "fixed": {},
+      "aliases": [
+        "meeting",
+        "rapat",
+        "minutes"
+      ],
+      "name": "create_meeting",
+      "kind": "insert",
+      "target": "meetings",
+      "description": {
+        "en": "Create a meeting record",
+        "id": "Buat catatan rapat"
+      },
+      "summary": {
+        "en": "Create meeting {title}",
+        "id": "Buat rapat {title}"
+      },
+      "job": "PM-10",
+      "group": "office",
+      "can": {
+        "action": "create",
+        "entity": "meeting"
+      },
+      "args": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "Title",
+            "id": "Judul"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "project",
+          "param": "project_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Project id",
+            "id": "Id proyek"
+          }
+        },
+        {
+          "name": "location",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Location",
+            "id": "Lokasi"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "occurredAt",
+          "param": "occurred_at",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "When (ISO date-time)",
+            "id": "Kapan (tanggal-waktu ISO)"
+          },
+          "maxLength": 40
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "phase",
+        "milestone",
+        "fase",
+        "tahap"
+      ],
+      "name": "create_phase",
+      "kind": "insert",
+      "target": "project_milestones",
+      "description": {
+        "en": "Add a phase to a project",
+        "id": "Tambah fase pada proyek"
+      },
+      "summary": {
+        "en": "Add phase {name}",
+        "id": "Tambah fase {name}"
+      },
+      "job": "PM-9",
+      "group": "office",
+      "can": {
+        "action": "create",
+        "entity": "milestone"
+      },
+      "args": [
+        {
+          "name": "project",
+          "param": "project_id",
+          "type": "uuid",
+          "required": true,
+          "description": {
+            "en": "Project id",
+            "id": "Id proyek"
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "Phase name",
+            "id": "Nama fase"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "sortOrder",
+          "param": "sort_order",
+          "type": "integer",
+          "required": true,
+          "description": {
+            "en": "Position, 0 first",
+            "id": "Urutan, 0 pertama"
+          },
+          "minimum": 0,
+          "maximum": 10000
+        },
+        {
+          "name": "targetDate",
+          "param": "target_date",
+          "type": "date",
+          "required": false,
+          "description": {
+            "en": "Target date",
+            "id": "Tanggal target"
+          }
+        },
+        {
+          "name": "weight",
+          "type": "number",
+          "required": true,
+          "description": {
+            "en": "Weight in the roll-up",
+            "id": "Bobot"
+          },
+          "minimum": 0,
+          "maximum": 1000
+        }
+      ]
+    },
+    {
+      "fixed": {},
+      "aliases": [
+        "purchase request",
+        "PR",
+        "permintaan pembelian"
+      ],
+      "name": "create_purchase_request_draft",
+      "kind": "rpc",
+      "target": "create_procurement_with_items",
+      "clientRequestParam": "p_id",
+      "payload": [
+        {
+          "param": "p_header",
+          "from": [
+            "title",
+            "project",
+            "vendor",
+            "budgetCategory"
+          ]
+        },
+        {
+          "param": "p_items",
+          "from": [
+            "items"
+          ]
+        }
+      ],
+      "description": {
+        "en": "Create a purchase request draft with its lines",
+        "id": "Buat draf permintaan pembelian beserta barisnya"
+      },
+      "summary": {
+        "en": "Create purchase request {title}",
+        "id": "Buat permintaan pembelian {title}"
+      },
+      "job": "PM-4, ENG-3",
+      "group": "office",
+      "planKey": "procurement",
+      "can": {
+        "action": "create",
+        "entity": "procurement"
+      },
+      "args": [
+        {
+          "name": "title",
+          "param": "title",
+          "type": "string",
+          "required": true,
+          "description": {
+            "en": "Title",
+            "id": "Judul"
+          },
+          "maxLength": 200
+        },
+        {
+          "name": "project",
+          "param": "project_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Project id",
+            "id": "Id proyek"
+          }
+        },
+        {
+          "name": "vendor",
+          "param": "vendor_id",
+          "type": "uuid",
+          "required": false,
+          "description": {
+            "en": "Supplier id",
+            "id": "Id pemasok"
+          }
+        },
+        {
+          "name": "budgetCategory",
+          "param": "budget_category",
+          "type": "string",
+          "required": false,
+          "description": {
+            "en": "Budget category",
+            "id": "Kategori anggaran"
+          },
+          "maxLength": 50
+        },
+        {
+          "name": "items",
+          "type": "array",
+          "required": true,
+          "description": {
+            "en": "Lines",
+            "id": "Baris"
+          },
+          "items": [
+            {
+              "name": "id",
+              "type": "uuid",
+              "required": true,
+              "description": {
+                "en": "New unique id for the line",
+                "id": "Id unik baru untuk baris"
+              }
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "required": true,
+              "description": {
+                "en": "Item",
+                "id": "Barang"
+              },
+              "maxLength": 200
+            },
+            {
+              "name": "quantity",
+              "type": "number",
+              "required": true,
+              "description": {
+                "en": "Quantity",
+                "id": "Jumlah"
+              },
+              "minimum": 0
+            },
+            {
+              "name": "rate",
+              "type": "number",
+              "required": true,
+              "description": {
+                "en": "Rate (0 if unknown)",
+                "id": "Harga satuan (0 bila belum tahu)"
+              },
+              "minimum": 0
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "required": false,
+              "description": {
+                "en": "Note",
+                "id": "Catatan"
+              },
+              "maxLength": 500
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

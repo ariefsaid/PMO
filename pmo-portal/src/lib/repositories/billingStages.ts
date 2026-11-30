@@ -9,7 +9,7 @@ import {
 } from '@/src/lib/db/billingSteps';
 import {
   addWorkOrderStep, assignWorkOrderStep, attachWorkOrderStepDocument, completeWorkOrderStep, getDefaultStepTemplateId, getWaitingWorkOrderSteps,
-  getWorkOrderChecklistEnabled, listBoardWorkOrderSteps, listWorkOrderSteps, saveWorkOrderChecklistAsTemplate,
+  getWorkOrderChecklistEnabled, listBoardWorkOrderSteps, listDashboardOpenSteps, listWorkOrderSteps, saveWorkOrderChecklistAsTemplate,
   setDefaultStepTemplate, setWorkOrderChecklistEnabled, setWorkOrderStepClaimEvidence, skipWorkOrderStep,
 } from '@/src/lib/db/workOrderBillingSteps';
 import { getBillingBoard } from '@/src/lib/db/billingBoard';
@@ -58,6 +58,7 @@ export const billingStagesRepository: BillingStagesRepository = {
   overdueStepsByClaim: (projectId) => wrap(() => getOverdueStepsByClaim(projectId)),
   workOrderSteps: (workOrderId) => wrap(() => listWorkOrderSteps(workOrderId)),
   boardWorkOrderSteps: (projectId) => wrap(() => listBoardWorkOrderSteps(projectId)),
+  dashboardOpenSteps: (projectId) => wrap(() => listDashboardOpenSteps(projectId)),
   waitingWorkOrderSteps: () => wrap(() => getWaitingWorkOrderSteps()),
   completeWorkOrderStep: (stepId, doneOn) => wrap(() => completeWorkOrderStep(stepId, doneOn)),
   skipWorkOrderStep: (stepId, reason) => wrap(() => skipWorkOrderStep(stepId, reason)),

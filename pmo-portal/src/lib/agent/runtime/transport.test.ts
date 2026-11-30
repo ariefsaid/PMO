@@ -3,8 +3,8 @@
  * FR-AR-019, AR-OD-001 (SSE transport, D1/D8).
  */
 import { it, expect } from 'vitest';
-import { encodeSse, decodeSseStream } from './transport';
-import type { AgentEvent } from './port';
+import { encodeSse, decodeSseStream, languageFromLocale } from './transport';
+import type { AgentEvent, AnswerSource } from './transport';
 
 /** Create a fake ReadableStreamDefaultReader-like object from string chunks. */
 function fakeReader(
@@ -51,4 +51,28 @@ it('decodeSseStream yields each AgentEvent across chunk boundaries', async () =>
   const out: AgentEvent[] = [];
   for await (const ev of decodeSseStream(reader)) out.push(ev);
   expect(out).toEqual([e1, e2]);
+});
+
+it('AC-ACG-033 languageFromLocale maps the app locale to the wire language, English on anything unknown', () => {
+  expect(languageFromLocale('id')).toBe('id');
+  expect(languageFromLocale('id-ID')).toBe('id');
+  expect(languageFromLocale('en')).toBe('en');
+  expect(languageFromLocale('en-GB')).toBe('en');
+  // FR-ACG-054: a missing or unsupported value means English.
+  expect(languageFromLocale(undefined)).toBe('en');
+  expect(languageFromLocale(null)).toBe('en');
+  expect(languageFromLocale('fr-FR')).toBe('en');
+});
+
+it('AC-ACG-046 an answer frame carries its sources across the wire, as typed fields and no row data', async () => {
+  const sources: AnswerSource[] = [
+    { kind: 'guide', key: 'tasks/tasks-per-work-order.md', title: 'Tasks per work order', path: 'tasks/tasks-per-work-order.md' },
+    { kind: 'record', key: 'work_orders', title: 'Work orders' },
+  ];
+  const ev: AgentEvent = { id: 'a1', runId: 'r1', type: 'assistant', text: 'Done.', sources, createdAt: 'x' };
+  const out: AgentEvent[] = [];
+  for await (const e of decodeSseStream(fakeReader([encodeSse(ev)]))) out.push(e);
+  expect(out).toEqual([ev]);
+  expect(out[0].sources?.map((s) => s.kind)).toEqual(['guide', 'record']);
+  expect(out[0].sources?.[1].path).toBeUndefined();
 });

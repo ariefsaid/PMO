@@ -51,6 +51,7 @@ export function useRefusalText(): (err: unknown) => string {
     jobRoleUnknown: t('refusal.jobRoleUnknown', 'That built-in role does not exist. Choose one from the list.'),
     reasonRequired: t('refusal.reasonRequired', 'Give a reason.'),
     overPlanReason: t('refusal.overPlanReason', 'A line over plan needs a reason.'),
+    noPlanReason: t('refusal.noPlanReason', 'This work order has no plan yet. Give a reason for the request.'),
     cutoff: t('refusal.cutoff', 'The daily cut-off has passed for tomorrow. Choose a later needed-by date.'),
     neededBy: t('refusal.neededBy', 'Choose a needed-by date that is not in the past.'),
     noChain: t('refusal.noChain', 'No approval chain is set up yet. Ask an administrator.'),

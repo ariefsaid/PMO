@@ -240,7 +240,7 @@ test.describe('AC-PLN-015 — the switch turns a module off for one org and leav
         await expect(panel).toBeVisible({ timeout: 20_000 });
 
         await panel.getByRole('textbox', { name: /ask a question/i }).fill('What stock do we have right now?');
-        await panel.getByRole('button', { name: /send message/i }).click();
+        await panel.getByRole('button', { name: /^send$/i }).click();
 
         // The answer must name the real reason (the module is not on this org's plan / not available),
         // not an empty list that reads as "you have none". 90 s, not 120 s: panel + answer must stay

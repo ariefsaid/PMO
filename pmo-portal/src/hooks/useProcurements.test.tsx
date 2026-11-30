@@ -41,6 +41,16 @@ const wrap = ({ children }: { children: React.ReactNode }) => (
 );
 
 describe('useProcurements', () => {
+  it('S14: isolates the home read from the full lists and shares it between observers', async () => {
+    vi.mocked(listProcurements).mockClear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => [useProcurements({ homeReadyToPay: true }), useProcurements({ homeReadyToPay: true })], { wrapper });
+    await waitFor(() => expect(result.current.every((query) => query.isSuccess)).toBe(true));
+    expect(listProcurements).toHaveBeenCalledExactlyOnceWith({ homeReadyToPay: true });
+    expect(client.getQueryData(['procurements', 'org-1', 'home-ready-to-pay'])).toBe(result.current[0].data);
+    expect(client.getQueryData(['procurements', 'org-1', 'lean-list'])).toBeUndefined();
+  });
   it("keys by ['procurements', orgId] and returns rows (AC-501, FR-QRY-PROC-001)", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => (

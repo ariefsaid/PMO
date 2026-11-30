@@ -75,6 +75,8 @@ test('JOB-W1 storekeeper records the pickup of client material on the work order
     const pick = page.getByRole('dialog');
     await pick.getByLabel(/Quantity collected/).fill('8');
     await pick.getByLabel(/Collected by/).fill('Site Driver');
+    // Since #3150 a storekeeper also keeps every store with no named keeper, so several locations are offered: they pick the site store.
+    await pick.getByLabel(/Received at/).selectOption(site.id);
     await expect(pick.getByLabel(/Received at/)).toHaveValue(site.id);
     await pick.getByLabel('Delivery slip photo').setInputFiles({ name: 'picking-slip.png', mimeType: 'image/png', buffer: slip });
     await pick.getByRole('button', { name: 'Record pickup' }).click();

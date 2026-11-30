@@ -66,10 +66,19 @@ describe('stockReorder DAL', () => {
     expect(h.from).toHaveBeenCalledWith('stock_items');
   });
 
-  it('FR-SSW-010 an empty worklist asks for no tags at all', async () => {
+  it('FR-SSW-010 the worklist tag read starts with the worklist read, not after it (speed #3014)', async () => {
+    let release!: (v: { data: unknown; error: unknown }) => void;
+    h.rpc.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    h.tagQueue.push({ data: [{ id: 'i-tagged', tag: { name: 'Client supplied' } }], error: null });
+    const pending = getBelowReorder();
+    expect(h.from).toHaveBeenCalledWith('stock_items');
+    release({ data: [{ item_id: 'i-tagged', item_code: 'CEM', item_name: 'Cement', unit_code: 'bag', warehouse_id: 'w', warehouse_code: 'CEN', qty_on_hand: '0', reorder_level: '10', reorder_quantity: null }], error: null });
+    expect((await pending)[0].tagName).toBe('Client supplied');
+  });
+
+  it('FR-SSW-010 an empty worklist marks nothing', async () => {
     h.queue.push({ data: [], error: null });
     expect(await getBelowReorder()).toEqual([]);
-    expect(h.from).not.toHaveBeenCalled();
   });
 
   it('AC-STK-027 setting sends the exact arguments; clearing sends a null level', async () => {

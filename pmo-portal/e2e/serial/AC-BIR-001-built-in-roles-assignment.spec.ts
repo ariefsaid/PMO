@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signIn, pinEnglishLocale } from '../helpers';
+import { BUILT_IN_ROLES } from '../../src/auth/builtInRoles';
 
 /**
  * AC-BIR-001 (#2709) — an Admin gives a person a built-in role from the Edit role form and sees it in the directory
@@ -36,7 +37,7 @@ async function engineerRow(page: Page) {
   return row;
 }
 
-test('AC-BIR-001: the Edit role form offers 28 roles; a role is given and shown', async ({ page }) => {
+test('AC-BIR-001: the Edit role form offers every built-in role; a role is given and shown', async ({ page }) => {
   await pinEnglishLocale(page);
   await signIn(page, 'admin@acme.test');
   try {
@@ -49,7 +50,7 @@ test('AC-BIR-001: the Edit role form offers 28 roles; a role is given and shown'
     await page.getByRole('menuitem', { name: 'Change job role' }).click();
     const picker = page.getByRole('combobox', { name: 'Job role' });
     await expect(picker).toBeVisible();
-    await expect(picker.locator('option:not([disabled])')).toHaveCount(29); // none + 28
+    await expect(picker.locator('option:not([disabled])')).toHaveCount(BUILT_IN_ROLES.length + 1); // none + every built-in role
     await picker.selectOption('billing_officer');
     await expect(page.getByText('Access level: Finance (set by the job role)')).toBeVisible();
     await shoot(page, 'edit-role-picker');

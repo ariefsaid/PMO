@@ -120,11 +120,11 @@ select is(array(select column_name::text from information_schema.column_privileg
  'AC-SRCAT-ACL exact placement creation columns retain server organisation stamp');
 -- Exhaustive new admission edges across ALL public functions and policies at migrated head.
 select is(array(select proname from cat_functions where prosrc ~* $re$actor_holds_job_role[[:space:]]*\([[:space:]]*'planner'$re$ order by proname),
- array['guard_work_order_section','wo_revenue_plan_vs_actual','wrp_writable_work_order'],
+ array['check_task_work_order','enforce_assignee_status_only','guard_work_order_section','wo_revenue_plan_vs_actual','wrp_writable_work_order'],
  'AC-SRCAT-PLANNER no other direct Planner function admission');
 select is(array(select proname from cat_functions where prosrc ~* $re$actor_holds_job_role[[:space:]]*\([[:space:]]*'equipment_officer'$re$ order by proname),
- array['create_rented_equipment_asset','equipment_can_edit_terms','equipment_metrics'],
- 'AC-SRCAT-OFFICER only operational metrics, rented-asset registration and the rental-terms check admit Equipment Officer');
+ array['actor_bill_job_role','create_rented_equipment_asset','equipment_can_edit_terms','equipment_metrics','expiry_document_object_renewable','expiry_documents_guard'],
+ 'AC-SRCAT-OFFICER only operational metrics, rented-asset registration, the rental-terms check, the vendor-bill job role helper and equipment-document renewal (2822) admit Equipment Officer');
 select is(array(select m[1] from cat_functions f cross join lateral
  regexp_matches(f.prosrc,$re$actor_holds_job_role[[:space:]]*\([[:space:]]*'([^']+)'$re$,'gi') m
  where f.proname='wrp_writable_work_order' order by m[1]),
@@ -136,15 +136,17 @@ select is(array(select proname from cat_functions where prosrc ~* $re$(wo_revenu
  array[]::text[],'AC-SRCAT-READS no other function inherits either newly admitted read');
 select is(array(select tablename||':'||policyname from cat_policies
  where coalesce(qual,'')||coalesce(with_check,'') ~* $re$actor_holds_job_role[[:space:]]*\([[:space:]]*'planner'$re$ order by tablename,policyname),
- array['work_order_crews:work_order_crews_insert','work_order_crews:work_order_crews_update',
+ array['task_dependencies:task_dependencies_planner_delete','task_dependencies:task_dependencies_planner_insert','tasks:tasks_planner_update',
+ 'work_order_crews:work_order_crews_insert','work_order_crews:work_order_crews_update',
  'work_order_sections:work_order_sections_insert','work_order_sections:work_order_sections_update'],
- 'AC-SRCAT-PLANNER no financial table policy admits Planner');
+ 'AC-SRCAT-PLANNER no financial table policy admits Planner (task links and dependencies are scheduling, not money)');
 -- DD-R1124-17 deliberately adds only asset-register create/edit and rental terms (register a rented asset, edit and read its terms) for the Equipment Officer.
 select is(array(select tablename||':'||policyname||':'||cmd from cat_policies
  where coalesce(qual,'')||coalesce(with_check,'') ~* $re$actor_holds_job_role[[:space:]]*\([[:space:]]*'equipment_officer'$re$ order by tablename,policyname,cmd),
  array['equipment_assets:equipment_officer_insert:INSERT','equipment_assets:equipment_officer_update:UPDATE',
- 'equipment_rental_terms:equipment_rental_terms_select:SELECT'],
- 'AC-SRCAT-OFFICER only asset-register insert/update and the rental-terms read admit Officer');
+ 'equipment_rental_terms:equipment_rental_terms_select:SELECT',
+ 'expiry_documents:expiry_documents_insert:INSERT','expiry_documents:expiry_documents_select:SELECT','expiry_documents:expiry_documents_update:UPDATE'],
+ 'AC-SRCAT-OFFICER only asset-register insert/update, the rental-terms read and equipment-document add/read/renew (2822, 2836) admit Officer');
 select ok(exists(select 1 from cat_policies where tablename='work_order_revenue_plan'
  and cmd='SELECT' and qual like '%dsr_may_see_revenue%'),
  'AC-SRCAT-PLANNER direct plan table still uses the general revenue gate');

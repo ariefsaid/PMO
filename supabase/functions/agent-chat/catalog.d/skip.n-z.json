@@ -1,0 +1,336 @@
+{
+  "skips": [
+    {
+      "table": "org_billing_plan_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_billing_step_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_crew_tool_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_equipment_plan_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_imprest_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_m365_document_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_non_working_dates",
+      "reason": "settings"
+    },
+    {
+      "table": "org_payment_channel_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_payment_channels",
+      "reason": "settings"
+    },
+    {
+      "table": "org_purchase_type_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_revenue_plan_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_role_names",
+      "reason": "settings"
+    },
+    {
+      "table": "org_setup_workflow_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "org_terminology",
+      "reason": "settings"
+    },
+    {
+      "table": "payment_files",
+      "reason": "files"
+    },
+    {
+      "table": "people",
+      "reason": "pii"
+    },
+    {
+      "table": "people_directory",
+      "reason": "pii"
+    },
+    {
+      "table": "pipeline_stage_config",
+      "reason": "config"
+    },
+    {
+      "table": "procurement_invoice_files",
+      "reason": "files"
+    },
+    {
+      "table": "procurement_items",
+      "reason": "internal"
+    },
+    {
+      "table": "procurement_quotation_files",
+      "reason": "files"
+    },
+    {
+      "table": "procurement_receipt_files",
+      "reason": "files"
+    },
+    {
+      "table": "procurements",
+      "reason": "internal"
+    },
+    {
+      "table": "progress_claim_evidence",
+      "reason": "internal"
+    },
+    {
+      "table": "project_shared_cost_splits",
+      "reason": "internal"
+    },
+    {
+      "table": "purchase_line_categories",
+      "reason": "config"
+    },
+    {
+      "table": "purchase_order_files",
+      "reason": "files"
+    },
+    {
+      "table": "purchase_order_revisions",
+      "reason": "internal"
+    },
+    {
+      "table": "purchase_order_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "purchase_request_files",
+      "reason": "files"
+    },
+    {
+      "table": "purchase_types",
+      "reason": "config"
+    },
+    {
+      "table": "quantity_change_request_events",
+      "reason": "audit"
+    },
+    {
+      "table": "quantity_change_request_files",
+      "reason": "files"
+    },
+    {
+      "table": "quantity_change_request_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "rate_catalogue_items",
+      "reason": "internal"
+    },
+    {
+      "table": "rate_catalogue_rates",
+      "reason": "internal"
+    },
+    {
+      "table": "rate_catalogue_variants",
+      "reason": "internal"
+    },
+    {
+      "table": "revenue_erp_mirror",
+      "reason": "erp"
+    },
+    {
+      "table": "rfq_files",
+      "reason": "files"
+    },
+    {
+      "table": "safety_checklist_answers",
+      "reason": "internal"
+    },
+    {
+      "table": "safety_list_items",
+      "reason": "config"
+    },
+    {
+      "table": "safety_officer_entries",
+      "reason": "internal"
+    },
+    {
+      "table": "safety_toolbox_attendees",
+      "reason": "internal"
+    },
+    {
+      "table": "safety_toolbox_photos",
+      "reason": "files"
+    },
+    {
+      "table": "sales_invoice_work_billed",
+      "reason": "internal"
+    },
+    {
+      "table": "scheduled_reports",
+      "reason": "settings"
+    },
+    {
+      "table": "site_checkpoint_templates",
+      "reason": "config"
+    },
+    {
+      "table": "spend_approval_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "stock_document_files",
+      "reason": "files"
+    },
+    {
+      "table": "stock_erp_mirror",
+      "reason": "erp"
+    },
+    {
+      "table": "stock_handover_confirmations",
+      "reason": "pii"
+    },
+    {
+      "table": "stock_issue_cost_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "stock_tags",
+      "reason": "config"
+    },
+    {
+      "table": "stock_units",
+      "reason": "config"
+    },
+    {
+      "table": "stock_warehouse_keepers",
+      "reason": "internal"
+    },
+    {
+      "table": "stock_wo_transfers",
+      "reason": "internal"
+    },
+    {
+      "table": "subcontract_acceptances",
+      "reason": "internal"
+    },
+    {
+      "table": "subcontract_backcharges",
+      "reason": "internal"
+    },
+    {
+      "table": "subcontractor_rate_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "survey_certified_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "task_dependencies",
+      "reason": "internal"
+    },
+    {
+      "table": "task_groups",
+      "reason": "config"
+    },
+    {
+      "table": "task_proofs",
+      "reason": "files"
+    },
+    {
+      "table": "third_party_inspection_files",
+      "reason": "files"
+    },
+    {
+      "table": "timesheet_entries",
+      "reason": "internal"
+    },
+    {
+      "table": "timesheet_erp_mirror",
+      "reason": "erp"
+    },
+    {
+      "table": "user_views",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_areas",
+      "reason": "config"
+    },
+    {
+      "table": "work_order_billing",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_billing_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_candidates",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_checklist_items",
+      "reason": "config"
+    },
+    {
+      "table": "work_order_closeout_items",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_cost_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_crews",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_groups",
+      "reason": "config"
+    },
+    {
+      "table": "work_order_plan_lines",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_section_material_plan",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_section_readiness",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_section_readiness_events",
+      "reason": "audit"
+    },
+    {
+      "table": "work_order_sections",
+      "reason": "internal"
+    },
+    {
+      "table": "work_order_stock_settings",
+      "reason": "settings"
+    },
+    {
+      "table": "work_order_uninvoiced_acceptance",
+      "reason": "internal"
+    }
+  ]
+}

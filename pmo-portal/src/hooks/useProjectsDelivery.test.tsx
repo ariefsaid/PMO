@@ -38,6 +38,17 @@ beforeEach(() => {
 });
 
 describe('useProjectsDelivery', () => {
+  it('fetches only newly visible delivery rows on page changes', async () => {
+    milestone.deliverySummaryForProjects.mockImplementation(async (ids: string[]) => Object.fromEntries(ids.map(id => [id, { deliveryPct: 50 }])));
+    const { result, rerender } = renderHook(({ ids }) => useProjectsDeliverySummary(ids), {
+      initialProps: { ids: ['p1', 'p2'] }, wrapper: wrap(freshClient()),
+    });
+    await waitFor(() => expect(result.current.data).toHaveProperty('p2'));
+    rerender({ ids: ['p2', 'p3'] });
+    await waitFor(() => expect(result.current.data).toHaveProperty('p3'));
+    expect(milestone.deliverySummaryForProjects.mock.calls.map(([ids]) => ids)).toEqual([['p1', 'p2'], ['p3']]);
+    expect(Object.keys(result.current.data ?? {}).sort()).toEqual(['p2', 'p3']);
+  });
   it('useProjectManagementOverview batches planned progress and milestone counts in one cache variant', async () => {
     const ids = ['p1', 'p2'];
     const { result } = renderHook(() => useProjectManagementOverview(ids), { wrapper: wrap(freshClient()) });

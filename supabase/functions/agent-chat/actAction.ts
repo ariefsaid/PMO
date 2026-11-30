@@ -1,0 +1,120 @@
+import type { AgentAction, DeputyContext } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
+import { actionVisible } from './catalog/visible.ts';
+import { validateArgs } from './catalog/validateArgs.ts';
+import { runCatalogAction } from './catalog/actRunner.ts';
+import { writeRefusal } from './featureSwitches.ts';
+import { asLoose, readOne, type RpcClient } from './looseClient.ts';
+import { BASE_ACTION_BY_NAME } from './actionCatalog.ts';
+import { dispatchActionForced } from './confirmedAction.ts';
+import { runStockDraft } from './catalog/customs/stockDraft.ts';
+import { runExpenseClaim } from './catalog/customs/expenseClaim.ts';
+
+type ActInput = { name: string; args: Record<string, unknown> };
+const lookup = (name: string) => CATALOG.actions.find((action) => action.name === name);
+type ExistingAction = AgentAction & { validate: (input: unknown) => { ok: true; value: unknown } | { ok: false; error: string }; summarize?: (input: never) => string };
+const existing = (target: string) => BASE_ACTION_BY_NAME.get(target) as ExistingAction | undefined;
+/** The app's `routeTaskWrite` rule, server side: the same DB predicate RLS and adapter-dispatch use (`task_domain_externally_owned`). Fails closed. */
+const EXTERNAL_TASKS_REFUSAL = 'Tasks for this project are managed in the connected task tool. Create the task in the app, on the project page.';
+async function tasksMasteredExternally(supabase: unknown, projectId: unknown): Promise<'external' | 'pmo' | 'unknown'> {
+  if (typeof projectId !== 'string') return 'unknown';
+  try {
+    const { data, error } = await (supabase as RpcClient).rpc('task_domain_externally_owned', { p_project_id: projectId });
+    if (error || typeof data !== 'boolean') return 'unknown';
+    return data ? 'external' : 'pmo';
+  } catch { return 'unknown'; }
+}
+const legacyTarget = (target: string) => ['create_activity', 'update_task_status', 'draft_invoice', 'remind_overdue', 'create_automation'].includes(target);
+function validate(input: unknown): { ok: true; value: ActInput } | { ok: false; error: string } {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'Invalid action request.' };
+  const record = input as Record<string, unknown>;
+  if (Object.keys(record).some((key) => key !== 'name' && key !== 'args') || typeof record.name !== 'string') return { ok: false, error: 'Invalid action request.' };
+  const action = lookup(record.name);
+  if (!action) return { ok: false, error: 'Unknown action.' };
+  const result = validateArgs(action.args, record.args);
+  if (!result.ok) return { ok: false, error: result.problems.join('; ') };
+  if (action.kind === 'custom' && legacyTarget(action.target)) {
+    const target = existing(action.target);
+    if (!target) return { ok: false, error: 'Action unavailable.' };
+    const checked = target.validate(result.value);
+    if (!checked.ok) return checked;
+    return { ok: true, value: { name: action.name, args: checked.value as Record<string, unknown> } };
+  }
+  return { ok: true, value: { name: action.name, args: result.value } };
+}
+
+function validatePrepared(input: unknown): { ok: true; value: ActInput } | { ok: false; error: string } {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'Invalid action request.' };
+  const record = input as Record<string, unknown>;
+  if (Object.keys(record).some((key) => key !== 'name' && key !== 'args') || typeof record.name !== 'string') return { ok: false, error: 'Invalid action request.' };
+  const action = lookup(record.name);
+  if (!action || action.kind !== 'custom' || !legacyTarget(action.target)) return validate(input);
+  const target = existing(action.target);
+  if (!target) return { ok: false, error: 'Action unavailable.' };
+  const checked = target.validatePrepared ? target.validatePrepared(record.args) : target.validate(record.args);
+  return checked.ok ? { ok: true, value: { name: action.name, args: checked.value as Record<string, unknown> } } : checked;
+}
+
+export const actAction: AgentAction & { validate: typeof validate; summarize: (input: unknown) => string } = {
+  name: 'act',
+  description: 'Prepare a supported draft or submission for confirmation.',
+  inputSchema: { type: 'object', properties: { name: { type: 'string' }, args: { type: 'object' } }, required: ['name', 'args'], additionalProperties: false },
+  surfaces: ['agent'],
+  confirm: true,
+  validate,
+  validatePrepared,
+  needsApproval: (input) => !lookup((input as ActInput).name)?.autoApprove,
+  summarize: () => 'Prepare this change.',
+  prepare: async (input, ctx) => {
+    const result = validate(input);
+    if (!result.ok) return { ok: false, error: { error: result.error } };
+    const action = lookup(result.value.name)!;
+    if (!actionVisible(action, { role: ctx.role ?? null, switches: ctx.featureSwitches })) return { ok: false, error: { error: 'Action unavailable.' } };
+    if (action.kind === 'custom' && legacyTarget(action.target)) {
+      const target = existing(action.target);
+      if (!target) return { ok: false, error: { error: 'Action unavailable.' } };
+      if (target.prepare) {
+        const prepared = await target.prepare(result.value.args, ctx);
+        return prepared.ok ? { ok: true, value: { name: action.name, args: prepared.value }, summary: prepared.summary } : prepared;
+      }
+      return { ok: true, value: result.value, summary: target.summarize?.(result.value.args as never) ?? action.summary.en };
+    }
+    if (action.name === 'create_task') {
+      const route = await tasksMasteredExternally(ctx.supabase, result.value.args.project);
+      if (route === 'external') return { ok: false, error: { error: EXTERNAL_TASKS_REFUSAL } };
+      if (route === 'unknown') return { ok: false, error: { error: 'Unable to resolve the request.' } };
+    }
+    const labels: Record<string, string> = {};
+    const lookups = [ ['project', 'projects', 'name'], ['workOrder', 'work_orders', 'title'], ['item', 'stock_items', 'name'] ] as const;
+    try {
+      for (const [key, table, column] of lookups) {
+        const id = result.value.args[key];
+        if (typeof id !== 'string') continue;
+        const row = await readOne<Record<string, unknown>>(asLoose(ctx.supabase).from(table).select(column).eq('id', id).maybeSingle());
+        if (!row || typeof row[column] !== 'string') return { ok: false, error: { error: `Unable to resolve ${key}.` } };
+        labels[key] = row[column] as string;
+      }
+    } catch { return { ok: false, error: { error: 'Unable to resolve the request.' } }; }
+    const language = (ctx as DeputyContext & { language?: string }).language === 'id' ? 'id' : 'en';
+    const summary = action.summary[language].replace(/\{([^}]+)\}/g, (_, key: string) => labels[key] ?? String(result.value.args[key] ?? ''));
+    return { ok: true, value: result.value, summary };
+  },
+  run: async (input, ctx: DeputyContext) => {
+    const result = validatePrepared(input);
+    if (!result.ok) return { error: result.error };
+    const action = lookup(result.value.name)!;
+    if (action.planKey) {
+      const refusal = writeRefusal(action.planKey, ctx.featureSwitches);
+      if (refusal) return refusal;
+    }
+    if (!actionVisible(action, { role: ctx.role ?? null, switches: ctx.featureSwitches })) return { error: 'Action unavailable.' };
+    if (action.kind === 'custom' && legacyTarget(action.target)) {
+      const target = existing(action.target);
+      return target ? await dispatchActionForced(target, result.value.args, ctx) : { error: 'Action unavailable.' };
+    }
+    if ((action.clientRequestParam || ['stockDraft', 'dsr_save_draft'].includes(action.target)) && !ctx.approvalId) return { error: 'Approval reference is required.' };
+    if (action.target === 'stockDraft') return await runStockDraft(result.value.args, ctx, ctx.approvalId!);
+    if (action.target === 'expenseClaim') return await runExpenseClaim(result.value.args, ctx);
+    return await runCatalogAction(action, result.value.args, ctx, ctx.approvalId ?? '');
+  },
+};

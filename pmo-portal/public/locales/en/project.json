@@ -1258,6 +1258,7 @@
       "openCountTooltip": "Count of visible tasks in this phase whose status is not Done. Source: current project task list and filters.",
       "openCount": "{{count}} open",
       "noFilteredTasksInGroup": "No tasks in this phase match the current filters.",
+      "noFilteredTasksInWorkOrder": "No tasks in this work order match the current filters.",
       "doneCount": "{{count}} done",
       "openFullRecord": "Open full page",
       "drawer": {
@@ -1347,6 +1348,10 @@
         "moved": "Task moved"
       },
       "addGrouping": "Add group",
+      "groupBy": { "label": "Group by", "phase": "By phase", "workOrder": "By work order" },
+      "noWorkOrder": "No work order",
+      "groupDue": "Due {{date}}",
+      "groupStarts": "Starts {{date}}",
       "newTaskGroup": "Task group",
       "newPhase": "Phase"
     },
@@ -1366,6 +1371,7 @@
         "openDetails": "View details for {{order}}",
         "editOrder": "Edit order",
         "orderMenuLabel": "Actions for {{order}}",
+        "columnActions": "Actions",
         "viewPo": "View customer PO",
         "cancelGeneric": "Cancel",
         "import": "Import work orders",
@@ -1488,7 +1494,10 @@
       "noGroup": "No group",
       "noProjects": "There is no project to add a work order to yet.",
       "project": "Project",
-      "projectPlaceholder": "Choose a project"
+      "projectPlaceholder": "Choose a project",
+      "useProjectBasis": "Use the project’s tax basis",
+      "overrideBasis": "Use a different tax basis for this order",
+      "basisFromProject": "From the project."
     }
   },
   "common": {

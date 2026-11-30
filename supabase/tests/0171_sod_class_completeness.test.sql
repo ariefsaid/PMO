@@ -185,10 +185,15 @@ select lives_ok(
   $$ select public.archive_budget_version_with_cancel_intent('01710000-0000-0000-0000-0000000000f1', false) $$,
   'AC-SCC-015 CONTROL archiveVersion still works through the durable archive RPC');
 
+-- Finance activates: a Project Manager drafts but does not activate (#1407, 2843).
+set local request.jwt.claims =
+  '{"sub":"01710000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 select lives_ok(
   $$ select activate_budget_version('01710000-0000-0000-0000-0000000000f2'::uuid) $$,
   'AC-SCC-015 CONTROL activate_budget_version still activates a Draft (a SECURITY DEFINER owned by postgres is exempt by ADR-0069, and column grants do not bind a definer at all)');
 
+set local request.jwt.claims =
+  '{"sub":"01710000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select lives_ok(
   $$ select clone_budget_version('01710000-0000-0000-0000-0000000000f2'::uuid) $$,
   'AC-SCC-015 CONTROL clone_budget_version still clones the Active version into a new editable Draft');

@@ -28,7 +28,7 @@ import {
 } from '@/src/hooks/useTimesheetApproval';
 import { useTimesheetApprovalRoute, timesheetWaitingForText } from '@/src/hooks/useTimesheetApprovalRoute';
 import { waitingForText, waitingRoleLabel } from '@/src/lib/approvals/waitingFor';
-import { useRoleLabels } from './admin-users/roleLabels';
+import { useRoleLabels } from '@/src/hooks/useRoleLabels';
 import type { UserRole } from '@/src/lib/db/adminUsers';
 import { PushStateBadge } from '@/src/components/timesheets/PushStateBadge';
 import { useTimesheetEntryMutations } from '@/src/hooks/useTimesheetEntries';

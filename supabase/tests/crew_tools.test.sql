@@ -18,6 +18,7 @@ insert into auth.users (id, email) values
   ('25810000-0000-0000-0000-0000000000a4', 'ctr-fc-b@example.com'),
   ('25810000-0000-0000-0000-0000000000a5', 'ctr-coord@example.com'),
   ('25810000-0000-0000-0000-0000000000a6', 'ctr-eng@example.com'),
+  ('25810000-0000-0000-0000-0000000000a7', 'ctr-fin@example.com'),
   ('25810000-0000-0000-0000-0000000000b1', 'ctr-xorg@example.com');
 insert into profiles (id, org_id, full_name, email, role, status, locale) values
   ('25810000-0000-0000-0000-0000000000a1', '25810000-0000-0000-0000-00000000000a', 'CTR Admin', 'ctr-admin@example.com', 'Admin', 'active', null),
@@ -26,6 +27,7 @@ insert into profiles (id, org_id, full_name, email, role, status, locale) values
   ('25810000-0000-0000-0000-0000000000a4', '25810000-0000-0000-0000-00000000000a', 'CTR FC B', 'ctr-fc-b@example.com', 'Engineer', 'active', null),
   ('25810000-0000-0000-0000-0000000000a5', '25810000-0000-0000-0000-00000000000a', 'CTR Coordinator', 'ctr-coord@example.com', 'Engineer', 'active', null),
   ('25810000-0000-0000-0000-0000000000a6', '25810000-0000-0000-0000-00000000000a', 'CTR Engineer', 'ctr-eng@example.com', 'Engineer', 'active', null),
+  ('25810000-0000-0000-0000-0000000000a7', '25810000-0000-0000-0000-00000000000a', 'CTR Finance', 'ctr-fin@example.com', 'Finance', 'active', null),
   ('25810000-0000-0000-0000-0000000000b1', '25810000-0000-0000-0000-00000000000b', 'CTR XOrg', 'ctr-xorg@example.com', 'Admin', 'active', null);
 insert into projects (id, org_id, name, status, project_manager_id) values
   ('25810000-0000-0000-0000-0000000000d1', '25810000-0000-0000-0000-00000000000a', 'CTR Site', 'Ongoing Project', '25810000-0000-0000-0000-0000000000a2');
@@ -257,7 +259,9 @@ select throws_ok($$ insert into crew_tool_report_files (report_id, file_path) va
   '42501', null, 'FR-CTR-017 no photo can be added to a report of another crew or a closed report');
 select lives_ok($$ insert into storage.objects (bucket_id, name) values ('crew-tool-files', '25810000-0000-0000-0000-00000000000a/25810000-0000-0000-0000-0000000005ff/25810000-0000-0000-0000-0000000f00ff/n.jpg') $$,
   'OD-CTR-5 a field controller uploads a photo before the report exists');
-select pg_temp.act_as('25810000-0000-0000-0000-0000000000a6');
+-- FR-RSD-007 (28 Nov ruling): an unkeyed Engineer fills site_supervisor for a controllerless crew by default,
+-- so this refusal case uses a Finance member (no site role at any level); the goal stands (no relation, no upload).
+select pg_temp.act_as('25810000-0000-0000-0000-0000000000a7');
 select throws_ok($$ insert into storage.objects (bucket_id, name) values ('crew-tool-files', '25810000-0000-0000-0000-00000000000a/25810000-0000-0000-0000-0000000005fe/25810000-0000-0000-0000-0000000f00fe/n.jpg') $$,
   '42501', null, 'OD-CTR-5 a user who reports for no crew cannot upload');
 

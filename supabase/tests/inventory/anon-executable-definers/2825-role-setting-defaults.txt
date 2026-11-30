@@ -1,0 +1,4 @@
+# 2825 RR-3 who-acts defaults: the effective-validator helper (dsr_fills_validate_role) and the default-keeper rule
+# (stock_default_keeper) are internal (service_role only). One client-callable read: the caller's own default-kept
+# locations, which the screens mirror (it returns only the signed-in member's ids).
+stock_my_default_kept_warehouses

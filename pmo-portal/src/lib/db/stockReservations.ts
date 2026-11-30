@@ -51,9 +51,13 @@ export async function setReservationSettings(s: ReservationSettings): Promise<vo
   if (error) throw toAppError(error);
 }
 
-/** Free and reserved figures per item and location, with the reserving work orders. Empty while reservations are off. */
-export async function getFreeReserved(warehouseId?: string, itemId?: string): Promise<FreeReservedRow[]> {
-  const { data, error } = await supabase.rpc('get_stock_free_reserved', { p_warehouse_id: nullableArg(warehouseId ?? null), p_item_id: nullableArg(itemId ?? null) });
+/** Free and reserved figures per item and location, with the reserving work orders. Empty while reservations are off.
+ * `reservedOnly` asks for the pairs that hold a reservation and no others (a stock screen already has every pair's on-hand figure, so a pair
+ * nobody reserved is all free: see `withUnreservedFigures` in src/lib/reservedFigures.ts). Without it the reply is every pair in the organisation, thousands of rows. */
+export async function getFreeReserved(warehouseId?: string, itemId?: string, reservedOnly = false): Promise<FreeReservedRow[]> {
+  const { data, error } = await supabase.rpc('get_stock_free_reserved', {
+    p_warehouse_id: nullableArg(warehouseId ?? null), p_item_id: nullableArg(itemId ?? null), ...(reservedOnly ? { p_reserved_only: true } : {}),
+  });
   if (error) throw toAppError(error);
   // `get_stock_free_reserved` is declared `returns jsonb`, so the generated type is `Json`; the figure strings are stated here.
   return ((data ?? []) as unknown as FreeReservedRpcRow[]).map((r) => ({

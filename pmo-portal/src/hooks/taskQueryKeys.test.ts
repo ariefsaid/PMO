@@ -7,5 +7,6 @@ describe('work-order task projections', () => {
     const invalidateQueries = vi.fn();
     invalidateTaskProjections({ invalidateQueries } as unknown as QueryClient, 'org', 'project');
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['tasks', 'org', 'work-order'] });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['projects-money', 'org', 'list-health'] });
   });
 });

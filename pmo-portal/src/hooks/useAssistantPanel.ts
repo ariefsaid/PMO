@@ -45,11 +45,12 @@ export interface TrailStep {
   id: string;
   label: string;
   done: boolean;
+  failed?: boolean;
   detail?: string;
 }
 
 /** A3: chip state for a pending write approval chip. */
-export type ApprovalChipState = 'pending' | 'approving' | 'approved' | 'denied';
+export type ApprovalChipState = 'pending' | 'approving' | 'approved' | 'denied' | 'refused';
 
 /**
  * A3: chip state keyed by pendingId (not a single global) to support sequential
@@ -57,6 +58,7 @@ export type ApprovalChipState = 'pending' | 'approving' | 'approved' | 'denied';
  * Decisions note: docs/decisions.md "A3 chip state is keyed by pendingId."
  */
 export type ChipStateMap = Record<string, ApprovalChipState>;
+export type ChipMessageMap = Record<string, string>;
 
 /**
  * Review-remediation item 3 (F3, Discover finding): the resolution of a pending
@@ -92,6 +94,8 @@ export interface UseAssistantPanel {
    * Each needs-approval event has its own entry; resolved via the matching pendingId.
    */
   chipStateMap: ChipStateMap;
+  /** Database refusal text keyed by the same pending action id. */
+  chipMessageMap: ChipMessageMap;
   /**
    * Review-remediation item 3 (F3): resolved ask-user answers keyed by questionId —
    * populated by answerQuestion() so a resolved question's chips render disabled
@@ -199,6 +203,7 @@ export function useAssistantPanel(): UseAssistantPanel {
   // A3: chip state keyed by pendingId (not a single global) to support sequential proposals.
   // docs/decisions.md: "A3 chip state is keyed by pendingId."
   const [chipStateMap, setChipStateMap] = useState<ChipStateMap>({});
+  const [chipMessageMap, setChipMessageMap] = useState<ChipMessageMap>({});
   // Review-remediation item 3 (F3): resolved ask-user answers keyed by questionId
   // (mirrors chipStateMap's keyed-not-global pattern for sequential questions in one run).
   const [answeredMap, setAnsweredMap] = useState<AnsweredMap>({});
@@ -328,7 +333,30 @@ export function useAssistantPanel(): UseAssistantPanel {
             if (payload?.status === 'errored') {
               setPhase('idle');
               setCurrentStep(null);
-              setActivityTrail([]);
+              const refusal = ev.payload as { kind?: string; pendingId?: string; message?: string } | undefined;
+              if (refusal?.kind === 'approval-refused' && refusal.pendingId) {
+                setActivityTrail([]);
+                const pendingId = refusal.pendingId;
+                setChipStateMap((prev) => ({ ...prev, [pendingId]: 'refused' }));
+                if (typeof refusal.message === 'string') {
+                  const message = refusal.message;
+                  setChipMessageMap((prev) => ({ ...prev, [pendingId]: message }));
+                }
+                activePendingIdRef.current = null;
+                const startedAt = runStartedAt.get(drainRunId);
+                runStartedAt.delete(drainRunId);
+                safeTrack(() =>
+                  trackAgentRunErrored(
+                    drainRunId,
+                    startedAt !== undefined ? Date.now() - startedAt : undefined,
+                    toolRoundCount,
+                    payload.error ?? 'APPROVAL_REFUSED',
+                  ),
+                );
+                // Keep the plain database refusal in the approval card and avoid a second,
+                // generic error card for the same failed write.
+                continue;
+              }
               // RunStatusPayload (port.ts, #215) doesn't carry retryAfterSeconds — it's
               // RATE_LIMITED-specific (AgentChatError, transport.ts). Extend the shared
               // status-payload type rather than a fully ad-hoc shape, per FR-AUC-013.
@@ -341,6 +369,7 @@ export function useAssistantPanel(): UseAssistantPanel {
                 // as the generic error path below) so out-of-credits runs aren't invisible
                 // to the PostHog funnel, and clean up runStartedAt to avoid a leak.
                 setPhase('out-of-credits');
+                setActivityTrail([]);
                 const startedAt = runStartedAt.get(drainRunId);
                 runStartedAt.delete(drainRunId);
                 safeTrack(() =>
@@ -359,6 +388,16 @@ export function useAssistantPanel(): UseAssistantPanel {
               } else {
                 // Other errors → error state (FR-AP-018 / AC-AP-015).
                 setTranscript((prev) => [...prev, { key: makeKey(), event: ev }]);
+                setActivityTrail((prev) => {
+                  const next = [...prev];
+                  for (let i = next.length - 1; i >= 0; i -= 1) {
+                    if (!next[i].done) {
+                      next[i] = { ...next[i], failed: true };
+                      break;
+                    }
+                  }
+                  return next;
+                });
                 setPhase('error');
                 const startedAt = runStartedAt.get(drainRunId);
                 runStartedAt.delete(drainRunId);
@@ -449,12 +488,12 @@ export function useAssistantPanel(): UseAssistantPanel {
         createdAt: new Date().toISOString(),
       };
       setTranscript((prev) => [...prev, { key: makeKey(), event: userEvent }]);
+      setLastGoal(text);
 
       let activeRunId: string;
 
       if (!runIdRef.current) {
         // First message in this conversation: create a new run.
-        setLastGoal(text);
         // Persistent activity trail: a fresh turn starts clean — drop any trail left over
         // from a prior run (a terminal status / newConversation already cleared it, but a
         // createRun after a non-terminal reset, e.g. a follow-up that became a new run, must
@@ -637,6 +676,7 @@ export function useAssistantPanel(): UseAssistantPanel {
     setPhase('idle');
     setLastGoal(null);
     setChipStateMap({});
+    setChipMessageMap({});
     setAnsweredMap({});
     setCurrentStep(null);
     setActivityTrail([]);
@@ -686,6 +726,7 @@ export function useAssistantPanel(): UseAssistantPanel {
     currentStep,
     activityTrail,
     chipStateMap,
+    chipMessageMap,
     answeredMap,
     openPanel,
     closePanel,

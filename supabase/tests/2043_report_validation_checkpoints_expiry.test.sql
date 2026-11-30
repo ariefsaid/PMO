@@ -8,7 +8,7 @@
 --   mut:rr_pcm_checkpoint ... 'RR-CP-01 the Project Control Manager reads a crew''s checkpoint days'
 begin;
 create extension if not exists pgtap;
-select plan(13);
+select plan(14);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('20430000-0000-0000-0000-00000000000a', 'RR DV Org', 'IDR', 'UTC', true);
@@ -55,7 +55,9 @@ create function pg_temp.validate(p_user text, p_report text) returns text langua
 select is((select count(*)::int from built_in_role_capabilities where capability = 'daily_report_validate'), 0,
   'RR-DV-01 no job role holds daily_report_validate by default');
 select is(pg_temp.validate('a2', '51'), '42501 you cannot validate site reports on this project', 'RR-DV-02 a Site Supervisor does not validate by default');
-select is(pg_temp.validate('a3', '51'), '42501 you cannot validate site reports on this project', 'RR-DV-02 a Project Control Manager does not validate by default');
+-- FR-RSD-003 (28 Nov ruling): the control manager validates the daily report by default, so the old refusal
+-- became the photo gate; the site supervisor stays refused.
+select is(pg_temp.validate('a3', '51'), '23514 a photo of the paper form is required to validate', 'RR-DV-02 a Project Control Manager validates by default (FR-RSD-003)');
 select is(pg_temp.validate('a5', '51'), '23514 a photo of the paper form is required to validate', 'RR-DV-02 the project''s own manager still validates');
 select is(pg_temp.validate('a1', '51'), '23514 a photo of the paper form is required to validate', 'RR-DV-02 an Admin still validates');
 
@@ -65,7 +67,8 @@ select is(pg_temp.validate('a2', '51'), '23514 a photo of the paper form is requ
 select is(pg_temp.validate('a2', '52'), '42501 the author of a report cannot validate it', 'RR-DV-04 it never validates its own report');
 select is(pg_temp.err('a2', $$select dsr_return('20430000-0000-0000-0000-000000000052', 'redo')$$), '42501 you cannot return this report',
   'RR-DV-04 nor returns its own report');
-select is(pg_temp.validate('a3', '51'), '42501 you cannot validate site reports on this project', 'RR-DV-05 a job role without the capability still does not');
+select is(pg_temp.validate('a3', '51'), '23514 a photo of the paper form is required to validate', 'RR-DV-05 the control manager still validates by default (FR-RSD-003) despite the stale capability row');
+select is(pg_temp.validate('a7', '51'), '42501 you cannot validate site reports on this project', 'RR-DV-05 a keyed Construction Manager is not a default validator and still does not');
 select is(pg_temp.validate('a6', '51'), '42501 LIGHT_ACCOUNT: this account has one phone home screen and cannot read this', 'RR-DV-05 a field account does not');
 
 -- ── checkpoint days ──────────────────────────────────────────────────────────────────────────────────────────────────────────────

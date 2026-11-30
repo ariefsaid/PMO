@@ -198,6 +198,9 @@ export function linePlanStatus(l: { planQty: number; priorQty: number; quantity:
   return { newTotal: total / 1000, overPlan: total > milli(l.planQty) || overSectionPlan };
 }
 
+/** #3098: the figure came from nowhere (no plan line, no allowance), so the line is "no plan yet", not "over plan". The reason is still asked. */
+export const hasNoPlan = (source: PlanSource | null | undefined): boolean => source === 'none';
+
 export type DraftLineError = 'quantityRequired' | 'reasonRequired' | 'reasonTooLong';
 
 /** Per-line form errors keyed by line index (AC-MRQ-001): an over-plan line needs a 1–500 character reason. */
@@ -215,13 +218,13 @@ export function draftLineErrors(
 }
 
 export type MaterialRequestRefusal =
-  | 'sodAuthor' | 'sodTwice' | 'outOfOrder' | 'notApprover' | 'reasonRequired' | 'overPlanReason' | 'cutoff'
+  | 'sodAuthor' | 'sodTwice' | 'outOfOrder' | 'notApprover' | 'reasonRequired' | 'overPlanReason' | 'noPlanReason' | 'cutoff'
   | 'neededBy' | 'noChain' | 'sourceRequired' | 'noDestination' | 'notKeeper' | 'notPending' | 'notDraft'
   | 'notAuthor' | 'workOrder' | 'standIn' | 'adminOnly' | 'notPinned' | 'pinForbidden' | 'pinInvalid' | 'notJobRole' | 'jobRoleOff' | 'jobRoleUnknown' | 'invalid' | 'notFound' | 'destination' | 'manyDestinations' | 'section' | 'sectionLocked' | 'unknown';
 
 const REFUSALS: Array<[string, MaterialRequestRefusal]> = [
   ['MRQ_SOD_AUTHOR', 'sodAuthor'], ['MRQ_SOD_TWICE', 'sodTwice'], ['MRQ_OUT_OF_ORDER', 'outOfOrder'],
-  ['MRQ_NOT_APPROVER', 'notApprover'], ['MRQ_NOT_JOB_ROLE', 'notJobRole'], ['MRQ_JOB_ROLE_OFF', 'jobRoleOff'], ['MRQ_JOB_ROLE_UNKNOWN', 'jobRoleUnknown'], ['MRQ_REASON_REQUIRED', 'reasonRequired'], ['MRQ_OVER_PLAN_REASON', 'overPlanReason'],
+  ['MRQ_NOT_APPROVER', 'notApprover'], ['MRQ_NOT_JOB_ROLE', 'notJobRole'], ['MRQ_JOB_ROLE_OFF', 'jobRoleOff'], ['MRQ_JOB_ROLE_UNKNOWN', 'jobRoleUnknown'], ['MRQ_REASON_REQUIRED', 'reasonRequired'], ['MRQ_OVER_PLAN_REASON', 'overPlanReason'], ['MRQ_NO_PLAN_REASON', 'noPlanReason'],
   ['MRQ_CUTOFF', 'cutoff'], ['MRQ_NEEDED_BY', 'neededBy'], ['MRQ_NO_CHAIN', 'noChain'], ['MRQ_SOURCE_REQUIRED', 'sourceRequired'],
   ['MRQ_NO_DESTINATION', 'noDestination'], ['MRQ_MANY_DESTINATIONS', 'manyDestinations'], ['STK_NOT_KEEPER', 'notKeeper'], ['MRQ_NOT_PENDING', 'notPending'],
   ['MRQ_NOT_DRAFT', 'notDraft'], ['MRQ_NOT_AUTHOR', 'notAuthor'], ['MRQ_WORK_ORDER', 'workOrder'], ['MRQ_STAND_IN', 'standIn'],
@@ -289,16 +292,18 @@ export async function listMaterialRequests(f: MaterialRequestFilter): Promise<{ 
 /** A waiting request's header with its work order's number and title, as the approvals inbox lists it. */
 export type MaterialRequestHeaderRow = MaterialRequestRow & { workOrder: { wo_number: string | null; title: string } | null };
 
-/** The headers of many requests in one read per 100 ids (the approvals inbox; one read per row was 4 calls a row). */
+/** The headers of many requests in one read per 100 ids (the approvals inbox; one read per row was 4 calls a row). The chunks are
+ *  asked for together: a person with 300 waiting requests used to wait for three reads one after another. */
 export async function listMaterialRequestHeaders(ids: string[]): Promise<MaterialRequestHeaderRow[]> {
-  const out: MaterialRequestHeaderRow[] = [];
-  for (let i = 0; i < ids.length; i += BY_IDS_CHUNK) {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += BY_IDS_CHUNK) chunks.push(ids.slice(i, i + BY_IDS_CHUNK));
+  const pages = await Promise.all(chunks.map(async (chunk) => {
     const { data, error } = await (supabase.from('material_requests').select(`${REQUEST_COLUMNS}, work_order:work_orders(wo_number, title)`)
-      .in('id', ids.slice(i, i + BY_IDS_CHUNK)).limit(BY_IDS_CHUNK) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestHeaderRow['workOrder'] }>>);
+      .in('id', chunk).limit(BY_IDS_CHUNK) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestHeaderRow['workOrder'] }>>);
     if (error) fail(error);
-    for (const r of data ?? []) out.push({ ...toRow(r), workOrder: r.work_order ?? null });
-  }
-  return out;
+    return (data ?? []).map((r) => ({ ...toRow(r), workOrder: r.work_order ?? null }));
+  }));
+  return pages.flat();
 }
 
 /** One request with its lines, every step of every round and its history. */

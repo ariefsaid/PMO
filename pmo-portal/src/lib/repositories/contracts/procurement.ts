@@ -41,6 +41,8 @@ export type ProcurementListRow = Omit<ProcurementWithRefs, 'project' | 'pr_refs'
 };
 
 export interface ProcurementListOptions {
+  /** Home-only narrow Vendor Invoiced read; the Finance and Payables lists keep their full inputs. */
+  homeReadyToPay?: boolean;
   withRefs?: boolean;
   withSharedDetails?: boolean;
   /** Dashboards: the shared list's money/stage inputs without `open_commitment` and the record-reference embeds. */
@@ -209,9 +211,9 @@ export interface ProcurementRepository {
   /** Save purchase order print settings (#2688) */
   setPurchaseOrderSettings(enabled: boolean, signatureBlocks: string[], collectors: string[]): Promise<void>;
   /** roles-that-decide FR-RTD-009: the built-in roles that may also raise and send purchase orders (empty = today). */
-  orderJobRoles(): Promise<string[]>;
+  orderJobRoles(): Promise<string[] | null>;
   /** Admin only; the database refuses a field role, an unknown key, or any key while built-in roles are off. */
-  setOrderJobRoles(keys: string[]): Promise<string[]>;
+  setOrderJobRoles(keys: string[] | null): Promise<string[] | null>;
   /** Whether the signed-in person fills one of those roles (the database gate). */
   mayOrderPurchases(): Promise<boolean>;
   /** Read-only inspection scope; grants no action. */

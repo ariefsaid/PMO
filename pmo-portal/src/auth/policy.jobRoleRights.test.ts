@@ -47,6 +47,16 @@ describe('job-role rights (2040–2047)', () => {
     expect(can('manage', 'crewLoan', as('Engineer', 'site_supervisor', { record: { supervisesACrew: true } }))).toBe(true);
   });
 
+  it('#3155 the HR Officer forms a crew and adds or ends its placements, never archives it', () => {
+    expect(can('create', 'crew', as('Engineer', 'hr_officer'))).toBe(true);
+    expect(can('edit', 'crew', as('Engineer', 'hr_officer'))).toBe(true);
+    expect(can('manage', 'crew', as('Engineer', 'hr_officer'))).toBe(false);
+    expect(can('create', 'crew', as('Engineer', 'storekeeper'))).toBe(false);
+    expect(can('edit', 'crew', as('Engineer', null))).toBe(false);
+    expect(can('create', 'crew', as('Engineer', 'hr_officer', { record: { viewOnly: true } }))).toBe(false);
+    expect(can('edit', 'crew', as('Project Manager', null))).toBe(true);
+  });
+
   it('the HR Officer adds and edits people and ticks the checklist, never on its own record', () => {
     expect(can('create', 'person', as('Engineer', 'hr_officer'))).toBe(true);
     expect(can('edit', 'person', as('Engineer', 'hr_officer'))).toBe(true);
@@ -73,7 +83,8 @@ describe('job-role rights (2040–2047)', () => {
     expect(can('approve', 'dailySiteReport', as('Engineer', 'site_supervisor', { record, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(true);
     expect(can('revise', 'dailySiteReport', as('Engineer', 'site_supervisor', { record, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(true);
     expect(can('approve', 'dailySiteReport', as('Engineer', 'site_supervisor', { record: { author_id: 'me' }, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(false);
-    expect(can('approve', 'dailySiteReport', as('Project Manager', 'project_control_manager', { record, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(false);
+    // 2835: the Project Control Manager validates on every project by its own rule; another manager-tier job role does not.
+    expect(can('approve', 'dailySiteReport', as('Project Manager', 'construction_manager', { record, dailyReportValidateRoles: ['site_supervisor'] }))).toBe(false);
     expect(can('approve', 'dailySiteReport', as('Finance', null, { record }))).toBe(true);
     expect(can('approve', 'dailySiteReport', as('Finance', null, { record: { author_id: 'me' } }))).toBe(false);
   });
@@ -128,6 +139,13 @@ describe('job-role rights (2040–2047)', () => {
     expect(can('approve', 'headcount', as('Engineer', 'project_administrator'))).toBe(false);
     expect(can('create', 'headcount', as('Engineer', null))).toBe(false);
   });
+});
+
+it('AC-LEN-002 a Lead Engineer does every job the Engineer does, other roles still do not', () => {
+  expect(can('generate', 'consumablePlan', as('Engineer', 'lead_engineer'))).toBe(true);
+  expect(can('view', 'rateCatalogue', as('Engineer', 'lead_engineer'))).toBe(true);
+  expect(can('create', 'workOrder', as('Engineer', 'lead_engineer'))).toBe(true);
+  expect(can('view', 'rateCatalogue', as('Engineer', 'planner'))).toBe(false);
 });
 
 it('AC-SITE-017 supervisor adds issue tasks only when the database scope read permits it',()=>{

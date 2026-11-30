@@ -180,6 +180,7 @@
   "MRQ_NO_DESTINATION": "This work order's project has no site, yard or staging location to deliver to. Add one first.",
   "MRQ_OUT_OF_ORDER": "Step {{step}} is not the open step. Steps are decided in order.",
   "MRQ_OVER_PLAN_REASON": "Line {{line}} is over its plan. Give a reason of 1 to 500 characters.",
+  "MRQ_NO_PLAN_REASON": "Line {{line}} has no plan yet. Give a reason of 1 to 500 characters.",
   "MRQ_PIN_FORBIDDEN": "Only an Admin or the project's manager can pin an approval step.",
   "MRQ_PIN_INVALID": "The approver must be an active member who holds this step's role.",
   "MRQ_REASON_REQUIRED": "Give a reason of 1 to 500 characters for a return or rejection.",
@@ -563,5 +564,6 @@
   "IMPORT_TOO_MANY": "Import at most 500 work orders at a time.",
   "IMPORT_ROW": "Row {{row}} was refused, so nothing was imported: {{reason}}",
   "EQ_TERMS_OWNED": "Rental terms can only be entered on a rented machine. Ask an Admin to change its ownership first.",
-  "SCH_RECIPIENT_FORBIDDEN": "Choose active people and roles in your organisation who can read this report."
+  "SCH_RECIPIENT_FORBIDDEN": "Choose active people and roles in your organisation who can read this report.",
+  "EXPD_RENEW_ONLY": "An equipment officer can renew this document but not add, archive or change anything else."
 }

@@ -47,6 +47,19 @@ describe('AC-OVERFETCH-001 shell breadcrumb reads the cache and never triggers a
     },
   );
 
+  it('#3093 names a safety day by its work order once the day and the work order are cached', async () => {
+    const { qc, result } = setup('/safety-days/sd1');
+    expect(result.current.resolved).toBe(false);
+    act(() => {
+      qc.setQueryData(['safety-days', 'org-1', 'detail', 'sd1'], { day: { id: 'sd1', work_order_id: 'wo1' } });
+      qc.setQueryData(['work-order', 'org-1', 'wo1'], { id: 'wo1', wo_number: 'WO-0007', title: 'Pump', project_id: 'p1' });
+    });
+    await waitFor(() => expect(result.current.lists.workOrders?.[0]?.wo_number).toBe('WO-0007'));
+    expect(result.current.lists.safetyDays).toEqual([{ id: 'sd1', work_order_id: 'wo1' }]);
+    expect(result.current.resolved).toBe(true);
+    expect(qc.isFetching()).toBe(0);
+  });
+
   it('shows an unresolved crumb on a cold deep link, then the name once the page\'s own detail query lands', async () => {
     const { qc, result } = setup('/projects/p1');
     expect(recordLabelForPath('/projects/p1', result.current.lists)).toBeUndefined();

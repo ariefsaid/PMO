@@ -1128,6 +1128,8 @@
     "choose": "Pilih peran bawaan",
     "addButton": "Tambah",
     "save": "Simpan",
+    "resetDefault": "Pulihkan bawaan",
+    "usingDefault": "Bawaannya adalah Buyer. Anda dapat mengubah daftar ini atau memulihkannya nanti.",
     "saved": "Siapa yang dapat memesan pembelian tersimpan",
     "onlyAdmin": "Hanya Admin yang dapat mengubah ini.",
     "turnOn": "Aktifkan peran bawaan di Administrasi > Orang > Peran bawaan untuk mencantumkan peran yang dapat memesan."
@@ -1155,5 +1157,7 @@
   },
   "linkedDocuments": {
     "error": "Gagal memuat dokumen akuntansi terkait"
-  }
+  },
+  "viTaxRequiredHint": "Tentukan perlakuan pajak dan jumlah pajak untuk mencatat invoice ini — isi 0 jika tidak ada pajak. Apakah jumlah sudah termasuk pajak tidak dapat ditentukan kemudian.",
+  "quoteTotalInvalid": "Total penawaran harus lebih dari 0 dengan maksimal 2 angka desimal."
 }

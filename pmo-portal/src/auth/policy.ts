@@ -3,7 +3,7 @@ export type { Role } from './AuthContext';
 import type { Role } from './AuthContext';
 import { ALL_ROLES, MASTER_DATA_ROLES, REVENUE_WRITE_ROLES } from './coarseRoles';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
-import { roleHasCapability } from './builtInRoles';
+import { baseLevelOf, roleHasCapability } from './builtInRoles';
 
 /**
  * FE authorization primitive (ADR-0016).
@@ -25,6 +25,7 @@ import { roleHasCapability } from './builtInRoles';
 
 export type Action =
   | 'view'
+  | 'linkWorkOrder'
   | 'act'
   | 'create'
   | 'edit'
@@ -246,6 +247,8 @@ export interface PolicyContext {
   builtInRoleKey?: string | null;
   /** 2290: built-in job role keys assigned `daily_report_validate` in the caller's organisation (`organizations.daily_report_validate_roles`). */
   dailyReportValidateRoles?: readonly string[] | null;
+  /** The database's own ordering-audience answer for the real person (`useMayOrderPurchases`): a buyer reads vendor bills only while it is true. */
+  mayOrderPurchases?: boolean;
   /** The current user's id — for record-scoped checks (own task, requester, author). */
   currentUserId?: string | null;
   /** The record under consideration — for status/ownership-conditional rules. */
@@ -259,6 +262,8 @@ export interface PolicyContext {
     /** Which master kind a connector surface acts on (ECA2-T17): Finance may accept
      *  account matches only; every other integration manage affordance is Admin-only. */
     kind?: string;
+    /** The organisation hides prices from this person: the engineer's plan block (it reads cost) is then hidden, as the database refuses the read. */
+    pricesHidden?: boolean;
     status?: string | null;
     assignee_id?: string | null;
     /** Project task write ownership and saved-view owner for record-scoped checks. */
@@ -353,12 +358,24 @@ const TM_CONFIRM: Role[] = ['Admin', 'Finance'];
 // #1522 daily site report (1005): enter = dsr_may_enter, validate = dsr_may_validate, revenue = dsr_may_see_revenue.
 const DSR_ENTER: Role[] = ['Admin', 'Engineer'];
 const DSR_VALIDATE: Role[] = ['Admin', 'Finance'];
-/** 2043 + 2290: dsr_may_validate also admits a job role an Admin gave the daily_report_validate capability (none by default). */
+/** 2043 + 2290: dsr_may_validate also admits a job role an Admin gave the daily_report_validate capability (none by default).
+ *  2825 RR-3: while the Admin set no validator roles, quantity_surveyor and project_control_manager validate by default
+ *  (fillsRole — held key, or no key and the base level). An Admin list admits key holders only. */
+const dsrDefaultFills = (ctx: PolicyContext): boolean =>
+  ctx.builtInRoleKey === 'project_control_manager' // 2835: a held PCM validates in any setting state, like dsr_may_validate
+  || (Boolean(ctx.dailyReportValidateRoles) && !ctx.dailyReportValidateRoles!.length
+    && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager')));
+/** The shipped correct audience: Admin, Finance and the project's own manager — their correction right (1041's
+ *  dsr_correct admits them, their own reports included) predates this round and is untouched by it. */
+const dsrShippedValidator = (role: Role | null, ctx: PolicyContext): boolean =>
+  has(DSR_VALIDATE, role) || isOwnProjectPm(role, ctx);
+/** The widened audience: the capability and validator-role routes of 2043/2290 plus the working default (FR-RSD-003). */
+const dsrWidenedValidator = (role: Role | null, ctx: PolicyContext): boolean =>
+  roleHasCapability(ctx.builtInRoleKey, 'daily_report_validate')
+  || Boolean(ctx.builtInRoleKey && ctx.dailyReportValidateRoles?.includes(ctx.builtInRoleKey))
+  || dsrDefaultFills(ctx);
 const dsrValidator = (role: Role | null, ctx: PolicyContext): boolean =>
-  has(DSR_VALIDATE, role)
-  || isOwnProjectPm(role, ctx)
-  || roleHasCapability(ctx.builtInRoleKey, 'daily_report_validate')
-  || Boolean(ctx.builtInRoleKey && ctx.dailyReportValidateRoles?.includes(ctx.builtInRoleKey));
+  dsrShippedValidator(role, ctx) || dsrWidenedValidator(role, ctx);
 const DSR_REVENUE: Role[] = ['Admin', 'Finance', 'Executive'];
 
 // #2578 quantity change requests (1127/1128, OD-QCR-2): author roles raise, edit and record; approver roles approve, never
@@ -409,7 +426,19 @@ export const projectMoneyInScope = (
   || (!!userId && (project.project_manager_id === userId || project.deputy_manager_id === userId))
   || Boolean(ownProjectIds?.includes(project.id));
 /** Mirrors actor_holds_job_role (2040): the person holds this job role by key. A person with no job role holds none. */
-const holds = (ctx: PolicyContext, key: string): boolean => ctx.builtInRoleKey === key;
+// A Lead Engineer holds every right the engineer key holds (2837, actor_holds_job_role).
+const holds = (ctx: PolicyContext, key: string): boolean =>
+  ctx.builtInRoleKey === key || (key === 'engineer' && ctx.builtInRoleKey === 'lead_engineer');
+
+/**
+ * 2825 RR-3: does this member FILL a built-in job role — the held key, or no key and the role's base access level
+ * (the one frontend mirror of holds_job_role, 1840)? A member holding a DIFFERENT key never fills another role.
+ * The database decides; screens and gates ask this so the working defaults reach people without assigned keys.
+ */
+export const fillsRole = (
+  ctx: { realRole: Role | null; builtInRoleKey?: string | null },
+  key: string,
+): boolean => ctx.builtInRoleKey === key || (!ctx.builtInRoleKey && baseLevelOf(key) === ctx.realRole);
 
 /** WON / on-hand statuses for the contract_value SoD (ADR-0019). A value on any of
  *  these is past the pre-win boundary and edits require money authority (Exec/Finance).
@@ -435,6 +464,9 @@ const expiryDocumentWrite: Predicate = (role, ctx) => {
   if (kind === 'person' && ctx.record?.medical === true) return holds(ctx, 'hr_officer') || holds(ctx, 'hr_manager');
   return kind === 'person' && ctx.record?.medical !== true && roleHasCapability(ctx.builtInRoleKey, 'people_documents_view');
 };
+/** The equipment officer adds and renews an equipment document (2822, 2836); archiving and a person's document stay with Admin, Project Manager and the HR rights. */
+const expiryDocumentRenew: Predicate = (role, ctx) =>
+  expiryDocumentWrite(role, ctx) || (ctx.record?.viewOnly !== true && ctx.record?.kind === 'equipment' && holds(ctx, 'equipment_officer'));
 const allowUnlessViewOnly = (set: Role[]): Predicate => (role, ctx) => has(set, role) && ctx.record?.viewOnly !== true;
 
 /** Stock master data (#1512, 0412): mirrors the RLS - rank >= 20 writes, Admin deletes. UX only; RLS is the authority. */
@@ -504,8 +536,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    */
   workOrder: {
     view: allow(ALL),
-    create: allow(MASTER_DATA),
-    edit: (role, ctx) => has(MASTER_DATA, role) && ctx.record?.status === 'Draft',
+    create: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'engineer'),
+    edit: (role, ctx) => (has(MASTER_DATA, role) || holds(ctx, 'engineer')) && ctx.record?.status === 'Draft',
     setValue: (role, ctx) => has(MASTER_DATA, role) && ctx.record?.status === 'Draft',
     transition: allow(MASTER_DATA),
     reopen: (role, ctx) => role === 'Admin' && ctx.record?.status === 'Closed' && !ctx.record?.closing_acceptance_id,
@@ -552,7 +584,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     },
   },
   /** Bill of quantities (#766) — mirrors 0250's boq_items policies: the work-order writer set. */
-  rateCatalogue: { view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'project_control_manager'), create: allowUnlessViewOnly(REVENUE_WRITE) },
+  rateCatalogue: { view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'project_control_manager') || holds(ctx, 'engineer'), create: allowUnlessViewOnly(REVENUE_WRITE) },
   /**
    * Daily site report (#1522, 1005). UX ONLY — dsr_save_draft/dsr_submit/dsr_validate/dsr_return/dsr_correct and
    * dsr_report_revenue are the authority (ADR-0016). Until #902 adds the field-controller and QS roles, the field role
@@ -566,7 +598,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     approve: (role, ctx) =>
       ctx.record?.viewOnly !== true && !!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId &&
       dsrValidator(role, ctx),
-    revise: (role, ctx) => ctx.record?.viewOnly !== true && dsrValidator(role, ctx),
+    // A widened validator is never the report's own author: the default must not hand someone their own report
+    // to correct. The shipped audience (Admin, Finance, the project's own manager) keeps 1041's correction right,
+    // their own reports included.
+    revise: (role, ctx) =>
+      ctx.record?.viewOnly !== true
+      && (dsrShippedValidator(role, ctx)
+          || (!!ctx.currentUserId && ctx.record?.author_id !== ctx.currentUserId && dsrWidenedValidator(role, ctx))),
   },
   // 2046: the Project Control Manager reads revenue on every project of its organisation (dsr_may_see_revenue); it writes none.
   dailySiteReportRevenue: { view: (role, ctx) => has(DSR_REVENUE, role) || isOwnProjectPm(role, ctx) || holds(ctx, 'project_control_manager') || (holds(ctx, 'quantity_surveyor') && ctx.record?.status === 'validated' && ctx.record?.qs_report_revenue_enabled === true) },
@@ -789,7 +827,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * Assessing progress is #765's `projectProgress.edit`, unchanged. The server is the authority.
    */
   progressClaim: {
-    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'quantity_surveyor'), // 2044: the QS reads claims
+    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'quantity_surveyor') || holds(ctx, 'engineer'),
     create: allow(REVENUE_WRITE),
     transition: allow(REVENUE_WRITE),
   },
@@ -799,7 +837,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * and its releases (Finance/Admin). The database is the authority.
    */
   billingStage: {
-    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'quantity_surveyor'), // 2044
+    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'quantity_surveyor') || holds(ctx, 'engineer'),
     // 2044: a step names its owner access level (`record.owner_role`); its holders with the run-steps right record it, and the
     // claim's creator (`record.claim_created_by`) never records a step another owner holds.
     transition: (role, ctx) => {
@@ -951,6 +989,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     delete: allow(MASTER_DATA),
   },
   task: {
+    linkWorkOrder: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'planner'),
     // DD-TASK-8 (#551, migration 0204): an Engineer may create tasks. The old exclusion had no
     // ruling behind it — it traced to the 0002 bootstrap role list and was copied forward by four
     // migrations, while OD-MTG-1 ruled every role may minute a meeting whose /action creates a task.
@@ -1178,14 +1217,14 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   procurementInvoice: {
     // Vendor bills and their payments: every role except Engineer (owner ruling 2026-10-23, migration 0350);
     // server RLS remains authoritative.
-    view: allow(MASTER_DATA),
+    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true),
     // DD-EFK-1: vendor e-Faktur facts use the same Admin/Finance UX gate as outgoing invoices.
     record_efaktur: allow(REVENUE_WRITE),
     // #1671: voiding a mistyped PMO-native subcontract bill is a post-capture bill write, Admin/Finance like the
     // line attribution and e-Faktur. UX only — void_subcontract_bill (0885) enforces role, author SoD and the ERP boundary.
     void: allow(REVENUE_WRITE),
     // Recording a supplier bill from the payables list: Admin or Finance, never while viewing as another role. UX only — the bill RPCs decide.
-    create: allowUnlessViewOnly(REVENUE_WRITE),
+    create: (role, ctx) => ctx.record?.viewOnly !== true && (has(REVENUE_WRITE, role) || holds(ctx, 'equipment_officer')),
   },
   erpPurchaseLink: {
     // ADR-0093: linking an ERPNext purchase document into a purchase (FR-PFE-020) — the ERP-purchase audience; an
@@ -1272,7 +1311,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   workOrderList: { create: allow(ADMIN), edit: allow(ADMIN), archive: allow(ADMIN) },
   // #2622 (1018): a bill's three-way match. get_bill_match reads for Admin/Executive/PM/Finance; approve_bill_match_exception
   // is Admin/Finance, never the bill's author nor its lines' recorder (SoD in the RPC). UX ONLY.
-  billMatch: { view: allow(WORK_ORDER_MONEY), approve: allow(['Admin', 'Finance']), edit: allow(WORK_ORDER_MONEY) },
+  billMatch: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true), approve: allow(['Admin', 'Finance']), edit: allow(WORK_ORDER_MONEY) },
   // #2634 (1018 §8 / 1357): the organisation's match on/off and tolerances. set_three_way_match_settings is Admin only. UX ONLY.
   // `billMatch.edit` is the receipt-line and bill-line editors (record_receipt_match_lines / record_bill_match_lines).
   threeWayMatchSettings: { manage: allow(ADMIN) },
@@ -1296,13 +1335,14 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   scheduledReport: {
     view: (role, ctx) =>
       ctx.record?.viewOnly !== true &&
-      (role === 'Admin' || (holds(ctx, 'project_control_manager') && ctx.record?.pcm_scheduled_reports_enabled === true)),
+      (role === 'Admin' || holds(ctx, 'project_administrator') || (holds(ctx, 'project_control_manager') && ctx.record?.pcm_scheduled_reports_enabled === true)),
     manage: (role, ctx) =>
       ctx.record?.viewOnly !== true &&
-      (role === 'Admin' || (holds(ctx, 'project_control_manager') && ctx.record?.pcm_scheduled_reports_enabled === true)),
+      (role === 'Admin' || holds(ctx, 'project_administrator') || (holds(ctx, 'project_control_manager') && ctx.record?.pcm_scheduled_reports_enabled === true)),
     edit: (role, ctx) =>
       ctx.record?.viewOnly !== true &&
       (role === 'Admin' ||
+        (holds(ctx, 'project_administrator') && ctx.record?.managedBy === 'project_administrator') ||
         (holds(ctx, 'project_control_manager') &&
           ctx.record?.pcm_scheduled_reports_enabled === true &&
           ctx.record?.managedBy === 'project_control_manager')),
@@ -1312,7 +1352,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   costAttribution: { manage: allow(COST_ATTRIBUTION_WRITE) },
   // #2519 plan vs actual per work order. UX ONLY — work_order_plan_lines RLS (0997), set/clear_shared_cost_split (0998)
   // and work_order_cost_amounts (0999) are the authority (ADR-0016).
-  workOrderPlan: { view: allow(WORK_ORDER_MONEY), manage: allow(WORK_ORDER_MONEY) },
+  workOrderPlan: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || (holds(ctx, 'engineer') && !ctx.record?.pricesHidden), manage: (role, ctx) => has(WORK_ORDER_MONEY, role) || (holds(ctx, 'engineer') && !ctx.record?.pricesHidden) },
   // #2597: cost and schedule indices. UX ONLY: get_work_order_performance refuses anyone who cannot read revenue and cost,
   // and the organisation setting is written by an Admin only (RLS on organizations).
   workOrderPerformance: { view: allow(WORK_ORDER_MONEY) },
@@ -1363,7 +1403,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
       !!ctx.currentUserId &&
       ctx.record?.author_id !== ctx.currentUserId &&
       (role !== 'Project Manager' || ctx.record?.project_manager_id === ctx.currentUserId),
-    view: (role, ctx) => has(EQUIPMENT_APPROVE, role) || (
+    view: (role, ctx) => has(EQUIPMENT_APPROVE, role) || holds(ctx, 'project_administrator') || (
       role === 'Engineer' && !!ctx.currentUserId && ctx.record?.author_id === ctx.currentUserId
     ), // Engineers may read their own entries; the audience above may read amounts and others' entries.
   },
@@ -1425,7 +1465,14 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     reassign: (role, ctx) => ctx.record?.viewOnly !== true && role === 'Admin' && ctx.record?.status !== 'Approved'
       && ctx.record?.decider_active === false,
   },
-  crew: { view: allow(ALL), create: allowUnlessViewOnly(DELIVERY), manage: allowUnlessViewOnly(DELIVERY) },
+  // 2831: the HR Officer job role forms a crew (`create`) and adds or ends its placements (`edit`); editing and archiving the crew
+  // (`manage`) stay with the crew managers.
+  crew: {
+    view: allow(ALL),
+    create: (role, ctx) => ctx.record?.viewOnly !== true && (has(DELIVERY, role) || holds(ctx, 'hr_officer')),
+    edit: (role, ctx) => ctx.record?.viewOnly !== true && (has(DELIVERY, role) || holds(ctx, 'hr_officer')),
+    manage: allowUnlessViewOnly(DELIVERY),
+  },
   // 2041: lending a worker — a crew manager, or the Site Supervisor job role for a crew it leads (`record.leadsACrew`); the
   // database (actor_may_lend_workers) limits the supervisor to its own crew's workers, for one day.
   crewLoan: {
@@ -1468,7 +1515,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     manage: (role, ctx) => ctx.record?.viewOnly !== true && (has(DELIVERY, role) || (holds(ctx, 'storekeeper') && ctx.record?.keepsCrewSite === true)),
     report: (role, ctx) => ctx.record?.viewOnly !== true && (
       has(DELIVERY, role) || (holds(ctx, 'storekeeper') && ctx.record?.keepsCrewSite === true)
-      || (!!ctx.currentUserId && ctx.record?.field_controller_id === ctx.currentUserId)),
+      || (!!ctx.currentUserId && ctx.record?.field_controller_id === ctx.currentUserId)
+      // 2825 RR-3: a crew naming no field controller is looked after by a site supervisor (mirrors report_crew_tool).
+      || (ctx.record?.field_controller_id == null && fillsRole(ctx, 'site_supervisor'))),
     close: (role, ctx) => ctx.record?.viewOnly !== true && (
       has(DELIVERY, role) || (!!ctx.currentUserId && ctx.record?.assignee_id === ctx.currentUserId)),
     configure: allowUnlessViewOnly(EQUIPMENT_REGISTER_WRITE),
@@ -1499,8 +1548,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    */
   expiryDocument: {
     view: allow(ALL),
-    create: expiryDocumentWrite,
-    edit: expiryDocumentWrite,
+    create: expiryDocumentRenew,
+    edit: expiryDocumentRenew,
     archive: expiryDocumentWrite,
   },
   /** Document types and warning days (#2614). UX ONLY: document_types RLS and column grants (0970) and set_document_warning_days (0972) are Admin-only. View-as is view-only. */

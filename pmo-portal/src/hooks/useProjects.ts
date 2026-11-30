@@ -5,6 +5,7 @@ import { useCompanyOptions } from './useCompanies';
 import { projectKeys, invalidateProjectProjections } from './projectQueryKeys';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  type ProjectPickerOption,
   type ProjectWithRefs,
   type CreateProjectInput,
   type ProjectHeaderInput,
@@ -31,15 +32,22 @@ export function useProjectIdentity() {
  * Project pickers: id, name, short_name, code, status, PM; the same rows as `useProjects()`
  * without the full row and joins. Under `projectKeys.all` so project writes invalidate it.
  */
-export function useProjectPickerOptions() {
+export function useProjectPickerOptions(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const qc = useQueryClient();
   return useQuery({
     queryKey: [...projectKeys.all(orgId), 'picker'],
     queryFn: () => repositories.project.listPickerOptions(),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
+    // #3057: the picker rows are the full list's rows with fewer columns. When the full list is already in the cache the
+    // options are taken from it (as fresh as it is), so a session that holds both makes one network read, not two.
+    initialData: () => qc.getQueryData<ProjectWithRefs[]>(projectKeys.all(orgId))?.map(toPickerOption),
+    initialDataUpdatedAt: () => qc.getQueryState(projectKeys.all(orgId))?.dataUpdatedAt,
   });
 }
+
+const toPickerOption = ({ id, name, short_name, code, status, project_manager_id }: ProjectWithRefs): ProjectPickerOption => ({ id, name, short_name, code, status, project_manager_id });
 
 export function useProjects(opts?: { enabled?: boolean }) {
   const { currentUser } = useAuth();

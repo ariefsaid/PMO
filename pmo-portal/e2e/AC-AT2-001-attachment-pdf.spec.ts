@@ -78,7 +78,7 @@ test('AC-AT2-001 user attaches a PDF and asks about it', async ({ page }) => {
   const textarea = panel.getByRole('textbox', { name: /ask a question/i });
   await textarea.fill('what does this PDF say?');
 
-  const sendButton = panel.getByRole('button', { name: /send message/i });
+  const sendButton = panel.getByRole('button', { name: /^send$/i });
   await sendButton.click();
 
   // Wait for the grounded assistant response

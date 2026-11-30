@@ -97,3 +97,22 @@ Deno.test('routeTemplate — ids and query strings never leave the app', () => {
   const long = `/${'a'.repeat(120)}`;
   assertEquals(routeTemplate(long)?.length, 64);
 });
+
+import { isEmptyFindResult } from './missingTool.ts';
+
+Deno.test('T5.4 detectMissingTool — an empty find marks a missing tool even when the answer is silent about it', () => {
+  assertEquals(detectMissingTool({ question: 'show gudang stock', answer: 'Sorry, nothing matched.', findMissed: true }), { module: 'stock', source: 'missing' });
+  assertEquals(detectMissingTool({ question: 'show gudang stock', answer: 'Sorry, nothing matched.' }), null);
+  assertEquals(detectMissingTool({ question: 'x', answer: '', findMissed: true }), null);
+  // The plan wording still wins over the find signal.
+  assertEquals(detectMissingTool({ question: 'stock', answer: "Stock isn't on your organisation's plan.", findMissed: true })?.source, 'plan');
+});
+
+Deno.test('T5.4 isEmptyFindResult — only a clean zero-match reply counts', () => {
+  assertEquals(isEmptyFindResult({ results: [], matched: 0 }), true);
+  assertEquals(isEmptyFindResult({ results: [{ kind: 'record' }], matched: 1 }), false);
+  assertEquals(isEmptyFindResult({ error: 'x' }), false);
+  assertEquals(isEmptyFindResult({ results: [], matched: 0, error: 'x' }), false);
+  assertEquals(isEmptyFindResult(null), false);
+  assertEquals(isEmptyFindResult('text'), false);
+});

@@ -47,7 +47,7 @@ export async function clearStandIns(admin: SupabaseClient) {
 /** Press "Send for approval"; a project with several locations asks where it goes (#2608), a line over plan asks for a reason first: answer, press again. */
 export async function sendForApproval(page: import('@playwright/test').Page) {
   const send = page.getByRole('button', { name: 'Send for approval' });
-  const reason = page.getByLabel(/why do you need more than the plan/i);
+  const reason = page.getByLabel(/why do you need (more than the plan|this without a plan)/i);
   await expect(send).toBeEnabled({ timeout: 5_000 }).catch(() => undefined); // the locations have loaded once it is
   const dest = page.getByLabel('Deliver to');
   if (await dest.isVisible() && !(await dest.inputValue())) await dest.selectOption({ index: 1 });

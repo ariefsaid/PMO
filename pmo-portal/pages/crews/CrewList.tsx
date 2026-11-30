@@ -6,10 +6,11 @@ import {
 } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { useAuth } from '@/src/auth/useAuth';
 import { useUsers } from '@/src/hooks/useUsers';
 import { useCostDisciplines } from '@/src/hooks/useWorkOrderCosts';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
-import { useCrewMembers, useCrewMutations, useCrewRoles, useCrewWorkers, useCrews } from '@/src/hooks/useCrews';
+import { useCrewMembers, useCrewMutations, useCrewRoles, useCrewWorkers, useCrewWorkersByIds, useCrews } from '@/src/hooks/useCrews';
 import type { CrewKind, CrewMemberRow, CrewRow } from '@/src/lib/repositories/crews';
 import { formatDay } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
@@ -36,8 +37,12 @@ const NewCrewModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     requiredFields: ['code', 'name'],
     validate: (v) => (v.kind === 'vendor' && !v.vendor ? { vendor: t('crews:vendorRequired', 'Choose the vendor company') } : {}),
   });
+  // Forming a crew through the HR Officer job role (not as a crew manager), you name a colleague or none, never yourself (2831).
+  const may = usePermission();
+  const { currentUser } = useAuth();
+  const selfId = may('manage', 'crew') ? null : currentUser?.id;
   const userOptions = useMemo(() => [{ value: '', label: t('crews:noController', 'No field controller') },
-    ...(users.data ?? []).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))], [users.data, t]);
+    ...(users.data ?? []).filter((u) => u.id !== selfId).map((u) => ({ value: u.id, label: u.full_name ?? u.email ?? u.id }))], [users.data, selfId, t]);
   const loadVendors = useCallback(async () => vendors.data ?? [], [vendors.data]);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,7 +114,8 @@ const PlacePersonModal: React.FC<{ crew: CrewRow; onClose: () => void }> = ({ cr
   const writeError = useCrewErrorText();
   const { toast } = useToast();
   const { realRole, effectiveRole } = useEffectiveRole();
-  const canCreatePerson = realRole === effectiveRole && (realRole === 'Admin' || realRole === 'Project Manager');
+  const may = usePermission();
+  const canCreatePerson = may('create', 'person', { record: { viewOnly: realRole !== effectiveRole } });
   const { place, placeNewWorker } = useCrewMutations();
   const workers = useCrewWorkers();
   const roles = useCrewRoles(crew.id);
@@ -216,12 +222,12 @@ const SetCrewRoleModal: React.FC<{ crew: CrewRow; member: CrewMemberRow; personN
 };
 
 /** The selected crew's people, newest placement first, with end-placement (FR-CRW-003/005). */
-const CrewMembersCard: React.FC<{ crew: CrewRow; canManage: boolean; onClose: () => void }> = ({ crew, canManage, onClose }) => {
+const CrewMembersCard: React.FC<{ crew: CrewRow; canPlace: boolean; onClose: () => void }> = ({ crew, canPlace, onClose }) => {
   const { t } = useTranslation('crews');
   const writeError = useCrewErrorText();
   const { toast } = useToast();
   const members = useCrewMembers(crew.id);
-  const workers = useCrewWorkers();
+  const workers = useCrewWorkersByIds((members.data ?? []).map((m) => m.worker_id));
   const roles = useCrewRoles(crew.id);
   const { endPlacement } = useCrewMutations();
   const [placing, setPlacing] = useState(false);
@@ -250,7 +256,7 @@ const CrewMembersCard: React.FC<{ crew: CrewRow; canManage: boolean; onClose: ()
   return (
     <Drawer open width="lg" onClose={onClose} nestedOpen={placing || settingRole !== null || ending !== null}
       title={t('crews:membersOf', 'People in {{crew}}', { crew: crew.name })}
-      headerActions={canManage ? <Button variant="outline" size="sm" onClick={() => setPlacing(true)}><Icon name="plus" />{t('crews:place', 'Add person')}</Button> : undefined}>
+      headerActions={canPlace ? <Button variant="outline" size="sm" onClick={() => setPlacing(true)}><Icon name="plus" />{t('crews:place', 'Add person')}</Button> : undefined}>
       <div className="space-y-3">
         {problem && <p role="alert" className="text-sm text-destructive-text">{problem}</p>}
         {members.isPending ? <ListState variant="loading" shape="table" rows={3} /> : members.isError ? (
@@ -258,14 +264,14 @@ const CrewMembersCard: React.FC<{ crew: CrewRow; canManage: boolean; onClose: ()
             retryLabel={t('crews:retry', 'Retry')} />
         ) : (
           <DataTable<CrewMemberRow> rows={members.data ?? []} columns={columns} rowKey={(m) => m.id} tableId="crew-members-table"
-            rowMenu={(m) => (canManage && (!m.valid_to || m.valid_to >= today)
+            rowMenu={(m) => (canPlace && (!m.valid_to || m.valid_to >= today)
               ? [
                   ...((roles.data ?? []).length > 0 ? [{ label: m.standard_role_id ? t('crews:changeRole', 'Change crew role') : t('crews:setRole', 'Set crew role'), onClick: () => setSettingRole(m) }] : []),
                   { label: t('crews:endPlacement', 'End placement'), onClick: () => setEnding(m) },
                 ] : [])}
             state={(members.data ?? []).length === 0 ? 'empty' : undefined}
             emptyTitle={t('crews:noMembers', 'No people in this crew yet')}
-            emptyAction={canManage ? { label: t('crews:place', 'Add person'), onClick: () => setPlacing(true) } : undefined}
+            emptyAction={canPlace ? { label: t('crews:place', 'Add person'), onClick: () => setPlacing(true) } : undefined}
             emptyActionVariant="outline" />
         )}
       {placing && <PlacePersonModal crew={crew} onClose={() => setPlacing(false)} />}
@@ -285,7 +291,10 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
   const { toast } = useToast();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
-  const canManage = may('manage', 'crew', { record: { viewOnly: realRole !== effectiveRole } });
+  const viewOnly = realRole !== effectiveRole;
+  const canManage = may('manage', 'crew', { record: { viewOnly } });
+  const canCreate = may('create', 'crew', { record: { viewOnly } });
+  const canPlace = may('edit', 'crew', { record: { viewOnly } });
   const crews = useCrews();
   const users = useUsers();
   const { archiveCrew } = useCrewMutations();
@@ -326,10 +335,10 @@ export const CrewList: React.FC<{ creating: boolean; onCloseCreate: () => void; 
           rowMenu={(c) => (canManage ? [{ label: t('crews:archive', 'Archive'), onClick: () => setArchiving(c) }] : [])}
           state={rows.length === 0 ? 'empty' : undefined}
           emptyTitle={t('crews:empty', 'No crews yet')}
-          emptyAction={canManage ? { label: t('crews:new', 'New crew'), onClick: onCreate } : undefined}
+          emptyAction={canCreate ? { label: t('crews:new', 'New crew'), onClick: onCreate } : undefined}
           emptyActionVariant="outline" />
       )}
-      {selectedCrew && <CrewMembersCard key={selectedCrew.id} crew={selectedCrew} canManage={canManage} onClose={() => setSelected(null)} />}
+      {selectedCrew && <CrewMembersCard key={selectedCrew.id} crew={selectedCrew} canPlace={canPlace} onClose={() => setSelected(null)} />}
       {creating && <NewCrewModal onClose={onCloseCreate} />}
       <ConfirmDialog open={archiving !== null} title={t('crews:archiveTitle', 'Archive this crew?')}
         description={t('crews:archiveBody', '{{name}} leaves the pickers. Its past roster and attendance stay.', { name: archiving?.name ?? '' })}

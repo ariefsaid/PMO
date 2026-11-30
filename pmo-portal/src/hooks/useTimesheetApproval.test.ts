@@ -357,6 +357,8 @@ describe('useEmployeeLinkConfirm (OQ-TSP-10(C))', () => {
 
     await waitFor(() => expect(result.current.links.isSuccess).toBe(true));
     expect(listEmployeeMatchReview).toHaveBeenCalledOnce();
+    // PERF-3182: the page asks for the organisation's profiles only once a link waits (an empty queue renders nothing).
+    expect(listEmployeeMatchReview).toHaveBeenCalledWith({ skipChoicesWhenEmpty: true });
     expect(result.current.links.data).toMatchObject([{ id: 'emp-unlinked', employee_name: 'Synthetic ERP Worker', profile_id: null }]);
     expect(result.current).toHaveProperty('profiles', [expect.objectContaining({ id: 'profile-selected', status: 'active' })]);
 

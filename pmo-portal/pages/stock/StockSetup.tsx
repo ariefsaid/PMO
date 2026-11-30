@@ -81,7 +81,7 @@ const StockSetup: React.FC = () => {
   const projects = useProjectIdentity();
   const onHand = useStockOnHand({ includeZero: true }, tab === 'items');
   const m = useStockMasterMutations();
-  const odoo = useOdooConnection().data;
+  const odoo = useOdooConnection(true, { poll: false }).data;
   const odooConnected = odoo?.status === 'active' && odoo.activated;
 
   const canCreate = may('create', ENTITY[tab], ctx);

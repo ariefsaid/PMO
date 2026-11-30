@@ -139,12 +139,12 @@ describe('AssistantPanel + PmoNativeRuntime: write approval', () => {
     expect(screen.getByRole('button', { name: /deny/i })).toBeInTheDocument();
     // Composer is locked while the approval is pending (Stop replaces Send).
     expect(screen.getByRole('button', { name: /stop generating/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /send message/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^send$/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /approve/i }));
 
     expect(await screen.findByText(/logged the call activity/i)).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /send message/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^send$/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /stop generating/i })).not.toBeInTheDocument();
 
     // The second POST really carried the approval for the proposed action.
@@ -172,7 +172,7 @@ describe('AssistantPanel + PmoNativeRuntime: write approval', () => {
 
     expect((await screen.findAllByText(/denied/i)).length).toBeGreaterThan(0);
     expect(await screen.findByText(/won't log that activity/i)).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /send message/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^send$/i })).toBeInTheDocument();
 
     expect(posted).toHaveLength(2);
     expect(posted[1].decision).toEqual({ pendingId: PENDING_ID, verdict: 'reject' });

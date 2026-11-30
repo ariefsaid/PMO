@@ -27,7 +27,7 @@ const CrewsPage: React.FC = () => {
   const { t } = useTranslation('crews');
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
-  const canManage = may('manage', 'crew', { record: { viewOnly: realRole !== effectiveRole } });
+  const canCreate = may('create', 'crew', { record: { viewOnly: realRole !== effectiveRole } });
   const maySeeRate = may('view', 'attendanceRate');
   const target = useAttendanceTarget();
   const rateOffered = maySeeRate && target.data !== null && target.data !== undefined;
@@ -50,7 +50,7 @@ const CrewsPage: React.FC = () => {
       primaryAction={(
         <span className="flex flex-wrap justify-end gap-2">
           {view === 'crews' && <CrewImports />}
-          {canManage && view === 'crews' && <Button variant="primary" onClick={() => { setFilter('view', ''); setCreating(true); }}><Icon name="plus" />{t('crews:new', 'New crew')}</Button>}
+          {canCreate && view === 'crews' && <Button variant="primary" onClick={() => { setFilter('view', ''); setCreating(true); }}><Icon name="plus" />{t('crews:new', 'New crew')}</Button>}
         </span>
       )}
     >

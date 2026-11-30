@@ -106,8 +106,11 @@ test('AC-DSR-013 / FR-WAIT-006 a phone-entered field report reaches the QS queue
   // FR-WAIT-006: the requester is told who the submitted report waits for, from the server-computed route: the
   // assigned PM is named with the database's own role, and Finance/Admin remain the true role-level alternatives.
   // The name comes from the seeded profile row read in beforeEach, never a second hardcoded copy.
+  // FR-RSD-003 (28 Nov ruling): the route names the widened default validators too — the control manager and the
+  // quantity surveyor join Finance/Admin beside the project's own manager. The goal stands: the requester is told
+  // exactly who waits, from the server-computed route.
   await expect(page.getByTestId('dsr-waiting-for')).toHaveText(
-    `Waiting for ${seededPmName}, Project Manager or Finance or Admin`,
+    `Waiting for ${seededPmName}, Project Manager or Finance or Admin or Project Control Manager or Quantity Surveyor`,
     { timeout: 15_000 },
   );
 

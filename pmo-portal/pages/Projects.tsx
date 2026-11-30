@@ -32,6 +32,8 @@ import ProjectCard from '../components/ProjectCard';
 import ProjectCalendarView from '../components/ProjectCalendarView';
 import ProjectKanbanBoard from '../components/ProjectKanbanBoard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
+import { PaginationFooter } from '@/src/components/ui/PaginationFooter';
+import { readProjectExportData } from './projects/projectExportData';
 
 /** The page's one hidden-figures line: names a column the table dropped, and where it is fixed. */
 const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to: string; label: string } }> = ({ reason, setupLink }) => {
@@ -60,7 +62,7 @@ const Projects: React.FC = () => {
   const model = useProjectListModel(effectiveRole, currentUser, t, canViewMoney);
   const { isEngineer, tasksPending, tasksError, refetchTasks, data, isPending, isError, refetch,
     filter, view, calendarCursor, onCalendarCursorChange,
-    all, filtered, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
+    all, filtered, page, pageSize, setPage, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending, moneyError, refetchMoney,
     isAtRiskActual, isOverBudget, lateDays, health, milestoneDates, datesPending, datesError, refetchDates, filtersActive, clearFilters } = model;
   const projectScopeRead = isEngineer && filter === 'My Projects';
   const riskScopeRead = filter === 'at-risk' && all.length > 0;
@@ -78,6 +80,8 @@ const Projects: React.FC = () => {
     })
     : null;
   const displayFiltered = secondaryReadUnavailable && cachedFiltered ? cachedFiltered : filtered;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(displayFiltered.length / pageSize)));
+  const pageRows = displayFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   // Keep the table's controls and headings visible while the risk read decides which rows belong.
   const tableShellLoading = riskScopeRead && moneyPending && cachedFiltered === null && view === 'table';
   const displayIsAtRiskActual = (project: ProjectWithRefs) => {
@@ -156,10 +160,19 @@ const Projects: React.FC = () => {
     }
   };
 
-  const { tableColumns, exportColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
-    filtered: displayFiltered, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
+  const { tableColumns, actualHiddenReason, absenceNote, sharedBasis, sharedManager, mobileCardTitle, mobileCardDetails } = projectTableColumns({
+    filtered: displayFiltered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
+  const prepareExport = async () => {
+    const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), canViewMoney);
+    const { exportColumns } = projectTableColumns({
+      filtered, deliverySummary: delivery, deliveryPending: false, deliveryError,
+      projectMoney: money, moneyPending: false, moneyError, canViewMoney,
+      viewerId: currentUser?.id, isAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
+    });
+    return { rows: filtered, columns: exportColumns };
+  };
 
   // ── States ──────────────────────────────────────────────────────────────
   const primaryAction = newProjectAction(
@@ -239,7 +252,7 @@ const Projects: React.FC = () => {
       ? { label: t('projects.empty.clearFilters', 'Clear filters'), onClick: clearFilters } : undefined,
   };
 
-  const { headerControls, ...toolbar } = projectsToolbar({ model, exportColumns, t, canViewMoney, moreOpen, setMoreOpen });
+  const { headerControls, ...toolbar } = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
     <ListPage
@@ -306,7 +319,9 @@ const Projects: React.FC = () => {
           {sharedBasis && canViewMoney && <p className="mb-2 text-control text-muted-foreground md:hidden">{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
           {sharedManager && <p className="mb-2 text-control text-muted-foreground">{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           <DataTable<ProjectWithRefs>
-            rows={tableShellLoading ? [] : displayFiltered}
+            rows={tableShellLoading ? [] : pageRows}
+            total={displayFiltered.length}
+            pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
             columns={tableColumns}
             // A shared contract basis hangs under its header: the head row makes room for that second line.
             className={cn('[--table-row-min-height:40px]', sharedBasis && canViewMoney && '[--table-head-height:64px]')}
@@ -337,11 +352,12 @@ const Projects: React.FC = () => {
           action={emptyState.action}
         />
       ) : (
+        <>
         <div
           className="grid gap-3.5"
           style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}
         >
-          {displayFiltered.map((p) => (
+          {pageRows.map((p) => (
             <div
               key={p.id}
               onPointerEnter={() => prefetchProject(p.id)}
@@ -359,6 +375,8 @@ const Projects: React.FC = () => {
             </div>
           ))}
         </div>
+        <PaginationFooter pagination={{ page: currentPage, pageSize, onPageChange: setPage }} total={displayFiltered.length} shown={pageRows.length} />
+        </>
       )}
 
       <ProjectListActions
@@ -379,7 +397,7 @@ const Projects: React.FC = () => {
         }}
       />
       {/* M8: Work in hand value and capacity-based months under Projects for eligible roles. */}
-      <WorkInHandSummary testId="projects-work-in-hand" className="mt-6" />
+      <WorkInHandSummary testId="projects-work-in-hand" className="mt-6 [--panel-inset:var(--table-cell-inset)]" />
     </ListPage>
   );
 };

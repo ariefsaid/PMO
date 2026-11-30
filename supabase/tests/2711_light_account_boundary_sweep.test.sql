@@ -24,6 +24,8 @@ select plan(8);
 
 create temp table la_fn_allow (fn text primary key, kind text not null check (kind in ('field_path','helper','trigger')), why text not null);
 insert into la_fn_allow values
+  ('actor_engineer_works_on', 'helper', 'whether the signed-in engineer works on one work order (2822), a boolean about the caller only'),
+  ('wo_cost_engineer_read', 'helper', 'whether the signed-in engineer may read work order cost amounts (2822), returns a boolean about the caller only'),
   ('order_receiving_blind', 'helper', 'scalar policy predicate: a field account holds no storekeeper job, so it answers false'),
   ('actor_money_scoped', 'helper', 'scalar money-scope predicate: a field account is not a Project Manager, so it answers false'),
   ('order_receiving_line_blind', 'helper', 'scalar policy predicate scoped to the caller organization, false without the storekeeper job'),
@@ -43,6 +45,8 @@ insert into la_fn_allow values
   ('phone_check_in', 'field_path', 'the field home, clock-in, attendance and own-leave paths'),
   ('set_my_email_opt_out', 'field_path', 'the field home, clock-in, attendance and own-leave paths'),
   ('actor_authorization_state', 'field_path', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
+  ('actor_bill_job_role', 'helper', 'the vendor-bill job role the purchasing and bill read policies call, and it answers null for a field account, an inactive member and anyone outside the buyer and equipment officer roles'),
+  ('actor_bill_purchase_scope', 'helper', 'the vendor-bill job-role read scope the purchasing and bill read policies call, and it answers false for a field account and for another organisation'),
   ('actor_built_in_role', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
   ('actor_has_person_documents_access', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
   ('actor_has_role_capability', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
@@ -53,6 +57,7 @@ insert into la_fn_allow values
   ('actor_may_read_purchase_cases', 'helper', 'scalar inspection predicate: explicitly false for field accounts and requires the held Procurement Manager key; the field-account denial is proved and mutation-checked in 2422_purchase_case_read.test.sql'),
   ('actor_may_see_prices', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
   ('actor_may_see_prices_now', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
+  ('stock_my_default_kept_warehouses', 'helper', 'one array of only the caller''s own default-kept warehouse ids, the screens'' mirror of the keeper guard (stock_default_keeper), which refuses the level default to a field account; reveals no row data'),
   ('actor_shown_prices', 'helper', 'the signed-in price gate the restrictive price policies read (2700); returns a boolean about the caller only'),
   ('actor_sees_prices', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
   ('auth_manager_id', 'helper', 'the signed-in authorization-state or organisation-setting helper the shell and the policies read'),
@@ -379,7 +384,9 @@ select is((
    where p.pronamespace = 'public'::regnamespace and d.kind = 'helper'
      and (p.proretset or p.prorettype not in
           ('boolean'::regtype, 'text'::regtype, 'uuid'::regtype, 'integer'::regtype, 'date'::regtype,
-           'numeric'::regtype, 'public.user_role'::regtype))
+           'numeric'::regtype, 'public.user_role'::regtype)
+          -- one array of the caller's own ids, for this named helper only; any other array return needs its own ruling
+          and not (p.proname = 'stock_my_default_kept_warehouses' and p.prorettype = 'uuid[]'::regtype))
 ), '', 'AC-LA-014 every allowlisted helper returns a single scalar value');
 select is((
   select coalesce(string_agg(distinct p.proname, ', ' order by p.proname), '')

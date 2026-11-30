@@ -72,7 +72,7 @@ select is(public.profile_seat_type('27100000-0000-0000-0000-0000000000a6'), 'lig
 select is(public.profile_seat_type('27100000-0000-0000-0000-0000000000a7'), 'full', 'AC-LA-001 an engineer is full');
 select is(public.profile_seat_type('27100000-0000-0000-0000-0000000000a4'), 'full', 'AC-LA-001 a person with no role key is full');
 select is(public.profile_seat_type('27100000-0000-0000-0000-0000000000ff'), 'full', 'AC-LA-001 an unknown person is full');
-select is((select count(*)::int from built_in_roles r where public.is_light_role_key(r.key)), 2, 'AC-LA-001 exactly two of the 28 keys are light');
+select is((select count(*)::int from built_in_roles r where public.is_light_role_key(r.key)), 2, 'AC-LA-001 exactly two of the 29 keys are light');
 select is((select array_agg(r.key order by r.key) from built_in_roles r where public.is_light_role_key(r.key)),
   array['field_user','foreman'], 'AC-LA-001 the two light keys are foreman and field_user');
 

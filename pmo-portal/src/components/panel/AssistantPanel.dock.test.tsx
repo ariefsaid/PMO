@@ -65,6 +65,12 @@ function renderPanel() {
   return render(<Wrapper />);
 }
 
+/** The panel rebuild moved the dock/overlay toggle into the header's Options menu: open it, return the toggle. */
+async function openModeToggle(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: /^options$/i }));
+  return screen.getByRole('button', { name: /dock|overlay/i });
+}
+
 describe('AssistantPanel dock/overlay toggle', () => {
   beforeEach(() => {
     localStorage.removeItem(MODE_KEY);
@@ -75,10 +81,11 @@ describe('AssistantPanel dock/overlay toggle', () => {
     localStorage.removeItem(MODE_KEY);
   });
 
-  it('AC-AXP-019 dock/overlay reflow + persists: default mode is docked, the page reflows beside it', () => {
+  it('AC-AXP-019 dock/overlay reflow + persists: default mode is docked, the page reflows beside it', async () => {
+    const user = userEvent.setup();
     renderPanel();
 
-    const toggle = screen.getByRole('button', { name: /dock|overlay/i });
+    const toggle = await openModeToggle(user);
     expect(toggle).toBeInTheDocument();
 
     const panel = document.querySelector('[aria-label="Agent assistant"]') as HTMLElement;
@@ -90,7 +97,7 @@ describe('AssistantPanel dock/overlay toggle', () => {
     const user = userEvent.setup();
     renderPanel();
 
-    const toggle = screen.getByRole('button', { name: /dock|overlay/i });
+    const toggle = await openModeToggle(user);
     await user.click(toggle);
 
     const panel = document.querySelector('[aria-label="Agent assistant"]') as HTMLElement;
@@ -118,7 +125,7 @@ describe('AssistantPanel dock/overlay toggle', () => {
     const user = userEvent.setup();
     renderPanel();
 
-    const toggle = screen.getByRole('button', { name: /dock|overlay/i });
+    const toggle = await openModeToggle(user);
     await user.click(toggle);
 
     const panel = document.querySelector('[aria-label="Agent assistant"]') as HTMLElement;

@@ -97,6 +97,11 @@ export function useBoardWorkOrderSteps(projectId?: string) {
   return useOrgQuery(['work-order-billing-steps', 'board', projectId ?? 'all'], () => repositories.billingStages.boardWorkOrderSteps(projectId));
 }
 
+/** The work-order dashboard's open steps (a thin read: only what the board counts). */
+export function useDashboardOpenSteps(projectId?: string) {
+  return useOrgQuery(['work-order-billing-steps', 'dashboard', projectId ?? 'all'], () => repositories.billingStages.dashboardOpenSteps(projectId));
+}
+
 /** The viewer's waiting work-order steps (the shared needs-you list). Derived on read: nothing to clear when a step is done. */
 export function useWaitingWorkOrderSteps(enabled: boolean) {
   return useOrgQuery(['waiting-work-order-steps'], () => repositories.billingStages.waitingWorkOrderSteps(), { enabled, startOnRender: true });

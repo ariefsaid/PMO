@@ -8,6 +8,7 @@
 // Verify: deno test --config supabase/functions/agent-chat/deno.json supabase/functions/agent-chat/actions.queryEntity.test.ts
 
 import { runQueryEntity } from './actions.ts';
+import { CATALOG } from './catalog/catalog.generated.ts';
 import type { DeputyContext, ReadQueryBuilder } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
 
 function assertEquals<T>(actual: T, expected: T, msg?: string): void {
@@ -132,5 +133,29 @@ Deno.test({
     assertEquals(res.rowCount, 1);
     const isCall = trace.find((c) => c[0] === 'is');
     assert(isCall === undefined, `expected no .is() call for a non-task entity, got ${JSON.stringify(isCall)}`);
+  },
+});
+
+Deno.test({
+  name: 'query_entity applies the catalog visibility rule: a role-hinted entity is refused for a role outside the hint',
+  sanitizeOps: false,
+  sanitizeResources: false,
+  fn: async () => {
+    const entry = CATALOG.entities.find((e) => e.key === 'projects')!;
+    const before = entry.readRoles;
+    entry.readRoles = ['Admin'];
+    try {
+      const refused = mockCtx([{ id: 'p1' }]);
+      refused.ctx.role = 'Engineer';
+      const res = (await runQueryEntity({ entity: 'projects', columns: ['id'] }, refused.ctx)) as { error?: string; code?: string };
+      assertEquals(res.code, 'NOT_AVAILABLE_FOR_ROLE');
+      assert(!refused.trace.some((c) => c[0] === 'from'), 'a refused entity must not open a read');
+      const allowed = mockCtx([{ id: 'p1' }]);
+      allowed.ctx.role = 'Admin';
+      const ok = (await runQueryEntity({ entity: 'projects', columns: ['id'] }, allowed.ctx)) as { rowCount?: number };
+      assertEquals(ok.rowCount, 1);
+    } finally {
+      entry.readRoles = before;
+    }
   },
 });

@@ -21,6 +21,20 @@ describe('friendlyActivity', () => {
     expect(friendlyActivity('Looking up purchase orders…')).toBe('Checking purchase orders');
   });
 
+  it('translates the catalog search, record read and action preparation labels for the user language', () => {
+    const translated: Record<string, string> = {
+      'activity.searchCatalog': 'Mencari di katalog',
+      'activity.readingWorkOrders': 'Membaca perintah kerja',
+      'activity.preparingMaterialRequest': 'Menyiapkan permintaan material',
+    };
+    const t = (key: string, options: Record<string, unknown>) => translated[key] ?? String(options.defaultValue ?? key);
+
+    expect(friendlyActivity('Searching the catalog…', t)).toBe('Mencari di katalog');
+    expect(friendlyActivity('Searching the catalog', t)).toBe('Mencari di katalog');
+    expect(friendlyActivity('Reading work orders…', t)).toBe('Membaca perintah kerja');
+    expect(friendlyActivity('Preparing a material request…', t)).toBe('Menyiapkan permintaan material');
+  });
+
   it('falls back to "Looking up <entity>" for an unmapped entity', () => {
     expect(friendlyActivity('Looking up widgets…')).toBe('Looking up widgets');
   });

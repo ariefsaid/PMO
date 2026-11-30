@@ -1,0 +1,32 @@
+{
+  "entities": [
+    {
+      "key": "spend_approvers",
+      "table": "spend_approvers",
+      "description": {
+        "en": "Spend approvers: who approves a project's spend and from what amount.",
+        "id": "Penyetuju belanja: siapa yang menyetujui belanja proyek dan mulai nilai berapa."
+      },
+      "aliases": ["spend approver", "approver", "penyetuju belanja", "approver belanja", "pemberi persetujuan"],
+      "include": ["id", "project_id", "profile_id", "min_amount", "created_at"],
+      "sum": [],
+      "group": ["project_id", "profile_id"],
+      "money": false,
+      "wave": 1
+    },
+    {
+      "key": "organizations",
+      "table": "organizations",
+      "description": {
+        "en": "The organisation: name, base currency and fiscal year start month.",
+        "id": "Organisasi: nama, mata uang dasar, dan bulan awal tahun fiskal."
+      },
+      "aliases": ["organisation", "organization", "company settings", "organisasi", "perusahaan", "mata uang dasar"],
+      "include": ["id", "name", "default_currency", "fiscal_year_start_month"],
+      "sum": [],
+      "group": ["default_currency"],
+      "money": false,
+      "wave": 2
+    }
+  ]
+}

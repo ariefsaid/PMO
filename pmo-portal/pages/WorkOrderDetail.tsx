@@ -9,15 +9,15 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
 import { useProject } from '@/src/hooks/useProjects';
-import { useBoqItems } from '@/src/hooks/useProgressBilling';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWorkOrderCostLinks, useWorkOrderTimesheetLabels } from '@/src/hooks/useWorkOrderCosts';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
-import { useWorkOrder, useWorkOrderAllocations, useWorkOrderClaimDocuments, useWorkOrderIssues, useWorkOrderOpenTasks } from '@/src/hooks/useWorkOrderRecord';
+import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, useWorkOrderIssues, useWorkOrderOpenTasks } from '@/src/hooks/useWorkOrderRecord';
 import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
@@ -117,7 +117,8 @@ const WorkOrderDetail: React.FC = () => {
   const openTasks = useWorkOrderOpenTasks(id);
   const allocations = useWorkOrderAllocations(id);
   const claimDocs = useWorkOrderClaimDocuments(id, area === 'documents');
-  const boq = useBoqItems(projectId);
+  // #3063: this order's own contract lines, read through its allocation join — never the project's whole BoQ.
+  const boq = useWorkOrderBoq(id);
   const bastList = useWorkOrderAcceptancesFor(projectId, id);
   const bastMutations = useWorkOrderAcceptanceMutations(projectId);
   const { currentUser } = useAuth();
@@ -132,7 +133,8 @@ const WorkOrderDetail: React.FC = () => {
   const links = useWorkOrderCostLinks(id ?? null, flatLines);
   const money = useWorkOrderCostMoney(id ?? null, flatLines);
   const disciplines = useCostDisciplines(area === 'cost');
-  const canPlanView = may('view', 'workOrderPlan');
+  const maySeePrices = useMaySeePrices();
+  const canPlanView = may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
   const pva = useProjectPlanVsActual(projectId, canPlanView && Boolean(wo.data) && area === 'cost');
   const decision = useWorkOrderDecision(wo.data ?? null);
 
@@ -263,7 +265,8 @@ const WorkOrderDetail: React.FC = () => {
       )}
       {decision.dialogs}
       {area !== 'documents' && <SafetyTodayLink workOrderId={row.id} projectId={row.project_id} status={row.status} />}
-      <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} />
+      {/* #3063: a page for one order reads only its own rows; the project lists share one project read. */}
+      <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} ownRow />
       {row.status === 'Draft' && <WorkOrderChecksSection workOrderId={row.id} projectId={row.project_id} />}
       <AreaHelpProvider>{(help, notes) => (<>
       <div data-testid="wo-area-select" className="mt-4 mb-3 flex items-center gap-2 md:hidden">
@@ -294,7 +297,7 @@ const WorkOrderDetail: React.FC = () => {
           </>}
           {area === 'cost' && <>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
-            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} canPlan={may('manage', 'workOrderPlan')} />}
+            {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
             <CostSection reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void money.refetch(); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} />
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}

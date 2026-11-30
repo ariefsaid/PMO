@@ -1,0 +1,214 @@
+{
+  "terms": [
+    {
+      "key": "phase",
+      "lang": "en",
+      "text": "Phase — a named chunk of delivery work inside one project, with a target date, a weight and a percent complete (called a milestone in some internal documents). The project manager may type an override percent; otherwise it is calculated from its top-level tasks."
+    },
+    {
+      "key": "phase",
+      "lang": "id",
+      "text": "Fase — bagian pekerjaan pelaksanaan bernama di dalam satu proyek, dengan tanggal target, bobot, dan persentase selesai (di sebagian dokumen internal disebut milestone). Manajer proyek dapat mengisi persentase secara manual; jika tidak, persentase dihitung dari tugas tingkat atasnya."
+    },
+    {
+      "key": "task",
+      "lang": "en",
+      "text": "Task — the smallest unit of tracked work. It may belong to a project or stand alone, may sit under one phase, and may carry subtasks; only leaf tasks (no live subtask) count toward progress."
+    },
+    {
+      "key": "task",
+      "lang": "id",
+      "text": "Tugas — satuan pekerjaan terkecil yang dilacak. Tugas dapat menjadi bagian dari proyek atau berdiri sendiri, berada di bawah satu fase, dan dapat memiliki subtugas; hanya tugas daun (tanpa subtugas aktif) yang dihitung dalam progres."
+    },
+    {
+      "key": "document",
+      "lang": "en",
+      "text": "Document — a controlled file register entry has one source at most: a PMO-held upload, a linked Microsoft 365 file, or no source yet. A linked folder is reference-only, not an issuable or approvable file. PMO locks uploads at issue; linked files use the issue-time baseline."
+    },
+    {
+      "key": "document",
+      "lang": "id",
+      "text": "Dokumen — entri daftar berkas terkendali memiliki paling banyak satu sumber: unggahan yang disimpan PMO, berkas Microsoft 365 yang tertaut, atau belum ada sumber. Folder tertaut hanya untuk rujukan, bukan berkas yang bisa diterbitkan atau disetujui. PMO mengunci unggahan saat diterbitkan; berkas tertaut memakai acuan saat diterbitkan."
+    },
+    {
+      "key": "content_drift",
+      "lang": "en",
+      "text": "Content drift — linked file content differs from its frozen issue-time baseline; each check reuses it. Result: Changed, Unchanged or Not verified. A rename is not content drift; drift keeps the document's status."
+    },
+    {
+      "key": "content_drift",
+      "lang": "id",
+      "text": "Perubahan isi — isi berkas tertaut berbeda dari acuan saat diterbitkan yang dibekukan; setiap pemeriksaan memakai acuan yang sama. Hasilnya: Berubah, Tidak berubah, atau Tidak terverifikasi. Ganti nama bukan perubahan isi; status dokumen tidak berubah karena perubahan isi."
+    },
+    {
+      "key": "revision",
+      "lang": "en",
+      "text": "Revision — each issue is a register entry created from its predecessor. Approval supersedes only the immediate predecessor, and only from Issued or Approved; a Closed predecessor and earlier ancestors keep their status."
+    },
+    {
+      "key": "revision",
+      "lang": "id",
+      "text": "Revisi — setiap penerbitan adalah entri daftar berkas yang dibuat dari pendahulunya. Persetujuan hanya menggantikan pendahulu langsungnya, dan hanya dari status Diterbitkan atau Disetujui; pendahulu yang Sudah ditutup dan leluhur sebelumnya mempertahankan statusnya."
+    },
+    {
+      "key": "superseded",
+      "lang": "en",
+      "text": "Superseded — a terminal, read-only status for a revision replaced by an Approved successor. Only its immediate Issued or Approved predecessor transitions."
+    },
+    {
+      "key": "superseded",
+      "lang": "id",
+      "text": "Digantikan — status akhir dan hanya-baca untuk revisi yang digantikan oleh penerus yang Disetujui. Hanya pendahulu langsungnya yang berstatus Diterbitkan atau Disetujui yang berpindah status."
+    },
+    {
+      "key": "committed_spend",
+      "lang": "en",
+      "text": "Committed spend — a project's open purchase commitment: the sum of the total values of the project's procurement records in Ordered, Received, Vendor Invoiced or Paid, counted in their own currencies. When your organisation reads its ledger, a purchase counts its total minus what the ledger already holds; otherwise it counts in full — the same number the at-risk threshold uses."
+    },
+    {
+      "key": "committed_spend",
+      "lang": "id",
+      "text": "Komitmen belanja — komitmen pembelian proyek yang masih terbuka: jumlah nilai total dokumen pengadaan proyek yang berstatus Dipesan, Diterima, Difakturkan vendor, atau Dibayar, dihitung dalam mata uangnya masing-masing. Bila organisasi Anda membaca buku besarnya, sebuah pembelian dihitung sebesar totalnya dikurangi yang sudah tercatat di buku besar; bila tidak, dihitung penuh — angka yang sama dengan ambang berisiko."
+    },
+    {
+      "key": "recorded_spending",
+      "lang": "en",
+      "text": "Recorded spending (Actual) — the one cost figure every money screen shows: ledger cost when your organisation reads its ledger, otherwise committed spend as the proxy. Never a second total."
+    },
+    {
+      "key": "recorded_spending",
+      "lang": "id",
+      "text": "Belanja tercatat (Aktual) — satu-satunya angka biaya yang ditampilkan setiap layar keuangan: biaya buku besar bila organisasi Anda membaca buku besarnya, bila tidak komitmen belanja sebagai pendekatannya. Tidak pernah ada total kedua."
+    },
+    {
+      "key": "procurement_case",
+      "lang": "en",
+      "text": "Procurement case — one procure-to-pay effort modeled as a folder that carries a title, an optional project, a requester, a type and a lifecycle status. The app also calls it a purchase; it is the folder the records hang under, not a single document."
+    },
+    {
+      "key": "procurement_case",
+      "lang": "id",
+      "text": "Kasus pengadaan — satu upaya pengadaan-sampai-pembayaran yang dimodelkan sebagai folder berisi judul, proyek opsional, pemohon, jenis, dan status siklus hidup. Aplikasi juga menyebutnya pembelian; ini folder tempat dokumen-dokumennya bernaung, bukan satu dokumen."
+    },
+    {
+      "key": "procurement_record",
+      "lang": "en",
+      "text": "Procurement record — a real document under a case: Purchase Request, RFQ, Quotation, Purchase Order, Goods Receipt, Vendor Invoice or Payment. A case may hold many of each."
+    },
+    {
+      "key": "procurement_record",
+      "lang": "id",
+      "text": "Dokumen pengadaan — dokumen nyata di dalam sebuah kasus: Permintaan Pembelian, RFQ, Penawaran, Pesanan Pembelian, Penerimaan Barang, Faktur Vendor, atau Pembayaran. Satu kasus dapat memuat banyak dokumen dari setiap jenis."
+    },
+    {
+      "key": "rfq",
+      "lang": "en",
+      "text": "RFQ (Request for Quotation) — a procurement record asking vendors for pricing. One RFQ may gather many quotations; a quotation may cite its RFQ."
+    },
+    {
+      "key": "rfq",
+      "lang": "id",
+      "text": "RFQ (Permintaan Penawaran Harga) — dokumen pengadaan yang meminta harga dari vendor. Satu RFQ dapat mengumpulkan banyak penawaran; sebuah penawaran dapat merujuk RFQ-nya."
+    },
+    {
+      "key": "system_assigned_number",
+      "lang": "en",
+      "text": "System-assigned number — PMO mints one at standard creation, using a per-organisation daily sequence and a type prefix."
+    },
+    {
+      "key": "system_assigned_number",
+      "lang": "id",
+      "text": "Nomor dari sistem — PMO membuatnya saat pembuatan standar, memakai urutan harian per organisasi dan awalan jenis."
+    },
+    {
+      "key": "external_reference_number",
+      "lang": "en",
+      "text": "External reference number — an optional, free-form outside identifier so the record can be found from either side."
+    },
+    {
+      "key": "external_reference_number",
+      "lang": "id",
+      "text": "Nomor referensi eksternal — pengenal luar yang opsional dan bebas, agar dokumen dapat ditemukan dari kedua sisi."
+    },
+    {
+      "key": "contract_on_hand",
+      "lang": "en",
+      "text": "Contract on hand — the signed contract value of ongoing projects, shown per currency and never blended. It is not earned revenue: revenue comes from work performed and billed."
+    },
+    {
+      "key": "contract_on_hand",
+      "lang": "id",
+      "text": "Nilai kontrak berjalan — nilai kontrak yang sudah ditandatangani untuk proyek yang sedang berjalan, ditampilkan per mata uang dan tidak pernah digabung. Ini bukan pendapatan yang sudah diperoleh: pendapatan berasal dari pekerjaan yang dikerjakan dan ditagihkan."
+    },
+    {
+      "key": "delivery",
+      "lang": "en",
+      "text": "Delivery — the post-win, pre-handover execution of a project. Finite: it ends at handover or commissioning."
+    },
+    {
+      "key": "delivery",
+      "lang": "id",
+      "text": "Pelaksanaan — tahap proyek setelah menang sampai sebelum serah terima. Terbatas: berakhir pada serah terima atau commissioning."
+    },
+    {
+      "key": "om_service",
+      "lang": "en",
+      "text": "O&M (Service) — recurring post-handover service under its own contract (maintenance, breakdowns). Not part of Delivery."
+    },
+    {
+      "key": "om_service",
+      "lang": "id",
+      "text": "O&M (Layanan) — layanan berulang setelah serah terima di bawah kontraknya sendiri (pemeliharaan, perbaikan). Bukan bagian dari Pelaksanaan."
+    },
+    {
+      "key": "organization",
+      "lang": "en",
+      "text": "Organization (org) — the tenant boundary: one paying client group behind one access wall. A client group with subsidiaries is still one organisation."
+    },
+    {
+      "key": "organization",
+      "lang": "id",
+      "text": "Organisasi (org) — batas penyewa: satu kelompok klien yang membayar di balik satu dinding akses. Kelompok klien dengan anak perusahaan tetap satu organisasi."
+    },
+    {
+      "key": "entity",
+      "lang": "en",
+      "text": "Entity — an operating or legal company within a client group, modeled as a dimension on the organisation's data; users span entities by default. Not the same as a Company, which is a CRM counterparty (client or vendor)."
+    },
+    {
+      "key": "entity",
+      "lang": "id",
+      "text": "Entitas — perusahaan operasional atau badan hukum di dalam kelompok klien, dimodelkan sebagai dimensi pada data organisasi; pengguna mencakup semua entitas secara bawaan. Bukan sama dengan Perusahaan, yang merupakan pihak di CRM (klien atau vendor)."
+    },
+    {
+      "key": "assistant",
+      "lang": "en",
+      "text": "Assistant — the in-app agent you are talking to. It explores your own data and can propose actions, acting under your identity and permissions."
+    },
+    {
+      "key": "assistant",
+      "lang": "id",
+      "text": "Asisten — agen di dalam aplikasi yang Anda ajak bicara. Ia menelusuri data Anda sendiri dan dapat mengusulkan tindakan, bertindak dengan identitas dan izin Anda."
+    },
+    {
+      "key": "deputy",
+      "lang": "en",
+      "text": "Deputy — the Assistant's authorization stance: it carries your badge, never a master key. Whatever bounds you (your organisation, role, separation of duties) bounds the Assistant identically."
+    },
+    {
+      "key": "deputy",
+      "lang": "id",
+      "text": "Deputi — sikap otorisasi Asisten: ia memakai kartu Anda, bukan kunci induk. Apa pun yang membatasi Anda (organisasi, peran, pemisahan tugas) membatasi Asisten dengan cara yang sama."
+    },
+    {
+      "key": "user_view",
+      "lang": "en",
+      "text": "User view — a dashboard you compose at runtime (manually or through the Assistant) and own as data, not code. Private by default; sharing shows each viewer only their own authorised data."
+    },
+    {
+      "key": "user_view",
+      "lang": "id",
+      "text": "Tampilan pengguna — dasbor yang Anda susun saat runtime (secara manual atau melalui Asisten) dan Anda miliki sebagai data, bukan kode. Privat secara bawaan; saat dibagikan, setiap penonton hanya melihat data yang berhak ia akses."
+    }
+  ]
+}

@@ -147,16 +147,18 @@ export interface WinRateCardProps {
   hidePeriodControl?: boolean;
   /** The definition goes into the page's one help control instead of a second "?" on this card. */
   helpInPage?: boolean;
+  /** False until the card may read (near the screen, window known): it shows its loading state meanwhile (#3180). */
+  enabled?: boolean;
 }
 
-export const WinRateCard: React.FC<WinRateCardProps> = ({ currency, embedded = false, range: externalRange, hidePeriodControl = false, helpInPage = false }) => {
+export const WinRateCard: React.FC<WinRateCardProps> = ({ currency, embedded = false, range: externalRange, hidePeriodControl = false, helpInPage = false, enabled = true }) => {
   const [mode, setMode] = useState<'count' | 'value'>('count');
   const [period, setPeriod] = useState<PeriodKey>('all');
   // The organisation's day: the window re-keys — and moves — when IT rolls over, not the browser's.
   const today = useOrgToday();
   const range = useMemo(() => buildWinRateRange(period, today), [period, today]);
   const activeRange = externalRange ?? range;
-  const { data: wr, isPending, isError, refetch } = useWinRate(activeRange);
+  const { data: wr, isPending, isError, refetch } = useWinRate(activeRange, enabled);
   const { t } = useTranslation();
   const winRateHelp = t('dashboard:hub.company.help.winRate', 'Shows wins divided by decided bids and wins divided by all bids, including open bids, in the selected period. The basis can switch between count and value.');
   useFigureReport([], helpInPage ? [{ label: t('dashboard.winRate.title', 'Win rate'), text: winRateHelp }] : []);
