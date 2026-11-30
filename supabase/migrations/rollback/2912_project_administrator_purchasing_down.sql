@@ -1,4 +1,4 @@
--- Reverses 2842_project_administrator_purchasing.sql: every restated body and policy back to its prior text.
+-- Reverses 2912_project_administrator_purchasing.sql: every restated body and policy back to its prior text.
 
 drop trigger if exists a00_pa_project_purchase on public.procurements;
 drop trigger if exists a00_pa_project_purchase on public.procurement_items;

@@ -170,7 +170,7 @@ select is((select count(*) filter (where import_identity_facts is not null)::int
           + (select count(*)::int from hp_seen), 394, 'AC-HPG-005 fourteen actors, seven tables, four setting states were all read, and the imported order and request carry their facts');
 
 -- The read rules the views copy are pinned: changing a SELECT policy of these tables must come back here together with the view.
--- 2842: the Project Administrator's project-only fence on procurements, procurement_items, purchase_orders and purchase_requests,
+-- 2912: the Project Administrator's project-only fence on procurements, procurement_items, purchase_orders and purchase_requests,
 -- carried into procurements_masked, procurement_items_masked, purchase_orders_masked and purchase_requests_masked.
 select is((select md5(string_agg(tablename || '|' || policyname || '|' || permissive || '|' || roles::text || '|' || cmd || '|' || coalesce(qual, ''),
                                  E'\n' order by tablename, policyname))

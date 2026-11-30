@@ -21,9 +21,9 @@
 -- drops: create_procurement_receipt(uuid,procurement_receipt_status,date,text,text,uuid,timestamptz) | "or coalesce(auth.uid() = v_requester, false))" | the same test, its closing parenthesis moves after the new project administrator line
 -- drops: create_procurement_invoice(uuid,procurement_invoice_status,date,text,numeric,text,uuid,timestamptz,text,numeric,numeric,text,integer,integer,text,numeric,text) | "and not (public.actor_bill_job_role() = 'equipment_officer' and public.actor_bill_purchase_scope(p_procurement_id) and public.actor_shown_prices()))" | the same test, its closing parenthesis moves after the new project administrator line
 -- drops: procurement_payment_within_ceiling(uuid) | "or not coalesce(public.auth_role() in ('Admin', 'Executive', 'Project Manager', 'Finance'), false)) then" | the same test, now also admitting the project administrator on a project purchase
--- Rollback: rollback/2842_project_administrator_purchasing_down.sql
+-- Rollback: rollback/2912_project_administrator_purchasing_down.sql
 
--- mut:pa_sees_prices — delete the next row and supabase/tests/2842_project_administrator_purchasing.test.sql AC-PAR-001 goes red.
+-- mut:pa_sees_prices — delete the next row and supabase/tests/2912_project_administrator_purchasing.test.sql AC-PAR-001 goes red.
 insert into public.built_in_role_capabilities (role_key, capability) values
 ('project_administrator','sees_prices');
 
@@ -257,7 +257,7 @@ begin
               using errcode = '42501';
           end if;
         elsif p_to in ('Vendor Invoiced', 'Paid') and public.actor_holds_job_role('project_administrator') then  -- mut:pa_invoice_pay
-          perform public.pa_assert_records_step(p_id, p_to); -- 2842: an approved project purchase's supplier invoice and payment
+          perform public.pa_assert_records_step(p_id, p_to); -- 2912: an approved project purchase's supplier invoice and payment
         elsif p_to = 'Ordered' then
           raise exception 'PO_ORDER_FORBIDDEN: you cannot order purchases; ask an Admin to name your built-in role as one that orders'
             using errcode = '42501';
@@ -348,7 +348,7 @@ begin
   then
     raise exception 'not authorized' using errcode = '42501';
   end if;
-  -- 2842: a Project Administrator records a receipt only on an approved purchase (a receipt moves a purchase forward).
+  -- 2912: a Project Administrator records a receipt only on an approved purchase (a receipt moves a purchase forward).
   if public.actor_holds_job_role('project_administrator')
      and not exists (select 1 from public.procurements x where x.id = p_procurement_id and x.approved_by_id is not null) then  -- mut:pa_receipt_approved
     raise exception 'PA_NOT_APPROVED: this purchase has no recorded approval' using errcode = '42501';

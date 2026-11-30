@@ -417,7 +417,7 @@ const ProcurementDetails: React.FC = () => {
   const isRequester = p.requested_by_id === currentUser?.id;
   // SoD-b: a user cannot pay a request they themselves approved.
   const isApprover = !!currentUser?.id && p.approved_by_id === currentUser.id;
-  // 2842: the Project Administrator records an approved project purchase's receipt, supplier invoice and payment.
+  // 2912: the Project Administrator records an approved project purchase's receipt, supplier invoice and payment.
   const stepRecord = { project_id: p.project_id, status: p.status, approved_by_id: p.approved_by_id, requested_by_id: p.requested_by_id,
     has_bill: (p.invoices?.length ?? 0) > 0, viewOnly: effectiveRole !== realRole };
   const recordsSteps = may('recordSteps', 'procurement', { record: stepRecord });

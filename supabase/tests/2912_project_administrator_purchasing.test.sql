@@ -1,5 +1,5 @@
--- 2842_project_administrator_purchasing.test.sql — the Project Administrator: project purchasing, no approval rights (#1409).
--- Migration under test: 2842_project_administrator_purchasing.sql. Spec: docs/specs/project-administrator-role.spec.md.
+-- 2912_project_administrator_purchasing.test.sql — the Project Administrator: project purchasing, no approval rights (#1409).
+-- Migration under test: 2912_project_administrator_purchasing.sql. Spec: docs/specs/project-administrator-role.spec.md.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   drop the mut:pa_orders line ............................ AC-PAR-003 the Project Administrator orders an approved project purchase
 --   drop the mut:pa_invoice_pay branch ..................... AC-PAR-005 records the supplier invoice step / AC-PAR-006 pays

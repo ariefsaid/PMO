@@ -55,9 +55,9 @@ export function allowedActions(
   /** roles-that-decide FR-RTD-009: the viewer fills a built-in role the organisation lets order (the database gate's answer). */
   mayOrderByRole = false,
   planPurchase?: { maySubmit: boolean; isSubmitter: boolean },
-  /** 2842: the viewer records this approved project purchase's steps (`can('recordSteps','procurement')`, the Project Administrator). */
+  /** 2912: the viewer records this approved project purchase's steps (`can('recordSteps','procurement')`, the Project Administrator). */
   recordsSteps = false,
-  /** 2842: ... and records its payment (`can('recordPayment','procurement')`: a bill is recorded, not its own request). */
+  /** 2912: ... and records its payment (`can('recordPayment','procurement')`: a bill is recorded, not its own request). */
   recordsPayment = false,
 ): ProcurementAction[] {
   const actions: ProcurementAction[] = [];

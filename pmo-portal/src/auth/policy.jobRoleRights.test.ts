@@ -164,7 +164,7 @@ it('JOB-PC17 reporter follow-up composes with scoped supervisor actions and view
  expect(can('act','incident',as('Admin',null,{record:{...record,viewOnly:true}}))).toBe(false);
 });
 
-describe('2842 the Project Administrator (#1409)', () => {
+describe('2912 the Project Administrator (#1409)', () => {
   const record = { project_id: 'p1', status: 'Ordered', approved_by_id: 'mgr' };
   it('AC-PAR-012 records the steps of a project purchase; another Engineer job role and a person with no job role do not', () => {
     expect(can('recordSteps', 'procurement', as('Engineer', 'project_administrator', { record }))).toBe(true);

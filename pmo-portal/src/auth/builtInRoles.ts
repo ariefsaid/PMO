@@ -114,7 +114,7 @@ export const ROLE_CAPABILITIES: readonly (readonly [string, RoleCapability])[] =
   ['equipment_officer', 'sees_prices'], // 2823: checks the rental vendor's invoice, which needs its amount
   ['lead_engineer', 'billing_steps_view'], // 2837: every right the engineer holds ...
   ['lead_engineer', 'sees_prices'], // 2837: ... plus the rates a work order's contract lines are checked against
-  ['project_administrator', 'sees_prices'], // 2842: records a project purchase's quotes, bills and payments, which need their amounts
+  ['project_administrator', 'sees_prices'], // 2912: records a project purchase's quotes, bills and payments, which need their amounts
 ];
 
 export const BUILT_IN_ROLE_TIERS: readonly BuiltInRoleTier[] = ['manager', 'officer', 'field'];

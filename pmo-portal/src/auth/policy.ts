@@ -967,7 +967,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
       (((ctx.record?.status === 'Draft' || ctx.record?.status === 'Rejected') &&
         (role === 'Admin' || (!!ctx.currentUserId && ctx.record?.requested_by_id === ctx.currentUserId))) ||
        (has(['Finance', 'Admin'], role) && ctx.record?.status !== 'Paid' && ctx.record?.status !== 'Cancelled')),
-    // 2842 (#1409): the Project Administrator records an approved PROJECT purchase's steps (receipt, supplier invoice,
+    // 2912 (#1409): the Project Administrator records an approved PROJECT purchase's steps (receipt, supplier invoice,
     // payment) and never decides one; ordering and quoting come with the ordering right (`mayOrderPurchases`). Never on a
     // purchase with no project (overhead), never while viewing as another role. UX only — transition_procurement and the
     // record functions decide.
@@ -1228,7 +1228,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   procurementInvoice: {
     // Vendor bills and their payments: every role except Engineer (owner ruling 2026-10-23, migration 0350);
     // server RLS remains authoritative.
-    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'equipment_officer') || holds(ctx, 'project_administrator') // 2842
+    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'equipment_officer') || holds(ctx, 'project_administrator') // 2912
       || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true),
     // DD-EFK-1: vendor e-Faktur facts use the same Admin/Finance UX gate as outgoing invoices.
     record_efaktur: allow(REVENUE_WRITE),
