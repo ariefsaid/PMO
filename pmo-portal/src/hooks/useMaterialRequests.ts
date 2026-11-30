@@ -69,9 +69,9 @@ export function useDeliveryNoteSettings() {
 }
 
 /** Installed-material warnings recorded on a work order, for its card. */
-export function useInstalledUsageWarnings(workOrderId: string | undefined) {
+export function useInstalledUsageWarnings(workOrderId: string | undefined, enabled = true) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'installed-usage-warnings', workOrderId], queryFn: () => repo.installedUsageWarnings(workOrderId as string), enabled: Boolean(orgId) && Boolean(workOrderId) });
+  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'installed-usage-warnings', workOrderId], queryFn: () => repo.installedUsageWarnings(workOrderId as string), enabled: enabled && Boolean(orgId) && Boolean(workOrderId) });
 }
 export function useUsageInstalledSource() {
   return useMaterialRequestSetting(pickUsageInstalledSource);

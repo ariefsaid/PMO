@@ -48,7 +48,10 @@ const { roleBox, desktopBox, projectMutations, projectTransition, budgetVersions
     isPending: false,
   },
 }));
-vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => ({ isLoading: false }) }));
+const statementStartup = vi.hoisted(() => ({ overview: { isLoading: false }, catalogue: vi.fn(() => ({ data: undefined, isPending: true, eligible: true })) }));
+vi.mock('@/src/hooks/useFinancialStatements', () => ({ useFinancialStatementCatalogue: statementStartup.catalogue, useFinancialStatement: () => ({ data: undefined, isPending: true }) }));
+vi.mock('@/src/hooks/useOdooLedger', async (original) => ({ ...await original<object>(), useOdooLedgerMode: () => ({ odoo: false, pending: false, error: false, retry: vi.fn() }) }));
+vi.mock('@/src/hooks/useProjectOverviewRead', () => ({ useProjectOverviewRead: () => statementStartup.overview }));
 vi.mock('@/src/hooks/useProjects', () => ({
   useProjects: () => projectsState,
   // #840: the detail route reads ONE project by id (any stage), never the whole list. `oppState`
@@ -225,6 +228,8 @@ const renderAt = async (path: string | { pathname: string; state?: unknown }) =>
 
 describe('ProjectDetail shell (decomposition)', () => {
   beforeEach(() => {
+    statementStartup.overview.isLoading = false;
+    statementStartup.catalogue.mockClear();
     // TasksTab gates its write affordances on the synced per-project route (ADR-0056); seed the
     // module cache so a PM's structure permissions are evaluated against a known route.
     setTaskOwnership([]);
@@ -628,4 +633,12 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.getAllByText(/excl\. tax/)).toHaveLength(1);
   });
 
+});
+
+it('starts the guarded statement catalogue while the independent overview snapshot is pending', async () => {
+ statementStartup.overview.isLoading = true;
+ roleBox.value = 'Finance';
+ render(<QueryClientProvider client={freshClient()}><MemoryRouter initialEntries={['/projects/p1']}><ToastProvider><Routes><Route path='/projects/:projectId' element={<ProjectDetail />} /></Routes></ToastProvider></MemoryRouter></QueryClientProvider>);
+ expect(await screen.findByTestId('project-detail-panel-loading')).toBeVisible();
+ expect(statementStartup.catalogue).toHaveBeenCalledWith({ kind: 'project', projectId: 'p1' }, true);
 });

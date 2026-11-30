@@ -100,10 +100,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const revenueRouteReady = useRevenueRouteReady(revenueMode);
   const billing = useProjectBilling(projectId);
   const boq = useBoqItems(projectId);
-  const claims = useProjectClaims(projectId);
   const workOrders = useProjectWorkOrders(projectId);
-  const allocations = useProjectWorkOrderLines(projectId);
-  const documents = useDocuments(projectId);
   const mutations = useProgressBillingMutations(projectId);
   const invoiceTmClaimNative = useInvoiceTmClaimNative();
 
@@ -147,18 +144,23 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const [raiseFor, setRaiseFor] = useState<{ claim: ProgressClaimWithInvoice; idempotencyKey: string } | null>(null);
   const [withdrawFor, setWithdrawFor] = useState<ProgressClaimWithInvoice | null>(null);
 
+  // Contract tools initially show only buttons. Their supporting lists belong to the opened drawer.
+  const toolsDataOpen = mode !== 'contract-tools' || contractLinesOpen || Boolean(searchParams.get('open'));
+  const claims = useProjectClaims(toolsDataOpen ? projectId : '');
+  const allocations = useProjectWorkOrderLines(toolsDataOpen ? projectId : '');
+  const documents = useDocuments(toolsDataOpen ? projectId : '');
   const boqRows = useMemo(() => boq.data ?? [], [boq.data]);
   const boqImportDescriptor = useMemo(() => makeContractLineImportDescriptor(projectId, t, currency), [projectId, t, currency]);
   const claimRows = useMemo(() => claims.data ?? [], [claims.data]);
   const [catalogueLocations, setCatalogueLocations] = useState<Record<string, string>>({});
   useEffect(() => {
-    if (!boqRows.some((row) => row.catalogue_variant_id)) return;
+    if (!toolsDataOpen || !boqRows.some((row) => row.catalogue_variant_id)) return;
     let active = true;
     void repositories.rateCatalogue.listVariants(projectId).then((variants) => {
       if (active) setCatalogueLocations(Object.fromEntries(variants.map((variant) => [variant.id, variant.name])));
     }).catch(() => { if (active) setCatalogueLocations({}); });
     return () => { active = false; };
-  }, [boqRows, projectId]);
+  }, [boqRows, projectId, toolsDataOpen]);
   const canViewMoney = may('view', 'salesInvoice');
   const canReadClaims = may('view', 'progressClaim');
   const openRecordId = searchParams.get('open');

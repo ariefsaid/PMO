@@ -55,10 +55,10 @@ describe('organization-local FX day', () => {
     await waitFor(() => expect(harness.context).toHaveBeenCalledTimes(2));
   });
 
-  it('does not start the minute ticker for historical equivalents', async () => {
+  it('starts no context read or minute ticker when disabled', async () => {
     const { client, wrapper } = setup();
-    renderHook(() => useFxOrgDay(false), { wrapper });
-    await waitFor(() => expect(harness.context).toHaveBeenCalledTimes(1));
+    renderHook(() => useFxOrgDay(false, true), { wrapper });
+    expect(harness.context).not.toHaveBeenCalled();
     expect(
       client.getQueryCache().find({ queryKey: ['fx-org-day', 'org-a', 'Asia/Jakarta'] }),
     ).toBeUndefined();
