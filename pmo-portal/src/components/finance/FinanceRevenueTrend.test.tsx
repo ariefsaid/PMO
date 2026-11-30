@@ -17,9 +17,35 @@ const renderTrend = (enabled = true) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><FigureScope><FigureHiddenLine /><FinanceRevenueTrend today="2026-11-11" enabled={enabled} /></FigureScope></MemoryRouter></QueryClientProvider>,
 );
 
+const sharedClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const renderTrendOn = (today: string | null) => render(
+  <QueryClientProvider client={sharedClient}><MemoryRouter><FigureScope><FigureHiddenLine /><FinanceRevenueTrend today={today} enabled /></FigureScope></MemoryRouter></QueryClientProvider>,
+);
+
 const months = ['2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01'];
 
 describe('FinanceRevenueTrend', () => {
+  it('starts both reads before the organisation day is known, and shows nothing of them until it is', async () => {
+    sharedClient.clear();
+    const view = renderTrendOn(null);
+    await vi.waitFor(() => { expect(repo.payments).toHaveBeenCalledTimes(1); expect(repo.invoices).toHaveBeenCalledTimes(1); });
+    await Promise.resolve();
+    expect(screen.queryByRole('img', { name: /invoiced and collected/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('finance-revenue-trend-gap')).not.toBeInTheDocument();
+    view.rerender(<QueryClientProvider client={sharedClient}><MemoryRouter><FigureScope><FigureHiddenLine /><FinanceRevenueTrend today="2026-11-11" enabled /></FigureScope></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByRole('img', { name: /invoiced and collected/i })).toBeInTheDocument();
+  });
+
+  it('a failed read is not announced before the organisation day is known', async () => {
+    repo.invoices.mockRejectedValue(new Error('unavailable'));
+    repo.payments.mockRejectedValue(new Error('unavailable'));
+    sharedClient.clear();
+    renderTrendOn(null);
+    await vi.waitFor(() => expect(repo.invoices).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText("Couldn't load the monthly totals")).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     repo.invoices.mockReset().mockResolvedValue(months.map((date, i) => ({ invoice_date: date, currency: 'USD', net: (i + 1) * 100, recovery: 0 })));
     repo.payments.mockReset().mockResolvedValue(months.map((date, i) => ({ date, status: 'Paid', currency: 'USD', amount: (i + 1) * 100 })));
