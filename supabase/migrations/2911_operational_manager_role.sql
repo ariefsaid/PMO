@@ -15,9 +15,9 @@
 -- drops: guard_project_people_fields() | "if public.money_read_is_internal() or not public.actor_money_scoped() then return new; end if;" | The guard now also covers the Operational Manager (same test, one more role).
 -- drops: project_money_in_scope(uuid) | "select p_project is null or not (select public.actor_money_scoped())" | A record tied to no project follows the spending rule (actor_sees_spend); the project arm is unchanged.
 -- drops: project_money_in_scope(uuid) | "or p_project in (select public.actor_money_projects())" | Same arm, rewritten as one condition with the line above.
--- Rollback: rollback/2841_operational_manager_role_down.sql
+-- Rollback: rollback/2911_operational_manager_role_down.sql
 
--- mut:opm_role — delete the next row and supabase/tests/2841_operational_manager_role.test.sql AC-OPM-001 goes red.
+-- mut:opm_role — delete the next row and supabase/tests/2911_operational_manager_role.test.sql AC-OPM-001 goes red.
 insert into public.built_in_roles (key, base_level, tier, function_key, sort_order, name_en, name_id) values
 ('operational_manager','Project Manager','manager','project',25,'Operational Manager','Manajer Operasional');
 
@@ -60,7 +60,7 @@ grant execute on function public.actor_sees_spend(uuid, uuid), public.actor_sees
 -- mut:opm_overhead — reads. Each policy asks the person's own job role once per query (never a view-as role), so other
 -- people pay one cached lookup. The two record kinds first, then every readable table that points at one of them, then every
 -- readable table that points at those, until none is left. A table is keyed only to tables of an earlier layer, so no rule
--- refers back to itself. supabase/tests/2841_operational_manager_role.test.sql sweeps the catalogue for a table left out.
+-- refers back to itself. supabase/tests/2911_operational_manager_role.test.sql sweeps the catalogue for a table left out.
 create policy opm_no_overhead on public.procurements as restrictive for select to authenticated
   using ((select public.actor_built_in_role()) is distinct from 'operational_manager'
          or public.actor_sees_spend(procurements.project_id, procurements.requested_by_id));
@@ -351,7 +351,7 @@ begin
   if v_org is null or not public.is_active_member() then
     raise exception 'not authorized' using errcode = '42501';
   end if;
-  -- 2841: company-wide figures stay with Finance, Executive and Admin; the Operational Manager reads per-project money only.
+  -- 2911: company-wide figures stay with Finance, Executive and Admin; the Operational Manager reads per-project money only.
   if public.actor_built_in_role() = 'operational_manager' then                                     -- mut:opm_pack
     raise exception 'not authorized' using errcode = '42501';
   end if;

@@ -29,8 +29,8 @@ const leadEngineer = readFileSync(resolve(__dirname, '../../../supabase/migratio
 const leadRoles = [...leadEngineer.matchAll(/^\('([a-z_]+)','([^']+)','(\w+)','(\w+)',(\d+),'([^']+)','([^']+)'\)[,;]$/gm)]
   .map((m) => ({ key: m[1], base: m[2], tier: m[3], functionKey: m[4], sortOrder: Number(m[5]), nameEn: m[6], nameId: m[7] }));
 const leadCaps = [...leadEngineer.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
-// Migration 2841 adds the Operational Manager role (one catalogue row, two capability rows).
-const opsManager = readFileSync(resolve(__dirname, '../../../supabase/migrations/2841_operational_manager_role.sql'), 'utf8');
+// Migration 2911 adds the Operational Manager role (one catalogue row, two capability rows).
+const opsManager = readFileSync(resolve(__dirname, '../../../supabase/migrations/2911_operational_manager_role.sql'), 'utf8');
 const opsRoles = [...opsManager.matchAll(/^\('([a-z_]+)','([^']+)','(\w+)','(\w+)',(\d+),'([^']+)','([^']+)'\)[,;]$/gm)]
   .map((m) => ({ key: m[1], base: m[2], tier: m[3], functionKey: m[4], sortOrder: Number(m[5]), nameEn: m[6], nameId: m[7] }));
 const opsCaps = [...opsManager.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);

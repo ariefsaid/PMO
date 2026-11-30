@@ -151,7 +151,7 @@ const ProcurementDetails: React.FC = () => {
   // effectiveRole) so the buttons shown match what the RPC will actually honor.
   const { realRole, effectiveRole } = useEffectiveRole();
   const ownProjectsOnly = listsOwnProjectsOnly(realRole, useBuiltInRoleKey());
-  // The Operational Manager (2841) reads every project's procurement, read-only unless they are otherwise in scope.
+  // The Operational Manager (2911) reads every project's procurement, read-only unless they are otherwise in scope.
   const overseesProjects = realRole === 'Project Manager' && !ownProjectsOnly;
   const may = usePermission();
   // The warning needs only the route id. Start it beside the purchase read,

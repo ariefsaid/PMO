@@ -1,4 +1,4 @@
-// Operational Manager (2841, #1407): UX mirror only; activate_budget_version and the read policies decide.
+// Operational Manager (2911, #1407): UX mirror only; activate_budget_version and the read policies decide.
 import { describe, expect, it } from 'vitest';
 import { can, listsOwnProjectsOnly, moneyScoped, type PolicyContext, type Role } from './policy';
 

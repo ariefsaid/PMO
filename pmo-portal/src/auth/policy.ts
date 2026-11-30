@@ -401,7 +401,7 @@ export const moneyScoped = (role: Role | null, builtInRoleKey: string | null | u
   role === 'Project Manager' && (!builtInRoleKey || builtInRoleKey === 'project_manager' || builtInRoleKey === 'deputy_project_manager');
 
 /**
- * Lists that a Project Manager-level person sees for their own projects only (procurement). The Operational Manager (2841)
+ * Lists that a Project Manager-level person sees for their own projects only (procurement). The Operational Manager (2911)
  * oversees every project, so its lists are not narrowed; the database reads decide what each list holds.
  */
 export const listsOwnProjectsOnly = (role: Role | null, builtInRoleKey: string | null | undefined): boolean =>
@@ -1077,7 +1077,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * Budget version activation (`transition`) — OD-BUDGET-6/DD-BUDGET-7, mirroring `activate_budget_version`
    * (migration 0280): a Draft only; no recorded editor (including the drafter) may activate their
    * version, whatever their role, Admin included; a version with no recorded drafter is Admin or
-   * Finance only. The Operational Manager job role (2841) activates too. The RPC is the authority.
+   * Finance only. The Operational Manager job role (2911) activates too. The RPC is the authority.
    */
   budgetVersion: {
     transition: (role, ctx) => {

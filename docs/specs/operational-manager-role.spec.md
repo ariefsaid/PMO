@@ -16,10 +16,10 @@ Out of scope: company-wide finance (the finance module, financial statements, th
 
 ## Acceptance
 
-- AC-OPM-001: Given the catalogue, then `operational_manager` exists with the stated base level, tier, function, order and names, and holds exactly `sees_prices` and `billing_steps_view`. (pgTAP 2841, unit `builtInRoles.test.ts`)
-- AC-OPM-002: Given an Operational Manager who manages no project, when they read a project's money position, then it is returned; a Project Manager who does not manage it is refused. (pgTAP 2841)
-- AC-OPM-003: Given project and overhead procurements and expense claims, when an Operational Manager reads them, then the project ones and their own overhead request are returned and other people's overheads, and the lines and payments recorded against them, are not; another manager role still reads the overheads. (pgTAP 2841)
-- AC-OPM-004: Given a Draft drafted by a Project Manager, when an Operational Manager activates it, then it is Active; given a Draft the Operational Manager edited, then activation is refused. (pgTAP 2841, unit `policy.operationalManager.test.ts`)
-- AC-OPM-005: Given an Operational Manager, when they read the finance hub figures or the company financial statement, then it is refused. (pgTAP 2841, unit `policy.operationalManager.test.ts`)
-- AC-OPM-006: Given an Operational Manager of another organisation, then they read none of these projects' money, procurements or claims and cannot activate the budget. (pgTAP 2841)
+- AC-OPM-001: Given the catalogue, then `operational_manager` exists with the stated base level, tier, function, order and names, and holds exactly `sees_prices` and `billing_steps_view`. (pgTAP 2911, unit `builtInRoles.test.ts`)
+- AC-OPM-002: Given an Operational Manager who manages no project, when they read a project's money position, then it is returned; a Project Manager who does not manage it is refused. (pgTAP 2911)
+- AC-OPM-003: Given project and overhead procurements and expense claims, when an Operational Manager reads them, then the project ones and their own overhead request are returned and other people's overheads, and the lines and payments recorded against them, are not; another manager role still reads the overheads. (pgTAP 2911)
+- AC-OPM-004: Given a Draft drafted by a Project Manager, when an Operational Manager activates it, then it is Active; given a Draft the Operational Manager edited, then activation is refused. (pgTAP 2911, unit `policy.operationalManager.test.ts`)
+- AC-OPM-005: Given an Operational Manager, when they read the finance hub figures or the company financial statement, then it is refused. (pgTAP 2911, unit `policy.operationalManager.test.ts`)
+- AC-OPM-006: Given an Operational Manager of another organisation, then they read none of these projects' money, procurements or claims and cannot activate the budget. (pgTAP 2911)
 - AC-OPM-007: Given an Operational Manager signed in on the screen, when they open a project they do not manage, then they see its money position and its procurement, and they activate the Draft budget a Project Manager drafted; Finance is not offered to them. (e2e `JOB-OPM-operational-manager-oversees-projects.spec.ts`)

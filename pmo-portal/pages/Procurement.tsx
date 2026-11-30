@@ -167,7 +167,7 @@ const ProcurementPage: React.FC = () => {
   const mayReadAllCases = usePurchaseCaseRead();
   const isEngineer = realRole === 'Engineer';
   const isProjectManager = realRole === 'Project Manager';
-  // Every Project Manager-level role but the Operational Manager lists its own projects' procurement (2841).
+  // Every Project Manager-level role but the Operational Manager lists its own projects' procurement (2911).
   const ownProjectsOnly = listsOwnProjectsOnly(realRole, useBuiltInRoleKey());
   const canSeeOrphans = realRole === 'Finance' || realRole === 'Admin';
   // A Project Manager reads the certificates of the projects they manage (the list is RLS-scoped).

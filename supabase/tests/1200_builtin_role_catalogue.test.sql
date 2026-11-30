@@ -1,4 +1,4 @@
--- 1200_builtin_role_catalogue.test.sql — #2709 the 28 seeded built-in roles plus the Lead Engineer (2837) and the Operational Manager (2841), their base levels and capabilities.
+-- 1200_builtin_role_catalogue.test.sql — #2709 the 28 seeded built-in roles plus the Lead Engineer (2837) and the Operational Manager (2911), their base levels and capabilities.
 -- Migration under test: supabase/migrations/1200_builtin_role_catalogue.sql
 -- Expectations are INDEPENDENT literals written here, never derived from the tables under test.
 begin;
@@ -49,7 +49,7 @@ select ok(role_has_capability('hr_officer', 'medical_documents_view') and not ro
 select ok(not role_has_capability(null, 'medical_documents_view') and not role_has_capability('nonsense', 'medical_documents_view'),
   'AC-007 helper: NULL and unknown key hold nothing');
 
--- AC-008 prices: exactly the 12 managers + Buyer + Equipment Officer (2823) + Lead Engineer (2837) + Operational Manager (2841) + Finance Officer + Billing Officer.
+-- AC-008 prices: exactly the 12 managers + Buyer + Equipment Officer (2823) + Lead Engineer (2837) + Operational Manager (2911) + Finance Officer + Billing Officer.
 select is((select string_agg(k, ',' order by k) from (select key as k from built_in_roles where built_in_role_sees_prices(key)) s),
   'administrator,billing_officer,buyer,construction_manager,deputy_project_manager,equipment_manager,equipment_officer,executive,finance_manager,finance_officer,hr_manager,lead_engineer,operational_manager,procurement_manager,project_control_manager,project_manager,quality_manager,safety_manager',
   'AC-008 who sees prices');

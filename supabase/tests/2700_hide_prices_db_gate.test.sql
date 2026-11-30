@@ -170,7 +170,7 @@ select is((select count(*) filter (where import_identity_facts is not null)::int
           + (select count(*)::int from hp_seen), 394, 'AC-HPG-005 fourteen actors, seven tables, four setting states were all read, and the imported order and request carry their facts');
 
 -- The read rules the views copy are pinned: changing a SELECT policy of these tables must come back here together with the view.
--- 2841: the overhead rule (opm_no_overhead) is on these tables and in the views (actor_sees_spend / actor_sees_procurement).
+-- 2911: the overhead rule (opm_no_overhead) is on these tables and in the views (actor_sees_spend / actor_sees_procurement).
 select is((select md5(string_agg(tablename || '|' || policyname || '|' || permissive || '|' || roles::text || '|' || cmd || '|' || coalesce(qual, ''),
                                  E'\n' order by tablename, policyname))
              from pg_policies where schemaname = 'public' and cmd in ('SELECT', 'ALL') and policyname <> 'price_hidden_deny'
