@@ -138,6 +138,17 @@ describe('procurement record panels', () => {
     render(<ProcurementTimeline procurement={procurement} ledgerRows={[row]} linkedDocuments={[]} isEngineer={false} canWriteFiles={false} uploadedById={null} onFullHistory={vi.fn()} focusedRecordId="bill" />);
     expect(screen.getByText('INV-1').closest('details')).toHaveAttribute('open');
   });
+  it('#3183 a payment that settles a tax-exclusive bill says how much of it is tax', () => {
+    const paidBill = {
+      ...procurement, total_value: 2_100_000,
+      invoices: [{ amount: 2_100_000, tax_treatment: 'exclusive', tax_amount: 231_000, voided_at: null }],
+      payments: [{ amount: 2_331_000, status: 'Paid' }],
+    } as unknown as ProcurementDetail;
+    render(<ProcurementMoneySummary procurement={paidBill} linkedDocuments={[]} isEngineer={false} budgetSignal={null} />);
+    expect(screen.getByTestId('money-paid-tax')).toHaveTextContent('Includes');
+    expect(screen.getByTestId('money-paid-tax')).toHaveTextContent('231,000');
+  });
+
   it('shows a recorded procurement total when its request amount is missing', () => {
     const missingRequestAmount = {
       ...procurement,

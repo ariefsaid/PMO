@@ -1465,6 +1465,7 @@
         "year": "Year"
       },
       "statusColumn": "Status",
+      "clash": "Starts before the task it depends on ends: {{list}}",
       "ungrouped": "Ungrouped",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out"

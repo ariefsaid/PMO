@@ -387,7 +387,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
 
         <SiteCheckpoints workOrderId={report.work_order_id} workDate={report.work_date} projectManagerId={project?.project_manager_id ?? null} canRecordDay />
 
-        <SiteReportPhotos report={report} photos={detail.photos} canWrite={editable} />
+        <SiteReportPhotos report={report} photos={detail.photos} canWrite={report.author_id === userId || can('create', 'dailySiteReport', ctx)} />
 
         <RecordSection title={t('note.title', 'Note')}>
           <TextArea label={t('note.title', 'Note')} hideLabel value={form.note} disabled={!editable} onChange={(v) => update({ note: v })} maxLength={2000} />

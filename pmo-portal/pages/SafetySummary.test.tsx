@@ -28,10 +28,10 @@ describe('SafetySummary', () => {
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(h.enabled.refetch).toHaveBeenCalled();
   });
-  it('shows hours as hours and minutes and the counts as counts', () => {
+  it('shows hours as hours (minutes only when there are some) and the counts as counts', () => {
     renderAt();
-    expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('20 h 0 min');
-    expect(screen.getByTestId('safety-figure-safeMinutes')).toHaveTextContent('10 h 0 min');
+    expect(screen.getByTestId('safety-figure-workedMinutes')).toHaveTextContent('20 h');
+    expect(screen.getByTestId('safety-figure-safeMinutes')).toHaveTextContent('10 h');
     expect(screen.getByTestId('safety-figure-toolboxTalks')).toHaveTextContent('4');
   });
 

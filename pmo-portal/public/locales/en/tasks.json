@@ -39,7 +39,7 @@
     "refused": {
       "count": "A task holds at most 10 proof attachments.",
       "size": "That file is larger than 15 MB.",
-      "type": "That file type is not allowed. Use a photo, PDF or Office document."
+      "type": "That file type is not allowed. Use a photo, PDF, Office document or email file."
     }
   },
   "workOrderTasks": {

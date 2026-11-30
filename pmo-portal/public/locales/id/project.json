@@ -1465,6 +1465,7 @@
         "year": "Tahun"
       },
       "statusColumn": "Status",
+      "clash": "Mulai sebelum tugas yang diandalkannya selesai: {{list}}",
       "ungrouped": "Tanpa fase",
       "zoomIn": "Perbesar",
       "zoomOut": "Perkecil"
