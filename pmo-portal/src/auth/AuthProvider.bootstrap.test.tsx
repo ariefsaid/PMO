@@ -38,7 +38,11 @@ function Probe() {
 
 const BOOT = {
   profile: PROFILE,
-  org: { default_locale: 'id', default_number_locale: null, default_timezone: 'Asia/Jakarta' },
+  org: { default_currency: "IDR", lifecycle_state: "active", leave_requests_enabled: true, leave_approver_role: "Project Manager", module_people_crews: true, default_locale: 'id', default_number_locale: null, default_timezone: 'Asia/Jakarta' },
+  safety_records_enabled: true,
+  may_order_purchases: false,
+  ownership: [],
+  project_bindings: [],
   terminology: [{ term_key: 'workOrder', locale: 'en', singular: 'Job Card', plural: 'Job Cards' }],
   role_names: [{ role_key: 'project_manager', locale: 'en', name: 'Field Lead' }],
   stage_names: [{ status: 'Leads', label_en: 'Prospect', label_id: null }],
@@ -69,6 +73,11 @@ describe('shell start-up in one read', () => {
     render(<AuthProvider><Probe /></AuthProvider>);
     await waitFor(() => expect(screen.getByText('Ana Engineer|')).toBeInTheDocument());
 
+    expect(seeded(["fx-context", ORG])).toEqual({ currency: "IDR", timezone: "Asia/Jakarta" });
+    expect(seeded(["org-setting", ORG, "safetyRecords"])).toBe(true);
+    expect(seeded(["may-order-purchases", ORG])).toBe(false);
+    expect(seeded(["external-domain-ownership", ORG])).toEqual([]);
+    expect(seeded(["integrations", "project-bindings", ORG])).toEqual([]);
     expect(state.rpc).toHaveBeenCalledTimes(1);
     expect(state.rpc).toHaveBeenCalledWith('shell_bootstrap');
     expect(state.from).not.toHaveBeenCalled();

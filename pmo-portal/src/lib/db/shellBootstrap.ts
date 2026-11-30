@@ -1,4 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { seedOrgReads } from './orgSettingsBatch';
+import { toRow, type ExternalDomainOwnershipDbRow } from './externalDomainOwnership';
 import { supabase } from '@/src/lib/supabase/client';
 import { rowsToOrgTerms, type OrgTermRow } from '@/src/lib/i18n/orgTerms';
 import { rowsToRoleNames, type RoleNameRow } from '@/src/lib/db/orgRoleNames';
@@ -19,7 +21,11 @@ import { HIDE_PRICES_ENABLED_KEY, MAY_SEE_PRICES_KEY } from '@/src/hooks/useHide
  */
 export interface ShellBootstrap {
   profile: { id: string; org_id: string | null } & Record<string, unknown> | null;
-  org?: { default_locale: string | null; default_number_locale: string | null; default_timezone: string | null } | null;
+  org?: { default_locale: string | null; default_number_locale: string | null; default_timezone: string | null; default_currency?: string | null; lifecycle_state?: string; leave_requests_enabled?: boolean; leave_approver_role?: string | null; module_people_crews?: boolean } | null;
+  safety_records_enabled?: boolean;
+  may_order_purchases?: boolean;
+  ownership?: Pick<ExternalDomainOwnershipDbRow, 'id' | 'org_id' | 'external_tier' | 'domain'>[];
+  project_bindings?: unknown[];
   terminology?: OrgTermRow[];
   role_names?: RoleNameRow[];
   stage_names?: StageNameRow[];
@@ -47,6 +53,14 @@ export function seedShellQueries(qc: QueryClient, boot: ShellBootstrap): void {
   if (!profile?.org_id) return;
   const org = profile.org_id;
   const set = (key: readonly unknown[], value: unknown) => qc.setQueryData(key, value);
+  if (boot.org?.default_currency) {
+    seedOrgReads(boot.org);
+    set(['fx-context', org], { currency: boot.org.default_currency, timezone: boot.org.default_timezone ?? 'UTC' });
+  }
+  if (typeof boot.safety_records_enabled === 'boolean') set(['org-setting', org, 'safetyRecords'], boot.safety_records_enabled);
+  if (typeof boot.may_order_purchases === 'boolean') set(['may-order-purchases', org], boot.may_order_purchases);
+  if (boot.ownership) set(['external-domain-ownership', org], boot.ownership.map(toRow));
+  if (boot.project_bindings) set(['integrations', 'project-bindings', org], boot.project_bindings);
   if (boot.org !== undefined) {
     set(['org-locale-defaults', org], {
       defaultLocale: boot.org?.default_locale ?? null,
