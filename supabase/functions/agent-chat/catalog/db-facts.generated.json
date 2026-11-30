@@ -25325,6 +25325,13 @@
           "ordinal": 22,
           "description": null,
           "select": true
+        },
+        {
+          "name": "sourced_by_id",
+          "udt_name": "uuid",
+          "ordinal": 23,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -32870,6 +32877,13 @@
           "name": "wo_transfer_id",
           "udt_name": "uuid",
           "ordinal": 24,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "external_ref",
+          "udt_name": "text",
+          "ordinal": 25,
           "description": null,
           "select": true
         }
@@ -42920,10 +42934,20 @@
     },
     {
       "schema": "public",
+      "name": "billing_officer_key_held",
+      "arguments": "p_user uuid",
+      "argumentNames": [
+        "p_user"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "billing_plan_candidates",
-      "arguments": "p_project uuid DEFAULT NULL::uuid",
+      "arguments": "p_project uuid DEFAULT NULL::uuid, p_work_order uuid DEFAULT NULL::uuid",
       "argumentNames": [
         "p_project",
+        "p_work_order",
         "kind",
         "project_id",
         "project_name",
@@ -45711,6 +45735,16 @@
     },
     {
       "schema": "public",
+      "name": "dsr_photo_addable",
+      "arguments": "p_report uuid, p_kind text",
+      "argumentNames": [
+        "p_report",
+        "p_kind"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "dsr_photo_stored",
       "arguments": "p_path text",
       "argumentNames": [
@@ -48402,6 +48436,13 @@
     {
       "schema": "public",
       "name": "guard_outbox_vat_context",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "guard_pa_project_purchase",
       "arguments": "",
       "argumentNames": null,
       "execute": false
@@ -53472,6 +53513,16 @@
     },
     {
       "schema": "public",
+      "name": "pa_assert_records_step",
+      "arguments": "p_id uuid, p_to procurement_status",
+      "argumentNames": [
+        "p_id",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "payables_bill_hold",
       "arguments": "p_procurement_ids uuid[]",
       "argumentNames": [
@@ -56176,6 +56227,13 @@
     {
       "schema": "public",
       "name": "refresh_procurement_total_on_record",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "refuse_billing_officer",
       "arguments": "",
       "argumentNames": null,
       "execute": false
