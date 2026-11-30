@@ -3,7 +3,6 @@
 -- leftover material back (the destination's keeper receives it), and validates other people's daily reports by default.
 -- MUTATION NOTES (break the marked line in the migration; the named assertion must go red; restore):
 --   mut:ss_receive_arm .... 'S1 the supervisor counts a delivery to their work order''s site, 9 of 10'
---   mut:ss_held ........... (return true before the key test) 'S1 an unkeyed Engineer responsible for the work order cannot count its delivery'
 --   mut:ss_scope .......... (drop the work-order test) 'S1 the supervisor cannot count a delivery to another work order''s site'
 --   mut:ss_send_arm ....... 'S1 the supervisor sends 3 back from their site to the store'
 --   mut:ss_dsr_default .... 'S1 the supervisor validates the quantity surveyor''s report'
@@ -143,7 +142,7 @@ select is(pg_temp.err('28860000-0000-0000-0000-0000000000a4', format($$ select p
 select is(pg_temp.err('28860000-0000-0000-0000-0000000000a2', pg_temp.recv(current_setting('ss.t2')::uuid, 10)), 'STK_NOT_RECEIVER',
   'S1 the supervisor cannot count a delivery to another work order''s site');                                  -- mut:ss_scope
 select is(pg_temp.err('28860000-0000-0000-0000-0000000000a3', pg_temp.recv(current_setting('ss.t3')::uuid, 5)), 'STK_NOT_RECEIVER',
-  'S1 an unkeyed Engineer responsible for the work order cannot count its delivery');                          -- mut:ss_held
+  'S1 an unkeyed Engineer responsible for the work order cannot count its delivery');
 select isnt(pg_temp.err('28860000-0000-0000-0000-0000000000b1', pg_temp.recv(current_setting('ss.t3')::uuid, 5)), 'ok',
   'S1 another organisation''s supervisor cannot count the delivery');
 select is((select status from stock_transfers where id = current_setting('ss.t3')::uuid), 'Sent', 'S1 the refused delivery is still waiting');

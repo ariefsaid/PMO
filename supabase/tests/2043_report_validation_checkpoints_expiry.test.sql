@@ -6,6 +6,7 @@
 -- MUTATION NOTES (remove the condition tagged in 2043; the named assertion must go red; restore):
 --   mut:rr_dsr_capability ... 'RR-DV-03 a job role given the capability validates another person''s report'
 --   mut:rr_pcm_checkpoint ... 'RR-CP-01 the Project Control Manager reads a crew''s checkpoint days'
+-- 2886: the example job role is the safety officer (a held site supervisor validates by default since 2886).
 begin;
 create extension if not exists pgtap;
 select plan(14);
@@ -17,7 +18,7 @@ select ('20430000-0000-0000-0000-0000000000' || k)::uuid, 'rrdv-' || k || '@exam
   from unnest(array['a1','a2','a3','a4','a5','a6','a7']) k;
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
   ('20430000-0000-0000-0000-0000000000a1', '20430000-0000-0000-0000-00000000000a', 'Admin',      'rrdv-a1@example.com', 'Admin', 'active', null),
-  ('20430000-0000-0000-0000-0000000000a2', '20430000-0000-0000-0000-00000000000a', 'Supervisor', 'rrdv-a2@example.com', 'Engineer', 'active', 'site_supervisor'),
+  ('20430000-0000-0000-0000-0000000000a2', '20430000-0000-0000-0000-00000000000a', 'Supervisor', 'rrdv-a2@example.com', 'Engineer', 'active', 'safety_officer'),
   ('20430000-0000-0000-0000-0000000000a3', '20430000-0000-0000-0000-00000000000a', 'PCM',        'rrdv-a3@example.com', 'Project Manager', 'active', 'project_control_manager'),
   ('20430000-0000-0000-0000-0000000000a4', '20430000-0000-0000-0000-00000000000a', 'QS',         'rrdv-a4@example.com', 'Engineer', 'active', 'quantity_surveyor'),
   ('20430000-0000-0000-0000-0000000000a5', '20430000-0000-0000-0000-00000000000a', 'PM',         'rrdv-a5@example.com', 'Project Manager', 'active', null),
@@ -54,15 +55,15 @@ create function pg_temp.validate(p_user text, p_report text) returns text langua
 -- ── defaults: nobody holds the capability, so the validators are today's ────────────────────────────────────────────────────────
 select is((select count(*)::int from built_in_role_capabilities where capability = 'daily_report_validate'), 0,
   'RR-DV-01 no job role holds daily_report_validate by default');
-select is(pg_temp.validate('a2', '51'), '42501 you cannot validate site reports on this project', 'RR-DV-02 a Site Supervisor does not validate by default');
+select is(pg_temp.validate('a2', '51'), '42501 you cannot validate site reports on this project', 'RR-DV-02 a Safety Officer does not validate by default');
 -- FR-RSD-003 (28 Nov ruling): the control manager validates the daily report by default, so the old refusal
--- became the photo gate; the site supervisor stays refused.
+-- became the photo gate; the safety officer stays refused.
 select is(pg_temp.validate('a3', '51'), '23514 a photo of the paper form is required to validate', 'RR-DV-02 a Project Control Manager validates by default (FR-RSD-003)');
 select is(pg_temp.validate('a5', '51'), '23514 a photo of the paper form is required to validate', 'RR-DV-02 the project''s own manager still validates');
 select is(pg_temp.validate('a1', '51'), '23514 a photo of the paper form is required to validate', 'RR-DV-02 an Admin still validates');
 
--- ── an Admin's setting gives the capability to the Site Supervisor job role ─────────────────────────────────────────────────────
-insert into built_in_role_capabilities (role_key, capability) values ('site_supervisor', 'daily_report_validate');
+-- ── an Admin's setting gives the capability to the Safety Officer job role ─────────────────────────────────────────────────────
+insert into built_in_role_capabilities (role_key, capability) values ('safety_officer', 'daily_report_validate');
 select is(pg_temp.validate('a2', '51'), '23514 a photo of the paper form is required to validate', 'RR-DV-03 a job role given the capability validates another person''s report');
 select is(pg_temp.validate('a2', '52'), '42501 the author of a report cannot validate it', 'RR-DV-04 it never validates its own report');
 select is(pg_temp.err('a2', $$select dsr_return('20430000-0000-0000-0000-000000000052', 'redo')$$), '42501 you cannot return this report',

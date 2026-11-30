@@ -59066,6 +59066,13 @@
     },
     {
       "schema": "public",
+      "name": "stock_my_supervised_sites",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "stock_org_today",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -59144,6 +59151,15 @@
       "name": "stock_returns_inherit_work_order",
       "arguments": "",
       "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "stock_supervises_site",
+      "arguments": "p_warehouse uuid",
+      "argumentNames": [
+        "p_warehouse"
+      ],
       "execute": false
     },
     {

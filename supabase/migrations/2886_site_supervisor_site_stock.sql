@@ -154,16 +154,16 @@ grant execute on function public.get_dsr_validation_route(uuid) to authenticated
 
 -- ── §2 site stock ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 -- Is this location the site location of a work order the signed-in site supervisor supervises today? Internal: the receive
--- and send gates ask it. A light account, an inactive member or a member without the key is answered false before any read.
+-- and send gates ask it. A light account or an inactive member is answered false before any read; the held key is tested by
+-- supervisor_task_issue_work_orders (2725).
 create function public.stock_supervises_site(p_warehouse uuid) returns boolean
   language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin
   if p_warehouse is null or auth.uid() is null or public.actor_is_light() or not coalesce(public.is_active_member(), false) then
     return false; end if;
-  if not coalesce(public.actor_holds_job_role('site_supervisor'), false) then return false; end if;           -- mut:ss_held
   return exists (select 1 from public.work_orders w
                   where w.org_id = public.auth_org_id() and w.site_warehouse_id = p_warehouse and w.status <> 'Cancelled'
-                    and w.id in (select public.supervisor_task_issue_work_orders()));                        -- mut:ss_scope
+                    and w.id in (select public.supervisor_task_issue_work_orders()));  -- mut:ss_scope (it holds the site_supervisor key test, 2725)
 end $$;
 revoke all on function public.stock_supervises_site(uuid) from public, anon, authenticated, service_role;
 
