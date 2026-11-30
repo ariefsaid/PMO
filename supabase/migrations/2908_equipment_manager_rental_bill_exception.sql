@@ -2,7 +2,8 @@
 -- held bill of a rental purchase (the rental vendor's bill is the equipment manager's step).
 -- Held-only (actor_holds_job_role): a person with no job role gains nothing; Admin and Finance are unchanged. A rental
 -- purchase is one whose purchase type is a rental type of the same organisation; any other purchase stays Admin/Finance.
--- Separation of duties is unchanged: never the bill's author, never the person who recorded its lines. Organisation
+-- Separation of duties: never the bill's author, never the person who recorded its lines, and (for the equipment
+-- manager) never the person who raised the purchase (ADR-0128: the requester never decides). Organisation
 -- isolation, active membership and the field-account refusal hold.
 -- Restated from the latest body (1018, field guard 1530, search_path 2690), every other line kept.
 -- Rollback: rollback/2908_equipment_manager_rental_bill_exception_down.sql
@@ -50,6 +51,10 @@ begin
   if v_uid = v_capturer or v_uid = v_recorder then
     raise exception 'separation of duties: the person who recorded this bill or its lines cannot approve its exception'
       using errcode = '42501', detail = 'three-way-match-own-bill';
+  end if;
+  if not v_finance and v_uid = v_proc.requested_by_id then                                   -- mut:e1_not_requester
+    raise exception 'separation of duties: the person who raised this purchase cannot approve its bill exception'
+      using errcode = '42501', detail = 'three-way-match-own-purchase';
   end if;
   insert into public.bill_match_exceptions (invoice_id, org_id, approved_by, reason, match)
   values (v_inv.id, v_org, v_uid, v_reason, v_match);

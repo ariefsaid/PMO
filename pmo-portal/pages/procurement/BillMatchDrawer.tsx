@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ConfirmDialog, Drawer, ListState, StatusPill, TextArea, type StatusVariant } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
+import { useAuth } from '@/src/auth/useAuth';
 import { useApproveBillMatchException, useBillMatches } from '@/src/hooks/useThreeWayMatch';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay, formatNumberExact } from '@/src/lib/format';
@@ -19,15 +20,18 @@ export interface BillMatchDrawerProps {
   billLabel: string;
   /** The purchase is a rental: an equipment manager may then approve its exception (2908). */
   rental?: boolean;
+  /** Who raised the purchase: its requester never approves the exception as an equipment manager (2908). */
+  requestedById?: string | null;
   onClose: () => void;
 }
 
 const REASON_MAX = 1000;
 const STATUS_VARIANT: Record<BillMatchStatus, StatusVariant> = { held: 'lost', matched: 'won', exception_approved: 'neutral', not_applicable: 'neutral' };
 
-export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, billLabel, rental = false, onClose }) => {
+export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, billLabel, rental = false, requestedById = null, onClose }) => {
   const { t } = useTranslation(['common', 'procurement', 'walkMoney']);
   const may = usePermission();
+  const { currentUser } = useAuth();
   const [query] = useBillMatches([invoiceId], true);
   const approve = useApproveBillMatchException();
   const [confirming, setConfirming] = useState(false);
@@ -61,7 +65,7 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
   const match = query?.data;
   const people = useUsers({ enabled: Boolean(match?.exception) });
   const decider = people.data?.find((person) => person.id === match?.exception?.approvedBy)?.full_name;
-  const canApprove = may('approve', 'billMatch', { record: { rental } }) && match?.status === 'held';
+  const canApprove = may('approve', 'billMatch', { currentUserId: currentUser?.id ?? null, record: { rental, requested_by_id: requestedById } }) && match?.status === 'held';
   const reasonTrimmed = reason.trim();
   const reasonTooLong = reasonTrimmed.length > REASON_MAX;
 

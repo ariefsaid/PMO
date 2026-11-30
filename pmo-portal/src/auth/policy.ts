@@ -1312,9 +1312,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // #2668 (FR-WAG-002): the organisation's work-order area and group lists. Mirrors 1382's RLS (Admin writes). UX ONLY.
   workOrderList: { create: allow(ADMIN), edit: allow(ADMIN), archive: allow(ADMIN) },
   // #2622 (1018): a bill's three-way match. get_bill_match reads for Admin/Executive/PM/Finance; approve_bill_match_exception
-  // is Admin/Finance, or (2908) an equipment manager on a rental purchase; never the bill's author nor its lines' recorder (SoD in the RPC). UX ONLY.
+  // is Admin/Finance, or (2908) an equipment manager on a rental purchase they did not raise; never the bill's author nor its lines' recorder (SoD in the RPC). UX ONLY.
   billMatch: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true),
-    approve: (role, ctx) => has(['Admin', 'Finance'], role) || (holds(ctx, 'equipment_manager') && ctx.record?.rental === true), edit: allow(WORK_ORDER_MONEY) },
+    approve: (role, ctx) => has(['Admin', 'Finance'], role) || (holds(ctx, 'equipment_manager') && ctx.record?.rental === true && !!ctx.currentUserId && ctx.record?.requested_by_id !== ctx.currentUserId), edit: allow(WORK_ORDER_MONEY) },
   // #2634 (1018 §8 / 1357): the organisation's match on/off and tolerances. set_three_way_match_settings is Admin only. UX ONLY.
   // `billMatch.edit` is the receipt-line and bill-line editors (record_receipt_match_lines / record_bill_match_lines).
   threeWayMatchSettings: { manage: allow(ADMIN) },

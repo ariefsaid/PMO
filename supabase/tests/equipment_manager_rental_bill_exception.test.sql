@@ -1,10 +1,10 @@
--- 2908: the equipment manager approves the three-way match exception on a held rental bill (AC-EMX-001..006).
+-- 2908: the equipment manager approves the three-way match exception on a held rental bill (AC-EMX-001..008).
 -- Held-only: a Project Manager with no job role is refused; a non-rental purchase stays Admin/Finance; never the bill's
 -- author; another organisation's bill is not found; an inactive holder is refused. The mutation section rewrites the
 -- SHIPPED body (pg_get_functiondef + replace) at each mut: site and shows the refused action then goes through.
 begin;
 create extension if not exists pgtap;
-select plan(14);
+select plan(20);
 
 insert into organizations (id, name, default_currency, built_in_roles_enabled) values
   ('28750000-0000-0000-0000-00000000000a', 'EMX Org',   'IDR', true),
@@ -32,7 +32,7 @@ insert into org_purchase_type_settings (org_id, enabled) values ('28750000-0000-
 insert into purchase_types (id, org_id, name, is_rental) values
   ('28750000-0000-0000-0000-0000000000e1', '28750000-0000-0000-0000-00000000000a', 'EMX Rental', true),
   ('28750000-0000-0000-0000-0000000000e2', '28750000-0000-0000-0000-00000000000a', 'EMX Goods', false);
--- f1: a crane rental. f2: a typed goods purchase.
+-- f1: a crane rental. f2: a typed goods purchase. f3: a rental the equipment manager raised. f4: an untyped purchase.
 insert into procurements (id, org_id, title, project_id, requested_by_id, status, total_value, approved_total_value,
                           approved_by_id, budget_category, currency, is_subcontract, purchase_type_id, rental_from, rental_to) values
   ('28750000-0000-0000-0000-0000000000f1', '28750000-0000-0000-0000-00000000000a', 'EMX crane hire', '28750000-0000-0000-0000-0000000000d1',
@@ -40,7 +40,15 @@ insert into procurements (id, org_id, title, project_id, requested_by_id, status
    '28750000-0000-0000-0000-0000000000e1', current_date, current_date + 30),
   ('28750000-0000-0000-0000-0000000000f2', '28750000-0000-0000-0000-00000000000a', 'EMX cement', '28750000-0000-0000-0000-0000000000d1',
    '28750000-0000-0000-0000-0000000000a4', 'Vendor Invoiced', 600000, 600000, '28750000-0000-0000-0000-0000000000a1', 'Materials', 'IDR', false,
-   '28750000-0000-0000-0000-0000000000e2', null, null);
+   '28750000-0000-0000-0000-0000000000e2', null, null),
+  ('28750000-0000-0000-0000-0000000000f3', '28750000-0000-0000-0000-00000000000a', 'EMX own hire', '28750000-0000-0000-0000-0000000000d1',
+   '28750000-0000-0000-0000-0000000000a3', 'Vendor Invoiced', 600000, 600000, '28750000-0000-0000-0000-0000000000a1', 'Equipment', 'IDR', false,
+   '28750000-0000-0000-0000-0000000000e1', current_date, current_date + 30),
+  ('28750000-0000-0000-0000-0000000000f4', '28750000-0000-0000-0000-00000000000a', 'EMX untyped', '28750000-0000-0000-0000-0000000000d1',
+   '28750000-0000-0000-0000-0000000000a4', 'Vendor Invoiced', 600000, 600000, '28750000-0000-0000-0000-0000000000a1', 'Equipment', 'IDR', false,
+   null, null, null);
+insert into procurement_items (id, org_id, procurement_id, name, quantity, rate) values
+  ('28750000-0000-0000-0000-000000000011', '28750000-0000-0000-0000-00000000000a', '28750000-0000-0000-0000-0000000000f1', 'Crane hours', 10, 1000);
 
 create or replace function pg_temp.act_as(p_uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
@@ -65,11 +73,16 @@ select pg_temp.act_as('28750000-0000-0000-0000-0000000000a1');
 select set_three_way_match_settings(true, 0, 0);
 select set_config('emx.r_pm',   pg_temp.bill('28750000-0000-0000-0000-0000000000f1'), true);
 select set_config('emx.r_gone', pg_temp.bill('28750000-0000-0000-0000-0000000000f1'), true);
-select set_config('emx.r_mut',  pg_temp.bill('28750000-0000-0000-0000-0000000000f1'), true);
+select set_config('emx.r_mut',  pg_temp.bill('28750000-0000-0000-0000-0000000000f3'), true);
 select set_config('emx.n1',     pg_temp.bill('28750000-0000-0000-0000-0000000000f2'), true);
 select set_config('emx.n2',     pg_temp.bill('28750000-0000-0000-0000-0000000000f2'), true);
+select set_config('emx.r_req',  pg_temp.bill('28750000-0000-0000-0000-0000000000f3'), true);
+select set_config('emx.r_req2', pg_temp.bill('28750000-0000-0000-0000-0000000000f3'), true);
+select set_config('emx.u1',     pg_temp.bill('28750000-0000-0000-0000-0000000000f4'), true);
+select set_config('emx.r_lines', pg_temp.bill('28750000-0000-0000-0000-0000000000f1'), true);
 select pg_temp.act_as('28750000-0000-0000-0000-0000000000a5');
 select set_config('emx.r_eqo', pg_temp.bill('28750000-0000-0000-0000-0000000000f1'), true);
+select set_config('emx.r_adm', pg_temp.bill('28750000-0000-0000-0000-0000000000f3'), true);
 select pg_temp.act_as('28750000-0000-0000-0000-0000000000a3');
 select set_config('emx.r_own', pg_temp.bill('28750000-0000-0000-0000-0000000000f1'), true);
 
@@ -80,6 +93,17 @@ select throws_ok($$select approve_bill_match_exception(pg_temp.id('n1'), 'reason
   'an equipment manager approves exceptions on rental purchases only', 'AC-EMX-002 the equipment manager cannot approve a non-rental bill');
 select throws_ok($$select approve_bill_match_exception(pg_temp.id('r_own'), 'reason')$$, '42501',
   'separation of duties: the person who recorded this bill or its lines cannot approve its exception', 'AC-EMX-003 never the bill''s own author');
+
+select throws_ok($$select approve_bill_match_exception(pg_temp.id('r_req'), 'reason')$$, '42501',
+  'separation of duties: the person who raised this purchase cannot approve its bill exception', 'AC-EMX-008 never on a purchase they raised');
+select throws_ok($$select approve_bill_match_exception(pg_temp.id('u1'), 'reason')$$, '42501',
+  'an equipment manager approves exceptions on rental purchases only', 'AC-EMX-002 an untyped purchase is not a rental');
+select record_bill_match_lines(pg_temp.id('r_lines'), '[{"item_id":"28750000-0000-0000-0000-000000000011","quantity":1,"rate":1000}]'::jsonb);
+select throws_ok($$select approve_bill_match_exception(pg_temp.id('r_lines'), 'reason')$$, '42501',
+  'separation of duties: the person who recorded this bill or its lines cannot approve its exception', 'AC-EMX-003 never a bill whose lines they recorded');
+select pg_temp.act_as('28750000-0000-0000-0000-0000000000a1');
+select is(approve_bill_match_exception(pg_temp.id('r_adm'), 'reason')->>'status', 'exception_approved',
+  'AC-EMX-006 Admin is unchanged: approves on a rental the equipment manager raised');
 
 select pg_temp.act_as('28750000-0000-0000-0000-0000000000a4');
 select throws_ok($$select approve_bill_match_exception(pg_temp.id('r_pm'), 'reason')$$, '42501', 'not authorized',
@@ -115,6 +139,15 @@ set local role authenticated;
 select pg_temp.act_as('28750000-0000-0000-0000-0000000000a4');
 select lives_ok($$select approve_bill_match_exception(pg_temp.id('r_mut'), 'reason')$$,
   'AC-EMX-007 with the held-only rule broken a no-key Project Manager approves (AC-EMX-004 goes red)');
+
+reset role;
+select ok(pg_temp.mutate('public.approve_bill_match_exception(uuid,text)'::regprocedure,
+  'if not v_finance and v_uid = v_proc.requested_by_id then', 'if false then'),
+  'AC-EMX-007 mutation site present: the requester rule (mut:e1_not_requester)');
+set local role authenticated;
+select pg_temp.act_as('28750000-0000-0000-0000-0000000000a3');
+select lives_ok($$select approve_bill_match_exception(pg_temp.id('r_req2'), 'reason')$$,
+  'AC-EMX-007 with the requester rule broken the equipment manager approves on their own purchase (AC-EMX-008 goes red)');
 
 select * from finish();
 rollback;
