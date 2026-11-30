@@ -428,6 +428,8 @@
           "noFile": "The document has no file.",
           "otherProject": "The document must be one of this project's documents.",
           "generic": "The stage could not be saved. Try again.",
+          "role": "Your role cannot record this stage.",
+          "notFound": "This stage no longer exists. Refresh the page.",
           "alreadySkipped": "This stage was marked not needed.",
           "notSkippable": "This stage cannot be marked not needed.",
           "skipReason": "Give a reason of 3 to 500 characters."

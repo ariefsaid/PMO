@@ -50,6 +50,9 @@ const REFUSALS: Record<string, [string, string]> = {
   'document-not-issued': ['projectDetail.billing.stages.refusal.notIssued', 'Only an issued or approved document can be attached.'],
   'document-without-file': ['projectDetail.billing.stages.refusal.noFile', 'The document has no file.'],
   'document-other-project': ['projectDetail.billing.stages.refusal.otherProject', "The document must be one of this project's documents."],
+  // #3153: the two refusals with no reason code of their own still say why.
+  '42501': ['projectDetail.billing.stages.refusal.role', 'Your role cannot record this stage.'],
+  P0002: ['projectDetail.billing.stages.refusal.notFound', 'This stage no longer exists. Refresh the page.'],
 };
 
 /** The reason dialog for marking an optional stage not needed (#2592). The database re-checks role, order and the reason. */

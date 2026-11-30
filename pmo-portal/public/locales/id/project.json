@@ -428,6 +428,8 @@
           "noFile": "Dokumen ini belum memiliki berkas.",
           "otherProject": "Dokumen harus milik proyek ini.",
           "generic": "Tahap tidak dapat disimpan. Coba lagi.",
+          "role": "Peran Anda tidak dapat mencatat tahap ini.",
+          "notFound": "Tahap ini sudah tidak ada. Muat ulang halaman.",
           "alreadySkipped": "Tahap ini sudah ditandai tidak diperlukan.",
           "notSkippable": "Tahap ini tidak dapat ditandai tidak diperlukan.",
           "skipReason": "Berikan alasan 3 sampai 500 karakter."
