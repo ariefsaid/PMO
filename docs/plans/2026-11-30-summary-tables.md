@@ -22,6 +22,19 @@ Production aggregate collection uses only `scripts/prod-read.sh`; never return d
 
 The 30 November aggregate function-statistics query returned **zero tracked function rows** for all six names; this does not establish zero production calls. #3239 independently records 15–25 ms per project per repeated approval computation in its home-timeout diagnosis; that is a different workload from the brief's concurrent production reads and must not be conflated with it.
 
+The subsequent sanctioned production read of `extensions.pg_stat_statements`, matching fixed function labels server-side and returning aggregates only, produced this cumulative snapshot on 30 November:
+
+| Function label | Calls | Total execution ms | Mean ms |
+| --- | ---: | ---: | ---: |
+| get_project_finances | 579 | 456859.0 | 789.05 |
+| project_budget_positions | 316 | 302697.7 | 957.90 |
+| get_management_pack | 404 | 406143.0 | 1005.30 |
+| get_executive_dashboard | 615 | 301854.4 | 490.82 |
+| my_waiting_decisions | 58 | 61622.7 | 1062.46 |
+| spend_approval_project_figures | 3 | 8.6 | 2.86 |
+
+These are name-matched statement aggregates, not isolated nested-function measurements; statements containing multiple labels can contribute to multiple rows. The statistics-reset interval was not captured, so these counts do not establish calls per day or a stable traffic rate. Finance is the largest matched cumulative cost; budget positions are another substantial cost and a shared dependency, supporting the selected pair. The very small spend-approval count does not measure its untracked nested calls. Validate the two-sample interval before implementation sizing; do not sum this table as independent CPU consumption.
+
 First implement **project budget positions**, then project finances on the same maintenance machinery. Budget positions have a smaller stable return contract and a ready parity reference (`supabase/tests/2789_project_budget_positions_scoped.test.sql`). Defer management pack and executive dashboard until their project inputs are cheap; do not persist a whole role-dependent dashboard. Keep waiting decisions live because actor, routing and time change its answer; substitute the stored money inputs only. #3239 should consume the shared by-category facts once per route evaluation, not duplicate another summary engine.
 
 ## Grain, values and read contracts
