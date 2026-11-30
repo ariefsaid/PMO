@@ -975,7 +975,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
       && Boolean(ctx.record?.project_id) && Boolean(ctx.record?.approved_by_id),
     // ... and pays it only with a supplier bill recorded, and never one it raised itself (the server also refuses a payer who chose the supplier).
     recordPayment: (_role, ctx) => can('recordSteps', 'procurement', ctx) && ctx.record?.has_bill === true
-      && Boolean(ctx.currentUserId) && ctx.record?.requested_by_id !== ctx.currentUserId,
+      && Boolean(ctx.currentUserId) && ctx.record?.requested_by_id !== ctx.currentUserId
+      // ... nor one whose bill it marked invoiced (the server also refuses whoever recorded the bill or added the quote).
+      && ctx.record?.invoiced_by_id !== ctx.currentUserId,
     // no archive / no hard delete — Cancel only (handled as a transition)
   },
   procItem: {

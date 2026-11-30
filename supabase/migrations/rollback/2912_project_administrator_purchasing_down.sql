@@ -569,3 +569,4 @@ end; $function$;
 delete from public.built_in_role_capabilities where role_key = 'project_administrator' and capability = 'sees_prices';
 
 drop function if exists public.pa_assert_records_step(uuid, public.procurement_status);
+alter table public.procurement_quotations drop column if exists sourced_by_id;

@@ -5,7 +5,7 @@
 --   goods receipt on a project purchase (delivery_record_may_decide, create_procurement_receipt);
 --   supplier invoice and payment on a project purchase with a recorded approval (pa_assert_records_step; create_procurement_invoice
 --     while prices are shown), reading the purchase's bills and payments. Paying also needs a live supplier bill and a payer who did not
---     raise the purchase or choose its supplier; in an organisation whose purchases a connected ERP owns these steps are refused.
+--     raise the purchase, choose its supplier, record its bill or add its quote (Vendor Invoiced also needs a bill); in an organisation whose purchases a connected ERP owns these steps are refused.
 --   Receipts and bills by this role need a recorded approval too, so no record of theirs moves an unapproved purchase forward.
 -- Approval stays with the access levels: transition to Approved/Rejected, approve_procurement_amount, decide_po_variation and the
 -- bill match approval admit no Engineer. The receiving excess approval (order_receiving_purchaser) now excludes this role, so the
@@ -62,6 +62,9 @@ create or replace function public.delivery_record_may_decide(p_record uuid) retu
 $$;
 revoke all on function public.delivery_record_may_decide(uuid) from public, anon, authenticated, service_role;
 
+-- Who added a supplier quote (the pay step refuses that person). Stamped from the caller's JWT, also inside definer functions.
+alter table public.procurement_quotations add column sourced_by_id uuid default auth.uid();
+
 -- The Project Administrator's supplier invoice and payment steps: a project purchase with a recorded approval only (approved_by_id is
 -- stamped by the approval step alone), never one a connected ERP owns; paying also needs a live supplier bill and a payer who did not
 -- raise the purchase or choose its supplier (any recorded change of its supplier or amount). Called by transition_procurement.
@@ -79,6 +82,11 @@ begin
   if public.domain_externally_owned(v.org_id, 'procurement') and not coalesce(public.pre_cutover_procurement(p_id), false) then  -- mut:pa_erp_owned
     raise exception 'PA_ERP_OWNED: this purchase is managed in your connected system' using errcode = '42501';
   end if;
+  if p_to = 'Vendor Invoiced' and not exists (select 1 from public.procurement_invoices i
+                    where i.procurement_id = p_id and i.voided_at is null
+                      and coalesce(i.erp_docstatus, 1) <> 2 and i.erp_cancelled_at is null) then             -- mut:pa_invoiced_needs_bill
+    raise exception 'PA_INVOICED_NEEDS_BILL: record the supplier invoice before marking it invoiced' using errcode = '23514';
+  end if;
   if p_to = 'Paid' then
     if not exists (select 1 from public.procurement_invoices i
                     where i.procurement_id = p_id and i.amount is not null and i.voided_at is null
@@ -90,6 +98,18 @@ begin
           where c.org_id = v.org_id and c.entity_type = 'procurement' and c.entity_id = p_id and c.actor_id = auth.uid()
             and c.changes ?| array['vendor_id', 'total_value']) then                                          -- mut:pa_chooser_pays
       raise exception 'PA_PAYS_OWN_SUPPLIER: you raised this purchase or chose its supplier' using errcode = '42501';
+    end if;
+    -- Same rule as approve_procurement_amount: whoever recorded the supplier bill (or marked it invoiced) does not pay it;
+    -- nor does the person who added the supplier quote (sourced_by_id, stamped from the caller's JWT).
+    if exists (select 1 from public.record_changes rc join public.procurement_invoices i on i.id = rc.entity_id
+                where rc.org_id = v.org_id and rc.entity_type = 'procurement_invoice' and rc.op = 'insert'
+                  and i.procurement_id = p_id and rc.actor_id = auth.uid())
+       or exists (select 1 from public.procurement_status_events e where e.procurement_id = p_id
+                   and e.to_status = 'Vendor Invoiced'::public.procurement_status and e.actor_id = auth.uid()) then   -- mut:pa_recorder_pays
+      raise exception 'PA_PAYS_OWN_BILL: you recorded this supplier bill' using errcode = '42501';
+    end if;
+    if exists (select 1 from public.procurement_quotations q where q.procurement_id = p_id and q.sourced_by_id = auth.uid()) then  -- mut:pa_sourcer_pays
+      raise exception 'PA_PAYS_OWN_QUOTE: you added a supplier quote on this purchase' using errcode = '42501';
     end if;
   end if;
 end $$;

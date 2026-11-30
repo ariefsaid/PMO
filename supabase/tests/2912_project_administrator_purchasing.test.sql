@@ -9,6 +9,11 @@
 --   drop the mut:pa_receives_approved line ................. AC-PAR-014 cannot confirm receipt of a purchase ordered without approval
 --   drop the mut:pa_chooser_pays check ..................... AC-PAR-015 cannot pay a purchase whose quote it selected / it raised
 --   drop the mut:pa_needs_bill check ....................... AC-PAR-016 cannot pay with no supplier bill recorded
+--   drop the mut:pa_recorder_pays check .................... AC-PAR-018 the person who recorded the bill cannot pay it
+--   drop the mut:pa_sourcer_pays check ..................... AC-PAR-018 the person who added the quote cannot pay it
+--   drop the mut:pa_invoiced_needs_bill check .............. AC-PAR-018 cannot mark a purchase invoiced with no bill
+--   make mut:pa_invoice_pay ignore actor_holds_job_role .... AC-PAR-019 an inactive member / a light account / another organisation cannot pay
+--   grant execute on pa_assert_records_step to authenticated  AC-PAR-019 the new functions are not callable by anon or authenticated
 --   drop the mut:pa_erp_owned check ........................ AC-PAR-017 cannot pay in an organisation whose purchases an ERP owns
 --   drop the mut:pa_receipt line ........................... AC-PAR-004 records the goods receipt document
 --   drop the mut:pa_receives line .......................... AC-PAR-004 confirms receipt of an ordered project purchase
@@ -197,6 +202,57 @@ select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-00000
 
 -- AC-PAR-007 the receiving excess approval is not the role's
 select ok(not order_receiving_purchaser(), 'AC-PAR-007 the ordering right brings no receiving excess approval');
+
+
+-- seeds for AC-PAR-018/019 (superuser: the bill and quote below are not attributed to the Project Administrator unless stated)
+reset role;
+insert into auth.users (id, email) values
+ ('28420000-0000-0000-0000-0000000000a5', 'par-light@example.com'),
+ ('28420000-0000-0000-0000-0000000000a6', 'par-pa2@example.com');
+insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
+ ('28420000-0000-0000-0000-0000000000a5', '28420000-0000-0000-0000-00000000000a', 'Foreman', 'par-light@example.com', 'Engineer', 'active', 'foreman'),
+ ('28420000-0000-0000-0000-0000000000a6', '28420000-0000-0000-0000-00000000000a', 'Second admin', 'par-pa2@example.com', 'Engineer', 'active', 'project_administrator');
+insert into procurements (id, org_id, project_id, title, status, currency, requested_by_id, vendor_id, approved_by_id, approved_total_value, total_value, pr_number) values
+ ('28420000-0000-0000-0000-0000000000f1', '28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-000000000081', 'Quote added by admin', 'Vendor Invoiced', 'IDR', '28420000-0000-0000-0000-0000000000a2', '28420000-0000-0000-0000-0000000000d1', '28420000-0000-0000-0000-0000000000a3', 1000, 1000, 'PR-PAR-F1'),
+ ('28420000-0000-0000-0000-0000000000f2', '28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-000000000081', 'Received, no bill', 'Received', 'IDR', '28420000-0000-0000-0000-0000000000a2', '28420000-0000-0000-0000-0000000000d1', '28420000-0000-0000-0000-0000000000a3', 1000, 1000, 'PR-PAR-F2'),
+ ('28420000-0000-0000-0000-0000000000f3', '28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-000000000081', 'Clean invoiced', 'Vendor Invoiced', 'IDR', '28420000-0000-0000-0000-0000000000a2', '28420000-0000-0000-0000-0000000000d1', '28420000-0000-0000-0000-0000000000a3', 1000, 1000, 'PR-PAR-F3');
+insert into procurement_invoices (org_id, procurement_id, vi_number, invoice_date, status, amount, tax_treatment, tax_amount, currency) values
+ ('28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-0000000000f1', 'VI-PAR-F1', current_date, 'Received', 1000, 'exclusive', 0, 'IDR'),
+ ('28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-0000000000f3', 'VI-PAR-F3', current_date, 'Received', 1000, 'exclusive', 0, 'IDR');
+insert into procurement_quotations (org_id, procurement_id, vendor_id, total_amount, received_date, vq_number, sourced_by_id) values
+ ('28420000-0000-0000-0000-00000000000a', '28420000-0000-0000-0000-0000000000f1', '28420000-0000-0000-0000-0000000000d1', 900, current_date, 'VQ-PAR-F1', '28420000-0000-0000-0000-0000000000a1');
+set local role authenticated;
+select pg_temp.act('a1');
+
+-- AC-PAR-018 (security review) the bill recorder, the quote sourcer and a payer with no bill
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000c5', 'Paid') $$, '42501', 'PA_PAYS_OWN_BILL: you recorded this supplier bill',
+  'AC-PAR-018 cannot pay a purchase whose supplier bill it recorded');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000f1', 'Paid') $$, '42501', 'PA_PAYS_OWN_QUOTE: you added a supplier quote on this purchase',
+  'AC-PAR-018 cannot pay a purchase whose supplier quote it added');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000f2', 'Vendor Invoiced') $$, '23514', 'PA_INVOICED_NEEDS_BILL: record the supplier invoice before marking it invoiced',
+  'AC-PAR-018 cannot mark a purchase invoiced with no supplier bill');
+
+-- AC-PAR-019 an inactive member, a light account and another organisation's administrator cannot pay (ci is clean: nobody here recorded or sourced it)
+reset role;
+update profiles set status = 'disabled' where id = '28420000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+select pg_temp.act('a1');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000f3', 'Paid') $$, '42501', null, 'AC-PAR-019 an inactive Project Administrator cannot pay');
+reset role;
+update profiles set status = 'active' where id = '28420000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+select pg_temp.act('a5');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000f3', 'Paid') $$, '42501', null, 'AC-PAR-019 a light account cannot pay');
+select pg_temp.act('b1');
+select throws_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000f3', 'Paid') $$, '42501', null, 'AC-PAR-019 another organisation''s Project Administrator cannot pay');
+select is((select count(*)::int from payments where procurement_id = '28420000-0000-0000-0000-0000000000f3'), 0, 'AC-PAR-019 (control) nothing was paid by the refused callers');
+select pg_temp.act('a6');
+select lives_ok($$ select transition_procurement('28420000-0000-0000-0000-0000000000f3', 'Paid') $$, 'AC-PAR-018 (control) a second Project Administrator, who recorded nothing, pays it');
+
+-- AC-PAR-019 the new functions are not callable from the API
+select ok(not has_function_privilege('anon', 'public.pa_assert_records_step(uuid, public.procurement_status)', 'execute'), 'AC-PAR-019 anon cannot execute the payment guard');
+select ok(not has_function_privilege('authenticated', 'public.pa_assert_records_step(uuid, public.procurement_status)', 'execute'), 'AC-PAR-019 a signed-in caller cannot execute the payment guard directly');
+select ok(not has_function_privilege('authenticated', 'public.guard_pa_project_purchase()', 'execute'), 'AC-PAR-019 a signed-in caller cannot execute the overhead write guard');
 
 -- AC-PAR-017 once a connected ERP owns the organisation's purchases, the role's payment step is refused
 reset role;
