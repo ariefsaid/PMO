@@ -30,6 +30,7 @@ declare
   v_org uuid := public.auth_org_id();
   v_target numeric;
 begin
+  perform public.assert_not_light();   -- 1480: a field account never reads the recap
   -- FR-ATR-010: the roles that read the whole organisation's attendance (attendance_days_select, 1036). A crew-level
   -- reader would see a rate built from rows they cannot read, so they are refused rather than handed a partial figure.
   if auth.uid() is null or v_org is null or not public.is_active_member()
