@@ -3,6 +3,7 @@
 -- both halves before posting them, so an organisation whose proof timing is before_posting can still move material between work orders.
 -- The body is 1312's (with 2690's search_path) plus the marked block; nothing else changes.
 -- Proven by supabase/tests/2945_stock_wo_transfer_paper.test.sql. Mutation note: mut:wotp_link.
+-- drops: post_stock_wo_transfer(jsonb,jsonb,uuid) | "v_ret public.stock_documents; v_iss public.stock_documents;" | the same declarations, now with v_paper text appended
 -- ── REVERSE (rollback/2946_stock_wo_transfer_paper_down.sql): restore 1312's body.
 
 create or replace function public.post_stock_wo_transfer(p_header jsonb, p_lines jsonb, p_client_request_id uuid default null) returns uuid

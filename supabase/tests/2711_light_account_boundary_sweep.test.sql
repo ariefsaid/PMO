@@ -125,6 +125,7 @@ insert into la_fn_allow values
   ('spc_may_read_rates', 'helper', 'a capability or audience helper the shell and the policies read'),
   ('stock_can_attach', 'helper', 'a capability or audience helper the shell and the policies read'),
   ('stock_doc_readable', 'helper', 'a capability or audience helper the shell and the policies read'),
+  ('stock_pending_readable', 'helper', 'a capability or audience helper the shell and the policies read'),
   ('phone_check_in_is_supervisor', 'helper', 'the gate names a management role or an approver set the light seats never hold'),
   ('audit_budget_version_delete', 'trigger', 'a table-write trigger function, not client-callable; the write itself is refused to a field account'),
   ('audit_budget_version_insert', 'trigger', 'a table-write trigger function, not client-callable; the write itself is refused to a field account'),

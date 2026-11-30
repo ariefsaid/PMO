@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "stock_pending_readable(text)"
+  ]
+}

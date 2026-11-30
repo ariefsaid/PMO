@@ -1,0 +1,2 @@
+# work-order transfer signed paper (2945): storage read-policy helper; checks the caller's own organisation and user segment or a readable linked document; 2945_stock_wo_transfer_paper pgTAP.
+stock_pending_readable  # called by the stock-documents pending read policy
