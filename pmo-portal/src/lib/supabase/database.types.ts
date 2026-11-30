@@ -34570,6 +34570,15 @@ export type Database = {
         }
         Returns: string[]
       }
+      load_work_order_history: {
+        Args: {
+          p_closed_on: string
+          p_cost: number
+          p_note?: string
+          p_work_order_id: string
+        }
+        Returns: string
+      }
       load_work_order_opening: {
         Args: {
           p_as_of: string
@@ -37809,6 +37818,7 @@ export type Database = {
       }
       revenue_plan_enabled: { Args: { p_org: string }; Returns: boolean }
       reverse_opening_balance: { Args: { p_id: string }; Returns: undefined }
+      reverse_work_order_history: { Args: { p_id: string }; Returns: undefined }
       role_has_capability: {
         Args: { p_capability: string; p_key: string }
         Returns: boolean
@@ -40205,6 +40215,23 @@ export type Database = {
           number: string
           po_id: string
           status: string
+        }[]
+      }
+      work_order_history_report: {
+        Args: never
+        Returns: {
+          closed_on: string
+          cost_amount: number
+          currency: string
+          id: string
+          label: string
+          loaded_at: string
+          loaded_by_name: string
+          margin: number
+          note: string
+          project_name: string
+          sales_amount: number
+          work_order_id: string
         }[]
       }
       work_order_idle_cost: {
