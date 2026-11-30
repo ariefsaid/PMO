@@ -21,5 +21,5 @@ if [ "${1:-}" = --baseline ]; then
   node scripts/perf/read-budget.mjs --initialize
 else
   node scripts/perf/read-budget.mjs --prepare
-  (cd pmo-portal && npx playwright test --config playwright.read-budget.config.ts)
+  (cd pmo-portal && npx playwright test --config e2e/read-budget.config.ts)
 fi

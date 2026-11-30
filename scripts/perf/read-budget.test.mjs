@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readName, compareBudget, lowerBudget, measureReads, screenReady } from './read-budget-core.mjs';
+import { readName, compareBudget, lowerBudget, measureReads, screenReady, validateRatchet } from './read-budget-core.mjs';
 
 test('counts sweep data endpoints, excluding auth, static and preflight', () => {
   for (const path of ['/rest/v1/projects', '/rest/v1/rpc/totals', '/functions/v1/report', '/storage/v1/object/a']) {
@@ -59,4 +59,31 @@ test('empty bootstrap shell is never a settled screen', (t) => {
   assert.equal(screenReady(), false);
   main.querySelectorAll = (selector) => selector.startsWith('h1') ? [{ getBoundingClientRect: () => ({ height: 24 }) }] : [];
   assert.equal(screenReady(), true);
+});
+
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+test('catalogue resolves seeded detail routes and flags absent fixtures', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'read-budget-test-'));
+  const oldPath = process.env.PATH;
+  const oldOutput = process.env.PERF_OUTPUT;
+  writeFileSync(path.join(dir, 'psql'), '#!/bin/sh\nprintf "fixture-id\\n"\n', { mode: 0o755 });
+  process.env.PATH = `${dir}:${oldPath}`;
+  process.env.PERF_OUTPUT = dir;
+  t.after(() => { process.env.PATH = oldPath; if (oldOutput === undefined) delete process.env.PERF_OUTPUT; else process.env.PERF_OUTPUT = oldOutput; rmSync(dir, { recursive: true, force: true }); });
+  const { resolveIds, buildRoutes } = await import(`./read-budget-routes.mjs?unit=${Date.now()}`);
+  const routes = buildRoutes(resolveIds());
+  const catalogue = JSON.parse(readFileSync(new URL('../../docs/perf/read-budget.json', import.meta.url), 'utf8'));
+  for (const row of catalogue.routes) assert.ok(routes.some((route) => route.label === row.route), `missing sweep route: ${row.route}`);
+  assert.ok(routes.every((route) => !route.missing));
+  assert.equal(routes.find((route) => route.label === '/companies/:companyId').path, '/companies/fixture-id');
+  assert.equal(buildRoutes({}).find((route) => route.label === '/companies/:companyId').missing, true);
+});
+
+test('ceiling raises require a new written reason and rows cannot disappear', () => {
+  const before = { routes: [{ route: '/', role: 'admin', first: 8, total: 15 }] };
+  assert.throws(() => validateRatchet(before, { routes: [] }), /removed/);
+  assert.throws(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 9, total: 15 }] }), /reason/);
+  assert.doesNotThrow(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 9, total: 15, reason: 'Approved additional summary data.' }] }));
 });

@@ -18,6 +18,20 @@ export function lowerBudget(ceiling, actual) {
   return { ...ceiling, first: Math.min(ceiling.first, actual.first), total: Math.min(ceiling.total, actual.total) };
 }
 
+export function validateRatchet(before, after) {
+  for (const row of after.routes) {
+    if (![row.first, row.total].every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`unmeasured: ${row.route} ${row.role}`);
+  }
+  for (const previous of before.routes) {
+    const current = after.routes.find((row) => row.route === previous.route && row.role === previous.role);
+    if (!current) throw new Error(`removed budget: ${previous.route} ${previous.role}`);
+    if ((current.first > previous.first || current.total > previous.total)
+      && (!current.reason?.trim() || current.reason === previous.reason)) {
+      throw new Error(`ceiling increase requires a new written reason: ${previous.route} ${previous.role}`);
+    }
+  }
+}
+
 export function screenReady() {
 const main = document.querySelector('main');
 if (!main || main.querySelector('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')) return false;

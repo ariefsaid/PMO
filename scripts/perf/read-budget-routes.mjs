@@ -49,7 +49,7 @@ export function resolveIds() {
  * left out: they measure their target. A detail route with no seed row is listed with id=null and is not measured. */
 export function buildRoutes(id) {
   const R = [];
-  const add = (p, label = p, needs) => R.push({ path: p, label, missing: needs !== undefined && !needs });
+  const add = (p, label = p, ...needs) => R.push({ path: p, label, missing: needs.length > 0 && !needs[0] });
   for (const p of ['/', '/my', '/projects', '/projects/new', '/projects/work-in-hand', '/sales', '/procurement', '/procurement/new',
     '/purchase-types/settings', '/equipment-plans', '/equipment-plans/settings', '/timesheets', '/timesheets/review', '/approvals',
     '/companies', '/contacts', '/incidents', '/incidents/closing-time', '/my-tasks', '/calendar', '/meetings', '/meetings/new',
@@ -95,4 +95,3 @@ export function buildRoutes(id) {
   add(`/stock/documents/${id.stockDocDraft || 'NO-SEED-ROW'}/edit`, '/stock/documents/:documentId/edit', id.stockDocDraft);
   return R;
 }
-

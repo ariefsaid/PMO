@@ -58,12 +58,13 @@ HTTP cache is disabled; each measurement gets a fresh browser context.
 Under `scripts/with-db-lock.sh`, with a production preview and the rich performance seeds:
 `PERF_URL=http://127.0.0.1:4277 node scripts/perf/read-budget.mjs --write` remeasures and
 lowers ceilings only. `PERF_ROUTE` limits a lane's remeasurement to matching route labels.
-An increase still fails and requires a written reason alongside an explicitly edited ceiling.
+An increase still fails and requires a new `reason` field alongside an explicitly edited ceiling.
+The release job compares the file to its base commit and rejects unexplained raises or removed rows.
 `--initialize` is only for a complete, previously unmeasured baseline and refuses an existing baseline.
 Runtime request names and resolved record ids stay in private `PERF_OUTPUT` (default `/tmp/pmo-read-budget`).
 
 The ordinary browser suite runs the top 20 static role-route pairs. The separate release
-job uses `scripts/perf/check-read-budget.sh` and `playwright.read-budget.config.ts`, two workers,
+job uses `scripts/perf/check-read-budget.sh` and `e2e/read-budget.config.ts`, two workers,
 and a 15-minute browser cap: every route once, in its worst measured role. That job owns its
 rich seed, production build and preview; it resets to the normal seed on exit. The manual
 `read_budget_full` workflow input runs all pairs; locally export `PERF_BUDGET_FULL=1` before

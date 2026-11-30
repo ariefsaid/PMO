@@ -1664,6 +1664,8 @@ jobs:
         working-directory: .
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
         with:
           version: 2.122.1
@@ -1683,6 +1685,10 @@ jobs:
           eval "$(supabase status -o env)"
           echo "VITE_SUPABASE_URL=${API_URL}" > pmo-portal/.env.local
           echo "VITE_SUPABASE_ANON_KEY=${ANON_KEY}" >> pmo-portal/.env.local
+      - name: Enforce the ceiling ratchet
+        env:
+          READ_BUDGET_BASE: ${{ github.event.pull_request.base.sha || 'origin/dev' }}
+        run: node scripts/perf/read-budget-ratchet.mjs
       - name: Rich-seed read ceilings (two workers, 15 minute browser cap)
         env:
           PERF_BUDGET_FULL: ${{ inputs.read_budget_full && '1' || '0' }}
