@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ReadsHarness, recordReads } from '@/test/readInventory';
+import { ReadsHarness } from '@/test/readInventory';
+import { recordReads } from '@/test/readCalls';
 import ProcurementCreate from './ProcurementCreate';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

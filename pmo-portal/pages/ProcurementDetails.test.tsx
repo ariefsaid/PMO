@@ -2384,14 +2384,21 @@ describe('Procurement detail restructure fixes', () => {
 // #1122 Waiting 3: an Ordered purchase (the delivery/receipt wait, NOT a BAST) is assigned to the people the database's
 // receipt list names, instead of advertising every Finance/Executive.
 describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
-  it('reads the receipt route only while the purchase is Ordered', () => {
-    detailState.data = { ...baseProcurement };
+  it('reads the receipt route only while the purchase is Ordered, and only for someone who cannot record the receipt', () => {
+    mockEffectiveRole = 'Engineer';
+    detailState.data = { ...baseProcurement, requested_by_id: 'u-other' };
     renderPage();
     expect(receiptWaiting.calls.at(-1)).toEqual(['delivery_record', 'proc-001', false]);
 
-    detailState.data = { ...orderedProcurement };
+    detailState.data = { ...orderedProcurement, requested_by_id: 'u-other' };
     renderPage();
     expect(receiptWaiting.calls.at(-1)).toEqual(['delivery_record', 'proc-001', true]);
+
+    // The people who can record it themselves never see the line, so the route is not read for them.
+    mockEffectiveRole = 'Project Manager';
+    renderPage();
+    expect(receiptWaiting.calls.at(-1)).toEqual(['delivery_record', 'proc-001', false]);
+    mockEffectiveRole = 'Finance';
   });
 
   it('renders exactly the people the receipt list names, with their actual roles', () => {

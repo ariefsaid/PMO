@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import type { Role } from '@/src/auth/AuthContext';
-import { ReadsHarness, recordReads, type ReadCall } from '@/test/readInventory';
+import { ReadsHarness } from '@/test/readInventory';
+import { recordReads, type ReadCall } from '@/test/readCalls';
 import ProcurementDetails from './ProcurementDetails';
 
 const rec = (id: string, extra: Record<string, unknown> = {}) => ({ id, procurement_id: 'proc-001', org_id: 'org-1', created_at: '2026-01-10T00:00:00Z', files: [], ...extra });
