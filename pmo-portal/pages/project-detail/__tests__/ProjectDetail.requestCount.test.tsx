@@ -423,6 +423,15 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     expect(endpointLabels()).toHaveLength(9);
   });
 
+  it('starts no statement catalogue or ledger-mode reads on the Engineer delivery overview', async () => {
+    vi.stubGlobal('IntersectionObserver', stub.IO);
+    renderProjectDetail('', 'Engineer');
+    await settleRequests();
+    expect(endpointLabels()).not.toContain('read:external_org_bindings');
+    expect(endpointLabels()).not.toContain('rpc:get_financial_statement_catalogue');
+    expect(endpointLabels()).toContain('read:tasks');
+  });
+
   it('starts the shared budget position in the initial batch while project and overview reads are pending', async () => {
     stub.blockFirstReads();
     renderProjectDetail();

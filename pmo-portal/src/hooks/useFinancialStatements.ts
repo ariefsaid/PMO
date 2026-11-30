@@ -357,6 +357,7 @@ export function useFinancialStatement(
   selection: GetFinancialStatementInput | null,
   enabled = true,
   refetchInterval?: number | false | ((query: Query<FinancialStatementRead, Error, FinancialStatementRead>) => number | false | undefined),
+  displayedCatalogue?: FinancialStatementCatalogue,
 ): GuardedQueryResult<FinancialStatementRead> {
   const auth = useLiveAuth();
   const normalized = normalizeSelection(selection);
@@ -395,7 +396,9 @@ export function useFinancialStatement(
     eligible,
     enabled,
     request,
-    fetch: repositories.financialStatements.get,
+    fetch: displayedCatalogue
+      ? (input: GetFinancialStatementInput) => repositories.financialStatements.get(input, displayedCatalogue)
+      : repositories.financialStatements.get,
     refetchInterval,
   });
 }

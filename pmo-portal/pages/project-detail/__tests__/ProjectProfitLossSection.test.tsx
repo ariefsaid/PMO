@@ -108,7 +108,7 @@ describe('ProjectProfitLossSection host binding', () => {
     await waitFor(() => expect(readSpy).toHaveBeenCalledTimes(1));
     expect(readSpy).toHaveBeenCalledWith({
       periodKind: 'month', periodStart: period.currentStart, statement: 'profit_and_loss', projectId, viewKind: 'project_totals',
-    });
+    }, catalogue);
     expect(screen.queryByText('Company Must Not Appear')).not.toBeInTheDocument();
     expect(screen.queryByText(/account|rawSha|filter/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Statement' })).not.toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('ProjectProfitLossSection host binding', () => {
     expect(screen.getByText(captureWindow ?? '')).toBeInTheDocument();
     expect(readSpy).toHaveBeenLastCalledWith({
       periodKind: 'month', periodStart: period.currentStart, statement: 'profit_and_loss', projectId, viewKind: 'project_totals',
-    });
+    }, catalogue);
     expect(screen.queryByText('private refresh failure')).not.toBeInTheDocument();
   });
 

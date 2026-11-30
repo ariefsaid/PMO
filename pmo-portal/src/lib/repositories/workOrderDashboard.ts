@@ -5,8 +5,10 @@
 import { getWorkOrderBoardProgress } from '@/src/lib/db/workOrderDashboard';
 import { listAllWorkOrderBilling } from '@/src/lib/db/workOrderBilling';
 import { wrap } from './repositoryErrors';
+import { readProjectOrdersTable } from '@/src/lib/db/projectOrdersTable';
 
 export const workOrderDashboardRepository = {
+  project: (projectId: string, billing: boolean, cost: boolean) => wrap(() => readProjectOrdersTable(projectId, billing, cost)),
   progress: () => wrap(() => getWorkOrderBoardProgress()),
   billing: () => wrap(() => listAllWorkOrderBilling()),
 };

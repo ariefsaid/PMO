@@ -22,9 +22,11 @@ import {
   sourceIssuesOfTasks,
 } from '@/src/lib/db/tasks';
 import { wrap } from './repositoryErrors';
+import { listProjectTaskTab } from '@/src/lib/db/projectTaskTab';
 import type { TaskRepository } from './contracts/tasks';
 
 export const taskRepository: TaskRepository = {
+  listTab: (projectId) => wrap(() => listProjectTaskTab(projectId)),
   list: (projectId, opts) => wrap(() => (opts ? listTasks(projectId, opts) : listTasks(projectId))),
   listOpenByWorkOrder: (workOrderId) => wrap(() => listOpenTasksByWorkOrder(workOrderId)),
   listDueRows: (projectIds) => wrap(() => listTaskDueRows(projectIds)),

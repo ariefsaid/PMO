@@ -1,3 +1,4 @@
+import type { FinancialStatementCatalogue } from "@/src/lib/financialStatements";
 import { toAppError } from '@/src/lib/appError';
 import {
   getFinancialStatement,
@@ -22,9 +23,9 @@ export const financialStatementsRepository = {
       throw toAppError(error);
     }
   },
-  async get(input: GetFinancialStatementInput) {
+  async get(input: GetFinancialStatementInput, catalogue?: FinancialStatementCatalogue) {
     try {
-      return await getFinancialStatement(input);
+      return await (catalogue ? getFinancialStatement(input, catalogue) : getFinancialStatement(input));
     } catch (error) {
       throw toAppError(error);
     }
