@@ -180,7 +180,7 @@ export async function listTimesheetsAwaitingApproval(
 
 /**
  * "Is there anything for me to decide?" for the rail and phone bar: the existence twin of the awaiting-approval and
- * re-openable reads, one id per half and no entries, projects or outbox state. The same status, self-exclusion and
+ * re-openable reads, one id from either status and no entries, projects or outbox state. The same status, self-exclusion and
  * owner/manager filter as those reads (their local `canDecideTimesheet` pass is that filter again), so the answer
  * agrees with the queue (#2111). The full lists stay for the approvals page.
  */
@@ -194,13 +194,12 @@ export async function hasTimesheetApprovalWork(
       ? query.or(`manager_id.eq.${selfId},manager_id.is.null`, { referencedTable: 'owner' })
       : viewerRole !== 'Admin' ? query.eq('owner.manager_id', selfId) : query;
   const columns = 'id, owner:profiles!timesheets_user_id_fkey!inner(manager_id)';
-  const [awaiting, approved] = await Promise.all([
-    scopeToApprover(supabase.from('timesheets').select(columns).eq('status', 'Submitted').neq('user_id', selfId)).limit(1),
-    scopeToApprover(supabase.from('timesheets').select(columns).eq('status', 'Approved').neq('user_id', selfId).gte('week_start_date', windowStart)).limit(1),
-  ]);
-  if (awaiting.error) throw new Error(awaiting.error.message);
-  if (approved.error) throw new Error(approved.error.message);
-  return (awaiting.data?.length ?? 0) > 0 || (approved.data?.length ?? 0) > 0;
+  const { data, error } = await scopeToApprover(
+    supabase.from('timesheets').select(columns).neq('user_id', selfId)
+      .or(`status.eq.Submitted,and(status.eq.Approved,week_start_date.gte.${windowStart})`),
+  ).limit(1);
+  if (error) throw new Error(error.message);
+  return (data?.length ?? 0) > 0;
 }
 
 // ---------------------------------------------------------------------------
