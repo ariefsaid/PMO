@@ -32,11 +32,13 @@ export function ApprovalsInboxProvider({ children }: { children: React.ReactNode
   }, [client, orgId, userId, role]);
   useEffect(() => {
     if (!client) return undefined;
-    return client.getQueryCache().subscribe((event) => {
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
       if (event.type === 'updated' && event.action.type === 'invalidate' && FED_ROOTS.has(String(event.query.queryKey[0]))) {
         void client.invalidateQueries({ queryKey: ['approvals-inbox'], refetchType: 'none' });
       }
     });
+    // Leaving the page ends the shared window: a decision made elsewhere must never meet a result kept from before it.
+    return () => { unsubscribe(); client.removeQueries({ queryKey: ['approvals-inbox'] }); };
   }, [client]);
   return <InboxContext.Provider value={reader}>{children}</InboxContext.Provider>;
 }
