@@ -1,6 +1,7 @@
 # Opening balances at go-live (#2588)
 
 Map: #2516. Migrations `1046_opening_balances.sql` (records and rules) and `1047_cli_opening_balances.sql` (CLI tier).
+Finished work orders as past records (#3234): `2875_work_order_history.sql`.
 
 ## Job
 
@@ -12,9 +13,11 @@ location holds, so progress, billing and stock continue from the right point ins
 - In: per **running** (Issued) work order, progress to date per allocated contract line: quantity certified
   (accepted) and quantity already claimed (billed before go-live), with the claimed value derived at the line's rate.
   Per stock location, the counted quantity and unit cost of each item. A reconciliation report of what was loaded.
-- Out: finished (Closed or Cancelled) work orders carry no opening balance. Full sales and cost history of
-  finished work orders (after go-live). Pre-go-live revenue in dashboards and the management pack: those read
-  invoices, and pre-go-live revenue lives in the accounting books' own opening entry.
+- In (#3234): per **finished** work order in the client's files, a past record: the date it finished and its total
+  cost, beside its sales (the order's final value as imported), for sales against cost.
+- Out: finished work orders carry no opening balance (no progress, no stock). A past record keeps totals only, not
+  per-line, per-month or per-cost-category history. Pre-go-live revenue in dashboards and the management pack: those
+  read invoices, and pre-go-live revenue lives in the accounting books' own opening entry.
 
 ## Rules
 
@@ -45,6 +48,21 @@ location holds, so progress, billing and stock continue from the right point ins
   and an acceptance being prepared on the same work order run one after the other.
 - **FR-OPB-009** Opening money is readable by the roles that read claims (not Engineers).
 
+### Finished work orders (past records, #3234)
+
+- **FR-OPB-010** Only an active Admin loads or reverses a past record (FR-OPB-001's audience).
+- **FR-OPB-011** A past record is loaded onto the Draft work order imported from the client's file (`import_work_orders`,
+  without contract lines), while it has no acceptance, claim or invoice in PMO. Loading closes the work order on the
+  date it finished (never in the future, in the organisation's calendar). One live past record per work order.
+- **FR-OPB-012** Its sales are the work order's net order value (tax taken out of an inclusive value). They count once as
+  already invoiced and paid on the work order, so a finished order never shows as still to invoice; they never become a
+  claim or an invoice. Its cost is a figure on the record only: it never posts to stock, the ledger or a project actual,
+  and nothing is sent to an ERP. Loading is audited (`work_order_history.load`).
+- **FR-OPB-013** An Admin may reverse a past record while nothing else has happened on the work order: it returns to Draft
+  for a corrected load. Audited (`work_order_history.reverse`).
+- **FR-OPB-014** Admin and Finance read each live past record's sales, cost and margin (sales less cost) on Finance →
+  Opening balances, totalled per currency. Opening-balance money readers read the record (FR-OPB-009); Engineers do not.
+
 ## Acceptance (owner layer: pgTAP, `supabase/tests/opening_balances.test.sql`)
 
 - **AC-OPB-001** Given a Finance member, when they load or reverse, then it is refused.
@@ -63,6 +81,22 @@ location holds, so progress, billing and stock continue from the right point ins
 - **AC-OPB-008** Another organisation's Admin can neither load onto nor read these openings; an Engineer reads no opening money.
 - **AC-OPB-009** The report lists every live opening with its certified value, claimed value, stock quantity and value.
 
+Finished work orders (owner layer: pgTAP, `supabase/tests/2875_work_order_history.test.sql`; screen: `pages/finance/OpeningBalances.test.tsx`;
+role job: `e2e/JOB-PC14-finished-work-order-history.spec.ts`, the Administrator):
+
+- **AC-OPB-010** Given Finance, a Project Manager, an Executive, an Engineer, a disabled Admin or another organisation's Admin,
+  when they load a past record, then it is refused and nothing is written.
+- **AC-OPB-011** Given a Draft work order with no activity, when an Admin loads it with a finish date and a cost, then it is
+  Closed on that date, its sales are its net order value, and the load is audited.
+- **AC-OPB-012** Given that record, then the work order shows its sales invoiced once, nothing remaining and is not listed as
+  still to invoice; no claim, invoice or stock ledger row exists.
+- **AC-OPB-013** A running or already-billed work order, one with contract lines, a future or missing finish date, a negative,
+  missing or over-precise cost, and a second record on the same order are refused.
+- **AC-OPB-014** Given nothing since, an Admin reverses it and the work order is Draft again; with activity since, another
+  organisation's Admin or Finance, reversal is refused.
+- **AC-OPB-015** Admin and Finance read each record's sales, cost and margin (a loss is negative); a Project Manager is refused;
+  another organisation's Admin and an Engineer read none.
+
 ## How an Admin loads (CLI, active Admin tier)
 
 ```
@@ -70,4 +104,7 @@ node scripts/pmo.mjs rpc load_work_order_opening '{"p_work_order_id":"…","p_as
 node scripts/pmo.mjs rpc load_stock_opening '{"p_warehouse_id":"…","p_as_of":"2026-12-14","p_lines":[{"item_id":"…","counted_quantity":10,"unit_cost":5}]}'
 node scripts/pmo.mjs rpc opening_balance_report '{}'
 node scripts/pmo.mjs rpc reverse_opening_balance '{"p_id":"…"}'
+node scripts/pmo.mjs rpc load_work_order_history '{"p_work_order_id":"…","p_closed_on":"2026-06-30","p_cost":180000,"p_note":"file row 7"}'
+node scripts/pmo.mjs rpc work_order_history_report '{}'
+node scripts/pmo.mjs rpc reverse_work_order_history '{"p_id":"…"}'
 ```

@@ -4,7 +4,7 @@
 -- AC-OPB-015 the report: sales against cost, Admin and Finance only, own organisation only.
 begin;
 create extension if not exists pgtap;
-select plan(40);
+select plan(42);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('28750000-0000-0000-0000-000000000001', 'WOH Org',   'IDR', 'Asia/Jakarta'),
@@ -36,7 +36,11 @@ insert into work_orders (id, org_id, project_id, title, client_po_number, status
   ('28750000-0000-0000-0000-000000000031', '28750000-0000-0000-0000-000000000001', '28750000-0000-0000-0000-0000000000c1', 'Finished A', 'SPK-001', 'Draft', 110000, 'inclusive', 10000, 'IDR'),
   ('28750000-0000-0000-0000-000000000032', '28750000-0000-0000-0000-000000000001', '28750000-0000-0000-0000-0000000000c1', 'Finished B', 'SPK-002', 'Draft', 50000, 'exclusive', 0, 'IDR'),
   ('28750000-0000-0000-0000-000000000033', '28750000-0000-0000-0000-000000000001', '28750000-0000-0000-0000-0000000000c1', 'Running',    'SPK-003', 'Issued', 40000, 'exclusive', 0, 'IDR'),
-  ('28750000-0000-0000-0000-000000000034', '28750000-0000-0000-0000-000000000001', '28750000-0000-0000-0000-0000000000c1', 'With lines', 'SPK-004', 'Draft', 40000, 'exclusive', 0, 'IDR');
+  ('28750000-0000-0000-0000-000000000034', '28750000-0000-0000-0000-000000000001', '28750000-0000-0000-0000-0000000000c1', 'With lines', 'SPK-004', 'Draft', 40000, 'exclusive', 0, 'IDR'),
+  ('28750000-0000-0000-0000-000000000035', '28750000-0000-0000-0000-000000000001', '28750000-0000-0000-0000-0000000000c1', 'Billed',     'SPK-005', 'Draft', 40000, 'exclusive', 0, 'IDR');
+-- A claim already recorded against a Draft order (as a mirror could leave it): its sales are in PMO already.
+insert into progress_claims (org_id, project_id, work_order_id, kind, currency, gross_amount, created_by) values
+  ('28750000-0000-0000-0000-000000000001', '28750000-0000-0000-0000-0000000000c1', '28750000-0000-0000-0000-000000000035', 'progress', 'IDR', 100, '28750000-0000-0000-0000-0000000000a1');
 insert into work_order_lines (org_id, work_order_id, boq_item_id, quantity) values
   ('28750000-0000-0000-0000-000000000001', '28750000-0000-0000-0000-000000000034', '28750000-0000-0000-0000-0000000000e1', 5);
 
@@ -81,6 +85,8 @@ select throws_ok($$select public.load_work_order_history('28750000-0000-0000-000
   'P0001', null, 'AC-OPB-013 a running (Issued) work order is refused: it takes an opening balance');
 select throws_ok($$select public.load_work_order_history('28750000-0000-0000-0000-000000000034', current_setting('woh.day')::date, 1)$$,
   'P0001', 'a past record carries totals only: import the finished work order without contract lines', 'AC-OPB-013 a work order with contract lines is refused');
+select throws_ok($$select public.load_work_order_history('28750000-0000-0000-0000-000000000035', current_setting('woh.day')::date, 1)$$,
+  'P0001', 'this work order already has acceptances, claims or invoices in PMO', 'AC-OPB-013 a work order already billed in PMO is refused (counted once)');
 select throws_ok($$select public.load_work_order_history('28750000-0000-0000-0000-000000000031', current_date + 1, 1)$$,
   '23514', null, 'AC-OPB-013 a finish date in the future is refused');
 select throws_ok($$select public.load_work_order_history('28750000-0000-0000-0000-000000000031', null, 1)$$,
@@ -144,6 +150,11 @@ select pg_temp.as_user('28750000-0000-0000-0000-0000000000a2');
 select throws_ok($$select public.reverse_work_order_history(current_setting('woh.a')::uuid)$$, '42501', null, 'AC-OPB-014 Finance cannot reverse');
 reset role;
 select pg_temp.as_user('28750000-0000-0000-0000-0000000000a1');
+reset role;
+insert into progress_claims (org_id, project_id, work_order_id, kind, currency, gross_amount, created_by) values
+  ('28750000-0000-0000-0000-000000000001', '28750000-0000-0000-0000-0000000000c1', '28750000-0000-0000-0000-000000000032', 'progress', 'IDR', 100, '28750000-0000-0000-0000-0000000000a1');
+select pg_temp.as_user('28750000-0000-0000-0000-0000000000a1');
+select throws_ok($$select public.reverse_work_order_history(current_setting('woh.b')::uuid)$$, 'P0001', null, 'AC-OPB-014 a record with activity since cannot be reversed');
 select lives_ok($$select public.reverse_work_order_history(current_setting('woh.a')::uuid)$$, 'AC-OPB-014 the Admin reverses a wrong past record');
 select throws_ok($$select public.reverse_work_order_history(current_setting('woh.a')::uuid)$$, 'P0001', null, 'AC-OPB-014 a second reversal is refused');
 reset role;
