@@ -78,7 +78,8 @@ export interface ProcurementRepository {
    */
   captureVendorInvoice(input: CaptureVendorInvoiceInput): Promise<ProcurementInvoiceRow>;
   listByVendor(vendorId: string): Promise<ProcurementWithRefs[]>;
-  get(id: string): Promise<ProcurementDetail>;
+  /** `lean` skips the record page's extras (approval route, payment ceiling, plan-purchase context, pre-cutover flag). */
+  get(id: string, opts?: { lean?: boolean }): Promise<ProcurementDetail>;
   transition(id: string, to: ProcurementStatus, notes?: string): Promise<void>;
   createQuotation(
     procurementId: string,

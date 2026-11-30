@@ -204,7 +204,7 @@ const detailSelect = (includeQuotations: boolean) => [
  * Fetches a single procurement with all lifecycle children joined (AC-816 DAL).
  * org_id is NEVER sent — RLS scopes via auth_org_id().
  */
-export async function getProcurementDetail(id: string): Promise<ProcurementDetail> {
+export async function getProcurementDetail(id: string, opts?: { lean?: boolean }): Promise<ProcurementDetail> {
   await waitForPriceVisibility(undefined, true);
   const pricesHidden = arePricesHidden();
   const { data, error } = await supabase
@@ -215,6 +215,9 @@ export async function getProcurementDetail(id: string): Promise<ProcurementDetai
   if (error) throwRpc(error);
   const row = data as unknown as ProcurementDetail;
   const base = { ...row, quotations: pricesHidden ? [] : row.quotations ?? [] };
+  // lean: the approvals preview shows the record's lines and budget impact only, so the route, payment-ceiling and
+  // plan-purchase reads (which only the record page uses) are not issued.
+  if (opts?.lean) return base as ProcurementDetail;
   const [[withRoute], withCeiling, planPurchaseContext] = await Promise.all([
     attachApprovalRoutes([base]),
     attachPaymentCeiling(base),

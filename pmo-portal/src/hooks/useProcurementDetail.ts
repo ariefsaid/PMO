@@ -42,13 +42,13 @@ import { procurementDetailKey, cachedProcurementProjectId, invalidateProcurement
  * Cache key is scoped to the org and actor because approval eligibility is caller-specific.
  * Disabled when orgId or id are falsy.
  */
-export function useProcurementDetail(id: string | undefined) {
+export function useProcurementDetail(id: string | undefined, opts?: { lean?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
 
   return useQuery<ProcurementDetail>({
-    queryKey: [...procurementDetailKey(orgId, id), currentUser?.id, currentUser?.role],
-    queryFn: () => repositories.procurement.get(id!),
+    queryKey: [...procurementDetailKey(orgId, id), currentUser?.id, currentUser?.role, ...(opts?.lean ? ['lean'] : [])],
+    queryFn: () => (opts?.lean ? repositories.procurement.get(id!, { lean: true }) : repositories.procurement.get(id!)),
     enabled: Boolean(orgId && id),
   });
 }
