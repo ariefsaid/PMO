@@ -667,7 +667,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   },
   /** Consumable usage standards (#2577, 1075): mirrors `stock_master_writer()` - rank >= 20 (PM, Finance, Executive, Admin) writes;
    *  archive, never delete (ADR-0018). UX only; RLS is the authority. */
-  usageStandard: { view: allow(ALL), create: allowUnlessViewOnly(MASTER_DATA), edit: allowUnlessViewOnly(MASTER_DATA), archive: allowUnlessViewOnly(MASTER_DATA) },
+  usageStandard: {
+    view: allow(ALL),
+    // 2877: the Engineer job role (and the Lead Engineer, which holds the engineer key) writes standards too.
+    create: (role, ctx) => ctx.record?.viewOnly !== true && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+    edit: (role, ctx) => ctx.record?.viewOnly !== true && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+    archive: (role, ctx) => ctx.record?.viewOnly !== true && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+  },
   /** Work-order consumable plan (#2577, 1076; 2261): generation and edits keep today's writers plus Engineer/PCM.
    *  The work order's PROJECT row is `ctx.record`; approval mirrors the server's PCM route and creator SoD. UX only. */
   consumablePlan: {

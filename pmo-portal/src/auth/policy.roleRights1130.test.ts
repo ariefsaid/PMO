@@ -22,4 +22,15 @@ describe('role rights 2875–2880', () => {
     expect(can('view', 'workOrderRevenuePlan', as('Engineer', null))).toBe(false);
   });
 
+  it('2877 the Engineer job role (and the Lead Engineer) writes usage standards; a no-key Engineer does not', () => {
+    for (const action of ['create', 'edit', 'archive'] as const) {
+      expect(can(action, 'usageStandard', as('Engineer', 'engineer'))).toBe(true);
+      expect(can(action, 'usageStandard', as('Engineer', 'lead_engineer'))).toBe(true);
+      expect(can(action, 'usageStandard', as('Engineer', null))).toBe(false);
+      expect(can(action, 'usageStandard', as('Engineer', 'planner'))).toBe(false);
+      expect(can(action, 'usageStandard', as('Engineer', 'engineer', { record: { viewOnly: true } }))).toBe(false);
+    }
+    expect(can('delete', 'usageStandard', as('Engineer', 'engineer'))).toBe(false);
+  });
+
 });
