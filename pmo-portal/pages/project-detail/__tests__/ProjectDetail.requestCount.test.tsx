@@ -298,7 +298,7 @@ const financeAuth = {
 } as unknown as AuthContextValue;
 
 let activeClient: QueryClient;
-function renderProjectDetail(tab = ""): QueryClient {
+function renderProjectDetail(tab = "", role: 'Finance' | 'Engineer' = 'Finance'): QueryClient {
   // Mirror the app's shared client (src/lib/queryClient.ts, ADR-0005): staleTime 30s is what
   // dedupes a read shared by several mount points into ONE request. Only `retry` differs: a
   // retried failed read would double-count endpoints in the log, so the harness retries never.
@@ -310,8 +310,8 @@ function renderProjectDetail(tab = ""): QueryClient {
   });
   activeClient = client;
   render(
-    <AuthContext.Provider value={financeAuth}>
-      <ImpersonationProvider realRole="Finance">
+    <AuthContext.Provider value={{ ...financeAuth, role, currentUser: { ...financeAuth.currentUser!, role } }}>
+      <ImpersonationProvider realRole={role}>
         <QueryClientProvider client={client}>
           <ToastProvider>
             <MemoryRouter initialEntries={[`/projects/6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f${tab}`]}>
@@ -398,6 +398,15 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
       ].sort(),
     );
     expect(endpointLabels()).toHaveLength(9);
+  });
+
+  it('starts no statement catalogue or ledger-mode reads on the Engineer delivery overview', async () => {
+    vi.stubGlobal('IntersectionObserver', stub.IO);
+    renderProjectDetail('', 'Engineer');
+    await settleRequests();
+    expect(endpointLabels()).not.toContain('read:external_org_bindings');
+    expect(endpointLabels()).not.toContain('rpc:get_financial_statement_catalogue');
+    expect(endpointLabels()).toContain('read:tasks');
   });
 
   it('starts the shared budget position in the initial batch while project and overview reads are pending', async () => {

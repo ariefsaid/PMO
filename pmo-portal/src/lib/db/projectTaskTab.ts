@@ -8,7 +8,7 @@ import type { WorkOrderRow } from './workOrders';
 export interface ProjectTaskTabRead {
   tasks: TaskWithRefs[];
   groups: TaskGroupRow[];
-  orders: WorkOrderRow[];
+  orders: Pick<WorkOrderRow, 'id' | 'wo_number' | 'title' | 'status' | 'created_at'>[];
 }
 
 /** Left embeds preserve tasks and empty groups when work-order RLS yields no rows. */
@@ -16,7 +16,7 @@ export async function listProjectTaskTab(projectId: string): Promise<ProjectTask
   const result: ProjectTaskTabRead = { tasks: [], groups: [], orders: [] };
   for (let from = 0; ; from += PAGE_SCAN_SIZE) {
     const { data, error } = await supabase.from('projects')
-      .select('id,tasks:tasks!tasks_project_id_fkey(*,assignee:profiles!tasks_assignee_id_fkey(id,full_name),dependencies:task_dependencies!task_dependencies_task_id_fkey(depends_on_id),task_group:task_groups!tasks_task_group_id_fkey(milestone_id,archived_at)),groups:task_groups!task_groups_project_id_fkey(*),orders:work_orders!work_orders_project_id_fkey(*)')
+      .select('id,tasks:tasks!tasks_project_id_fkey(*,assignee:profiles!tasks_assignee_id_fkey(id,full_name),dependencies:task_dependencies!task_dependencies_task_id_fkey(depends_on_id),task_group:task_groups!tasks_task_group_id_fkey(milestone_id,archived_at)),groups:task_groups!task_groups_project_id_fkey(*),orders:work_orders!work_orders_project_id_fkey(id,wo_number,title,status,created_at)')
       .eq('id', projectId)
       .is('tasks.tombstoned_at', null)
       .order('created_at', { referencedTable: 'tasks', ascending: true })

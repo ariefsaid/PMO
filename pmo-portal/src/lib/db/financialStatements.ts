@@ -191,7 +191,8 @@ async function readStatement(input: NormalizedSelection): Promise<FinancialState
 export async function getFinancialStatement(value: GetFinancialStatementInput, displayedCatalogue?: FinancialStatementCatalogue): Promise<FinancialStatementRead> {
   const input = normalizeSelection(value);
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    // Independent reads, started together; a failed catalogue still surfaces first.
+    // Reuse the hosts displayed catalogue; a changed snapshot retries against a fresh catalogue.
+    // Other hosts still start both independent reads together.
     const [catalogueResult, readResult] = await Promise.allSettled([attempt === 0 && displayedCatalogue ? Promise.resolve(displayedCatalogue) : readCatalogue(input.projectId), readStatement(input)]);
     if (catalogueResult.status === 'rejected') throw catalogueResult.reason;
     if (readResult.status === 'rejected') throw readResult.reason;

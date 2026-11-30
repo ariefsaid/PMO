@@ -40,8 +40,8 @@ set local session_replication_role = replica;
 insert into work_order_billing_steps(org_id,project_id,work_order_id,position,name,started_on,target_days) values
  ('00000000-0000-0000-0000-000000000001','29090000-0000-0000-0000-0000000000c1','29090000-0000-0000-0000-0000000000e1',1,'Late',current_date-10,2),
  ('00000000-0000-0000-0000-000000000001','29090000-0000-0000-0000-0000000000c1','29090000-0000-0000-0000-0000000000e1',2,'Not started',null,2);
-insert into work_order_closeout_items(org_id,project_id,work_order_id,position,name,required,due_on) values
- ('00000000-0000-0000-0000-000000000001','29090000-0000-0000-0000-0000000000c1','29090000-0000-0000-0000-0000000000e1',1,'Late closeout',true,current_date-3);
+insert into work_order_closeout_items(org_id,project_id,work_order_id,position,name,required,target_days,due_on) values
+ ('00000000-0000-0000-0000-000000000001','29090000-0000-0000-0000-0000000000c1','29090000-0000-0000-0000-0000000000e1',1,'Late closeout',true,2,current_date-3);
 set local session_replication_role = origin;
 
 -- Independent old composition: the same inputs, with the original per-row JS algorithm expressed procedurally.
