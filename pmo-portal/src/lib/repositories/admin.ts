@@ -1,4 +1,4 @@
-/** People, operator, usage, saved views, org features/settings, credits and domain-ownership repository implementations (the admin/settings group). */
+/** People, operator, usage, saved views, org features/settings, credits repository implementations (the admin/settings group). */
 import { listProjectManagers, listOrgProfiles } from '@/src/lib/db/profiles';
 import { listSpendApprovers, addSpendApprover, removeSpendApprover } from '@/src/lib/db/spendApprovers';
 import { listUsers, listUsersPage, countActiveAdminsByOrg, findUserPage, listManagerChoices, updateUserRole, assignUserManager, inviteUser, setUserStatus } from '@/src/lib/db/adminUsers';
@@ -60,9 +60,8 @@ import {
   getOrgSetupWorkflowsEnabled,
   setOrgSetupWorkflowsEnabled,
 } from '@/src/lib/db/orgs';
-import { listOwnExternalDomainOwnership } from '@/src/lib/db/externalDomainOwnership';
 import { wrap } from './repositoryErrors';
-import type { CreditsRepository, ExternalDomainOwnershipRepository, OperatorRepository, OrgFeatureRepository, OrgSettingsRepository, ProfileRepository, UsageRepository, UserViewRepository } from './contracts/admin';
+import type { CreditsRepository, OperatorRepository, OrgFeatureRepository, OrgSettingsRepository, ProfileRepository, UsageRepository, UserViewRepository } from './contracts/admin';
 
 export const profileRepository: ProfileRepository = {
   listProjectManagers: () => wrap(() => listProjectManagers()),
@@ -155,8 +154,4 @@ export const orgSettingsRepository: OrgSettingsRepository = {
 export const creditsRepository: CreditsRepository = {
   getOrgBalance: (orgId) => wrap(() => getOrgCreditBalance(orgId)),
   grant: (args) => wrap(() => grantOrgCredits(args)),
-};
-
-export const externalDomainOwnershipRepository: ExternalDomainOwnershipRepository = {
-  listOwn: () => wrap(() => listOwnExternalDomainOwnership()),
 };

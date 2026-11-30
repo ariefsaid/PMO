@@ -1,22 +1,4 @@
-/** Expense claim and receipt repository implementations (#775). */
-import {
-  listExpenseClaims,
-  listExpenseClaimsPage,
-  countExpenseClaims,
-  getExpenseClaim,
-  listExpenseClaimLines,
-  createExpenseClaim,
-  updateExpenseClaim,
-  addExpenseLine,
-  updateExpenseLine,
-  removeExpenseLine,
-  transitionExpenseClaim,
-  recordExpenseAdvanceReturn,
-  getExpenseAdvanceOutstanding,
-  getExpenseClaimRoutes,
-  getExpenseAdvanceAging,
-  getExpenseAdvanceAgingTotals,
-} from '@/src/lib/db/expenseClaims';
+/** Expense receipt repository implementation (#775). */
 import {
   listExpenseReceipts,
   prepareExpenseReceiptUpload,
@@ -26,26 +8,8 @@ import {
   cleanupExpenseReceiptObject,
 } from '@/src/lib/db/expenseReceipts';
 import { wrap } from './repositoryErrors';
-import type { ExpenseClaimRepository, ExpenseReceiptRepository } from './contracts/expenses';
+import type { ExpenseReceiptRepository } from './contracts/expenses';
 
-export const expenseClaimRepository: ExpenseClaimRepository = {
-  list: (filters) => wrap(() => listExpenseClaims(filters)),
-  page: (filters, page) => wrap(() => listExpenseClaimsPage(filters, page)),
-  count: (filters) => wrap(() => countExpenseClaims(filters)),
-  get: (id) => wrap(() => getExpenseClaim(id)),
-  lines: (claimId) => wrap(() => listExpenseClaimLines(claimId)),
-  create: (input) => wrap(() => createExpenseClaim(input)),
-  update: (id, kind, patch) => wrap(() => updateExpenseClaim(id, kind, patch)),
-  addLine: (claimId, input) => wrap(() => addExpenseLine(claimId, input)),
-  updateLine: (id, input) => wrap(() => updateExpenseLine(id, input)),
-  removeLine: (id) => wrap(() => removeExpenseLine(id)),
-  transition: (id, to, opts) => wrap(() => transitionExpenseClaim(id, to, opts)),
-  recordReturn: (id, amount, reference) => wrap(() => recordExpenseAdvanceReturn(id, amount, reference)),
-  outstanding: (advanceId) => wrap(() => getExpenseAdvanceOutstanding(advanceId)),
-  routes: (ids) => wrap(() => getExpenseClaimRoutes(ids)),
-  aging: (opts) => wrap(() => getExpenseAdvanceAging(opts)),
-  agingTotals: () => wrap(() => getExpenseAdvanceAgingTotals()),
-};
 
 export const expenseReceiptsRepository: ExpenseReceiptRepository = {
   list: (claimId) => wrap(() => listExpenseReceipts(claimId)),

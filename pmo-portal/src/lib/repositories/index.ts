@@ -19,6 +19,7 @@
 import type { Repositories } from './types';
 import { lazyRepository } from './lazyRepository';
 import { orgDefaultsRepository } from './orgDefaults';
+import { externalDomainOwnershipRepository } from './externalDomainOwnership';
 
 // BLOCK 2 (MONEY-CRITICAL): `newCommandIntent()` lives in ./commandIntent (a leaf module) and is
 // re-exported here so the public seam is unchanged — see that file for the full rationale.
@@ -137,7 +138,7 @@ export const repositories: Repositories = {
     { listByProject: true, listByWorkOrder: true, listAwaitingConfirmation: true, listLines: true, listBoq: true, listProjectLines: true, createLine: true, updateLine: true, deleteLine: true, prepare: true, withdraw: true, confirm: true }),
   procurementFiles: lazyRepository(() => import('./procurement').then((module) => module.procurementFilesRepository),
     { list: true, listForParents: true, prepareUpload: true, confirmUpload: true, confirmMicrosoftUpload: true, archive: true, getSignedUrl: true, cleanupObject: true }),
-  expenseClaim: lazyRepository(() => import('./expenses').then((module) => module.expenseClaimRepository),
+  expenseClaim: lazyRepository(() => import('./expenseClaims').then((module) => module.expenseClaimRepository),
     { list: true, page: true, count: true, get: true, lines: true, create: true, update: true, addLine: true, updateLine: true, removeLine: true, transition: true, recordReturn: true, outstanding: true, routes: true, aging: true, agingTotals: true }),
   imprest: lazyRepository(() => import('./imprest').then((module) => module.imprestRepository),
     { listFloats: true, countFloats: true, getFloat: true, getPosition: true, getPlanUsage: true, floatChoices: true, listPlans: true, listPlanLines: true, getOpenRequests: true, listReplenishments: true, listCounts: true, listPostingStates: true, setCashAccount: true, listFloatChanges: true, getRequesterRoute: true, listFloatClaims: true, listAwaitingImprest: true, getProcurementLimit: true, setClaimFloat: true, createPlan: true, savePlanLine: true, deletePlanLine: true, setProcurementLimit: true, establishFloat: true, proposeFloatAmount: true, decideFloatChange: true, transitionPlan: true, requestReplenishment: true, transitionReplenishment: true, recordCount: true }),
@@ -182,8 +183,8 @@ export const repositories: Repositories = {
     { getSetupWorkflowsEnabled: true, setSetupWorkflowsEnabled: true, getDefaultCurrency: true, getLocaleDefaults: true, getLifecycleState: true, getProjectNumberPattern: true, getProjectNumberTimezone: true, setProjectNumberPattern: true, getWithholdingAccounts: true, setWithholdingAccounts: true, getVendorTaxAccounts: true, setVendorTaxAccounts: true, getDownPaymentItem: true, getProcurementGates: true, setProcurementGates: true, setDownPaymentItem: true, getProjectClassificationOptions: true, setProjectClassificationOptions: true, getTaxDefault: true, setTaxDefault: true, getFiscalYearSetting: true, setFiscalYearStartMonth: true, listSpendApprovers: true, addSpendApprover: true, removeSpendApprover: true }),
   credits: lazyRepository(() => import('./admin').then((module) => module.creditsRepository),
     { getOrgBalance: true, grant: true }),
-  externalDomainOwnership: lazyRepository(() => import('./admin').then((module) => module.externalDomainOwnershipRepository),
-    { listOwn: true }),
+  // A tiny boot prerequisite for choosing the home's invoice read path; importing performs no read.
+  externalDomainOwnership: externalDomainOwnershipRepository,
   erpSnapshots: lazyRepository(() => import('./reporting').then((module) => module.erpSnapshotsRepository),
     { actuals: true, apAging: true, arAging: true }),
   companyCollections: lazyRepository(() => import('./companyCollections').then((module) => module.companyCollectionsRepository),
