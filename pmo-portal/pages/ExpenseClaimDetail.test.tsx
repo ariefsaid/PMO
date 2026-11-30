@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { act, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -30,6 +30,7 @@ const h = vi.hoisted(() => ({
   floats: [] as Array<Record<string, unknown>>,
   floatReads: 0,
   choiceReads: 0,
+  receiptReads: 0,
   userId: 'eng',
   realRole: 'Engineer',
   m: {
@@ -47,7 +48,7 @@ vi.mock('@/src/hooks/useExpenseClaims', () => ({
   useExpenseClaimMutations: () => h.m,
 }));
 vi.mock('@/src/hooks/useExpenseReceipts', () => ({
-  useExpenseReceipts: () => ({
+  useExpenseReceipts: () => (h.receiptReads += 1, {
     list: { data: [], isPending: false, isError: false }, upload: { mutate: vi.fn() }, archive: { mutate: vi.fn(), isPending: false },
     download: vi.fn(), progress: null, uploadError: null, clearUploadError: vi.fn(),
   }),
@@ -93,6 +94,7 @@ beforeEach(() => {
   h.floats = [];
   h.floatReads = 0;
   h.choiceReads = 0;
+  h.receiptReads = 0;
   h.m.update.mutateAsync.mockReset();
   h.m.update.mutateAsync.mockResolvedValue(undefined);
   h.m.transition.mutateAsync.mockReset();
@@ -113,6 +115,22 @@ const renderAtWithI18n = () =>
   );
 
 describe('ExpenseClaimDetail', () => {
+  it('reads the receipts card only once it comes near the visible edge', () => {
+    let fire: ((entries: Array<{ isIntersecting: boolean }>) => void)[] = [];
+    class StubObserver { constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) { fire.push(cb); } observe() {} disconnect() {} }
+    vi.stubGlobal('IntersectionObserver', StubObserver);
+    try {
+      h.claim = base;
+      as('eng', 'Engineer');
+      renderAt();
+      expect(h.receiptReads).toBe(0);
+      act(() => { for (const f of fire) f([{ isIntersecting: true }]); });
+      expect(h.receiptReads).toBeGreaterThan(0);
+    } finally {
+      vi.unstubAllGlobals();
+      fire = [];
+    }
+  });
   it('reads the edit form\'s project and advance choices only when the form opens', async () => {
     h.claim = base;
     as('eng', 'Engineer');

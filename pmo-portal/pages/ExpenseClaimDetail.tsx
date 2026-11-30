@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { AccessDenied, ListState, RecordHeader, RecordStack, type PageStat, StatusPill, useToast } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
@@ -28,6 +29,12 @@ import { ExpenseClaimFormWithChoices } from './expenses/ExpenseClaimFormWithChoi
 import { expenseKindLabel } from './expenses/expenseLabels';
 
 /** `/expenses/:claimId` (FR-EXP-063..065). Shows only the actions the server would allow; the RPCs decide. */
+/** A card under the lines: its reads start when it comes near the visible edge (#3021). */
+const WhenNear: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [ref, near] = useNearViewport();
+  return near ? <>{children}</> : <div ref={ref} />;
+};
+
 const ExpenseClaimDetail: React.FC = () => {
   const { t } = useTranslation();
   const { claimId } = useParams<{ claimId: string }>();
@@ -201,8 +208,8 @@ const ExpenseClaimDetail: React.FC = () => {
           <ExpenseLinesCard claimId={claim.id} lines={linesQuery.data ?? []} isPending={linesQuery.isPending}
             isError={linesQuery.isError} currency={claim.currency} editable={canEdit} />
         )}
-        <ExpenseAttributionCard claim={claim} canEdit={canAttributeExpenseClaim(realRole, userId, claim)} />
-        <ExpenseReceiptsCard claimId={claim.id} canWrite={canEdit} />
+        <WhenNear><ExpenseAttributionCard claim={claim} canEdit={canAttributeExpenseClaim(realRole, userId, claim)} /></WhenNear>
+        <WhenNear><ExpenseReceiptsCard claimId={claim.id} canWrite={canEdit} /></WhenNear>
         <ExpensePostingsCard claimId={claim.id} noteInHeader />
       </RecordStack>
 

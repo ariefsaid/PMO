@@ -4,6 +4,7 @@ import { Card, CardHead, CardPad, ListState } from '@/src/components/ui';
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useManagementPackEarned } from '@/src/hooks/useManagementPackEarned';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { projectEarnedBilled, type Figure } from '@/src/lib/earnedBilledProfit';
 import { moneyUnits, type ExactMoney } from '@/src/lib/projectFinances';
 import { EarnedBilledTable, type EbCell, type EbTableRow } from '@/src/components/finance/EarnedBilledTable';
@@ -14,7 +15,7 @@ import { EarnedBilledTable, type EbCell, type EbTableRow } from '@/src/component
  * (shared parsers and rollup), so the pack and the tab never disagree. Existing pack columns and totals are untouched.
  * Nothing renders while the organisation setting is off or the role may not read work-order money.
  */
-const ManagementPackEarned: React.FC = () => {
+const EarnedSection: React.FC = () => {
   const { t } = useTranslation('workOrderPva');
   const { on, earned, projects, rows, projectIds, rollups } = useManagementPackEarned();
   const nameOf = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.name])), [projects.data]);
@@ -87,6 +88,12 @@ const ManagementPackEarned: React.FC = () => {
       </CardPad>
     </Card>
   );
+};
+
+/** The section sits under the pack table, so its reads (the switch, the earned rows, the roll-ups) start when it comes near. */
+const ManagementPackEarned: React.FC = () => {
+  const [ref, near] = useNearViewport();
+  return near ? <EarnedSection /> : <div ref={ref} data-testid="pack-earned-pending" />;
 };
 
 export default ManagementPackEarned;

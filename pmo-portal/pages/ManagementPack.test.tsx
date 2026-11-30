@@ -50,11 +50,11 @@ const renderPage = () => {
 };
 
 describe('Management pack money display (#1260, #1437)', () => {
-  it('starts the earned-and-billed reads with the page, not after the pack has loaded (speed build)', () => {
+  it('leaves the earned-and-billed reads to their section below the table (read when it comes near)', () => {
     vi.mocked(useManagementPackEarned).mockClear();
     state.pack = null;
     renderPage();
-    expect(useManagementPackEarned).toHaveBeenCalled();
+    expect(useManagementPackEarned).not.toHaveBeenCalled();
   });
 
   it('#2109 reads no delivery until the Record progress modal opens', () => {

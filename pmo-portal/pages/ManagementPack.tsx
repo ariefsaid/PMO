@@ -18,7 +18,6 @@ import { useExport } from '@/src/components/export/useExport';
 import { RecordProgressModal } from '@/src/components/reports/RecordProgressModal';
 import { BoardPackAction } from '@/src/components/reports/BoardPackAction';
 import ManagementPackEarned from '@/pages/ManagementPackEarned';
-import { useManagementPackEarned } from '@/src/hooks/useManagementPackEarned';
 import { leftToBillNoValueNote } from '@/src/lib/reports/leftToBillNoValueNote';
 import {
   fromCents,
@@ -121,8 +120,6 @@ const ManagementPack: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   }), [t]);
   const range = { from: monthInputToIso(params.get('from') ?? ''), to: monthInputToIso(params.get('to') ?? '') };
   const { data: pack, isPending, isError, error, refetch } = useManagementPack(range);
-  // The earned table mounts after the pack arrives, but its reads (switch, earned rows, roll-ups) are a chain: start them now, beside the pack.
-  useManagementPackEarned();
   const currencyState = useOrgCurrencyState();
   const orgCurrency = currencyState.isResolved ? currencyState.currency : null;
   const { exportTable, busy } = useExport();

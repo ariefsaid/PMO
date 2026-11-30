@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ rows: 0, settings: null as null | Record<string, unknown> }));
+const state = vi.hoisted(() => ({ rows: 0, settings: null as null | { monthlyTarget: number | null; targetCurrency?: string | null; reminderOn: boolean; monthTargets: unknown[] } }));
 const position = () => ({
   receivablesCount: 0, receivablesUnknownCount: 0, overdue: [], overdueTotals: {}, overdueUnknownCount: 0,
   drafts: { canApprove: [], awaitingOther: [], all: [] }, toSend: [],
@@ -13,7 +13,7 @@ const position = () => ({
   receivablesNoDueDateCounts: {}, payablesAgeing: {},
 });
 
-vi.mock('@/src/hooks/useBillingEntryLinks', () => ({ useBillingEntryLinks: () => ({ data: { hasPlanCandidates: state.rows > 0, hasBoardClaims: false } }) }));
+vi.mock('@/src/hooks/useBillingEntryLinks', () => ({ useBillingEntryLinks: () => ({ data: { hasPlanCandidates: state.rows > 0, hasBoardClaims: false, hasPlanSettings: Boolean(state.settings && (state.settings.monthlyTarget !== null || state.settings.monthTargets.length > 0 || state.settings.reminderOn)) } }) }));
 vi.mock('@/src/hooks/useBillingPlan', () => ({
   useBillingPlanSettings: () => ({ data: state.settings }),
 }));

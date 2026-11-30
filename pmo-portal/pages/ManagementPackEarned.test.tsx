@@ -1,13 +1,13 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { rollupProject, type CostAmountLine, type PvaWorkOrder } from '@/src/lib/workOrderPlanVsActual';
 
 /** #2733 AC-EBR-012 — the pack shows earned, billed, gap and margin on both bases from the project tab's own roll-up. */
 vi.unmock('@/pages/ManagementPackEarned'); // test/setup.ts stubs it for the pack suites
 vi.unmock('@/src/hooks/useManagementPackEarned');
-const h = vi.hoisted(() => ({ setting: { data: true } as Record<string, unknown>, earned: {} as Record<string, unknown>, roll: [] as unknown[], role: 'Finance' }));
-vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.setting }));
+const h = vi.hoisted(() => ({ switchReads: 0, setting: { data: true } as Record<string, unknown>, earned: {} as Record<string, unknown>, roll: [] as unknown[], role: 'Finance' }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => { h.switchReads += 1; return h.setting; } }));
 vi.mock('@/src/hooks/useEarnedBilled', () => ({ usePackEarned: () => h.earned, usePackRollups: () => h.roll }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [{ id: 'p1', name: 'Harbour' }] }) }));
 vi.mock('@/src/auth/usePermission', async () => {
@@ -80,4 +80,22 @@ describe('useManagementPackEarned (the reads, started by the page beside the pac
     h.setting = { data: true }; h.role = 'Engineer';
     expect(render(<Probe />).getAllByTestId('probe')[2].textContent).toMatch(/^false:/);
   });
+});
+
+it('reads nothing until the section comes near the visible edge, then reads and shows it', () => {
+  let fire: ((entries: Array<{ isIntersecting: boolean }>) => void) | undefined;
+  class StubObserver { constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) { fire = cb; } observe() {} disconnect() {} }
+  vi.stubGlobal('IntersectionObserver', StubObserver);
+  try {
+    setData([row()]);
+    h.switchReads = 0;
+    render(<ManagementPackEarned />);
+    expect(h.switchReads).toBe(0);
+    expect(screen.queryByTestId('pack-earned')).not.toBeInTheDocument();
+    act(() => fire?.([{ isIntersecting: true }]));
+    expect(h.switchReads).toBeGreaterThan(0);
+    expect(screen.getByTestId('pack-earned')).toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
