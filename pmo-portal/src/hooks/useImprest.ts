@@ -4,6 +4,8 @@ import { useOrgId } from '@/src/hooks/useOrgId';
 import type { BudgetCategory, ImprestRequesterAction, ImprestRequesterRouteKind } from '@/src/lib/db/imprest';
 import { EXPENSE_QUERY_ROOTS } from './useExpenseClaims';
 import { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { imprestAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Site imprest (#1515) over the repository seam (ADR-0017). Keys carry org_id (tenant scope). */
 export const IMPREST_QUERY_ROOTS = ['imprest-floats', 'imprest-float', 'imprest-position', 'imprest-plan-usage', 'imprest-open-requests', 'imprest-plans',
@@ -138,7 +140,8 @@ export function useImprestFloatClaims(floatId: string | undefined) {
 export function useImprestAwaiting(canDecide = true) {
   const orgId = useOrgId();
   const enabled = Boolean(orgId) && canDecide;
-  const query = useQuery({ queryKey: ['imprest-awaiting', orgId], queryFn: () => repositories.imprest.listAwaitingImprest(), enabled });
+  const queryFn = useInboxQueryFn(() => repositories.imprest.listAwaitingImprest(), imprestAwaitingOf);
+  const query = useQuery({ queryKey: ['imprest-awaiting', orgId], queryFn, enabled });
   return { ...query, enabled };
 }
 export function useImprestProcurementLimit() {

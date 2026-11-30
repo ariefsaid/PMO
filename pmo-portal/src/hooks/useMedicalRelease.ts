@@ -2,6 +2,8 @@ import { useContext } from 'react';
 import { QueryClient, QueryClientContext, useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { medicalReleaseRepository } from '@/src/lib/repositories/medicalRelease';
 import { useOptionalOrgId } from '@/src/hooks/useOrgId';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { medicalCanEnterOf, medicalOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Medical releases over the repository seam (ADR-0017). Keys carry org_id. The holds read sits on shared roster chrome, so
  *  outside a query provider or a session it is simply off: no throw, no request (as the leave reads). */
@@ -14,12 +16,14 @@ function useReleaseQuery<T>(key: QueryKey, fn: () => Promise<T>, enabled: boolea
 
 export function useMedicalReleases() {
   const orgId = useOptionalOrgId();
-  return useReleaseQuery(['medical-releases', orgId], () => medicalReleaseRepository.visible(), Boolean(orgId));
+  const visible = useInboxQueryFn(() => medicalReleaseRepository.visible(), medicalOf);
+  return useReleaseQuery(['medical-releases', orgId], visible, Boolean(orgId));
 }
 
 export function useCanEnterRelease(): boolean {
   const orgId = useOptionalOrgId();
-  return useReleaseQuery(['medical-release-can-enter', orgId], () => medicalReleaseRepository.canEnter(), Boolean(orgId)).data === true;
+  const canEnter = useInboxQueryFn(() => medicalReleaseRepository.canEnter(), medicalCanEnterOf);
+  return useReleaseQuery(['medical-release-can-enter', orgId], canEnter, Boolean(orgId)).data === true;
 }
 
 export function useReleasePeople(enabled: boolean) {

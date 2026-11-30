@@ -30384,6 +30384,7 @@ export type Database = {
         Returns: number
       }
       apply_org_switch_defaults: { Args: { p_org: string }; Returns: undefined }
+      approvals_inbox: { Args: { p_view_role?: Database["public"]["Enums"]["user_role"] }; Returns: Json }
       approve_bill_match_exception: {
         Args: { p_invoice_id: string; p_reason: string }
         Returns: Json

@@ -3,6 +3,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { repositories, type ProcurementWithRefs, type ProjectCommittedSpend } from '@/src/lib/repositories';
 import { procurementsKey, requestedProcurementsKey } from './approvalsQueryKeys';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { requestedProcurementsOf } from '@/src/lib/approvals/inboxMappers';
 
 export { procurementsKey } from './approvalsQueryKeys';
 
@@ -21,11 +23,14 @@ export function useProcurements(opts?: { withRefs?: boolean; withSharedDetails?:
   const withSharedDetails = opts?.withSharedDetails === true;
   const lean = opts?.lean === true;
   const requested = opts?.status === 'Requested';
+  const ownRead = () => repositories.procurement.list(opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : lean ? { lean: true } : withSharedDetails
+    ? { withRefs: true, withSharedDetails: true, ...(opts?.scopeUserId ? { scope: { userId: opts.scopeUserId } } : {}) }
+    : withRefs ? { withRefs: true } : undefined);
+  // N7: on the Approvals page the Requested queue comes from the one shared inbox read.
+  const inboxRead = useInboxQueryFn(ownRead, requestedProcurementsOf);
   return useQuery<ProcurementWithRefs[]>({
     queryKey: opts?.homeReadyToPay ? ['procurements', orgId, 'home-ready-to-pay'] : requested ? requestedProcurementsKey(orgId) : procurementsKey(orgId, withRefs, withSharedDetails, lean, opts?.scopeUserId),
-    queryFn: () => repositories.procurement.list(opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : lean ? { lean: true } : withSharedDetails
-      ? { withRefs: true, withSharedDetails: true, ...(opts?.scopeUserId ? { scope: { userId: opts.scopeUserId } } : {}) }
-      : withRefs ? { withRefs: true } : undefined),
+    queryFn: requested ? inboxRead : ownRead,
     enabled: Boolean(orgId) && opts?.enabled !== false,
   });
 }

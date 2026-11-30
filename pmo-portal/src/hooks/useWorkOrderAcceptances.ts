@@ -3,6 +3,8 @@ import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import { workOrderAcceptancesQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 import type { PrepareWorkOrderAcceptanceInput, WorkOrderLineInput } from '@/src/lib/db/workOrderAcceptances';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { acceptancesOf } from '@/src/lib/approvals/inboxMappers';
 
 /**
  * The caller's own BAST waiting list key: real organisation AND real user, because the database read is
@@ -21,9 +23,10 @@ export function useAcceptancesAwaitingConfirmation(enabled: boolean) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
+  const queryFn = useInboxQueryFn(() => repositories.workOrderAcceptance.listAwaitingConfirmation(), acceptancesOf);
   return useQuery({
     queryKey: acceptancesAwaitingConfirmationKey(orgId, userId),
-    queryFn: () => repositories.workOrderAcceptance.listAwaitingConfirmation(),
+    queryFn,
     enabled: Boolean(orgId && userId) && enabled,
   });
 }

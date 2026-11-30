@@ -9,6 +9,8 @@ import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
 export { awaitingApprovalKey } from './approvalsQueryKeys';
 import type { PushNeedingAttention, TimesheetPushState } from '@/src/lib/db/timesheetPush';
 import { listEmployeeMatchReview } from '@/src/lib/repositories/employeeMatchReview';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { reopenableOf, timesheetsAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 
 /**
  * P3b (FR-TSP-006, ADR-0059 §3.2): the ERP push is a CONSEQUENCE of approval, dispatched via the
@@ -62,9 +64,10 @@ export function useTimesheetsAwaitingApproval() {
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
 
+  const queryFn = useInboxQueryFn(() => repositories.timesheet.listAwaitingApproval(userId!, role), (inbox) => timesheetsAwaitingOf(inbox, userId!, role));
   return useQuery<TimesheetAwaitingApproval[]>({
     queryKey: awaitingApprovalKey(orgId, userId, role),
-    queryFn: () => repositories.timesheet.listAwaitingApproval(userId!, role),
+    queryFn,
     refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
     meta: POLLED_META,
     enabled: Boolean(orgId && userId),
@@ -104,9 +107,10 @@ export function useReopenableApprovedTimesheets() {
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
 
+  const queryFn = useInboxQueryFn(() => repositories.timesheet.listReopenableApproved(userId!, role), (inbox) => reopenableOf(inbox, userId!, role));
   return useQuery<ReopenableApprovedTimesheet[]>({
     queryKey: reopenableApprovedKey(orgId, userId, role),
-    queryFn: () => repositories.timesheet.listReopenableApproved(userId!, role),
+    queryFn,
     refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
     meta: POLLED_META,
     enabled: Boolean(orgId && userId),
