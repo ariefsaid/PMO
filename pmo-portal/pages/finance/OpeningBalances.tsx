@@ -6,7 +6,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useOpeningBalances } from '@/src/hooks/useOpeningBalances';
 import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
-import type { OpeningBalance, OpeningStock, OpeningWorkOrder, PastWorkOrder } from '@/src/lib/db/openingBalances';
+import type { OpeningStock, OpeningWorkOrder, PastWorkOrder } from '@/src/lib/db/openingBalances';
 import { formatCurrency, formatDay, formatNumberExact } from '@/src/lib/format';
 
 /**
@@ -32,7 +32,7 @@ function sumBy<T>(rows: T[], currency: (r: T) => string, pick: (r: T) => number)
   return [...out.entries()];
 }
 
-const Who: React.FC<{ row: OpeningBalance }> = ({ row }) => {
+const Who: React.FC<{ row: OpeningStock | OpeningWorkOrder }> = ({ row }) => {
   const { t } = useTranslation('financeHub');
   return (
     <p className="text-control text-muted-foreground">

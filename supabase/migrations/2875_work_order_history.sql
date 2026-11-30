@@ -144,7 +144,7 @@ create or replace view public.work_order_billing_lines with (security_invoker = 
    where h.reversed_at is null and h.sales_amount > 0;                                                    -- mut:history_billed
 
 -- CLI: the three past-record RPCs join the active-Admin `pmo rpc` tier. Every other endpoint and role fence is 2791's, unchanged.
--- drops: api_client_request_guard() | "'preview_stock_opening_history', 'load_stock_opening_history', 'import_work_orders', 'om_material_config', 'om_material_import', 'om_material_set_scale'];  -- 1902" | Append the three past-record RPCs.
+-- drops: api_client_request_guard() | "'preview_stock_opening_history', 'load_stock_opening_history', 'import_work_orders', 'om_material_config', 'om_material_import', 'om_material_set_scale'];" | Append the three past-record RPCs.
 create or replace function public.api_client_request_guard()
   returns void
   language plpgsql
