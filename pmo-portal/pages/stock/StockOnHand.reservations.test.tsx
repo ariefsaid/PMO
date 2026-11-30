@@ -16,7 +16,10 @@ const h = vi.hoisted(() => ({
   reorder: { worklist: vi.fn() },
   state: { on: false, figs: [] as unknown[] },
 }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: h.master, reports: h.reports, reorder: h.reorder } } }));
+vi.mock('@/src/lib/repositories', async () => {
+  const { onHandPageOver } = await import('./onHandPageDouble');
+  return { repositories: { stock: { master: h.master, reports: { ...h.reports, onHandPage: onHandPageOver((f) => h.reports.onHand(f)) }, reorder: h.reorder } } };
+});
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/hooks/useStockReservations', async (orig) => ({
