@@ -16,6 +16,7 @@
 --   drop the mut:pa_no_excess_approval line ................ AC-PAR-007 the receiving excess approval is not the role's
 --   make mut:pa_write_fence "if true then return new" ...... AC-PAR-008 cannot order / quote an overhead purchase
 --   drop the procurements_pa_project_only policy ........... AC-PAR-002 reads no overhead purchase
+--   make mut:pa_ceiling ignore the project ................ AC-PAR-002 the payment ceiling check tells nothing of an overhead purchase
 --   drop the mut:pa_sees_prices row ........................ AC-PAR-001 holds the price right / AC-PAR-005 (bill refused without it)
 begin;
 create extension if not exists pgtap;
@@ -103,6 +104,8 @@ select is((select count(*)::int from procurement_invoices where procurement_id =
 select is((select count(*)::int from payments where procurement_id = '28420000-0000-0000-0000-0000000000c8'), 0, 'AC-PAR-002 reads no payment of an overhead purchase');
 select is((select count(*)::int from procurement_invoices where procurement_id = '28420000-0000-0000-0000-0000000000c6'), 1, 'AC-PAR-002 reads the bill of a project purchase');
 select is((select amount from procurement_invoices_masked where procurement_id = '28420000-0000-0000-0000-0000000000c6'), 1000::numeric, 'AC-PAR-002 the bill amount is the real figure');
+select is((select count(*)::int from procurement_payment_within_ceiling('28420000-0000-0000-0000-0000000000c6')), 1, 'AC-PAR-006 the payment ceiling check answers for a project purchase');
+select is((select count(*)::int from procurement_payment_within_ceiling('28420000-0000-0000-0000-0000000000c8')), 0, 'AC-PAR-002 the payment ceiling check tells nothing of an overhead purchase');
 
 -- AC-PAR-003 raises a project purchase and requests approval; never one without a project
 select lives_ok($$ insert into procurements (id, org_id, project_id, title, currency, requested_by_id, vendor_id, total_value)

@@ -89,6 +89,8 @@ test('AC-PAR-013 a Project Administrator raises a project purchase and asks for 
     await expect(page.getByTestId('vi-inline-capture')).toBeVisible({ timeout: 10_000 });
     await page.getByTestId('vi-status-select').selectOption('Scheduled');
     await page.getByTestId('vi-date-input').fill('2026-11-20');
+    // The amount on the supplier's invoice: paying needs a bill that says what is owed.
+    await page.getByTestId('vi-amount-input').fill('450000');
     await page.getByTestId('vi-tax-treatment-select').selectOption('exclusive');
     await page.getByTestId('vi-tax-amount-input').fill('0');
     await page.getByTestId('btn-submit-vi-capture').click();
