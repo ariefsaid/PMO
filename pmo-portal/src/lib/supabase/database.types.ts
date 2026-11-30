@@ -30907,6 +30907,10 @@ export type Database = {
         }
         Returns: number
       }
+      calendar_tasks: {
+        Args: { p_from: string; p_project_id?: string; p_to: string }
+        Returns: Json
+      }
       can_add_incident_evidence: {
         Args: { p_incident: string }
         Returns: boolean
