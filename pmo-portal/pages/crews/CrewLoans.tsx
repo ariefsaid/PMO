@@ -111,7 +111,7 @@ export const CrewLoans: React.FC = () => {
   const crews = useCrews();
   const userId = useContext(AuthContext)?.currentUser?.id ?? null;
   const leadsACrew = !!userId && (crews.data ?? []).some((c) => c.field_controller_id === userId && !c.archived_at);
-  const scope = useSupervisorLoanCrews();
+  const scope = useSupervisorLoanCrews(on);
   const canManage = may('manage', 'crewLoan', { record: { viewOnly: realRole !== effectiveRole, leadsACrew, supervisesACrew: (scope.data?.length ?? 0) > 0 } });
   // Names for the people on the listed loans only, not the whole directory.
   const workers = useCrewWorkersByIds((loans.data ?? []).map((l) => l.worker_id), on);

@@ -19,8 +19,9 @@ const PROJECT_FINANCES_ROOT = 'project-finances';
 const namesOne = (q: { assetId?: string; projectId?: string }): boolean => Boolean(q.assetId || q.projectId);
 
 /** The register screen pages through every asset instead of treating its 200-row sentinel as the whole list.
- *  Every screen that names an asset reads through this page chain, so nothing stops silently at the first page. */
-export function useEquipmentAssetPages() {
+ *  Every screen that names an asset reads through this page chain, so nothing stops silently at the first page.
+ *  `withTotal`: also read the exact count, for the screens that print it (the register and the equipment home). */
+export function useEquipmentAssetPages({ withTotal = false }: { withTotal?: boolean } = {}) {
   const orgId = useOrgId();
   const pages = useInfiniteQuery({
     queryKey: ['equipment-assets', orgId, 'pages'],
@@ -40,7 +41,7 @@ export function useEquipmentAssetPages() {
         return undefined;
       }
     },
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && withTotal,
   });
   return { ...pages, total: count.data };
 }

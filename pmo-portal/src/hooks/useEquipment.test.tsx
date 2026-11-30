@@ -55,13 +55,14 @@ describe('AC-EQU-017 equipment hooks', () => {
     expect(equipment.listAssets).toHaveBeenNthCalledWith(2, 1);
     expect(result.current.data?.pages.flatMap((page) => page.rows.map((row) => row.id))).toEqual(['a1', 'a2']);
     expect(result.current.total).toBeUndefined();
-    expect(equipment.countAssets).toHaveBeenCalledOnce();
+    // A screen that does not print the total never asks for it.
+    expect(equipment.countAssets).not.toHaveBeenCalled();
   });
 
   it('uses the server count for the asset register total while pages are still loading', async () => {
     equipment.listAssets.mockResolvedValue({ rows: [{ id: 'a1' }], truncated: true });
     equipment.countAssets.mockResolvedValue(201);
-    const { result } = renderHook(() => useEquipmentAssetPages(), { wrapper: wrap(fresh()) });
+    const { result } = renderHook(() => useEquipmentAssetPages({ withTotal: true }), { wrapper: wrap(fresh()) });
 
     await waitFor(() => expect(result.current.total).toBe(201));
     expect(result.current.hasNextPage).toBe(true);

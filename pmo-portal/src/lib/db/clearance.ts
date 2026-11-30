@@ -54,8 +54,10 @@ export async function updateClearanceItem(id: string, patch: Partial<ClearanceIt
   assertWriteLanded(data, 'Checklist item not found, or you may not change it.');
 }
 
-export async function listClearanceSummary(): Promise<ClearanceSummaryRow[]> {
-  const { data, error } = await supabase.rpc('person_clearance_summary');
+/** `personId`: that one person's row only (the person's own page), not the whole organisation's. */
+export async function listClearanceSummary(personId?: string): Promise<ClearanceSummaryRow[]> {
+  const call = supabase.rpc('person_clearance_summary');
+  const { data, error } = await (personId ? call.eq('person_id', personId) : call);
   if (error) fail(error);
   return data ?? [];
 }
@@ -66,9 +68,12 @@ export async function listClearanceSummary(): Promise<ClearanceSummaryRow[]> {
  * `clearance_due_on(people.created_at, item.target_set_at, item.target_days, org zone)`, computed in the database;
  * done items are already excluded there. Ordered by (person, item), a total unique order, so offset paging is safe.
  */
-export async function listPersonClearanceDue(): Promise<PersonClearanceDueRow[]> {
-  const rows = await fetchAllPages((from, to) => supabase.rpc('person_clearance_due')
-    .order('person_id', { ascending: true }).order('item_id', { ascending: true }).range(from, to));
+export async function listPersonClearanceDue(personId?: string): Promise<PersonClearanceDueRow[]> {
+  const rows = await fetchAllPages((from, to) => {
+    const call = supabase.rpc('person_clearance_due');
+    return (personId ? call.eq('person_id', personId) : call)
+      .order('person_id', { ascending: true }).order('item_id', { ascending: true }).range(from, to);
+  });
   // `returns table` states no nullability, so the generated row marks every column NOT NULL; `due_on` is only
   // absent when the database's own rule yields no day, and this read keeps it null rather than inventing one.
   return rows.map((row) => ({ personId: row.person_id, itemId: row.item_id, dueOn: row.due_on ?? null, overdue: row.overdue === true }));

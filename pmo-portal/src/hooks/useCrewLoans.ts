@@ -27,6 +27,7 @@ export function useCrewLoanMutations() {
   };
 }
 
-export function useSupervisorLoanCrews() {
- return useOrgQuery(['supervisor-loan-crews'], () => crewLoanRepository.supervisorCrews());
+/** `on`: the loans switch; while it is off the section renders nothing, so nothing is read. */
+export function useSupervisorLoanCrews(on = true) {
+ return useOrgQuery(['supervisor-loan-crews'], () => crewLoanRepository.supervisorCrews(), { enabled: on });
 }
