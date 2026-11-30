@@ -50,8 +50,13 @@ second-with-HTTP-cache-evicted and no-signal opens on the slow-device profile an
 
 `docs/perf/read-budget.json` records the measured first-screen and whole-screen data reads for
 all 563 openable role-route pairs from the 29 November sweep. Targets are 8 first / 15 total.
-The first phase ends after data settles (800 ms quiet and no visible loading indicator);
-the total phase scrolls every main scroll container in viewport-sized steps to the bottom.
+The first phase ends when the route content first appears, with no loading indicator. A browser
+mutation observer snapshots started reads at that instant, before background reads settle.
+The total phase waits for 800 ms of data quiet and scrolls every main scroll container to the bottom.
+Each pair declares `expectedOutcome`: content, or a denied/error screen required by its access rules.
+The fixed rich-seed catalogue expects denial for the engineer purchase-order print pair;
+that pair stops at its denied state and budgets reads started up to that point.
+Initialization attempts every pair and reports all failing URLs before exiting; it never writes a partial baseline.
 Fetch/XHR reads include PostgREST, RPC, functions and storage, excluding auth and preflight.
 HTTP cache is disabled; each measurement gets a fresh browser context.
 

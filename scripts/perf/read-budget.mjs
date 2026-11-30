@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { compareBudget, lowerBudget, measureReads } from './read-budget-core.mjs';
+import { compareBudget, lowerBudget, measureReads, measurePairs, expectedOutcome } from './read-budget-core.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const budgetPath = `${root}docs/perf/read-budget.json`;
@@ -20,9 +20,9 @@ if (process.argv.includes('--prepare')) process.exit(0);
 const { chromium } = createRequire(`${root}pmo-portal/package.json`)('@playwright/test');
 const browser = await chromium.launch();
 export const accounts = { admin: 'admin@acme.test', executive: 'exec@acme.test', finance: 'finance@acme.test', pm: 'pm@acme.test', engineer: 'engineer@acme.test', field: 'lf-field_user-1@perf.test' };
-const results = [];
 try {
   const sessions = {};
+  const sessionErrors = {};
   for (const [role, email] of Object.entries(accounts)) {
     const ctx = await browser.newContext();
     try {
@@ -34,31 +34,36 @@ try {
       await page.waitForURL((url) => !url.pathname.startsWith('/login'));
       await page.waitForLoadState('networkidle');
       sessions[role] = await ctx.storageState();
-    } finally { await ctx.close(); }
+    } catch (error) { sessionErrors[role] = error.message; } finally { await ctx.close(); }
   }
-  let cursor = 0;
+  const initialize = process.argv.includes('--initialize');
+  if (initialize && (budget.baseline || process.env.PERF_ROUTE)) throw new Error('initialization requires a complete, previously unmeasured baseline');
   const selected = budget.routes.filter((row) => !process.env.PERF_ROUTE || row.route.includes(process.env.PERF_ROUTE));
-  await Promise.all([0, 1].map(async () => {
-    while (cursor < selected.length) {
-      const ceiling = selected[cursor++];
-      const route = routes.find((row) => row.label === ceiling.route);
-      if (!route || route.missing) throw new Error(`missing fixture: ${ceiling.route}`);
+  const { results, failures: loadFailures } = await measurePairs(selected, async (ceiling) => {
+    const route = routes.find((row) => row.label === ceiling.route);
+    const url = `${base}${route?.path ?? ceiling.route}`;
+    try {
+      if (!route || route.missing) throw new Error('missing seed fixture');
+      if (sessionErrors[ceiling.role]) throw new Error(`sign-in failed: ${sessionErrors[ceiling.role]}`);
+      if (ceiling.expectedOutcome !== expectedOutcome(ceiling.route, ceiling.role)) throw new Error('catalogue outcome disagrees with access contract');
       const ctx = await browser.newContext({ storageState: sessions[ceiling.role], viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', timezoneId: 'UTC', locale: 'en-US' });
       try {
         const page = await ctx.newPage();
         const cdp = await ctx.newCDPSession(page);
         await cdp.send('Network.enable');
         await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-        const actual = await measureReads(page, `${base}${route.path}`, 'http://127.0.0.1:54321');
-        results.push({ route: ceiling.route, role: ceiling.role, ...actual });
-        appendFileSync(`${process.env.PERF_OUTPUT}/measurements.jsonl`, `${JSON.stringify(results.at(-1))}\n`);
-        console.log(`${ceiling.role} ${ceiling.route} first=${actual.first} total=${actual.total}`);
+        const actual = await measureReads(page, url, 'http://127.0.0.1:54321', ceiling.expectedOutcome);
+        appendFileSync(`${process.env.PERF_OUTPUT}/measurements.jsonl`, `${JSON.stringify({ route: ceiling.route, role: ceiling.role, expectedOutcome: ceiling.expectedOutcome, ...actual })}\n`);
+        console.log(`${ceiling.role} ${ceiling.route} first=${actual.first} total=${actual.total} outcome=${ceiling.expectedOutcome}`);
+        return { expectedOutcome: ceiling.expectedOutcome, ...actual };
       } finally { await ctx.close(); }
-    }
-  }));
+    } catch (error) { throw new Error(`${url}: ${error.message}`, { cause: error }); }
+  });
   writeFileSync(`${process.env.PERF_OUTPUT}/measurements.json`, JSON.stringify(results, null, 2));
-  const initialize = process.argv.includes('--initialize');
-  if (initialize && (budget.baseline || process.env.PERF_ROUTE)) throw new Error('initialization requires a complete, previously unmeasured baseline');
+  writeFileSync(`${process.env.PERF_OUTPUT}/failures.json`, JSON.stringify(loadFailures, null, 2));
+  const table = ['| Route | Role | Outcome | First | Total | Gap to 8 | Gap to 15 |', '|---|---|---|---:|---:|---:|---:|', ...results.map((r) => `| ${r.route} | ${r.role} | ${r.expectedOutcome} | ${r.first} | ${r.total} | ${Math.max(0, r.first - 8)} | ${Math.max(0, r.total - 15)} |`)];
+  writeFileSync(`${process.env.PERF_OUTPUT}/table.md`, `${table.join('\n')}\n`);
+  if (loadFailures.length) throw new Error(`${loadFailures.length} pairs failed after measuring all ${selected.length}:\n${loadFailures.join('\n')}`);
   const failures = [];
   budget.routes = budget.routes.map((ceiling) => {
     const actual = results.find((r) => r.route === ceiling.route && r.role === ceiling.role);
@@ -69,7 +74,5 @@ try {
   });
   if (initialize) budget.baseline = process.env.PERF_BASE_SHA ?? 'origin/dev';
   if (initialize || process.argv.includes('--write')) writeFileSync(budgetPath, `${JSON.stringify(budget, null, 2)}\n`);
-  const table = ['| Route | Role | First | Total | Gap to 8 | Gap to 15 |', '|---|---|---:|---:|---:|---:|', ...results.map((r) => `| ${r.route} | ${r.role} | ${r.first} | ${r.total} | ${Math.max(0, r.first - 8)} | ${Math.max(0, r.total - 15)} |`)];
-  writeFileSync(`${process.env.PERF_OUTPUT}/table.md`, `${table.join('\n')}\n`);
   if (failures.length) throw new Error(failures.join('\n'));
 } finally { await browser.close(); }

@@ -4,7 +4,7 @@ import { test, expect, type Browser, type BrowserContext } from '@playwright/tes
 import { readFileSync } from 'node:fs';
 import { compareBudget, measureReads } from '../../scripts/perf/read-budget-core.mjs';
 
-interface Ceiling { route: string; role: string; first: number; total: number }
+interface Ceiling { route: string; role: string; first: number; total: number; expectedOutcome: 'content' | 'denied' }
 const budget = JSON.parse(readFileSync(new URL('../../docs/perf/read-budget.json', import.meta.url), 'utf8'));
 const full = process.env.PERF_BUDGET_FULL === '1';
 const ranked: Ceiling[] = [...budget.routes].sort((a, b) => b.total - a.total || b.first - a.first);
@@ -46,7 +46,7 @@ for (const ceiling of rows) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-    const actual = await measureReads(page, new URL(route, baseURL).href, 'http://127.0.0.1:54321');
+    const actual = await measureReads(page, new URL(route, baseURL).href, 'http://127.0.0.1:54321', ceiling.expectedOutcome);
     expect(compareBudget(actual, ceiling), `${ceiling.role} ${ceiling.route}`).toEqual([]);
     } finally { await context.close(); }
   });

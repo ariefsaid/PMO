@@ -1,4 +1,4 @@
-/* global document, location */
+/* global document, location, window, MutationObserver, requestAnimationFrame, XMLHttpRequest */
 /** Count the sweep's data endpoints, including RPC POSTs, excluding auth/static/preflight. */
 export function readName(url, method, origin) {
   const u = new URL(url);
@@ -32,17 +32,83 @@ export function validateRatchet(before, after) {
   }
 }
 
-export function screenReady() {
-const main = document.querySelector('main');
-if (!main || main.querySelector('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')) return false;
-if ([...main.querySelectorAll('[role="status"]')].some((el) => /loading|memuat/iu.test(el.textContent ?? ''))) return false;
-const heading = [...main.querySelectorAll('h1:not(.sr-only)')].some((el) => el.getBoundingClientRect().height > 0);
-// Only these two sweep routes lack an h1. Do not accept the empty auth/suspense shell.
-return heading || (['/', '/finance'].includes(location.pathname) && main.textContent.trim().length > 200);
+/** Fixed rich-seed access contract: legacy Engineer/field roles do not see prices.
+ * PurchaseOrderPrint reads purchase_orders, whose shipped restrictive price gate denies these roles.
+ */
+export function expectedOutcome(route, role) {
+  return route === '/procurement/:procurementId/purchase-orders/:orderId/print'
+    && ['engineer', 'field'].includes(role) ? 'denied' : 'content';
+}
+
+export function screenReady(outcome = 'content') {
+  const main = document.querySelector('main');
+  if (!main || main.querySelector('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')) return false;
+  if ([...main.querySelectorAll('[role="status"]')].some((el) => /loading|memuat/iu.test(el.textContent ?? ''))) return false;
+  const visible = (el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().width > 0;
+  const alert = [...main.querySelectorAll('[role="alert"]')].some(visible);
+  const headings = [...main.querySelectorAll('h1:not(.sr-only)')].filter(visible);
+  const deniedHeading = headings.some((el) => /no access|access denied|not found|tidak.*akses/iu.test(el.textContent ?? ''));
+  if (outcome === 'denied') return alert || deniedHeading;
+  if (alert || deniedHeading) return false;
+  return headings.length > 0 || (['/', '/finance'].includes(location.pathname) && main.textContent.trim().length > 200);
+}
+
+/** Installed before navigation. The mutation callback snapshots started reads at first content,
+ * independently of pending background requests and the later settle/scroll phase. */
+export function installReadObserver(apiOrigin, outcome, ready, nameOfRead) {
+  const state = window.__readBudget = { first: null, started: 0 };
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const value = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(value, window.location?.href ?? apiOrigin).href;
+    const method = init?.method ?? input?.method ?? 'GET';
+    if (nameOfRead(url, method, apiOrigin)) state.started++;
+    return originalFetch(input, init);
+  };
+  if (typeof XMLHttpRequest !== 'undefined') {
+    const requests = new WeakMap();
+    const open = XMLHttpRequest.prototype.open;
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url, ...args) {
+      requests.set(this, { method, url: new URL(url, location.href).href });
+      return open.call(this, method, url, ...args);
+    };
+    XMLHttpRequest.prototype.send = function (...args) {
+      const request = requests.get(this);
+      if (request && nameOfRead(request.url, request.method, apiOrigin)) state.started++;
+      return send.apply(this, args);
+    };
+  }
+  const observer = new MutationObserver(check);
+  function check() {
+    if (state.first !== null || !ready(outcome)) return;
+    state.first = state.started;
+    observer.disconnect();
+  }
+  observer.observe(document, { childList: true, subtree: true, characterData: true, attributes: true });
+  function frame() { check(); if (state.first === null) requestAnimationFrame(frame); }
+  requestAnimationFrame(frame);
+}
+
+/** A bad route must not prevent measurement of the remaining catalogue pairs. */
+export async function measurePairs(pairs, measure) {
+  const results = [];
+  const failures = [];
+  let cursor = 0;
+  await Promise.all([0, 1].map(async () => {
+    while (cursor < pairs.length) {
+      const row = pairs[cursor++];
+      try { results.push({ route: row.route, role: row.role, ...await measure(row) }); }
+      catch (error) { failures.push(`${row.route} ${row.role}: ${error.message}`); }
+    }
+  }));
+  return { results, failures };
 }
 
 /** Fail on incomplete loads; never turn a timeout into a misleading low count. */
-export async function measureReads(page, url, apiOrigin) {
+export async function measureReads(page, url, apiOrigin, outcome = 'content') {
+  if (!['content', 'denied'].includes(outcome)) throw new Error(`invalid expected outcome: ${outcome}`);
+  await page.addInitScript(`(${installReadObserver.toString()})(${JSON.stringify(apiOrigin)}, ${JSON.stringify(outcome)}, ${screenReady.toString()}, ${readName.toString()});`);
   const reads = [];
   const pending = new Set();
   let last = Date.now();
@@ -57,7 +123,7 @@ export async function measureReads(page, url, apiOrigin) {
   const settle = async () => {
     const deadline = Date.now() + 30000;
     while (Date.now() < deadline) {
-      const ready = await page.evaluate(screenReady);
+      const ready = await page.evaluate(screenReady, outcome);
       if (ready && reads.length && !pending.size && Date.now() - last >= 800) return;
       await page.waitForTimeout(100);
     }
@@ -66,9 +132,22 @@ export async function measureReads(page, url, apiOrigin) {
   };
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded' });
+    if (outcome === 'denied') {
+      const deadline = Date.now() + 30000;
+      while (Date.now() < deadline) {
+        const first = await page.evaluate(() => window.__readBudget?.first);
+        if (Number.isInteger(first)) {
+          if (new URL(page.url()).pathname !== new URL(url).pathname || first > reads.length) throw new Error(`invalid denied snapshot: ${url}`);
+          return { first, total: first, names: reads.slice(0, first) };
+        }
+        await page.waitForTimeout(100);
+      }
+      throw new Error(`expected denied state did not appear: ${url}`);
+    }
     await settle();
     if (new URL(page.url()).pathname !== new URL(url).pathname) throw new Error(`redirected: ${page.url()}`);
-    const first = reads.length;
+    const first = await page.evaluate(() => window.__readBudget?.first);
+    if (!Number.isInteger(first) || first > reads.length) throw new Error(`missing/invalid first-content snapshot: ${url}`);
     for (let step = 0; step < 1000; step++) {
       const moved = await page.evaluate(() => {
         let changed = false;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readName, compareBudget, lowerBudget, measureReads, screenReady, validateRatchet } from './read-budget-core.mjs';
+import { readName, compareBudget, lowerBudget, measureReads, screenReady, validateRatchet, installReadObserver, expectedOutcome, measurePairs } from './read-budget-core.mjs';
 
 test('counts sweep data endpoints, excluding auth, static and preflight', () => {
   for (const path of ['/rest/v1/projects', '/rest/v1/rpc/totals', '/functions/v1/report', '/storage/v1/object/a']) {
@@ -24,9 +24,10 @@ test('ratchet lowers phases independently, never raises, preserves metadata', ()
 import { EventEmitter } from 'node:events';
 function fakePage(finish = true) {
   const page = new EventEmitter();
+  page.addInitScript = async () => {};
   page.waitForTimeout = async () => {};
   page.url = () => 'http://localhost:4173/projects';
-  page.evaluate = async (fn) => fn.toString().includes('let changed') ? false : true;
+  page.evaluate = async (fn) => fn.toString().includes('__readBudget') ? 1 : fn.toString().includes('let changed') ? false : true;
   page.goto = async () => {
     const request = { resourceType: () => 'fetch', url: () => 'http://127.0.0.1:54321/rest/v1/projects', method: () => 'GET' };
     page.emit('request', request);
@@ -57,7 +58,7 @@ test('empty bootstrap shell is never a settled screen', (t) => {
   globalThis.location = { pathname: '/calendar' };
   t.after(() => { if (oldDocument === undefined) delete globalThis.document; else globalThis.document = oldDocument; if (oldLocation === undefined) delete globalThis.location; else globalThis.location = oldLocation; });
   assert.equal(screenReady(), false);
-  main.querySelectorAll = (selector) => selector.startsWith('h1') ? [{ getBoundingClientRect: () => ({ height: 24 }) }] : [];
+  main.querySelectorAll = (selector) => selector.startsWith('h1') ? [{ getBoundingClientRect: () => ({ height: 24, width: 120 }) }] : [];
   assert.equal(screenReady(), true);
 });
 
@@ -75,7 +76,10 @@ test('catalogue resolves seeded detail routes and flags absent fixtures', async 
   const { resolveIds, buildRoutes } = await import(`./read-budget-routes.mjs?unit=${Date.now()}`);
   const routes = buildRoutes(resolveIds());
   const catalogue = JSON.parse(readFileSync(new URL('../../docs/perf/read-budget.json', import.meta.url), 'utf8'));
-  for (const row of catalogue.routes) assert.ok(routes.some((route) => route.label === row.route), `missing sweep route: ${row.route}`);
+  for (const row of catalogue.routes) {
+    assert.ok(routes.some((route) => route.label === row.route), `missing sweep route: ${row.route}`);
+    assert.equal(row.expectedOutcome, expectedOutcome(row.route, row.role));
+  }
   assert.ok(routes.every((route) => !route.missing));
   assert.equal(routes.find((route) => route.label === '/companies/:companyId').path, '/companies/fixture-id');
   assert.equal(buildRoutes({}).find((route) => route.label === '/companies/:companyId').missing, true);
@@ -86,4 +90,84 @@ test('ceiling raises require a new written reason and rows cannot disappear', ()
   assert.throws(() => validateRatchet(before, { routes: [] }), /removed/);
   assert.throws(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 9, total: 15 }] }), /reason/);
   assert.doesNotThrow(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 9, total: 15, reason: 'Approved additional summary data.' }] }));
+});
+
+test('first snapshots three reads at content, total includes five later reads', async (t) => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => now += 1000);
+  const page = fakePage();
+  page.addInitScript = async () => {};
+  page.evaluate = async (fn) => fn.toString().includes('__readBudget') ? 3 : fn.toString().includes('let changed') ? false : true;
+  page.goto = async () => {
+    for (let i = 0; i < 8; i++) {
+      const request = { resourceType: () => 'fetch', url: () => 'http://127.0.0.1:54321/rest/v1/projects', method: () => 'GET' };
+      page.emit('request', request); page.emit('requestfinished', request);
+    }
+  };
+  const actual = await measureReads(page, page.url(), 'http://127.0.0.1:54321');
+  assert.equal(actual.first, 3);
+  assert.equal(actual.total, 8);
+});
+
+test('browser observer binds the first snapshot to content, before later fetches', async (t) => {
+  const originals = Object.fromEntries(['window', 'MutationObserver', 'requestAnimationFrame', 'fetch'].map((key) => [key, globalThis[key]]));
+  t.after(() => { for (const [key, value] of Object.entries(originals)) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } });
+  globalThis.window = globalThis;
+  globalThis.fetch = async () => ({});
+  let check;
+  globalThis.MutationObserver = class { constructor(callback) { check = callback; } observe() {} disconnect() {} };
+  globalThis.requestAnimationFrame = () => 0;
+  const oldDocument = globalThis.document;
+  globalThis.document = {};
+  t.after(() => { if (oldDocument === undefined) delete globalThis.document; else globalThis.document = oldDocument; delete globalThis.__readBudget; });
+  let visible = false;
+  installReadObserver('http://127.0.0.1:54321', 'content', () => visible, readName);
+  for (let i = 0; i < 3; i++) await fetch('http://127.0.0.1:54321/rest/v1/projects');
+  visible = true; check();
+  for (let i = 0; i < 5; i++) await fetch('http://127.0.0.1:54321/rest/v1/projects');
+  await fetch('/locales/en/common.json');
+  await fetch('http://127.0.0.1:54321/auth/v1/token');
+  assert.deepEqual(globalThis.__readBudget, { first: 3, started: 8 });
+});
+
+test('expected denied pairs come from price access, not observed failures', () => {
+  const route = '/procurement/:procurementId/purchase-orders/:orderId/print';
+  assert.equal(expectedOutcome(route, 'engineer'), 'denied');
+  assert.equal(expectedOutcome(route, 'field'), 'denied');
+  for (const role of ['admin', 'executive', 'finance', 'pm']) assert.equal(expectedOutcome(route, role), 'content');
+  assert.equal(expectedOutcome('/projects', 'engineer'), 'content');
+});
+
+test('measurement continues after failures and preserves every failing URL', async () => {
+  const pairs = [{ route: '/one', role: 'admin' }, { route: '/two', role: 'pm' }, { route: '/three', role: 'finance' }];
+  const seen = [];
+  const result = await measurePairs(pairs, async (row) => {
+    seen.push(row.route);
+    if (row.route !== '/two') throw new Error(`http://localhost${row.route}: failed`);
+    return { first: 3, total: 8 };
+  });
+  assert.deepEqual(seen.sort(), ['/one', '/three', '/two']);
+  assert.equal(result.results.length, 1);
+  assert.equal(result.failures.length, 2);
+  assert.match(result.failures.join(' '), /http:\/\/localhost\/one.*http:\/\/localhost\/three/);
+});
+
+test('an error screen is ready only for a declared denied pair', (t) => {
+  const oldDocument = globalThis.document;
+  globalThis.document = { querySelector: () => ({
+    querySelector: () => null,
+    querySelectorAll: (selector) => selector === '[role="alert"]' ? [{ getBoundingClientRect: () => ({ height: 30, width: 200 }) }] : [],
+  }) };
+  t.after(() => { if (oldDocument === undefined) delete globalThis.document; else globalThis.document = oldDocument; });
+  assert.equal(screenReady('denied'), true);
+  assert.equal(screenReady('content'), false);
+});
+
+test('denied reads are budgeted up to the declared error state', async (t) => {
+  let now = 0;
+  t.mock.method(Date, 'now', () => now += 1000);
+  const page = fakePage();
+  const actual = await measureReads(page, page.url(), 'http://127.0.0.1:54321', 'denied');
+  assert.equal(actual.first, 1);
+  assert.equal(actual.total, 1);
 });
