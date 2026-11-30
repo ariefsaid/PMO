@@ -11,6 +11,8 @@ export interface ReturnableLine { itemId: string; itemCode: string; itemName: st
 export interface WoTransferInput {
   warehouseId: string; fromWorkOrderId: string; toWorkOrderId: string; note: string; disciplineId: string | null;
   lines: { itemId: string; quantity: string; boqItemId: string | null }[];
+  /** The signed paper (#3141): staged under the caller's own pending path, then linked by the RPC to both halves before they post. */
+  paper?: { file: File; orgId: string; userId: string } | null;
 }
 export interface WoTransferHalf { id: string; number: string; kind: 'return' | 'issue'; status: string; workOrderId: string | null }
 export interface WoTransfer {
@@ -44,11 +46,22 @@ export async function getReturnable(workOrderId: string): Promise<ReturnableLine
   }));
 }
 
+/** Upload the paper to {org}/pending/{user}/{token}/{name}; only its uploader reads it until the move links it (migration 2945). */
+async function stagePaper(p: NonNullable<WoTransferInput['paper']>): Promise<string> {
+  const safeName = p.file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-160) || 'attachment';
+  const path = `${p.orgId}/pending/${p.userId}/${crypto.randomUUID()}/${safeName}`;
+  // ponytail: a move refused after this upload leaves the staged file private to its uploader; nothing sweeps it yet.
+  const { error } = await supabase.storage.from('stock-documents').upload(path, p.file);
+  if (error) throw toAppError(error);
+  return path;
+}
+
 export async function postWorkOrderTransfer(i: WoTransferInput, requestId: string): Promise<string> {
+  const paperPath = i.paper ? await stagePaper(i.paper) : null;
   const { data, error } = await supabase.rpc('post_stock_wo_transfer', {
     p_header: {
       warehouse_id: i.warehouseId, from_work_order_id: i.fromWorkOrderId, to_work_order_id: i.toWorkOrderId,
-      note: i.note.trim() || null, discipline_id: i.disciplineId,
+      note: i.note.trim() || null, discipline_id: i.disciplineId, ...(paperPath ? { paper_path: paperPath } : {}),
     },
     p_lines: i.lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity, ...(l.boqItemId ? { boq_item_id: l.boqItemId } : {}) })),
     p_client_request_id: requestId,

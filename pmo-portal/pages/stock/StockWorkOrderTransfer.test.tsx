@@ -86,9 +86,20 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move to the other work order' }));
     await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
-    expect(h.post.mock.calls[0][0]).toEqual({ warehouseId: 'w1', fromWorkOrderId: 'wa', toWorkOrderId: 'wb', note: '', disciplineId: null, lines: [{ itemId: 'i1', quantity: '2', boqItemId: 'e1' }] });
+    expect(h.post.mock.calls[0][0]).toEqual({ warehouseId: 'w1', fromWorkOrderId: 'wa', toWorkOrderId: 'wb', note: '', disciplineId: null, lines: [{ itemId: 'i1', quantity: '2', boqItemId: 'e1' }], paper: null });
     expect(h.post.mock.calls[0][1]).toMatch(/[0-9a-f-]{36}/);
     await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/stock/work-order-transfer/wot-1'));
+  });
+
+  it('AC-WOT-020 the storekeeper attaches the signed paper on the form and the move carries it', async () => {
+    renderPage();
+    await fill('2');
+    const file = new File(['x'], 'signed.pdf', { type: 'application/pdf' });
+    await userEvent.upload(screen.getByLabelText('Signed paper'), file);
+    await userEvent.click(screen.getByRole('button', { name: 'Move to the other work order' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move to the other work order' }));
+    await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
+    expect(h.post.mock.calls[0][0].paper).toEqual({ file, orgId: 'org-1', userId: 'me' });
   });
 
   it('AC-WOT-017 every work-order transfer string and refusal exists in English and Bahasa Indonesia', () => {

@@ -123,6 +123,10 @@ unedited). With the setting on, the one visible entry is the link "Move leftover
 | AC-WOT-017 | Given the strings, then every key exists in `en` and `id`, and no view-only or non-keeper sees the entry point. | Unit |
 | AC-WOT-019 | Given the setting off (default), then the RPC is refused `STK_WOT_OFF` and the link and routes do not render; only an Admin turns it on or off, each change audited, a repeat is a no-op, another organisation is unaffected. | pgTAP + Unit |
 | AC-WOT-018 | Given a keeper on a phone viewport, when moving leftover from A to B and opening the WOT, then both work orders' balances change as stated and the WOT shows both halves. | E2E (one journey) |
+| AC-WOT-020 | Given proof timing before_posting and issues needing their signed document, when the storekeeper chooses the signed paper on the move form and moves, then both halves post and each carries that paper. | pgTAP + E2E |
+| AC-WOT-021 | Given a storekeeper, then they stage a paper only under their own organisation and their own user segment of the pending path. | pgTAP |
+| AC-WOT-022 | Given a pending path staged by another user or under another organisation, or with no uploaded object, then the move is refused `STK_FILE_MISSING` and leaves no transfer. | pgTAP |
+| AC-WOT-023 | Given a staged paper, then before linking only its uploader reads it; once linked, readers of the document read it; another organisation never does. | pgTAP |
 
 ## 7. Mutation checks (written now; run on the integration branch)
 Each is broken, the named AC must go red, then restored (`supabase/tests/1310_stock_wo_transfer.test.sql`, `1311_stock_wo_transfer_balances.test.sql`, `1314_stock_wo_transfer_setting.test.sql`):
@@ -141,3 +145,7 @@ is a transfer, or a plain issue to B). Reservations (#2693). Editing or cancelli
 2. The cancelled-work-order refusal stays as the existing rule; recorded as a known limit with its error (decision 9).
 3. Moves between projects stay refused (`STK_WOT_PROJECT`).
 4. The entry stays off until an Admin turns on the organisation setting (decision 10, FR-WOT-014, AC-WOT-019).
+
+## 10. Paper before posting (#3141, 2026-12-01)
+
+The move creates and posts both halves in one call, so its paper cannot be uploaded under a document path first. The form uploads the chosen file to a pending path in the stock-documents bucket, `{org}/pending/{uploader}/{token}/{filename}` (migration 2945): only the uploader may add one, only under their own organisation and their own user segment, and it reads only to them until linked. The move names that path as `paper_path`; `post_stock_wo_transfer` (2946) links it to both halves before posting them, inside the same transaction, and the file-link guard refuses a pending path whose user segment is not the caller or whose organisation is not the caller's, so a refused link rolls the whole move back. Once linked, it reads to anyone who reads either half. A staged paper is never deleted through the API; an abandoned one stays private to its uploader. Chosen over attaching after posting because the organisation's rule is proof *before* posting.

@@ -2,7 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, ConfirmDialog, FormActions, FormGrid, ListState, MobileActionBar, PageHeader, SelectField, TextField, useToast } from '@/src/components/ui';
-import { FormErrorStrip } from '@/src/components/ui/FormFields';
+import { FileInput, FormErrorStrip } from '@/src/components/ui/FormFields';
+import { useAuth } from '@/src/auth/useAuth';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useIssuableProjects, useMyStockLocations, useStockWarehouses } from '@/src/hooks/useStock';
@@ -34,6 +35,8 @@ const StockWorkOrderTransfer: React.FC = () => {
   const [to, setTo] = useState('');
   const [location, setLocation] = useState('');
   const [note, setNote] = useState('');
+  const [paper, setPaper] = useState<File | null>(null);
+  const me = useAuth().currentUser;
   const [lines, setLines] = useState<LineState[]>([{ key: 1, itemId: '', quantity: '' }]);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -84,6 +87,7 @@ const StockWorkOrderTransfer: React.FC = () => {
       const id = await stockWorkOrderTransferRepository.post({
         warehouseId: location, fromWorkOrderId: from, toWorkOrderId: to, note, disciplineId: null,
         lines: lines.map((l) => ({ itemId: l.itemId, quantity: normalizeDecimal(l.quantity), boqItemId: held.get(l.itemId)?.boqItemId ?? null })),
+        paper: paper && me ? { file: paper, orgId: me.org_id, userId: me.id } : null,
       }, requestId.current);
       await refresh();
       toast(t('workOrderTransfer.postedToast'), '', 'success');
@@ -120,6 +124,11 @@ const StockWorkOrderTransfer: React.FC = () => {
         })}</ul>
         <Button variant="outline" onClick={() => setLines((ls) => [...ls, { key: nextKey.current++, itemId: '', quantity: '' }])}>{t('form.addLine')}</Button>
         <TextField label={t('form.note')} value={note} onChange={setNote} />
+        <div className="space-y-1">
+          <label htmlFor="wot-paper" className="block text-sm">{t('workOrderTransfer.paper')}</label>
+          <FileInput id="wot-paper" aria-describedby="wot-paper-help" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setPaper(e.currentTarget.files?.[0] ?? null)} />
+          <p id="wot-paper-help" className="text-sm text-muted-foreground">{t('workOrderTransfer.paperHelp')}</p>
+        </div>
         <MobileActionBar className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0">
           <FormActions submitLabel={t('workOrderTransfer.move')} cancelLabel={t('actions.cancel')} onCancel={() => navigate('/stock/documents')} loading={busy} />
         </MobileActionBar>

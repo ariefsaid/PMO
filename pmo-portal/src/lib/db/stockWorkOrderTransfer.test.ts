@@ -6,13 +6,15 @@ const h = vi.hoisted(() => {
   const maybeSingle = vi.fn(async () => queue.shift() ?? { data: null, error: null });
   const query: Record<string, unknown> = {};
   Object.assign(query, { select: () => query, order: () => query, eq: () => query, limit: () => query, maybeSingle, then: (r: (v: unknown) => void) => r(queue.shift() ?? { data: [], error: null }) });
-  return { rpc, queue, query };
+  const upload = vi.fn(async (): Promise<{ data: unknown; error: unknown }> => ({ data: {}, error: null }));
+  const bucket = vi.fn(() => ({ upload }));
+  return { rpc, queue, query, upload, bucket };
 });
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: () => h.query } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: () => h.query, storage: { from: h.bucket } } }));
 
 import { getReturnable, getWoTransfersEnabled, getWorkOrderTransfer, postWorkOrderTransfer, setWoTransfersEnabled } from './stockWorkOrderTransfer';
 
-beforeEach(() => { h.queue.length = 0; h.rpc.mockClear(); });
+beforeEach(() => { h.queue.length = 0; h.rpc.mockClear(); h.upload.mockClear(); h.upload.mockResolvedValue({ data: {}, error: null }); });
 
 describe('stockWorkOrderTransfer DAL (AC-WOT-016)', () => {
   it('AC-WOT-016 post maps the form to the RPC: location, both work orders, trimmed note, decimal-string lines, the work item only when known, one request id', async () => {
@@ -27,6 +29,21 @@ describe('stockWorkOrderTransfer DAL (AC-WOT-016)', () => {
       p_lines: [{ item_id: 'i1', quantity: '2.5', boq_item_id: 'e1' }, { item_id: 'i2', quantity: '1' }],
       p_client_request_id: 'req-1',
     });
+  });
+  it('AC-WOT-020 a chosen paper is staged under the caller\'s own pending path first, and the move names that path', async () => {
+    h.queue.push({ data: 'wot-2', error: null });
+    const file = new File(['x'], 'signed form.pdf', { type: 'application/pdf' });
+    await postWorkOrderTransfer({ warehouseId: 'w', fromWorkOrderId: 'a', toWorkOrderId: 'b', note: '', disciplineId: null, lines: [], paper: { file, orgId: 'org-1', userId: 'me' } }, 'r');
+    expect(h.bucket).toHaveBeenCalledWith('stock-documents');
+    const path = (h.upload.mock.calls[0] as unknown as [string, File])[0];
+    expect(path).toMatch(/^org-1\/pending\/me\/[0-9a-f-]{36}\/signed_form\.pdf$/);
+    expect(h.rpc).toHaveBeenCalledWith('post_stock_wo_transfer', expect.objectContaining({ p_header: expect.objectContaining({ paper_path: path }) }));
+  });
+  it('AC-WOT-020 a failed upload stops the move before it is posted', async () => {
+    h.upload.mockResolvedValueOnce({ data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } });
+    const file = new File(['x'], 'p.pdf', { type: 'application/pdf' });
+    await expect(postWorkOrderTransfer({ warehouseId: 'w', fromWorkOrderId: 'a', toWorkOrderId: 'b', note: '', disciplineId: null, lines: [], paper: { file, orgId: 'o', userId: 'u' } }, 'r')).rejects.toBeTruthy();
+    expect(h.rpc).not.toHaveBeenCalled();
   });
   it('AC-WOT-004 a refusal reaches the caller as a code-bearing error', async () => {
     h.queue.push({ data: null, error: { message: 'STK_WOT_EXCEEDS: the work order holds 3 of this item, requested 4', code: 'P0001' } });

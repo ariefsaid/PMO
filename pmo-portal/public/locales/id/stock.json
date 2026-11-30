@@ -965,6 +965,8 @@
     "woPlaceholder": "Pilih $t(common:terms.clientWorkOrder)",
     "location": "Lokasi material",
     "locationHelp": "Lokasi lapangan, yard, atau staging proyek ini yang Anda kelola.",
+    "paper": "Kertas bertanda tangan",
+    "paperHelp": "Lampirkan bila organisasi Anda meminta kertas sebelum diposting.",
     "itemPlaceholder": "Pilih barang",
     "available": "Dipegang $t(common:terms.clientWorkOrder): {{qty}} {{unit}}",
     "nothingHeld": "$t(common:terms.clientWorkOrder) ini tidak memegang material yang dapat dipindahkan.",

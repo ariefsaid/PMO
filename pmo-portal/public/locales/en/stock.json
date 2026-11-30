@@ -965,6 +965,8 @@
     "woPlaceholder": "Choose a work order",
     "location": "Where the material is",
     "locationHelp": "A site, yard or staging location of this project that you keep.",
+    "paper": "Signed paper",
+    "paperHelp": "Attach it when your organisation needs the paper before posting.",
     "itemPlaceholder": "Choose an item",
     "available": "Held by the work order: {{qty}} {{unit}}",
     "nothingHeld": "This work order holds no material that can be moved.",
