@@ -63,8 +63,8 @@ HTTP cache is disabled; each measurement gets a fresh browser context.
 Under `scripts/with-db-lock.sh`, with a production preview and the rich performance seeds:
 `PERF_URL=http://127.0.0.1:4277 node scripts/perf/read-budget.mjs --write` remeasures and
 lowers ceilings only. `PERF_ROUTE` limits a lane's remeasurement to matching route labels.
-An increase still fails and requires a new `reason` field alongside an explicitly edited ceiling.
-The release job compares the file to its base commit and rejects unexplained raises or removed rows.
+A total-ceiling increase still fails and requires a new `reason` field alongside the edited ceiling.
+The release job compares the file to its base commit and rejects unexplained total-ceiling raises or removed rows.
 `--initialize` is only for a complete, previously unmeasured baseline and refuses an existing baseline.
 Runtime request names and resolved record ids stay in private `PERF_OUTPUT` (default `/tmp/pmo-read-budget`).
 
@@ -86,3 +86,11 @@ annotation instead of claiming to measure it. Untracked null values still fail.
 A successful `--write` remeasurement replaces a tracked null with numeric ceilings
 and removes its exception. Changing a measured ceiling into an exception requires
 a new written reason and an issue.
+
+
+Owner ruling: only **total** reads enforce the budget and its ratchet. First-content
+reads remain measured and reported against both the stored reference and target 8;
+exceeding either prints `READ BUDGET WARNING` and annotates the browser result.
+First-only overruns and first-only reference updates never fail the job. Numeric
+total overruns, unexplained total-ceiling increases, and untracked exceptions fail.
+The pending #3220 exceptions remain unchanged until the post-revert cloud refill.

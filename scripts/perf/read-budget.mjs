@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { compareBudget, lowerBudget, measureReads, measurePairs, expectedOutcome, isUnsettled } from './read-budget-core.mjs';
+import { compareBudget, budgetWarnings, lowerBudget, measureReads, measurePairs, expectedOutcome, isUnsettled } from './read-budget-core.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const budgetPath = `${root}docs/perf/read-budget.json`;
@@ -75,6 +75,7 @@ try {
     const actual = results.find((r) => r.route === ceiling.route && r.role === ceiling.role);
     if (!actual || actual.status === 'unsettled') return ceiling;
     if (initialize) return { ...ceiling, first: actual.first, total: actual.total };
+    for (const warning of budgetWarnings(actual, ceiling)) console.warn(`READ BUDGET WARNING ${ceiling.route} ${ceiling.role}: ${warning}`);
     failures.push(...compareBudget(actual, ceiling).map((f) => `${ceiling.route} ${ceiling.role}: ${f}`));
     return process.argv.includes('--write') ? lowerBudget(ceiling, actual) : ceiling;
   });

@@ -2,7 +2,7 @@
 // Full sweep requires the rich performance seed; the PR subset uses normal seed routes.
 import { test, expect, type Browser, type BrowserContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { compareBudget, measureReads, isUnsettled } from '../../scripts/perf/read-budget-core.mjs';
+import { compareBudget, budgetWarnings, measureReads, isUnsettled } from '../../scripts/perf/read-budget-core.mjs';
 
 interface Ceiling { route: string; role: string; first: number | null; total: number | null; status: string; issue?: string; expectedOutcome: 'content' | 'denied' }
 const budget = JSON.parse(readFileSync(new URL('../../docs/perf/read-budget.json', import.meta.url), 'utf8'));
@@ -53,6 +53,11 @@ for (const ceiling of rows) {
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
     const actual = await measureReads(page, new URL(route, baseURL).href, 'http://127.0.0.1:54321', ceiling.expectedOutcome);
+    for (const warning of budgetWarnings(actual, ceiling)) {
+      const message = `${ceiling.role} ${ceiling.route}: ${warning}`;
+      console.warn(`READ BUDGET WARNING ${message}`);
+      testInfo.annotations.push({ type: 'first-read-warning', description: message });
+    }
     expect(compareBudget(actual, ceiling), `${ceiling.role} ${ceiling.route}`).toEqual([]);
     } finally { await context.close(); }
   });

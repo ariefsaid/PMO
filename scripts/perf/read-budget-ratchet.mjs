@@ -11,4 +11,8 @@ const before = exists.status === 0 ? JSON.parse(execFileSync('git', ['show', `${
 const after = JSON.parse(readFileSync(file, 'utf8'));
 validateRatchet(before, after);
 for (const row of after.routes.filter(isUnsettled)) console.warn(`UNSETTLED ${row.role} ${row.route}: ${row.issue}; no ceiling enforced`);
+for (const row of after.routes) {
+  const previous = before.routes.find((r) => r.route === row.route && r.role === row.role);
+  if (previous && Number.isInteger(previous.first) && row.first > previous.first) console.warn(`READ BUDGET WARNING ${row.role} ${row.route}: first baseline ${previous.first} -> ${row.first}; informational only`);
+}
 console.log('Read-budget ratchet valid; tracked unsettled pairs reported above.');

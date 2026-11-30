@@ -13,9 +13,15 @@ export function isUnsettled(ceiling) {
 export function compareBudget(actual, ceiling) {
   if (isUnsettled(ceiling)) return [];
   if (![ceiling.first, ceiling.total].every(Number.isInteger)) throw new Error('unmeasured ceiling');
-  const failures = ['first', 'total'].filter((phase) => actual[phase] > ceiling[phase])
+  const failures = ['total'].filter((phase) => actual[phase] > ceiling[phase])
     .map((phase) => `${phase}=${actual[phase]} ceiling=${ceiling[phase]}`);
   return failures.length ? [...failures, `reads: ${(actual.names ?? []).join(', ')}`] : [];
+}
+
+/** First content is timing-sensitive: retain its measurement and target as warnings. */
+export function budgetWarnings(actual, ceiling) {
+  if (isUnsettled(ceiling) || (actual.first <= ceiling.first && actual.first <= 8)) return [];
+  return [`first=${actual.first} ceiling=${ceiling.first} target=8 (warning only)`];
 }
 
 export function lowerBudget(ceiling, actual) {
@@ -36,7 +42,7 @@ export function validateRatchet(before, after) {
   for (const previous of before.routes) {
     const current = after.routes.find((row) => row.route === previous.route && row.role === previous.role);
     if (!current) throw new Error(`removed budget: ${previous.route} ${previous.role}`);
-    if (((Number.isInteger(previous.first) && current.first > previous.first) || (Number.isInteger(previous.total) && current.total > previous.total) || (!isUnsettled(previous) && isUnsettled(current)))
+    if (((Number.isInteger(previous.total) && current.total > previous.total) || (!isUnsettled(previous) && isUnsettled(current)))
       && (!current.reason?.trim() || current.reason === previous.reason)) {
       throw new Error(`ceiling increase requires a new written reason: ${previous.route} ${previous.role}`);
     }
