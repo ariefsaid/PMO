@@ -4266,3 +4266,7 @@ Every screen starts at most 8 data reads before its own first content shows and 
 ## OD-PERF-4 — The last loaded data is kept on the device (owner, 2026-11-30, #3021)
 
 A reopened screen shows the data it last showed at once and refreshes it in the background, on every screen. Data is kept per person and organisation, wiped on sign-out and session end, holds only what that person was already shown, is not shown when older than a day, and shows a refreshing state while newer data loads; edits and approvals use fresh data. Security review before it ships.
+
+## DD-CLR-1 — A checklist item can wait; the client's reference and a proof file belong to the item (2026-11-30, #3120 #3119 #3159)
+
+An item is open (no record), waiting (a record with an expected date or a reason, no done date) or done. Waiting is not done: it never makes a person cleared and stays on the due and overdue lists. The client's reference is its own field (100 characters) and the proof file hangs on the item, kept under the person in the documents bucket and readable by whoever reads the checklist. Several open items are recorded with one dialog (one date, expiry and note on each); a waiting item, a reference or a file is set one item at a time. Revisitable by the owner.

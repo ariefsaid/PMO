@@ -9,17 +9,20 @@
 -- Proven by supabase/tests/1831_clearance_target_days.test.sql (AC-CTD-008). Rollback: rollback/2875_clearance_due_one_read_down.sql
 
 create function public.clearance_documents_done() returns table (person_id uuid, type_id uuid)
-  language sql stable security definer set search_path = public, pg_temp as $$
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
   -- The caller's org, role, id and document right are read once (scalar sub-selects), not per document row.
+  return query
   select distinct x.person_id, x.type_id
     from public.people p
     join public.expiry_documents x on x.person_id = p.id and x.archived_at is null and x.expires_on is not null
-   where (select public.assert_not_light()) and (select public.is_active_member())
+   where (select public.is_active_member())
      and p.org_id = (select public.auth_org_id())
      and ((select public.auth_role()) in ('Admin', 'Project Manager', 'Finance', 'Executive')                  -- mut:reader
           or p.manager_id = (select auth.uid()) or p.profile_id = (select auth.uid())
-          or (select public.actor_has_person_documents_access()))
-$$;
+          or (select public.actor_has_person_documents_access()));
+end $$;
 revoke all on function public.clearance_documents_done() from public, anon;
 grant execute on function public.clearance_documents_done() to authenticated;
 

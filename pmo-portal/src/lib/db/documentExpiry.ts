@@ -106,12 +106,12 @@ export function attachmentExtension(fileName: string): string {
   return dot >= 0 ? fileName.slice(dot).toLowerCase() : '';
 }
 
-/** Uploads under {org}/{kind}/{subject}/{file}/{filename}; the org segment is read from the subject row, never the caller. */
-export async function uploadExpiryAttachment(kind: SubjectKind, subjectId: string, file: File): Promise<string> {
+/** Uploads under {org}/{kind}/{subject}/{file}/{filename}; the org segment is read from the subject row, never the caller. `clearance`: a person's checklist item proof (2876), kept under the person. */
+export async function uploadExpiryAttachment(kind: SubjectKind | 'clearance', subjectId: string, file: File): Promise<string> {
   const ext = attachmentExtension(file.name);
   if (!(EXPIRY_ATTACHMENT_EXTENSIONS as readonly string[]).includes(ext)) throw new AppError(`File type not allowed (${ext || 'none'})`);
   if (file.size > EXPIRY_ATTACHMENT_MAX_BYTES) throw new AppError('File is larger than 5 MB');
-  const { data: subject, error } = await table(kind === 'person' ? 'people' : 'equipment_assets').select('org_id').eq('id', subjectId).maybeSingle();
+  const { data: subject, error } = await table(kind === 'equipment' ? 'equipment_assets' : 'people').select('org_id').eq('id', subjectId).maybeSingle();
   if (error) fail(error);
   if (!subject) throw new AppError('Record not found');
   const path = `${(subject as { org_id: string }).org_id}/${kind}/${subjectId}/${crypto.randomUUID()}/${sanitizeFilename(file.name)}`;

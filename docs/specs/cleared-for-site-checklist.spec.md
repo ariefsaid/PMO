@@ -26,6 +26,10 @@
 - **FR-CLR-008** The system shall never return another organisation's items, states or people, and shall refuse a person or item from another organisation.
 - **FR-CLR-009** While no items exist, the screen shall explain how to start (generic words), with no hard-coded item names.
 - **FR-CLR-011** While the setting is off, the system shall show no Clearance tab or person-record link and the routes shall show a not-enabled state; only an Admin can change the setting.
+- **FR-CLR-012** (#3159) When a user who may record a person's checklist selects several open items, the system shall record them with one dialog and one save: the same date done, expiry and note on each.
+- **FR-CLR-013** (#3120) The system shall let an item be open (no record), waiting (a record with no done date, and an expected date or a reason) or done. A waiting item never counts toward cleared, stays on the due and overdue lists and is still reported by the overdue runner. A record also holds the client's own reference, up to 100 characters, apart from the note.
+- **FR-CLR-014** (#3119) The system shall let a record hold one proof file (a certificate or an attendance list), readable from the item by whoever reads the checklist and uploaded only by whoever may record that person's checklist, never for their own record, and never across organisations.
+- **FR-CLR-015** (#3121) The due list shall read the people's documents once per call, so its cost does not grow with people times items; it answers yes or no about a document, never a date or a row.
 - **FR-CLR-010** The screens shall work on phone and desktop, in English and Bahasa Indonesia.
 
 ## Acceptance criteria
@@ -41,6 +45,10 @@
 - **AC-CLR-010** No English-only strings in Bahasa Indonesia. *(Vitest)*
 - **AC-CLR-011** An Admin defines an item, opens a person, marks it done, and sees Cleared. *(Playwright, one journey)*
 - **AC-CLR-013** The setting defaults to off; an Admin turns it on; a non-Admin cannot; off, the routes show not-enabled and fetch no checklist. *(pgTAP for default and write role; Vitest for the screens)*
+- **AC-CLR-020** The HR Officer ticks several open items and records them with one dialog and one save; a done or document-tied item is not selectable; a read-only role sees no checkboxes. *(Vitest; Playwright JOB-H2b)*
+- **AC-CLR-021** A waiting record needs an expected date or a reason and no expiry; the reference is 100 characters at most; a waiting item reads `waiting`, is not counted toward cleared, stays on the due list and is reported by the overdue runner; a Storekeeper cannot save one. *(pgTAP 2876; Vitest)*
+- **AC-CLR-022** A file kept on an item must sit under the organisation and the person; the HR Officer uploads it for another person and reads it; a Storekeeper, a field account and another organisation's HR Officer cannot upload or read it; the HR Officer cannot upload for their own record. *(pgTAP 2876; Vitest; Playwright JOB-H2b)*
+- **AC-CLR-023** The due list gives the HR Officer, a Project Manager and a manager the same answers as before about live documents and none to a role that reads no checklist. *(pgTAP 1831, 2876)*
 - **AC-CLR-012** Existing screens, routes and `can()` kinds are unchanged; existing tests pass untouched. *(CI regression; touched-file vitest)*
 
 ## Review
