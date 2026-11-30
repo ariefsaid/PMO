@@ -23,20 +23,21 @@ type Dialog = 'terms' | 'rate' | 'inService' | 'owned' | null;
 export function EquipmentRentalTerms({ asset }: { asset: Asset }) {
   const { t } = useTranslation(); const { toast } = useToast();
   const termAsset = asset.id;
-  const vendors = useCompanyOptions({ enabled: true }, 'Vendor');
   const saveTerm = useRentalTerms(); const saveOwnership = useEquipmentOwnership(); const changeRate = useChangeRentalRate();
   const terms = useRentalTermHistory(termAsset, true);
   const endTerm = useEndRentalTerm();
   const [endingTermId, setEndingTermId] = useState<string | null>(null);
   const [lastRentalDay, setLastRentalDay] = useState('');
   const [dialog, setDialog] = useState<Dialog>(null);
+  // The vendor list names the listed terms and fills the terms form: an asset with no terms and no form open reads none.
+  const vendors = useCompanyOptions({ enabled: (terms.data?.length ?? 0) > 0 || dialog !== null }, 'Vendor');
   const [problem, setProblem] = useState<string | null>(null);
   const [inService, setInService] = useState(asset.in_service_on ?? '');
   const [vendor, setVendor] = useState(''); const [rate, setRate] = useState('');
   const [basis, setBasis] = useState<Basis>('day'); const [currency, setCurrency] = useState('IDR');
   const [rentedFrom, setRentedFrom] = useState(''); const [rentedTo, setRentedTo] = useState('');
   const basisName = (b: string) => b === 'hour' ? t('equipment:availability.hour', 'Hour') : b === 'day' ? t('equipment:availability.day', 'Day') : t('equipment:availability.month', 'Month');
-  const vendorName = (id: string) => vendors.data?.find((v) => v.id === id)?.name ?? id;
+  const vendorName = (id: string) => vendors.data?.find((v) => v.id === id)?.name ?? (vendors.isPending ? '…' : id);
   const open = (next: Dialog) => { setProblem(null); setDialog(next); };
   const close = () => { setProblem(null); setDialog(null); };
   // The typed rate is read in the viewer's number convention and sent as a canonical decimal (#2618).

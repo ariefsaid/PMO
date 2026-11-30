@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { Button, Card, DataTable, Icon, ListPage, ListState, SelectField, StatusPill, parsePageParam, useClampPage, useToast, useUrlFilters, type Column } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
-import { useProjectChoices } from './expenses/useProjectChoices';
 import { useExpenseClaimPages, useExpenseClaimMutations } from '@/src/hooks/useExpenseClaims';
 import { EXPENSE_PAGE_SIZE } from '@/src/lib/db/expenseClaims';
 import { Constants } from '@/src/lib/supabase/database.types';
@@ -15,9 +14,8 @@ import {
   type BudgetCategory, type ExpenseClaimFilters, type ExpenseClaimStatus,
   type ExpenseClaimListRow, type ExpenseKind,
 } from '@/src/lib/db/expenseClaims';
-import { ExpenseClaimFormModal } from './expenses/ExpenseClaimFormModal';
+import { ExpenseClaimFormWithChoices } from './expenses/ExpenseClaimFormWithChoices';
 import { AdvanceAgingCard } from './expenses/AdvanceAgingCard';
-import { useOwnAdvanceOptions } from './expenses/useOwnAdvanceOptions';
 import { expenseKindLabel, expenseStatusLabel } from './expenses/expenseLabels';
 
 /**
@@ -56,9 +54,7 @@ const ExpenseClaims: React.FC = () => {
   const { data, total, isPending, isError, refetch } = useExpenseClaimPages(filters, page);
   useClampPage(page, total, EXPENSE_PAGE_SIZE, setPage);
   const listFailed = isError || !data;
-  const projectChoices = useProjectChoices();
   const { create } = useExpenseClaimMutations();
-  const ownAdvances = useOwnAdvanceOptions();
   const [formKind, setFormKind] = useState<ExpenseKind | null>(null);
   const canCreate = may('create', 'expenseClaim');
   const rows = data?.rows;
@@ -192,12 +188,8 @@ const ExpenseClaims: React.FC = () => {
         </>
       )}
       {formKind && (
-        <ExpenseClaimFormModal
+        <ExpenseClaimFormWithChoices
           kind={formKind}
-          projectOptions={projectChoices.options}
-          projectLoad={projectChoices}
-          advanceOptions={ownAdvances.options}
-          advanceLoad={ownAdvances}
           onClose={() => setFormKind(null)}
           onSubmit={async (input) => {
             const claimId = (await create.mutateAsync(input)).id;

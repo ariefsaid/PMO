@@ -20,6 +20,7 @@ const row = (over: Partial<SalesInvoiceRow>) => ({
 const hoisted = vi.hoisted(() => ({
   mode: 'native' as 'native' | 'erp' | undefined,
   getInvoice: vi.fn(),
+  clientOptionsEnabled: [] as unknown[],
   evidence: { data: undefined, isPending: false, isError: false, refetch: vi.fn() },
   list: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
 }));
@@ -67,7 +68,7 @@ vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => hoisted.mod
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => ({ day: '2026-10-16', isPending: false, isError: false, retry: vi.fn() }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useInvoiceProjectOptions: () => ({ data: [] }),
-  useClientCompanyOptions: () => ({ data: [] }),
+  useClientCompanyOptions: (enabled?: boolean) => { hoisted.clientOptionsEnabled.push(enabled); return { data: [] }; },
 }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [], isPending: false }) }));
@@ -126,6 +127,21 @@ describe('AC-NBR-004 receivables invoices: revenue mode holds only the action ce
     hoisted.list.isPending = true;
     renderAt('/finance/receivables');
     expect(screen.queryByText('No invoices yet')).not.toBeInTheDocument();
+  });
+});
+
+describe('the client list is read only where the screen names or checks a client', () => {
+  it('a plain receivables list leaves it unread', async () => {
+    hoisted.clientOptionsEnabled = [];
+    renderAt('/finance/receivables');
+    await screen.findAllByText('Acme Energy');
+    expect(hoisted.clientOptionsEnabled.every((enabled) => enabled === false)).toBe(true);
+  });
+  it('a customer filter reads it', async () => {
+    hoisted.clientOptionsEnabled = [];
+    renderAt('/finance/receivables?customer=cust-1');
+    await screen.findAllByText('Acme Energy');
+    expect(hoisted.clientOptionsEnabled).toContain(true);
   });
 });
 

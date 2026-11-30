@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 
 export interface WhenNearViewportProps {
   children: React.ReactNode;
+  /** Open immediately for a direct link into this section. */
+  force?: boolean;
   /** Height reserved while waiting, so the block's arrival does not shift the page (default 240px). */
   minHeight?: number;
   /** Distance from the viewport at which children mount (IntersectionObserver rootMargin). */
@@ -18,12 +20,14 @@ export interface WhenNearViewportProps {
  * IMMEDIATELY: the deferral must never hide content where it cannot be measured. This is why every
  * existing unit suite that renders below-the-fold blocks is unchanged.
  */
-export function WhenNearViewport({ children, minHeight = 240, rootMargin = '300px' }: WhenNearViewportProps) {
+export function WhenNearViewport({ children, force = false, minHeight = 240, rootMargin = '300px' }: WhenNearViewportProps) {
   const slotRef = useRef<HTMLDivElement | null>(null);
   // Initial state reads the global: no observer → nothing to wait for → children now.
-  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
+  const [seen, setSeen] = useState(() => force || typeof IntersectionObserver === 'undefined');
   useEffect(() => {
-    if (seen || typeof IntersectionObserver === 'undefined') return undefined;
+    if (seen) return undefined;
+    if (force) { setSeen(true); return undefined; }
+    if (typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
@@ -35,15 +39,15 @@ export function WhenNearViewport({ children, minHeight = 240, rootMargin = '300p
     );
     if (slotRef.current) observer.observe(slotRef.current);
     return () => observer.disconnect();
-  }, [seen, rootMargin]);
+  }, [seen, force, rootMargin]);
   return (
     <div
       ref={slotRef}
-      data-near-viewport={seen ? 'seen' : 'waiting'}
+      data-near-viewport={seen || force ? 'seen' : 'waiting'}
       // The reserved height only applies while waiting; once mounted, the children size the slot.
-      style={seen ? undefined : { minHeight }}
+      style={seen || force ? undefined : { minHeight }}
     >
-      {seen ? children : null}
+      {seen || force ? children : null}
     </div>
   );
 }

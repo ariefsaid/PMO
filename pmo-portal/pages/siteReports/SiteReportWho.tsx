@@ -23,7 +23,8 @@ interface Props {
 export const SiteReportWho: React.FC<Props> = ({ form, editable, onChange }) => {
   const { t } = useTranslation('siteReport');
   const orgId = useAuth().currentUser?.org_id;
-  const crews = useCrews();
+  // The crew list is read only to edit or to name the report's crew; a read-only report with no crew shows none.
+  const crews = useCrews(editable || Boolean(form.crewId));
   const people = useQuery({
     queryKey: ['daily-site-reports', orgId, 'lookup', 'link-people'],
     queryFn: () => repositories.dailySiteReport.listLinkPeople(),

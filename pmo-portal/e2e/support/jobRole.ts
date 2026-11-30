@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { baseLevelOf } from '../../src/auth/builtInRoles';
-import { ORG_ID, need, ok, serviceClient, sqlAsOwner } from './jobFixtures';
+import { e2eDbContainer, ORG_ID, need, ok, serviceClient, sqlAsOwner } from './jobFixtures';
 import { execFileSync } from 'node:child_process';
 
 type JobRoleOptions = {
@@ -78,7 +78,7 @@ export function releaseProfileReferences(id: string): void {
     update public.profiles set manager_id = null where manager_id = '${id}';
   end $$;`;
   try {
-    execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], { input: body, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+    execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], { input: body, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   } catch {
     sqlAsOwner(body);
   }

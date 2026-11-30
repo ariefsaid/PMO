@@ -28,11 +28,15 @@ export const StepStatusPill: React.FC<{ status: StepStatus }> = ({ status }) => 
 
 /** The work order a request is for (number and title, linked), and optionally its project. Unreadable or still loading shows an em dash, never an id. */
 /** `workOrder`, when the caller already read it (a batched list), saves the per-row read. */
-export const RequestWorkOrder: React.FC<{ workOrderId: string; projectId?: string; workOrder?: { wo_number: string | null; title: string } | null }> = ({ workOrderId, projectId, workOrder }) => {
+/** `workOrder` / `project` given (even null) = already read with the record, so no list is read for the name. */
+export const RequestWorkOrder: React.FC<{
+  workOrderId: string; projectId?: string; workOrder?: { wo_number: string | null; title: string } | null;
+  project?: { name: string; short_name: string | null } | null;
+}> = ({ workOrderId, projectId, workOrder, project: known }) => {
   const read = useWorkOrder(workOrder === undefined ? workOrderId : undefined).data;
   const wo = workOrder === undefined ? read : workOrder;
-  const projects = useProjectPickerOptions().data;
-  const project = projectId ? projects?.find((p) => p.id === projectId) : undefined;
+  const projects = useProjectPickerOptions(known === undefined).data;
+  const project = known !== undefined ? known ?? undefined : projectId ? projects?.find((p) => p.id === projectId) : undefined;
   const label = wo ? (wo.wo_number ? `${wo.wo_number} · ${wo.title}` : wo.title) : '—';
   return (
     <>

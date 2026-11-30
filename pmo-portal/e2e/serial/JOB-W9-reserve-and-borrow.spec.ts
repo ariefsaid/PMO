@@ -6,6 +6,7 @@ import { ORG_ID, PM_ID, need, ok, runId, serviceClient, sqlAsOwner } from '../su
 import { pickComboboxOption } from '../helpers';
 import { sendForApproval } from '../support/mrqJobFixture';
 import { roleJobUser } from '../support/roleJobUser';
+import { searchStock } from '../support/stockUi';
 import { keeperOf, makeItem, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 
 test.setTimeout(240_000);
@@ -55,7 +56,7 @@ test('JOB-W9 a request over the free stock is marked borrowing and takes the bor
     // 1. The material coordinator holds 40 of the 100 for work order A on the stock screen.
     await coordinator.signIn(page);
     await page.goto('/stock');
-    await page.getByPlaceholder('Search items').fill(item.code);
+    await searchStock(page, item.code);
     await page.getByRole('button', { name: 'Reserve', exact: true }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/^Project/).selectOption(projectId);

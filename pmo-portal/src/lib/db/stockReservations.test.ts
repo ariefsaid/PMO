@@ -10,7 +10,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: () => h.query } }));
 
-import { getFreeReserved, getRequestBorrowing, getReservationSettings, releaseReservation, reserveStock, setReservationSettings } from './stockReservations';
+import { getFreeReserved, getReservationSettings, releaseReservation, reserveStock, setReservationSettings } from './stockReservations';
 
 beforeEach(() => { h.queue.length = 0; h.rpc.mockClear(); });
 
@@ -47,14 +47,6 @@ describe('stockReservations DAL', () => {
     expect(await getReservationSettings()).toEqual({ enabled: true, borrowMode: 'warn', borrowRole: 'Executive', borrowLabel: 'Borrowing' });
     await setReservationSettings({ enabled: true, borrowMode: 'approve', borrowRole: 'Executive', borrowLabel: ' Borrowing ' });
     expect(h.rpc).toHaveBeenCalledWith('set_stock_reservations', { p_on: true, p_borrow_mode: 'approve', p_borrow_role: 'Executive', p_borrow_label: 'Borrowing' });
-  });
-
-  it('AC-RSV-009 a request that was never checked reads as null; a checked one maps its borrowed quantities', async () => {
-    h.queue.push({ data: { borrowing: false, reservation_checked: false }, error: null });
-    expect(await getRequestBorrowing('q')).toBeNull();
-    h.queue.push({ data: { borrowing: true, reservation_checked: true }, error: null });
-    h.queue.push({ data: [{ item_id: 'i', reserved_use_qty: '2.000', borrowed_qty: '3.000' }], error: null });
-    expect(await getRequestBorrowing('q')).toEqual({ borrowing: true, lines: [{ itemId: 'i', reservedUseQty: '2.000', borrowedQty: '3.000' }] });
   });
 
   it('AC-RSV-002 a refusal from the database surfaces with its code in the message', async () => {

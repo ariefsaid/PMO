@@ -10,7 +10,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings, useMaterialRequest, useMaterialRequestMutations, useStepPins, useWaitingForMe } from '@/src/hooks/useMaterialRequests';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { waitingForText } from '@/src/lib/approvals/waitingFor';
-import { useStockItems, useMyStockLocations, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
+import { useMyStockLocations, useStockWarehouses } from '@/src/hooks/useStock';
 import { formatQuantity } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatDay } from '@/src/lib/format';
@@ -19,6 +19,13 @@ import { useLabels, useRefusalText, useUserNames } from './materialRequests/useM
 import { UsageWarning } from './materialRequests/UsageWarning';
 import { useUsageThresholds } from '@/src/hooks/useUsageThresholds';
 import type { MaterialRequestLine as RequestLine } from '@/src/lib/repositories/materialRequests';
+
+/** The current round's open step and whether it is the round's last (the one whose approver may pick the source warehouse). */
+function openStepOf(steps: Array<{ round: number; position: number; status: string }>, round: number): { position: number; isLast: boolean } | undefined {
+  const live = steps.filter((s) => s.round === round && s.status !== 'superseded');
+  const open = live.find((s) => s.status === 'open');
+  return open && { position: open.position, isLast: open.position === live.reduce((n, s) => Math.max(n, s.position), 0) };
+}
 
 type Dialog = null | { kind: 'return' | 'reject' } | { kind: 'approve' } | { kind: 'withdraw' } | { kind: 'retry' };
 
@@ -39,14 +46,20 @@ const MaterialRequestDetailPage: React.FC = () => {
   const roleName = useBuiltInRoleName();
   const q = useMaterialRequest(requestId);
   const usage = useUsageThresholds();
-  const waiting = useWaitingForMe();
+  // Each read below is asked only in the state that shows it: the queue and pins while a step is open, the source
+  // warehouses while someone may pick one (the final step's approver, or the retry after approval).
+  const r = q.data;
+  const pending = r?.status === 'pending';
+  const openStep = r ? openStepOf(r.steps, r.round) : undefined;
+  const pickSource = Boolean(r) && ((pending && openStep?.isLast === true)
+    || (r?.status === 'approved' && (!r.transferDocumentId || r.transferCancelled) && r.createdBy !== currentUser?.id));
+  const waiting = useWaitingForMe(pending);
   const { data: dnSettings } = useDeliveryNoteSettings();
-  const { data: items } = useStockItems(true);
-  const { data: units } = useStockUnits(true);
-  const { data: warehouses } = useStockWarehouses();
-  const myLocations = useMyStockLocations();
+  const { data: warehouses } = useStockWarehouses(false, { enabled: pickSource });
+  // Who keeps which warehouse matters only when keeping one is what lets this person send from it (an Admin may regardless).
+  const myLocations = useMyStockLocations(pickSource && !may('create', 'stockDocument', { record: { isKeeper: false } }));
   const m = useMaterialRequestMutations();
-  const pins = useStepPins(q.data?.projectId);
+  const pins = useStepPins(pending ? r?.projectId : undefined);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [source, setSource] = useState('');
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -70,24 +83,23 @@ const MaterialRequestDetailPage: React.FC = () => {
   const canEdit = may('edit', 'materialRequest', ctx);
   const canWithdraw = may('withdraw', 'materialRequest', ctx);
   const needsSource = open?.position === last;
-  const itemName = (id: string) => { const i = items?.find((x) => x.id === id); return i ? `${i.code} · ${i.name}` : '—'; };
-  const unitOf = (itemId: string) => { const unitId = items?.find((x) => x.id === itemId)?.unit_id; return units?.find((u) => u.id === unitId)?.code ?? ''; };
-  const qty = (n: number | null | undefined, itemId: string, over = false) => n === null || n === undefined
+  const itemName = (l: RequestLine) => (l.itemCode ? `${l.itemCode} · ${l.itemName}` : '—');
+  const qty = (n: number | null | undefined, l: RequestLine, over = false) => n === null || n === undefined
     ? <span className="text-muted-foreground">—</span>
-    : <span className={cn('whitespace-nowrap tabular-nums', over && 'font-medium text-warning-foreground')}>{formatQuantity(String(n), getNumberLocale())}{unitOf(itemId) && <span className="font-normal text-muted-foreground"> {unitOf(itemId)}</span>}</span>;
+    : <span className={cn('whitespace-nowrap tabular-nums', over && 'font-medium text-warning-foreground')}>{formatQuantity(String(n), getNumberLocale())}{l.unitCode && <span className="font-normal text-muted-foreground"> {l.unitCode}</span>}</span>;
   // One row per item: the requested quantity, then the plan it is judged against, what was requested before and the new
   // total, each in its own right-aligned column. Where the plan comes from, the over-plan reason and a usage warning sit under the item.
   const lineColumns: Column<RequestLine>[] = [
     { key: 'item', header: t('form.item', 'Item'), rowHeader: true, cell: (l) => <div className="min-w-0 space-y-1" data-testid="mrq-detail-line">
-      <span className="block break-words font-medium text-foreground">{itemName(l.itemId)}</span>
+      <span className="block break-words font-medium text-foreground">{itemName(l)}</span>
       {l.planQty !== null && l.planSource && <span className="block text-control font-normal text-muted-foreground" data-testid="mrq-detail-plan-source">{t(`form.planSource.${l.planSource}`, { standard: 'From usage standards', adjusted: 'Adjusted by the planner', allowance: 'From material allowance', none: 'No plan' }[l.planSource])}</span>}
       {l.overPlanReason && <span className="block break-words text-control font-normal text-foreground">{l.planSource === 'none' ? t('detail.noPlanReason', 'No plan yet: {{reason}}', { reason: l.overPlanReason }) : t('detail.overPlanReason', 'Over plan: {{reason}}', { reason: l.overPlanReason })}</span>}
       {l.planQty !== null && <span className="block font-normal"><UsageWarning line={{ planQty: l.planQty, priorQty: l.priorQty ?? 0, quantity: l.quantity }} thresholds={usage.thresholds} /></span>}
     </div> },
-    { key: 'quantity', header: t('detail.requested', 'Requested'), align: 'num', size: 136, cell: (l) => qty(l.quantity, l.itemId) },
-    { key: 'plan', header: t('form.figures.plan', 'Plan'), align: 'num', size: 136, cell: (l) => qty(l.planQty, l.itemId) },
-    { key: 'prior', header: t('form.figures.prior', 'Requested before'), align: 'num', size: 152, cell: (l) => (l.planQty === null ? null : qty(l.priorQty ?? 0, l.itemId)) },
-    { key: 'total', header: t('form.figures.total', 'New total'), align: 'num', size: 136, cell: (l) => (l.planQty === null ? null : qty((l.priorQty ?? 0) + l.quantity, l.itemId, l.planSource !== 'none' && (l.priorQty ?? 0) + l.quantity > l.planQty)) },
+    { key: 'quantity', header: t('detail.requested', 'Requested'), align: 'num', size: 136, cell: (l) => qty(l.quantity, l) },
+    { key: 'plan', header: t('form.figures.plan', 'Plan'), align: 'num', size: 136, cell: (l) => qty(l.planQty, l) },
+    { key: 'prior', header: t('form.figures.prior', 'Requested before'), align: 'num', size: 152, cell: (l) => (l.planQty === null ? null : qty(l.priorQty ?? 0, l)) },
+    { key: 'total', header: t('form.figures.total', 'New total'), align: 'num', size: 136, cell: (l) => (l.planQty === null ? null : qty((l.priorQty ?? 0) + l.quantity, l, l.planSource !== 'none' && (l.priorQty ?? 0) + l.quantity > l.planQty)) },
   ];
   const sourceWarehouses = (warehouses ?? []).filter((w) => w.kind === 'central' && !w.archived_at);
   const retrySourceOptions = sourceWarehouses
@@ -137,13 +149,13 @@ const MaterialRequestDetailPage: React.FC = () => {
           : canPrintDeliveryNote ? <Button variant="outline" onClick={() => navigate(`/material-requests/${req.id}/delivery-note`)}>{t('detail.printDeliveryNote', 'Print delivery note')}</Button>
           : undefined}
         menuItems={canDecide ? [] : menuItems} menuLabel={t('detail.moreActions', 'More actions')}>
-        <p><span className="text-muted-foreground">{t('list.columns.workOrder', 'Work order')}: </span><RequestWorkOrder workOrderId={req.workOrderId} projectId={req.projectId} /></p>
+        <p><span className="text-muted-foreground">{t('list.columns.workOrder', 'Work order')}: </span><RequestWorkOrder workOrderId={req.workOrderId} projectId={req.projectId} workOrder={req.workOrder ?? null} project={req.project ?? null} /></p>
         {req.note && <p>{req.note}</p>}
         <div><FollowUpTaskButton type="material_request" recordId={req.id} projectId={req.projectId} defaultName={req.number} finished={['fulfilled', 'rejected', 'cancelled'].includes(req.status)} /></div>
       </RecordHeader>
 
       <RecordStack>
-        <RequestBorrowingNotice requestId={req.id} />
+        <RequestBorrowingNotice borrowing={req.borrowing} />
         {req.transferDocumentId && (
           <RecordSection title={t('detail.transfer', 'Delivery')}>
             <p>

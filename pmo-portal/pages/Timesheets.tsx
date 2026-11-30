@@ -72,7 +72,8 @@ const TimesheetsPage: React.FC = () => {
   const signedInUserId = currentUser?.id;
   // Pending-approval count for the queue toggle badge (shared cache; cheap). Unknown (not yet
   // loaded) is null — the badge withholds the count; it never reads as a confirmed zero.
-  const { data: awaiting } = useTimesheetsAwaitingApproval();
+  // Only an approver's toolbar shows the count, so no one else reads the list here.
+  const { data: awaiting } = useTimesheetsAwaitingApproval(isApprover);
   const pendingCount = awaiting?.length ?? null;
 
   // R2: the selected week is URL-owned (`?week=YYYY-MM-DD`) so Back/refresh return to it; the

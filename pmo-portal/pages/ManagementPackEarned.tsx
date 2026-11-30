@@ -1,12 +1,10 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad, ListState } from '@/src/components/ui';
-import { usePermission } from '@/src/auth/usePermission';
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
-import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { usePackEarned, usePackRollups } from '@/src/hooks/useEarnedBilled';
-import { useProjects } from '@/src/hooks/useProjects';
+import { useManagementPackEarned } from '@/src/hooks/useManagementPackEarned';
+import { useNearOrIdle } from '@/src/hooks/useNearViewport';
 import { projectEarnedBilled, type Figure } from '@/src/lib/earnedBilledProfit';
 import { moneyUnits, type ExactMoney } from '@/src/lib/projectFinances';
 import { EarnedBilledTable, type EbCell, type EbTableRow } from '@/src/components/finance/EarnedBilledTable';
@@ -17,17 +15,9 @@ import { EarnedBilledTable, type EbCell, type EbTableRow } from '@/src/component
  * (shared parsers and rollup), so the pack and the tab never disagree. Existing pack columns and totals are untouched.
  * Nothing renders while the organisation setting is off or the role may not read work-order money.
  */
-const ManagementPackEarned: React.FC = () => {
+const EarnedSection: React.FC = () => {
   const { t } = useTranslation('workOrderPva');
-  const may = usePermission();
-  const canView = may('view', 'workOrderPlan');
-  const setting = useOrgSwitch('disciplineProfit', canView);
-  const on = canView && setting.data === true;
-  const earned = usePackEarned(on);
-  const projects = useProjects({ enabled: on });
-  const rows = useMemo(() => earned.data ?? [], [earned.data]);
-  const projectIds = useMemo(() => [...new Set(rows.map((r) => r.projectId))].sort(), [rows]);
-  const rollups = usePackRollups(projectIds, on && projectIds.length > 0);
+  const { on, earned, projects, rows, projectIds, rollups } = useManagementPackEarned();
   const nameOf = useMemo(() => new Map((projects.data ?? []).map((p) => [p.id, p.name])), [projects.data]);
 
   if (!on) return null;
@@ -98,6 +88,12 @@ const ManagementPackEarned: React.FC = () => {
       </CardPad>
     </Card>
   );
+};
+
+/** The section sits under the pack table, so its reads (the switch, the earned rows, the roll-ups) start when it comes near or once the browser is idle after the first screen. */
+const ManagementPackEarned: React.FC = () => {
+  const [ref, near] = useNearOrIdle();
+  return near ? <EarnedSection /> : <div ref={ref} data-testid="pack-earned-pending" />;
 };
 
 export default ManagementPackEarned;

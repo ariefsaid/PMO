@@ -4,6 +4,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { requireServiceRoleKey, SEED_PASSWORD } from './helpers';
+import { e2eDbContainer } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import type { Database, TablesInsert } from '../src/lib/supabase/database.types';
 import { voidBillErrorText } from '../pages/procurement/subcontractBillError';
@@ -95,7 +96,7 @@ DELETE FROM auth.users WHERE id IN (SELECT id FROM public.profiles WHERE org_id 
 DELETE FROM public.profiles WHERE org_id = '${own.orgId}';
 DELETE FROM public.organizations WHERE id = '${own.orgId}';
 COMMIT;`;
-  execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-q', '-v', 'ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8' });
+  execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-q', '-v', 'ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8' });
 }
 
 const ROLES: Record<Actor, string> = { pm: 'Project Manager', exec: 'Executive', finance: 'Finance', admin: 'Admin' };

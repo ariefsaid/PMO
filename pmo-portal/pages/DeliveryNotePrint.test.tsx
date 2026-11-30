@@ -33,38 +33,6 @@ vi.mock('@/src/hooks/useOrgName', () => ({
   useOrgName: () => h.orgName,
 }));
 
-vi.mock('@/src/hooks/useStock', () => ({
-  useStockItems: () => ({
-    data: [
-      { id: 'item-1', code: 'STEEL-01', name: 'Reinforcement Steel 12mm', unit_id: 'unit-bar' },
-      { id: 'item-2', code: 'CEMENT-01', name: 'Portland Composite Cement', unit_id: 'unit-bag' },
-    ],
-  }),
-  useStockUnits: () => ({
-    data: [
-      { id: 'unit-bar', code: 'bar', name: 'Bar' },
-      { id: 'unit-bag', code: 'bag', name: 'Bag' },
-    ],
-  }),
-  useStockWarehouses: () => ({
-    data: [
-      { id: 'wh-staging', code: 'STG-01', name: 'Site Staging Yard', kind: 'project_site', archived_at: null },
-    ],
-  }),
-}));
-
-vi.mock('@/src/hooks/useWorkOrderRecord', () => ({
-  useWorkOrder: () => ({
-    data: { id: 'wo-1', wo_number: 'WO-2026-088', title: 'Foundation Piling' },
-  }),
-}));
-
-vi.mock('@/src/hooks/useProjects', () => ({
-  useProjectPickerOptions: () => ({
-    data: [{ id: 'proj-1', name: 'Harbour Logistics Terminal', short_name: null, code: 'HLT' }],
-  }),
-}));
-
 import DeliveryNotePrintPage from './DeliveryNotePrint';
 
 // The shipped runtime registers this plugin at boot; the test instance does not, so attach it here.
@@ -86,6 +54,10 @@ const mockApprovedRequest = {
   submittedAt: '2026-11-21T08:30:00Z',
   transferDocumentId: 'trans-1',
   transferCancelled: false,
+  // The names come with the request in its one read (no stock, work order or project list is read).
+  workOrder: { wo_number: 'WO-2026-088', title: 'Foundation Piling' },
+  project: { name: 'Harbour Logistics Terminal', short_name: null },
+  toWarehouse: { code: 'STG-01', name: 'Site Staging Yard' },
   lines: [
     {
       id: 'line-1',
@@ -95,6 +67,7 @@ const mockApprovedRequest = {
       planQty: 40,
       priorQty: 0,
       overPlanReason: 'Extra piles required',
+      itemCode: 'STEEL-01', itemName: 'Reinforcement Steel 12mm', unitCode: 'bar',
     },
     {
       id: 'line-2',
@@ -104,6 +77,7 @@ const mockApprovedRequest = {
       planQty: 100,
       priorQty: 0,
       overPlanReason: null,
+      itemCode: 'CEMENT-01', itemName: 'Portland Composite Cement', unitCode: 'bag',
     },
   ],
   steps: [],
