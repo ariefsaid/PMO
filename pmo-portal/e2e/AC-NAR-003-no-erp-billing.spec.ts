@@ -10,7 +10,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey, pickComboboxOption } from './helpers';
+import { requireServiceRoleKey, pickComboboxOption } from './helpers';
+import { roleJobUser } from './support/roleJobUser';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -27,6 +28,9 @@ let projectId = '';
 let companyId = '';
 let tag = '';
 let financeName = '';
+// 3.1.12: the people who act are a Finance Officer (raises, records the receipts) and a Finance Manager (the second person who approves), not access-level logins.
+let officer: Awaited<ReturnType<typeof roleJobUser>> | undefined;
+let manager: Awaited<ReturnType<typeof roleJobUser>> | undefined;
 const localized = (en: string, id: string) => new RegExp(`(?:${en}|${id})`, 'i');
 const localizedExact = (en: string, id: string) => new RegExp(`^(?:${en}|${id})$`, 'i');
 
@@ -46,9 +50,10 @@ test.beforeEach(async () => {
   }).select('id').single();
   if (project.error) throw new Error(`AC-NAR-003 fixture project: ${project.error.message}`);
   projectId = project.data.id;
-  const author = await admin.from('profiles').select('full_name').eq('email', 'finance@acme.test').single();
-  if (author.error) throw new Error(`AC-NAR-003 fixture author: ${author.error.message}`);
-  financeName = author.data.full_name;
+  const stamp = tag.replace(/\W+/g, '-').toLowerCase();
+  officer = await roleJobUser(admin, 'finance_officer', `${stamp}-officer`);
+  manager = await roleJobUser(admin, 'finance_manager', `${stamp}-manager`);
+  financeName = `${stamp}-officer`;
 });
 
 test.afterEach(async () => {
@@ -74,6 +79,8 @@ test.afterEach(async () => {
     fail('company', (await admin.from('companies').delete().eq('id', companyId)).error);
     companyId = '';
   }
+  await officer?.cleanup();
+  await manager?.cleanup();
 });
 
 /** This run's invoice row on the Sales Invoices list, once the list has loaded. */
@@ -101,7 +108,7 @@ async function recordReceipt(page: Page, amount: string, startsAt?: RegExp) {
 
 test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it after reading it, and part then over payment marks it Paid', async ({ page }) => {
   // Finance raises the invoice.
-  await signIn(page, 'finance@acme.test');
+  await officer!.signIn(page);
   await page.goto('/sales-invoices');
   await page.getByRole('button', { name: localized('New Invoice', 'Invoice Baru') }).first().click();
   const form = page.getByRole('dialog');
@@ -132,7 +139,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await expect(page.getByLabel(localized('Search sales invoices', 'Cari invoice penjualan'))).toHaveValue(`${tag} Client`);
 
   // A second person — an Admin — approves it from the Approvals queue.
-  await signIn(page, 'admin@acme.test');
+  await manager!.signIn(page);
   await page.goto('/approvals');
   const queue = page.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
@@ -152,7 +159,7 @@ test('AC-NAR-003 a no-ERP org raises an invoice, a second person approves it aft
   await expect(row).toContainText(/INV-\d{10}/);
 
   // Finance records a part payment, then more than is still owed.
-  await signIn(page, 'finance@acme.test');
+  await officer!.signIn(page);
   await recordReceipt(page, '500000');
   row = await invoiceRow(page);
   await expect(row.getByText(localizedExact('Partly paid', 'Dibayar sebagian'))).toBeVisible({ timeout: 15_000 });

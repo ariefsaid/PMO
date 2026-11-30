@@ -9,7 +9,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { loadEnv } from 'vite';
-import { signIn, requireServiceRoleKey, pickComboboxOption } from './helpers';
+import { requireServiceRoleKey, pickComboboxOption } from './helpers';
+import { roleJobUser } from './support/roleJobUser';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -26,6 +27,9 @@ let projectId = '';
 let companyId = '';
 let documentId = '';
 let tag = '';
+// 3.1.12: a Billing Officer makes the claim and its invoice and records the payment; a Finance Manager is the second person who approves.
+let billing: Awaited<ReturnType<typeof roleJobUser>> | undefined;
+let manager: Awaited<ReturnType<typeof roleJobUser>> | undefined;
 const localized = (en: string, id: string) => new RegExp(`(?:${en}|${id})`, 'i');
 const localizedExact = (en: string, id: string) => new RegExp(`^(?:${en}|${id})$`, 'i');
 
@@ -48,6 +52,9 @@ test.beforeEach(async () => {
     org_id: ORG_ID, project_id: projectId, item_code: 'SURVEY', description: 'Route survey', unit: 'km', quantity: 10, rate: 50_000,
   });
   if (line.error) throw new Error(`AC-NAR-045 fixture contract line: ${line.error.message}`);
+  const stamp = tag.replace(/\W+/g, '-').toLowerCase();
+  billing = await roleJobUser(admin, 'billing_officer', `${stamp}-billing`);
+  manager = await roleJobUser(admin, 'finance_manager', `${stamp}-manager`);
   documentId = randomUUID();
   const evidence = await admin.from('project_documents').insert({
     id: documentId, org_id: ORG_ID, project_id: projectId, category: 'Report', title: `${tag} progress report`, revision: 'A',
@@ -87,6 +94,8 @@ test.afterEach(async () => {
     fail('company', (await admin.from('companies').delete().eq('id', companyId)).error);
     companyId = '';
   }
+  await billing?.cleanup();
+  await manager?.cleanup();
 });
 
 /** The project's "Billed to date" figure in the Contract tab's claims card (a bare number, as the card prints it). */
@@ -103,7 +112,7 @@ async function billedWork(page: Page): Promise<string> {
 
 test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoice, a second person approves, payment received, billed work moves once', async ({ page }) => {
   // Finance makes the claim from the contract lines: 4 km of 10 → 200,000 excl. PPN.
-  await signIn(page, 'finance@acme.test');
+  await billing!.signIn(page);
   expect(await billedWork(page)).toBe('0');
   await page.getByRole('button', { name: localized('New claim', 'Tagihan baru') }).click();
   const claimForm = page.getByRole('dialog');
@@ -128,7 +137,7 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   expect(await billedWork(page)).toBe('0');
 
   // The claim's author cannot approve; a second person — an Admin — reads it on the Approvals queue and does.
-  await signIn(page, 'admin@acme.test');
+  await manager!.signIn(page);
   await page.goto('/approvals');
   const queue = page.getByRole('region', { name: localized('Customer invoices awaiting you', 'Invoice pelanggan yang menunggu Anda|Faktur pelanggan yang menunggu Anda') });
   const item = queue.getByRole('listitem').filter({ hasText: `${tag} Client` });
@@ -141,7 +150,7 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   await expect(item).toHaveCount(0, { timeout: 15_000 });
 
   // Billed work moves once, to the claim's 200,000.
-  await signIn(page, 'finance@acme.test');
+  await billing!.signIn(page);
   expect(await billedWork(page)).toBe('200000');
 
   // Finance records the payment in PMO; billed work does not move again.

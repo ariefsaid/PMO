@@ -126,3 +126,41 @@ test('AC-PS1-001 a Procurement Manager reads the money of a project they do not 
     });
   } finally { await buyer.cleanup(); }
 });
+
+// Scope 5.6: the Deputy Project Manager reads money only for the projects that name them as deputy; the Executive reads every project.
+test('AC-PS1-001 a Deputy Project Manager reads the money of the project that names them deputy and none of the other', async ({ page }) => {
+  test.setTimeout(90_000);
+  const deputy = await roleJobUser(serviceClient('AC-PS1-001'), 'deputy_project_manager', `ps1-dpm-${crypto.randomUUID()}`);
+  try {
+    await withProjects('AC-PS1-001', async () => PM_ID, async ({ db, nameA, nameB, own, other }) => {
+      const named = await db.from('projects').update({ deputy_manager_id: deputy.id }).eq('id', own);
+      if (named.error) throw new Error('deputy: ' + named.error.message);
+      const errors = errorsOn(page);
+      await deputy.signIn(page);
+      await pinEnglishLocale(page);
+      await expect(await invoicedOnOverview(page, own, nameA)).toHaveText('100');
+      await expect(tabs(page).filter({ hasText: 'Budget' })).toHaveCount(1);
+      await page.goto(`/projects/${other}`);
+      await expect(page.getByRole('heading', { name: nameB }).first()).toBeVisible({ timeout: 20_000 });
+      for (const money of ['Budget', 'Contract', 'Procurement']) await expect(tabs(page).filter({ hasText: money })).toHaveCount(0);
+      await expect(page.getByTestId('project-finances')).toHaveCount(0);
+      await expect(errors).toHaveCount(0);
+    });
+  } finally { await deputy.cleanup(); }
+});
+
+test('AC-PS1-001 an Executive reads the money of every project, managed by someone else or not', async ({ page }) => {
+  test.setTimeout(90_000);
+  const executive = await roleJobUser(serviceClient('AC-PS1-001'), 'executive', `ps1-exec-${crypto.randomUUID()}`);
+  try {
+    await withProjects('AC-PS1-001', async () => PM_ID, async ({ nameA, nameB, own, other }) => {
+      const errors = errorsOn(page);
+      await executive.signIn(page);
+      await pinEnglishLocale(page);
+      await expect(await invoicedOnOverview(page, own, nameA)).toHaveText('100');
+      await expect(await invoicedOnOverview(page, other, nameB)).toHaveText('200');
+      await expect(tabs(page).filter({ hasText: 'Budget' })).toHaveCount(1);
+      await expect(errors).toHaveCount(0);
+    });
+  } finally { await executive.cleanup(); }
+});

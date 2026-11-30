@@ -6,7 +6,8 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { requireServiceRoleKey, signIn } from './helpers';
+import { requireServiceRoleKey } from './helpers';
+import { roleJobUser } from './support/roleJobUser';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 test.setTimeout(180_000);
@@ -34,9 +35,15 @@ test('AC-SPC-020 validated vendor-crew work is certified at the agreed rate, app
     admin.from('profiles').select('id').eq('email', 'exec@acme.test').single().throwOnError(),
   ]);
   const orgId = pm.data.org_id as string;
+  // 6.17: the people who act are job roles: the Finance Officer sets the rate, the Project Manager of the project prepares and submits, the Finance Manager approves and bills.
+  const stamp = suffix.toLowerCase();
+  const officer = await roleJobUser(admin, 'finance_officer', `${stamp}-officer`);
+  const manager = await roleJobUser(admin, 'project_manager', `${stamp}-pm`);
+  const approver = await roleJobUser(admin, 'finance_manager', `${stamp}-approver`);
+  try {
   const vendor = await admin.from('companies').insert({ org_id: orgId, name: `Certificate vendor ${suffix}`, type: 'Vendor' }).select('id').single().throwOnError();
   const vendorId = vendor.data.id as string;
-  await admin.from('projects').insert({ id: projectId, org_id: orgId, name: `Certificate project ${suffix}`, status: 'Ongoing Project', currency: 'IDR', project_manager_id: pm.data.id }).throwOnError();
+  await admin.from('projects').insert({ id: projectId, org_id: orgId, name: `Certificate project ${suffix}`, status: 'Ongoing Project', currency: 'IDR', project_manager_id: manager.id }).throwOnError();
   const item = await admin.from('boq_items').insert({ org_id: orgId, project_id: projectId, item_code: `A-${suffix}`, description: `Concrete ${suffix}`, unit: 'm3', quantity: 100, rate: 12 }).select('id').single().throwOnError();
   const boqItemId = item.data.id as string;
   await admin.from('work_orders').insert({ id: workOrderId, org_id: orgId, project_id: projectId, title: `Certificate WO ${suffix}`, order_value: 0, currency: 'IDR', tax_treatment: 'exclusive', tax_amount: 0 }).throwOnError();
@@ -61,7 +68,7 @@ test('AC-SPC-020 validated vendor-crew work is certified at the agreed rate, app
   }
 
   // Finance sets the agreed rate (10.00, below the PO's 12.00) from March.
-  await signIn(page, 'finance@acme.test');
+  await officer.signIn(page);
   await page.goto('/subcontract-certificates?view=rates');
   await page.getByRole('button', { name: 'Set a rate' }).first().click();
   const rateDialog = page.getByRole('dialog', { name: 'Set a rate' });
@@ -75,7 +82,9 @@ test('AC-SPC-020 validated vendor-crew work is certified at the agreed rate, app
   await expect(page.getByText('IDR 10.00 / m3').first()).toBeVisible();
 
   // The project manager prepares the certificate for March and submits it; she is never offered Approve.
-  await signIn(page, 'pm@acme.test');
+  // A recorded backcharge of 100 against the vendor on this project: the certificate takes it off what is payable.
+  await admin.from('subcontract_backcharges').insert({ org_id: orgId, vendor_company_id: vendorId, project_id: projectId, work_order_id: workOrderId, currency: 'IDR', amount: 100, reason_code: 'rework', created_by: pm.data.id }).throwOnError();
+  await manager.signIn(page);
   await page.goto('/subcontract-certificates');
   await page.getByRole('button', { name: 'New certificate' }).first().click();
   const newDialog = page.getByRole('dialog', { name: 'New certificate' });
@@ -85,14 +94,16 @@ test('AC-SPC-020 validated vendor-crew work is certified at the agreed rate, app
   await expect(page).toHaveURL(/\/subcontract-certificates\/[0-9a-f-]{36}$/, { timeout: 15_000 });
   const certificateUrl = page.url();
   await expect(page.getByTestId('spc-gross')).toHaveText('IDR 400.00', { timeout: 15_000 });
-  await expect(page.getByTestId('spc-net')).toHaveText('IDR 400.00');
+  await page.getByLabel('Include a recorded backcharge').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Include', exact: true }).click();
+  await expect(page.getByTestId('spc-net')).toHaveText('IDR 300.00', { timeout: 15_000 });
   await page.getByRole('button', { name: 'Submit', exact: true }).click();
   await expect(page.getByTestId('spc-status')).toHaveAttribute('data-status', 'submitted', { timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await testInfo.attach('submitted', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
   // A different person (Finance) approves and bills.
-  await signIn(page, 'finance@acme.test');
+  await approver.signIn(page);
   await page.goto(certificateUrl);
   await expect(page.getByTestId('spc-status')).toHaveAttribute('data-status', 'submitted', { timeout: 15_000 });
   await page.getByRole('button', { name: 'Approve' }).click();
@@ -107,7 +118,10 @@ test('AC-SPC-020 validated vendor-crew work is certified at the agreed rate, app
   expect(bills.data).toHaveLength(1);
   expect(Number(bills.data![0].amount)).toBe(400);
   expect(bills.data![0].work_order_id).toBe(workOrderId);
-  expect(Number(bills.data![0].deduction_amount)).toBe(0);
+  expect(Number(bills.data![0].deduction_amount)).toBe(100); // the backcharge comes off what is payable, not off the bill
   const lines = await admin.from('procurement_invoice_lines').select('quantity, rate').eq('invoice_id', bills.data![0].id).throwOnError();
   expect(lines.data!.map((l) => [Number(l.quantity), Number(l.rate)])).toEqual([[40, 10]]);
+  } finally {
+    await officer.cleanup(); await manager.cleanup(); await approver.cleanup();
+  }
 });

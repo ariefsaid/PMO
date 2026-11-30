@@ -3,7 +3,8 @@
 // Goal oracle: the discipline's validated revenue (at the frozen contract rate) is on the screen next to its cost columns, and the total row carries it.
 import { test, expect } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { pinEnglishLocale, requireServiceRoleKey, signIn } from './helpers';
+import { pinEnglishLocale, requireServiceRoleKey } from './helpers';
+import { roleJobUser } from './support/roleJobUser';
 import { formatExactMoney } from '../src/lib/format';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
@@ -33,6 +34,7 @@ test('AC-DPR-013 the project tab shows revenue next to cost and margin per disci
   let boqId = '';
   let reportId = '';
   let failure: unknown;
+  let actor: Awaited<ReturnType<typeof roleJobUser>> | undefined;
   const cleanupFailures: string[] = [];
   const cleanup = async (label: string, op: () => PromiseLike<{ error: { message: string } | null }>) => {
     try { const r = await op(); if (r.error) cleanupFailures.push(label + ': ' + r.error.message); }
@@ -90,7 +92,9 @@ test('AC-DPR-013 the project tab shows revenue next to cost and margin per disci
     if (progress.error) throw new Error('AC-DPR-013 fixture progress: ' + progress.error.message);
 
     await pinEnglishLocale(page);
-    await signIn(page, 'finance@acme.test');
+    // 3.1.9: the project control manager (reads every project's money) reads profit per discipline, not an access-level login.
+    actor = await roleJobUser(admin, 'project_control_manager', 'dpr-' + suffix.toLowerCase());
+    await actor.signIn(page);
     await page.route('**/api/resource/**', (route) => route.abort());
     await page.goto('/projects/' + projectId + '/orders');
     const panel = page.getByTestId('discipline-profit');
@@ -124,6 +128,7 @@ test('AC-DPR-013 the project tab shows revenue next to cost and margin per disci
     if (disciplineId) await cleanup('delete discipline', () => admin.from('cost_disciplines').delete().eq('id', disciplineId));
     if (projectId) await cleanup('delete project', () => admin.from('projects').delete().eq('id', projectId));
     if (companyId) await cleanup('delete client', () => admin.from('companies').delete().eq('id', companyId));
+    if (actor) await cleanup('job login', async () => { await actor!.cleanup(); return { error: null }; });
     if (orgId) await cleanup('restore setting', () => admin.from('organizations').update({ discipline_profit_enabled: previousSetting }).eq('id', orgId));
   }
   if (cleanupFailures.length > 0) {

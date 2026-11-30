@@ -19,11 +19,12 @@ let noErp: NoErpHandle | undefined;
 test.beforeAll(async () => { noErp = await disconnectSeedOrgErp(); });
 test.afterAll(async () => { await noErp?.restore(); });
 
-test('JOB-FN4 an approved one-million site claim raises its work order and discipline cost by one million', async ({ page }) => {
+// 3.1.10: the claim is raised by the finance officer (approved by the finance manager), and by a site supervisor on site (approved by the project manager who is the project's named approver).
+for (const [filer, approver] of [['finance_officer', 'finance_manager'], ['site_supervisor', 'project_manager']] as const) test(`JOB-FN4 an approved one-million site claim from a ${filer} raises its work order and discipline cost by one million`, async ({ page }) => {
   const svc = serviceClient('JOB-FN4');
   const run = runId('fn4');
-  const officer = await roleJobUser(svc, 'finance_officer', runId('fn4-of'));
-  const manager = await roleJobUser(svc, 'finance_manager', runId('fn4-mgr'));
+  const officer = await roleJobUser(svc, filer, runId('fn4-of'));
+  const manager = await roleJobUser(svc, approver, runId('fn4-mgr'));
   const projectId = randomUUID();
   const workOrderId = randomUUID();
   const disciplineId = randomUUID();
