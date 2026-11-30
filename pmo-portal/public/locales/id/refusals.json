@@ -565,5 +565,6 @@
   "IMPORT_ROW": "Baris {{row}} ditolak, jadi tidak ada yang diimpor: {{reason}}",
   "EQ_TERMS_OWNED": "Syarat sewa hanya dapat diisi pada mesin sewaan. Minta Admin mengubah kepemilikannya terlebih dahulu.",
   "SCH_RECIPIENT_FORBIDDEN": "Pilih anggota dan peran aktif di organisasi Anda yang dapat membaca laporan ini.",
-  "EXPD_RENEW_ONLY": "Petugas peralatan hanya dapat memperbarui dokumen ini, bukan menambah, mengarsipkan atau mengubah hal lain."
+  "EXPD_RENEW_ONLY": "Petugas peralatan hanya dapat memperbarui dokumen ini, bukan menambah, mengarsipkan atau mengubah hal lain.",
+  "OPM_OVERHEAD": "Pembelian ini tidak terkait proyek, jadi di luar peran Anda. Minta bantuan Finance atau orang yang mengajukannya."
 }

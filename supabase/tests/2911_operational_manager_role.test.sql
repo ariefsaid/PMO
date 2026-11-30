@@ -9,7 +9,10 @@
 --   restore the 2769 project_money_in_scope (mut:opm_scope_null) ............ AC-OPM-009 (bill match of an overhead)
 --   drop opm_writes_managed_* (mut:opm_writes) or the guard arm (mut:people_who) AC-OPM-010 (read-only on unmanaged projects)
 --   remove the management pack refusal (mut:opm_pack) ........................ AC-OPM-005
---   drop opm_no_overhead from any one child table ............................ AC-OPM-011 (catalogue sweep)
+--   drop opm_no_overhead from any one child table, or sweep has_table_privilege AC-OPM-011 (catalogue sweep, per-column grants)
+--   drop a write rule or a guard trigger, or the deputy / own-overhead arm ... AC-OPM-010
+--   drop the slip rule (mut:opm_slip) or a receiving condition (mut:opm_recv_*) AC-OPM-012
+--   make opm_spend_write_guard return at once (mut:opm_write_guard) ......... AC-OPM-012 (definer step functions)
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -163,6 +166,82 @@ select is(pg_temp.affected($q$update projects set name = 'Site C renamed' where 
   'AC-OPM-010 the Operational Manager edits the project they manage');
 select throws_ok($$update projects set project_manager_id = '28410000-0000-0000-0000-0000000000a2' where id = '28410000-0000-0000-0000-0000000000c3'$$, '42501',
   'a Project Manager cannot change who manages a project', 'AC-OPM-010 the Operational Manager does not reassign who manages a project');
+select pg_temp.act('a1');
+-- AC-OPM-010 every write the access level allows on an unmanaged project is refused, the named deputy and their own overhead are not
+select is(pg_temp.affected($q$delete from projects where id = '28410000-0000-0000-0000-0000000000c2'$q$), 0,
+  'AC-OPM-010 the Operational Manager does not delete a project they do not manage (Admin-only delete)');
+select throws_ok($$insert into budget_versions (org_id, project_id, version, name, status, created_by) values ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c2', 2, 'No', 'Draft', '28410000-0000-0000-0000-0000000000a1')$$,
+  '42501', null, 'AC-OPM-010 the Operational Manager does not draft a budget on a project they do not manage (no direct insert)');
+select is(pg_temp.affected($q$delete from budget_versions where id = '28410000-0000-0000-0000-0000000000f5'$q$), 0,
+  'AC-OPM-010 the Operational Manager does not delete a budget draft of a project they do not manage');
+select throws_ok($$insert into budget_line_items (org_id, budget_version_id, category, description, budgeted_amount, actual_amount) values ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000f5', 'Labor', 'No', 1, 0)$$,
+  '42501', null, 'AC-OPM-010 the Operational Manager does not add a budget line on a project they do not manage');
+select throws_ok($$insert into payments (org_id, procurement_id, status, date, amount, currency) values ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 'Paid', '2026-11-02', 1, 'IDR')$$,
+  '42501', null, 'AC-OPM-010 the Operational Manager does not record a payment on a project procurement they do not manage');
+select is(pg_temp.affected($q$update procurements set title = 'Own overhead renamed' where id = '28410000-0000-0000-0000-0000000000d3'$q$), 1,
+  'AC-OPM-010 the Operational Manager edits their own overhead request');
+reset role;
+select set_config('request.jwt.claims', '', true);
+update projects set deputy_manager_id = '28410000-0000-0000-0000-0000000000a1' where id = '28410000-0000-0000-0000-0000000000c2';
+set local role authenticated;
+select pg_temp.act('a1');
+select is(pg_temp.affected($q$update projects set name = 'Site B renamed' where id = '28410000-0000-0000-0000-0000000000c2'$q$), 1,
+  'AC-OPM-010 the Operational Manager edits a project where they are the named deputy');
+-- every table keyed to a procurement that a signed-in person may write carries the write rule for each write it may make
+reset role;
+select is_empty($$
+  select distinct c.relname::text || ':' || w.cmd from pg_constraint k
+    join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
+    cross join lateral (values ('INSERT', 'a'), ('UPDATE', 'w'), ('DELETE', 'd')) w(cmd, polcmd)
+   where k.contype = 'f' and k.confrelid = 'public.procurements'::regclass and c.relkind in ('r', 'p') and c.relrowsecurity
+     and (case when w.cmd = 'DELETE' then has_table_privilege('authenticated', c.oid, w.cmd) else has_any_column_privilege('authenticated', c.oid, w.cmd) end)
+     and not exists (select 1 from pg_policy po where po.polrelid = c.oid and po.polname like 'opm_writes_managed_%' and po.polcmd = w.polcmd)$$,
+  'AC-OPM-010 no writable table keyed to a procurement is left without the write rule');
+select is_empty($$
+  select distinct c.relname::text from pg_constraint k join pg_class c on c.oid = k.conrelid
+   where k.contype = 'f' and k.confrelid = 'public.procurements'::regclass and c.relkind in ('r', 'p')
+     and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgfoid = 'public.opm_spend_write_guard()'::regprocedure)$$,
+  'AC-OPM-012 every table keyed to a procurement carries the overhead write guard');
+
+-- AC-OPM-012 the definer step functions refuse another person's overhead; withholding slips and goods receiving follow the read rule
+select set_config('request.jwt.claims', '', true);
+insert into vendor_withholding_slips (id, org_id, vendor_id, slip_number, slip_date, tax_period, pph_type, currency, tax_base, withheld_amount, invoice_count, created_by, create_payload) values
+ ('28410000-0000-0000-0000-0000000000e5', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c9', 'SLIP-P', '2026-11-05', '2026-11-01', 'pph23', 'IDR', 50, 1, 1, '28410000-0000-0000-0000-0000000000a2', '{}'),
+ ('28410000-0000-0000-0000-0000000000e6', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000c9', 'SLIP-O', '2026-11-05', '2026-11-01', 'pph23', 'IDR', 900, 18, 1, '28410000-0000-0000-0000-0000000000a2', '{}');
+insert into vendor_withholding_slip_bills (org_id, slip_id, invoice_id, procurement_id, withheld_at_record, type_source, currency) values
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e5', '28410000-0000-0000-0000-0000000000d7', '28410000-0000-0000-0000-0000000000d1', 1, 'declared', 'IDR'),
+ ('28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e6', '28410000-0000-0000-0000-0000000000d8', '28410000-0000-0000-0000-0000000000d2', 18, 'declared', 'IDR');
+insert into order_receiving_settings (org_id, enabled) values ('28410000-0000-0000-0000-000000000001', true)
+  on conflict (org_id) do update set enabled = true;
+update procurements set status = 'Ordered', vendor_id = '28410000-0000-0000-0000-0000000000c9' where id in ('28410000-0000-0000-0000-0000000000d1', '28410000-0000-0000-0000-0000000000d2');
+insert into purchase_orders (id, org_id, procurement_id, amount, status, po_number) values
+ ('28410000-0000-0000-0000-0000000000e7', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d1', 50, 'Issued', 'PO-SITE'),
+ ('28410000-0000-0000-0000-0000000000e8', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000d2', 900, 'Issued', 'PO-OFFICE');
+insert into stock_warehouses (id, org_id, code, name, kind) values ('28410000-0000-0000-0000-0000000000eb', '28410000-0000-0000-0000-000000000001', 'WH-OPM', 'Main store', 'central');
+insert into order_receiving_requests (id, org_id, po_id, receiver_id, warehouse_id, receipt_date, counted_lines) values
+ ('28410000-0000-0000-0000-0000000000e9', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e8', '28410000-0000-0000-0000-0000000000a2', '28410000-0000-0000-0000-0000000000eb', '2026-11-06', '[]'),
+ ('28410000-0000-0000-0000-0000000000ea', '28410000-0000-0000-0000-000000000001', '28410000-0000-0000-0000-0000000000e7', '28410000-0000-0000-0000-0000000000a2', '28410000-0000-0000-0000-0000000000eb', '2026-11-06', '[]');
+set local role authenticated;
+select pg_temp.act('a1');
+select is((select string_agg(slip_number, ',') from vendor_withholding_slips), 'SLIP-P', 'AC-OPM-012 the Operational Manager reads no withholding slip of another person''s overhead bill');
+select is((select string_agg(x->>'number', ',' order by x->>'number') from jsonb_array_elements(list_receiving_orders()) x), 'PO-SITE',
+  'AC-OPM-012 the receiving list shows no order of another person''s overhead');
+select throws_ok($$select read_order_receiving('28410000-0000-0000-0000-0000000000e8')$$, 'P0002', null, 'AC-OPM-012 the receiving lines of another person''s overhead order are refused');
+select lives_ok($$select read_order_receiving('28410000-0000-0000-0000-0000000000e7')$$, 'AC-OPM-012 the receiving lines of a project order still read');
+select is((select string_agg(record_id::text, ',') from my_waiting_decisions() where kind = 'order_receiving'), '28410000-0000-0000-0000-0000000000e7',
+  'AC-OPM-012 the waiting decisions list no receiving count of another person''s overhead order');
+select throws_ok($$select create_procurement_invoice('28410000-0000-0000-0000-0000000000d2', 'Scheduled', '2026-11-07', 'BILL-X', 1, p_tax_treatment => 'exclusive', p_tax_amount => 0)$$, '42501', null,
+  'AC-OPM-012 the Operational Manager does not record a bill on another person''s overhead');
+select throws_ok($$select create_purchase_order('28410000-0000-0000-0000-0000000000d2', 'PO-X', 'Issued', '2026-11-07', 1)$$, '42501', null,
+  'AC-OPM-012 the Operational Manager does not raise an order on another person''s overhead');
+select throws_ok($$select transition_procurement('28410000-0000-0000-0000-0000000000d2', 'Received', null)$$, '42501', null,
+  'AC-OPM-012 the Operational Manager does not move another person''s overhead along');
+select pg_temp.act('a3');
+select is((select count(*)::int from vendor_withholding_slips), 2, 'AC-OPM-012 another manager role still reads every withholding slip');
+select is((select count(*)::int from jsonb_array_elements(list_receiving_orders())), 2, 'AC-OPM-012 another manager role still lists the overhead order for receiving');
+select lives_ok($$select create_purchase_order('28410000-0000-0000-0000-0000000000d2', 'PO-Y', 'Issued', '2026-11-07', 1)$$,
+  'AC-OPM-012 another manager role still raises an order on an overhead');
+
 select pg_temp.act('a2');
 select is(pg_temp.affected($q$update projects set name = name where id = '28410000-0000-0000-0000-0000000000c1'$q$), 1,
   'AC-OPM-010 the project''s own manager still edits it');
@@ -178,7 +257,7 @@ select is_empty($$
     join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
     join pg_class p on p.oid = k.confrelid and p.relnamespace = 'public'::regnamespace
    where k.contype = 'f' and p.relname in (select t from covered) and c.oid <> p.oid
-     and c.relkind in ('r', 'p') and c.relrowsecurity and has_table_privilege('authenticated', c.oid, 'SELECT')
+     and c.relkind in ('r', 'p') and c.relrowsecurity and has_any_column_privilege('authenticated', c.oid, 'SELECT')
      and c.relname not in (select t from covered)$$,
   'AC-OPM-011 no readable table pointing at a covered table is left without the overhead rule');
 select cmp_ok((select count(*)::int from pg_policy where polname = 'opm_no_overhead'), '>=', 40, 'AC-OPM-011 the rule reaches the purchase and claim record family');

@@ -8,13 +8,17 @@
 --     recorded editor (separation of duties). The screen offers activation to this role (policy.ts).
 --   * no finance module: the finance reads admit Admin, Executive and Finance only. The management pack refuses this role (below).
 --   * no overheads (below): a procurement or expense claim tied to no project, and every row recorded against one, is not read by
---     this role unless they raised it, through the tables, the price-masking views or project_money_in_scope.
---   * read-only on projects it does not manage (below): no write to the project, its budget lines, its procurements or what is
---     recorded against them, and never who manages a project.
+--     this role unless they raised it, through the tables (those granted per column too), the price-masking views,
+--     project_money_in_scope, withholding slips and the goods-receiving reads; nor written through any path, the definer
+--     step functions included (a trigger on the procurement and every table keyed to it).
+--   * no direct edit on projects it does not manage (below): no table write to the project, its budget versions and lines,
+--     its procurements or what is recorded against them, and never who manages a project. Workflow steps (approval, payment,
+--     order) on a project procurement follow their own route and level rules, as for any Project Manager-level role.
 -- Other roles read and write exactly as before.
 -- drops: guard_project_people_fields() | "if public.money_read_is_internal() or not public.actor_money_scoped() then return new; end if;" | The guard now also covers the Operational Manager (same test, one more role).
 -- drops: project_money_in_scope(uuid) | "select p_project is null or not (select public.actor_money_scoped())" | A record tied to no project follows the spending rule (actor_sees_spend); the project arm is unchanged.
 -- drops: project_money_in_scope(uuid) | "or p_project in (select public.actor_money_projects())" | Same arm, rewritten as one condition with the line above.
+-- drops: list_receiving_orders() | "and exists(select 1 from public.order_receiving_settings s where s.org_id=po.org_id and s.enabled));" | The same condition, its closing parentheses moved after the added spending rule.
 -- Rollback: rollback/2911_operational_manager_role_down.sql
 
 -- mut:opm_role — delete the next row and supabase/tests/2911_operational_manager_role.test.sql AC-OPM-001 goes red.
@@ -76,24 +80,26 @@ begin
   loop
     v_layer := array[]::text[];
     for r in
-      select c.relname as tbl,
-             string_agg(format('(%1$I.%2$I is null or exists (select 1 from public.%3$I z where z.%4$I = %1$I.%2$I))',
-                               c.relname, a.attname, p.relname, pa.attname), ' and ' order by p.relname, a.attname) as pred
-        from pg_constraint k
-        join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
-        join pg_class p on p.oid = k.confrelid and p.relnamespace = 'public'::regnamespace
-        -- a key is one column, or the org plus one column (tenant-bound keys); the non-org column carries the link
-        join lateral (select u.ck, u.fk from unnest(k.conkey, k.confkey) u(ck, fk)
-                       join pg_attribute o on o.attrelid = k.conrelid and o.attnum = u.ck
-                      where cardinality(k.conkey) = 1 or o.attname <> 'org_id') fk_col on true
-        join pg_attribute a on a.attrelid = k.conrelid and a.attnum = fk_col.ck
-        join pg_attribute pa on pa.attrelid = k.confrelid and pa.attnum = fk_col.fk
-       where k.contype = 'f' and (cardinality(k.conkey) = 1 or (cardinality(k.conkey) = 2 and exists (select 1 from pg_attribute o where o.attrelid = k.conrelid
-                and o.attnum = any (k.conkey) and o.attname = 'org_id')))
-         and p.relname = any (v_done) and c.relname <> all (v_done)
-         and c.relkind in ('r', 'p') and c.relrowsecurity
-         and has_table_privilege('authenticated', c.oid, 'SELECT')
-       group by c.relname
+      -- one condition per key: a null link reads (MATCH SIMPLE), otherwise the parent row it names must read;
+      -- every key column takes part except the org, which the parent's own rules already bind
+      select x.tbl, string_agg(x.pred, ' and ' order by x.pred) as pred
+        from (select c.relname as tbl,
+                     format('(%s or exists (select 1 from public.%I z where %s))',
+                            string_agg(format('%I.%I is null', c.relname, a.attname), ' or ' order by a.attnum),
+                            p.relname,
+                            string_agg(format('z.%I = %I.%I', pa.attname, c.relname, a.attname), ' and ' order by a.attnum)) as pred
+                from pg_constraint k
+                join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
+                join pg_class p on p.oid = k.confrelid and p.relnamespace = 'public'::regnamespace
+                cross join lateral unnest(k.conkey, k.confkey) u(ck, fk)
+                join pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.ck
+                join pg_attribute pa on pa.attrelid = k.confrelid and pa.attnum = u.fk
+               where k.contype = 'f' and (cardinality(k.conkey) = 1 or a.attname <> 'org_id')
+                 and p.relname = any (v_done) and c.relname <> all (v_done)
+                 and c.relkind in ('r', 'p') and c.relrowsecurity
+                 and has_any_column_privilege('authenticated', c.oid, 'SELECT')  -- a table granted per column counts too
+               group by c.relname, k.oid, p.relname) x
+       group by x.tbl
     loop
       execute format('create policy opm_no_overhead on public.%I as restrictive for select to authenticated using '
                      '((select public.actor_built_in_role()) is distinct from %L or (%s))', r.tbl, 'operational_manager', r.pred);
@@ -103,14 +109,15 @@ begin
     v_done := v_done || v_layer;
   end loop;
 end $$;
+-- A withholding slip is the parent of the bills it covers, so the sweep does not reach it: it is hidden when every bill under it is.
+create policy opm_no_overhead on public.vendor_withholding_slips as restrictive for select to authenticated
+  using ((select public.actor_built_in_role()) is distinct from 'operational_manager'                -- mut:opm_slip
+         or exists (select 1 from public.vendor_withholding_slip_bills b where b.slip_id = vendor_withholding_slips.id));
 
 -- mut:opm_writes — writes on projects the Operational Manager does not manage: none (read-only), whatever the access level allows.
 create policy opm_writes_managed_update on public.projects as restrictive for update to authenticated
   using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_project(projects.id, null));
-create policy opm_writes_managed_delete on public.projects as restrictive for delete to authenticated
-  using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_project(projects.id, null));
-create policy opm_writes_managed_insert on public.budget_versions as restrictive for insert to authenticated
-  with check ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_project(budget_versions.project_id, null));
+-- No rule for deleting a project (Admin only already) or adding a budget version (no signed-in insert grant).
 create policy opm_writes_managed_delete on public.budget_versions as restrictive for delete to authenticated
   using ((select public.actor_built_in_role()) is distinct from 'operational_manager' or public.actor_writes_project(budget_versions.project_id, null));
 do $$
@@ -129,7 +136,7 @@ begin
   -- every table that records against one procurement and that a signed-in person may write
   for r in
     select c.relname as tbl, a.attname as col,
-           has_table_privilege('authenticated', c.oid, 'INSERT') as ins, has_table_privilege('authenticated', c.oid, 'UPDATE') as upd,
+           has_any_column_privilege('authenticated', c.oid, 'INSERT') as ins, has_any_column_privilege('authenticated', c.oid, 'UPDATE') as upd,
            has_table_privilege('authenticated', c.oid, 'DELETE') as del
       from pg_constraint k
       join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
@@ -147,6 +154,48 @@ begin
       '((select public.actor_built_in_role()) is distinct from %2$L or public.actor_writes_procurement(%1$I.%3$I))', r.tbl, 'operational_manager', r.col); end if;
     if r.del then execute format('create policy opm_writes_managed_delete on public.%1$I as restrictive for delete to authenticated using '
       '((select public.actor_built_in_role()) is distinct from %2$L or public.actor_writes_procurement(%1$I.%3$I))', r.tbl, 'operational_manager', r.col); end if;
+  end loop;
+end $$;
+
+-- mut:opm_write_guard — every write path, the definer step functions included (payment, order, bill, supplier, approval,
+-- receiving): an Operational Manager changes no procurement they cannot read, nor any row recorded against one. Table
+-- rules do not bind a definer function, so the rule is a trigger on the procurement and every table keyed to it.
+create function public.opm_spend_write_guard() returns trigger
+  language plpgsql set search_path = public, pg_temp as $$
+-- ponytail: one indexed profile read per written row for a signed-in person; a statement-level check if bulk writes ever feel it.
+begin
+  if auth.uid() is null or public.actor_built_in_role() is distinct from 'operational_manager' then return coalesce(new, old); end if;
+  if tg_table_name = 'procurements' then
+    if (tg_op <> 'INSERT' and not public.actor_sees_spend(old.project_id, old.requested_by_id))
+       or (tg_op <> 'DELETE' and not public.actor_sees_spend(new.project_id, new.requested_by_id)) then
+      raise exception 'OPM_OVERHEAD: this purchase is not tied to a project' using errcode = '42501';
+    end if;
+  elsif (tg_op <> 'INSERT' and not public.actor_sees_procurement((to_jsonb(old) ->> tg_argv[0])::uuid))
+     or (tg_op <> 'DELETE' and not public.actor_sees_procurement((to_jsonb(new) ->> tg_argv[0])::uuid)) then
+    raise exception 'OPM_OVERHEAD: this purchase is not tied to a project' using errcode = '42501';
+  end if;
+  return coalesce(new, old);
+end $$;
+revoke all on function public.opm_spend_write_guard() from public, anon, authenticated;
+create trigger zz_opm_spend_guard before insert or update or delete on public.procurements
+  for each row execute function public.opm_spend_write_guard();
+do $$
+declare r record;
+begin
+  for r in
+    select distinct c.relname as tbl, a.attname as col
+      from pg_constraint k
+      join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
+      join lateral (select u.ck from unnest(k.conkey, k.confkey) u(ck, fk)
+                       join pg_attribute o on o.attrelid = k.conrelid and o.attnum = u.ck
+                      where cardinality(k.conkey) = 1 or o.attname <> 'org_id') fk_col on true
+      join pg_attribute a on a.attrelid = k.conrelid and a.attnum = fk_col.ck
+     where k.contype = 'f' and (cardinality(k.conkey) = 1 or (cardinality(k.conkey) = 2 and exists (select 1 from pg_attribute o where o.attrelid = k.conrelid
+                and o.attnum = any (k.conkey) and o.attname = 'org_id'))) and k.confrelid = 'public.procurements'::regclass
+       and c.oid <> 'public.procurements'::regclass and c.relkind in ('r', 'p')
+  loop
+    execute format('create trigger %I before insert or update or delete on public.%I for each row execute function public.opm_spend_write_guard(%L)',
+                   'zz_opm_spend_guard_' || r.col, r.tbl, r.col);
   end loop;
 end $$;
 
@@ -336,6 +385,204 @@ where x.org_id = (select public.auth_org_id()) and (select public.is_active_memb
                       or pl.created_by = (select auth.uid())
                       or ((select public.auth_role()) = 'Engineer' and public.equipment_plan_engineer_on_project(pl.project_id))))
   and public.actor_sees_procurement(x.procurement_id);
+
+-- The goods-receiving reads run as their owner, so table rules do not reach them: each carries the spending rule itself.
+-- 2220_order_receiving.sql body, one added condition.
+create or replace function public.list_receiving_orders() returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light(); perform public.assert_is_active_member();
+  if not public.order_receiving_purchaser() and not public.actor_holds_job_role('storekeeper') and not exists
+    (select 1 from public.stock_warehouse_keepers k where k.org_id=public.auth_org_id() and k.user_id=auth.uid()) then return '[]'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id',po.id,'number',coalesce(po.po_number,p.po_number,p.title)) order by po.created_at desc),'[]')
+    from public.purchase_orders po join public.procurements p on p.id=po.procurement_id
+    where po.org_id=public.auth_org_id() and po.status in ('Issued','Acknowledged') and po.erp_docstatus is null
+      and p.status::text in ('Ordered','Received','Vendor Invoiced','Paid') and not p.is_subcontract and not p.record_only
+      and exists(select 1 from public.order_receiving_settings s where s.org_id=po.org_id and s.enabled)
+      and public.actor_sees_spend(p.project_id, p.requested_by_id));                                   -- mut:opm_recv_list
+end $$;
+
+-- 2678_order_receiving_read_quality.sql body, one added refusal.
+create or replace function public.read_order_receiving(p_po uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.auth_org_id(); v_po public.purchase_orders; v_purchaser boolean; v_lines jsonb; v_requests jsonb;
+begin
+  perform public.assert_not_light();
+  perform public.assert_is_active_member();
+  select * into v_po from public.purchase_orders where id = p_po and org_id = v_org;
+  if not found then raise exception 'RGO_ORDER_MISSING: Order not found.' using errcode = 'P0002'; end if;
+  if not public.actor_sees_procurement(v_po.procurement_id) then                                     -- mut:opm_recv_read
+    raise exception 'RGO_ORDER_MISSING: Order not found.' using errcode = 'P0002';
+  end if;
+  if not exists(select 1 from public.order_receiving_settings where org_id=v_org and enabled) then return null; end if;
+  v_purchaser := public.order_receiving_purchaser();
+  if not v_purchaser and not public.actor_holds_job_role('storekeeper') and not exists
+    (select 1 from public.stock_warehouse_keepers k where k.org_id=v_org and k.user_id=auth.uid()) then
+    raise exception 'RGO_READ_ROLE: Receiving is for warehouse keepers and purchasing users.' using errcode='42501';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id',i.id,'name',i.name,'stock_item_id',m.stock_item_id,'stock_name',s.name,'unit',u.code,'needs_quality_check',coalesce(s.needs_quality_check,false))
+    || case when v_purchaser then jsonb_build_object('ordered',i.quantity::text,'received',coalesce(rc.q,0)::text,
+       'outstanding',greatest(i.quantity-coalesce(rc.q,0),0)::text,
+       'status',case when coalesce(rc.q,0)=0 then 'not_received' when rc.q<i.quantity then 'partly_received' else 'fully_received' end) else '{}'::jsonb end order by i.id),'[]') into v_lines
+    from public.procurement_items i left join public.order_stock_mappings m on m.item_id=i.id
+    left join public.stock_items s on s.id=m.stock_item_id left join public.stock_units u on u.id=s.unit_id
+    left join lateral (select sum(rl.quantity) q from public.procurement_receipt_lines rl join public.procurement_receipts r on r.id=rl.receipt_id
+      left join public.order_receiving_requests req on req.receipt_id=r.id left join public.order_receiving_reversals rev on rev.request_id=req.id
+      where rl.item_id=i.id and coalesce(r.erp_docstatus,1)<>2 and r.erp_cancelled_at is null and rev.request_id is null) rc on true
+    where i.procurement_id=v_po.procurement_id and i.org_id=v_org;
+  select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'receiver_id',r.receiver_id,'warehouse_id',r.warehouse_id,'date',r.receipt_date,
+    'lines',r.counted_lines,'approved',public.order_receiving_approval_current(r.id),'document_id',r.stock_document_id,'reversed',rev.request_id is not null)
+    order by r.created_at),'[]') into v_requests from public.order_receiving_requests r
+    left join public.order_receiving_reversals rev on rev.request_id=r.id
+    where r.po_id=p_po and r.org_id=v_org and (v_purchaser or r.receiver_id=auth.uid());
+  return jsonb_build_object('purchaser',v_purchaser,'lines',v_lines,'requests',v_requests);
+end $$;
+
+-- 2795_waiting_decisions_set_based.sql body, one added condition each on the certificate and order receiving rows.
+create or replace function public.my_waiting_decisions()
+  returns table (kind text, record_id uuid, project_id uuid, title text, created_at timestamptz)
+  language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); v_role user_role := public.auth_role();
+begin
+  perform public.assert_is_active_member();
+  perform public.assert_not_light();   -- a light account decides nothing and sees no list (1209)
+  if v_role is null or v_uid is null then return; end if;
+  return query
+  -- Each decision helper below depends on the caller (constant for this call) and on a few columns of its row, not on the row's
+  -- identity. It is therefore run once per distinct combination of those columns (on one representative row) instead of once per
+  -- row; the helper stays the single rule, and the rows listed are the same.
+  with dr_ok as materialized (
+    select g.project_id, g.is_author
+      from (select distinct on (d.project_id, (d.author_id is not distinct from v_uid))
+                   d.project_id, (d.author_id is not distinct from v_uid) as is_author, d.id
+              from public.daily_site_reports d
+             where d.org_id = v_org and d.status = 'submitted'
+             order by d.project_id, (d.author_id is not distinct from v_uid), d.id) g
+     where public.daily_report_may_decide(g.id)
+  ), wo_ok as materialized (
+    select g.non_positive, g.value_set, g.value_setter
+      from (select distinct on ((coalesce(w.order_value, 0) <= 0), (w.order_value_set_at is not null), w.order_value_set_by)
+                   (coalesce(w.order_value, 0) <= 0) as non_positive, (w.order_value_set_at is not null) as value_set,
+                   w.order_value_set_by as value_setter, w.id
+              from public.work_orders w
+             where w.org_id = v_org and w.status = 'Draft'
+             order by (coalesce(w.order_value, 0) <= 0), (w.order_value_set_at is not null), w.order_value_set_by, w.id) g
+     where public.work_order_issue_may_decide(g.id)
+  ), dl_ok as materialized (
+    select g.requester
+      from (select distinct on (pr.requested_by_id) pr.requested_by_id as requester, pr.id
+              from public.procurements pr
+             where pr.org_id = v_org and pr.status = 'Ordered'
+             order by pr.requested_by_id, pr.id) g
+     where public.delivery_record_may_decide(g.id)
+  )
+  select waiting.kind, waiting.record_id, waiting.project_id, waiting.title, waiting.created_at
+    from (
+  -- daily_report
+  select 'daily_report'::text, d.id, d.project_id,
+         (coalesce(w.wo_number || ' · ', '') || w.title || ' · ' || to_char(d.work_date, 'YYYY-MM-DD'))::text,
+         coalesce(d.submitted_at, d.updated_at)
+    from public.daily_site_reports d
+    join public.work_orders w on w.id = d.work_order_id
+    join dr_ok on dr_ok.project_id = d.project_id and dr_ok.is_author = (d.author_id is not distinct from v_uid)
+   where d.org_id = v_org and d.status = 'submitted'
+  union all
+  -- work_order_issue: the gate's role set; a Project Manager only for the projects they manage; money rows follow the SoD predicate
+  select 'work_order_issue'::text, w.id, w.project_id, (coalesce(w.wo_number || ' · ', '') || w.title)::text, w.created_at
+    from public.work_orders w
+    join public.projects p on p.id = w.project_id
+    join wo_ok on wo_ok.non_positive = (coalesce(w.order_value, 0) <= 0) and wo_ok.value_set = (w.order_value_set_at is not null)
+              and wo_ok.value_setter is not distinct from w.order_value_set_by
+   where w.org_id = v_org and w.status = 'Draft'
+     and (v_role <> 'Project Manager' or p.project_manager_id = v_uid)
+     and coalesce(w.order_value, 0) > 0 and w.order_value_set_by is not null and w.order_value_set_by is distinct from v_uid
+  union all
+  -- delivery_record
+  select 'delivery_record'::text, pr.id, pr.project_id, pr.title::text, pr.updated_at
+    from public.procurements pr
+    left join public.projects p on p.id = pr.project_id
+    join dl_ok on dl_ok.requester is not distinct from pr.requested_by_id
+   where pr.org_id = v_org and pr.status = 'Ordered'
+     and (v_role <> 'Project Manager' or pr.requested_by_id = v_uid or p.project_manager_id = v_uid)
+  union all
+  -- quantity_change
+  select 'quantity_change'::text, q.id, q.project_id, coalesce(w.wo_number || ' · ', '') || w.title, coalesce(q.submitted_at, q.updated_at)
+    from public.quantity_change_requests q
+    join public.work_orders w on w.id = q.work_order_id
+   where q.org_id = v_org and q.status = 'pending_approval' and public.quantity_change_may_decide(q.id)
+  union all
+  -- certificate
+  select 'certificate'::text, c.id, c.project_id, pr.title::text, coalesce(c.submitted_at, c.created_at)
+    from public.subcontract_certificates c
+    join public.procurements pr on pr.id = c.procurement_id
+   where c.org_id = v_org and c.status = 'submitted' and public.certificate_may_decide(c.id)
+     and public.actor_sees_spend(pr.project_id, pr.requested_by_id)
+  union all
+  -- transfer_receipt: narrower than the gate on purpose (a senior role may receive any transfer; only those addressed to the caller or kept by them are waiting for them)
+  select 'transfer_receipt'::text, x.id, w.project_id, (x.number || ' · ' || w.name)::text, x.sent_at
+    from public.stock_transfers x
+    join public.stock_warehouses w on w.id = x.to_warehouse_id
+   where x.org_id = v_org and x.status = 'Sent' and x.sent_by is distinct from v_uid
+     and public.transfer_receipt_may_decide(x.id)
+     and (x.to_user_id = v_uid or exists (select 1 from public.stock_warehouse_keepers k
+                                           where k.org_id = x.org_id and k.user_id = v_uid and k.warehouse_id = x.to_warehouse_id))
+  union all
+  -- equipment_plan
+  select 'equipment_plan'::text, e.id, e.project_id, (pj.name || ' · ' || to_char(e.plan_month, 'YYYY-MM'))::text, coalesce(e.submitted_at, e.created_at)
+    from public.equipment_plans e
+    join public.projects pj on pj.id = e.project_id
+   where e.org_id = v_org and e.status = 'Submitted' and public.equipment_plan_approver_ok(e.id)
+  union all
+  -- stock_writeoff: a Draft adjustment, or a count with a difference, that the caller may post (stock_assert_writeoff_approver, 0416:
+  -- never its author, and rank 20 or above). A count with no difference is not listed: its author posts it (FR-STK-062).
+  select 'stock_writeoff'::text, sd.id, wh.project_id, (sd.number || ' · ' || wh.name)::text, sd.created_at
+    from public.stock_documents sd
+    join public.stock_warehouses wh on wh.id = sd.warehouse_id
+   where sd.org_id = v_org and sd.status = 'Draft' and sd.kind in ('adjustment', 'count')
+     and public.stock_writeoff_may_decide(sd.id)
+     and (sd.kind = 'adjustment'
+          or exists (select 1 from public.stock_document_lines sl
+                       left join public.stock_balances sb on sb.item_id = sl.item_id and sb.warehouse_id = sd.warehouse_id
+                      where sl.document_id = sd.id and sl.counted_quantity is distinct from coalesce(sb.qty_on_hand, 0)))
+  union all
+  -- attendance_decision: a work order's day with a second time record that disagrees with the site report's figure and is not decided,
+  -- for the people attendance_second_record_may_decide() names, never one who recorded either figure (attendance_second_record_decide, 1701).
+  -- One row per report: the decision is made on the site report of that day, which is where the row opens.
+  select 'attendance_decision'::text, dr.id, dr.project_id,
+         (coalesce(aw.wo_number || ' · ', '') || aw.title || ' · ' || to_char(dr.work_date, 'YYYY-MM-DD'))::text,
+         min(asr.recorded_at)
+    from public.daily_site_reports dr
+    join public.work_orders aw on aw.id = dr.work_order_id
+    join public.attendance_second_records asr on asr.work_order_id = dr.work_order_id and asr.work_date = dr.work_date and asr.org_id = v_org
+    join public.attendance_days ad on ad.worker_id = asr.worker_id and ad.work_order_id = asr.work_order_id and ad.work_date = asr.work_date
+   where dr.org_id = v_org and dr.supersedes_id is null and dr.archived_at is null
+     and asr.decided_at is null and ad.locked_at is null and ad.submitted_at is null
+     and public.attendance_decision_may_decide(asr.id)
+     and public.attendance_day_undecided(asr.worker_id, asr.work_order_id, asr.work_date)
+   group by dr.id, dr.project_id, aw.wo_number, aw.title, dr.work_date
+  union all
+  -- One decision job per order; the order receiving screen presents every pending count on it.
+  select 'order_receiving'::text, po.id, p.project_id, (coalesce(po.po_number, p.title))::text, min(r.created_at)
+    from public.order_receiving_requests r
+    join public.purchase_orders po on po.id=r.po_id
+    join public.procurements p on p.id=po.procurement_id
+    join public.order_receiving_settings s on s.org_id=r.org_id and s.enabled
+   where r.org_id=v_org and not public.order_receiving_approval_current(r.id) and r.stock_document_id is null and r.receiver_id<>v_uid
+     and public.order_receiving_purchaser()
+     and public.actor_sees_spend(p.project_id, p.requested_by_id)                                       -- mut:opm_recv_wait
+     and not coalesce(public.domain_externally_owned(v_org,'procurement'),false)
+     and not coalesce(public.domain_externally_owned(v_org,'inventory'),false)
+   group by po.id,p.project_id,po.po_number,p.title
+  union all
+  -- check_in: an outside-area phone clock-in waiting for the supervisor named to decide it (the same gate the Crews cards use)
+  select 'check_in'::text, q.id, w.project_id, (pe.name || ' · ' || w.title)::text, q.checked_in_at
+    from public.phone_check_ins q
+    join public.work_orders w on w.id = q.work_order_id
+    join public.people pe on pe.id = q.worker_id
+   where q.org_id = v_org and q.status = 'pending' and public.phone_check_in_may_decide(q.id)
+    ) as waiting(kind, record_id, project_id, title, created_at)
+   order by waiting.created_at asc nulls last, waiting.kind asc, waiting.record_id asc;
+end; $$;
 
 -- 0919 body, one change: the Operational Manager is refused (company-wide figures).
 create or replace function public.get_management_pack(p_from date default null, p_to date default null)
