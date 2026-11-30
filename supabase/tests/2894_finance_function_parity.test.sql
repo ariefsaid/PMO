@@ -817,8 +817,8 @@ insert into auth.users(id,email) select id,'s26-'||id||'@example.test' from s26_
 insert into profiles(id,org_id,full_name,email,role,built_in_role,status)
 select id,org_id,'Synthetic caller','s26-'||id||'@example.test',role,built_in_role,status::profile_status from s26_callers;
 set local session_replication_role=replica;
-insert into projects(id,org_id,name,currency,status,project_manager_id,deputy_manager_id,contract_value,tax_treatment,tax_amount)
-select md5('s26-project-'||n)::uuid,'28940000-0000-0000-0000-000000000001','S26 project '||n,
+insert into projects(id,org_id,name,pmo_project_number,currency,status,project_manager_id,deputy_manager_id,contract_value,tax_treatment,tax_amount)
+select md5('s26-project-'||n)::uuid,'28940000-0000-0000-0000-000000000001','S26 project '||n,'S26-'||n,
 case when n=2 then 'USD' else 'IDR' end,'Ongoing Project',
 case when n=1 then md5('s26-job-project_manager')::uuid end,
 case when n=1 then md5('s26-job-deputy_project_manager')::uuid end,100000,'exclusive',0
