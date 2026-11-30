@@ -31,7 +31,7 @@ test('JOB-RR1130-C3 an Engineer adds a usage standard and generates the consumab
     await form.getByLabel(/Unit of work/).fill(unit);
     await form.getByLabel(/Quantity per unit of work/).fill('2');
     await form.getByRole('button', { name: 'Add standard' }).click();
-    await expect(page.getByText('Standard added')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Standard added').first()).toBeVisible({ timeout: 20_000 });
 
     await page.goto(`/work-orders/${woIds[0]}`);
     await openWorkOrderArea(page, 'material');

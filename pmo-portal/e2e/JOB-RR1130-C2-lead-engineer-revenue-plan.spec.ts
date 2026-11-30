@@ -2,6 +2,7 @@
 // JOB-RR1130-C2 (role rights, 2876): the Lead Engineer opens a Draft work order and reads its revenue plan (the whole plan) beside the work it will cost.
 import { test, expect } from '@playwright/test';
 import { ok, need, runId, serviceClient } from './support/jobFixtures';
+import { openWorkOrderArea } from './support/workOrderArea';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 
 test.setTimeout(150_000);
@@ -18,11 +19,12 @@ test('JOB-RR1130-C2 a Lead Engineer sees the revenue plan of a Draft work order'
     const projectId = crypto.randomUUID();
     ok('project', await db.from('projects').insert({ id: projectId, org_id: orgId, name: `${run} project`, status: 'Ongoing Project', currency: 'USD', contract_value: 0, tax_treatment: 'exclusive', tax_amount: 0 }));
     const woId = need('draft work order', await db.from('work_orders').insert({ org_id: orgId, project_id: projectId, title: `${run} site works`, status: 'Draft', order_value: 150_000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD' }).select('id').single()).id as string;
-    ok('plan row', await db.from('work_order_revenue_plan').insert({ org_id: orgId, work_order_id: woId, plan_date: new Date().toISOString().slice(0, 10), amount: 12_345 }));
+    ok('plan row', await db.from('work_order_revenue_plan').insert({ org_id: orgId, project_id: projectId, work_order_id: woId, plan_date: new Date().toISOString().slice(0, 10), amount: 12_345 }));
 
     await lead.signIn(page);
     await page.goto(`/work-orders/${woId}`);
     await expect(page.getByText(`${run} site works`).first()).toBeVisible({ timeout: 30_000 });
+    await openWorkOrderArea(page, 'cost');
     const plan = page.getByTestId('wo-page-revenue-plan');
     await expect(plan).toBeVisible({ timeout: 30_000 });
     await expect(plan.getByTestId('wo-revenue-plan-total')).toContainText('12,345');

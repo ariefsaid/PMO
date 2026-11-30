@@ -49,7 +49,8 @@ test('JOB-RR1130-S2 a Project Administrator creates a work-order task that needs
       await db.from('record_changes').delete().eq('entity_id', taskId);
     }
     if (projectId) {
-      await db.from('work_orders').delete().eq('project_id', projectId);
+      ok('task cleanup', await db.from('tasks').delete().eq('project_id', projectId));
+      ok('work order cleanup', await db.from('work_orders').delete().eq('project_id', projectId));
       await dropProject(db, projectId);
     }
     await pa.cleanup();
