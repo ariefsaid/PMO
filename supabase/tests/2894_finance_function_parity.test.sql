@@ -1164,12 +1164,17 @@ from generate_series(13,:s26_projects)n cross join unnest(enum_range(null::budge
 set local session_replication_role=origin;
 create temp table s26_timings(label text,run int,ms numeric);
 grant all on s26_timings to authenticated;
+create temp table s26_stress_results(label text,old_result jsonb,new_result jsonb);
+grant all on s26_stress_results to authenticated;
 do $measure$
 declare u text; q text; label text; version text; run int; plan_json jsonb;
 begin
 foreach u in array array['administrator','finance_officer','project_manager'] loop
 perform set_config('request.jwt.claims',jsonb_build_object('sub',md5('s26-job-'||u)::uuid,'role','authenticated')::text,true);
 execute 'set local role authenticated';
+insert into s26_stress_results values(u,
+ pg_temp.s26_capture('select * from _s26_old_project_budget_positions(null) order by project_id'),
+ pg_temp.s26_capture('select * from project_budget_positions(null) order by project_id'));
 foreach label in array array['finance-one','positions-one','positions-all'] loop
 foreach version in array array['old','new'] loop
 q:=case label when 'finance-one' then format('select %sget_project_finances(%L::uuid)',case version when 'old' then '_s26_old_' else '' end,md5('s26-project-1')::uuid)
@@ -1184,6 +1189,7 @@ end loop;
 execute 'reset role';
 end loop;
 end $measure$;
+select is(new_result,old_result,'AC-S26-STRESS 5000-snapshot whole-list parity '||label) from s26_stress_results;
 do $$ declare r record; begin
 for r in select label,round(percentile_cont(0.5) within group(order by ms)::numeric,2) median_ms,array_agg(round(ms,2) order by run) runs from s26_timings group by label order by label loop
 raise notice 'S26 % median_ms=% runs=%',r.label,r.median_ms,r.runs;
