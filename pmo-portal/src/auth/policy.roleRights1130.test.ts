@@ -41,4 +41,10 @@ describe('role rights 2875–2880', () => {
     expect(can('requireProof', 'task', as('Project Manager', null))).toBe(true);
   });
 
+  it('2880 the HR Officer reads the crew attendance rate', () => {
+    expect(can('view', 'attendanceRate', as('Engineer', 'hr_officer'))).toBe(true);
+    expect(can('view', 'attendanceRate', as('Engineer', 'engineer'))).toBe(false);
+    expect(can('view', 'attendanceRate', as('Engineer', null))).toBe(false);
+    expect(can('view', 'attendanceRate', as('Project Manager', null))).toBe(true);
+  });
 });

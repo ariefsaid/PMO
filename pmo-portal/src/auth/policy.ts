@@ -1540,7 +1540,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * would see a figure built from rows they cannot read. `attendanceTarget` mirrors the Admin-only organizations
    * update policy (0207/0231) and the column grant of 1436.
    */
-  attendanceRate: { view: allow(['Admin', 'Executive', 'Project Manager', 'Finance']) },
+  attendanceRate: { view: (role, ctx) => has(['Admin', 'Executive', 'Project Manager', 'Finance'], role) || holds(ctx, 'hr_officer') }, // 2880
   attendanceTarget: { manage: allow(ADMIN) },
 
   /**
