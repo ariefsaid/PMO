@@ -70,7 +70,8 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
   // fix-waiting item 2: what waits for Finance is the SAME list the home and the inbox show, never a second computation.
   // One database read gives that list (the home's own snapshot, waiting part only), not ten list reads; none for a login that cannot open this page.
   const { waiting } = useHomeNeedsSnapshot(realRole, true, canView);
-  const setupWorkflows = useSetupWorkflows();
+  // Only a login that may open Opening balances needs to know whether setup workflows are on.
+  const setupWorkflows = useSetupWorkflows(may('view', 'openingBalance'));
 
   if (!canView) return <FinanceAccessDenied />;
 

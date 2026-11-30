@@ -35,6 +35,17 @@ describe('Finance page reads', () => {
     for (const list of WAITING_LISTS) expect(readLog, list).not.toContain(list);
   });
 
+  it('the setup-workflow setting is read only by a login that opens Opening balances or configures it', async () => {
+    open('Executive');
+    await waitFor(() => expect(readLog).toContain('rpc:my_home_needs'));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(readLog).not.toContain('org_setup_workflow_settings');
+    cleanup();
+    resetReads();
+    open('Finance');
+    await waitFor(() => expect(readLog).toContain('org_setup_workflow_settings'));
+  });
+
   it('a login that cannot view finance starts no waiting read at all', async () => {
     open('Project Manager');
     await new Promise((resolve) => setTimeout(resolve, 300));
