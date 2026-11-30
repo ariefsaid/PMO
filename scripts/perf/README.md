@@ -45,3 +45,61 @@ and replay them with `load-run.mjs --fixture <file> --users N`; keep the capture
 `node scripts/perf/serve-dist.mjs <dist> <port>` serves a production build with `public/_headers` applied;
 `node scripts/perf/app-file-cache.mjs <label> <base url> <runs> <out.json> <route>...` measures first, second,
 second-with-HTTP-cache-evicted and no-signal opens on the slow-device profile and prints medians. Local stack only.
+
+## Read ceilings
+
+`docs/perf/read-budget.json` records the measured first-screen and whole-screen data reads for
+all 563 openable role-route pairs from the 29 November sweep. Targets are 8 first / 15 total.
+The first phase ends when route content first appears; another card may still be loading or show a settled error. A browser
+mutation observer snapshots started reads at that instant, before background reads settle.
+The total phase waits for 800 ms of data quiet and scrolls every rendered scroll container to the bottom, skipping elements under two pixels high.
+The private measurement results record `walkSteps` per pair, including failed attempts.
+Each pair declares `expectedOutcome`: content, or a denied/error screen required by its access rules.
+The fixed rich-seed catalogue expects denial for the engineer purchase-order print pair;
+that pair stops at its denied state and budgets reads started up to that point.
+Initialization attempts every pair and reports all failing URLs before exiting; it never writes a partial baseline.
+Fetch/XHR reads include PostgREST, RPC, functions and storage, excluding auth and preflight.
+All matching reads are counted, including notification HEAD calls; no polling classifier is applied.
+HTTP cache is disabled; each measurement gets a fresh browser context.
+
+Under `scripts/with-db-lock.sh`, with a production preview and the rich performance seeds:
+`PERF_URL=http://127.0.0.1:4277 node scripts/perf/read-budget.mjs --write` remeasures and
+lowers ceilings only. `PERF_ROUTE` limits a lane's remeasurement to matching route labels.
+A total-ceiling increase still fails and requires a new `reason` field alongside the edited ceiling.
+The release job compares the file to its base commit and rejects unexplained total-ceiling raises or removed rows.
+`--initialize` is only for a complete, previously unmeasured baseline and refuses an existing baseline.
+Runtime request names and resolved record ids stay in private `PERF_OUTPUT` (default `/tmp/pmo-read-budget`).
+
+The ordinary browser suite runs the top 20 static role-route pairs. The separate release
+job uses `scripts/perf/check-read-budget.sh` and `e2e/read-budget.config.ts`, two workers,
+and a 15-minute browser cap: every route once, in its worst measured role. That job owns its
+rich seed, production build and preview; it resets to the normal seed on exit. The manual
+`read_budget_full` workflow input runs all pairs; locally export `PERF_BUDGET_FULL=1` before
+calling the same locked shell runner. The full sweep has a 30-minute browser cap.
+
+
+The initial baseline used the batch D Part 2 tables; later remeasurements lower numeric
+ceilings and fill tracked nulls using the corrected walk and readiness detector. The JSON
+file decides the current measured/empty count. Unresolved rows keep null ceilings with
+`status: "unsettled"` and an issue. Missing counts are never inferred from another role.
+The ratchet prints every tracked exception, and browser checks attach an unsettled annotation
+instead of claiming to measure it. Untracked null values still fail.
+A successful `--write` remeasurement replaces a tracked null with numeric ceilings
+and removes its exception. Changing a measured ceiling into an exception requires
+a new written reason and an issue.
+
+
+Owner ruling: only **total** reads enforce the budget and its ratchet. First-content
+reads remain measured and reported against both the stored reference and target 8;
+exceeding either prints `READ BUDGET WARNING` and annotates the browser result.
+First-only overruns and first-only reference updates never fail the job. Numeric
+total overruns, unexplained total-ceiling increases, and untracked exceptions fail.
+The pending #3220 exceptions remain unchanged until the post-revert cloud refill.
+
+
+`check-read-budget.sh --remeasure` owns a reset, rich seed, production preview and full
+563-pair `--write` pass, then restores the normal seed. Use the DB lock outside the two-slot
+test lock for this local measurement window. It preserves prior numeric ceilings when a new
+count is higher, reports the overrun, and only writes actual reductions or newly measured rows.
+A terminal app error boundary is not accepted as route content; a card-level error is settled
+content. Routes without main use body, and saved-view denials recognise the rendered div title.
