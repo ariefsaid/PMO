@@ -1,3 +1,4 @@
+import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { pickClassification } from '@/src/lib/projectClassification';
 import React, { useCallback, useLayoutEffect, useState } from 'react';
@@ -261,7 +262,9 @@ const ProjectDetail: React.FC = () => {
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
       <BackBar label={isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects')} phoneOnly onBack={goBack} />
       {!isPipelineRecord && (area === 'overview' || area === 'activity') && <ProjectPerformancePrefetch projectId={project.id} />}
-      <ProjectSections project={project} area={area} setArea={setArea} isPipeline={isPipelineRecord} header={header} overviewPending={overview.isLoading} />
+      <ProjectStatementCatalogueProvider projectId={project.id} enabled={showsOverview && moneyInScope}>
+        <ProjectSections project={project} area={area} setArea={setArea} isPipeline={isPipelineRecord} header={header} overviewPending={overview.isLoading} />
+      </ProjectStatementCatalogueProvider>
       {primaryActionAllowed && <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} mobileBar />}
       {editOpen && (
         <ProjectFormModal

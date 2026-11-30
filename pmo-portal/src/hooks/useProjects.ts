@@ -18,13 +18,13 @@ import { useStartRecordFolder } from '@/src/hooks/useStartRecordFolder';
 import { synchronizeErpProject } from '@/src/lib/repositories/projectErpSetup';
 
 /** Org-scoped project list. queryKey includes org_id so cache is tenant-scoped (FR-QRY-002). */
-export function useProjectIdentity() {
+export function useProjectIdentity(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: ['project-identity', orgId],
     queryFn: () => repositories.project.listIdentity(),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
 }
 

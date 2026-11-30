@@ -7,7 +7,7 @@ import {
 import {
   cancelStockDocument, countStockDocuments, createStockDocument, getStockDocument, getStockDocumentCosts, getStockErpState, releaseStockHold, listIssuableWorkItems, listProjectIssueLines, listStockDocuments, postStockDocument, saveStockDraft,
 } from '@/src/lib/db/stockDocuments';
-import { getProjectConsumption, getStockAtRisk, getStockLedgerAll, getStockLedgerPage, getStockOnHand } from '@/src/lib/db/stockReports';
+import { getProjectConsumption, getStockAtRisk, getStockLedgerAll, getStockLedgerPage, getStockOnHand, getStockOnHandPage } from '@/src/lib/db/stockReports';
 import { clearAllowance, listAllowances, setAllowance } from '@/src/lib/db/stockAllowances';
 import { getBelowReorder, getReorderSuggestion, setReorderLevel } from '@/src/lib/db/stockReorder';
 import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
@@ -82,6 +82,7 @@ export const stockRepository: StockRepository = {
   },
   reports: {
     onHand: (f, tags) => wrap(() => getStockOnHand(f, tags)),
+    onHandPage: (f) => wrap(() => getStockOnHandPage(f)),
     ledgerPage: (f, tags) => wrap(() => getStockLedgerPage(f, tags)),
     ledgerAll: (f) => wrap(() => getStockLedgerAll(f)),
     atRisk: () => wrap(() => getStockAtRisk()),

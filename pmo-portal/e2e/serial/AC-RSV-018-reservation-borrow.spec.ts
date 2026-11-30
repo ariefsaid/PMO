@@ -7,6 +7,7 @@ import { signIn } from '../helpers';
 import { inDays } from '../support/jobJourney';
 import { mrqSetup } from '../support/mrqJobFixture';
 import { serviceClient } from '../support/jobFixtures';
+import { searchStock } from '../support/stockUi';
 import { SEED_PROJECT_ID, SEED_PROJECT_NAME, keeperOf, makeWarehouse, postReceive, runSuffix, userClient } from '../support/stockFixture';
 
 test.setTimeout(180_000);
@@ -35,7 +36,7 @@ test('AC-RSV-018 reserve for one work order, then a request borrowing it is appr
   // The keeper reserves 8 of 10 for the first work order, on a phone-sized screen too.
   await signIn(page, 'engineer@acme.test');
   await page.goto('/stock');
-  await page.getByRole('searchbox').fill(item.code);
+  await searchStock(page, item.code);
   await page.getByRole('button', { name: 'Reserve', exact: true }).first().click();
   const form = page.getByRole('dialog');
   await form.getByLabel('Project').selectOption({ label: SEED_PROJECT_NAME });
@@ -83,6 +84,6 @@ test('AC-RSV-018 reserve for one work order, then a request borrowing it is appr
   // The lender gave up 3: 10 on hand, 5 reserved, 5 free.
   await signIn(page, 'engineer@acme.test');
   await page.goto('/stock');
-  await page.getByRole('searchbox').fill(item.code);
+  await searchStock(page, item.code);
   await freeReserved(5, 5, 15_000);
 });

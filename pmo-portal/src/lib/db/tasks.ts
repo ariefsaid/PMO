@@ -1,5 +1,5 @@
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { fetchAllPages, fetchAllPagesParallel, mapBounded } from '@/src/lib/pagedRead';
+import { fetchAllPages, mapBounded } from '@/src/lib/pagedRead';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded } from '@/src/lib/appError';
@@ -223,18 +223,10 @@ export interface CalendarTask {
 export async function listCalendarTasks(
   opts: { from: string; to: string; projectId?: string },
 ): Promise<CalendarTask[]> {
-  // The first page asks for the total, so the other pages are read together (not one after another).
-  const rows = await fetchAllPagesParallel((from, to, withCount) => {
-    let q = supabase
-      .from('tasks')
-      .select('id, name, status, project_id, start_date, end_date, assignee_id, created_by, assignee:profiles!tasks_assignee_id_fkey(full_name), project:projects!tasks_project_id_fkey(name, short_name)', withCount ? { count: 'exact' } : undefined)
-      .gte('end_date', opts.from)
-      .lt('end_date', opts.to)
-      .is('tombstoned_at', null)
-      .is('archived_at', null);
-    if (opts.projectId) q = q.eq('project_id', opts.projectId);
-    return q.order('end_date', { ascending: true }).order('id', { ascending: true }).range(from, to);
-  }) as unknown as Array<Omit<CalendarTask, 'project_name' | 'assignee_name'> & {
+  // One request for the whole window (migration 2890), not one per 1,000 rows. Same rows, columns and order as the table read.
+  const { data, error } = await supabase.rpc('calendar_tasks', { p_from: opts.from, p_to: opts.to, ...(opts.projectId ? { p_project_id: opts.projectId } : {}) });
+  if (error) throw new AppError(error.message, error.code);
+  const rows = (data ?? []) as unknown as Array<Omit<CalendarTask, 'project_name' | 'assignee_name'> & {
     assignee: { full_name: string } | null;
     project: { name: string; short_name?: string | null } | null;
   }>;

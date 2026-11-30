@@ -31,8 +31,7 @@ vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgBusinessTimezone: () => 
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => h.planFeature }));
 vi.mock('@/src/hooks/useEquipmentPlans', () => ({ useEquipmentPlanSettings: () => ({ data: { enabled: h.planEnabled } }) }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
-  useStatusDays: () => ({ data: h.statusRows, isError: false }),
-  useLatestStatusDays: () => ({ data: [] }),
+  useLatestStatusDays: () => ({ data: h.statusRows, isError: false }),
   useEquipmentProofs: () => ({ data: [], isFetching: false, isError: false }),
   useDowntimeFlags: () => ({ data: [] }),
   useSetStatusBulk: () => ({ mutateAsync: h.bulk, isPending: false }),

@@ -13,9 +13,7 @@ const position = () => ({
   receivablesNoDueDateCounts: {}, payablesAgeing: {},
 });
 
-vi.mock('@/src/hooks/useBillingBoard', () => ({
-  useBillingBoard: () => ({ data: { rows: Array.from({ length: state.rows }, (_, i) => ({ claimId: String(i) })), truncated: false } }),
-}));
+vi.mock('@/src/hooks/useBillingEntryLinks', () => ({ useBillingEntryLinks: () => ({ data: { hasPlanCandidates: false, hasBoardClaims: state.rows > 0, hasPlanSettings: false } }) }));
 vi.mock('@/src/hooks/useFinancePosition', () => ({
   useFinancePosition: () => ({ position: position(), today: '2026-10-27', isPending: false, isError: false, retry: vi.fn() }),
 }));

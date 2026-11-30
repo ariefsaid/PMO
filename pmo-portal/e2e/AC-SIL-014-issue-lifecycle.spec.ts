@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { login, pickComboboxOption } from './helpers';
+import { e2eDbContainer } from './support/jobFixtures';
 import { addIssueType, cleanSiteIssue } from './siteIssueFixture';
 
 /**
@@ -15,7 +16,7 @@ test.afterEach(async () => { await cleanSiteIssue(issueType); });
 test.setTimeout(180_000);
 
 function sql(statement: string): string {
-  return execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'], { input: statement, encoding: 'utf8' }).trim();
+  return execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'], { input: statement, encoding: 'utf8' }).trim();
 }
 
 test('AC-SIL-014: an issue is raised, assigned, goes late, is escalated, and closes with a close photo', async ({ page }) => {

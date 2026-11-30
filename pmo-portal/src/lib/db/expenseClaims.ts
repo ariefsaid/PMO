@@ -38,6 +38,8 @@ export interface ExpenseClaimFilters {
   kind?: ExpenseKind;
   budgetCategory?: BudgetCategory;
   projectId?: string;
+  /** The claimant's own records only. */
+  claimantId?: string;
 }
 
 export interface ExpenseClaimInput {
@@ -111,6 +113,7 @@ function applyFilters<Q extends { eq: (column: string, value: string) => Q }>(q:
   if (filters.kind) out = out.eq('kind', filters.kind);
   if (filters.budgetCategory) out = out.eq('budget_category', filters.budgetCategory);
   if (filters.projectId) out = out.eq('project_id', filters.projectId);
+  if (filters.claimantId) out = out.eq('claimant_id', filters.claimantId);
   return out;
 }
 

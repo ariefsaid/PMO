@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { orgToday } from '../support/jobJourney';
+import { e2eDbContainer } from '../support/jobFixtures';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
 import { login, requireServiceRoleKey, waitForFonts } from '../helpers';
@@ -121,7 +122,7 @@ function cleanupFixture(fixture: Fixture): void {
   }
 
   const dockerArgs = [
-    'exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres',
+    'exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres',
     '-X', '-v', 'ON_ERROR_STOP=1',
     '-v', `org_id=${ORG_ID}`,
     '-v', `vendor_id=${fixture.vendorId}`,

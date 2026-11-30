@@ -68,7 +68,7 @@ const Panel: React.FC<{ assetId: string; today: string }> = ({ assetId, today })
   const canRecord = may('create', 'equipmentAvailability', { record: { viewOnly: realRole !== effectiveRole } });
   const ids = useMemo(() => [assetId], [assetId]);
   const q = useBreakdowns(ids, yearBefore(today), today);
-  const vendorName = useVendorNames();
+  const vendorName = useVendorNames((q.data?.length ?? 0) > 0);
   const duration = (m: number) => formatDuration(t, m);
   const clear = useClearVendorResponse();
   const [editing, setEditing] = useState<BreakdownRow | null>(null);

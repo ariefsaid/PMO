@@ -12,16 +12,23 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean }> 
   const currencyState = useOrgCurrencyState();
   const to = addMonths(`${(today ?? new Date().toISOString()).slice(0, 7)}-01`, -1);
   const from = addMonths(to, -5);
-  const invoices = useMonthlyInvoiceFacts(from, addMonths(to, 1), enabled && Boolean(today));
-  const payments = usePaidPaymentFacts(enabled && Boolean(today));
+  // The reads start with the page, not after the org's day is known (the paid-payment read does not use the day at all; the invoice
+  // window starts from this device's date and is the same read once the org day agrees). Nothing of them is shown until the day is known.
+  const dayKnown = Boolean(today);
+  const invoices = useMonthlyInvoiceFacts(from, addMonths(to, 1), enabled);
+  const payments = usePaidPaymentFacts(enabled);
+  const invoicesData = dayKnown ? invoices.data : undefined;
+  const paymentsData = dayKnown ? payments.data : undefined;
+  const invoicesFailed = dayKnown && invoices.isError;
+  const paymentsFailed = dayKnown && payments.isError;
   const invoiceValues = new Map<string, number>();
-  for (const invoice of invoices.data ?? []) {
+  for (const invoice of invoicesData ?? []) {
     if (invoice.currency !== currencyState.currency || invoice.net == null) continue;
     const month = invoice.invoice_date.slice(0, 7);
     invoiceValues.set(month, (invoiceValues.get(month) ?? 0) + Number(invoice.net) + Number(invoice.recovery ?? 0));
   }
-  const invoicesByMonth = invoices.data === undefined ? undefined : invoiceValues;
-  const collectedByMonth = selectCollectedByMonth(payments.data, currencyState.currency);
+  const invoicesByMonth = invoicesData === undefined ? undefined : invoiceValues;
+  const collectedByMonth = selectCollectedByMonth(paymentsData, currencyState.currency);
   const hasInvoices = invoicesByMonth !== undefined;
   const hasCollections = collectedByMonth !== undefined;
   const collectionsPrimary = !hasInvoices && hasCollections;
@@ -47,7 +54,7 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean }> 
   const title = t('home.financeRevenueTrend', 'Invoiced and collected · 6 months');
   const invoicedLabel = t('home.invoiced', 'Invoiced');
   const collectedLabel = t('home.collected', 'Collected');
-  const collectionGap = !hasCollections && !payments.isPending
+  const collectionGap = !hasCollections && dayKnown && !payments.isPending
     ? t('home.collectedTrendGap', 'Collected is incomplete; invoiced amounts are shown.')
     : null;
   const invoiceGap = !hasInvoices && hasCollections
@@ -57,7 +64,7 @@ const FinanceRevenueTrend: React.FC<{ today: string | null; enabled: boolean }> 
   const hasNonZero = points.some((point) => point.a !== 0 || (point.b !== undefined && point.b !== 0));
   const canDraw = hasSeries && hasNonZero && points.length >= 3;
   const gap = [invoiceGap, collectionGap].filter(Boolean).join(' ');
-  const failed = !hasSeries && (invoices.isError || payments.isError);
+  const failed = !hasSeries && (invoicesFailed || paymentsFailed);
   const pending = !failed && (!today || !currencyState.isResolved || invoices.isPending || payments.isPending);
 
   if (!enabled) return null;

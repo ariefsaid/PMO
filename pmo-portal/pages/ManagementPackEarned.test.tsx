@@ -1,12 +1,13 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { rollupProject, type CostAmountLine, type PvaWorkOrder } from '@/src/lib/workOrderPlanVsActual';
 
 /** #2733 AC-EBR-012 — the pack shows earned, billed, gap and margin on both bases from the project tab's own roll-up. */
 vi.unmock('@/pages/ManagementPackEarned'); // test/setup.ts stubs it for the pack suites
-const h = vi.hoisted(() => ({ setting: { data: true } as Record<string, unknown>, earned: {} as Record<string, unknown>, roll: [] as unknown[], role: 'Finance' }));
-vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => h.setting }));
+vi.unmock('@/src/hooks/useManagementPackEarned');
+const h = vi.hoisted(() => ({ switchReads: 0, setting: { data: true } as Record<string, unknown>, earned: {} as Record<string, unknown>, roll: [] as unknown[], role: 'Finance' }));
+vi.mock('@/src/hooks/useOrgSwitch', () => ({ useOrgSwitch: () => { h.switchReads += 1; return h.setting; } }));
 vi.mock('@/src/hooks/useEarnedBilled', () => ({ usePackEarned: () => h.earned, usePackRollups: () => h.roll }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [{ id: 'p1', name: 'Harbour' }] }) }));
 vi.mock('@/src/auth/usePermission', async () => {
@@ -15,6 +16,7 @@ vi.mock('@/src/auth/usePermission', async () => {
 });
 
 import ManagementPackEarned from './ManagementPackEarned';
+import { useManagementPackEarned } from '@/src/hooks/useManagementPackEarned';
 
 const wo: PvaWorkOrder = { id: 'A', woNumber: 'WO-1', title: 'Road', status: 'Issued', currency: 'USD', revenue: '60.00', revenueComplete: true };
 const cost: CostAmountLine = {
@@ -66,4 +68,34 @@ it('AC-Q9-013: a shared pack error offers one retry', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(retry).toHaveBeenCalledOnce();
   expect(screen.queryByTestId('pack-earned-row-p1-USD-earned')).not.toBeInTheDocument();
+});
+
+describe('useManagementPackEarned (the reads, started by the page beside the pack)', () => {
+  it('asks for nothing while the setting is off or the role cannot read work-order money, and chains switch, earned, roll-ups when on', () => {
+    const Probe = () => { const r = useManagementPackEarned(); return <i data-testid="probe">{String(r.on)}:{r.projectIds.join(',')}</i>; };
+    setData([row(), row({ projectId: 'p2' })]);
+    expect(render(<Probe />).getByTestId('probe').textContent).toBe('true:p1,p2');
+    h.setting = { data: false };
+    expect(render(<Probe />).getAllByTestId('probe')[1].textContent).toMatch(/^false:/);
+    h.setting = { data: true }; h.role = 'Engineer';
+    expect(render(<Probe />).getAllByTestId('probe')[2].textContent).toMatch(/^false:/);
+  });
+});
+
+it('reads nothing with the first render; reads and shows the section once it comes near', () => {
+  let fire: ((entries: Array<{ isIntersecting: boolean }>) => void) | undefined;
+  class StubObserver { constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) { fire = cb; } observe() {} disconnect() {} }
+  vi.stubGlobal('IntersectionObserver', StubObserver);
+  try {
+    setData([row()]);
+    h.switchReads = 0;
+    render(<ManagementPackEarned />);
+    expect(h.switchReads).toBe(0);
+    expect(screen.queryByTestId('pack-earned')).not.toBeInTheDocument();
+    act(() => fire?.([{ isIntersecting: true }]));
+    expect(h.switchReads).toBeGreaterThan(0);
+    expect(screen.getByTestId('pack-earned')).toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -416,3 +416,16 @@ describe('StockMovementForm posting guard (#1122 item 4)', () => {
     expect(screen.getByRole('button', { name: 'Post issue' })).toBeInTheDocument();
   });
 });
+
+describe('a movement form reads the project list only where the kind picks a project', () => {
+  it('a transfer never reads the projects; an issue does', async () => {
+    renderForm('transfer');
+    await screen.findByLabelText(/^From warehouse/);
+    await waitFor(() => expect(master.listItems).toHaveBeenCalled());
+    expect(project.list).not.toHaveBeenCalled();
+  });
+  it('an issue reads them for its project picker', async () => {
+    renderForm('issue');
+    await waitFor(() => expect(project.list).toHaveBeenCalledOnce());
+  });
+});

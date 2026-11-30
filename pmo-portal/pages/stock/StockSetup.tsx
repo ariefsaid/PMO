@@ -71,14 +71,17 @@ const StockSetup: React.FC = () => {
   const [archiveTarget, setArchiveTarget] = useState<{ tab: Tab; id: string; archived: boolean } | null>(null);
   const [keepersFor, setKeepersFor] = useState<StockWarehouseRow | null>(null);
 
+  // Each tab reads only what its table shows (units, items or locations); the other tabs read when opened.
+  const onItems = tab === 'items';
+  const onWarehouses = tab === 'warehouses';
   const units = useStockUnits(showArchived);
   const allUnits = useStockUnits(true);
-  const items = useStockItems(showArchived);
-  const itemTags = useStockTags(true, tab === 'items' && tagsEnabled);
-  const warehouses = useStockWarehouses(showArchived);
-  const keepers = useStockKeepers();
-  const people = useStockKeeperCandidates();
-  const projects = useProjectIdentity();
+  const items = useStockItems(showArchived, { enabled: onItems });
+  const itemTags = useStockTags(true, onItems && tagsEnabled);
+  const warehouses = useStockWarehouses(showArchived, { enabled: onWarehouses });
+  const keepers = useStockKeepers(onWarehouses);
+  const people = useStockKeeperCandidates(onWarehouses);
+  const projects = useProjectIdentity(onWarehouses);
   const onHand = useStockOnHand({ includeZero: true }, tab === 'items');
   const m = useStockMasterMutations();
   const odoo = useOdooConnection(true, { poll: false }).data;

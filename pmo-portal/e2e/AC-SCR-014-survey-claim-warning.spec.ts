@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { requireServiceRoleKey, signIn } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { openWorkOrderArea } from './support/workOrderArea';
+import { e2eDbContainer } from './support/jobFixtures';
 
 test.setTimeout(180_000);
 
@@ -115,7 +116,7 @@ test('AC-SCR-014 record a survey, confirm it as another person, raise a claim ov
     if (projectId && /^[0-9a-f-]{36}$/.test(projectId)) {
       // Confirmed survey records refuse deletion by design: remove this run's survey rows with triggers off, by its own project id only.
       try {
-        execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], {
+        execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], {
           input: `begin; set local session_replication_role = replica; delete from public.survey_record_documents where record_id in (select id from public.survey_records where project_id = '${projectId}'); delete from public.survey_participants where record_id in (select id from public.survey_records where project_id = '${projectId}'); delete from public.survey_records where project_id = '${projectId}'; commit;`,
           encoding: 'utf8',
         });

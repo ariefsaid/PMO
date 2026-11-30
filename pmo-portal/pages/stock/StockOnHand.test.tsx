@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,7 +16,10 @@ const { master, reports, reorder } = vi.hoisted(() => ({
   reports: { onHand: vi.fn() },
   reorder: { worklist: vi.fn() },
 }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports, reorder } } }));
+vi.mock('@/src/lib/repositories', async () => {
+  const { onHandPageOver } = await import('./onHandPageDouble');
+  return { repositories: { stock: { master, reports: { ...reports, onHandPage: onHandPageOver((f) => reports.onHand(f)) }, reorder } } };
+});
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 let realRole: Role = 'Project Manager';
@@ -77,17 +80,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('C18 — the balance list is ordered for scanning', () => {
-  it('orders by item, then warehouse, so one item sits with all its stores instead of three lookups by eye', async () => {
-    const siteB = { ...row, warehouseId: 'w2', warehouseCode: 'SITE-B', warehouseName: 'Site B' };
-    const cable = { ...row, itemId: 'i2', itemCode: 'CAB', itemName: 'Cable 4mm' };
-    // The RPC's own warehouse-then-item order, exactly what a reader is given today.
-    reports.onHand.mockResolvedValue([row, cable, siteB]);
-    renderPage();
-    const table = await screen.findByRole('table');
-    expect(within(table).getAllByRole('link').map((link) => link.textContent)).toEqual(['CAB', 'CEM', 'CEM']);
-  });
-});
+// C18 (item first, then location, codes compared numerically) is the server's order now: proven in supabase/tests/2879_stock_on_hand_page.test.sql.
 
 describe('stock balance identity', () => {
   it('keeps the code link and item name without a second name action on desktop and phone', async () => {
@@ -184,7 +177,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     await screen.findByText('CEM');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search items' }), 'cable');
     expect(await screen.findByText('Value of shown balances')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Showing 1 of 2 balances/);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Showing 1 of 2 balances/));
   });
 
   it('AC-STK-032 empty: no stock yet', async () => {
@@ -337,7 +330,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     renderPage();
     await screen.findByText('CAB');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search items' }), 'cable');
-    expect(screen.queryByText('CEM')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('CEM')).not.toBeInTheDocument());   // the server read follows the typing pause
     expect(screen.getByText('CAB')).toBeInTheDocument();
   });
 });
@@ -358,7 +351,7 @@ describe('C13/C18 the balance list says what it counts, at both widths', () => {
     renderPage();
     await screen.findByText('CAB');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search items' }), 'cable');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Showing 1 of 2 balances/);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Showing 1 of 2 balances/));
   });
 
   it('at phone width all four filters stay and each balance card keeps every fact', async () => {

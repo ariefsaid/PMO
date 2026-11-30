@@ -9,7 +9,7 @@ import { formatDay } from '@/src/lib/format';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import {
-  useAttachProof, useDowntimeFlags, useEquipmentProofs, useLatestStatusDays, useSetStatusBulk, useStatusDays,
+  useAttachProof, useDowntimeFlags, useEquipmentProofs, useLatestStatusDays, useSetStatusBulk,
 } from '@/src/hooks/useEquipmentAvailability';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgBusinessTimezone } from '@/src/hooks/useResolvedLocale';
@@ -17,7 +17,6 @@ import { useEquipmentTargetValues } from '@/src/hooks/useEquipmentTargets';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { isDownStatus, type EquipmentStatus } from '@/src/lib/equipmentMetrics';
 import type { EquipmentAssetRow } from '@/src/lib/db/equipment';
-import { monthStart } from './equipmentWeek';
 import { statusEffect, statusLabel, STATUSES } from './equipmentStatusLabels';
 
 /**
@@ -71,7 +70,8 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, allowDate = false,
   const [uploadedProofs, setUploadedProofs] = useState<Set<string>>(() => new Set());
   const [justBroken, setJustBroken] = useState<string[]>([]);
   const ids = rows.map((a) => a.id);
-  const status = useStatusDays(monthStart(queryDate), queryDate, ids);
+  // One read: each machine's latest status on or before the day. A status set ON the day is that latest row (one per machine
+  // per day), so the day's own statuses come from it too.
   const latest = useLatestStatusDays(ids, queryDate);
   const proofStates = useEquipmentProofs(ids, statusDate);
   const provenAssets = new Set((proofStates.data ?? []).filter((p) => p.proven).map((p) => p.asset_id));
@@ -83,7 +83,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, allowDate = false,
     for (const s of latest.data ?? []) m.set(s.asset_id, s.status);
     return m;
   }, [latest.data]);
-  const todays = useMemo(() => new Map((status.data ?? []).filter((s) => s.status_date === statusDate).map((s) => [s.asset_id, s.status])), [status.data, statusDate]);
+  const todays = useMemo(() => new Map((latest.data ?? []).filter((s) => s.status_date === statusDate).map((s) => [s.asset_id, s.status])), [latest.data, statusDate]);
   const bulk = useSetStatusBulk();
   const proof = useAttachProof();
   const dirty = Object.keys(draft).length > 0;
@@ -129,7 +129,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, allowDate = false,
     } catch (err) { onProblem(classifyMutationError(err).headline); }
   };
 
-  if (status.isError) return <p role="alert">{t('equipment:availability.statusError', 'Could not load statuses')}</p>;
+  if (latest.isError) return <p role="alert">{t('equipment:availability.statusError', 'Could not load statuses')}</p>;
   const priority = (a: EquipmentAssetRow) => flagged.has(a.id) ? 2 : isDownStatus(todays.get(a.id) ?? lastStatus.get(a.id) ?? 'ready') ? 1 : 0;
   const orderedRows = [...rows].sort((a, b) => priority(b) - priority(a));
   const canSet = may('create', 'equipmentAvailability', writeCtx);
@@ -188,8 +188,7 @@ export const MachineStatusSection: React.FC<Props> = ({ rows, allowDate = false,
       </>}>
       <UnsavedChangesDialog open={pendingDate !== null} onDiscard={() => { if (pendingDate) { setStatusDate(pendingDate.value); reset(); } setPendingDate(null); }} onKeepEditing={() => setPendingDate(null)} />
       {allowDate && <div className="px-[var(--panel-inset)] pb-4"><div className="w-44"><DateField label={t('equipment:availability.statusDate', 'Status date')} value={statusDate} onChange={(v) => { if (dirty || Object.keys(notes).length || Object.values(files).some(Boolean)) setPendingDate({value: v}); else { setStatusDate(v); reset(); } }} /></div></div>}
-      {(latest.isError || proofStates.isError || justBroken.length > 0) && <div className="flex flex-col gap-2 px-[var(--panel-inset)] pb-3">
-        {latest.isError && <p role="alert">{t('equipment:availability.latestError', 'Could not load last statuses')}</p>}
+      {(proofStates.isError || justBroken.length > 0) && <div className="flex flex-col gap-2 px-[var(--panel-inset)] pb-3">
         {proofStates.isError && <p role="alert">{t('equipment:availability.proofsError', 'Could not load evidence status')}</p>}
         {justBroken.length > 0 && <p role="status" className="rounded-card bg-waiting-surface p-3">
           {t('equipment:availability.notifiedBroken', 'Marked broken: {{codes}}. Nobody is messaged right away. Admin and Project Manager users are told if it stays down more than {{n}} days; the machine shows as down on this page now.', { codes: justBroken.join(', '), n: escalationLimit })}

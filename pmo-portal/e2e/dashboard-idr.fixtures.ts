@@ -207,6 +207,13 @@ function financeHubFiguresFixture(): unknown {
 /** Route-mock the dashboard reads with the IDR-billions fixture (org default currency IDR). */
 export async function installIdrDashboardFixture(page: Page) {
   await page.route('**/rest/v1/rpc/get_executive_dashboard*', json(executive));
+  // The home snapshot calls the same dashboard function; preserve its other queue sources.
+  await page.route('**/rest/v1/rpc/my_home_needs*', (route) => rewriteRead(route, (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
+    const snapshot = body as { sources?: Record<string, unknown> };
+    if (!snapshot.sources || !('dashboard' in snapshot.sources)) return body;
+    return { ...snapshot, sources: { ...snapshot.sources, dashboard: executive } };
+  }));
   await page.route('**/rest/v1/rpc/get_finance_hub_figures*', json(financeHubFiguresFixture()));
   await page.route('**/rest/v1/rpc/get_win_rate*', json(winRate));
   await page.route('**/rest/v1/rpc/get_sales_pipeline*', json(pipeline));

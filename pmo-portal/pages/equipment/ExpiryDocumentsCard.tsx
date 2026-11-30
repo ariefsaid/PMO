@@ -133,12 +133,11 @@ export const ExpiryDocumentsCard: React.FC<{ kind: SubjectKind; subjectId: strin
   const today = useOrgToday();
   const ctx = useMemo(() => ({ record: { kind, viewOnly: realRole !== effectiveRole } }), [kind, realRole, effectiveRole]);
   const q = useSubjectDocuments(kind, subjectId);
-  const types = useDocumentTypes(kind);
   const { archive } = useExpiryDocumentMutations(kind, subjectId);
   const [editing, setEditing] = useState<ExpiryDocumentRow | 'new' | null>(null);
   const [archiving, setArchiving] = useState<ExpiryDocumentRow | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const typeName = (id: string) => (types.data ?? []).find((x) => x.id === id)?.name ?? '—';
+  const typeName = (d: ExpiryDocumentRow) => d.type_name ?? '—';
   const rows = q.data ?? [];
   // per document: medical document writes follow the shared permission rule
   const rowCtx = (d: ExpiryDocumentRow) => ({ record: { ...ctx.record, medical: d.is_medical } });
@@ -156,9 +155,9 @@ export const ExpiryDocumentsCard: React.FC<{ kind: SubjectKind; subjectId: strin
     catch (err) { const c = classifyMutationError(err); setProblem(joinSentences(c.headline, c.detail)); }
   };
 
-  const label = (d: ExpiryDocumentRow) => d.number ?? typeName(d.type_id);
+  const label = (d: ExpiryDocumentRow) => d.number ?? typeName(d);
   const columns: Column<ExpiryDocumentRow>[] = [
-    { key: 'type', header: t('equipment:expiry.type', 'Document'), kind: 'primary', rowHeader: true, cell: (d) => typeName(d.type_id) },
+    { key: 'type', header: t('equipment:expiry.type', 'Document'), kind: 'primary', rowHeader: true, cell: (d) => typeName(d) },
     { key: 'detail', header: t('equipment:expiry.detail', 'Number / status'),
       cell: (d) => d.is_medical
         ? (d.medical_status === 'unfit' ? t('equipment:expiry.medical.unfit', 'Unfit') : t('equipment:expiry.medical.fit', 'Fit'))

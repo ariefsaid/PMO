@@ -3,13 +3,14 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
-const { documents } = vi.hoisted(() => ({
+const { documents, master } = vi.hoisted(() => ({
   documents: { list: vi.fn(), count: vi.fn(), create: vi.fn(), saveDraft: vi.fn(), post: vi.fn(), cancel: vi.fn() },
+  master: { listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn() },
 }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { documents } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { documents, master } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 
-import { useStockDocuments, useStockDocumentMutations } from './useStock';
+import { useStockDocuments, useStockDocumentMutations, useStockItems, useStockUnits, useStockWarehouses } from './useStock';
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -61,5 +62,30 @@ describe('C8b useStock.ts:133 — a write refreshes the document count with the 
     for (const root of ['stock-on-hand', 'stock-ledger', 'stock-documents', 'stock-documents-count', 'stock-document', 'stock-consumption', 'wo-stock-balance']) {
       expect(keys).toContain(JSON.stringify([root, 'org-1']));
     }
+  });
+});
+
+describe('master lists: the active and the full list share one read', () => {
+  const rows = [{ id: 'a', archived_at: null }, { id: 'b', archived_at: '2026-11-01' }];
+  it.each([
+    ['units', master.listUnits, (all: boolean) => useStockUnits(all)],
+    ['locations', master.listWarehouses, (all: boolean) => useStockWarehouses(all)],
+    ['items', master.listItems, (all: boolean) => useStockItems(all)],
+  ] as const)('%s: one read; the active list drops archived rows, the full list keeps them', async (_n, read, hook) => {
+    read.mockResolvedValue(rows);
+    const qc = client();
+    const w = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => ({ active: hook(false), all: hook(true) }), { wrapper: w });
+    await waitFor(() => expect(result.current.all.data).toEqual(rows));
+    expect(result.current.active.data).toEqual([rows[0]]);
+    expect(read).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledWith(true);
+  });
+
+  it('a tag-filtered item list keeps its own read', async () => {
+    master.listItems.mockResolvedValue([]);
+    const { result } = renderHook(() => useStockItems({ tagId: 't1' }), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(master.listItems).toHaveBeenCalledWith({ tagId: 't1' });
   });
 });

@@ -11,8 +11,10 @@ import { readFileSync } from 'node:fs';
 const h = vi.hoisted(() => ({ role: 'Admin', get: vi.fn(), set: vi.fn() }));
 vi.mock('@/src/lib/repositories/materialRequests', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/lib/repositories/materialRequests')>();
-  return { ...actual, materialRequestRepository: { ...actual.materialRequestRepository, approverInbox: h.get, setApproverInbox: h.set,
-    chain: async () => [], cutoff: async () => null, standIns: async () => [] } };
+  return { ...actual, materialRequestRepository: { ...actual.materialRequestRepository, setApproverInbox: h.set,
+    // the one shared settings read carries the approvals-inbox switch
+    settings: async () => ({ cutoff: null, deliveryNote: { enabled: false, signatureBlocks: [] }, usageThresholds: { pct1: null, pct2: null }, approverInbox: await h.get(), usageInstalledSource: 'site_reports' }),
+    chain: async () => [], standIns: async () => [] } };
 });
 vi.mock('@/src/hooks/useUsers', () => ({ useUsers: () => ({ data: [] }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1', role: h.role } }) }));
@@ -46,7 +48,8 @@ describe('AC-MRI-017 approvals inbox toggle', () => {
     h.role = 'Admin';
     renderPage();
     expect(screen.queryByText('Approvals inbox and notifications')).toBeNull();
-    expect(h.get).not.toHaveBeenCalled();
+    // The switch arrives with the page's one shared settings read; the page offers no control for it.
+    expect(screen.queryByRole('checkbox', { name: /Show material request approvals in the approvals inbox/ })).toBeNull();
   });
 
   it('has English and Bahasa Indonesia text for every new key', () => {
