@@ -133,9 +133,10 @@ export const STAGE_ADMIN_RPCS = Object.freeze(['redate_stage_entry']);
  * recategorise_budget_lines: move Draft Special-expenses budget lines to Travel & accommodation or Vehicle,
  * e.g. `pmo rpc recategorise_budget_lines '{"p_line_ids":["…"],"p_category":"Vehicle"}'`.
  * load_work_order_opening, load_stock_opening, reverse_opening_balance, opening_balance_report: go-live opening
- * balances (#2588, migrations 1046/1047; docs/specs/opening-balances.spec.md).
+ * balances (#2588, migrations 1046/1047; docs/specs/opening-balances.spec.md). load_work_order_history, reverse_work_order_history,
+ * work_order_history_report: finished work orders as past records, sales against cost (#3234, migration 2875).
  */
-export const ADMIN_RPCS = Object.freeze(['recategorise_budget_lines', 'list_account_reconciliation', 'dispose_account_reconciliation', 'load_work_order_opening', 'load_stock_opening', 'reverse_opening_balance', 'opening_balance_report', 'preview_stock_opening_history', 'load_stock_opening_history', 'import_work_orders', 'om_material_config', 'om_material_import', 'om_material_set_scale']);
+export const ADMIN_RPCS = Object.freeze(['recategorise_budget_lines', 'list_account_reconciliation', 'dispose_account_reconciliation', 'load_work_order_opening', 'load_stock_opening', 'reverse_opening_balance', 'opening_balance_report', 'preview_stock_opening_history', 'load_stock_opening_history', 'import_work_orders', 'om_material_config', 'om_material_import', 'om_material_set_scale', 'load_work_order_history', 'reverse_work_order_history', 'work_order_history_report']);
 
 /** The cost attribution tiers (#1271, migration 0376), used only by `pmo attribution`: preview/save/end for active Admin/Finance, list also for Executive/PM. */
 export { ATTRIBUTION_READ_RPCS, ATTRIBUTION_WRITE_RPCS };

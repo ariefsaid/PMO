@@ -323,7 +323,7 @@
     "retry": "Try again",
     "empty": "No opening balances are loaded",
     "help": {
-      "what": "What was loaded when you went live: where each running work order stood and what each stock location held. Nothing here can be changed on this screen.",
+      "what": "What was loaded when you went live: where each running work order stood, what each stock location held, and each finished work order's sales against its cost. Nothing here can be changed on this screen.",
       "how": "Opening balances are loaded and reversed with the pmo command line tool. Check the totals below against your source file."
     },
     "loadedLine": "Go-live {{asOf}} · loaded {{loadedAt}} by {{who}}",
@@ -351,7 +351,15 @@
     "sourceNote": "The totals of the source file are not kept with the load. Compare these with your file. Receivables, payables and site cash floats are not loaded by the command line tool, so none are shown.",
     "stockHeading": "Stock by location",
     "ordersHeading": "Running work orders",
-    "back": "Back to Finance"
+    "back": "Back to Finance",
+    "pastTitle": "Finished work orders: sales against cost",
+    "workOrder": "Work order",
+    "finished": "Finished",
+    "sales": "Sales",
+    "cost": "Cost",
+    "margin": "Margin",
+    "pastTotal_one": "Total, {{count}} work order",
+    "pastTotal_other": "Total, {{count}} work orders"
   },
   "setupWorkflows": {
     "title": "Setup workflows",
