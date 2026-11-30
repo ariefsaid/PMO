@@ -79,7 +79,7 @@ export const WaitsOnYou: React.FC<{
         </span>
       </CardHead>
       <div className="flex flex-1 flex-col px-[var(--panel-inset)] pb-1">
-        {pending && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} className={bandHold} />
+        {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} className={bandHold} />
           : error && rows.length === 0 && !lead ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
             : rows.length === 0 && !lead ? <p className="py-2.5 text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>
               : (
@@ -89,7 +89,7 @@ export const WaitsOnYou: React.FC<{
                 </ul>
               )}
         {(rows.length > 0 || lead) && (error
-          ? <ListState variant="error" onRetry={onRetry} quiet />
+          ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
           : pending && !lead ? <ListState variant="loading" shape="items" rows={1} /> : null)}
       </div>
     </Card>
