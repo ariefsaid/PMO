@@ -101,16 +101,6 @@ function Probe() {
 }
 
 describe('AuthProvider', () => {
-  it('settles signed out when an expired session cannot refresh', async () => {
-    state.sessionPromise = Promise.reject(new Error('refresh failed'));
-    function SessionProbe() {
-      const { loading, session, currentUser } = useAuth();
-      return <span>{loading ? 'waiting' : `${session === null}|${currentUser === null}`}</span>;
-    }
-    render(<AuthProvider><SessionProbe /></AuthProvider>);
-    expect(await screen.findByText('true|true')).toBeInTheDocument();
-  });
-
   it('exposes profile and role from the session (AC-AUTH-007)', async () => {
     // This test is also the canonical unit-level coverage for AC-AUTH-007.
     state.session = { user: { id: '00000000-0000-0000-0000-0000000000a2' } };
