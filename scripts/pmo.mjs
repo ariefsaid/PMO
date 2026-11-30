@@ -134,7 +134,7 @@ export const STAGE_ADMIN_RPCS = Object.freeze(['redate_stage_entry']);
  * e.g. `pmo rpc recategorise_budget_lines '{"p_line_ids":["…"],"p_category":"Vehicle"}'`.
  * load_work_order_opening, load_stock_opening, reverse_opening_balance, opening_balance_report: go-live opening
  * balances (#2588, migrations 1046/1047; docs/specs/opening-balances.spec.md). load_work_order_history, reverse_work_order_history,
- * work_order_history_report: finished work orders as past records, sales against cost (#3234, migration 2875).
+ * work_order_history_report: finished work orders as past records, sales against cost (#3234, migration 2903).
  */
 export const ADMIN_RPCS = Object.freeze(['recategorise_budget_lines', 'list_account_reconciliation', 'dispose_account_reconciliation', 'load_work_order_opening', 'load_stock_opening', 'reverse_opening_balance', 'opening_balance_report', 'preview_stock_opening_history', 'load_stock_opening_history', 'import_work_orders', 'om_material_config', 'om_material_import', 'om_material_set_scale', 'load_work_order_history', 'reverse_work_order_history', 'work_order_history_report']);
 

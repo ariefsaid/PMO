@@ -1,125 +1,7 @@
--- 2875_work_order_history.sql — #3234: finished work orders loaded from the client's files as past records, for sales against cost.
--- Spec docs/specs/opening-balances.spec.md (FR-OPB-010..014). Proven by supabase/tests/2875_work_order_history.test.sql.
--- Reversal: rollback/2875_work_order_history_down.sql.
--- ⚑ A past record is read-only history. It never posts to stock, the ledger, a project actual, a claim or an invoice, so nothing reaches an ERP.
---   sales → the work order's net order value as imported (its final value), counted once as already invoiced and paid in
---           work_order_billing_lines, so a finished order never shows as still to invoice;
---   cost  → a figure on the record only, read by work_order_history_report beside the sales.
--- `-- mut:<id>` marks the line a mutation check breaks (the test must go red).
-
-create table public.work_order_history (
-  id            uuid primary key default gen_random_uuid(),
-  org_id        uuid not null references public.organizations(id),
-  work_order_id uuid not null references public.work_orders(id),
-  closed_on     date not null,
-  currency      text not null,
-  sales_amount  numeric(16,2) not null check (sales_amount >= 0 and sales_amount < 'Infinity'::numeric),
-  cost_amount   numeric(16,2) not null check (cost_amount >= 0 and cost_amount < 'Infinity'::numeric),
-  note          text check (note is null or length(note) <= 500),
-  loaded_by     uuid not null references public.profiles(id),
-  loaded_at     timestamptz not null default now(),
-  reversed_by   uuid references public.profiles(id),
-  reversed_at   timestamptz,
-  constraint work_order_history_reversed_pair check ((reversed_by is null) = (reversed_at is null))
-);
-create unique index work_order_history_live on public.work_order_history (work_order_id) where reversed_at is null;
-create index work_order_history_org_idx on public.work_order_history (org_id, closed_on);
-
--- Written only by the definer RPCs below. Read like opening balances and claims (FR-OPB-009): never Engineers.
-alter table public.work_order_history enable row level security; alter table public.work_order_history force row level security;
-create policy work_order_history_select on public.work_order_history for select to authenticated
-  using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
-         and (select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance'));     -- mut:read_roles
-revoke all on public.work_order_history from public, anon, authenticated;
-grant select on public.work_order_history to authenticated;
-
--- FR-OPB-010..012: an active Admin turns a Draft work order with no PMO activity into a finished past record.
-create or replace function public.load_work_order_history(p_work_order_id uuid, p_closed_on date, p_cost numeric, p_note text default null)
-  returns uuid language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); w public.work_orders; v_id uuid := gen_random_uuid();
-        v_sales numeric; v_tz text;
-begin
-  perform public.assert_not_light();
-  perform public.assert_is_active_member();
-  if public.auth_role() is distinct from 'Admin' then                                                   -- mut:admin
-    raise exception 'only an Admin loads or reverses a finished work order''s past record' using errcode = '42501'; end if;
-  perform public.lock_work_order_billing(p_work_order_id);
-  select * into w from public.work_orders x where x.id = p_work_order_id and x.org_id = v_org for update;   -- mut:org
-  if not found then raise exception 'work order not found' using errcode = 'P0002'; end if;
-  if w.status <> 'Draft' then                                                                            -- mut:draft
-    raise exception 'a past record is loaded onto the Draft work order imported from the file, before anything else happens on it' using errcode = 'P0001'; end if;
-  if exists (select 1 from public.work_order_lines l where l.work_order_id = w.id) then                 -- mut:no_lines
-    raise exception 'a past record carries totals only: import the finished work order without contract lines' using errcode = 'P0001'; end if;
-  if public.opening_work_order_has_activity(w.id, null) then                                             -- mut:activity
-    raise exception 'this work order already has acceptances, claims or invoices in PMO' using errcode = 'P0001'; end if;
-  if p_closed_on is null or p_closed_on > public.stock_org_today(v_org) then                             -- mut:date
-    raise exception 'the date the work order finished is required and cannot be in the future' using errcode = '23514'; end if;
-  if p_cost is null or p_cost < 0 or p_cost = 'Infinity'::numeric or p_cost <> round(p_cost, 2) then    -- mut:cost
-    raise exception 'the cost is required: 0 or more, at most 2 decimals' using errcode = '23514'; end if;
-  v_sales := case when w.tax_treatment = 'inclusive' then w.order_value - coalesce(w.tax_amount, 0) else w.order_value end;
-  if v_sales is null or v_sales < 0 then
-    raise exception 'the work order has no value: import it with its final sales value' using errcode = '23514'; end if;
-  select coalesce(o.default_timezone, 'UTC') into v_tz from public.organizations o where o.id = v_org;
-
-  insert into public.work_order_history (id, org_id, work_order_id, closed_on, currency, sales_amount, cost_amount, note, loaded_by)
-  values (v_id, v_org, w.id, p_closed_on, w.currency, round(v_sales, 2), p_cost, nullif(btrim(p_note), ''), v_uid);
-  update public.work_orders set status = 'Closed', closed_at = (p_closed_on::timestamp at time zone v_tz) where id = w.id;
-  perform public.log_audit('work_order_history.load', v_org, v_uid, v_id, jsonb_build_object('work_order_id', w.id,
-    'closed_on', p_closed_on, 'currency', w.currency, 'sales_amount', round(v_sales, 2), 'cost_amount', p_cost));
-  return v_id;
-end $$;
-
--- FR-OPB-013: undo a wrong past record while nothing has happened on the work order since; it returns to Draft.
-create or replace function public.reverse_work_order_history(p_id uuid) returns void
-  language plpgsql volatile security definer set search_path = public, pg_temp as $$
-declare v_org uuid := public.auth_org_id(); v_uid uuid := auth.uid(); h public.work_order_history;
-begin
-  perform public.assert_not_light();
-  perform public.assert_is_active_member();
-  if public.auth_role() is distinct from 'Admin' then                                                   -- mut:admin_reverse
-    raise exception 'only an Admin loads or reverses a finished work order''s past record' using errcode = '42501'; end if;
-  select * into h from public.work_order_history x where x.id = p_id and x.org_id = v_org;
-  if not found then raise exception 'past record not found' using errcode = 'P0002'; end if;
-  perform public.lock_work_order_billing(h.work_order_id);
-  perform 1 from public.work_orders w where w.id = h.work_order_id for update;
-  select * into h from public.work_order_history x where x.id = p_id for update;
-  if h.reversed_at is not null then raise exception 'this past record was already reversed' using errcode = 'P0001'; end if;
-  if public.opening_work_order_has_activity(h.work_order_id, h.id) then                                  -- mut:reverse_activity
-    raise exception 'a past record can be reversed only while nothing else has happened on the work order' using errcode = 'P0001'; end if;
-  update public.work_order_history set reversed_by = v_uid, reversed_at = now() where id = h.id;
-  update public.work_orders set status = 'Draft', closed_at = null, closed_by = null where id = h.work_order_id;
-  perform public.log_audit('work_order_history.reverse', v_org, v_uid, h.id, jsonb_build_object('work_order_id', h.work_order_id,
-    'closed_on', h.closed_on, 'sales_amount', h.sales_amount, 'cost_amount', h.cost_amount));
-end $$;
-
--- FR-OPB-014: sales against cost per finished work order, to check against the file. Admin and Finance (the opening-balances
--- screen's readers); definer because cost is not a client read, so the role gate and the org filter are here.
-create or replace function public.work_order_history_report()
-  returns table (id uuid, work_order_id uuid, label text, project_name text, closed_on date, currency text,
-                 sales_amount numeric, cost_amount numeric, margin numeric, note text, loaded_at timestamptz, loaded_by_name text)
-  language plpgsql stable security definer set search_path = public, pg_temp as $$
-begin
-  perform public.assert_not_light();
-  perform public.assert_is_active_member();
-  if public.auth_role() not in ('Admin', 'Finance') then                                                 -- mut:report_roles
-    raise exception 'only Admin and Finance read the past records' using errcode = '42501'; end if;
-  return query
-  select h.id, h.work_order_id, coalesce(w.wo_number, w.client_po_number, w.title), pr.name, h.closed_on, h.currency,
-         h.sales_amount, h.cost_amount, h.sales_amount - h.cost_amount, h.note, h.loaded_at, p.full_name
-    from public.work_order_history h
-    join public.work_orders w on w.id = h.work_order_id
-    left join public.projects pr on pr.id = w.project_id
-    left join public.profiles p on p.id = h.loaded_by
-   where h.org_id = public.auth_org_id() and h.reversed_at is null                                       -- mut:report_org
-   order by h.closed_on, 3;
-end $$;
-
-revoke all on function public.load_work_order_history(uuid, date, numeric, text), public.reverse_work_order_history(uuid),
-  public.work_order_history_report() from public, anon;
-grant execute on function public.load_work_order_history(uuid, date, numeric, text), public.reverse_work_order_history(uuid),
-  public.work_order_history_report() to authenticated;
-
--- 1046 §6 verbatim, plus the live past records' sales: invoiced and paid before go-live (the accounting books carry them).
+-- Reverses 2903_work_order_history.sql. Past records' work orders go back to Draft first, so no Closed order is left with nothing invoiced.
+update public.work_orders w set status = 'Draft', closed_at = null, closed_by = null
+  from public.work_order_history h where h.work_order_id = w.id and h.reversed_at is null;
+-- 1046 §6 body.
 create or replace view public.work_order_billing_lines with (security_invoker = true) as
   select w.id as record_id, w.org_id, w.work_order_id, w.currency,
          case when w.is_down_payment then 0::numeric else w.net + w.recovery end as billed,
@@ -137,14 +19,12 @@ create or replace view public.work_order_billing_lines with (security_invoker = 
   union all
   select ob.id, ob.org_id, ob.work_order_id, ob.currency, ob.claimed_amount::numeric, true, true
     from public.opening_balances ob
-   where ob.kind = 'work_order' and ob.reversed_at is null and ob.claimed_amount > 0
-  union all
-  select h.id, h.org_id, h.work_order_id, h.currency, h.sales_amount::numeric, true, true
-    from public.work_order_history h
-   where h.reversed_at is null and h.sales_amount > 0;                                                    -- mut:history_billed
-
--- CLI: the three past-record RPCs join the active-Admin `pmo rpc` tier. Every other endpoint and role fence is 2791's, unchanged.
--- drops: api_client_request_guard() | "'preview_stock_opening_history', 'load_stock_opening_history', 'import_work_orders', 'om_material_config', 'om_material_import', 'om_material_set_scale'];" | Append the three past-record RPCs.
+   where ob.kind = 'work_order' and ob.reversed_at is null and ob.claimed_amount > 0;
+drop function public.work_order_history_report();
+drop function public.reverse_work_order_history(uuid);
+drop function public.load_work_order_history(uuid, date, numeric, text);
+drop table public.work_order_history;
+-- 2791 guard body.
 create or replace function public.api_client_request_guard()
   returns void
   language plpgsql
@@ -171,8 +51,7 @@ declare
   -- ACTIVE-ADMIN `pmo rpc` TIER (#1326) — keep in step with scripts/pmo.mjs ADMIN_RPCS.  -- 0366
   admin_cli_rpcs constant text[] := array['recategorise_budget_lines', 'list_account_reconciliation', 'dispose_account_reconciliation',  -- 0366
     'load_work_order_opening', 'load_stock_opening', 'reverse_opening_balance', 'opening_balance_report',  -- 1047
-    'preview_stock_opening_history', 'load_stock_opening_history', 'import_work_orders', 'om_material_config', 'om_material_import', 'om_material_set_scale',  -- 1902
-    'load_work_order_history', 'reverse_work_order_history', 'work_order_history_report'];  -- 2875
+    'preview_stock_opening_history', 'load_stock_opening_history', 'import_work_orders', 'om_material_config', 'om_material_import', 'om_material_set_scale'];  -- 1902
   -- OPERATOR READ TIER (`pmo get/documents/m365`, #1270) — keep in step with scripts/pmo.mjs.  -- 0367
   operator_read_tables constant text[] := array['budget_versions', 'budget_line_items', 'budget_category_account_map', 'erp_gl_entry_mirror', 'project_documents', 'org_m365_document_settings', 'm365_record_folder_sweeps',  -- 0367
     'contract_rate_lines', 'contract_rate_assignees', 'work_orders'];  -- 0518

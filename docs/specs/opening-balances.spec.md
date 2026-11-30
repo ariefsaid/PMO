@@ -1,7 +1,7 @@
 # Opening balances at go-live (#2588)
 
 Map: #2516. Migrations `1046_opening_balances.sql` (records and rules) and `1047_cli_opening_balances.sql` (CLI tier).
-Finished work orders as past records (#3234): `2875_work_order_history.sql`.
+Finished work orders as past records (#3234): `2903_work_order_history.sql`.
 
 ## Job
 
@@ -81,7 +81,7 @@ location holds, so progress, billing and stock continue from the right point ins
 - **AC-OPB-008** Another organisation's Admin can neither load onto nor read these openings; an Engineer reads no opening money.
 - **AC-OPB-009** The report lists every live opening with its certified value, claimed value, stock quantity and value.
 
-Finished work orders (owner layer: pgTAP, `supabase/tests/2875_work_order_history.test.sql`; screen: `pages/finance/OpeningBalances.test.tsx`;
+Finished work orders (owner layer: pgTAP, `supabase/tests/2903_work_order_history.test.sql`; screen: `pages/finance/OpeningBalances.test.tsx`;
 role job: `e2e/JOB-PC14-finished-work-order-history.spec.ts`, the Administrator):
 
 - **AC-OPB-010** Given Finance, a Project Manager, an Executive, an Engineer, a disabled Admin or another organisation's Admin,
