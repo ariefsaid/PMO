@@ -58,6 +58,7 @@
     "vitest.eval.config.ts",
     "vite.config.ts",
     "eslint.config.js",
+    "pages/stock/onHandPageDouble.ts",
     "public/sw.js",
     "src/auth/agentRoles.ts",
     "src/auth/priceVisibility.ts",
