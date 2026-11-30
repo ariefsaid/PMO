@@ -47,13 +47,13 @@ async function open(role: Role, tab: string, over: Record<string, unknown> = {},
 const has = (reads: string[], part: string) => reads.some((r) => r.includes(part));
 
 describe('a purchase record opened on its Timeline', () => {
-  it.each(['Admin', 'Finance'] as Role[])('%s: starts no file, SharePoint, supplier-list, stock, binding or journal read before something needs it', async (role) => {
+  it.each([['Admin', 13], ['Finance', 14]] as [Role, number][])('%s: starts no file, SharePoint, supplier-list, stock, binding or journal read before something needs it (at most %i reads)', async (role, ceiling) => {
     const reads = await open(role, 'timeline');
     expect(reads.filter((r) => /_files$|files\b/.test(r))).toEqual([]);
-    for (const absent of ['m365-token-custody', 'org_m365_document_settings', '(supplier options)', 'rest/stock_items', 'rest/external_org_bindings', 'project_erp_journal_lines', 'rest/cost_disciplines']) {
+    for (const absent of ['m365-token-custody', 'org_m365_document_settings', '(supplier options)', 'rest/stock_items', 'rest/external_org_bindings', 'project_erp_journal_lines', 'rest/cost_disciplines', 'get_procurement_gates']) {
       expect(has(reads, absent), absent).toBe(false);
     }
-    expect(reads.length).toBeLessThanOrEqual(14);
+    expect(reads.length).toBeLessThanOrEqual(ceiling);
   }, 60_000);
 
   it('reads the supplier warning from the purchase itself, not a second read of the company', async () => {
@@ -94,6 +94,11 @@ describe('the other record tabs', () => {
     expect(has(await open('Admin', 'files'), 'rest/external_org_bindings')).toBe(true);
     for (const tab of ['timeline', 'items', 'quotes', 'details']) expect(has(await open('Admin', tab), 'rest/external_org_bindings'), tab).toBe(false);
   }, 150_000);
+
+  it('the purchase rules are read on the Documents tab only', async () => {
+    expect(has(await open('Admin', 'files'), 'get_procurement_gates')).toBe(true);
+    for (const tab of ['items', 'quotes', 'details']) expect(has(await open('Admin', tab), 'get_procurement_gates'), tab).toBe(false);
+  }, 120_000);
 
   it('journal lines are read only for an organisation that reads its ledger from the ERP', async () => {
     expect(has(await open('Admin', 'files'), 'project_erp_journal_lines')).toBe(false);

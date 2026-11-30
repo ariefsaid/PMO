@@ -11,12 +11,12 @@ export const PROCUREMENT_GATES_KEY = 'org-procurement-gates';
  * Project Managers cannot open Administration, so the purchase page reads them here to explain a blocked first step.
  * The server still enforces — a failed or pending read must never block a record on its own.
  */
-export function useProcurementGates() {
+export function useProcurementGates(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: [PROCUREMENT_GATES_KEY, orgId],
     queryFn: () => repositories.orgSettings.getProcurementGates(),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
     ...SESSION_QUERY_OPTIONS,
   });
 }

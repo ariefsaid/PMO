@@ -52,9 +52,10 @@ export const LinePlanPanel: React.FC<LinePlanPanelProps> = ({ procurementId, ite
   const refusalLine = useRefusalLine();
   const qc = useQueryClient();
 
-  const planningOn = useLinePlanningEnabled();
+  // A purchase with no lines draws no panel, so its settings are not read.
+  const planningOn = useLinePlanningEnabled(items.length > 0);
   const categories = useLineCategories(planningOn);
-  const required = usePoNeededByRequired();
+  const required = usePoNeededByRequired(items.length > 0);
   const orderRule = required.data === true;
   const header = useProcurementNeededBy(procurementId, orderRule);
   const orders = useProjectWorkOrders(projectId ?? '');

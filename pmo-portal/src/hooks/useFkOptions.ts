@@ -41,7 +41,7 @@ export function useVendorOptions(opts?: { enabled?: boolean }) {
 }
 
 /** Active (non-archived) projects as FK options (id→value, name→label, code→sub). */
-export function useProjectOptions() {
+export function useProjectOptions(opts?: { enabled?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   // Same query as `useProjects` (one network read per session); this hook only reshapes the cached rows.
@@ -49,7 +49,7 @@ export function useProjectOptions() {
     queryKey: projectKeys.all(orgId),
     queryFn: () => repositories.project.list(),
     select: selectProjectOptions,
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && opts?.enabled !== false,
     staleTime: FK_STALE_MS,
   });
 }
