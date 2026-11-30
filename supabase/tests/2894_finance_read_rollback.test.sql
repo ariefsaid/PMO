@@ -742,6 +742,20 @@ select lives_ok($$select * from project_mapped_actuals_all(null)$$,'AC-S26-ROLLB
 select lives_ok($$select * from cost_attribution_project_actuals_scoped((select id from s26_rollback_project),null)$$,'AC-S26-ROLLBACK original attribution boundary executes');
 select lives_ok($$select * from equipment_charge_project_actuals_scoped((select id from s26_rollback_project),null)$$,'AC-S26-ROLLBACK original equipment boundary executes');
 reset role;
+-- L3: after the embedded rollback each body is byte-identical to the one before 2894 (md5 of pg_get_functiondef, taken from a
+-- database built from the migrations without 2894), so the embedded copy cannot drift from the real previous bodies.
+create temp table s26_pre_hashes(signature text,md5 text);
+insert into s26_pre_hashes values
+('cost_attribution_project_actuals_scoped(uuid,text)','be769208a1def0cb75d1a4cbcb6892c2'),
+('equipment_charge_project_actuals_scoped(uuid,text)','ed7ebfe5b45814d92ef6587b2cd84fe9'),
+('get_project_finances(uuid)','4034ae21b0cc288461c2139a076bcc96'),
+('project_budget_positions(uuid[])','bcbd2a98a07d1b8eb5765fd1798329cf'),
+('project_mapped_actuals_all(text)','72efa97b6cc01612711651e628344877'),
+('project_mapped_actuals(uuid,text)','8a1bac65d06f6a8eb86138598b261900');
+select is((select count(*)::int from s26_pre_hashes h join pg_proc p on p.oid::regprocedure::text=h.signature and p.pronamespace='public'::regnamespace),6,
+ 'AC-S26-ROLLBACK all six rolled-back functions are present');
+select is(md5(pg_get_functiondef(p.oid)),h.md5,'AC-S26-ROLLBACK '||h.signature||' body equals the pre-2894 body')
+from s26_pre_hashes h join pg_proc p on p.oid::regprocedure::text=h.signature and p.pronamespace='public'::regnamespace order by h.signature;
 -- Restore the captured forward definitions within this rolled-back test transaction.
 do $$ declare d record; begin for d in select definition from s26_definitions loop execute d.definition; end loop; end $$;
 select results_eq(

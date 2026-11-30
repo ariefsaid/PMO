@@ -1074,6 +1074,39 @@ select '28940000-0000-0000-0000-000000000001',md5('s26-project-'||n)::uuid,'S26-
 case when n=2 and c='Labor' then null else (n*100.01)::numeric end,'2026-11-30',md5('s26-generation')::uuid,'2026-11-30'
 from generate_series(1,12)n cross join unnest(enum_range(null::budget_category))c;
 
+-- L1: configuration that makes the two scoped wrappers return rows (rules, hire settings and usage, ERP lines).
+-- Rule: S26-Labor lines split 60/40 across projects 1 (in scope of the manager) and 3 (out of scope); a hire charge on the same two.
+-- Fiscal years 2025 and 2026 differ so a non-null p_fiscal_year filters; org 2 carries its own rule and hire charge on a foreign project.
+insert into projects(id,org_id,name,pmo_project_number,currency,status)
+values(md5('s26-foreign-project')::uuid,'28940000-0000-0000-0000-000000000002','S26 foreign project','S26-F','USD','Ongoing Project');
+insert into erp_account_mirror(org_id,company,erp_name,account_name,root_type,report_type,parent_account,is_group,account_currency,lft,rgt,refresh_id)
+select o,'S26','S26-Labor','S26-Labor','Expense','Profit and Loss',null,false,'IDR',1,2,md5('s26-mirror-refresh')::uuid
+from (values('28940000-0000-0000-0000-000000000001'::uuid),('28940000-0000-0000-0000-000000000002'::uuid))v(o);
+insert into budget_category_account_map(org_id,category,erp_account,is_push_target) values('28940000-0000-0000-0000-000000000002','Labor','S26-Labor',true);
+insert into erp_gl_entry_mirror(id,org_id,erp_name,company,account,cost_center,fiscal_year,project,party_type,party,posting_date,debit,credit,is_cancelled,erp_modified) values
+(md5('s26-gl-2026')::uuid,'28940000-0000-0000-0000-000000000001','S26-GL-1','S26','S26-Labor','Main - S26','2026',null,null,null,'2026-09-30',1000,0,false,'1'),
+(md5('s26-gl-2025')::uuid,'28940000-0000-0000-0000-000000000001','S26-GL-2','S26','S26-Labor','Main - S26','2025',null,null,null,'2025-12-31',400,0,false,'1'),
+(md5('s26-gl-foreign')::uuid,'28940000-0000-0000-0000-000000000002','S26-GL-3','S26','S26-Labor','Main - S26','2026',null,null,null,'2026-09-30',700,0,false,'1');
+insert into cost_attribution_rules(id,org_id,rule_key,version,name,match_account,effective_from,specificity) values
+(md5('s26-rule')::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-rule-key')::uuid,1,'S26 labor','S26-Labor','2025-01-01',2),
+(md5('s26-rule-foreign')::uuid,'28940000-0000-0000-0000-000000000002',md5('s26-rule-foreign-key')::uuid,1,'S26 foreign labor','S26-Labor','2025-01-01',2);
+insert into cost_attribution_rule_targets(rule_id,org_id,position,project_id,percent) values
+(md5('s26-rule')::uuid,'28940000-0000-0000-0000-000000000001',0,md5('s26-project-1')::uuid,60),
+(md5('s26-rule')::uuid,'28940000-0000-0000-0000-000000000001',1,md5('s26-project-3')::uuid,40),
+(md5('s26-rule-foreign')::uuid,'28940000-0000-0000-0000-000000000002',0,md5('s26-foreign-project')::uuid,100);
+insert into equipment_assets(id,org_id,code,name,default_unit) values
+(md5('s26-asset')::uuid,'28940000-0000-0000-0000-000000000001','S26-GEN','S26 generator','hours'),
+(md5('s26-asset-foreign')::uuid,'28940000-0000-0000-0000-000000000002','S26-GEN-F','S26 foreign generator','hours');
+insert into equipment_costing_settings(org_id,asset_id,setting_key,version,basis,work_rate,rate_unit,charge_category,effective_from) values
+('28940000-0000-0000-0000-000000000001',md5('s26-asset')::uuid,md5('s26-setting-key')::uuid,1,'hire_rate',50,'hours','Equipment','2025-01-01'),
+('28940000-0000-0000-0000-000000000002',md5('s26-asset-foreign')::uuid,md5('s26-setting-foreign-key')::uuid,1,'hire_rate',60,'hours','Equipment','2025-01-01');
+insert into equipment_usage_entries(org_id,asset_id,project_id,work_date,quantity,unit,kind,status,author_id,approver_id,approved_at)
+select o,a,p,d,q,'hours','work','Approved',md5('s26-job-administrator')::uuid,md5('s26-job-administrator')::uuid,now()
+from (values('28940000-0000-0000-0000-000000000001'::uuid,md5('s26-asset')::uuid,md5('s26-project-1')::uuid,'2026-09-11'::date,4),
+ ('28940000-0000-0000-0000-000000000001'::uuid,md5('s26-asset')::uuid,md5('s26-project-1')::uuid,'2025-12-01'::date,2),
+ ('28940000-0000-0000-0000-000000000001'::uuid,md5('s26-asset')::uuid,md5('s26-project-3')::uuid,'2026-09-12'::date,3),
+ ('28940000-0000-0000-0000-000000000002'::uuid,md5('s26-asset-foreign')::uuid,md5('s26-foreign-project')::uuid,'2026-09-11'::date,5))v(o,a,p,d,q);
+
 set local session_replication_role=origin;
 
 -- Invoker throughout: the collector must not turn the client into a definer caller.
@@ -1091,7 +1124,7 @@ create temp table s26_results(label text,old_result jsonb,new_result jsonb);
 grant all on s26_results to authenticated;
 
 do $test$
-declare u record; ledger boolean; prices boolean; n int; q text; oldq text; label text;
+declare u record; ledger boolean; prices boolean; n int; q text; oldq text; label text; fy text; fn text; pid uuid;
 begin
 foreach ledger in array array[false,true] loop
 if ledger then
@@ -1120,6 +1153,17 @@ oldq:=replace(replace(replace(q,'project_budget_positions','_s26_old_project_bud
  'equipment_charge_project_actuals','_s26_old_equipment_charge_project_actuals');
 insert into s26_results values(u.label||' ledger='||ledger||' hidden='||prices||' '||q,pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
 end loop;
+-- L1/L2: the scoped wrappers, every caller x project (in scope, out of scope, another organisation) x fiscal year (null, 2026, 2025, none).
+for n in 1..4 loop
+pid:=case when n=4 then md5('s26-foreign-project')::uuid else md5('s26-project-'||n)::uuid end;
+foreach fy in array array[null,'2026','2025','2099']::text[] loop
+foreach fn in array array['cost_attribution_project_actuals','equipment_charge_project_actuals'] loop
+q:=format('select * from %s(%L::uuid,%L) order by category',fn,pid,fy);
+oldq:=replace(q,fn,'_s26_old_'||fn);
+insert into s26_results values(u.label||' ledger='||ledger||' hidden='||prices||' wrapper '||fn||' project '||n||' fy '||coalesce(fy,'null'),pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
+end loop;
+end loop;
+end loop;
 execute 'reset role';
 end loop;
 end loop;
@@ -1134,6 +1178,28 @@ select is((select (new_result#>>'{rows,0,payload,actuals,total}')::numeric from 
 select is((select (new_result#>>'{rows,0,payload,cash_received,buckets,0,amount}')::numeric from s26_results
  where label='Finance ledger=true hidden=false finance project 3'),:s26_project_three_cash::numeric,
  'AC-S26-FIXTURE native and imported cross-project receipts contribute exact cash');
+-- L1: the wrapper comparison is non-empty where the caller may read and empty where it may not.
+create function pg_temp.s26_rows(l text) returns int language sql as $$
+  select jsonb_array_length(new_result->'rows') from s26_results where label=l $$;
+select cmp_ok(pg_temp.s26_rows('project_manager ledger=false hidden=false wrapper '||f||' project '||p||' fy '||y),op,0,
+ 'AC-S26-WRAPPER '||c||' '||f||' project '||p||' fy '||y)
+from (values
+ ('manager in scope','cost_attribution_project_actuals',1,'null','>'),('manager in scope','cost_attribution_project_actuals',1,'2026','>'),
+ ('manager in scope','cost_attribution_project_actuals',1,'2025','>'),('manager in scope','cost_attribution_project_actuals',1,'2099','='),
+ ('manager out of scope','cost_attribution_project_actuals',3,'null','='),('manager out of scope','cost_attribution_project_actuals',2,'null','='),
+ ('manager other organisation','cost_attribution_project_actuals',4,'null','='),
+ ('manager in scope','equipment_charge_project_actuals',1,'null','>'),('manager in scope','equipment_charge_project_actuals',1,'2026','>'),
+ ('manager in scope','equipment_charge_project_actuals',1,'2025','>'),('manager in scope','equipment_charge_project_actuals',1,'2099','='),
+ ('manager out of scope','equipment_charge_project_actuals',3,'null','='),('manager other organisation','equipment_charge_project_actuals',4,'null','='))v(c,f,p,y,op);
+select cmp_ok(pg_temp.s26_rows('administrator ledger=false hidden=false wrapper '||f||' project '||p||' fy null'),op,0,
+ 'AC-S26-WRAPPER administrator '||f||' project '||p)
+from (values('cost_attribution_project_actuals',3,'>'),('equipment_charge_project_actuals',3,'>'),
+ ('cost_attribution_project_actuals',4,'='),('equipment_charge_project_actuals',4,'=')) v(f,p,op);
+select cmp_ok(pg_temp.s26_rows('foreign ledger=false hidden=false wrapper '||f||' project 4 fy null'),'>',0,'AC-S26-WRAPPER foreign admin reads its own project '||f)
+from (values('cost_attribution_project_actuals'),('equipment_charge_project_actuals'))v(f);
+select isnt((select new_result from s26_results where label='project_manager ledger=false hidden=false wrapper cost_attribution_project_actuals project 1 fy 2025'),
+ (select new_result from s26_results where label='project_manager ledger=false hidden=false wrapper cost_attribution_project_actuals project 1 fy 2026'),
+ 'AC-S26-WRAPPER fiscal year filters the attributed figure');
 set local role authenticated;
 select set_config('request.jwt.claims',jsonb_build_object('sub',md5('s26-job-project_manager')::uuid,'role','authenticated')::text,true);
 select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as payload',md5('s26-project-1')::uuid)) ? 'rows',
