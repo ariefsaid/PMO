@@ -3858,6 +3858,10 @@ Role names are renameable per client. Custom roles, custom approvals, automation
   nor where a default approver fills an Admin-only route. The person away marks it (for a stand-in at their access level or
   below), or an Admin does; each mark is audited. One hop, fail closed, never the requester or the purchase's requester; same
   organisation, active people.
+- The stand-in carries the person away's separation of duties: none for a person away who activated the project's active budget
+  or raised the purchase, and the person away never pays what was decided for them. A mark the person away set holds only while
+  the stand-in stays at their access level or below (checked at each decision). A deputy's marked stand-in reads the project's
+  money page.
 - Every spending decision records `acting_for` (the person stood in for; empty when the decider is on the route in their own
   right). The purchase and claim screens and the record history show "<stand-in> for <person away>".
 - Spec: `docs/specs/spend-stand-ins.spec.md`. **What breaks without it:** a stand-in set up for material requests would

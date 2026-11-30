@@ -16,6 +16,11 @@ Ruling: OD-SCOPE-3 amendment (Director, 30 Nov 2026), `docs/decisions.md`. Migra
   below) or an Admin may mark or clear it; each change is audited.
 - FR-SRS-005: When a stand-in decides, the decision's audit line shall record `acting_for` (the person stood in for); when the
   decider is on the route in their own right it shall record none.
+- FR-SRS-007: The stand-in shall carry the person away's separation of duties: no stand-in for a person away who activated the
+  project's active budget or raised the purchase; the person away shall not pay a purchase or claim a stand-in decided for them.
+- FR-SRS-008: While a mark the person away set is in force, the portal shall name the stand-in only while the stand-in's access
+  level is at or below the person away's (checked at each decision); an Admin's mark is not re-checked.
+- FR-SRS-009: A deputy's stand-in marked for spending shall read the project's money page, as a manager's stand-in does.
 - FR-SRS-006: The purchase and claim screens shall show a stand-in approver as "<stand-in> for <person away>", and the record
   history shall show the decider "for" the person stood in for.
 

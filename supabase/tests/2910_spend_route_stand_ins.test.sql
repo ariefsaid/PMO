@@ -21,10 +21,17 @@
 --   set_stand_in_covers_spending: delete the rank check (mut:mark_rank) .................... 'SRS-031 ...'
 --   set_stand_in_covers_spending: delete the audit line (mut:mark_audit) ................... 'SRS-032 ...'
 --   drop `spend_route_stood_for` on a screen ................................................ 'SRS-008 ...', 'SRS-009 ...'
+--   delete the purchase-requester delegator line (mut:delegator_not_purchase_requester) ..... 'SRS-041 ...'
+--   (the delegator-is-requester line is also held by `s.delegator_id = any (p_ids)`: the requester is never on the base list)
+--   delete the budget-setter block (mut:delegator_not_budget_setter) ....................... 'SRS-040 ...'
+--   delete the stood-for arm of procurement_amount_approver (mut:payer_stood_for) ......... 'SRS-042 ...'
+--   delete the claim stood-for payer check (mut:claim_payer_stood_for) ..................... 'SRS-043 ...'
+--   delete the deputy stand-in arm of actor_money_projects (mut:pm_scope_deputy_standin) ... 'SRS-044 ...'
+--   `or public.role_rank(...)` arm -> `or true` (mut:standin_rank_now) ..................... 'SRS-035 ... no longer named'
 --   (SRS-019 is held twice: the org line and the caller's row access on stand-ins and profiles; neither alone turns it red)
 begin;
 create extension if not exists pgtap;
-select plan(46);
+select plan(58);
 
 insert into organizations (id, name, default_currency) values
   ('28760000-0000-0000-0000-00000000000a', 'Stand-in Org', 'IDR'),
@@ -74,7 +81,8 @@ insert into procurements (id, org_id, title, project_id, requested_by_id, status
   ('28760000-0000-0000-0000-000000000406', '28760000-0000-0000-0000-00000000000a', 'SRS flat', '28760000-0000-0000-0000-000000000104', '28760000-0000-0000-0000-0000000000a3', 'Requested', 400, null, 'Materials', 'IDR'),
   ('28760000-0000-0000-0000-000000000407', '28760000-0000-0000-0000-00000000000a', 'SRS ordered', '28760000-0000-0000-0000-000000000101', '28760000-0000-0000-0000-0000000000ad', 'Ordered', 400, 400, 'Materials', 'IDR'),
   ('28760000-0000-0000-0000-000000000408', '28760000-0000-0000-0000-00000000000a', 'SRS billed', '28760000-0000-0000-0000-000000000101', '28760000-0000-0000-0000-0000000000a3', 'Vendor Invoiced', 400, 400, 'Materials', 'IDR'),
-  ('28760000-0000-0000-0000-000000000409', '28760000-0000-0000-0000-00000000000a', 'SRS own right', '28760000-0000-0000-0000-000000000101', '28760000-0000-0000-0000-0000000000a3', 'Requested', 400, null, 'Materials', 'IDR');
+  ('28760000-0000-0000-0000-000000000409', '28760000-0000-0000-0000-00000000000a', 'SRS own right', '28760000-0000-0000-0000-000000000101', '28760000-0000-0000-0000-0000000000a3', 'Requested', 400, null, 'Materials', 'IDR'),
+  ('28760000-0000-0000-0000-000000000410', '28760000-0000-0000-0000-00000000000a', 'SRS raised by the deputy', '28760000-0000-0000-0000-000000000101', '28760000-0000-0000-0000-0000000000a9', 'Requested', 400, null, 'Materials', 'IDR');
 insert into purchase_orders (id, org_id, procurement_id, status, currency) values
   ('28760000-0000-0000-0000-000000000601', '28760000-0000-0000-0000-00000000000a', '28760000-0000-0000-0000-000000000407', 'Issued', 'IDR');
 insert into po_variations (id, org_id, po_id, procurement_id, project_id, number, origin, status, reason, amount, requested_by) values
@@ -262,6 +270,43 @@ select is((select array[(select route from pg_temp.route('28760000-0000-0000-000
                         pg_temp.has('28760000-0000-0000-0000-000000000403', 'a2')::text]),
   array['org', 'true', 'false'], 'SRS-013 a senior route takes no stand-in');
 
+-- The person away's own separation of duties travels with the stand-in.
+select ok(not pg_temp.has('28760000-0000-0000-0000-000000000410', 'aa', '28760000-0000-0000-0000-0000000000a3'),
+  'SRS-041 no stand-in for a person away who raised the purchase (a decision on it raised by another)');
+reset role;
+insert into audit_events (org_id, actor_id, action, entity_type, entity_id, detail) values
+  ('28760000-0000-0000-0000-00000000000a', '28760000-0000-0000-0000-0000000000a9', 'budget_version.update', 'budget_version',
+   '28760000-0000-0000-0000-000000000201', '{"from_status": "Draft", "to_status": "Active"}');
+select ok(public.procurement_amount_approver('28760000-0000-0000-0000-000000000401', '28760000-0000-0000-0000-0000000000a1'),
+  'SRS-042 the person a stand-in approved for counts as its approver at payment (approver is not payer)');
+select ok(not public.procurement_amount_approver('28760000-0000-0000-0000-000000000401', '28760000-0000-0000-0000-0000000000a9'),
+  'SRS-042 control: another manager does not');
+update profiles set role = 'Admin' where id = '28760000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+select pg_temp._as('28760000-0000-0000-0000-0000000000a0');
+select is(array[pg_temp.has('28760000-0000-0000-0000-000000000409', 'aa')::text, pg_temp.has('28760000-0000-0000-0000-000000000409', 'a9')::text],
+  array['false', 'true'], 'SRS-040 no stand-in for a person away who activated the project''s active budget');
+select pg_temp._as('28760000-0000-0000-0000-0000000000a1');
+select throws_like($$select transition_expense_claim('28760000-0000-0000-0000-000000000501', 'Paid', null, 'REF-SRS-1')$$,
+  'separation of duties%', 'SRS-043 the person a stand-in approved a claim for cannot pay it');
+reset role;
+update profiles set role = 'Project Manager' where id = '28760000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+-- A deputy's stand-in marked for spending reads the project's money page.
+select pg_temp._as('28760000-0000-0000-0000-0000000000aa');
+select ok('28760000-0000-0000-0000-000000000101'::uuid in (select public.actor_money_projects()),
+  'SRS-044 the deputy''s stand-in reads the project''s money page');
+
+-- The mark: another organisation's row, an ended or revoked stand-in.
+select pg_temp._as('28760000-0000-0000-0000-0000000000b1');
+select throws_ok($$select public.set_stand_in_covers_spending((select id from approval_stand_ins where stand_in_id = '28760000-0000-0000-0000-0000000000a2' and delegator_id = '28760000-0000-0000-0000-0000000000a1'), false)$$,
+  'P0002', null, 'SRS-033 another organisation cannot touch the mark');
+select pg_temp._as('28760000-0000-0000-0000-0000000000a0');
+select throws_ok($$select public.set_stand_in_covers_spending((select id from approval_stand_ins where stand_in_id = '28760000-0000-0000-0000-0000000000a6'), true)$$,
+  'P0001', null, 'SRS-034 an ended stand-in cannot be marked');
+select throws_ok($$select public.set_stand_in_covers_spending((select id from approval_stand_ins where stand_in_id = '28760000-0000-0000-0000-0000000000a7'), true)$$,
+  'P0001', null, 'SRS-034 a revoked stand-in cannot be marked');
+
 -- Who may mark: the person away at their access level or below, or an Admin.
 select pg_temp._as('28760000-0000-0000-0000-0000000000a1');
 select throws_ok($$select public.set_stand_in_covers_spending((select id from approval_stand_ins where stand_in_id = '28760000-0000-0000-0000-0000000000af'), true)$$,
@@ -269,6 +314,16 @@ select throws_ok($$select public.set_stand_in_covers_spending((select id from ap
 select pg_temp._as('28760000-0000-0000-0000-0000000000a0');
 select lives_ok($$select public.set_stand_in_covers_spending((select id from approval_stand_ins where stand_in_id = '28760000-0000-0000-0000-0000000000af'), true)$$,
   'SRS-031 an Admin marks any stand-in for spending');
+
+-- The access level is checked again at decision time for a mark the person away set; an Admin's mark stands.
+select ok(pg_temp.has('28760000-0000-0000-0000-000000000404', 'a2'), 'SRS-035 control: the manager''s own mark names the stand-in');
+reset role;
+update profiles set role = 'Executive' where id = '28760000-0000-0000-0000-0000000000a2';
+set local role authenticated;
+select pg_temp._as('28760000-0000-0000-0000-0000000000a0');
+select ok(not pg_temp.has('28760000-0000-0000-0000-000000000404', 'a2'),
+  'SRS-035 a stand-in the manager marked who now holds a higher access level is no longer named');
+select ok(pg_temp.has('28760000-0000-0000-0000-000000000404', 'af'), 'SRS-035 the Admin''s mark of a higher-level stand-in stands');
 
 select * from finish();
 rollback;

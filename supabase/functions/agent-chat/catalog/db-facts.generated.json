@@ -943,6 +943,13 @@
           "ordinal": 11,
           "description": null,
           "select": true
+        },
+        {
+          "name": "covers_spending_by",
+          "udt_name": "uuid",
+          "ordinal": 12,
+          "description": null,
+          "select": true
         }
       ]
     },

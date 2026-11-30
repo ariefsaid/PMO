@@ -10,6 +10,10 @@
 --   the row is marked for spending, in window and not revoked; both people are active members of the organisation;
 --   the stand-in holds spend approval authority and is neither the requester nor the purchase's own requester.
 -- One hop: a stand-in's stand-in is never added. Fail closed: anything missing adds nobody.
+-- The stand-in also carries the person away's separation of duties: no stand-in for a person away who activated the project's
+-- active budget (DD-APR-3) or who raised the purchase; the person away never pays what was decided for them (approver is not
+-- payer); and a mark the person away set holds only while the stand-in stays at their access level or below.
+-- A deputy's stand-in marked for spending reads the project's money page, as a manager's stand-in already does (2769).
 -- The route now also returns stand_ins ([{"id": stand-in, "for": person away}]), so every spending decision's audit line records
 -- acting_for (the person the decider stood in for; empty when the decider is on the route in their own right), and the purchase
 -- and claim screens show "<stand-in> for <person away>".
@@ -31,10 +35,12 @@
 -- drops: spend_approval_route_from_figures(uuid,uuid,public.budget_category,numeric,text,uuid,uuid,timestamptz,jsonb,uuid) | "return query select 'flat'::text, r.reason, v_def, r.line_budget, r.line_used;" | the same 2824 outcomes in one flow, ending in a single return through the stand-in rule
 -- drops: spend_approval_route_from_figures(uuid,uuid,public.budget_category,numeric,text,uuid,uuid,timestamptz,jsonb,uuid) | "else" | the same 2824 outcomes in one flow, ending in a single return through the stand-in rule
 -- drops: spend_approval_route_from_figures(uuid,uuid,public.budget_category,numeric,text,uuid,uuid,timestamptz,jsonb,uuid) | "return query select 'project'::text, r.reason, v_def, r.line_budget, r.line_used;" | the same 2824 outcomes in one flow, ending in a single return through the stand-in rule
+-- drops: procurement_amount_approver(uuid,uuid) | "and v.status in ('Approved', 'Revised')))" | the variation arm now continues with the stood-for arm
 -- Proven by supabase/tests/2910_spend_route_stand_ins.test.sql.
 -- Rollback: supabase/migrations/rollback/2910_spend_route_stand_ins_down.sql
 
 alter table public.approval_stand_ins add column covers_spending boolean not null default false;
+alter table public.approval_stand_ins add column covers_spending_by uuid;   -- who set the mark (no FK: postgrest embed rule, 1000)
 
 -- The person away (at their access level or below) or an Admin marks a stand-in for spending, or clears the mark. Audited.
 create or replace function public.set_stand_in_covers_spending(p_id uuid, p_covers boolean) returns void
@@ -57,7 +63,8 @@ begin
      and not coalesce(public.role_rank(v_role) <= public.role_rank(public.auth_role()), false) then            -- mut:mark_rank
     raise exception 'STAND_IN_SPENDING: a stand-in for spending holds your access level or below' using errcode = '42501'; end if;
   if s.covers_spending is distinct from p_covers then
-    update public.approval_stand_ins set covers_spending = p_covers where id = s.id;
+    update public.approval_stand_ins set covers_spending = p_covers, covers_spending_by = case when p_covers then v_uid end
+     where id = s.id;
     perform public.log_audit('approval_stand_in.covers_spending_set', v_org, v_uid, s.id,
       jsonb_build_object('covers_spending', p_covers, 'delegator_id', s.delegator_id, 'stand_in_id', s.stand_in_id));  -- mut:mark_audit
   end if;
@@ -90,6 +97,19 @@ returns jsonb
      and s.stand_in_id is distinct from p_requester                                                            -- mut:standin_not_requester
      and s.stand_in_id is distinct from (select pr.requested_by_id from public.procurements pr
                                           where pr.id = p_procurement and pr.org_id = p_org)                   -- mut:standin_not_purchase_requester
+     -- the person away's own separation of duties travels with the stand-in
+     and s.delegator_id is distinct from p_requester
+     and s.delegator_id is distinct from (select pr.requested_by_id from public.procurements pr
+                                           where pr.id = p_procurement and pr.org_id = p_org)                  -- mut:delegator_not_purchase_requester
+     and not exists (select 1 from public.audit_events a
+                       join public.budget_versions v on v.id = a.entity_id
+                      where a.org_id = p_org and v.org_id = p_org and v.project_id = p_project and v.status = 'Active'
+                        and a.action = 'budget_version.update' and a.detail->>'to_status' = 'Active'
+                        and a.detail->>'from_status' is distinct from 'Active'
+                        and a.actor_id = s.delegator_id)                                                       -- mut:delegator_not_budget_setter
+     -- a mark the person away set holds only while the stand-in stays at their access level or below (an Admin's mark stands)
+     and (s.covers_spending_by is distinct from s.delegator_id
+          or public.role_rank(me.role) <= public.role_rank(d.role))                                            -- mut:standin_rank_now
 $$;
 revoke all on function public.spend_route_stand_ins(uuid, uuid, text, text, uuid[], uuid, uuid) from public, anon;
 grant execute on function public.spend_route_stand_ins(uuid, uuid, text, text, uuid[], uuid, uuid) to authenticated;
@@ -115,6 +135,38 @@ create or replace function public.spend_route_stood_for(p_stand_ins jsonb, p_id 
 $$;
 revoke all on function public.spend_route_stood_for(jsonb, uuid) from public, anon;
 grant execute on function public.spend_route_stood_for(jsonb, uuid) to authenticated;
+
+-- Approver is not payer for the person a stand-in decided for too: every path to Paid asks this (the update guard, 0362).
+create or replace function public.procurement_amount_approver(p_proc uuid, p_uid uuid) returns boolean
+language sql stable security definer set search_path = public, pg_catalog, pg_temp as $$
+  select p_uid is not null and (
+    exists (select 1 from public.procurements p where p.id = p_proc and (p.approved_by_id = p_uid or p.amount_approved_by_id = p_uid))
+    or exists (select 1 from public.po_variations v where v.procurement_id = p_proc and v.approved_by = p_uid
+                and v.status in ('Approved', 'Revised'))
+    -- 2910: a decision a stand-in took for this person (acting_for on the purchase's or its variations' audit lines)
+    or exists (select 1 from public.audit_events a
+                where a.action in ('procurement.approval_route', 'procurement.amount_approved', 'po_variation.approve')
+                  and (a.entity_id = p_proc
+                       or a.entity_id in (select v2.id from public.po_variations v2 where v2.procurement_id = p_proc))
+                  and coalesce(a.detail->'acting_for', '[]'::jsonb) ? p_uid::text))                         -- mut:payer_stood_for
+$$;
+
+-- A deputy's stand-in marked for spending reads the project's money page too (a manager's stand-in already does, 2769).
+create or replace function public.actor_money_projects() returns setof uuid
+  language sql stable security definer set search_path = public, pg_temp as $$
+  select p.id from public.projects p
+   where public.assert_not_light() and p.org_id = public.auth_org_id()
+     and (p.project_manager_id = auth.uid()                                                         -- mut:pm_scope_own
+          or p.deputy_manager_id = auth.uid()                                                       -- mut:pm_scope_deputy
+          or p.project_manager_id in (
+               select s.delegator_id from public.approval_stand_ins s
+                where s.org_id = p.org_id and s.stand_in_id = auth.uid() and s.revoked_at is null
+                  and public.native_org_today(p.org_id) between s.starts_on and s.ends_on)
+          or p.deputy_manager_id in (
+               select s.delegator_id from public.approval_stand_ins s
+                where s.org_id = p.org_id and s.stand_in_id = auth.uid() and s.revoked_at is null and s.covers_spending
+                  and public.native_org_today(p.org_id) between s.starts_on and s.ends_on))          -- mut:pm_scope_deputy_standin
+$$;
 
 -- The route gains its stand_ins column, so both route functions are dropped and created again (every caller reads the
 -- result into a record or by column name).
@@ -738,6 +790,12 @@ begin
     raise exception 'separation of duties: a claimant cannot pay their own expense claim' using errcode = '42501';
   end if;
   if p_to = 'Paid' and v_uid = v_row.approved_by_id then
+    raise exception 'separation of duties: the approver cannot also pay this expense claim' using errcode = '42501';
+  end if;
+  -- 2910: nor the person a stand-in approved it for.
+  if p_to = 'Paid' and exists (select 1 from public.audit_events a
+                                where a.entity_id = p_id and a.action = 'expense_claim.approval_route'
+                                  and coalesce(a.detail->'acting_for', '[]'::jsonb) ? v_uid::text) then             -- mut:claim_payer_stood_for
     raise exception 'separation of duties: the approver cannot also pay this expense claim' using errcode = '42501';
   end if;
   -- 0423 DD-IMP-7.1: only the custodian pays a float record, so the custodian never decides one.
