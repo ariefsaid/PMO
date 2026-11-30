@@ -12,12 +12,20 @@ const state = vi.hoisted(() => ({ approved: false, assigned: true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org' }, role: 'Engineer' }) }));
 vi.mock('@/src/lib/repositories', async (original) => {
   const actual = await original<typeof import('@/src/lib/repositories')>();
-  const row = { id: 'week', user_id: 'report', org_id: 'org', week_start_date: '2026-06-01', owner: { full_name: 'Report', manager_id: 'me' }, entries: [] };
   return { ...actual, repositories: { ...actual.repositories, timesheet: { ...actual.repositories.timesheet,
-    listAwaitingApproval: async () => state.assigned && !state.approved ? [{ ...row, status: 'Submitted' }] : [],
-    listReopenableApproved: async () => state.assigned && state.approved ? [{ ...row, status: 'Approved', mirror: null, pushCommandState: null }] : [],
     approve: async () => { state.approved = true; }, pushApproved: async () => {},
   } } };
+});
+// The page reads every list from one inbox request; this is that request, as the database answers it for the assigned manager.
+vi.mock('@/src/lib/db/approvalsInbox', async (original) => {
+  const actual = await original<typeof import('@/src/lib/db/approvalsInbox')>();
+  const row = { id: 'week', user_id: 'report', org_id: 'org', week_start_date: '2026-06-01', owner: { full_name: 'Report', manager_id: 'me' }, entries: [] };
+  return { ...actual, readApprovalsInbox: async () => ({
+    failed: [],
+    timesheets: state.assigned && !state.approved ? [{ ...row, status: 'Submitted' }] : [],
+    reopenable: state.assigned && state.approved ? [{ ...row, status: 'Approved', mirror: null, push_command_state: null }] : [],
+    pushes: [],
+  }) };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: vi.fn() } }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));

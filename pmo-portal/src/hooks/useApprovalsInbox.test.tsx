@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const h = vi.hoisted(() => {
@@ -44,6 +44,7 @@ vi.mock('@/src/lib/repositories', () => ({
 vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: { waitingForMe: h.own.material } }));
 vi.mock('@/src/lib/repositories/leave', () => ({ leaveRepository: { visible: h.own.leave, settings: async () => ({ enabled: true }) } }));
 vi.mock('@/src/lib/repositories/medicalRelease', () => ({ medicalReleaseRepository: { visible: h.own.medical, canEnter: h.own.canEnter } }));
+vi.mock('@/src/hooks/useWaitingDecisions', async () => vi.importActual('@/src/hooks/useWaitingDecisions'));
 vi.mock('@/src/lib/db/waitingDecisions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/src/lib/db/waitingDecisions')>()),
   listWaitingDecisions: h.own.decisions,
@@ -61,21 +62,23 @@ import { useLeaveRequests } from './useLeave';
 import { useCanEnterRelease, useMedicalReleases } from './useMedicalRelease';
 import { useDatabaseWaiting, useDecisionStanding } from './useWaitingDecisions';
 
-const everyKind = () => ({
-  proc: useProcurements({ status: 'Requested' }),
-  timesheets: useTimesheetsAwaitingApproval(),
-  reopenable: useReopenableApprovedTimesheets(),
-  pushes: usePushesNeedingAttention(),
-  expenses: useExpenseClaimsAwaitingDecision(true),
-  imprest: useImprestAwaiting(true),
-  bast: useAcceptancesAwaitingConfirmation(true),
-  material: useWaitingForMe(true),
-  leave: useLeaveRequests(),
-  medical: useMedicalReleases(),
-  canEnter: useCanEnterRelease(),
-  decisions: useDatabaseWaiting('org-1', 'me', true),
-  standing: useDecisionStanding(),
-});
+const useEveryKind = () => {
+  const queries = {
+    proc: useProcurements({ status: 'Requested' }),
+    timesheets: useTimesheetsAwaitingApproval(),
+    reopenable: useReopenableApprovedTimesheets(),
+    pushes: usePushesNeedingAttention(),
+    expenses: useExpenseClaimsAwaitingDecision(true),
+    imprest: useImprestAwaiting(true),
+    bast: useAcceptancesAwaitingConfirmation(true),
+    material: useWaitingForMe(true),
+    leave: useLeaveRequests(),
+    medical: useMedicalReleases(),
+    decisions: useDatabaseWaiting('org-1', 'me', true),
+    standing: useDecisionStanding(),
+  };
+  return { queries, canEnter: useCanEnterRelease() };
+};
 
 const inbox = (over: Record<string, unknown> = {}) => ({
   failed: [],
@@ -95,7 +98,7 @@ const inProvider = ({ children }: { children: React.ReactNode }) => (
   <QueryClientProvider client={client}><ApprovalsInboxProvider>{children}</ApprovalsInboxProvider></QueryClientProvider>
 );
 const bare = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-const settled = (r: ReturnType<typeof everyKind>) => Object.values(r).every((q) => !q.isPending);
+const settled = (r: ReturnType<typeof useEveryKind>) => Object.values(r.queries).every((q) => !q.isPending);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -105,20 +108,20 @@ beforeEach(() => {
 
 describe('approvals inbox: one request for every list on the page', () => {
   it('AC-N7-010 thirteen lists are served by ONE inbox request; none makes its own read', async () => {
-    const { result } = renderHook(everyKind, { wrapper: inProvider });
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(h.read).toHaveBeenCalledTimes(1);
     for (const [name, spy] of Object.entries(h.own)) expect(spy, `${name} made its own read`).not.toHaveBeenCalled();
-    expect(result.current.proc.data?.map((p) => p.id)).toEqual(['p1']);
-    expect(result.current.expenses.data?.map((e) => e.claim.id)).toEqual(['c1']);
-    expect(result.current.decisions.data).toEqual([{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'T', createdAt: '2026-11-01T00:00:00Z' }]);
-    expect(result.current.standing.data).toBe(true);
+    expect(result.current.queries.proc.data?.map((p) => p.id)).toEqual(['p1']);
+    expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['c1']);
+    expect(result.current.queries.decisions.data).toEqual([{ kind: 'daily_report', recordId: 'd1', projectId: null, title: 'T', createdAt: '2026-11-01T00:00:00Z' }]);
+    expect(result.current.queries.standing.data).toBe(true);
     expect(result.current.canEnter).toBe(true);
-    expect(result.current.pushes.data?.map((x) => x.owner_name)).toEqual(['Ayu']);
+    expect(result.current.queries.pushes.data?.map((x) => x.owner_name)).toEqual(['Ayu']);
   });
 
   it('AC-N7-011 off the Approvals page every list keeps its own read and the inbox is never asked', async () => {
-    const { result } = renderHook(everyKind, { wrapper: bare });
+    const { result } = renderHook(useEveryKind, { wrapper: bare });
     await waitFor(() => expect(settled(result.current)).toBe(true));
     expect(h.read).not.toHaveBeenCalled();
     expect(h.own.procurements).toHaveBeenCalledTimes(1);
@@ -129,19 +132,20 @@ describe('approvals inbox: one request for every list on the page', () => {
 
   it('AC-N7-012 a kind that failed shows its own error while the others keep their rows', async () => {
     h.read.mockResolvedValue(inbox({ failed: ['expenses'], expenses: undefined }));
-    const { result } = renderHook(everyKind, { wrapper: inProvider });
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
-    expect(result.current.expenses.isError).toBe(true);
-    expect(result.current.proc.isSuccess).toBe(true);
-    expect(result.current.decisions.isSuccess).toBe(true);
+    expect(result.current.queries.expenses.isError).toBe(true);
+    expect(result.current.queries.proc.data).toHaveLength(1);
+    expect(result.current.queries.decisions.data).toHaveLength(1);
   });
 
   it('AC-N7-013 a decision (any fed list invalidated) makes the next read fetch the database again', async () => {
-    const { result } = renderHook(everyKind, { wrapper: inProvider });
+    const { result } = renderHook(useEveryKind, { wrapper: inProvider });
     await waitFor(() => expect(settled(result.current)).toBe(true));
+    expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['c1']);
     h.read.mockResolvedValue(inbox({ expenses: [{ id: 'c1' }, { id: 'c2' }] }));
-    await client.invalidateQueries({ queryKey: ['expense-claims-awaiting'] });
-    await waitFor(() => expect(result.current.expenses.data?.map((e) => e.claim.id)).toEqual(['c1', 'c2']));
+    await act(async () => { await client.invalidateQueries({ queryKey: ['expense-claims-awaiting'] }); });
+    await waitFor(() => expect(result.current.queries.expenses.data?.map((e) => e.claim.id)).toEqual(['c1', 'c2']));
     expect(h.read).toHaveBeenCalledTimes(2);
   });
 
