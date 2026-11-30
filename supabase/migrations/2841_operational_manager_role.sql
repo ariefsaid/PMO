@@ -82,9 +82,14 @@ begin
         from pg_constraint k
         join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
         join pg_class p on p.oid = k.confrelid and p.relnamespace = 'public'::regnamespace
-        join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
-        join pg_attribute pa on pa.attrelid = k.confrelid and pa.attnum = k.confkey[1]
-       where k.contype = 'f' and cardinality(k.conkey) = 1
+        -- a key is one column, or the org plus one column (tenant-bound keys); the non-org column carries the link
+        join lateral (select u.ck, u.fk from unnest(k.conkey, k.confkey) u(ck, fk)
+                       join pg_attribute o on o.attrelid = k.conrelid and o.attnum = u.ck
+                      where cardinality(k.conkey) = 1 or o.attname <> 'org_id') fk_col on true
+        join pg_attribute a on a.attrelid = k.conrelid and a.attnum = fk_col.ck
+        join pg_attribute pa on pa.attrelid = k.confrelid and pa.attnum = fk_col.fk
+       where k.contype = 'f' and (cardinality(k.conkey) = 1 or (cardinality(k.conkey) = 2 and exists (select 1 from pg_attribute o where o.attrelid = k.conrelid
+                and o.attnum = any (k.conkey) and o.attname = 'org_id')))
          and p.relname = any (v_done) and c.relname <> all (v_done)
          and c.relkind in ('r', 'p') and c.relrowsecurity
          and has_table_privilege('authenticated', c.oid, 'SELECT')
@@ -128,8 +133,12 @@ begin
            has_table_privilege('authenticated', c.oid, 'DELETE') as del
       from pg_constraint k
       join pg_class c on c.oid = k.conrelid and c.relnamespace = 'public'::regnamespace
-      join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
-     where k.contype = 'f' and cardinality(k.conkey) = 1 and k.confrelid = 'public.procurements'::regclass
+      join lateral (select u.ck, u.fk from unnest(k.conkey, k.confkey) u(ck, fk)
+                       join pg_attribute o on o.attrelid = k.conrelid and o.attnum = u.ck
+                      where cardinality(k.conkey) = 1 or o.attname <> 'org_id') fk_col on true
+      join pg_attribute a on a.attrelid = k.conrelid and a.attnum = fk_col.ck
+     where k.contype = 'f' and (cardinality(k.conkey) = 1 or (cardinality(k.conkey) = 2 and exists (select 1 from pg_attribute o where o.attrelid = k.conrelid
+                and o.attnum = any (k.conkey) and o.attname = 'org_id'))) and k.confrelid = 'public.procurements'::regclass
        and c.oid <> 'public.procurements'::regclass and c.relkind in ('r', 'p') and c.relrowsecurity
   loop
     if r.ins then execute format('create policy opm_writes_managed_insert on public.%1$I as restrictive for insert to authenticated with check '
