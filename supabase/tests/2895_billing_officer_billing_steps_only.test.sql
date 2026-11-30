@@ -48,10 +48,10 @@ select ('28950000-0000-0000-0000-0000000000' || k)::uuid, '28950000-0000-0000-00
 insert into procurement_items (org_id, procurement_id, name, quantity, rate)
 select '28950000-0000-0000-0000-00000000000a', ('28950000-0000-0000-0000-0000000000' || k)::uuid, 'Cement', 100, 1000
   from unnest(array['f1','f2','f3','f4','f5','f8','f9']) k;
-insert into procurement_invoices (id, org_id, procurement_id, vi_number, status) values
-  ('28950000-0000-0000-0000-000000000e01', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000f5', 'VI-BO-1', 'Unpaid'),
-  ('28950000-0000-0000-0000-000000000e02', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000f5', 'VI-BO-2', 'Unpaid'),
-  ('28950000-0000-0000-0000-000000000e09', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000f9', 'VI-BO-9', 'Unpaid');
+insert into procurement_invoices (id, org_id, procurement_id, vi_number, status, tax_treatment, tax_amount) values
+  ('28950000-0000-0000-0000-000000000e01', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000f5', 'VI-BO-1', 'Received', 'exclusive', 0),
+  ('28950000-0000-0000-0000-000000000e02', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000f5', 'VI-BO-2', 'Received', 'exclusive', 0),
+  ('28950000-0000-0000-0000-000000000e09', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000f9', 'VI-BO-9', 'Received', 'exclusive', 0);
 insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount) values
   ('28950000-0000-0000-0000-000000000031', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000d1', 'BO WO', 'Issued', 10000, 'exclusive', 0);
 insert into work_order_billing_steps (id, org_id, work_order_id, project_id, position, name, started_on) values
@@ -102,11 +102,11 @@ select is(pg_temp.err('a5', pg_temp.raise_sql('approve-fm')), 'ok', 'fixture: a 
 select is(pg_temp.err('a5', pg_temp.raise_sql('approve-nk')), 'ok', 'fixture: a fourth draft');
 select is(pg_temp.err('a5', pg_temp.raise_sql('approve-mut')), 'ok', 'fixture: a draft for the mutation section');
 -- budget drafts by the Project Manager
-select pg_temp.err('a8', $$insert into budget_versions (id, org_id, project_id, version, name, status) values
+select is(pg_temp.err('a8', $$insert into budget_versions (id, org_id, project_id, version, name, status) values
   ('28950000-0000-0000-0000-000000000b01','28950000-0000-0000-0000-00000000000a','28950000-0000-0000-0000-0000000000d2',1,'v1','Draft'),
   ('28950000-0000-0000-0000-000000000b02','28950000-0000-0000-0000-00000000000a','28950000-0000-0000-0000-0000000000d3',1,'v2','Draft'),
   ('28950000-0000-0000-0000-000000000b03','28950000-0000-0000-0000-00000000000a','28950000-0000-0000-0000-0000000000d4',1,'v3','Draft'),
-  ('28950000-0000-0000-0000-000000000b09','28950000-0000-0000-0000-00000000000a','28950000-0000-0000-0000-0000000000d5',1,'v9','Draft')$$);
+  ('28950000-0000-0000-0000-000000000b09','28950000-0000-0000-0000-00000000000a','28950000-0000-0000-0000-0000000000d5',1,'v9','Draft')$$), 'ok', 'fixture: the Project Manager drafts four budgets');
 
 -- AC-BO-001 raising stays open to the Billing Officer (#3022), and Finance approves what it raises
 select is(pg_temp.err('a1', pg_temp.raise_sql('raised-by-bo')), 'ok', 'AC-BO-001 the Billing Officer still raises a customer invoice');
@@ -127,7 +127,7 @@ select is(pg_temp.err('a5', format('select public.transition_native_sales_invoic
 select is(pg_temp.err('a4', format('select public.transition_native_sales_invoice(%L, %L)', pg_temp.inv('approve-nk'), 'Unpaid')), 'ok',
   'AC-BO-002 a Finance person with no job role still approves one');
 select is(pg_temp.err('b1', format('select public.transition_native_sales_invoice(%L, %L)', pg_temp.inv('approve-bo'), 'Unpaid')),
-  'P0002 sales invoice not found', 'AC-BO-002 another organisation''s Finance Officer cannot reach the invoice');
+  '42501 not authorized', 'AC-BO-002 another organisation''s Finance Officer is refused the invoice');
 
 -- AC-BO-003 mark a purchase Paid
 select is(pg_temp.err('a1', $$select public.transition_procurement('28950000-0000-0000-0000-0000000000f1', 'Paid')$$),
