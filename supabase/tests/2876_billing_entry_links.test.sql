@@ -56,6 +56,8 @@ insert into profiles (id, org_id, full_name, email, role, status) values
   ('28760000-0000-0000-0000-0000000000b3', '28760000-0000-0000-0000-0000000000a1', 'BEL Executive', 'bel-exec@example.invalid', 'Executive', 'active'),
   ('28760000-0000-0000-0000-0000000000b7', '28760000-0000-0000-0000-0000000000a1', 'BEL PM', 'bel-pm@example.invalid', 'Project Manager', 'active'),
   ('28760000-0000-0000-0000-0000000000b8', '28760000-0000-0000-0000-0000000000a3', 'BEL Org C Finance', 'bel-cfin@example.invalid', 'Finance', 'active');
+-- The Project Manager manages project one (a PM reads money only on the projects they manage).
+update projects set project_manager_id = '28760000-0000-0000-0000-0000000000b7' where id = '28760000-0000-0000-0000-0000000000c1';
 -- Org a3: nothing that should show a link.
 insert into companies (id, org_id, name, type) values ('28760000-0000-0000-0000-0000000000cc', '28760000-0000-0000-0000-0000000000a3', 'BEL Client', 'Client');
 insert into projects (id, org_id, name, status, currency, contract_value, tax_treatment, tax_amount, archived_at, client_id) values
