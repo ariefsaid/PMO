@@ -24,6 +24,7 @@
     "title": "Catatan keselamatan"
   },
   "checklist": {
+    "allYes": "Jawab semua ya",
     "answer": {
       "no": "Tidak",
       "not_applicable": "Tidak berlaku",
