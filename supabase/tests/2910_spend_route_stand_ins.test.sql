@@ -4,14 +4,14 @@
 --   2910: return v_ids instead of spend_route_stand_ins(...) (mut:standin_applied) ........ 'SRS-001 ...', 'SRS-002 ...'
 --   2910: delete the window line (mut:standin_window) ..................................... 'SRS-005 a lapsed stand-in ...'
 --   2910: delete the authority line (mut:standin_rank) .................................... 'SRS-004 an Engineer stand-in ...'
---   2910: delete the requester line (mut:standin_not_requester) ........................... 'SRS-003 ...'
+--   2910: delete the requester line (mut:standin_not_requester) ........................... 'SRS-003 a claimant ...' (a purchase also has its own requester line)
 --   2910: delete `s.revoked_at is null` ................................................... 'SRS-006 a revoked stand-in ...'
 --   2910: `s.delegator_id = any (p_ids)` -> `true` ........................................ 'SRS-007 one hop ...'
 --   (SRS-009 is held twice: the org line and the caller's row access on stand-ins and profiles; neither alone turns it red)
 --   2910: drop `, null::uuid` in get_expense_claim_approval_routes ......................... 'SRS-008 the claim screen ...'
 begin;
 create extension if not exists pgtap;
-select plan(18);
+select plan(19);
 
 insert into organizations (id, name, default_currency) values
   ('28760000-0000-0000-0000-00000000000a', 'Stand-in Org', 'IDR'),
@@ -125,6 +125,9 @@ select lives_ok($$select transition_procurement('28760000-0000-0000-0000-0000000
 select ok(exists (select 1 from public.get_expense_claim_approval_routes(array['28760000-0000-0000-0000-000000000501']::uuid[]) r,
                   jsonb_array_elements(r.approvers) a where a->>'id' = '28760000-0000-0000-0000-0000000000a2'),
   'SRS-008 the claim screen names the stand-in as an approver');
+select ok(not exists (select 1 from public.get_expense_claim_approval_routes(array['28760000-0000-0000-0000-000000000501']::uuid[]) r,
+                  jsonb_array_elements(r.approvers) a where a->>'id' = '28760000-0000-0000-0000-0000000000a3'),
+  'SRS-003 a claimant who is also a stand-in of the approver is never named on their own claim');
 select lives_ok($$select transition_expense_claim('28760000-0000-0000-0000-000000000501', 'Approved')$$,
   'SRS-008 the stand-in approves the expense claim routed to the manager away');
 

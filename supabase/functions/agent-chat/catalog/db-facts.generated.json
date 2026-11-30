@@ -58372,6 +58372,19 @@
     },
     {
       "schema": "public",
+      "name": "spend_route_stand_ins",
+      "arguments": "p_org uuid, p_route text, p_ids uuid[], p_requester uuid, p_procurement uuid",
+      "argumentNames": [
+        "p_org",
+        "p_route",
+        "p_ids",
+        "p_requester",
+        "p_procurement"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "stage_connect_master_page",
       "arguments": "p_org_id uuid, p_run_id uuid, p_kind text, p_rows jsonb, p_next_cursor text",
       "argumentNames": [
