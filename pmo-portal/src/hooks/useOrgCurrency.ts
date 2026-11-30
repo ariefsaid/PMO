@@ -8,8 +8,8 @@ import { useOrgFxContext } from './useOrgFxContext';
  * PLATFORM_CURRENCY (FR-L10N-023). staleTime Infinity — the org currency changes only by
  * operator action.
  */
-function useOrgCurrencyQuery() {
-  return useOrgFxContext();
+function useOrgCurrencyQuery(enabled = true) {
+  return useOrgFxContext(enabled);
 }
 
 /** Currency plus its loading/error state for views that must not label amounts with the USD placeholder. */
@@ -22,6 +22,7 @@ export function useOrgCurrencyState(): { currency: string; isResolved: boolean; 
   };
 }
 
-export function useOrgCurrency(): string {
-  return useOrgCurrencyQuery().data?.currency ?? 'USD';
+/** `enabled` false for a screen that shows no money to this reader: the read then never starts and the placeholder is never printed. */
+export function useOrgCurrency(enabled = true): string {
+  return useOrgCurrencyQuery(enabled).data?.currency ?? 'USD';
 }

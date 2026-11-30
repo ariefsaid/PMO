@@ -157,13 +157,15 @@ export interface StockDocumentLine {
 }
 export interface StockDocumentDetail extends StockDocumentListRow {
   procurement_id: string | null; reason: string | null; note: string | null; posted_by: string | null; posted_at: string | null; cancelled_at: string | null;
+  /** The work order the document names, read with the document (RLS decides; null when absent or unreadable): the record page needs only its number and title. */
+  work_order?: { id: string; wo_number: string | null; title: string } | null;
   lines: StockDocumentLine[];
 }
 const LINE_SELECT = 'stock_document_lines(id, line_no, item_id, quantity, counted_quantity, expected_quantity, direction, boq_item_id, source_line_id, qty_rejected, reject_note, item:stock_items(code,name,tag:stock_tags(name),unit:stock_units(code,whole_only)))';
 const dec = (v: unknown) => (v === null || v === undefined ? null : String(v));
 
 export async function getStockDocument(id: string): Promise<StockDocumentDetail | null> {
-  const { data, error } = await supabase.from('stock_documents').select(`${DOC_LIST_SELECT}, ${LINE_SELECT}`).eq('id', id).maybeSingle();
+  const { data, error } = await supabase.from('stock_documents').select(`${DOC_LIST_SELECT}, work_order:work_orders!work_order_id(id,wo_number,title), ${LINE_SELECT}`).eq('id', id).maybeSingle();
   if (error) throw toAppError(error);
   if (!data) return null;
   const { stock_document_lines: ls, ...doc } = data as unknown as StockDocumentDetail & { stock_document_lines: StockDocumentLine[] };

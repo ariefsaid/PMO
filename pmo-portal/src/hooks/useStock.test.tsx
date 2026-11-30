@@ -3,15 +3,17 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
-const { documents, master } = vi.hoisted(() => ({
+const { documents, master, reports } = vi.hoisted(() => ({
   documents: { list: vi.fn(), count: vi.fn(), create: vi.fn(), saveDraft: vi.fn(), post: vi.fn(), cancel: vi.fn() },
-  master: { listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn() },
+  master: { listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn(), listItemTagNames: vi.fn() },
+  reports: { onHand: vi.fn() },
 }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { documents, master } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { documents, master, reports } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 
-import { useStockDocuments, useStockDocumentMutations, useStockItems, useStockUnits, useStockWarehouses } from './useStock';
+import { useStockOnHand, useStockDocuments, useStockDocumentMutations, useStockItems, useStockUnits, useStockWarehouses } from './useStock';
 
+const fullPage = (n = 50) => Array.from({ length: n }, (_, i) => ({ id: `d${i + 1}`, created_at: `2026-10-01T00:00:${String(i).padStart(2, '0')}Z` }));
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <QueryClientProvider client={client()}>{children}</QueryClientProvider>
@@ -19,7 +21,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 
 beforeEach(() => {
   vi.clearAllMocks();
-  documents.list.mockResolvedValue([]);
+  documents.list.mockResolvedValue(fullPage());
   documents.count.mockResolvedValue(62);
 });
 
@@ -32,11 +34,18 @@ describe('useStockDocuments', () => {
 
     expect(documents.list).toHaveBeenCalledWith({ ...filters, limit: 50, before: undefined });
     expect(documents.count).toHaveBeenCalledWith(filters);
-    expect(result.current.data?.pages).toEqual([[]]);
+    expect(result.current.data?.pages).toEqual([fullPage()]);
+  });
+
+  it('1201 a first page that is not full is the whole set: its length is the total and the count is never read', async () => {
+    documents.list.mockResolvedValue([{ id: 'd1' }, { id: 'd2' }]);
+    const { result } = renderHook(() => useStockDocuments({}), { wrapper });
+    await waitFor(() => expect(result.current.total).toBe(2));
+    expect(documents.count).not.toHaveBeenCalled();
   });
 
   it('keeps the paged result usable when the exact count is unavailable', async () => {
-    documents.list.mockResolvedValue([{ id: 'd1' }]);
+    documents.list.mockResolvedValue(fullPage());
     documents.count.mockRejectedValue(new Error('count unavailable'));
     const { result } = renderHook(() => useStockDocuments({ status: 'Draft' }), { wrapper });
 
@@ -87,5 +96,28 @@ describe('master lists: the active and the full list share one read', () => {
     const { result } = renderHook(() => useStockItems({ tagId: 't1' }), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(master.listItems).toHaveBeenCalledWith({ tagId: 't1' });
+  });
+});
+
+describe('1201 item tag names ride the item list a screen already reads', () => {
+  const tagged = [{ id: 'i1', archived_at: null, tag: { name: 'Client supplied' } }, { id: 'i2', archived_at: null, tag: null }];
+  // The on-hand read hands its tag reader to the repository, as the real one does.
+  const asked = async (qc: QueryClient) => {
+    reports.onHand.mockImplementation((_f: unknown, readTags: () => Promise<unknown>) => readTags());
+    const { result } = renderHook(() => useStockOnHand({}), { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider> });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    return result.current.data;
+  };
+  it('with the item list in the cache, the names come from it and no tag read starts', async () => {
+    const qc = client();
+    qc.setQueryData(['stock-items', 'org-1', 'all'], tagged);
+    expect(await asked(qc)).toEqual([{ itemId: 'i1', tagName: 'Client supplied' }]);
+    expect(master.listItemTagNames).not.toHaveBeenCalled();
+    expect(master.listItems).not.toHaveBeenCalled();
+  });
+  it('with no item list on the screen, the narrow tagged-items read is used as before', async () => {
+    master.listItemTagNames.mockResolvedValue([{ itemId: 'i9', tagName: 'Owner supplied' }]);
+    expect(await asked(client())).toEqual([{ itemId: 'i9', tagName: 'Owner supplied' }]);
+    expect(master.listItems).not.toHaveBeenCalled();
   });
 });
