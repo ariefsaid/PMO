@@ -204,7 +204,7 @@ function retentionHeld(value: unknown): number {
 }
 
 /** One joined SI row → the flat `SalesInvoiceRow` (payment terms + author set + customer name flattened). */
-function toSalesInvoiceRow(row: Record<string, unknown>): SalesInvoiceRow {
+export function toSalesInvoiceRow(row: Record<string, unknown>): SalesInvoiceRow {
   const authors = (row.sales_invoice_authors as Array<{ user_id: string }> | null) ?? [];
   const companies = row.companies as { erp_payment_terms_days: number | null; name: string | null; short_name?: string | null } | null;
   return {

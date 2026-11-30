@@ -155,3 +155,18 @@ describe('useUserViews(enabled)', () => {
     expect(userView.list).not.toHaveBeenCalled();
   });
 });
+
+it('saved views survive a navigation remount without another list read', async () => {
+  const client = freshClient();
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  userView.list.mockResolvedValue([]);
+  const first = renderHook(() => useUserViews(), { wrapper });
+  await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+  first.unmount();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600_000);
+  try {
+    const next = renderHook(() => useUserViews(), { wrapper });
+    await waitFor(() => expect(next.result.current.isSuccess).toBe(true));
+    expect(userView.list).toHaveBeenCalledTimes(1);
+  } finally { clock.mockRestore(); client.clear(); }
+});

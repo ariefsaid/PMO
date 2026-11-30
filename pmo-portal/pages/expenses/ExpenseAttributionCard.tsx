@@ -20,8 +20,9 @@ export const ExpenseAttributionCard: React.FC<Props> = ({ claim, canEdit }) => {
   const attributionError = useAttributionErrorText();
   const { toast } = useToast();
   const qc = useQueryClient();
-  const workOrders = useProjectWorkOrders(claim.project_id ?? '');
-  const disciplines = useCostDisciplines();
+  // The two lists only name what the claim already carries; editing mounts the fields, which read their own options.
+  const workOrders = useProjectWorkOrders(claim.work_order_id ? claim.project_id ?? '' : '');
+  const disciplines = useCostDisciplines(Boolean(claim.discipline_id));
   const saved: CostAttribution = { workOrderId: claim.work_order_id, disciplineId: claim.discipline_id };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<CostAttribution>(saved);

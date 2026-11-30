@@ -20,6 +20,7 @@ import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { can } from '@/src/auth/policy';
 import { useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useProcurements } from '@/src/hooks/useProcurements';
+import type { BudgetReviewRow } from '@/src/lib/repositories';
 import { useProjects } from '@/src/hooks/useProjects';
 import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useProjectManagementOverview, useProjectsDelivery, useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
@@ -111,7 +112,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const purchaseReads = finance && (near(readyNear) || figures.mayBeEmpty);
   const procurements = useProcurements({ homeReadyToPay: true, enabled: purchaseReads });
   const pipeline = useSalesPipeline({ enabled: near(salesNear) || figures.mayBeEmpty });
-  const budgetReview = useFinanceBudgetReview();
+  // The home snapshot already carries the budget review (the same database function): one read, never a second call of it.
+  const standaloneBudgetReview = useFinanceBudgetReview(!needs.sourceRead);
+  const budgetReview = needs.sourceRead ? needs.sourceRead<BudgetReviewRow[]>('budgetReview') : standaloneBudgetReview;
   const orgCurrency = useOrgCurrency();
   const data = figures.dashboard;
   // Finance's billing chart grows to the ageing list beside it on a wide screen; on a phone it is the usual chart height.

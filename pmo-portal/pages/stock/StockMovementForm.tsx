@@ -105,7 +105,7 @@ const StockMovementForm: React.FC = () => {
   const viewOnly = realRole !== effectiveRole; // view-as shares the real login, so the page stays read-only (FR-STK-064)
   const isAdmin = realRole === 'Admin';
   const canSeeCost = may('create', 'stockItem'); // rank >= 20 reads cost back (FR-STK-063)
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   const usable = useMemo(() => (warehouses.data ?? []).filter((w) => isAdmin || mine.keeps(w.id)), [warehouses.data, isAdmin, mine]);
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   // Client-supplied material carries a zero-cost tag: it is marked on the line and its cost is fixed at zero, never asked.

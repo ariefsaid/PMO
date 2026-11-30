@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
   procurements: [] as unknown[],
   timesheetsAwaiting: [] as Array<{ id: string; entries: Array<{ hours: number }> }>,
   steps: [] as unknown[],
+  /** The database functions the PM home must NOT ask a second time: the home snapshot already carries their answers. */
+  secondReads: { pmProjects: 0, budgetPositions: 0 },
 }));
 
 const project = {
@@ -49,7 +51,7 @@ vi.mock('@/src/lib/db/timesheetTransition', () => ({
 vi.mock('@/src/lib/db/dashboard', () => ({
   getExecutiveDashboard: () => Promise.resolve({ projects_at_risk: 0 }),
   getFinanceBudgetReview: () => Promise.resolve([]),
-  getPMDashboardProjects: () => Promise.resolve([project]),
+  getPMDashboardProjects: () => { h.secondReads.pmProjects += 1; return Promise.resolve([project]); },
 }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({
   useUnbilledWorkOrders: () => ({ data: { totals: [], incompleteCount: 0 }, isPending: false, isError: false, refetch: vi.fn() }),
@@ -106,13 +108,13 @@ vi.mock('@/src/lib/repositories', async () => {
     expenseClaim: { list: () => Promise.resolve({ rows: [] }), routes: () => Promise.resolve([]) },
     task: { list: () => Promise.resolve([]), listDueRows: () => Promise.resolve([]) },
     projectMoney: {
-      budgetPositions: () => Promise.resolve({
+      budgetPositions: () => { h.secondReads.budgetPositions += 1; return Promise.resolve({
         p1: {
           projectId: 'p1', ledgerBasis: 'pmo', currency: 'USD', budgetCurrency: 'USD', activeBudgetAmount: '100000.00',
           spent: '10000.00', openCommitment: '0.00', consumption: '10000.00', complete: true, usedRatio: '0.1', usedPercent: '10',
           consumptionVariance: '-90000.00', riskEligible: true, atRisk: false,
         },
-      }),
+      }); },
     },
     imprest: { listAwaitingImprest: () => Promise.resolve({ plans: [], replenishments: [] }) },
     billingStages: { waitingSteps: () => Promise.resolve(h.steps) },
@@ -157,6 +159,8 @@ const renderDashboard = () => {
 };
 
 beforeEach(() => {
+  h.secondReads.pmProjects = 0;
+  h.secondReads.budgetPositions = 0;
   h.steps = [];
   h.procurements = [
     // Approvable: requested by someone else on the PM's project.
@@ -200,6 +204,12 @@ describe('PMDashboard approvals queue (ported N15)', () => {
     expect(await screen.findByRole('link', { name: /Project One/ }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^\d+ approvals? waiting for you$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^\d+ team timesheets? to approve$/i })).not.toBeInTheDocument();
+  });
+
+  it('the PM home takes its projects and budget positions from the home snapshot, not a second call of the same database functions', async () => {
+    renderDashboard();
+    expect(await screen.findByRole('link', { name: /Project One/ }, { timeout: 5000 })).toBeInTheDocument();
+    expect(h.secondReads).toEqual({ pmProjects: 0, budgetPositions: 0 });
   });
 
   it('CLS: holds the approvals line open while the queue loads, so the cards below do not jump', () => {

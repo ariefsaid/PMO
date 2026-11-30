@@ -3,6 +3,9 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { repositories, type ProcurementWithRefs, type ProjectCommittedSpend } from '@/src/lib/repositories';
 import { procurementsKey, requestedProcurementsKey } from './approvalsQueryKeys';
+import { useOrgReadsErpLedger } from './useOrgReadsErpLedger';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { requestedProcurementsOf } from '@/src/lib/approvals/inboxMappers';
 
 export { procurementsKey } from './approvalsQueryKeys';
 
@@ -23,11 +26,14 @@ export function useProcurements(opts?: { withRefs?: boolean; withSharedDetails?:
   const requested = opts?.status === 'Requested';
   // Payables: the lean rows of vendor-invoiced purchases only, the one status a payable can have.
   const leanInvoiced = lean && opts?.status === 'Vendor Invoiced';
+  const ownRead = () => repositories.procurement.list(opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : leanInvoiced ? { lean: true, status: 'Vendor Invoiced' } : lean ? { lean: true } : withSharedDetails
+    ? { withRefs: true, withSharedDetails: true, ...(opts?.scopeUserId ? { scope: { userId: opts.scopeUserId } } : {}) }
+    : withRefs ? { withRefs: true } : undefined);
+  // N7: on the Approvals page the Requested queue comes from the one shared inbox read.
+  const inboxRead = useInboxQueryFn(ownRead, requestedProcurementsOf);
   return useQuery<ProcurementWithRefs[]>({
     queryKey: opts?.homeReadyToPay ? ['procurements', orgId, 'home-ready-to-pay'] : requested ? requestedProcurementsKey(orgId) : leanInvoiced ? [...procurementsKey(orgId, false, false, true), 'Vendor Invoiced'] : procurementsKey(orgId, withRefs, withSharedDetails, lean, opts?.scopeUserId),
-    queryFn: () => repositories.procurement.list(opts?.homeReadyToPay ? { homeReadyToPay: true } : requested ? { status: 'Requested' } : leanInvoiced ? { lean: true, status: 'Vendor Invoiced' } : lean ? { lean: true } : withSharedDetails
-      ? { withRefs: true, withSharedDetails: true, ...(opts?.scopeUserId ? { scope: { userId: opts.scopeUserId } } : {}) }
-      : withRefs ? { withRefs: true } : undefined),
+    queryFn: requested ? inboxRead : ownRead,
     enabled: Boolean(orgId) && opts?.enabled !== false,
   });
 }
@@ -63,11 +69,7 @@ export function useProjectCommittedSpend(projectId: string | null | undefined, i
     enabled: Boolean(orgId && projectId),
   });
   const ownership = useExternalDomainOwnership(includeOwnership);
-  const ledger = useQuery<boolean>({
-    queryKey: ['org-reads-erp-ledger', orgId],
-    queryFn: () => repositories.revenue.getOrgReadsErpLedger(),
-    enabled: Boolean(orgId && includeOwnership),
-  });
+  const ledger = useOrgReadsErpLedger(includeOwnership);
   const commitmentSource: CommitmentSource | undefined = !includeOwnership
     ? undefined
     : ownership.isPending || ownership.isError || !ownership.data

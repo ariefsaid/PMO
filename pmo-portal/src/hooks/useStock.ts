@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { LIST_STALE_TIME } from '@/src/lib/queryPolicies';
+import { can } from '@/src/auth/policy';
 import type { StockItemFilters, StockItemInput, StockUnitInput, StockWarehouseInput } from '@/src/lib/db/stockMaster';
 import type { StockDocumentFilters, StockDocumentInput } from '@/src/lib/db/stockDocuments';
 import type { StockLedgerFilters, StockOnHandPageFilter } from '@/src/lib/db/stockReports';
@@ -49,8 +51,13 @@ export function useStockKeepers(enabled = true) {
 /** The locations the signed-in person keeps (#2749). The one place `user_id === me` is read; screens ask `keeps(id)` per location or `keepsAny` for a header action. An Admin is not listed here: `can()` grants Admin on its own.
  *  2825 RR-3: plus the keeperless locations the server says the person keeps by default (stock_default_keeper: a
  *  storekeeper key holder any keeperless location; an unkeyed Engineer only their work order's keeperless site). */
-export function useMyStockLocations(enabled = true) {
+export function useMyStockLocations(enabled = true, opts?: { skipAdmin?: boolean }) {
+  // An Admin's rights never wait on the keeper list (can() grants Admin on its own), so a screen that says so asks no one.
+  // Off, the lists are neither read nor pending: an Admin keeps nothing here, and nothing is waited for.
   const { currentUser } = useAuth();
+  // The signed-in role, never the view-as one; the question is the policy's: who needs no keeper row to post stock documents.
+  const skip = opts?.skipAdmin === true && can('create', 'stockDocument', { realRole: currentUser?.role ?? null, builtInRoleKey: null, record: { isKeeper: false } });
+  enabled = enabled && !skip;
   const me = currentUser?.id;
   const orgId = currentUser?.org_id;
   const keepers = useStockKeepers(enabled);
@@ -64,10 +71,10 @@ export function useMyStockLocations(enabled = true) {
       keeps: (id: string | null | undefined) => !!id && (ids.has(id) || byDefault.has(id)),
       keepsAny: ids.size > 0 || byDefault.size > 0,
       isError: keepers.isError,
-      isPending: keepers.isPending || defaults.isPending,
+      isPending: !skip && (keepers.isPending || defaults.isPending),
       refetch: () => { keepers.refetch(); defaults.refetch(); },
     };
-  }, [defaults, keepers, me]);
+  }, [defaults, keepers, me, skip]);
 }
 
 type MasterTable = 'stock_units' | 'stock_items' | 'stock_warehouses';
@@ -106,15 +113,26 @@ export function useStockKeeperCandidates(enabled = true) {
   });
 }
 
+/** Tag names of the tagged items. A screen that also shows the item list already has it (its rows carry their tag's name), read or
+ *  being read, so the names come from that one list; any other screen asks the narrow tagged-items read as before. */
 function useReadStockItemTags() {
   const { currentUser } = useAuth();
   const qc = useQueryClient();
-  return () => qc.fetchQuery({
-    queryKey: ['stock-tags', currentUser?.org_id, 'item-names', currentUser?.id],
-    queryFn: () => repositories.stock.master.listItemTagNames(),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+  return () => {
+    const orgId = currentUser?.org_id;
+    const itemsKey = ['stock-items', orgId, 'all'];
+    const listed = qc.getQueryState(itemsKey);
+    if (listed && (listed.data !== undefined || listed.fetchStatus === 'fetching')) {
+      return qc.fetchQuery({ queryKey: itemsKey, queryFn: () => repositories.stock.master.listItems(true), staleTime: LIST_STALE_TIME, retry: false })
+        .then((rows) => rows.flatMap((r) => (r.tag?.name ? [{ itemId: r.id, tagName: r.tag.name }] : [])));
+    }
+    return qc.fetchQuery({
+      queryKey: ['stock-tags', orgId, 'item-names', currentUser?.id],
+      queryFn: () => repositories.stock.master.listItemTagNames(),
+      staleTime: 5 * 60_000,
+      retry: false,
+    });
+  };
 }
 
 const DOC_PAGE = 50;
@@ -150,12 +168,15 @@ export function useStockDocuments(f: Omit<StockDocumentFilters, 'before' | 'limi
     getNextPageParam: (last) => (last.length < DOC_PAGE ? undefined : { createdAt: last[last.length - 1].created_at, id: last[last.length - 1].id }),
     enabled: Boolean(orgId),
   });
+  // A first page that is not full IS the whole set, so its length is the total; the count is read only when more pages exist.
   const count = useQuery({
     queryKey: ['stock-documents-count', orgId, f],
     queryFn: () => repositories.stock.documents.count(f),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && pages.hasNextPage === true,
   });
-  return { ...pages, total: count.data, countError: count.isError, retryCount: count.refetch };
+  const loadedAll = pages.isSuccess && !pages.hasNextPage;
+  const total = count.data ?? (loadedAll ? pages.data.pages.reduce((n, page) => n + page.length, 0) : undefined);
+  return { ...pages, total, countError: count.isError, retryCount: count.refetch };
 }
 export function useStockDocumentEntries(documentId: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;

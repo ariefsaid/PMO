@@ -11,13 +11,13 @@ import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 
 /** Org-scoped executive dashboard aggregates. queryKey includes org_id so cache is tenant-scoped
  * (FR-QRY-DASH-001). Aggregates are computed in SQL (RPC) and RLS-scoped to the caller's org. */
-export function usePMDashboardProjects() {
+export function usePMDashboardProjects(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<PMDashboardProject[]>({
     queryKey: ['pm-dashboard-projects', orgId, currentUser?.id],
     queryFn: () => repositories.dashboard.pmProjects(),
-    enabled: Boolean(orgId && currentUser?.id),
+    enabled: Boolean(orgId && currentUser?.id) && enabled,
     ...MONEY_QUERY_OPTIONS,
   });
 }
@@ -135,13 +135,13 @@ function toPipelineProject(row: DealProjectRow, winProbability: number): Pipelin
  * repository seam is for entity CRUD). queryKey includes org_id for cache isolation.
  * Consumed by the N17 Budget review card.
  */
-export function useFinanceBudgetReview() {
+export function useFinanceBudgetReview(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<BudgetReviewRow[]>({
     queryKey: ['finance-budget-review', orgId],
     queryFn: () => repositories.dashboard.financeBudgetReview(),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
     ...MONEY_QUERY_OPTIONS,
   });
 }

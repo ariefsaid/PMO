@@ -2,6 +2,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { expect, test, type Route } from '@playwright/test';
 import { prepareTmJourney } from './support/tmJourneySetup';
+import { localePatch } from './support/profile-override';
 import { randomUUID } from 'node:crypto';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import {
@@ -252,6 +253,13 @@ test('AC-TM-018 Finance saves a labour rate, sales item and person assignment', 
     });
   });
   await pinEnglishLocale(page);
+  // The shell start-up read carries the ownership rows the app now seeds from. Registered after the language pin, so it runs
+  // first and keeps the English profile the pin would have given (a handler that fetches does not pass the request on).
+  await page.route('**/rest/v1/rpc/shell_bootstrap*', async (route) => {
+    const res = await route.fetch();
+    const boot = await res.json();
+    await route.fulfill({ response: res, json: { ...boot, profile: { ...boot.profile, ...localePatch('en') }, ownership: [{ id: randomUUID(), org_id: orgId, external_tier: 'erpnext', domain: 'revenue' }] } });
+  });
 
   await login(page, FINANCE_EMAIL);
   await page.goto(billingUrl);

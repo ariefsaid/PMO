@@ -15,14 +15,16 @@ export type HomeNeedsReader = <T>(key: string) => {
 };
 
 /** Sources share a snapshot and retry, while retaining each queue's unknown/failed state. */
-export function useHomeNeedsSnapshot(role: Role | null, waitsOnly = false) {
+export function useHomeNeedsSnapshot(role: Role | null, waitsOnly = false, enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
   const query = useQuery({
     queryKey: ['home-needs', orgId, userId, role, waitsOnly],
     queryFn: () => waitsOnly ? readHomeNeeds(role ?? undefined, true) : readHomeNeeds(role ?? undefined),
-    enabled: Boolean(orgId && userId && role),
+    enabled: enabled && Boolean(orgId && userId && role),
+    // A decision is taken on another screen; the waiting list on this one must not show it for up to a minute.
+    ...(waitsOnly ? { refetchOnMount: 'always' as const } : {}),
   });
   // A home refresh retries several displayed sources together; all join the same in-flight snapshot.
   const refetch = () => query.refetch({ cancelRefetch: false });

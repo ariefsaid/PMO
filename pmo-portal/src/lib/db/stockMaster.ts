@@ -3,7 +3,8 @@ import { AppError, assertWriteLanded, toAppError } from '@/src/lib/appError';
 import type { Tables } from '@/src/lib/supabase/database.types';
 
 export type StockUnitRow = Tables<'stock_units'>;
-export type StockItemRow = Tables<'stock_items'>;
+/** An item, with its tag's own configured name when it carries one (read in the same call as the item, so the tag names need no second read). */
+export type StockItemRow = Tables<'stock_items'> & { tag?: { name: string } | null };
 export type StockWarehouseRow = Tables<'stock_warehouses'>;
 export type StockKeeperRow = Tables<'stock_warehouse_keepers'>;
 export interface StockUnitInput { code: string; name: string; wholeOnly: boolean }
@@ -43,11 +44,11 @@ export const listStockItems = (filters: boolean | StockItemFilters = false): Pro
   const f: StockItemFilters = typeof filters === 'boolean' ? { includeArchived: filters } : filters;
   if (f.tagIds && f.tagIds.length === 0) return Promise.resolve([]);
   return readAll<StockItemRow>((a, b) => {
-    let q = supabase.from('stock_items').select('*').order('code').order('id').range(a, b);
+    let q = supabase.from('stock_items').select('*, tag:stock_tags(name)').order('code').order('id').range(a, b);
     if (!f.includeArchived) q = q.is('archived_at', null);
     if (f.tagId) q = q.eq('tag_id', f.tagId);
     if (f.tagIds && f.tagIds.length > 0) q = q.in('tag_id', f.tagIds);
-    return q;
+    return q as unknown as PromiseLike<{ data: StockItemRow[] | null; error: { message: string; code?: string } | null }>;
   }, f.limit);
 };
 export interface StockItemTagName { itemId: string; tagName: string }

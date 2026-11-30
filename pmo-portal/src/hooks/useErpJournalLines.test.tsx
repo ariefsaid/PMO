@@ -4,9 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { usePurchaseJournalLines } from './useErpJournalLines';
 
-const h = vi.hoisted(() => ({ listProject: vi.fn() }));
+const h = vi.hoisted(() => ({ listProject: vi.fn(), readsErpLedger: vi.fn(async () => true) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-1' } }) }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { erpJournalLines: { listProject: h.listProject } } }));
+vi.mock('@/src/lib/repositories', () => ({ repositories: { erpJournalLines: { listProject: h.listProject }, revenue: { getOrgReadsErpLedger: h.readsErpLedger } } }));
 
 const line = (voucherNo: string, procurementId: string | null) => ({ voucherNo, procurementId });
 
@@ -25,5 +25,17 @@ describe('#2107 purchase journal lines share the project read', () => {
     }
     expect(h.listProject).toHaveBeenCalledTimes(1);
     expect(results).toEqual([['J1', 'J3'], ['J2'], [], [], []]);
+  });
+
+  it('an organisation that does not read its ledger from the ERP reads no journal lines (the server would return none)', async () => {
+    h.listProject.mockClear();
+    h.readsErpLedger.mockResolvedValueOnce(false);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => usePurchaseJournalLines('a', 'p1'), { wrapper });
+    await waitFor(() => expect(h.readsErpLedger).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(h.listProject).not.toHaveBeenCalled();
+    expect(result.current.data).toBeUndefined();
   });
 });

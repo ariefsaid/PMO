@@ -41,7 +41,9 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
   const { realRole, effectiveRole } = useEffectiveRole();
   const userId = useAuth().currentUser?.id ?? null;
   const roll = useWorkOrderSectionRollup(workOrder.id);
-  const counts = useWorkOrderSectionReadiness(workOrder.id);
+  // An empty roll-up has no sections to summarize; do not read unused readiness counts.
+  const hasSections = (roll.data ?? []).some((section) => section.sectionId !== null);
+  const counts = useWorkOrderSectionReadiness(hasSections ? workOrder.id : undefined);
   const progress = useWorkOrderSectionProgress(workOrder.id);
   const setReadiness = useSetSectionReadiness(workOrder.id);
   const archive = useArchiveSection(workOrder.id);
@@ -56,12 +58,6 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
   const [archiving, setArchiving] = useState<SectionRollupRow | null>(null);
   const [deleting, setDeleting] = useState<SectionRollupRow | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    void loadProfiles().then((ps) => { if (live) setNames(new Map(ps.map((p) => [p.id, p.full_name]))); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [loadProfiles]);
 
   const progressState = useMemo(() => {
     try {
@@ -79,6 +75,13 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
   const sections = rows.filter((r) => r.sectionId !== null);
   const remainder = rows.find((r) => r.sectionId === null) ?? null;
   const visible = sections.filter((r) => showArchived || r.archivedAt === null);
+  const needsNames = visible.some((section) => Boolean(section.foremanId)) || editing !== null || readinessFor !== null;
+  useEffect(() => {
+    if (!needsNames) return undefined;
+    let live = true;
+    void loadProfiles().then((ps) => { if (live) setNames(new Map(ps.map((p) => [p.id, p.full_name]))); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [loadProfiles, needsNames]);
   const hasArchived = sections.some((r) => r.archivedAt !== null);
   const summary = readinessRollup(counts.data);
   const showPlan = rows.some((r) => r.directBudget !== null || r.indirectBudget !== null);

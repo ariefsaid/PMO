@@ -103,3 +103,12 @@ test lock for this local measurement window. It preserves prior numeric ceilings
 count is higher, reports the overrun, and only writes actual reductions or newly measured rows.
 A terminal app error boundary is not accepted as route content; a card-level error is settled
 content. Routes without main use body, and saved-view denials recognise the rendered div title.
+
+## Shell navigation reads (#3044)
+
+Run `scripts/with-db-lock.sh node scripts/perf/shell-navigation.mjs` against a local Vite server
+(`PERF_URL`, default `http://127.0.0.1:4173`). It signs in as Admin and Project Manager and reports
+shell-family request names on home, Projects, a project, Approvals and back to Projects, using
+one browser context per role. `PERF_SETTLE_MS` defaults to 6000 per step. Organization reads are
+counted conservatively even when a page itself requests that table. The output contains no row
+values or request bodies; keep runtime evidence in the private round report.

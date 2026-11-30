@@ -86,4 +86,26 @@ describe('useMyStockLocations', () => {
     expect(result.current.isError).toBe(false);
     expect(result.current.keeps('w-site')).toBe(false);
   });
+  it('1201 an Admin on a screen that says so starts no keeper read and waits for none', async () => {
+    currentUserValue.role = 'Admin';
+    listKeepers.mockResolvedValue([{ user_id: 'me', warehouse_id: 'w1' }]);
+    const { result } = renderHook(() => useMyStockLocations(true, { skipAdmin: true }), { wrapper });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(listKeepers).not.toHaveBeenCalled();
+    expect(listMyDefaultKept).not.toHaveBeenCalled();
+    expect(result.current.isPending).toBe(false);
+    expect(result.current.keepsAny).toBe(false);
+  });
+
+  it('1201 the skip is for an Admin on a screen that asks for it: everyone else, and every other screen, still reads both lists', async () => {
+    listKeepers.mockResolvedValue([]);
+    currentUserValue.role = 'Engineer';
+    renderHook(() => useMyStockLocations(true, { skipAdmin: true }), { wrapper });
+    await waitFor(() => expect(listKeepers).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(listMyDefaultKept).toHaveBeenCalledTimes(1));
+    currentUserValue.role = 'Admin';
+    renderHook(() => useMyStockLocations(), { wrapper });
+    await waitFor(() => expect(listKeepers).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(listMyDefaultKept).toHaveBeenCalledTimes(2));
+  });
 });

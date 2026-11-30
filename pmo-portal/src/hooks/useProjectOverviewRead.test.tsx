@@ -22,6 +22,7 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 import { LIST_STALE_TIME } from '@/src/lib/queryPolicies';
 import { useProjectOverviewRead } from './useProjectOverviewRead';
+import { projectOverviewQuery } from '@/src/lib/projectRouteQueries';
 import { useProjectFinances } from './useProjectFinances';
 import { useMilestones } from './useMilestones';
 import { useBoqItems, useProjectBilling } from './useProgressBilling';
@@ -105,5 +106,17 @@ describe('useProjectOverviewRead', () => {
     await waitFor(() => expect(result.current.finances.data).toEqual({ project_id: 'p1', marker: 'from-leaf' }));
     await waitFor(() => expect(result.current.milestones.data).toEqual([{ id: 'm9' }]));
     expect(h.read).toHaveBeenCalledTimes(1);
+  });
+  it('AC-PERF-008 a read the navigation prefetch already saw fail is not sent again by the page that mounts after it', async () => {
+    // A login the project does not let in: the server answers "project not found" at once, before the page mounts.
+    h.read.mockRejectedValue(new Error('project not found'));
+    const { client } = setup();
+    await client.prefetchQuery(projectOverviewQuery(client, 'org-1', 'p2', { money: true, commitments: true, budget: true }));
+    const readsOfP2 = () => h.read.mock.calls.filter(([id]) => id === 'p2').length;
+    expect(readsOfP2()).toBe(1);
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const page = renderHook(() => useProjectOverviewRead('p2', true), { wrapper });
+    await waitFor(() => expect(page.result.current.isError).toBe(true));
+    expect(readsOfP2()).toBe(1);
   });
 });

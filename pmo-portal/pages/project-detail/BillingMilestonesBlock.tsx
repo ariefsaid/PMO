@@ -17,8 +17,9 @@ const Body: React.FC<{ projectId: string; empty: 'panel' | 'none' | 'line' }> = 
   const may = usePermission();
   const canCreate = may('create', 'salesInvoice');
   const orders = useProjectWorkOrders(projectId);
-  const billing = useWorkOrderBilling(projectId);
-  const age = useWorkOrderAcceptanceAge(projectId);
+  // The line uses only the order list; the lower panel owns the other two reads.
+  const billing = useWorkOrderBilling(projectId, empty !== 'line');
+  const age = useWorkOrderAcceptanceAge(projectId, empty !== 'line');
   const title = t('projectDetail.billingMilestones.title', 'Billing milestones');
   const rows = useMemo(() => sortBillingMilestones((orders.data ?? []).filter((w) => w.status !== 'Cancelled')), [orders.data]);
   const billingById = useMemo(() => new Map((billing.data ?? []).map((b) => [b.workOrderId, b] as const)), [billing.data]);

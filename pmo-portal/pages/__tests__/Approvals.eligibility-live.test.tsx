@@ -10,14 +10,22 @@ import { ToastProvider } from '@/src/components/ui';
 
 const state = vi.hoisted(() => ({ approved: false, assigned: true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org' }, role: 'Engineer' }) }));
+const sheet = { id: 'week', user_id: 'report', org_id: 'org', week_start_date: '2026-06-01', owner: { full_name: 'Report', manager_id: 'me' }, entries: [] };
+const awaitingRows = () => (state.assigned && !state.approved ? [{ ...sheet, status: 'Submitted' }] : []);
+const reopenableRows = () => (state.assigned && state.approved ? [{ ...sheet, status: 'Approved', mirror: null, push_command_state: null }] : []);
 vi.mock('@/src/lib/repositories', async (original) => {
   const actual = await original<typeof import('@/src/lib/repositories')>();
-  const row = { id: 'week', user_id: 'report', org_id: 'org', week_start_date: '2026-06-01', owner: { full_name: 'Report', manager_id: 'me' }, entries: [] };
+  // The timer polls the two timesheet lists with their own narrow reads; the page's first load and a decision use the inbox below.
   return { ...actual, repositories: { ...actual.repositories, timesheet: { ...actual.repositories.timesheet,
-    listAwaitingApproval: async () => state.assigned && !state.approved ? [{ ...row, status: 'Submitted' }] : [],
-    listReopenableApproved: async () => state.assigned && state.approved ? [{ ...row, status: 'Approved', mirror: null, pushCommandState: null }] : [],
+    listAwaitingApproval: async () => awaitingRows(),
+    listReopenableApproved: async () => reopenableRows().map(({ push_command_state: pushCommandState, ...r }) => ({ ...r, pushCommandState })),
     approve: async () => { state.approved = true; }, pushApproved: async () => {},
   } } };
+});
+// The page reads every list from one inbox request; this is that request, as the database answers it for the assigned manager.
+vi.mock('@/src/lib/db/approvalsInbox', async (original) => {
+  const actual = await original<typeof import('@/src/lib/db/approvalsInbox')>();
+  return { ...actual, readApprovalsInbox: async () => ({ failed: [], timesheets: awaitingRows(), reopenable: reopenableRows(), pushes: [] }) };
 });
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: vi.fn() } }));
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));

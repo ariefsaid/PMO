@@ -1,3 +1,4 @@
+import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
@@ -11,6 +12,7 @@ export function useExternalDomainOwnership(enabled = true) {
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: externalDomainOwnershipKey(orgId),
+    ...SESSION_QUERY_OPTIONS,
     queryFn: () => repositories.externalDomainOwnership.listOwn(),
     enabled: Boolean(orgId && enabled),
   });

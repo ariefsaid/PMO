@@ -10,14 +10,15 @@ export const LINE_CATEGORIES_KEY = 'org-purchase-line-categories';
  * #2696 — whether this organisation shows a category and a needed-by date on request lines (default off). Plain effect, no
  * query client: a pending, failed or refused read means OFF, so a purchase screen never changes unless the setting is on.
  */
-export function useLinePlanningEnabled(): boolean {
+export function useLinePlanningEnabled(read = true): boolean {
   const moduleOn = useModuleOn('modulePurchasingExtras');
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
+    if (!read) return undefined;
     let live = true;
     getPurchaseLinePlanning().then((on) => { if (live) setEnabled(on); }, () => { if (live) setEnabled(false); });
     return () => { live = false; };
-  }, []);
+  }, [read]);
   return enabled && moduleOn;
 }
 

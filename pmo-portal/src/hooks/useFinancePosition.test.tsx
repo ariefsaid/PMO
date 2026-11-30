@@ -33,10 +33,10 @@ describe('useFinancePosition source states', () => {
     state.orgDay.isError = false;
   });
 
-  it('reads the purchase list under the one shared key every finance screen uses', () => {
+  it('reads only the vendor-invoiced purchases (the one status a payable can have), under the key Payables shares', () => {
     state.procurementCalls.length = 0;
     renderHook(() => useFinancePosition());
-    expect(state.procurementCalls).toEqual([{ lean: true, enabled: true }]);
+    expect(state.procurementCalls).toEqual([{ lean: true, status: 'Vendor Invoiced', enabled: true }]);
   });
 
   it('#3180 a client-side screen (overdue, ageing) asks for no purchase rows and does not wait on them', () => {
@@ -44,7 +44,7 @@ describe('useFinancePosition source states', () => {
     state.procurements.isPending = true;
     state.procurements.isError = true;
     const { result } = renderHook(() => useFinancePosition(true, { purchases: false }));
-    expect(state.procurementCalls).toEqual([{ lean: true, enabled: false }]);
+    expect(state.procurementCalls).toEqual([{ lean: true, status: 'Vendor Invoiced', enabled: false }]);
     expect(result.current).toMatchObject({ procurementsPending: false, procurementsError: false, isPending: false, isError: false });
   });
 

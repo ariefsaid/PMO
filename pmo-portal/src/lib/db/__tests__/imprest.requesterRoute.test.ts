@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 const rpc = vi.fn();
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) } }));
-import { getImprestRequesterRoute, parseImprestRequesterRoute } from '../imprest';
+import { getImprestRequesterRoute, getImprestRequesterRoutes, parseImprestRequesterRoute } from '../imprest';
 
 beforeEach(() => { rpc.mockReset(); });
 
@@ -53,5 +53,27 @@ describe('#1568 getImprestRequesterRoute', () => {
     expect(parseImprestRequesterRoute({ route_kind: 'finance_admin', approvers: [], action: 'approve' })).toEqual({
       route_kind: 'finance_admin', approvers: [], action: 'approve', admin_breakglass: false,
     });
+  });
+});
+
+describe('N9 getImprestRequesterRoutes', () => {
+  it('sends the kinds and ids as parallel arrays in one call and maps each parsed answer back by record id', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        { kind: 'replenishment', record_id: 'r1', route: { route_kind: 'finance_admin', approvers: [], action: 'approve' } },
+        { kind: 'plan', record_id: 'pl1', route: { route_kind: 'made_up', approvers: [] } },
+      ],
+      error: null,
+    });
+    await expect(getImprestRequesterRoutes([{ kind: 'replenishment', id: 'r1' }, { kind: 'plan', id: 'pl1' }])).resolves.toEqual({
+      r1: { route_kind: 'finance_admin', approvers: [], action: 'approve', admin_breakglass: false },
+      pl1: null,
+    });
+    expect(rpc.mock.calls).toEqual([['get_imprest_requester_routes', { p_kinds: ['replenishment', 'plan'], p_ids: ['r1', 'pl1'] }]]);
+  });
+
+  it('surfaces a refusal as an AppError that keeps its code', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'LIGHT_ACCOUNT: refused' } });
+    await expect(getImprestRequesterRoutes([{ kind: 'plan', id: 'pl1' }])).rejects.toMatchObject({ code: '42501' });
   });
 });

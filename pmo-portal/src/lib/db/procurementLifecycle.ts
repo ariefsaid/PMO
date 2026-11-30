@@ -70,6 +70,7 @@ export type ProcurementDetail = Omit<
   'purchase_requests' | 'purchase_orders' | 'receipts' | 'procurement_invoices' | 'payments'
 > & {
   approved_by: { full_name: string } | null;
+  vendor: { name: string; supply_risk_status?: string | null } | null;
   planPurchaseContext?: PlanPurchaseSubmitContext;
   /** Editable line items (CRUD+RBAC Procurement slice) joined into the detail. */
   items: ProcurementItemRow[];
@@ -178,7 +179,8 @@ const detailSelect = (includeQuotations: boolean) => [
   // columns (0 in seed, contradict the dashboards). Include the human PMO number for tax evidence.
   'project:projects(name,short_name,code,pmo_project_number,project_manager_id,status)',
   // status: the tender/pipeline stage the approval panel names beside the project. project_manager_id: the PM-scope check on the record page reads it from here, not from a second project read (#2107; UX scope only, RLS stays the authority).
-  'vendor:companies(name)',
+  // supply_risk_status: the supplier warning on the record reads it here, not from a second read of the company.
+  'vendor:companies(name,supply_risk_status)',
   'requested_by:profiles!procurements_requested_by_id_fkey(full_name)',
   'approved_by:profiles!procurements_approved_by_id_fkey(full_name)',
   'items:procurement_items(*)',
@@ -204,7 +206,7 @@ const detailSelect = (includeQuotations: boolean) => [
  * Fetches a single procurement with all lifecycle children joined (AC-816 DAL).
  * org_id is NEVER sent — RLS scopes via auth_org_id().
  */
-export async function getProcurementDetail(id: string): Promise<ProcurementDetail> {
+export async function getProcurementDetail(id: string, opts?: { lean?: boolean }): Promise<ProcurementDetail> {
   await waitForPriceVisibility(undefined, true);
   const pricesHidden = arePricesHidden();
   const { data, error } = await supabase
@@ -215,6 +217,9 @@ export async function getProcurementDetail(id: string): Promise<ProcurementDetai
   if (error) throwRpc(error);
   const row = data as unknown as ProcurementDetail;
   const base = { ...row, quotations: pricesHidden ? [] : row.quotations ?? [] };
+  // lean: the approvals preview shows the record's lines and budget impact only, so the route, payment-ceiling and
+  // plan-purchase reads (which only the record page uses) are not issued.
+  if (opts?.lean) return base as ProcurementDetail;
   const [[withRoute], withCeiling, planPurchaseContext] = await Promise.all([
     attachApprovalRoutes([base]),
     attachPaymentCeiling(base),

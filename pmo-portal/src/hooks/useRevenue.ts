@@ -18,6 +18,8 @@ import type { CommandIntent } from '@/src/lib/repositories/types';
 import type { AssignInvoiceProjectInput } from '@/src/lib/projectFinances';
 import type { BillingKind } from '@/src/lib/billingKind';
 import { efakturRefusal } from '@/src/lib/efaktur';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { draftInvoicesOf } from '@/src/lib/approvals/inboxMappers';
 import { nativeDraftInvoicesKey } from './approvalsQueryKeys';
 import { MONEY_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 
@@ -123,9 +125,10 @@ export function useSalesInvoiceEvidence(id: string | undefined, enabled: boolean
 export function useNativeDraftInvoices(enabled: boolean) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const queryFn = useInboxQueryFn(() => repositories.revenue.listInvoices({ status: 'Draft', nativeOnly: true }), (inbox) => draftInvoicesOf(inbox, true));
   return useQuery<SalesInvoiceRow[]>({
     queryKey: nativeDraftInvoicesKey(orgId),
-    queryFn: () => repositories.revenue.listInvoices({ status: 'Draft', nativeOnly: true }),
+    queryFn,
     enabled: Boolean(orgId) && enabled,
   });
 }
@@ -134,9 +137,10 @@ export function useNativeDraftInvoices(enabled: boolean) {
 export function useDraftInvoices(enabled: boolean) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
+  const queryFn = useInboxQueryFn(() => repositories.revenue.listInvoices({ status: 'Draft' }), (inbox) => draftInvoicesOf(inbox, false));
   return useQuery<SalesInvoiceRow[]>({
     queryKey: ['salesInvoices', orgId, 'odoo-drafts'],
-    queryFn: () => repositories.revenue.listInvoices({ status: 'Draft' }),
+    queryFn,
     enabled: Boolean(orgId) && enabled,
   });
 }

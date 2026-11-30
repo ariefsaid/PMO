@@ -30384,6 +30384,7 @@ export type Database = {
         Returns: number
       }
       apply_org_switch_defaults: { Args: { p_org: string }; Returns: undefined }
+      approvals_inbox: { Args: { p_view_role?: Database["public"]["Enums"]["user_role"] }; Returns: Json }
       approve_bill_match_exception: {
         Args: { p_invoice_id: string; p_reason: string }
         Returns: Json
@@ -33282,6 +33283,14 @@ export type Database = {
       get_imprest_requester_route: {
         Args: { p_kind: string; p_record_id: string }
         Returns: Json
+      }
+      get_imprest_requester_routes: {
+        Args: { p_ids: string[]; p_kinds: string[] }
+        Returns: {
+          kind: string
+          record_id: string
+          route: Json
+        }[]
       }
       get_invoice_approval_route: {
         Args: { p_invoice_id: string }
@@ -40101,6 +40110,7 @@ export type Database = {
         }[]
       }
       work_order_board_progress: { Args: never; Returns: Json }
+      project_orders_table: { Args: { p_project_id: string; p_billing?: boolean; p_cost?: boolean }; Returns: Json }
       work_order_checkpoint_flag: {
         Args: { p_date?: string; p_work_order: string }
         Returns: boolean

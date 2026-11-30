@@ -21,6 +21,7 @@ import { PushAttentionSection } from './approvals/PushAttentionSection';
 import { EmployeeLinkConfirmSection } from './approvals/EmployeeLinkConfirmSection';
 import { ReopenableApprovedSection } from './approvals/ReopenableApprovedSection';
 import { QueueGroup, type QueueItem } from './approvals/ApprovalQueue';
+import { ApprovalsInboxProvider } from '@/src/hooks/useApprovalsInbox';
 import { useInvoicesAwaitingViewer } from '@/src/hooks/useInvoicesAwaitingViewer';
 import { useWaitingForYou } from '@/src/hooks/useWaitingForYou';
 import { useDecisionStanding } from '@/src/hooks/useWaitingDecisions';
@@ -56,7 +57,7 @@ function useIsLargeScreen(): boolean {
   return matches;
 }
 
-const ApprovalsPage: React.FC = () => {
+const ApprovalsPageBody: React.FC = () => {
   const { t } = useTranslation();
   const may = usePermission();
   const navigate = useNavigate();
@@ -71,7 +72,7 @@ const ApprovalsPage: React.FC = () => {
   const canApproveExpenses = ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole ?? '');
   const canApproveInvoices = may('transition', 'salesInvoice');
 
-  const { data: procurements, isPending: procPending, isError: procError, refetch: refetchProc } = useProcurements({ status: 'Requested' });
+  const { data: procurements, isPending: procPending, isError: procError, refetch: refetchProc } = useProcurements({ status: 'Requested', enabled: canApproveProcurement });
   const { data: timesheets, isPending: tsPending, isError: tsError, refetch: refetchTimesheets } = useTimesheetsAwaitingApproval();
   const {
     data: correctionSheets,
@@ -557,5 +558,12 @@ const ApprovalsPage: React.FC = () => {
     </div>
   );
 };
+
+/** N7: every list below reads its rows from one shared `approvals_inbox()` request (see `useApprovalsInbox`). */
+const ApprovalsPage: React.FC = () => (
+  <ApprovalsInboxProvider>
+    <ApprovalsPageBody />
+  </ApprovalsInboxProvider>
+);
 
 export default ApprovalsPage;

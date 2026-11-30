@@ -25,6 +25,8 @@ export function projectOverviewQuery(qc: QueryClient, orgId: string | undefined,
     },
     enabled: Boolean(orgId && projectId),
     retry: false,
+    // A read the navigation prefetch saw fail (a project this login may not open) is not sent again when the page mounts; the leaf hooks read for themselves.
+    retryOnMount: false,
   };
 }
 

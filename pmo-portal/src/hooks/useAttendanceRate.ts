@@ -10,8 +10,8 @@ import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 export const ATTENDANCE_TARGET_KEY = 'attendance-target';
 export const ATTENDANCE_RATE_KEY = 'attendance-rate';
 
-export function useAttendanceTarget() {
-  return useOrgQuery([ATTENDANCE_TARGET_KEY], () => attendanceRateRepository.target(), { staleness: 'session' });
+export function useAttendanceTarget(enabled = true) {
+  return useOrgQuery([ATTENDANCE_TARGET_KEY], () => attendanceRateRepository.target(), { enabled, staleness: 'session' });
 }
 
 export function useAttendanceRate(from: string | null, to: string | null) {
