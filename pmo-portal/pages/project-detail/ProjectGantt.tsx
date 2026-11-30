@@ -342,6 +342,13 @@ const ProjectGantt: React.FC<ProjectGanttProps> = ({
 
   return (
     <div className="min-w-0">
+      {model.clashes.length > 0 && (
+        <p role="status" data-testid="gantt-dependency-clash" className="mb-2 text-control text-destructive-text">
+          {t('projectDetail.gantt.clash', 'Starts before the task it depends on ends: {{list}}', {
+            list: model.clashes.map((c) => `${c.name} (${c.predecessors.join(', ')})`).join('; '),
+          })}
+        </p>
+      )}
       <figure aria-label={summary} data-scale={scale} className="m-0">
         <TooltipProvider>
           <Gantt<GanttTaskData>

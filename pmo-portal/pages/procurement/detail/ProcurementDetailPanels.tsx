@@ -256,6 +256,11 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
   const requestedStartedLater = procurement.purchase_requests.length === 0 && (
     procurement.purchase_orders.length + procurement.invoices.length + procurement.payments.length + linkedDocuments.length > 0
   );
+  // #3183: a payment settles the bill with its tax, while every other figure here is before tax. Say how much of the
+  // payments the tax is, so the numbers add up on screen. Only live bills whose stated amount excludes the tax count.
+  const billTax = procurement.invoices
+    .filter((row) => !row.voided_at && row.tax_treatment === 'exclusive')
+    .reduce((sum, row) => sum + Number(row.tax_amount ?? 0), 0);
   const kinds: ProcurementMoneyKind[] = isEngineer
     ? ['requested', 'ordered']
     : ['unpaid', 'requested', 'ordered', 'invoiced', 'paid'];
@@ -323,6 +328,7 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
                   <p className={`${lead ? 'text-metric font-semibold' : 'text-group font-medium'} whitespace-nowrap text-foreground tabular-nums`}>
                     {formatCurrency(figure.amount ?? 0, procurement.currency)}
                   </p>
+                  {kind === 'paid' && billTax > 0 && (figure.amount ?? 0) > 0 && <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-paid-tax">{t('money.paidIncludesTax', 'Includes {{tax}} tax', { tax: formatCurrency(billTax, procurement.currency) })}</p>}
                   {kind === 'unpaid' && nextDueDate && <p className={`mt-0.5 text-control ${overdueDays > 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
                     {overdueDays > 0
                       ? t('money.overdue', { defaultValue: 'Overdue {{days}} days · due {{date}}', days: overdueDays, date: showDate(nextDueDate) })

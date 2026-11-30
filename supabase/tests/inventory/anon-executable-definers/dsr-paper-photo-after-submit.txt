@@ -1,0 +1,2 @@
+# #3162: row and bucket policy helper for the paper-form photo on a submitted report; refuses a field account and checks the caller's own organisation; dsr_report pgTAP.
+dsr_photo_addable  # called by the dsr_photos insert policy and the site-report-photos bucket write policy

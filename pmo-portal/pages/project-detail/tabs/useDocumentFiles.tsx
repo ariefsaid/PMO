@@ -49,6 +49,8 @@ export function useDocumentFiles(
     if (!target || target.status !== 'Draft' || !canEditDoc(target)) {
       if (fileInputRef.current) fileInputRef.current.value = '';
       setActiveFileDoc(null);
+      // #3152: a refused pick says why instead of doing nothing.
+      toast(t('projectDetail.documents.uploadNotAllowed', 'Could not attach the file: this document can no longer take one, or you may not change it.'), undefined, 'warning');
       return;
     }
     clearAnyUploadError(activeFileDoc.docId);
@@ -69,6 +71,7 @@ export function useDocumentFiles(
     if (destination.kind === 'unknown') {
       if (fileInputRef.current) fileInputRef.current.value = '';
       setActiveFileDoc(null);
+      toast(t('projectDetail.documents.uploadDestinationUnknown', 'Could not tell where to store files yet. Wait a moment and try again.'), undefined, 'warning');
       return;
     }
     const where = destination.kind === 'microsoft' ? 'microsoft' : 'private';
@@ -85,6 +88,18 @@ export function useDocumentFiles(
 
     if (fileInputRef.current) fileInputRef.current.value = '';
     setActiveFileDoc(null);
+  };
+
+  /** #3124: attach the file picked in the add form to the row just created (no chooser, no draft left empty). */
+  const uploadNewFile = (docId: string, file: File) => {
+    if (!validateFile(file).ok || destination.kind === 'unknown') return;
+    upload.mutate({
+      docId,
+      file,
+      destination: destination.kind === 'microsoft' ? 'microsoft' : 'private',
+      oldPath: null,
+      ...(options?.workOrderId ? { workOrderId: options.workOrderId, hasRecordFolder: Boolean(options.hasFolder) } : {}),
+    });
   };
 
   const handleUploadClick = (docId: string) => {
@@ -159,5 +174,5 @@ export function useDocumentFiles(
     );
   };
 
-  return { fileInputRef, handleFileSelected, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell };
+  return { fileInputRef, handleFileSelected, uploadNewFile, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell };
 }

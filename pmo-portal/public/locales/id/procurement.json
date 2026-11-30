@@ -215,6 +215,7 @@
         "completedMany": "{{count}} catatan diperbarui.",
         "partial": "Beberapa catatan diperbarui",
         "partialDetail": "{{updated}} diperbarui; {{failed}} perlu ditinjau.",
+        "submitted": "Diajukan untuk persetujuan",
         "linkCopied": "Tautan disalin",
         "linkCopyFailed": "Tautan tidak dapat disalin"
       },
@@ -305,6 +306,7 @@
     "rowMenu": {
       "nextAction": "Tindakan berikutnya",
       "recordDocument": "Catat dokumen lain",
+      "submit": "Ajukan untuk persetujuan",
       "linkFile": "Tautkan file",
       "export": "Ekspor"
     },

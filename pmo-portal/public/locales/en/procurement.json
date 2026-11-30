@@ -215,6 +215,7 @@
         "completedMany": "{{count}} records updated.",
         "partial": "Some records were updated",
         "partialDetail": "{{updated}} updated; {{failed}} need review.",
+        "submitted": "Submitted for approval",
         "linkCopied": "Link copied",
         "linkCopyFailed": "Could not copy link"
       },
@@ -305,6 +306,7 @@
     "rowMenu": {
       "nextAction": "Next action",
       "recordDocument": "Record another document",
+      "submit": "Submit for approval",
       "linkFile": "Link a file",
       "export": "Export"
     },

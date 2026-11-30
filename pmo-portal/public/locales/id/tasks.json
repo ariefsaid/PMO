@@ -39,7 +39,7 @@
     "refused": {
       "count": "Satu tugas memuat paling banyak 10 lampiran bukti.",
       "size": "Berkas itu lebih besar dari 15 MB.",
-      "type": "Jenis berkas tidak diizinkan. Gunakan foto, PDF, atau dokumen Office."
+      "type": "Jenis berkas tidak diizinkan. Gunakan foto, PDF, dokumen Office, atau berkas email."
     }
   },
   "workOrderTasks": {
