@@ -6,8 +6,8 @@ import { createBillingFixture, cleanupBilling } from './support/billingFixture';
 import { ORG_ID, inDays, need } from './support/jobJourney';
 import { openRowUpdate, openWorkOrderArea } from './support/workOrderArea';
 
-// The journey is two tests so each stays well inside its time budget: the inspector files the document once, then the
-// billing officer's claims reuse it. The second starts from the filed document, set up as the first leaves it.
+// The journey is three tests so each stays well inside its time budget: the inspector files the document once, then the
+// billing officer's claims reuse it, one claim per test. Those start from the filed document, set up as the first leaves it.
 test('AC-WQE-001 the inspector files a quality document once on the step an admin marked as claim evidence', async ({ page }) => {
   const inspector = await siteRole('quality_inspector');
   const db = inspector.db;
@@ -53,7 +53,8 @@ test('AC-WQE-001 the inspector files a quality document once on the step an admi
   }
 });
 
-test('AC-WQE-001 a quality document filed once makes later claims invoice-eligible', async ({ page }) => {
+// Two claims, one test each, so neither runs near its time budget. Each starts from the filed document and attaches nothing.
+for (const index of [0, 1]) test(`AC-WQE-001 a quality document filed once makes claim ${index + 1} invoice-eligible`, async ({ page }) => {
   const inspector = await siteRole('quality_inspector');
   const billingOfficer = await siteRole('billing_officer', 'Finance');
   const db = inspector.db;
@@ -73,7 +74,7 @@ test('AC-WQE-001 a quality document filed once makes later claims invoice-eligib
     // The billing officer makes each claim without attaching the document again.
     await billingOfficer.login(page);
     await page.goto(`/projects/${fixture.projectId}/contract`);
-    for (let index = 0; index < 2; index++) {
+    {
       await page.getByRole('button', { name: 'New claim' }).click();
       const form = page.getByRole('dialog');
       await form.getByLabel('Bills', { exact: true }).selectOption(fixture.workOrderId);
@@ -84,7 +85,7 @@ test('AC-WQE-001 a quality document filed once makes later claims invoice-eligib
       await evidence.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(evidence).toBeHidden();
       const claims = must('claims', await db.from('progress_claims').select('id').eq('work_order_id', fixture.workOrderId).order('created_at'));
-      expect(claims).toHaveLength(index + 1);
+      expect(claims).toHaveLength(1);
       const row = page.getByRole('row').or(page.getByRole('listitem')).filter({ hasText: index === 0 ? '100,000' : '150,000' });
       await row.getByRole('button', { name: /^Open Progress claim/ }).click();
       const drawer = page.getByRole('dialog');
@@ -98,7 +99,7 @@ test('AC-WQE-001 a quality document filed once makes later claims invoice-eligib
     }
     const claimRows = must('claims', await db.from('progress_claims').select('id').eq('work_order_id', fixture.workOrderId));
     const evidence = must('claim evidence', await db.from('progress_claim_evidence').select('claim_id,document_id').in('claim_id', claimRows.map((row) => row.id)));
-    expect(evidence).toHaveLength(2);
+    expect(evidence).toHaveLength(1);
     expect(evidence.every((row) => row.document_id === fixture.documentId)).toBe(true);
     const filed = must('work-order evidence', await db.from('work_order_billing_step_documents').select('document_id').eq('step_id', step).single());
     expect(filed.document_id).toBe(fixture.documentId);
