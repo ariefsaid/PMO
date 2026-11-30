@@ -250,6 +250,21 @@ describe('IncidentDetail', () => {
     expect(within(screen.getByTestId('incident-evidence')).getByRole('button', { name: /add photo/i })).toBeInTheDocument();
   });
 
+  // #3235: proof can be a video clip — the detail page's add-evidence picker and the close-proof picker both take video.
+  it('the evidence and close-proof pickers accept video beside photos', async () => {
+    detailState.data = { ...incident, status: 'Investigating', severity: 'Low' };
+    renderPage('Admin');
+    const accept = screen.getByTestId('incident-evidence-input').getAttribute('accept') ?? '';
+    expect(accept).toContain('image/*');
+    expect(accept).toContain('video/mp4');
+    expect(accept).toContain('video/quicktime');
+    expect(accept).toContain('video/webm');
+    await userEvent.click(screen.getByRole('button', { name: /close incident/i }));
+    const dialog = await screen.findByRole('dialog');
+    const closeAccept = within(dialog).getByTestId('incident-close-photo-input').getAttribute('accept') ?? '';
+    expect(closeAccept).toContain('video/mp4');
+  });
+
   it('accepts at most five close photos', async () => {
     detailState.data = { ...incident, status: 'Investigating', severity: 'High' };
     renderPage('Admin');
