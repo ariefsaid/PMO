@@ -24,14 +24,10 @@ export function useWorkOrderReservations(workOrderId: string | undefined, enable
   const orgId = useOrgId();
   return useQuery({ queryKey: ['wo-reservations', orgId, workOrderId], queryFn: () => repo.forWorkOrder(workOrderId!), enabled: Boolean(orgId) && Boolean(workOrderId) && enabled, retry: false });
 }
-export function useRequestBorrowing(requestId: string | undefined, enabled: boolean) {
-  const orgId = useOrgId();
-  return useQuery({ queryKey: ['request-borrowing', orgId, requestId], queryFn: () => repo.requestBorrowing(requestId!), enabled: Boolean(orgId) && Boolean(requestId) && enabled, retry: false });
-}
 /** After a reserve, release or setting change the figures are stale. */
 export function useReservationRefresh() {
   const qc = useQueryClient();
-  return () => Promise.all(['stock-reservation-settings', 'stock-free-reserved', 'wo-reservations', 'request-borrowing'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  return () => Promise.all(['stock-reservation-settings', 'stock-free-reserved', 'wo-reservations'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 import { can, type Role } from '@/src/auth/policy';
 

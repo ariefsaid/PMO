@@ -11,5 +11,4 @@ export const stockReservationsRepository = {
   reserve: (i: db.ReserveInput, requestId: string) => wrap(() => db.reserveStock(i, requestId)),
   release: (id: string, quantity: string | null, reason: string) => wrap(() => db.releaseReservation(id, quantity, reason)),
   forWorkOrder: (workOrderId: string) => wrap(() => db.listWorkOrderReservations(workOrderId)),
-  requestBorrowing: (requestId: string) => wrap(() => db.getRequestBorrowing(requestId)),
 };

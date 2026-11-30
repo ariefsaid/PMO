@@ -21,29 +21,29 @@ export function useStockItems(filters: boolean | StockItemFilters = false, optio
     enabled: Boolean(orgId) && (options?.enabled ?? true),
   });
 }
-export function useStockWarehouses(includeArchived = false) {
+export function useStockWarehouses(includeArchived = false, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-warehouses', orgId, includeArchived], queryFn: () => repositories.stock.master.listWarehouses(includeArchived), enabled: Boolean(orgId) });
+  return useQuery({ queryKey: ['stock-warehouses', orgId, includeArchived], queryFn: () => repositories.stock.master.listWarehouses(includeArchived), enabled: enabled && Boolean(orgId) });
 }
 /** #2694: stock value held per location against its recorded cover; money keys absent below rank 20. */
 export function useStockAtRisk() {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({ queryKey: ['stock-at-risk', orgId], queryFn: () => repositories.stock.reports.atRisk(), enabled: Boolean(orgId) });
 }
-export function useStockKeepers() {
+export function useStockKeepers(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-keepers', orgId], queryFn: () => repositories.stock.master.listKeepers(), enabled: Boolean(orgId) });
+  return useQuery({ queryKey: ['stock-keepers', orgId], queryFn: () => repositories.stock.master.listKeepers(), enabled: enabled && Boolean(orgId) });
 }
 
 /** The locations the signed-in person keeps (#2749). The one place `user_id === me` is read; screens ask `keeps(id)` per location or `keepsAny` for a header action. An Admin is not listed here: `can()` grants Admin on its own.
  *  2825 RR-3: plus the keeperless locations the server says the person keeps by default (stock_default_keeper: a
  *  storekeeper key holder any keeperless location; an unkeyed Engineer only their work order's keeperless site). */
-export function useMyStockLocations() {
+export function useMyStockLocations(enabled = true) {
   const { currentUser } = useAuth();
   const me = currentUser?.id;
   const orgId = currentUser?.org_id;
-  const keepers = useStockKeepers();
-  const defaults = useQuery({ queryKey: ['stock-default-kept', orgId, me], queryFn: () => repositories.stock.master.listMyDefaultKept(), enabled: Boolean(orgId && me) });
+  const keepers = useStockKeepers(enabled);
+  const defaults = useQuery({ queryKey: ['stock-default-kept', orgId, me], queryFn: () => repositories.stock.master.listMyDefaultKept(), enabled: enabled && Boolean(orgId && me) });
   return useMemo(() => {
     const ids = new Set((keepers.data ?? []).filter((k) => k.user_id === me).map((k) => k.warehouse_id));
     // An unreadable keeper list or default list grants no default (fail closed).
