@@ -71,6 +71,19 @@ describe('AC-TWOP-008 Done is disabled with the reason until proof is attached',
     open.mockRestore();
   });
 
+  it('#3123 the document input takes several files at once, an email file among them, each added in turn', async () => {
+    renderPanel();
+    const input = (await screen.findByTestId('proof-document-input')) as HTMLInputElement;
+    expect(input).toHaveAttribute('multiple');
+    expect(input.accept).toContain('.eml');
+    const invite = new File(['x'], 'invitation.eml', { type: '' });
+    const pdf = new File(['x'], 'bid.pdf', { type: 'application/pdf' });
+    fireEvent.change(input, { target: { files: [invite, pdf] } });
+    await waitFor(() => expect(h.add).toHaveBeenCalledTimes(2));
+    expect(h.add).toHaveBeenNthCalledWith(1, 't1', invite, 0);
+    expect(h.add).toHaveBeenNthCalledWith(2, 't1', pdf, 1);
+  });
+
   it('the photo input asks the phone for its camera', async () => {
     renderPanel();
     const input = await screen.findByTestId('proof-photo-input');
