@@ -1,7 +1,7 @@
--- 2880_hr_officer_attendance_rate.sql: the HR Officer job role reads the crew attendance-rate recap.
+-- 2915_hr_officer_attendance_rate.sql: the HR Officer job role reads the crew attendance-rate recap.
 -- Held-only (actor_holds_job_role). The recap is built from attendance_days, which the HR Officer already reads organisation-wide (2822), so no figure
 -- is built from rows the caller cannot read. Body is 1437's with one added admission; organisation and active membership are checked as before.
--- Rollback: rollback/2880_hr_officer_attendance_rate_down.sql
+-- Rollback: rollback/2915_hr_officer_attendance_rate_down.sql
 -- drops: attendance_rate_by_crew(date,date) | "or public.auth_role()::text not in ('Admin', 'Executive', 'Project Manager', 'Finance') then" | the role test also admits the HR Officer job role
 
 create or replace function public.attendance_rate_by_crew(p_from date, p_to date)

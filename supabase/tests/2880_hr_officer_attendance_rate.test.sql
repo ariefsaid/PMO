@@ -1,4 +1,4 @@
--- 2880_hr_officer_attendance_rate.test.sql — the HR Officer job role reads the crew attendance-rate recap (migration 2880). Ids 28800000-… (synthetic).
+-- 2915_hr_officer_attendance_rate.test.sql — the HR Officer job role reads the crew attendance-rate recap (migration 2880). Ids 28800000-… (synthetic).
 -- MUTATION: delete the `and not public.actor_holds_job_role('hr_officer')` arm (mut:rr_hr_attendance_rate) and 'hr officer reads' goes red; make it `false` and the refusals still hold but 'hr officer reads' stays red.
 begin;
 create extension if not exists pgtap;
