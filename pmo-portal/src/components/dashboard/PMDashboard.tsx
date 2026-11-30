@@ -1,3 +1,4 @@
+import { HomeSection } from './HomeSection';
 import React, { useCallback, useMemo } from 'react';
 import { WorkOrdersTile } from './WorkOrdersTile';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
@@ -233,8 +234,8 @@ export const PMDashboard: React.FC = () => {
             <div className="min-w-0 min-[900px]:col-span-12 min-[900px]:row-start-2">{projectsEl}</div>
             {/* Read after My projects (and drawn there on a phone); on a wide screen it sits beside Waits on you. */}
             {contractRow('grid-cols-1 min-[900px]:col-span-3 min-[900px]:col-start-10 min-[900px]:row-start-1')}
-            <div className="min-w-0 min-[900px]:col-span-12"><WorkInHandSummary testId="dashboard-work-in-hand" /></div>
-            <div className="min-w-0 min-[900px]:col-span-12"><WorkOrdersTile /></div>
+            <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection></div>
+            <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection></div>
           </div>
           <Card>
             <CardHead level={2}>{planTitle}</CardHead>
@@ -256,8 +257,8 @@ export const PMDashboard: React.FC = () => {
         {waitsEl}
         {projectsEl}
         {contractRow('grid-cols-1 min-[900px]:max-w-sm')}
-        <WorkInHandSummary testId="dashboard-work-in-hand" />
-        <WorkOrdersTile />
+        <HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection>
+        <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
       </div>
     </FigureScope>
   );

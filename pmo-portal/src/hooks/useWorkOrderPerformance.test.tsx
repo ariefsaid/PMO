@@ -1,4 +1,5 @@
 import React from 'react';
+import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,7 +33,7 @@ import { useRevenuePlanSettings } from './useWorkOrderRevenuePlan';
 import { PERFORMANCE_SETTINGS_KEY, usePerformanceSettings } from './useWorkOrderPerformance';
 import type { OrgModuleKey } from '@/src/lib/repositories/orgSwitches';
 
-const settingsSelection = 'performance_indices_enabled, performance_band_low, performance_band_high';
+const settingsSelection = 'performance_indices_enabled';
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const moduleData = (qc: QueryClient, module: OrgModuleKey) => qc.getQueryData<boolean>(orgSwitchKey('org-1', module));
 const waitForModuleData = (qc: QueryClient, module: OrgModuleKey, expected: boolean) =>
@@ -58,6 +59,7 @@ function organizationQuery() {
 }
 
 beforeEach(() => {
+  invalidateOrgReads(); // each case starts without a kept organisation read
   supabaseStub.from.mockReset();
   supabaseStub.selections.length = 0;
   supabaseStub.row = {
@@ -102,8 +104,8 @@ describe('usePerformanceSettings shell prerequisite', () => {
     await waitForModuleData(qc, 'moduleSiteDay', true);
     await waitFor(() => expect(result.current.data?.enabled).toBe(true));
 
-    expect(supabaseStub.selections.filter((selection) => selection === 'module_site_day')).toHaveLength(1);
-    expect(supabaseStub.selections.filter((selection) => selection === settingsSelection)).toHaveLength(1);
+    expect(supabaseStub.selections.filter((selection) => selection.split(',').includes('module_site_day'))).toHaveLength(1);
+    expect(supabaseStub.selections.filter((selection) => selection.split(',').includes(settingsSelection))).toHaveLength(1);
   });
 
   it('masks a stored on performance setting when the module is off without changing the stored setting', async () => {
@@ -140,7 +142,8 @@ describe('usePerformanceSettings shell prerequisite', () => {
     await waitForModuleData(qc, 'moduleStock', false);
     await waitFor(() => expect(result.current).toBe(false));
 
-    expect(supabaseStub.selections).toEqual(['module_stock']);
+    expect(supabaseStub.selections).toHaveLength(1); // one shared read
+    expect(supabaseStub.selections[0].split(',')).toContain('module_stock');
   });
 
   it('keeps the existing feature-module settings consumer enabled by default and waits for its module', async () => {
@@ -151,7 +154,8 @@ describe('usePerformanceSettings shell prerequisite', () => {
     await waitForModuleData(qc, 'moduleBillingExtras', false);
     await waitFor(() => expect(result.current.data?.enabled).toBe(false));
 
-    expect(supabaseStub.selections).toEqual(['module_billing_extras']);
+    expect(supabaseStub.selections).toHaveLength(1);
+    expect(supabaseStub.selections[0].split(',')).toContain('module_billing_extras');
     expect(revenueSettings).toHaveBeenCalledTimes(1);
     expect(qc.getQueryData(['revenue-plan-settings', 'org-1'])).toMatchObject({ enabled: true });
   });

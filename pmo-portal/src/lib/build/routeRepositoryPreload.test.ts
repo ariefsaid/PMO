@@ -25,6 +25,14 @@ function fixture() {
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe('route-owned repository loading', () => {
+  it('keeps shell implementation preloads when route loaders live in the lightweight entry module', () => {
+    const { root, put, graph } = fixture();
+    put('pages/Own.tsx', 'export default {};');
+    const code = transformRouteImports("export const open = () => import('./pages/Own');", path.join(root, 'routePreload.ts'), graph);
+    expect(code).toContain('/src/lib/repositories/alpha.ts');
+    expect(code).not.toContain('/src/lib/repositories/beta.ts');
+  });
+
   it('includes runtime static descendants and the shell, excluding type-only and other-route lazy imports', () => {
     const { root, graph } = fixture();
     expect(graph.modulesFor(path.join(root, 'pages/Own.tsx'), true)).toEqual(['/src/lib/repositories/alpha.ts']);

@@ -6,7 +6,7 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: {
   projectMoney: { budgetPositions: reads.positions }, task: { list: reads.tasks },
 } }));
 import { setHidePricesActive, setPricesHidden } from './priceReadPath';
-import { preloadProjectOverview } from './routeData';
+import { preloadProjectOverview, preloadProjectHeader } from './routeData';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -68,5 +68,28 @@ it('starts no navigation reads until organisation and caller price visibility re
   expect(reads.overview).not.toHaveBeenCalled();
   expect(reads.positions).not.toHaveBeenCalled();
   expect(reads.tasks).not.toHaveBeenCalled();
+  client.clear();
+});
+
+it("S19 tab entry reads the shared header without overview summaries", () => {
+  const client = new QueryClient();
+  preloadProjectHeader(client, "org", "p", { may: () => true, realRole: "Finance" });
+  expect(reads.project).toHaveBeenCalledOnce();
+  expect(reads.positions).toHaveBeenCalledOnce();
+  expect(reads.overview).not.toHaveBeenCalled();
+});
+
+it("S19 shared header keeps price and role gates", () => {
+  const client = new QueryClient();
+  preloadProjectHeader(client, "org", "p", { may: () => false, realRole: "Engineer" });
+  expect(reads.project).toHaveBeenCalledOnce();
+  expect(reads.positions).not.toHaveBeenCalled();
+  reads.project.mockClear();
+  preloadProjectHeader(client, "", "p", { may: () => true, realRole: "Finance" });
+  preloadProjectHeader(client, "org", "", { may: () => true, realRole: "Finance" });
+  preloadProjectHeader(client, "org", "p");
+  setPricesHidden(false, false);
+  preloadProjectHeader(client, "org", "p", { may: () => true, realRole: "Finance" });
+  expect(reads.project).not.toHaveBeenCalled();
   client.clear();
 });
