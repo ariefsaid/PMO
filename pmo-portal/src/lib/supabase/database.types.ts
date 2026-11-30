@@ -24084,6 +24084,11 @@ export type Database = {
           org_id: string
           project_id: string
           sort_order: number
+          procurement_id: string | null
+          progress_claim_id: string | null
+          source_template_id: string | null
+          source_template_name: string | null
+          work_order_id: string | null
         }
         Insert: {
           archived_at?: string | null
@@ -24094,6 +24099,11 @@ export type Database = {
           org_id?: string
           project_id: string
           sort_order?: number
+          procurement_id?: string | null
+          progress_claim_id?: string | null
+          source_template_id?: string | null
+          source_template_name?: string | null
+          work_order_id?: string | null
         }
         Update: {
           archived_at?: string | null
@@ -24104,6 +24114,11 @@ export type Database = {
           org_id?: string
           project_id?: string
           sort_order?: number
+          procurement_id?: string | null
+          progress_claim_id?: string | null
+          source_template_id?: string | null
+          source_template_name?: string | null
+          work_order_id?: string | null
         }
         Relationships: [
           {
@@ -24127,6 +24142,136 @@ export type Database = {
             referencedRelation: "projects"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      task_template_item_dependencies: {
+        Row: {
+          depends_on_item_id: string
+          item_id: string
+          org_id: string
+        }
+        Insert: {
+          depends_on_item_id: string
+          item_id: string
+          org_id?: string
+        }
+        Update: {
+          depends_on_item_id?: string
+          item_id?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_template_item_dependencies_depends_on_item_id_fkey"
+            columns: ["depends_on_item_id"]
+            isOneToOne: false
+            referencedRelation: "task_template_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_template_item_dependencies_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "task_template_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_template_items: {
+        Row: {
+          anchor: string | null
+          description: string | null
+          duration_days: number | null
+          id: string
+          name: string
+          org_id: string
+          owner_field: string | null
+          owner_job_role: string | null
+          owner_kind: string
+          parent_item_id: string | null
+          position: number
+          start_offset_days: number | null
+          template_id: string
+        }
+        Insert: {
+          anchor?: string | null
+          description?: string | null
+          duration_days?: number | null
+          id?: string
+          name: string
+          org_id?: string
+          owner_field?: string | null
+          owner_job_role?: string | null
+          owner_kind?: string
+          parent_item_id?: string | null
+          position: number
+          start_offset_days?: number | null
+          template_id: string
+        }
+        Update: {
+          anchor?: string | null
+          description?: string | null
+          duration_days?: number | null
+          id?: string
+          name?: string
+          org_id?: string
+          owner_field?: string | null
+          owner_job_role?: string | null
+          owner_kind?: string
+          parent_item_id?: string | null
+          position?: number
+          start_offset_days?: number | null
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_template_items_parent_item_id_fkey"
+            columns: ["parent_item_id"]
+            isOneToOne: false
+            referencedRelation: "task_template_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_template_items_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "task_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_templates: {
+        Row: {
+          archived_at: string | null
+          auto_event: string | null
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          record_type: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          auto_event?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          org_id?: string
+          record_type: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          auto_event?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          org_id?: string
+          record_type?: string
+          updated_at?: string
+        }
+        Relationships: [
         ]
       }
       task_proofs: {
@@ -38831,6 +38976,18 @@ export type Database = {
           p_work_order: string
         }
         Returns: undefined
+      }
+      apply_task_template: {
+        Args: { p_record: string; p_template: string }
+        Returns: Json
+      }
+      archive_task_template: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      set_task_template: {
+        Args: { p_id: string | null; p_payload: Json }
+        Returns: string
       }
       set_work_order_check_template: {
         Args: { p_items: Json }
