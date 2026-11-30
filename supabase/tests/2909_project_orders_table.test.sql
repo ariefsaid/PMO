@@ -95,6 +95,7 @@ select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'-
 select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'->0->>'late')::int,2,'late step and closeout counted once');
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select is(project_orders_table('29090000-0000-0000-0000-0000000000c1'),pg_temp.legacy('29090000-0000-0000-0000-0000000000c1',true,true),'PM own: complete parity');
+select ok(exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows') r where r->'billing'<>'null'::jsonb and r->'cost'<>'null'::jsonb),'PM own: billing and cost figures present, not only equal to the old read');
 select is(project_orders_table('29090000-0000-0000-0000-0000000000c3',false,false),pg_temp.legacy('29090000-0000-0000-0000-0000000000c3',false,false),'PM other: delivery parity');
 select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c3')->'rows') r where r->'billing'<>'null'::jsonb or r->'cost'<>'null'::jsonb),'PM other: caller flags cannot grant money');
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}';
