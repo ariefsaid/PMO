@@ -1374,13 +1374,29 @@
       "fromDocument": "From the {{type}} document",
       "noDocument": "No {{type}} document yet. Add it on the person’s record.",
       "open": "Open checklist",
-      "progress": "{{done}} of {{count}} done"
+      "progress": "{{done}} of {{count}} done",
+      "status": "Status",
+      "expectedOn": "Expected on",
+      "reference": "Client reference (optional)",
+      "file": "Proof file",
+      "fileHelp": "PDF or image, up to 5 MB.",
+      "fileKeep": "A file is attached. Choose another to replace it.",
+      "errWaiting": "Give an expected date or a reason",
+      "expectedLine": "Expected {{date}}",
+      "referenceLine": "Reference {{reference}}",
+      "openFile": "Open file",
+      "openFileLabel": "Open file {{name}}",
+      "select": "Select {{name}}",
+      "selectAll": "Select all open items",
+      "recordSelected": "Record {{count}} selected",
+      "recordMany": "Record {{count}} items"
     },
     "state": {
       "done": "Done",
       "expiring": "Expiring soon",
       "expired": "Expired",
-      "missing": "Not done"
+      "missing": "Not done",
+      "waiting": "Waiting"
     },
     "navLabel": "Clearance"
   },

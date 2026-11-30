@@ -19,17 +19,23 @@ const state = vi.hoisted(() => ({
   refetchProcurements: vi.fn(),
   refetchErp: vi.fn(),
   retryOrgDay: vi.fn(),
+  matchOn: false,
+  holds: null as Map<string, boolean> | null,
 }));
 
 vi.mock('@/src/auth/usePermission', () => ({
-  // The page's own gate: finance.view, which the role inventory denies to Engineer.
-  usePermission: () => (action: string, entity: string) => state.role !== 'Engineer' && entity === 'finance' && action === 'view',
+  // The page's own gate: finance.view, which the role inventory denies to Engineer; billMatch.view backs the hold read.
+  usePermission: () => (action: string, entity: string) => state.role !== 'Engineer' && (entity === 'finance' || entity === 'billMatch') && action === 'view',
 }));
 // C11: the channel reads lost their no-provider fallback, so these url/state suites pin them off explicitly
 // (the payables channel columns themselves are proven by PayablesPage.paymentChannel.test.tsx).
 vi.mock('@/src/hooks/usePaymentChannels', () => ({
   usePaymentChannelsOn: () => ({ on: false }),
   usePaymentChannelNames: () => ({ data: undefined }),
+}));
+vi.mock('@/src/hooks/useThreeWayMatch', () => ({
+  useThreeWayMatchOn: () => ({ on: state.matchOn }),
+  usePayablesHoldStates: () => ({ data: state.holds }),
 }));
 
 vi.mock('@/src/hooks/useFinancePosition', () => ({
@@ -43,6 +49,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
         invoice_date: ageDays === null ? null : new Date(Date.parse(`2026-07-19T00:00:00Z`) - ageDays * 86_400_000).toISOString().slice(0, 10),
         amount: amount === null ? null : (amount / 100),
         erp_outstanding_amount: amount === null ? null : (amount / 100),
+        status: (procurement.procurement_invoices as Array<{ status?: string }> | undefined)?.[0]?.status ?? 'Received',
       }],
     })) ?? [],
     isPending: false,
@@ -147,6 +154,8 @@ beforeEach(() => {
   state.orgDayPending = false;
   state.orgDayError = false;
   state.erpDocuments = [];
+  state.matchOn = false;
+  state.holds = null;
   state.exportXlsx.mockClear();
   state.refetchProcurements.mockClear();
   state.refetchErp.mockClear();
@@ -624,5 +633,78 @@ describe('Payables procurement reference (plain-words C20-3a)', () => {
     const row = screen.getByRole('row', { name: /Equipment inspection/ });
     expect(row).not.toHaveTextContent('3f9a1b2c');
     expect(within(row).getAllByText('—').length).toBeGreaterThan(0);
+  });
+});
+
+describe('#3232 payables bill status — column and filter', () => {
+  const rowWith = (base: FinancePosition, id: string, supplier: string, invoices?: Array<Record<string, unknown>>): FinancePosition => {
+    const row = {
+      ...base.payables[0],
+      procurement: {
+        ...base.payables[0].procurement,
+        id,
+        vendor: { name: supplier },
+        vendor_id: `supplier-${id}`,
+        ...(invoices ? { procurement_invoices: invoices } : {}),
+      },
+      ageDays: 40,
+      amount: 2_000_000,
+    } as FinancePosition['payables'][number];
+    return { ...base, payables: [row] };
+  };
+
+  beforeEach(() => {
+    state.matchOn = true;
+  });
+
+  it('the status column names held, scheduled and awaiting payment', () => {
+    const base = payablesFixture();
+    state.holds = new Map([['p-held', true]]);
+    renderPage('Finance', {
+      ...base,
+      payables: [
+        ...rowWith(base, 'p-held', 'Bumi Rental').payables,
+        ...rowWith(base, 'p-sched', 'Cahaya Works', [{ invoice_date: '2026-06-10', amount: 2_000_000, erp_outstanding_amount: 2_000_000, status: 'Scheduled' }]).payables,
+        ...rowWith(base, 'p-await', 'Sinar Supplier').payables,
+      ],
+    });
+
+    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('Held');
+    expect(screen.getByRole('row', { name: /Cahaya Works/ })).toHaveTextContent('Scheduled');
+    expect(screen.getByRole('row', { name: /Sinar Supplier/ })).toHaveTextContent('Awaiting payment');
+  });
+
+  it('filters to one status from the toolbar select, which owns its value in the URL', async () => {
+    const user = userEvent.setup();
+    const base = payablesFixture();
+    state.holds = new Map([['p-held', true]]);
+    renderPage('Finance', {
+      ...base,
+      payables: [...rowWith(base, 'p-held', 'Bumi Rental').payables, ...rowWith(base, 'p-await', 'Sinar Supplier').payables],
+    });
+
+    await user.selectOptions(screen.getByTestId('payables-status-filter'), 'held');
+
+    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Sinar Supplier/ })).not.toBeInTheDocument();
+    expect(new URLSearchParams(screen.getByRole('status', { name: 'Current path' }).textContent?.split('?')[1] ?? '').get('status')).toBe('held');
+  });
+
+  it('reads no hold while the match is off, so no row reads held', () => {
+    state.matchOn = false;
+    state.holds = null;
+    renderPage('Finance', rowWith(payablesFixture(), 'p-held', 'Bumi Rental'));
+
+    expect(screen.getByRole('row', { name: /Bumi Rental/ })).toHaveTextContent('Awaiting payment');
+  });
+
+  it('an empty status filter names the absent thing, not the search', async () => {
+    const user = userEvent.setup();
+    state.holds = new Map([['procurement-1', true]]);
+    renderPage('Finance');
+
+    await user.selectOptions(screen.getByTestId('payables-status-filter'), 'scheduled');
+
+    expect(screen.getByText('No supplier invoices match this status.')).toBeInTheDocument();
   });
 });

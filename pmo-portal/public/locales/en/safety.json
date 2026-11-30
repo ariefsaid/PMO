@@ -115,7 +115,9 @@
     "type": "Permit type",
     "typeNone": "No type",
     "validFrom": "Valid from",
-    "validTo": "Valid to"
+    "validTo": "Valid to",
+    "fromTime": "From time",
+    "toTime": "To time"
   },
   "section": {
     "empty": "No safety days in the last 30 days",

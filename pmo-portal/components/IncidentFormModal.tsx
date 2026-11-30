@@ -19,7 +19,7 @@ import { useProjectOptions } from '@/src/hooks/useFkOptions';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useAssigneeOptions, useIncidentEvidenceMutations } from '@/src/hooks/useIncidents';
 import { useIncidentTypes } from '@/src/hooks/useIncidentTypes';
-import type { IncidentRow, IncidentSeverity, IncidentInput } from '@/src/lib/db/incidents';
+import { INCIDENT_FILE_ACCEPT, type IncidentRow, type IncidentSeverity, type IncidentInput } from '@/src/lib/db/incidents';
 import { orgDayNow } from '@/src/hooks/useOrgToday';
 import { DateField } from '@/src/components/ui/DateField';
 import { severityLabel } from '@/src/lib/incidents/transitions';
@@ -332,15 +332,15 @@ export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
       </fieldset>
       {!isEdit && (
         <FormSection legend={t('form.photos', 'Photos')}>
-          {/* Opens the phone camera; on a desktop it is an ordinary file picker. Up to 10, 15 MB each. */}
+          {/* Opens the phone camera; on a desktop it is an ordinary file picker. Up to 10, photos 15 MB and videos 50 MB each (#3235). */}
           <FileInput
             ref={fileInput}
-            accept="image/*"
+            accept={INCIDENT_FILE_ACCEPT}
             capture="environment"
             multiple
             hidden
             data-testid="incident-photo-input"
-            aria-label={t('form.addPhoto', 'Add photo')}
+            aria-label={t('form.addPhoto', 'Add photo or video')}
             onChange={(e) => {
               const picked = Array.from(e.target.files ?? []);
               setPhotos((prev) => [...prev, ...picked].slice(0, MAX_PHOTOS));
@@ -350,9 +350,9 @@ export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" disabled={photos.length >= MAX_PHOTOS} onClick={() => fileInput.current?.click()}>
               <Icon name="plus" />
-              {t('form.addPhoto', 'Add photo')}
+              {t('form.addPhoto', 'Add photo or video')}
             </Button>
-            <span className="text-control text-muted-foreground">{t('form.photoHint', 'Up to 10 photos, 15 MB each.')}</span>
+            <span className="text-control text-muted-foreground">{t('form.photoHint', 'Up to 10 photos or videos. Photos 15 MB, videos 50 MB.')}</span>
           </div>
           {photos.length > 0 && (
             <ul className="mt-2 flex flex-col gap-1" aria-label={t('form.photos', 'Photos')}>

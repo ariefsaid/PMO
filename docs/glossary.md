@@ -302,6 +302,8 @@ in at most one crew on any day. A correction is versioned and audited and never 
 
 **Roster (crew)** — which crews serve a work order on which dates; a crew serves one work order on any day.
 
+**Waiting (clearance item)** (*menunggu*) — a checklist item that has a record but no done date: it carries an expected date or a reason, and the client's own reference if there is one. It is not done: it does not make a person cleared, and it still counts as due and overdue.
+
 **Manpower need** (*kebutuhan tenaga kerja*) — a position and head count a project needs by a date, optionally for one work order and crew, with the people proposed linked to it. Its position comes from the organisation's Cost disciplines list. Progress is read, never typed: **asked** is the head count, **filled** counts linked people the cleared-for-site checklist says are cleared, **in progress** counts linked people not yet cleared, **open** is the places with no person linked. A need is open, met or cancelled; a person with the crew authority or the HR capability records and changes needs, everyone else reads.
 
 **Crew loan** — a worker lent from their home crew to a host crew for an inclusive date range (#2704). On those days the
@@ -423,6 +425,8 @@ _Avoid_: "live connection" unqualified — always name the leg.
 
 **Project progress entry** — a dated monthly record of a project's percent complete and an optional note.
 
+**Material completion (issued, used, left)** — a work order's printable material report (#3132). *Issued* is what reached the work order, whether moved to its site store or issued directly; *used* is what was consumed from stock (issue entries); *left* is what remains at its site stores. Issued less used, plus returns and counted differences, equals left, so issued never reads 0 after a move to the site store. The warning that compares the issued share with the work order's progress reads the same issued figure.
+
 **Work order** — a client's purchase order against a project, with an order value, tax basis and a Draft, Issued, Closed or Cancelled status; it is the commitment that billing and acceptance run against.
 
 **Work order area** and **work order group** — two optional, organisation-owned lists (an Admin adds, renames and archives entries; nothing is coded). A work order names at most one area and one group; the project work-order list can be grouped by either. An archived entry leaves the pickers but stays on the work orders that already name it.
@@ -452,6 +456,8 @@ _Avoid_: "live connection" unqualified — always name the leg.
 **Work order acceptance line** — the quantity accepted for one contract line on a work order acceptance; the latest confirmed quantity, not a sum, is what has been accepted to date.
 
 **Opening balance** — where a running work order or a stock location stood at go-live, loaded once by an Admin and dated at the organisation's one go-live date (#2588). A work order's opening is a confirmed acceptance marked `opening` (certified quantity) plus the quantity and value claimed before go-live, which counts as already invoiced; a location's opening is a posted stock document of kind `opening` (counted quantity at unit cost). It is not new activity, it counts once, and an Admin can reverse it only before the first real transaction. Finished work orders carry none.
+
+**Past record (finished work order)** (*catatan lampau*) — a finished work order loaded from the client's files at go-live, so its sales stand against its cost (#3234). The order is imported as a Draft without contract lines, then an Admin loads its finish date and total cost, which closes it. Its sales are its net order value and count once as already invoiced; its cost is a figure on the record only, never stock, ledger or project actual. Read by the live work-order money rule (Admin, Executive and Finance all; a Project Manager only their own projects); shown on Finance → Opening balances to Admin and Finance; reversible while nothing else has happened on the order.
 
 **Progress assessment quantity** — the quantity completed to date for a bill-of-quantities item in a project progress entry.
 

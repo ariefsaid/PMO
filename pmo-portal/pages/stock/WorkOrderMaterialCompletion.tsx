@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListState } from '@/src/components/ui';
+import { WorkOrderMaterialProgressBanner } from './WorkOrderMaterialProgressBanner';
 import { useOrgName } from '@/src/hooks/useOrgName';
 import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
 import { useWorkOrderMaterialCompletion } from '@/src/hooks/useStockSiteWork';
@@ -38,6 +39,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
     { key: 'item', header: t('materialCompletion.item'), render: (r) => <span><span className="font-mono font-medium">{r.itemCode}</span> {r.itemName}</span> },
     { key: 'unit', header: t('materialCompletion.unit'), width: '60px', render: (r) => <span className="text-muted-foreground">{r.unitCode}</span> },
     { key: 'issued', header: t('materialCompletion.issued'), align: 'right', render: (r) => num(r.issued) },
+    { key: 'used', header: t('materialCompletion.used'), align: 'right', render: (r) => num(r.used) },
     { key: 'returned', header: t('materialCompletion.returned'), align: 'right', render: (r) => num(r.returned) },
     { key: 'movedIn', header: t('materialCompletion.movedIn'), align: 'right', render: (r) => num(r.movedIn) },
     { key: 'movedOut', header: t('materialCompletion.movedOut'), align: 'right', render: (r) => num(r.movedOut) },
@@ -52,6 +54,7 @@ const WorkOrderMaterialCompletion: React.FC = () => {
     <div className="min-h-screen bg-surface-canvas print:bg-transparent" data-testid="material-completion-page">
       <PrintActionBar title={`${title} ${row.wo_number ?? ''}`.trim()} onBack={back} printLabel={t('materialCompletion.print')} backLabel={t('materialCompletion.back')} />
       <main className="p-4 sm:p-6 print:p-0">
+        <div className="mx-auto mb-4 max-w-4xl print:hidden"><WorkOrderMaterialProgressBanner workOrderId={row.id} /></div>
         <PrintDocument>
           <PrintHeader orgName={orgName} documentTitle={title} documentNumber={row.wo_number ?? ''} metaItems={[
             { label: t('materialCompletion.workOrder'), value: row.title ?? '' },
@@ -64,14 +67,14 @@ const WorkOrderMaterialCompletion: React.FC = () => {
                   <tr key={x.unitCode} className="break-inside-avoid" data-testid="material-completion-total">
                     <th scope="row" className="py-2 px-3 text-left text-sm font-semibold">{i === 0 ? t('materialCompletion.totals') : ''}</th>
                     <td className="py-2 px-3 text-sm text-muted-foreground">{x.unitCode}</td>
-                    <td className="py-2 px-3 text-sm text-right">{num(x.issued)}</td><td className="py-2 px-3 text-sm text-right">{num(x.returned)}</td>
+                    <td className="py-2 px-3 text-sm text-right">{num(x.issued)}</td><td className="py-2 px-3 text-sm text-right">{num(x.used)}</td><td className="py-2 px-3 text-sm text-right">{num(x.returned)}</td>
                     <td className="py-2 px-3 text-sm text-right">{num(x.movedIn)}</td><td className="py-2 px-3 text-sm text-right">{num(x.movedOut)}</td>
                     <td className="py-2 px-3 text-sm text-right">{num(x.countedDifference)}</td><td className="py-2 px-3 text-sm text-right font-semibold">{num(x.balance)}</td>
                     {showValue && <><td /><td /></>}
                   </tr>))}
                 {data.valueTotals && (
                   <tr className="border-t border-border break-inside-avoid" data-testid="material-completion-value-totals">
-                    <th scope="row" colSpan={8} className="py-2 px-3 text-left text-sm font-semibold">{t('materialCompletion.valueTotal')}</th>
+                    <th scope="row" colSpan={9} className="py-2 px-3 text-left text-sm font-semibold">{t('materialCompletion.valueTotal')}</th>
                     <td className="py-2 px-3 text-sm text-right font-semibold">{money(data.valueTotals.issued)}</td>
                     <td className="py-2 px-3 text-sm text-right font-semibold">{money(data.valueTotals.balance)}</td>
                   </tr>)}

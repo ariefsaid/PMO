@@ -457,6 +457,7 @@
   "SVY_NEEDS_SHEET": "Lampirkan lembar survei sebelum mengonfirmasi survei ini.",
   "SVY_NEEDS_SHEET_detail": "Lampirkan lembar survei yang ditandatangani atau tercatat (dan dokumen mutu bila ada), lalu konfirmasi.",
   "CLR_DOC_TYPE": "Pilih salah satu jenis dokumen milik Anda untuk orang.",
+  "CLR_FILE": "Berkas harus milik orang ini. Lampirkan dari daftar periksa orang tersebut.",
   "OPN_NOT_ADMIN": "Hanya Admin yang dapat memuat stok awal. Minta Admin melakukannya.",
   "OPN_ROW_INVALID": "Ada sel di baris ini yang tidak valid. Periksa tanggal, arah dan jumlah sesuai templat, lalu pilih berkas lagi.",
   "OPN_ROW_INVALID_figures": "Baris {{row}} memiliki sel yang tidak valid. Periksa tanggal, arah dan jumlahnya sesuai templat, lalu pilih berkas lagi.",

@@ -19,17 +19,24 @@ export interface ClearanceItemInput {
   /** Omitted = leave the target alone / no target; null clears it (the database then clears `target_set_at`). */
   target_days?: number | null;
 }
-export type ClearanceState = 'done' | 'expiring' | 'expired' | 'missing';
+/** `waiting`: a record with no done date, an expected date or a reason (2901). Not done, so it never counts toward cleared. */
+export type ClearanceState = 'done' | 'expiring' | 'expired' | 'missing' | 'waiting';
 export interface PersonChecklistRow {
   item_id: string; name: string; is_required: boolean; sort_order: number;
   done_on: string | null; expires_on: string | null; note: string | null; state: ClearanceState;
   /** Set when the item is linked to a document type: the dates then come from the person's document (1612). */
   document_type_id: string | null; document_type_name: string | null;
+  /** Waiting items: the date the client expects it; the client's own reference; the proof file's storage path (2901). */
+  expected_on: string | null; reference: string | null; file_path: string | null;
 }
 export interface ClearanceSummaryRow { person_id: string; required_count: number; satisfied_count: number; cleared: boolean }
 /** One person's item that carries a due day, with the database's own overdue answer (#2800, `person_clearance_due`). */
 export interface PersonClearanceDueRow { personId: string; itemId: string; dueOn: string | null; overdue: boolean }
-export interface ClearanceStateInput { done_on: string; expires_on: string | null; note: string | null }
+/** `done_on: null` records the item as waiting (needs `expected_on` or a `note`). The extra fields are sent only when given. */
+export interface ClearanceStateInput {
+  done_on: string | null; expires_on: string | null; note: string | null;
+  expected_on?: string | null; reference?: string | null; file_path?: string | null;
+}
 
 function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
 
@@ -88,6 +95,7 @@ export async function listPersonChecklist(personId: string): Promise<PersonCheck
     done_on: row.done_on ?? null, expires_on: row.expires_on ?? null, note: row.note ?? null,
     state: row.state as ClearanceState,
     document_type_id: row.document_type_id ?? null, document_type_name: row.document_type_name ?? null,
+    expected_on: row.expected_on ?? null, reference: row.reference ?? null, file_path: row.file_path ?? null,
   }));
 }
 
@@ -97,6 +105,20 @@ export async function saveClearanceState(personId: string, itemId: string, input
   if (error) fail(error);
   if (updated?.length) return;
   const { error: insertError } = await supabase.from('person_clearances').insert({ person_id: personId, item_id: itemId, ...input });
+  if (insertError) fail(insertError);
+}
+/**
+ * One action for several items (#3159): the same date done, expiry and note on each. Items that already have a record are
+ * updated in one write, the rest inserted in one. Item ids are the person's own checklist items; RLS decides the rest.
+ */
+export async function recordClearanceStates(personId: string, itemIds: string[], input: ClearanceStateInput): Promise<void> {
+  if (itemIds.length === 0) return;
+  const { data: updated, error } = await supabase.from('person_clearances').update(input).eq('person_id', personId).in('item_id', itemIds).select('item_id');
+  if (error) fail(error);
+  const have = new Set((updated ?? []).map((r) => r.item_id));
+  const missing = itemIds.filter((id) => !have.has(id));
+  if (missing.length === 0) return;
+  const { error: insertError } = await supabase.from('person_clearances').insert(missing.map((item_id) => ({ person_id: personId, item_id, ...input })));
   if (insertError) fail(insertError);
 }
 export async function clearClearanceState(personId: string, itemId: string): Promise<void> {

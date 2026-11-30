@@ -1,0 +1,3 @@
+# 2878: the payables list's set-based hold read (#3232) — a client-callable definer reader,
+# org- and membership-scoped, refusing light accounts. Proven by 2916_payables_bill_hold.test.sql.
+payables_bill_hold

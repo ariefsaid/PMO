@@ -4,13 +4,13 @@ import { Button, Icon, useToast } from '@/src/components/ui';
 import { FileInput } from '@/src/components/ui/FormFields';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import type { IncidentFileRow, IncidentRow } from '@/src/lib/db/incidents';
+import { INCIDENT_FILE_ACCEPT, type IncidentFileRow, type IncidentRow } from '@/src/lib/db/incidents';
 import { useIncidentEvidenceMutations } from '@/src/hooks/useIncidents';
 
 /**
- * The photos and documents on one issue (#2521, FR-SIL-010): the raise photos and the close proof, each opened through a
+ * The photos, videos and documents on one issue (#2521, FR-SIL-010): the raise photos and the close proof, each opened through a
  * short-lived signed link. Whoever may add evidence (reporter, assignee, manager — the database decides) gets an
- * "Add photo" button that opens the phone camera. Up to 10 raise files and 5 close files, 15 MB each.
+ * "Add photo" button that opens the phone camera. Up to 10 raise files and 5 close files, photos 15 MB and videos 50 MB each.
  */
 export const IncidentEvidence: React.FC<{
   incident: Pick<IncidentRow, 'id' | 'org_id'>;
@@ -67,12 +67,12 @@ export const IncidentEvidence: React.FC<{
         <div className="mt-3">
           <FileInput
             ref={input}
-            accept="image/*"
+            accept={INCIDENT_FILE_ACCEPT}
             capture="environment"
             multiple
             hidden
             data-testid="incident-evidence-input"
-            aria-label={t('form.addPhoto', 'Add photo')}
+            aria-label={t('form.addPhoto', 'Add photo or video')}
             onChange={(e) => {
               const picked = Array.from(e.target.files ?? []);
               e.target.value = '';
@@ -81,7 +81,7 @@ export const IncidentEvidence: React.FC<{
           />
           <Button type="button" variant="outline" size="sm" loading={upload.isPending} onClick={() => input.current?.click()}>
             <Icon name="plus" />
-            {t('form.addPhoto', 'Add photo')}
+            {t('form.addPhoto', 'Add photo or video')}
           </Button>
         </div>
       )}
