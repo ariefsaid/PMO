@@ -3,6 +3,7 @@
 -- the organisation, membership, field-account and plan-switch checks are unchanged.
 -- Rollback: rollback/2876_lead_engineer_revenue_plan_down.sql
 -- drops: wo_revenue_plan_vs_actual(uuid,date,date,date) | "or public.actor_holds_job_role('planner')) then -- mut:sr_plan_read" | the read test also admits the Lead Engineer job role
+-- drops: wo_revenue_plan_vs_actual(uuid,date,date,date) | "or public.actor_holds_job_role('planner')) then" | the same line, comment trimmed: the parenthesis moves after the Lead Engineer test
 
 create or replace function public.wo_revenue_plan_vs_actual(p_work_order uuid, p_as_of date default null, p_from date default null, p_to date default null)
   returns jsonb
