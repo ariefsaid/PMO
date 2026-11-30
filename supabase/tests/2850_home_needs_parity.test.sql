@@ -288,6 +288,7 @@ select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs(
 
 -- Hidden-price full member: the home offers their own queues, with no company money sources.
 reset role;
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 update organizations set hide_prices_from_requesters = true where id = '28500000-0000-0000-0000-00000000000a';
 update profiles set built_in_role = 'quantity_surveyor' where id = '28500000-0000-0000-0000-0000000000a5';
 set local role authenticated;

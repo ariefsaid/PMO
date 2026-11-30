@@ -41,6 +41,16 @@ const pack = {
 };
 const h = vi.hoisted(() => ({ dash: null as unknown, win: null as unknown, pack: { months: [] as string[], rows: [] as unknown[], totals: [] as unknown[] }, procurementList: vi.fn(), erpPurchases: vi.fn(), supplierTotals: vi.fn() }));
 
+vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
+  const { homeNeedsSnapshot, homeNeedsHookFixture } = await import("@/src/test/homeNeedsSnapshot");
+  const { useSupplierPayablesTotals } = await import("@/src/hooks/useProcurements");
+  return { useHomeNeedsSnapshot: () => {
+    const fixture = homeNeedsHookFixture(homeNeedsSnapshot({ dashboard: h.dash }));
+    const supplier = useSupplierPayablesTotals("2026-10-27");
+    return { ...fixture, read: (key: string) => key === "supplierTotals" ? supplier : fixture.read(key) };
+  } };
+});
+
 // Ready to pay / payables ageing read linked accounting documents (L12); none linked here.
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({
   useUnbilledWorkOrders: () => ({ data: { totals: [], incompleteCount: 0 }, isPending: false, isError: false, refetch: vi.fn() }),
