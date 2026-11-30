@@ -29,6 +29,11 @@ vi.mock('@/src/lib/i18n/index', async (importOriginal) => {
   return { ...actual, initI18n: async () => actual.i18next };
 });
 
+vi.mock('@/src/lib/db/homeNeeds', async () => {
+  const { figureAgreementHomeNeeds } = await import('@/src/test/figureAgreementRepositoryMock');
+  return { readHomeNeeds: figureAgreementHomeNeeds };
+});
+
 vi.mock('@/src/lib/repositories', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/lib/repositories')>();
   const { createFigureAgreementRepositoryModule } = await import('@/src/test/figureAgreementRepositoryMock');

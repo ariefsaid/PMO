@@ -84,7 +84,8 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const odooOffline = odoo && odooUnreachable;
   const odooCommands = useOdooRevenueCommandsForInvoices(invoiceId ? [invoiceId] : (data ?? []).map((invoice) => invoice.id), odoo);
   const { data: paymentRows = NONE } = useIncomingPayments(undefined, embedded || mode === 'erp');
-  const { data: profileRows = NONE } = useAssignableProfiles();
+  // The people list only names authors in the invoice rows: one invoice record never shows it.
+  const { data: profileRows = NONE } = useAssignableProfiles({ enabled: !invoiceId });
   const profilesById = useMemo(() => new Map(profileRows.map((profile) => [profile.id, profile])), [profileRows]);
   const { day: organizationToday, isError: orgDayError, retry: retryOrgDay } = useFxOrgDay(true);
   const orgCurrency = useOrgCurrency();
