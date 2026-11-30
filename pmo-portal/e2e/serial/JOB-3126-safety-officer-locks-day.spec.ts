@@ -18,7 +18,6 @@ test('JOB-3126 the safety officer locks a safety day the site supervisor started
   let switchTouched = false;
   let projectId = '';
   let workOrderId = '';
-  let dayId = '';
   try {
     switchBefore = Boolean(need('org switch read', await svc.from('organizations').select('safety_records_enabled').eq('id', ORG_ID).single()).safety_records_enabled);
     ok('org switch on', await svc.from('organizations').update({ safety_records_enabled: true }).eq('id', ORG_ID));
@@ -28,7 +27,7 @@ test('JOB-3126 the safety officer locks a safety day the site supervisor started
       org_id: ORG_ID, project_id: projectId, title: `${run} pipe run`, status: 'Issued',
       issued_at: new Date().toISOString(), order_value: 1000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD',
     }).select('id').single()).id;
-    dayId = need('day', await svc.from('safety_days').insert({ org_id: ORG_ID, project_id: projectId, work_order_id: workOrderId, work_date: orgToday(), author_id: starter.id }).select('id').single()).id;
+    const dayId = need('day', await svc.from('safety_days').insert({ org_id: ORG_ID, project_id: projectId, work_order_id: workOrderId, work_date: orgToday(), author_id: starter.id }).select('id').single()).id;
 
     await officer.signIn(page);
     await page.goto(`/safety-days/${dayId}`);

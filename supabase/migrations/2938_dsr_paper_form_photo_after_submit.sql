@@ -1,12 +1,14 @@
 -- #3162: validation needs the paper-form photo; a submitted report takes it without being withdrawn first.
 -- Only the paper-form kind, only by the author or an enterer, and the photo rows stay undeletable once submitted.
 create or replace function public.dsr_photo_addable(p_report uuid, p_kind text) returns boolean
-language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce(exists (select 1 from public.daily_site_reports d
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+  perform public.assert_not_light();
+  return coalesce(exists (select 1 from public.daily_site_reports d
     where d.id = p_report and d.org_id = public.auth_org_id() and public.is_active_member()
       and (d.author_id = auth.uid() or public.dsr_may_enter(d.project_id))
-      and (d.status in ('draft','returned') or (d.status = 'submitted' and p_kind = 'paper_form'))), false)
-$$;
+      and (d.status in ('draft','returned') or (d.status = 'submitted' and p_kind = 'paper_form'))), false);
+end $$;
 revoke all on function public.dsr_photo_addable(uuid, text) from public, anon;
 grant execute on function public.dsr_photo_addable(uuid, text) to authenticated;
 
