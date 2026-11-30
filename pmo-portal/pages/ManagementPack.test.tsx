@@ -50,7 +50,7 @@ const renderPage = () => {
 };
 
 describe('Management pack money display (#1260, #1437)', () => {
-  it('leaves the earned-and-billed reads to their section below the table (read when it comes near)', () => {
+  it('leaves the earned-and-billed reads to their section below the table (read when it comes near or the browser is idle)', () => {
     vi.mocked(useManagementPackEarned).mockClear();
     state.pack = null;
     renderPage();

@@ -4,7 +4,7 @@ import { Card, CardHead, CardPad, ListState } from '@/src/components/ui';
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useManagementPackEarned } from '@/src/hooks/useManagementPackEarned';
-import { useNearViewport } from '@/src/hooks/useNearViewport';
+import { useNearOrIdle } from '@/src/hooks/useNearViewport';
 import { projectEarnedBilled, type Figure } from '@/src/lib/earnedBilledProfit';
 import { moneyUnits, type ExactMoney } from '@/src/lib/projectFinances';
 import { EarnedBilledTable, type EbCell, type EbTableRow } from '@/src/components/finance/EarnedBilledTable';
@@ -90,9 +90,9 @@ const EarnedSection: React.FC = () => {
   );
 };
 
-/** The section sits under the pack table, so its reads (the switch, the earned rows, the roll-ups) start when it comes near. */
+/** The section sits under the pack table, so its reads (the switch, the earned rows, the roll-ups) start when it comes near or once the browser is idle after the first screen. */
 const ManagementPackEarned: React.FC = () => {
-  const [ref, near] = useNearViewport();
+  const [ref, near] = useNearOrIdle();
   return near ? <EarnedSection /> : <div ref={ref} data-testid="pack-earned-pending" />;
 };
 

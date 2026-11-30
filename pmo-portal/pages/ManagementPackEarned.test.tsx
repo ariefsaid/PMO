@@ -82,7 +82,7 @@ describe('useManagementPackEarned (the reads, started by the page beside the pac
   });
 });
 
-it('reads nothing until the section comes near the visible edge, then reads and shows it', () => {
+it('reads nothing with the first render; reads and shows the section once it comes near', () => {
   let fire: ((entries: Array<{ isIntersecting: boolean }>) => void) | undefined;
   class StubObserver { constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) { fire = cb; } observe() {} disconnect() {} }
   vi.stubGlobal('IntersectionObserver', StubObserver);

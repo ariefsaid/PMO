@@ -115,7 +115,7 @@ const renderAtWithI18n = () =>
   );
 
 describe('ExpenseClaimDetail', () => {
-  it('reads the receipts card only once it comes near the visible edge', () => {
+  it('reads the receipts card after the first render, not with it', () => {
     let fire: ((entries: Array<{ isIntersecting: boolean }>) => void)[] = [];
     class StubObserver { constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) { fire.push(cb); } observe() {} disconnect() {} }
     vi.stubGlobal('IntersectionObserver', StubObserver);
