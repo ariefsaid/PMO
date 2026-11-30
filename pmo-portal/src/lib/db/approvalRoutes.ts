@@ -6,7 +6,7 @@ interface RouteRpcRow {
   procurement_id: string;
   route: ApprovalRoute['route'];
   reason: ApprovalRoute['reason'];
-  approvers: { id: string; full_name: string }[] | null;
+  approvers: { id: string; full_name: string; for_name?: string | null }[] | null;
   request_amount: number | string;
   line_budget: number | string | null;
   line_used: number | string | null;
@@ -30,7 +30,7 @@ async function getProcurementApprovalRoutes(ids: string[]): Promise<ApprovalRout
     procurementId: r.procurement_id,
     route: r.route,
     reason: r.reason,
-    approvers: (r.approvers ?? []).map((a) => ({ id: a.id, fullName: a.full_name })),
+    approvers: (r.approvers ?? []).map((a) => ({ id: a.id, fullName: a.full_name, forName: a.for_name ?? null })),
     requestAmount: Number(r.request_amount),
     lineBudget: num(r.line_budget),
     lineUsed: num(r.line_used),

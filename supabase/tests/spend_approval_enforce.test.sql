@@ -263,8 +263,8 @@ select is((select count(*)::int from notifications where owner_id = '02343000-00
 select is(
   (select detail - 'to' - 'break_glass' - 'budget_category' from audit_events
     where action = 'procurement.approval_route' and entity_id = '02343000-0000-0000-0000-000000000401'),
-  '{"route":"project","reason":"within_budget","request_amount":400,"line_budget":1000,"line_used":0}'::jsonb,
-  'AC-APR-015: the approval records its route, reason and the line figures');
+  '{"route":"project","reason":"within_budget","request_amount":400,"line_budget":1000,"line_used":0,"acting_for":[]}'::jsonb,
+  'AC-APR-015: the approval records its route, reason and the line figures (and that nobody stood in, 2910)');
 select is(
   (select detail->>'break_glass' from audit_events
     where action = 'procurement.approval_route' and entity_id = '02343000-0000-0000-0000-000000000406'),

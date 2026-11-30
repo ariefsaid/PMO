@@ -101,7 +101,7 @@ create temp table figures_seen (who text, figures jsonb) on commit drop;
 create temp table gate_seen (who text, v text) on commit drop;
 grant all on route_seen, figures_seen, gate_seen to authenticated;
 create or replace function pg_temp.see_route(p_who text) returns void language sql as $$
-  insert into route_seen select p_who, r.* from public.spend_approval_route('27510000-0000-0000-0000-00000000000a',
+  insert into route_seen select p_who, r.route, r.reason, r.approver_ids, r.line_budget, r.line_used from public.spend_approval_route('27510000-0000-0000-0000-00000000000a',
     '27510000-0000-0000-0000-0000000000d2', 'Labor', 100, 'IDR', null) r;
   insert into figures_seen select p_who, f.figures from public.spend_approval_project_figures(array['27510000-0000-0000-0000-0000000000d2'::uuid]) f;
 $$;

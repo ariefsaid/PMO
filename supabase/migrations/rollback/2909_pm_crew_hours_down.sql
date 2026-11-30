@@ -1,0 +1,65 @@
+-- Back to the 2822 body: no hours-only rows.
+CREATE OR REPLACE FUNCTION public.work_order_cost_amounts(p_project_id uuid)
+ RETURNS TABLE(source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid, occurred_on date, reference text, currency text, amount text, reason text, quantity numeric, quantity_unit text, person_id uuid, labour_class_id uuid)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path = public, pg_temp
+AS $function$
+declare
+  v_org uuid := public.auth_org_id();
+  v_cur text;
+  v_pm boolean;
+  v_eng boolean;
+begin
+  perform public.assert_not_light();
+  if not public.is_active_member() or public.auth_role() is null
+     or (public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager') and not public.wo_cost_engineer_read(p_project_id)) then
+    raise exception 'not authorized' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.projects p where p.id = p_project_id and p.org_id = v_org) or not public.project_money_in_scope(p_project_id) then
+    raise exception 'project not found' using errcode = 'P0002';
+  end if;
+  select o.default_currency into v_cur from public.organizations o where o.id = v_org;
+  v_pm := public.auth_role() = 'Project Manager' or public.auth_role() not in ('Admin', 'Executive', 'Finance');   -- the engineer reads masked, like a Project Manager   -- mut:rr_eng_mask
+  v_eng := public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager');   -- reaching here through the engineer key only
+
+  -- the engineer reads only the work orders they work on (the project-wide and unattributed lines stay out of their read)
+  return query select q.* from (
+  with priced as (select * from public.labour_cost_priced_lines(p_project_id))
+  , cls as (select * from public.labour_cost_class_lines(p_project_id))
+  -- 1721: class-priced labour lines (costed attendance days). Per row, except a Project Manager's priced money.
+  select l.source, l.record_id, p_project_id, l.work_order_id, l.discipline_id, l.occurred_on, null::text,
+         case when l.amount is null then null::text else v_cur end, l.amount::text,
+         case when l.amount is null then 'no-rate' else 'counted' end, l.quantity, l.quantity_unit,
+         case when v_pm then null::uuid else l.worker_id end, l.class_id
+    from cls l
+   where not v_pm or l.amount is null
+  union all
+  -- 1933: a Project Manager's class-priced money is one row per source, work order and discipline, with no class and no
+  -- quantity, so no class rate can be read from amount over quantity. Its sum is the per-row sum Admin, Executive and Finance read.
+  select l.source, null::uuid, p_project_id, l.work_order_id, l.discipline_id, null::date, null::text, v_cur,
+         sum(l.amount)::text, 'counted', null::numeric, l.quantity_unit, null::uuid, null::uuid               -- mut:pm_mask
+    from cls l
+   where v_pm and l.amount is not null
+   group by l.source, l.work_order_id, l.discipline_id, l.quantity_unit
+  union all
+  select b.source, b.record_id, b.project_id, b.work_order_id, b.discipline_id, b.occurred_on, b.reference, b.currency,
+         b.amount, b.reason, b.quantity, b.quantity_unit, b.person_id, null::uuid
+    from public.work_order_cost_amounts_pre_labour(p_project_id) b
+   where not (b.source = 'timesheet_entry' and exists (select 1 from priced x where x.entry_id = b.record_id))
+  union all
+  select 'timesheet_entry', x.entry_id, p_project_id, x.work_order_id, x.discipline_id, x.entry_date, null::text, v_cur,
+         x.amount::text, 'counted', x.hours, 'hours', x.person_id, x.class_id
+    from priced x
+   where not v_pm
+  union all
+  select 'timesheet_entry', null::uuid, p_project_id, x.work_order_id, x.discipline_id, null::date, null::text, v_cur,
+         sum(x.amount)::text, 'counted', sum(x.hours), 'hours', null::uuid, x.class_id
+    from priced x
+   where v_pm
+   group by x.work_order_id, x.discipline_id, x.class_id
+  ) q
+  where not v_eng or q.work_order_id in (select public.actor_engineer_work_orders());   -- mut:rr_eng_wo_filter
+end $function$;
+
+

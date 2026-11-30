@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import type { TFunction } from 'i18next';
-import { mayDecideRoutedApproval, approvalRouteNote, type ApprovalRoute } from './approvalRoute';
+import { mayDecideRoutedApproval, approvalRouteNote, approverName, type ApprovalRoute } from './approvalRoute';
 
 // Minimal t: returns the fallback, interpolating {{x}} from the options object.
 const t = ((key: string, opt?: string | Record<string, string>) => {
@@ -45,6 +45,17 @@ describe('AC-APR-030 mayDecideRoutedApproval', () => {
   });
   it('AC-APR-010: a request only an Admin may decide is decidable by an Admin', () => {
     expect(mayDecideRoutedApproval(route({ route: 'admin', approvers: [] }), 'u-x', true)).toBe(true);
+  });
+});
+
+describe('2910 approverName', () => {
+  it('names a stand-in for the person they stand in for, and anyone else by name alone', () => {
+    expect(approverName({ id: 'u-b', fullName: 'Budi', forName: 'Ana Approver' }, t)).toBe('Budi for Ana Approver');
+    expect(approverName({ id: 'u-a', fullName: 'Ana Approver' }, t)).toBe('Ana Approver');
+  });
+  it('the route note names a stand-in as standing in', () => {
+    const note = approvalRouteNote(route({ approvers: [{ id: 'u-b', fullName: 'Budi', forName: 'Ana Approver' }] }), 'Materials', t);
+    expect(note).toContain('Budi for Ana Approver');
   });
 });
 

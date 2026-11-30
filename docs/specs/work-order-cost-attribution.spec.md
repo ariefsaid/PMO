@@ -38,6 +38,10 @@
   row rules.
 - **FR-WCA-050** The forms that create these records shall offer a work-order picker (the project's open work
   orders) and a discipline picker, built on the shared Combobox, in English and Bahasa Indonesia.
+- **FR-WCA-041** (#2822, OD-SCOPE-3 amendment) Where a reader sees class-priced labour money per work order only, the
+  read shall add crew hours per source and work order (no money, class, discipline, record, date or person) for the
+  project's own Project Manager and Deputy Project Manager only; the engineer read and other readers get no such rows.
+  Proof: `supabase/tests/2909_pm_crew_hours.test.sql` (PMCH-007..009).
 - **NFR-WCA-001** Project totals shall be unchanged by attribution.
 - **NFR-WCA-002** A second organisation shall read none of these records and change none of them.
 

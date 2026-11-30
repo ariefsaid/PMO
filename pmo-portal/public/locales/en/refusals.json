@@ -263,6 +263,7 @@
   "RSV_OFF": "Reservations are not turned on.",
   "RSV_OVERDRAW": "The reservation holds less than the request uses.",
   "RSV_WORK_ORDER": "The work order is closed or cancelled.",
+  "STAND_IN_SPENDING": "Only the person away, or an Admin, decides whether a stand-in covers spending, and only for an active stand-in at the person's access level or below.",
   "STK_ACTOR": "Only an active member of this organisation can post stock.",
   "STK_ARCHIVED": "This record is archived.",
   "STK_BACKDATE": "Only an Admin can date a movement more than 31 days back, and no one can date one in the future.",

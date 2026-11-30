@@ -636,6 +636,7 @@ export type Database = {
       }
       approval_stand_ins: {
         Row: {
+          covers_spending: boolean
           created_at: string
           created_by: string
           delegator_id: string
@@ -648,6 +649,7 @@ export type Database = {
           starts_on: string
         }
         Insert: {
+          covers_spending?: boolean
           created_at?: string
           created_by: string
           delegator_id: string
@@ -660,6 +662,7 @@ export type Database = {
           starts_on: string
         }
         Update: {
+          covers_spending?: boolean
           created_at?: string
           created_by?: string
           delegator_id?: string
@@ -38699,6 +38702,10 @@ export type Database = {
       set_po_needed_by_required: { Args: { p_on: boolean }; Returns: boolean }
       set_procurement_needed_by: { Args: { p_id: string; p_needed_by: string | null; p_lines?: Json | null }; Returns: boolean }
       po_needed_by_required_from_of: { Args: { p_org: string }; Returns: string }
+      set_stand_in_covers_spending: {
+        Args: { p_covers: boolean; p_id: string }
+        Returns: undefined
+      }
       set_stock_handover_scope: { Args: { p_scope: string }; Returns: string }
       set_stock_proof_timing: { Args: { p_timing: string }; Returns: string }
       stock_handover_scope_of: { Args: { p_org: string }; Returns: string }

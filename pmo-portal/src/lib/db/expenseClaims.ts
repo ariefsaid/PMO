@@ -300,7 +300,7 @@ export async function getExpenseAdvanceOutstanding(advanceId: string): Promise<n
 }
 
 interface RouteRpcRow {
-  claim_id: string; route: string; reason: string; approvers: { id: string; full_name: string }[] | null;
+  claim_id: string; route: string; reason: string; approvers: { id: string; full_name: string; for_name?: string | null }[] | null;
   request_amount: number | string; line_budget: number | string | null; line_used: number | string | null;
   is_exception: boolean | null;
 }
@@ -313,7 +313,7 @@ export async function getExpenseClaimRoutes(ids: string[]): Promise<ExpenseClaim
     claimId: r.claim_id,
     route: r.route as ExpenseClaimRoute['route'],
     reason: r.reason as ExpenseClaimRoute['reason'],
-    approvers: (r.approvers ?? []).map((a) => ({ id: a.id, fullName: a.full_name })),
+    approvers: (r.approvers ?? []).map((a) => ({ id: a.id, fullName: a.full_name, forName: a.for_name ?? null })),
     requestAmount: Number(r.request_amount),
     lineBudget: r.line_budget == null ? null : Number(r.line_budget),
     lineUsed: r.line_used == null ? null : Number(r.line_used),
