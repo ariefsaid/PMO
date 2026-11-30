@@ -702,8 +702,8 @@ of a work order.
 with an owner and a due date, closed by its owner with a note and proof. A check never blocks Issue; the Issue confirm names the
 checks still open (#2898).
 
-**Standard checks for a new work order** — an organisation's list of checks, each naming a job role and a number of days, copied onto
-every new Draft as tasks. When exactly one active person holds the role the task is theirs; otherwise it starts unassigned.
+**Standard checks for a new work order** — the organisation's "Checks" task template, applied automatically when a work order is
+captured as a Draft (#3194). Each check names a job role and a number of days.
 
 **Cancel reason** (work order) — the reason recorded when a work order is cancelled (3 to 500 characters), shown on the work order
 and kept in its history.
@@ -1071,6 +1071,25 @@ purchase). Reaching it closes the linked task.
 **System close** — the database setting a linked task to Done when its record reaches an end state, with a stored closing reason; the history names whoever moved the record (or no one for a service sync), and a task a person closed carries no such reason.
 
 **Open task** — a task that is not Done, archived or tombstoned.
+
+### Task templates (#3194)
+
+**Task template** — an organisation's named, reusable group of tasks about one record type (project, work order, purchase or
+claim), with subtasks one level deep, the order between its tasks, and an owner rule and timing per task. Only an Admin defines one.
+_Avoid_: checklist template, task list template
+
+**Owner rule** — who a template task goes to: nobody, a person named on the record (for example the work order's responsible
+person), or the one active holder of a job role. No holder, or several, leaves the task unassigned.
+
+**Anchor** — the date a template task's timing counts from: a date on the record (for example the work order's start) or the day
+the template is applied. An empty anchor leaves the task without dates.
+
+**Apply (a template)** — create, from a template, one task group on the record's project, named "<record>: <template>", with
+every task, subtask and order copied. A copy: editing or archiving the template never changes tasks already created.
+_Avoid_: instantiate, run
+
+**Automatic trigger** — the event that applies a template without anyone asking: a work order captured, or a project created.
+Every other template is applied on demand from the Tasks tab (Create ▸ Create from template).
 ### Work-order sections (#2576)
 
 **Section** (child of a work order; the organisation's own word comes from the terminology dictionary) — an optional part
