@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError } from '@/src/lib/appError';
 import type { Role } from '@/src/auth/AuthContext';
+import type { Json } from '@/src/lib/supabase/database.types';
 
 /** One kind's rows exactly as that kind's own list read returned them (PostgREST row shape). */
 type RawRows = Record<string, unknown>[];
@@ -31,6 +32,10 @@ export interface ApprovalsInboxRaw {
   invoiceTier?: string;
 }
 
+const isRow = (v: Json | undefined): v is { [key: string]: Json | undefined } => typeof v === 'object' && v !== null && !Array.isArray(v);
+const rowsOf = (v: Json | undefined): RawRows | undefined => (Array.isArray(v) ? v.filter(isRow) : undefined);
+const flagOf = (v: Json | undefined): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
+
 /** `viewRole` is the role the page narrowed the timesheet manager queue by; the database still decides which rows exist. */
 export async function readApprovalsInbox(viewRole: Role | null): Promise<ApprovalsInboxRaw> {
   const { data, error } = viewRole
@@ -40,7 +45,16 @@ export async function readApprovalsInbox(viewRole: Role | null): Promise<Approva
   if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.failed)) {
     throw new AppError('Approvals inbox unavailable', 'PGRST103');
   }
-  return data as unknown as ApprovalsInboxRaw;
+  return {
+    failed: data.failed.filter((kind): kind is string => typeof kind === 'string'),
+    decisions: rowsOf(data.decisions), standing: flagOf(data.standing), material: rowsOf(data.material),
+    acceptances: rowsOf(data.acceptances), leave: rowsOf(data.leave), medical: rowsOf(data.medical), medicalCanEnter: flagOf(data.medicalCanEnter),
+    timesheets: rowsOf(data.timesheets), reopenable: rowsOf(data.reopenable),
+    procurements: rowsOf(data.procurements), procurementRoutes: rowsOf(data.procurementRoutes),
+    expenses: rowsOf(data.expenses), expenseRoutes: rowsOf(data.expenseRoutes),
+    imprestPlans: rowsOf(data.imprestPlans), imprestReplenishments: rowsOf(data.imprestReplenishments),
+    invoices: rowsOf(data.invoices), invoiceTier: typeof data.invoiceTier === 'string' ? data.invoiceTier : undefined,
+  };
 }
 
 type RowKind = 'decisions' | 'material' | 'acceptances' | 'leave' | 'medical' | 'timesheets' | 'reopenable' | 'procurements'
