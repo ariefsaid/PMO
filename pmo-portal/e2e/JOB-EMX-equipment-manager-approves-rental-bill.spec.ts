@@ -18,7 +18,7 @@ test('AC-EMX-001 an equipment manager approves the held rental bill an equipment
     ok('organisation', await db.from('organizations').insert({ id: orgId, name: tag, built_in_roles_enabled: true }));
     manager = await createJobRoleUser(db, orgId, 'equipment_manager');
     const admin = await jobRoleUser({ jobRole: 'administrator', role: 'Admin', org: orgId, service: db, run: tag, displayName: 'Journey Admin' });
-    const officer = await jobRoleUser({ jobRole: 'equipment_officer', role: 'Engineer', org: orgId, service: db, run: tag, displayName: 'Journey Equipment Officer' });
+    const officer = await jobRoleUser({ jobRole: 'equipment_officer', role: 'Engineer', org: orgId, service: db, displayName: 'Journey Equipment Officer' });
     loginIds.push(admin.id, officer.id);
     const adminClient = serviceClient('emx fixture admin');
     ok('Admin sign-in', await adminClient.auth.signInWithPassword({ email: admin.email, password: admin.password }));
