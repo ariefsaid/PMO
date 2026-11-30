@@ -5,18 +5,20 @@
  * Goal oracle: the figures on the need card are the ones the checklist implies, and the need ends as Met.
  */
 import { test, expect } from '@playwright/test';
-import { signIn, visibleToast } from './helpers';
+import { visibleToast } from './helpers';
+import { roleJobUser } from './support/roleJobUser';
 import { need, orgToday, ORG_ID, serviceClient } from './support/jobJourney';
 import { seedWorkOrder } from './support/crewJourney';
 
 test.setTimeout(180_000);
 const must = need('AC-MPN-010');
 const db = serviceClient('AC-MPN-010');
-const run = `E2E-MPN-${Date.now()}`;
+let run = '';
 let projectId = ''; let positionId = ''; let itemId = ''; let workerA = ''; let workerB = '';
-const nameA = `${run} Dewi`; const nameB = `${run} Eka`;
+let nameA = ''; let nameB = '';
 
 test.beforeEach(async () => {
+  run = `E2E-MPN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`; nameA = `${run} Dewi`; nameB = `${run} Eka`;
   ({ projectId } = await seedWorkOrder(db, 'AC-MPN-010', run, 'A'));
   positionId = must('position', await db.from('cost_disciplines').insert({ org_id: ORG_ID, code: run.slice(-18), name: `${run} Welder` }).select('id').single()).id;
   itemId = must('item', await db.from('clearance_items').insert({ org_id: ORG_ID, name: `${run} induction`, is_required: true }).select('id').single()).id;
@@ -30,8 +32,11 @@ test.afterEach(async () => {
   await db.from('cost_disciplines').update({ archived_at: new Date().toISOString() }).eq('id', positionId);
 });
 
-test('AC-MPN-010 a need shows filled, in progress and open from the checklist and ends as met', async ({ page }) => {
-  await signIn(page, 'admin@acme.test');
+// 8.7: the people function does this: the HR Manager and the HR Officer, each on their own login (the need is theirs to record and read, not an Administrator's).
+for (const hrRole of ['hr_manager', 'hr_officer'] as const) test(`AC-MPN-010 a ${hrRole} records a need that shows filled, in progress and open from the checklist and ends as met`, async ({ page }) => {
+  const hr = await roleJobUser(db, hrRole, `mpn-${hrRole}-${Date.now()}`);
+  try {
+  await hr.signIn(page);
   await page.goto('/crews?view=manpower');
   await page.getByRole('button', { name: 'Record a need' }).first().click();
   const form = page.getByRole('dialog');
@@ -65,4 +70,5 @@ test('AC-MPN-010 a need shows filled, in progress and open from the checklist an
   await drawer.getByRole('button', { name: 'Mark as met' }).click();
   await expect(visibleToast(page, 'Marked as met')).toBeVisible({ timeout: 15_000 });
   await expect(drawer.getByText('Met', { exact: true })).toBeVisible();
+  } finally { await hr.cleanup(); }
 });

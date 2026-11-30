@@ -1,7 +1,9 @@
 // @e2e-isolation: self-isolated — unique issue type and cleanup; the overdue job is run through a test-only SQL call against the local DB.
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { login, pickComboboxOption } from './helpers';
+import { pickComboboxOption } from './helpers';
+import { roleJobUser } from './support/roleJobUser';
+import { serviceClient } from './support/jobFixtures';
 import { addIssueType, cleanSiteIssue } from './siteIssueFixture';
 
 /**
@@ -10,7 +12,9 @@ import { addIssueType, cleanSiteIssue } from './siteIssueFixture';
  *
  */
 let issueType = '';
-test.afterEach(async () => { await cleanSiteIssue(issueType); });
+let officer: Awaited<ReturnType<typeof roleJobUser>> | undefined;
+let manager: Awaited<ReturnType<typeof roleJobUser>> | undefined;
+test.afterEach(async () => { await cleanSiteIssue(issueType); await officer?.cleanup(); await manager?.cleanup(); officer = undefined; manager = undefined; });
 
 test.setTimeout(180_000);
 
@@ -21,7 +25,10 @@ function sql(statement: string): string {
 test('AC-SIL-014: an issue is raised, assigned, goes late, is escalated, and closes with a close photo', async ({ page }) => {
   const type = issueType = `E2E-Lifecycle-${crypto.randomUUID()}`;
   await addIssueType(type);
-  await login(page, 'pm@acme.test');
+  // 3.3.3: the safety officer (HES: raises and follows site issues) raises it, not an access-level login.
+  officer = await roleJobUser(serviceClient('AC-SIL-014'), 'safety_officer', `sil014-${crypto.randomUUID().slice(0, 8)}`);
+  manager = await roleJobUser(serviceClient('AC-SIL-014'), 'project_manager', `sil014-pm-${crypto.randomUUID().slice(0, 8)}`);
+  await officer.signIn(page);
   await page.goto('/incidents');
   await page.getByRole('button', { name: /file incident/i }).click();
   const dialog = page.getByRole('dialog');
@@ -44,7 +51,10 @@ test('AC-SIL-014: an issue is raised, assigned, goes late, is escalated, and clo
   await expect(page.getByTestId('incident-escalated')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('incident-pills')).toContainText(/overdue/i);
 
-  // Investigate, then close: a High issue needs a close photo.
+  // Investigate, then close: a High issue needs a close photo. Moving it on is a manager's act, so the Project Manager takes it from here.
+  const incidentUrl = page.url();
+  await manager.signIn(page);
+  await page.goto(incidentUrl);
   await page.getByTestId('incident-advance').click();
   await page.getByRole('dialog').getByRole('button', { name: /start investigating/i }).click();
   await expect(page.getByTestId('incident-pills')).toHaveAttribute('data-status', 'Investigating', { timeout: 20_000 });
