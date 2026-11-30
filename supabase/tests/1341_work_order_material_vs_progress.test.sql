@@ -6,7 +6,7 @@
 -- Done value = 40x10 + 20x30 = 1000 of 4000 = progress 25.0. Rod allowance 100 (line holds the full BoQ quantity), 60 issued.
 begin;
 create extension if not exists pgtap;
-select plan(25);
+select plan(27);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('26741000-0000-0000-0000-00000000010a', 'MIP Org', 'IDR', 'UTC'), ('26741000-0000-0000-0000-00000000010b', 'MIP Other', 'IDR', 'UTC');
@@ -35,7 +35,8 @@ insert into stock_items (id, org_id, code, name, unit_id) values
 insert into boq_material_allowances (org_id, boq_item_id, item_id, planned_quantity) values
   ('26741000-0000-0000-0000-00000000010a', '26741000-0000-0000-0000-000000001201', '26741000-0000-0000-0000-000000001311', 100);
 insert into stock_warehouses (id, org_id, code, name, kind, project_id) values
-  ('26741000-0000-0000-0000-000000001801', '26741000-0000-0000-0000-00000000010a', 'CEN', 'Central', 'central', null);
+  ('26741000-0000-0000-0000-000000001801', '26741000-0000-0000-0000-00000000010a', 'CEN', 'Central', 'central', null),
+  ('26741000-0000-0000-0000-000000001802', '26741000-0000-0000-0000-00000000010a', 'SITE', 'Site store', 'site', '26741000-0000-0000-0000-0000000001d1');
 
 -- Confirmed acceptance of 40 on L1 (written directly: the fixture, not the path under test).
 insert into work_order_acceptances (id, org_id, project_id, work_order_id, acceptance_date, is_final, status, prepared_by, confirmed_by, confirmed_at, confirm_basis)
@@ -110,6 +111,13 @@ select public.create_stock_document('{"kind":"return","warehouse_id":"26741000-0
 select is(pg_temp._item('ROD', 'issued_qty'), '40', 'AC-MIP-006 net issued is 60 less the 20 returned');
 select is(pg_temp._item('ROD', 'issued_pct'), '40.0', 'AC-MIP-006 issued share 40.0');
 select is(pg_temp._item('ROD', 'warn'), 'false', 'AC-MIP-006 gap 15.0 under threshold 34.9 does not warn');
+
+-- ── AC-MIP-012 a move to the work order's site store counts as issued ────────────────────────────────────────────────
+select set_config('mipv.mv', public.create_stock_document('{"kind":"transfer","warehouse_id":"26741000-0000-0000-0000-000000001801","to_warehouse_id":"26741000-0000-0000-0000-000000001802"}'::jsonb,
+  '[{"item_id":"26741000-0000-0000-0000-000000001311","quantity":10}]'::jsonb, true)::text, true);
+select public.set_cost_attribution('stock_document', array[current_setting('mipv.mv')::uuid], '26741000-0000-0000-0000-000000001401', null);
+select is(pg_temp._item('ROD', 'issued_qty'), '50', 'AC-MIP-012 the 10 moved to the site store join the 40 net issued');
+select is(pg_temp._item('ROD', 'issued_pct'), '50.0', 'AC-MIP-012 issued share 50.0');
 
 -- ── AC-MIP-009 no lines ────────────────────────────────────────────────────────────────────────────────────────────
 select is(public.get_work_order_material_vs_progress('26741000-0000-0000-0000-000000001402')->'progress_pct', 'null'::jsonb, 'AC-MIP-009 a work order with no lines has no progress share');

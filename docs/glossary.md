@@ -425,6 +425,8 @@ _Avoid_: "live connection" unqualified — always name the leg.
 
 **Project progress entry** — a dated monthly record of a project's percent complete and an optional note.
 
+**Material completion (issued, used, left)** — a work order's printable material report (#3132). *Issued* is what reached the work order, whether moved to its site store or issued directly; *used* is what was consumed from stock (issue entries); *left* is what remains at its site stores. Issued less used, plus returns and counted differences, equals left, so issued never reads 0 after a move to the site store. The warning that compares the issued share with the work order's progress reads the same issued figure.
+
 **Work order** — a client's purchase order against a project, with an order value, tax basis and a Draft, Issued, Closed or Cancelled status; it is the commitment that billing and acceptance run against.
 
 **Work order area** and **work order group** — two optional, organisation-owned lists (an Admin adds, renames and archives entries; nothing is coded). A work order names at most one area and one group; the project work-order list can be grouped by either. An archived entry leaves the pickers but stays on the work orders that already name it.
