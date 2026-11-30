@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
@@ -451,6 +451,16 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     expect(h.createPaymentMutate).toHaveBeenCalledWith(expect.objectContaining({
       salesInvoiceId: 'si-1', paidAmount: 610_000, receivedAmount: 610_000, date: TODAY(),
     }));
+  });
+
+  it('#3139 after a payment on a PMO invoice, the confirmation names the invoice and its new status', async () => {
+    h.invoices.data = [openInvoice];
+    h.invoices.refetch.mockResolvedValueOnce({ data: [{ ...openInvoice, status: 'Paid', erp_outstanding_amount: 0 }] });
+    const user = userEvent.setup();
+    renderPage();
+    await pickInvoice(user);
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Payment received. INV-2610070001 is now Paid.', undefined, 'success'));
   });
 
   it('AC-NAR-003 (DD-NAR-17) an amount above the balance is accepted and sent as entered', async () => {

@@ -96,3 +96,14 @@ export const TERMINAL_STATUSES: RequestStatus[] = ['client_accepted', 'client_de
 export function limitReached(count: number, limit: number | null): boolean {
   return limit !== null && count >= limit;
 }
+
+/**
+ * #3136 — the over-contract lines of ONE work order (allocated to it; a lump-sum line is never over in quantity), and those a new
+ * request can still name (no open request yet). The work order's section and the request dialog both read this, so they agree.
+ */
+export function overLinesOnWorkOrder<R extends { boq_item_id: string; open_request_id: string | null; earning_basis: string }>(
+  rows: ReadonlyArray<R>, allocatedIds: ReadonlySet<string>,
+): { over: R[]; raisable: R[] } {
+  const over = rows.filter((r) => allocatedIds.has(r.boq_item_id) && r.earning_basis === 'unit_rate');
+  return { over, raisable: over.filter((r) => !r.open_request_id) };
+}

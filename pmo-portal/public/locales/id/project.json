@@ -245,6 +245,7 @@
         "errors": {
           "claimWithdrawn": "Tagihan ini telah ditarik. Invoice-nya tidak dapat diterbitkan.",
           "stagesIncomplete": "Selesaikan semua tahap penagihan klaim ini sebelum menerbitkan invoice-nya.",
+          "stagesIncompleteNamed": "Selesaikan tahap penagihan berikut sebelum menerbitkan invoice: {{stages}}.",
           "alreadyInvoiced": "Tagihan ini sudah memiliki invoice.",
           "erpRaiseInFlight": "Invoice untuk tagihan ini masih diterbitkan di ERP. Tunggu sampai selesai.",
           "noClient": "Proyek ini belum punya klien untuk ditagih. Atur klien proyek terlebih dahulu.",
@@ -427,6 +428,8 @@
           "noFile": "Dokumen ini belum memiliki berkas.",
           "otherProject": "Dokumen harus milik proyek ini.",
           "generic": "Tahap tidak dapat disimpan. Coba lagi.",
+          "role": "Peran Anda tidak dapat mencatat tahap ini.",
+          "notFound": "Tahap ini sudah tidak ada. Muat ulang halaman.",
           "alreadySkipped": "Tahap ini sudah ditandai tidak diperlukan.",
           "notSkippable": "Tahap ini tidak dapat ditandai tidak diperlukan.",
           "skipReason": "Berikan alasan 3 sampai 500 karakter."

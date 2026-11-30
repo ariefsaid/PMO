@@ -77,10 +77,18 @@ describe('DailyTargetView (#2672)', () => {
     expect(screen.queryByTestId('wo-daily-projected-gap')).toBeNull();
   });
   it('AC-WDT-006 names reports not yet validated apart from actual', () => {
-    state.query = ok(target());
+    // A day with validated revenue and one more report waiting (a day with only waiting reports reads "Waiting for validation", #3133).
+    state.query = ok(target({ days: [day({}), day({ date: '2026-12-02', actual: '30.00', gap: '-70.00', pendingReports: 1 })] }));
     render(<DailyTargetView workOrderId="w" />);
     expect(screen.getByTestId('wo-daily-pending')).toBeTruthy();
     expect(screen.getByTestId('wo-daily-row-2026-12-02').textContent).toContain('1 not yet validated');
+  });
+  it('#3133 a day whose only revenue waits for validation reads as waiting, never as 0 or a gap of the whole target', () => {
+    state.query = ok(target());
+    render(<DailyTargetView workOrderId="w" />);
+    const row = screen.getByTestId('wo-daily-row-2026-12-02');
+    expect(row.textContent).toContain('Waiting for validation');
+    expect(row.textContent).not.toMatch(/behind/i);
   });
   it('AC-WDT-008 a month with no target says "No target entered", not a zero gap', () => {
     state.query = ok(target({ hasTarget: false, mtdTarget: '0.00', mtdGap: '80.00', monthTarget: '0.00', days: [day({ hasTarget: false, target: '0.00', gap: '80.00' })] }));

@@ -1060,6 +1060,13 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     expect((within(drawer).getByText('Due now').parentElement as HTMLElement)).toHaveTextContent(/IDR\s?560,000/);
   });
 
+  it('#3138: the retention held links to the claim where its release is scheduled', () => {
+    h.invoices.data = [nativeInvoice({ status: 'Unpaid', received_date: '2026-10-12', erp_outstanding_amount: 610_000, erp_payment_terms_days: 30, retention_held: 50_000 })];
+    renderPage('/finance/receivables?open=si-n1', true);
+    const drawer = screen.getByRole('dialog');
+    expect(within(drawer).getByRole('link', { name: 'Schedule the release' })).toHaveAttribute('href', '/projects/proj-1/contract?open=si-n1&openType=billingClaim');
+  });
+
   it('AC-RET-005 an invoice with no retention shows no due-now split', () => {
     h.invoices.data = [nativeInvoice({ status: 'Unpaid', received_date: '2026-10-12', erp_outstanding_amount: 610_000, erp_payment_terms_days: 30 })];
     renderPage('/finance/receivables?open=si-n1', true);
