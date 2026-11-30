@@ -38,6 +38,11 @@ vi.mock('@/src/lib/repositories', () => ({
   },
 }));
 
+vi.mock("@/src/lib/db/homeNeeds", async () => {
+  const { homeNeedsSnapshot } = await import("@/src/test/homeNeedsSnapshot");
+  return { readHomeNeeds: () => Promise.resolve(homeNeedsSnapshot()) };
+});
+
 import { useNeedsYou } from './useNeedsYou';
 
 describe('PM home purchase read', () => {
@@ -46,8 +51,6 @@ describe('PM home purchase read', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(QueryClientProvider, { client }, children);
     const { result } = renderHook(() => useNeedsYou('Project Manager'), { wrapper });
     await waitFor(() => expect(result.current.isPending).toBe(false));
-    const leanReads = h.useProcurements.mock.calls.filter(([opts]) => opts?.lean === true);
-    expect(leanReads.length).toBeGreaterThan(0);
-    expect(leanReads.every(([opts]) => opts?.enabled === false)).toBe(true);
+    expect(h.useProcurements).not.toHaveBeenCalled();
   });
 });

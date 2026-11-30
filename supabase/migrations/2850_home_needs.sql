@@ -19,6 +19,12 @@ begin
   if not public.is_active_member() or public.actor_is_light() or v_org is null or v_uid is null then
     raise exception 'Home queues require an active full member' using errcode = '42501';
   end if;
+  -- Presentation may differ from the real role only for the existing demo Admin view-as control.
+  if v_home_role is distinct from v_role and not (v_role = 'Admin' and exists (
+    select 1 from public.organizations o where o.id = v_org and o.lifecycle_state = 'demo'
+  )) then
+    raise exception 'Home role is unavailable' using errcode = '42501';
+  end if;
 
   -- Each source is isolated just as it was when it had its own HTTP request.
   begin

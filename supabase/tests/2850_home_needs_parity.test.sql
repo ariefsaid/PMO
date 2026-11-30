@@ -239,5 +239,105 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is(jsonb_array_length(public.my_home_needs()->'sources'->'approvals')::bigint, 9::bigint, 'Leave off: the module-disabled arm adds nothing — 2+2+3+1+1, no leave rows');
 
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is(public.my_home_needs()->'failed', '[]'::jsonb, 'Admin: every source answered');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='material' order by 1$actual$, $legacy$select 'material:' || request_id as key from public.mrq_waiting_for_me() order by 1$legacy$, 'Admin: material rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='work_order_acceptance' order by 1$actual$, $legacy$select 'work_order_acceptance:' || id as key from public.acceptances_awaiting_my_confirmation() order by 1$legacy$, 'Admin: work_order_acceptance rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='leave' order by 1$actual$, $legacy$select 'leave:' || id as key from public.leave_requests_visible() where can_decide order by 1$legacy$, 'Admin: leave rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='medical_release' order by 1$actual$, $legacy$select 'medical_release:' || id as key from public.medical_releases_visible() where status='Pending' and can_decide order by 1$legacy$, 'Admin: medical_release rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in (select distinct kind from public.my_waiting_decisions()) order by 1$actual$, $legacy$select kind || ':' || record_id from public.my_waiting_decisions() order by 1$legacy$, 'Admin: all database-listed decision rows agree');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+select is(public.my_home_needs()->'failed', '[]'::jsonb, 'Executive: every source answered');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='material' order by 1$actual$, $legacy$select 'material:' || request_id as key from public.mrq_waiting_for_me() order by 1$legacy$, 'Executive: material rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='work_order_acceptance' order by 1$actual$, $legacy$select 'work_order_acceptance:' || id as key from public.acceptances_awaiting_my_confirmation() order by 1$legacy$, 'Executive: work_order_acceptance rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='leave' order by 1$actual$, $legacy$select 'leave:' || id as key from public.leave_requests_visible() where can_decide order by 1$legacy$, 'Executive: leave rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='medical_release' order by 1$actual$, $legacy$select 'medical_release:' || id as key from public.medical_releases_visible() where status='Pending' and can_decide order by 1$legacy$, 'Executive: medical_release rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in (select distinct kind from public.my_waiting_decisions()) order by 1$actual$, $legacy$select kind || ':' || record_id from public.my_waiting_decisions() order by 1$legacy$, 'Executive: all database-listed decision rows agree');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a3","role":"authenticated"}';
+select is(public.my_home_needs()->'failed', '[]'::jsonb, 'PM: every source answered');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='material' order by 1$actual$, $legacy$select 'material:' || request_id as key from public.mrq_waiting_for_me() order by 1$legacy$, 'PM: material rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='work_order_acceptance' order by 1$actual$, $legacy$select 'work_order_acceptance:' || id as key from public.acceptances_awaiting_my_confirmation() order by 1$legacy$, 'PM: work_order_acceptance rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='leave' order by 1$actual$, $legacy$select 'leave:' || id as key from public.leave_requests_visible() where can_decide order by 1$legacy$, 'PM: leave rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='medical_release' order by 1$actual$, $legacy$select 'medical_release:' || id as key from public.medical_releases_visible() where status='Pending' and can_decide order by 1$legacy$, 'PM: medical_release rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in (select distinct kind from public.my_waiting_decisions()) order by 1$actual$, $legacy$select kind || ':' || record_id from public.my_waiting_decisions() order by 1$legacy$, 'PM: all database-listed decision rows agree');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a4","role":"authenticated"}';
+select is(public.my_home_needs()->'failed', '[]'::jsonb, 'Finance: every source answered');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='material' order by 1$actual$, $legacy$select 'material:' || request_id as key from public.mrq_waiting_for_me() order by 1$legacy$, 'Finance: material rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='work_order_acceptance' order by 1$actual$, $legacy$select 'work_order_acceptance:' || id as key from public.acceptances_awaiting_my_confirmation() order by 1$legacy$, 'Finance: work_order_acceptance rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='leave' order by 1$actual$, $legacy$select 'leave:' || id as key from public.leave_requests_visible() where can_decide order by 1$legacy$, 'Finance: leave rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='medical_release' order by 1$actual$, $legacy$select 'medical_release:' || id as key from public.medical_releases_visible() where status='Pending' and can_decide order by 1$legacy$, 'Finance: medical_release rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in (select distinct kind from public.my_waiting_decisions()) order by 1$actual$, $legacy$select kind || ':' || record_id from public.my_waiting_decisions() order by 1$legacy$, 'Finance: all database-listed decision rows agree');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a5","role":"authenticated"}';
+select is(public.my_home_needs()->'failed', '[]'::jsonb, 'Engineer: every source answered');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='material' order by 1$actual$, $legacy$select 'material:' || request_id as key from public.mrq_waiting_for_me() order by 1$legacy$, 'Engineer: material rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='work_order_acceptance' order by 1$actual$, $legacy$select 'work_order_acceptance:' || id as key from public.acceptances_awaiting_my_confirmation() order by 1$legacy$, 'Engineer: work_order_acceptance rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='leave' order by 1$actual$, $legacy$select 'leave:' || id as key from public.leave_requests_visible() where can_decide order by 1$legacy$, 'Engineer: leave rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='medical_release' order by 1$actual$, $legacy$select 'medical_release:' || id as key from public.medical_releases_visible() where status='Pending' and can_decide order by 1$legacy$, 'Engineer: medical_release rows agree with legacy source');
+select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in (select distinct kind from public.my_waiting_decisions()) order by 1$actual$, $legacy$select kind || ':' || record_id from public.my_waiting_decisions() order by 1$legacy$, 'Engineer: all database-listed decision rows agree');
+
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array['expense:28500000-0000-0000-0000-0000000000a8','expense:28500000-0000-0000-0000-0000000000a9','imprest:plan:28500000-0000-0000-0000-0000000000e5','imprest:rep:28500000-0000-0000-0000-0000000000ec','imprest:rep:28500000-0000-0000-0000-0000000000ee','invoice:28500000-0000-0000-0000-0000000000f1','timesheets:28500000-0000-0000-0000-0000000000d5','timesheets:28500000-0000-0000-0000-0000000000d6']::text[], 'Admin: exact eligible legacy client-composed keys');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array['expense:28500000-0000-0000-0000-0000000000a8','expense:28500000-0000-0000-0000-0000000000a9','expense:28500000-0000-0000-0000-0000000000aa','timesheets:28500000-0000-0000-0000-0000000000d6','timesheets:28500000-0000-0000-0000-0000000000d8']::text[], 'Executive: exact eligible legacy client-composed keys');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a3","role":"authenticated"}';
+select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array['expense:28500000-0000-0000-0000-0000000000a8','expense:28500000-0000-0000-0000-0000000000a9','expense:28500000-0000-0000-0000-0000000000aa','imprest:plan:28500000-0000-0000-0000-0000000000e5','imprest:plan:28500000-0000-0000-0000-0000000000e6','timesheets:28500000-0000-0000-0000-0000000000d5']::text[], 'PM: exact eligible legacy client-composed keys');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a4","role":"authenticated"}';
+select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array['expense:28500000-0000-0000-0000-0000000000a8','expense:28500000-0000-0000-0000-0000000000a9','expense:28500000-0000-0000-0000-0000000000aa','imprest:plan:28500000-0000-0000-0000-0000000000e5','imprest:plan:28500000-0000-0000-0000-0000000000e6','imprest:rep:28500000-0000-0000-0000-0000000000ec','imprest:rep:28500000-0000-0000-0000-0000000000ed','invoice:28500000-0000-0000-0000-0000000000f1','invoice:28500000-0000-0000-0000-0000000000f2']::text[], 'Finance: exact eligible legacy client-composed keys');
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a5","role":"authenticated"}';
+select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array[]::text[], 'Engineer: exact eligible legacy client-composed keys');
+
+-- Hidden-price full member: the home offers their own queues, with no company money sources.
+reset role;
+update organizations set hide_prices_from_requesters = true where id = '28500000-0000-0000-0000-00000000000a';
+update profiles set built_in_role = 'quantity_surveyor' where id = '28500000-0000-0000-0000-0000000000a5';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a5","role":"authenticated"}';
+select is(public.actor_may_see_prices_now(), false, 'fixture is a full member without price right');
+select is((public.my_home_needs()->'sources') ?| array['dashboard','salesInvoices','supplierTotals','workOrders','budgetReview','pmBudgetPositions'], false, 'hidden-price member receives no money sources');
+select throws_ok($sql$select public.my_home_needs('Finance')$sql$, '42501', 'Home role is unavailable', 'presentation parameter cannot select a higher access home');
+
+-- The two site-cash caps precede self-exclusion, exactly as the old client list.
+reset role;
+insert into imprest_plans (org_id, float_id, month, status, author_id, submitted_at)
+select '28500000-0000-0000-0000-00000000000a', '28500000-0000-0000-0000-0000000000f1',
+       ('1990-01-01'::date + make_interval(months => g))::date, 'Submitted',
+       case when g = 0 then '28500000-0000-0000-0000-0000000000a1'::uuid else '28500000-0000-0000-0000-0000000000a5'::uuid end,
+       '1990-01-01'::timestamptz + make_interval(days => g)
+  from generate_series(0, 201) g;
+insert into imprest_replenishments (org_id, float_id, kind, number, status, amount, requested_by, requested_at)
+select '28500000-0000-0000-0000-00000000000a', '28500000-0000-0000-0000-0000000000f1', 'replenishment',
+       'CAP-' || g, 'Requested', 1,
+       case when g = 0 then '28500000-0000-0000-0000-0000000000a1'::uuid else '28500000-0000-0000-0000-0000000000a5'::uuid end,
+       '1990-01-01'::timestamptz + make_interval(days => g)
+  from generate_series(0, 201) g;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is((select count(*) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' like 'imprest:plan:%'), 199::bigint, 'plan cap precedes author exclusion');
+select is((select count(*) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' like 'imprest:rep:%'), 199::bigint, 'replenishment cap precedes requester exclusion');
+
+-- AC-S21-004: preserve the sole-member exception; adding a second active member removes it.
+reset role;
+update work_order_acceptances set prepared_by = '28500000-0000-0000-0000-0000000000a1'
+ where id = '28500000-0000-0000-0000-000000000dc1';
+update profiles set status = 'inactive'
+ where org_id = '28500000-0000-0000-0000-00000000000a' and id <> '28500000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is((public.my_home_needs()->'counts'->>'work_order_acceptance')::int, 1, 'sole Admin preparer sees own BAST');
+reset role;
+update profiles set status = 'active' where id = '28500000-0000-0000-0000-0000000000a4';
+set local role authenticated;
+select is(coalesce((public.my_home_needs()->'counts'->>'work_order_acceptance')::int, 0), 0, 'second active member excludes own BAST');
+reset role;
+update profiles set status = 'inactive' where id = '28500000-0000-0000-0000-0000000000a1';
+update work_order_acceptances set prepared_by = '28500000-0000-0000-0000-0000000000a4'
+ where id = '28500000-0000-0000-0000-000000000dc1';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a4","role":"authenticated"}';
+select is((public.my_home_needs()->'counts'->>'work_order_acceptance')::int, 1, 'sole Finance preparer sees own BAST');
+reset role;
+update profiles set status = 'active' where id = '28500000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+select is(coalesce((public.my_home_needs()->'counts'->>'work_order_acceptance')::int, 0), 0, 'second active member excludes Finance own BAST');
 select * from finish();
 rollback;

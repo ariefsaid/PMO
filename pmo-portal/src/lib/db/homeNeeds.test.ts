@@ -22,3 +22,14 @@ it('AC-S21-003 an absent snapshot is unknown, never an empty queue', async () =>
   h.rpc.mockResolvedValue({ data: null, error: null });
   await expect(readHomeNeeds()).rejects.toThrow();
 });
+
+it('rejects a malformed partial snapshot rather than losing failure state', async () => {
+  h.rpc.mockResolvedValue({ data: { sources: {} }, error: null });
+  await expect(readHomeNeeds()).rejects.toThrow('Home queues unavailable');
+});
+
+it('passes a presentation role while keeping the database as the access authority', async () => {
+  h.rpc.mockResolvedValue({ data: { sources: {}, failed: [], counts: {} }, error: null });
+  await readHomeNeeds('Engineer');
+  expect(h.rpc.mock.calls).toEqual([['my_home_needs', { p_home_role: 'Engineer' }]]);
+});

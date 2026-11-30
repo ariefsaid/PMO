@@ -4,7 +4,7 @@ import type { Json } from '@/src/lib/supabase/database.types';
 import type { Role } from '@/src/auth/AuthContext';
 
 export interface HomeNeedsSnapshot {
-  sources: Record<string, Json>;
+  sources: Record<string, Json | undefined>;
   failed: string[];
   counts: Record<string, number>;
 }
@@ -15,8 +15,17 @@ export async function readHomeNeeds(homeRole?: Role): Promise<HomeNeedsSnapshot>
     ? await supabase.rpc('my_home_needs', { p_home_role: homeRole })
     : await supabase.rpc('my_home_needs');
   if (error) throw new AppError(error.message, error.code);
-  if (!data || typeof data !== 'object' || Array.isArray(data) || !('sources' in data)) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)
+    || !data.sources || typeof data.sources !== 'object' || Array.isArray(data.sources)
+    || !Array.isArray(data.failed) || !data.failed.every((source) => typeof source === 'string')
+    || !data.counts || typeof data.counts !== 'object' || Array.isArray(data.counts)) {
     throw new AppError('Home queues unavailable', 'PGRST103');
   }
-  return data as unknown as HomeNeedsSnapshot;
+  const counts = Object.fromEntries(Object.entries(data.counts).map(([kind, count]) => {
+    if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) {
+      throw new AppError('Home queues unavailable', 'PGRST103');
+    }
+    return [kind, count];
+  }));
+  return { sources: data.sources, failed: data.failed.filter((source): source is string => typeof source === 'string'), counts };
 }

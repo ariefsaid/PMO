@@ -67,6 +67,13 @@ vi.mock('@/src/lib/repositories', () => ({
   },
 }));
 
+vi.mock("@/src/lib/db/homeNeeds", async () => {
+  const { homeNeedsSnapshot } = await import("@/src/test/homeNeedsSnapshot");
+  return { readHomeNeeds: () => Promise.resolve(homeNeedsSnapshot({
+    approvals: h.timesheetsAwaiting.map((row) => ({ key: `timesheets:${(row as { id: string }).id}`, kind: "timesheets", createdAt: "2026-10-20", row })),
+  }, [...(h.procurements.isError ? ["procurement"] : []), ...(h.timesheetsAwaitingFails ? ["timesheets"] : [])], { timesheets: h.timesheetsAwaiting.length })) };
+});
+
 import { useNeedsYou } from './useNeedsYou';
 
 function renderNeeds(role = 'Executive') {

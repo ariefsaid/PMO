@@ -341,6 +341,8 @@ export function supplierInvoicesFromTotals(rows: SupplierPayablesTotal[] | undef
 const isCompanyRole = (role: Role | null): boolean => role === 'Executive' || role === 'Admin' || role === 'Finance';
 
 export interface NeedsYouResult {
+  /** The home figures reuse the snapshot's already-read sources. */
+  sourceRead?: ReturnType<typeof useHomeNeedsSnapshot>['read'];
   items: NeedsItem[];
   /** Role queues reused by layout C to place each exception beside its owning area. */
   areaItems: NeedsItem[];
@@ -489,6 +491,7 @@ export function useNeedsYou(role: Role | null): NeedsYouResult {
   const refetch = waiting.refetch;
 
   return {
+    sourceRead: read,
     items,
     areaItems,
     approvals: approvalsCount === undefined ? undefined : approvalPopulation,

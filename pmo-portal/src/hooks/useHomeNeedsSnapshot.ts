@@ -17,7 +17,7 @@ export function useHomeNeedsSnapshot(role: Role | null) {
   });
   const read = <T,>(key: string) => {
     const failed = query.isError || Boolean(query.data?.failed.includes(key));
-    const data = query.data?.sources[key] as T | undefined;
+    const data = failed ? undefined : query.data?.sources[key] as T | undefined;
     return {
       data,
       isPending: !failed && data === undefined,

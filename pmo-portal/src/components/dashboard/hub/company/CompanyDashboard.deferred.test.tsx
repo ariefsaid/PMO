@@ -35,6 +35,11 @@ const h = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/src/lib/db/homeNeeds", async () => {
+  const { homeNeedsSnapshot } = await import("@/src/test/homeNeedsSnapshot");
+  return { readHomeNeeds: async () => homeNeedsSnapshot({ dashboard: await h.reads.executive() }) };
+});
+
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({
   useUnbilledWorkOrders: () => ({ data: { totals: [], incompleteCount: 0 }, isPending: false, isError: false, refetch: vi.fn() }),
 }));
@@ -59,7 +64,7 @@ vi.mock('@/src/components/dashboard/restructure/useNeedsYou', async (importOrigi
   const actual = await importOriginal<typeof import('@/src/components/dashboard/restructure/useNeedsYou')>();
   return { ...actual, useNeedsYou: (...args: Parameters<typeof actual.useNeedsYou>) => {
     const result = actual.useNeedsYou(...args);
-    return h.needsSettled ? { ...result, isPending: false } : result;
+    return { ...result, isPending: !h.needsSettled };
   } };
 });
 vi.mock('@/src/hooks/useOrgSwitch', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useOrgSwitch')>()), useOrgSwitch: () => ({ data: true }) }));

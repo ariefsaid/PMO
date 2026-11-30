@@ -92,11 +92,11 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [afterFirstScreen, setAfterFirstScreen] = React.useState(false);
   const near = (seen: boolean) => !overview || seen || afterFirstScreen;
   // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
-  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, role);
+  const needs = useNeedsYou(role);
+  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, needs.sourceRead);
   // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
   const financeNear = near(billingNear) || figures.mayBeEmpty;
   const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;
-  const needs = useNeedsYou(role);
   // The executive dashboard read and the waits-on-you reads are the first screen's on any size of screen. Waiting on them, not on
   // every read in flight: shell reads and polling may never all be idle at once, which would hold the rest back for good.
   const firstScreenSettled = !figures.dashboardPending && !needs.isPending;

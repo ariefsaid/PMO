@@ -13,8 +13,7 @@ import { useSupplierPayablesTotals } from '@/src/hooks/useProcurements';
 import { useUnbilledWorkOrders } from '@/src/hooks/useWorkOrderBilling';
 import { useOrgCurrency, useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
-import { useHomeNeedsSnapshot } from '@/src/hooks/useHomeNeedsSnapshot';
-import type { Role } from '@/src/auth/AuthContext';
+import type { useHomeNeedsSnapshot } from '@/src/hooks/useHomeNeedsSnapshot';
 import { formatDashboardPercent, moneyFigure } from '@/src/lib/dashboardMoney';
 import { formatTileMoney, formatPercent } from '@/src/lib/format';
 import type { ManagementPack } from '@/src/lib/reports/managementPack';
@@ -282,10 +281,10 @@ export function exactFromDashboard(rows: Array<{ currency: string; contract_valu
 export interface FigureReads { figures: boolean; trend: boolean; sales: boolean }
 const ALL_READS: FigureReads = { figures: true, trend: true, sales: true };
 
-export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = ALL_READS, role: Role = 'Executive'): CompanyFiguresResult {
+export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = ALL_READS, sourceRead?: ReturnType<typeof useHomeNeedsSnapshot>['read']): CompanyFiguresResult {
   const { t } = useTranslation('dashboard');
-  const { read } = useHomeNeedsSnapshot(role);
-  const dashboard = read<ReturnType<typeof useDashboard>['data']>('dashboard');
+  const standaloneDashboard = useDashboard(!sourceRead);
+  const dashboard = sourceRead ? sourceRead<ReturnType<typeof useDashboard>['data']>('dashboard') : standaloneDashboard;
   // An organisation with no projects or purchases may be empty: the empty page needs every read to settle, so none is held back.
   const mayBeEmpty = Boolean(dashboard.data && !(dashboard.data.projects_by_status ?? []).some((row) => row.count > 0)
     && !(dashboard.data.procurements_by_status ?? []).some((row) => row.count > 0));
@@ -294,15 +293,18 @@ export function useCompanyFigures(period: DashboardPeriod, reads: FigureReads = 
   const orgCurrency = useOrgCurrency();
   const currencyState = useOrgCurrencyState();
   const orgDay = useFxOrgDay(true);
-  const invoices = read<ReturnType<typeof useOverdueInvoiceFacts>['data']>('salesInvoices');
+  const standaloneInvoices = useOverdueInvoiceFacts(!sourceRead);
+  const invoices = sourceRead ? sourceRead<ReturnType<typeof useOverdueInvoiceFacts>['data']>('salesInvoices') : standaloneInvoices;
   const payments = usePaidPaymentFacts(want(reads.figures));
   // #3045: the supplier figures come summed from the server (same rule, same rows), not as every purchase with its bills.
-  const supplierTotals = read<ReturnType<typeof useSupplierPayablesTotals>['data']>('supplierTotals');
+  const standaloneSupplierTotals = useSupplierPayablesTotals(orgDay.day, !sourceRead);
+  const supplierTotals = sourceRead ? sourceRead<ReturnType<typeof useSupplierPayablesTotals>['data']>('supplierTotals') : standaloneSupplierTotals;
   // Waiting on the organisation day is pending; a day that failed leaves the read idle, and the error is the day's.
   const supplierPending = orgDay.isPending || (supplierTotals.isPending && supplierTotals.fetchStatus !== 'idle');
   const supplierError = supplierTotals.isError || orgDay.isError;
   const supplierRetry = () => { void supplierTotals.refetch(); orgDay.retry(); };
-  const workOrders = read<ReturnType<typeof useUnbilledWorkOrders>['data']>('workOrders');
+  const standaloneWorkOrders = useUnbilledWorkOrders(!sourceRead);
+  const workOrders = sourceRead ? sourceRead<ReturnType<typeof useUnbilledWorkOrders>['data']>('workOrders') : standaloneWorkOrders;
   const dateRange = periodDateRange(period);
   const winRateRange = useMemo(() => ({ ...dateRange, key: `period:${period.from ?? ''}:${period.to ?? ''}` }), [dateRange, period.from, period.to]);
   // Until the organisation day settles the period has no bounds: reading then fetches a default window that is thrown away
