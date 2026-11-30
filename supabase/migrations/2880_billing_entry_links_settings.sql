@@ -4,6 +4,7 @@
 -- on, the client's own rule. SECURITY INVOKER, so the tables' own RLS (org scope, money-role restrictive policy) decides what the
 -- caller sees exactly as the two reads did. The other two columns are 2876's, unchanged. Writes nothing.
 -- Proven by supabase/tests/2880_billing_entry_links_settings.test.sql. Reverse: rollback/2880_billing_entry_links_settings_down.sql.
+-- drops: billing_entry_links() | "end, false)" | the board answer is no longer the last column, so the same line now ends with a comma
 begin;
 drop function public.billing_entry_links();
 create function public.billing_entry_links()
