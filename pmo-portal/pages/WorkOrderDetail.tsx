@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, ListState, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, Tabs, tabId, tabPanelId, useToast } from '@/src/components/ui';
+import { ConfirmDialog, ListState, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, Tabs, WhenNearViewport, tabId, tabPanelId, useToast } from '@/src/components/ui';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useAuth } from '@/src/auth/useAuth';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -284,16 +284,18 @@ const WorkOrderDetail: React.FC = () => {
       </div>
       <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
         <AreaNotes notes={notes} />
-        <RecordStack>
+        <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
           {area === 'scope' && <>
             <SiteCheckpointFlag workOrderId={row.id} />
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project.data?.project_manager_id ?? null} status={row.status} />
             <SiteLocationSection workOrderId={row.id} projectId={row.project_id} />
             <ScopeSection projectId={row.project_id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); }} />
-            <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
-            <WorkOrderCrewLink workOrderId={row.id} />
-            <SiteReportsSection workOrderId={row.id} />
+            <WhenNearViewport>
+              <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
+            </WhenNearViewport>
+            <WhenNearViewport><WorkOrderCrewLink workOrderId={row.id} /></WhenNearViewport>
+            <WhenNearViewport><SiteReportsSection workOrderId={row.id} /></WhenNearViewport>
           </>}
           {area === 'cost' && <>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}

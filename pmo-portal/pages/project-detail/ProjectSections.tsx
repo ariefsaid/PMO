@@ -69,7 +69,7 @@ const PipelineRecordBlocks: React.FC<{ project: ProjectWithRefs }> = ({ project 
 };
 
 /** The overview, led by the approved role-specific composition: money cockpit for finance roles, task lead for engineers. */
-const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean; onOpen: (a: Area) => void; /** The Activity panel (delivery projects only). */ activity?: React.ReactNode }> = ({ project, isPipeline, onOpen, activity }) => {
+const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean; onOpen: (a: Area) => void; deferDelivery?: boolean; /** The Activity panel (delivery projects only). */ activity?: React.ReactNode }> = ({ project, isPipeline, onOpen, activity, deferDelivery = false }) => {
   const { t } = useTranslation('project');
   const lens = useLens();
   const attention = useProjectAttention(project, lens);
@@ -90,6 +90,8 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
     : null, [isPipeline, project.id, chartMounted]);
   const openBudget = useCallback(() => onOpen('budget'), [onOpen]);
   const canSeeMoney = useMayViewProjectMoney();
+  const delivery = <div className={BELOW_FOLD}><DeliveryBlock projectId={project.id}>{curve}</DeliveryBlock><ProjectPerformance projectId={project.id} /></div>;
+  const deliverySection = deferDelivery ? <WhenNearViewport>{delivery}</WhenNearViewport> : delivery;
   if (isPipeline) {
     if (lens === 'delivery') {
       return (
@@ -133,7 +135,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
             A short list takes a third beside the wide timeline, not a full-width card. */}
         {/* A role that cannot see the milestones leaves the slot empty: it takes no gap, and the timeline spans the row like its neighbours. */}
         <div className="grid min-w-0 items-start gap-[var(--space-section)] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:has-[>[data-near-viewport=seen]:empty]:grid-cols-1 [&>[data-near-viewport=seen]:empty]:hidden">
-          <div className={BELOW_FOLD}><DeliveryBlock projectId={project.id}>{curve}</DeliveryBlock><ProjectPerformance projectId={project.id} /></div>
+          {deliverySection}
           <WhenNearViewport>
             <BillingMilestonesBlock projectId={project.id} />
           </WhenNearViewport>
@@ -152,7 +154,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
           {canSeeMoney && <div className="min-w-0"><MoneyBlock project={project} footer={<BillingMilestonesBlock projectId={project.id} empty="line" />} /></div>}
         </div>
         <CostBlock project={project} onOpenBudget={openBudget} showUnit={!canSeeMoney} />
-        <div className={BELOW_FOLD}><DeliveryBlock projectId={project.id}>{curve}</DeliveryBlock><ProjectPerformance projectId={project.id} /></div>
+        {deliverySection}
         {/* An empty milestones slot (its line lives in Money position) takes no gap. */}
         <WhenNearViewport>
           <BillingMilestonesBlock projectId={project.id} empty={canSeeMoney ? 'none' : 'panel'} />
@@ -314,7 +316,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
             ? <ListState variant="loading" shape="detail" rows={6} className="min-h-80" testId="project-detail-panel-loading" />
             : panel === 'overview'
             ? <OverviewContent project={project} isPipeline={isPipeline} onOpen={setArea}
-                activity={isPipeline ? null : <ActivityFooter projectId={project.id} initialOpen={area === 'activity'} />} />
+                deferDelivery={area === 'overview'} activity={isPipeline ? null : <ActivityFooter projectId={project.id} initialOpen={area === 'activity'} />} />
             : <AreaContent project={project} area={panel} onCountChange={onCountChange} />}
         </Suspended>
       </div>

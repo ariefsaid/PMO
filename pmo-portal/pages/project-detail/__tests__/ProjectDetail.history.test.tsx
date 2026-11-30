@@ -215,6 +215,12 @@ describe('Sales-history disclosure defers its read to opening (AC-PERF-002, plan
 });
 
 describe('ProjectDetail Activity drawer (AC-CHG-018)', () => {
+  it('opens Overview with the Activity drawer for the activity address', async () => {
+    await renderAt('/projects/p1/activity');
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    expect(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent).toMatch(/Overview/);
+    expect(screen.getByRole('dialog', { name: 'Activity' })).toBeInTheDocument();
+  });
   it('AC-CHG-018: the legacy /history route opens Overview with the Activity drawer open', async () => {
     await renderAt('/projects/p1/history');
 

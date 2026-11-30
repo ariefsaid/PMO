@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -48,7 +48,8 @@ vi.mock('./work-order-detail/QuantityChangesSection', () => ({ QuantityChangesSe
 vi.mock('./work-order-detail/WorkOrderChecksSection', () => ({ WorkOrderChecksSection: (p: { workOrderId: string }) => <div data-testid="wo-checks-stub">{p.workOrderId}</div> }));
 vi.mock('./work-order-detail/WorkOrderDecision', () => ({ useWorkOrderDecision: () => ({ primaryAction: undefined, menuItems: [], dialogs: null }) }));
 vi.mock('./work-order-detail/MissingSection', () => ({ MissingSection: () => null }));
-vi.mock('./work-order-detail/SiteReportsSection', () => ({ SiteReportsSection: () => null }));
+vi.mock('./work-order-detail/SiteReportsSection', () => ({ SiteReportsSection: () => <div data-testid="site-reports-stub" /> }));
+vi.mock('./work-order-detail/WorkOrderCrewLink', () => ({ WorkOrderCrewLink: () => <div data-testid="crew-stub" /> }));
 vi.mock('@/src/hooks/useBillingSteps', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useBillingSteps')>(), useWorkOrderSteps: vi.fn((workOrderId: string | undefined, enabled = true) => { h.reads.steps.push(workOrderId); h.on.steps = enabled; return { data: [], isLoading: false, isError: false, refetch: vi.fn() }; }) }));
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useBuiltInRoleName: () => (k: string) => k }));
@@ -118,6 +119,32 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  it('starts lower section reads only when the section approaches the viewport', () => {
+    const observers: Array<() => void> = [];
+    class Observer {
+      constructor(callback: IntersectionObserverCallback) {
+        observers.push(() => callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
+      }
+      observe() {} disconnect() {} unobserve() {} takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      renderPage();
+      expect(screen.queryByTestId('sections-stub')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
+      expect(observers).toHaveLength(3);
+      act(() => observers[0]());
+      expect(screen.getByTestId('sections-stub')).toHaveTextContent('w1');
+      expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
+      act(() => observers[1]());
+      expect(screen.getByTestId('crew-stub')).toBeInTheDocument();
+      act(() => observers[2]());
+      expect(screen.getByTestId('site-reports-stub')).toBeInTheDocument();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('#2919 every route prefetch is also read by the work order page on its first render', async () => {
     const record = await vi.importActual<typeof import('@/src/hooks/useWorkOrderRecord')>('@/src/hooks/useWorkOrderRecord');
     vi.mocked(useWorkOrder).mockImplementationOnce(record.useWorkOrder);

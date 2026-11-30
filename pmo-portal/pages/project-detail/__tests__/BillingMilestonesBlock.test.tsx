@@ -10,12 +10,12 @@ import { formatCurrency, formatDay } from '@/src/lib/format';
 type Q = { data: unknown[] | undefined; isPending: boolean; isError: boolean; refetch: ReturnType<typeof vi.fn> };
 const q = (data: unknown[] | undefined = []): Q => ({ data, isPending: false, isError: false, refetch: vi.fn() });
 const h = vi.hoisted(() => ({
-  list: {} as Q, billing: {} as Q, age: {} as Q, role: 'Finance' as string,
+  list: {} as Q, billing: {} as Q, age: {} as Q, role: 'Finance' as string, reads: [] as string[],
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => h.list }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({
-  useWorkOrderBilling: () => h.billing,
-  useWorkOrderAcceptanceAge: () => h.age,
+  useWorkOrderBilling: (_id: string, enabled = true) => { if (enabled) h.reads.push('billing'); return h.billing; },
+  useWorkOrderAcceptanceAge: (_id: string, enabled = true) => { if (enabled) h.reads.push('age'); return h.age; },
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-1', org_id: 'org-1' }, role: h.role }) }));
@@ -43,12 +43,21 @@ const renderBlock = (role = 'Finance') => {
 };
 
 beforeEach(() => {
+  h.reads = [];
   h.list = q([wo()]);
   h.billing = q([bill()]);
   h.age = q([]);
 });
 
 describe('BillingMilestonesBlock (#1640)', () => {
+  it('does not start billing or age reads for the one-line empty state', () => {
+    h.list = q([]);
+    const view = render(<MemoryRouter><FinanceI18nTestProvider><BillingMilestonesBlock projectId="p1" empty="line" /></FinanceI18nTestProvider></MemoryRouter>);
+    expect(screen.getByText(/No work orders yet/)).toBeInTheDocument();
+    expect(h.reads).toEqual([]);
+    view.rerender(<MemoryRouter><FinanceI18nTestProvider><BillingMilestonesBlock projectId="p1" /></FinanceI18nTestProvider></MemoryRouter>);
+    expect(h.reads).toEqual(['billing', 'age']);
+  });
   it('AC-WOMS-001 lists each non-cancelled work order once, by id, and never the cancelled one', () => {
     h.list = q([
       wo(),
