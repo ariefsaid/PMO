@@ -40782,9 +40782,47 @@
     },
     {
       "schema": "public",
+      "name": "actor_sees_procurement",
+      "arguments": "p_procurement uuid",
+      "argumentNames": [
+        "p_procurement"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "actor_sees_spend",
+      "arguments": "p_project uuid, p_raised_by uuid",
+      "argumentNames": [
+        "p_project",
+        "p_raised_by"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "actor_shown_prices",
       "arguments": "",
       "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "actor_writes_procurement",
+      "arguments": "p_procurement uuid",
+      "argumentNames": [
+        "p_procurement"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "actor_writes_project",
+      "arguments": "p_project uuid, p_raised_by uuid",
+      "argumentNames": [
+        "p_project",
+        "p_raised_by"
+      ],
       "execute": true
     },
     {
@@ -52712,6 +52750,24 @@
         "margin_usd"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "opm_row_reaches_hidden",
+      "arguments": "p_rel regclass, p_row jsonb, p_seen regclass[] DEFAULT '{}'::regclass[]",
+      "argumentNames": [
+        "p_rel",
+        "p_row",
+        "p_seen"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "opm_spend_write_guard",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
     },
     {
       "schema": "public",

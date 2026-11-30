@@ -566,5 +566,6 @@
   "IMPORT_ROW": "Row {{row}} was refused, so nothing was imported: {{reason}}",
   "EQ_TERMS_OWNED": "Rental terms can only be entered on a rented machine. Ask an Admin to change its ownership first.",
   "SCH_RECIPIENT_FORBIDDEN": "Choose active people and roles in your organisation who can read this report.",
-  "EXPD_RENEW_ONLY": "An equipment officer can renew this document but not add, archive or change anything else."
+  "EXPD_RENEW_ONLY": "An equipment officer can renew this document but not add, archive or change anything else.",
+  "OPM_OVERHEAD": "This purchase is not tied to a project, so it is outside your role. Ask Finance or the person who raised it."
 }

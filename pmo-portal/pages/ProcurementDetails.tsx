@@ -42,7 +42,8 @@ import { useErpOrphans } from '@/src/hooks/useErpPurchases';
 import { useErpItemOptions } from '@/src/hooks/useErpItemOptions';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { usePermission } from '@/src/auth/usePermission';
+import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
+import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import RentalCheckHistory from './equipment/RentalCheckHistory';
 import { useSavedRentalChecks } from '@/src/hooks/useEquipmentAvailability';
 import RentalPanel from '@/src/components/procurement/RentalPanel';
@@ -149,6 +150,9 @@ const ProcurementDetails: React.FC = () => {
   // ADR-0016: write affordances gate on the REAL JWT role (not the impersonated
   // effectiveRole) so the buttons shown match what the RPC will actually honor.
   const { realRole, effectiveRole } = useEffectiveRole();
+  const ownProjectsOnly = listsOwnProjectsOnly(realRole, useBuiltInRoleKey());
+  // The Operational Manager (2911) reads every project's procurement, read-only unless they are otherwise in scope.
+  const overseesProjects = realRole === 'Project Manager' && !ownProjectsOnly;
   const may = usePermission();
   // The warning needs only the route id. Start it beside the purchase read,
   // rather than waiting for the purchase and its invoice sections to render.
@@ -244,10 +248,10 @@ const ProcurementDetails: React.FC = () => {
   useLayoutEffect(() => {
     if (!detailQuery.data) return;
     if (realRole === 'Engineer' && detailQuery.data.requested_by_id !== currentUser?.id) return;
-    if (realRole === 'Project Manager' && detailQuery.data.project?.project_manager_id !== currentUser?.id) return;
+    if (ownProjectsOnly && detailQuery.data.project?.project_manager_id !== currentUser?.id) return;
     setEntity({ type: 'procurement_case', id: detailQuery.data.id, label: detailQuery.data.title });
     return () => setEntity(undefined);
-  }, [detailQuery.data, setEntity, realRole, currentUser?.id]);
+  }, [detailQuery.data, setEntity, realRole, ownProjectsOnly, currentUser?.id]);
 
   // Arrival capture links are emitted by the procurement creation flow. Consume the
   // query once, open the existing record capture, then keep unrelated query state.
@@ -409,7 +413,7 @@ const ProcurementDetails: React.FC = () => {
     || p.statusEvents.some((event) => event.actor_id === currentUser.id && event.from_status === 'Requested' && ['Approved', 'Rejected'].includes(event.to_status))));
   const readOnlyDecision = decidedByMe && !ordinaryRecordScope;
   const recordInScope = ordinaryRecordScope || decidedByMe;
-  const inspectionOnly = mayReadAllCases && !recordInScope;
+  const inspectionOnly = (mayReadAllCases || overseesProjects) && !recordInScope;
   if (!recordInScope && !inspectionOnly) {
     return <>
       <div data-testid="mobile-back-bar" className="hidden max-[920px]:block"><BackBar label={t('procurementDetail.backToProcurement', 'Procurement')} onBack={goBack} /></div>

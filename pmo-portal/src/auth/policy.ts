@@ -405,6 +405,13 @@ export const moneyScoped = (role: Role | null, builtInRoleKey: string | null | u
   role === 'Project Manager' && (!builtInRoleKey || builtInRoleKey === 'project_manager' || builtInRoleKey === 'deputy_project_manager');
 
 /**
+ * Lists that a Project Manager-level person sees for their own projects only (procurement). The Operational Manager (2911)
+ * oversees every project, so its lists are not narrowed; the database reads decide what each list holds.
+ */
+export const listsOwnProjectsOnly = (role: Role | null, builtInRoleKey: string | null | undefined): boolean =>
+  role === 'Project Manager' && builtInRoleKey !== 'operational_manager';
+
+/**
  * Mirrors guard_project_people_fields (2751): a limited Project Manager or deputy never changes who manages a project once it
  * exists, and names the deputy only on a project they manage. Everyone else sets both.
  */
@@ -1084,11 +1091,12 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * Budget version activation (`transition`) — OD-BUDGET-6/DD-BUDGET-7, mirroring `activate_budget_version`
    * (migration 0280): a Draft only; no recorded editor (including the drafter) may activate their
    * version, whatever their role, Admin included; a version with no recorded drafter is Admin or
-   * Finance only. The RPC is the authority.
+   * Finance only. The Operational Manager job role (2911) activates too. The RPC is the authority.
    */
   budgetVersion: {
     transition: (role, ctx) => {
-      if (!has(['Admin', 'Executive', 'Finance'], role) || ctx.record?.status !== 'Draft') return false;
+      const activator = has(['Admin', 'Executive', 'Finance'], role) || (role === 'Project Manager' && holds(ctx, 'operational_manager'));
+      if (!activator || ctx.record?.status !== 'Draft') return false;
       const drafter = ctx.record?.created_by ?? null;
       if (ctx.currentUserId && (ctx.record?.editor_ids ?? []).includes(ctx.currentUserId)) return false;
       if (drafter === null) return role === 'Admin' || role === 'Finance';
