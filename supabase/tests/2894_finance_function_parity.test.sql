@@ -1101,7 +1101,7 @@ insert into equipment_costing_settings(org_id,asset_id,setting_key,version,basis
 ('28940000-0000-0000-0000-000000000001',md5('s26-asset')::uuid,md5('s26-setting-key')::uuid,1,'hire_rate',50,'hours','Equipment','2025-01-01'),
 ('28940000-0000-0000-0000-000000000002',md5('s26-asset-foreign')::uuid,md5('s26-setting-foreign-key')::uuid,1,'hire_rate',60,'hours','Equipment','2025-01-01');
 insert into equipment_usage_entries(org_id,asset_id,project_id,work_date,quantity,unit,kind,status,author_id,approver_id,approved_at)
-select o,a,p,d,q,'hours','work','Approved',md5('s26-job-administrator')::uuid,md5('s26-job-administrator')::uuid,now()
+select o,a,p,d,q,'hours','work','Approved',md5('s26-job-administrator')::uuid,md5('s26-job-finance_officer')::uuid,now()
 from (values('28940000-0000-0000-0000-000000000001'::uuid,md5('s26-asset')::uuid,md5('s26-project-1')::uuid,'2026-09-11'::date,4),
  ('28940000-0000-0000-0000-000000000001'::uuid,md5('s26-asset')::uuid,md5('s26-project-1')::uuid,'2025-12-01'::date,2),
  ('28940000-0000-0000-0000-000000000001'::uuid,md5('s26-asset')::uuid,md5('s26-project-3')::uuid,'2026-09-12'::date,3),
