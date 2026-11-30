@@ -159,7 +159,8 @@ const ProcurementDetails: React.FC = () => {
   // effectiveRole) so the buttons shown match what the RPC will actually honor.
   const { realRole, effectiveRole } = useEffectiveRole();
   const may = usePermission();
-  const mayReadAllCases = usePurchaseCaseRead();
+  // The case-read answer only lets an Engineer or a Project Manager inspect a record outside their own scope; every other role is in scope already.
+  const mayReadAllCases = usePurchaseCaseRead(realRole === 'Engineer' || realRole === 'Project Manager');
   // roles-that-decide FR-RTD-009: the database gate says whether this person orders by built-in role (view-as never widens it).
   const mayOrderByRole = useMayOrderPurchases() && realRole === effectiveRole;
   const { currentUser } = useAuth();

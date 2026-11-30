@@ -160,7 +160,8 @@ const MaterialRequestDetailPage: React.FC = () => {
       </RecordHeader>
 
       <RecordStack>
-        <RequestBorrowingNotice borrowing={req.borrowing} />
+        {/* The notice reads the reservation switch itself, so it mounts only for a request that borrowed. */}
+        {req.borrowing?.borrowing && <RequestBorrowingNotice borrowing={req.borrowing} />}
         {req.transferDocumentId && (
           <RecordSection title={t('detail.transfer', 'Delivery')}>
             <p>
