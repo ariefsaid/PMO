@@ -1,7 +1,7 @@
 -- Rollback for 2934_stock_count_external_ref.sql: restores create_stock_document and save_stock_draft as 2590 left them, then drops the column.
 
 create or replace function public.create_stock_document(p_header jsonb, p_lines jsonb, p_post boolean default false, p_client_request_id uuid default null)
-  returns uuid language plpgsql volatile security definer set search_path = public as $$
+  returns uuid language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_org uuid; v_uid uuid := auth.uid(); v_kind text; v_wh uuid; v_occ date; v_doc public.stock_documents; v_id uuid; v_override boolean;
 begin
   perform public.assert_not_light();
@@ -46,7 +46,7 @@ begin
 end $$;
 
 create or replace function public.save_stock_draft(p_document_id uuid, p_header jsonb, p_lines jsonb) returns void
-  language plpgsql volatile security definer set search_path = public as $$
+  language plpgsql volatile security definer set search_path = public, pg_temp as $$
 declare v_org uuid; v_uid uuid := auth.uid(); d public.stock_documents; v_occ date; v_old jsonb;
 begin
   perform public.assert_not_light();
