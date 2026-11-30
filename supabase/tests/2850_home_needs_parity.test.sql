@@ -9,6 +9,159 @@
 begin;
 select no_plan();
 
+-- Independent oracle: replay the old hook selections under the SAME caller/RLS, then apply the
+-- client selectors procedurally. Never derive this population from my_home_needs or its counts.
+-- The final projection contains the row fields approvalItem actually reads; unused old embeds
+-- remain in these input selections so membership, nullable joins and list caps match the client.
+create function pg_temp.old_client_composition() returns setof jsonb
+language plpgsql security invoker set search_path = public, pg_temp as $$
+declare
+  viewer uuid := auth.uid();
+  access_level user_role := public.auth_role();
+  claim_rows jsonb;
+  hint_rows jsonb;
+  entry jsonb;
+  hint jsonb;
+  row_record record;
+  ownership text;
+  eligible boolean;
+begin
+  -- listTimesheetsAwaitingApproval: inner owner, Submitted, neq owner, manager filter, no cap.
+  for row_record in
+    select t.*, jsonb_build_object('full_name', o.full_name, 'manager_id', o.manager_id) as owner,
+      coalesce(lines.rows, '[]'::jsonb) as entries
+    from public.timesheets t join public.profiles o on o.id = t.user_id
+    left join lateral (
+      select jsonb_agg(to_jsonb(e) || jsonb_build_object(
+        'project', case when p.id is null then null else jsonb_build_object('name', p.name, 'short_name', p.short_name, 'code', p.code) end,
+        'work_order', case when w.id is null then null else jsonb_build_object('wo_number', w.wo_number, 'title', w.title) end)) as rows
+      from public.timesheet_entries e left join public.projects p on p.id = e.project_id
+      left join public.work_orders w on w.id = e.work_order_id where e.timesheet_id = t.id
+    ) lines on true
+    where t.status = 'Submitted' and t.user_id <> viewer
+      and case access_level when 'Admin' then true when 'Executive' then o.manager_id = viewer or o.manager_id is null else o.manager_id = viewer end
+    order by t.id
+  loop
+    return next jsonb_build_object('key', 'timesheets:' || row_record.id, 'kind', 'timesheets',
+      'createdAt', row_record.week_start_date, 'row', to_jsonb(row_record));
+  end loop;
+
+  if access_level in ('Admin', 'Executive', 'Finance', 'Project Manager') then
+    -- expenseClaim.list reads LIMIT+1 to discover truncation, then retains the first 200 BEFORE
+    -- claimsAwaitingViewer excludes the claimant and applies the independently fetched hints.
+    select coalesce(jsonb_agg(to_jsonb(e) || jsonb_build_object('claimant', to_jsonb(c),
+      'rejecter', to_jsonb(rejecter), 'project', to_jsonb(p), 'float', to_jsonb(f))
+      order by e.created_at desc, e.id desc), '[]') into claim_rows
+    from (select * from public.expense_claims where status = 'Submitted'
+          order by created_at desc, id desc limit 201) e
+    left join public.profiles c on c.id = e.claimant_id
+    left join public.profiles rejecter on rejecter.id = e.rejected_by
+    left join public.projects p on p.id = e.project_id
+    left join public.imprest_floats f on f.id = e.imprest_float_id;
+    select coalesce(jsonb_agg(x.value order by x.n), '[]') into claim_rows
+    from jsonb_array_elements(claim_rows) with ordinality x(value, n) where x.n <= 200;
+    begin
+      select coalesce(jsonb_agg(to_jsonb(r)), '[]') into hint_rows from public.get_expense_claim_approval_routes(
+        array(select (c->>'id')::uuid from jsonb_array_elements(claim_rows) c)) r;
+    exception when others then hint_rows := '[]'::jsonb; end;
+    for entry in select value from jsonb_array_elements(claim_rows) loop
+      if entry->>'claimant_id' = viewer::text then continue; end if;
+      select value into hint from jsonb_array_elements(hint_rows) where value->>'claim_id' = entry->>'id';
+      eligible := hint is null or hint->>'route' = 'flat';
+      if hint->>'route' = 'admin' then eligible := access_level = 'Admin';
+      elsif hint is not null and hint->>'route' <> 'flat' then
+        select exists(select from jsonb_array_elements(hint->'approvers') a where a->>'id' = viewer::text) into eligible;
+      end if;
+      if eligible then
+        return next jsonb_build_object('key', 'expense:' || (entry->>'id'), 'kind', 'expense',
+          'createdAt', entry->'created_at', 'row', jsonb_build_object('claim', entry, 'route', hint));
+      end if;
+    end loop;
+
+    -- listAwaitingImprest + availablePlanActions: cap the old left-embedded list first.
+    for row_record in
+      select p.*, to_jsonb(f) as float from public.imprest_plans p
+      left join public.imprest_floats f on f.id = p.float_id
+      where p.status = 'Submitted' order by p.submitted_at limit 200
+    loop
+      if row_record.float is null or row_record.float = 'null'::jsonb then continue; end if;
+      if row_record.author_id = viewer or row_record.float->>'custodian_id' = viewer::text then continue; end if;
+      return next jsonb_build_object('key', 'imprest:plan:' || row_record.id, 'kind', 'imprest',
+        'createdAt', coalesce(row_record.submitted_at::text, ''), 'row', to_jsonb(row_record));
+    end loop;
+    -- availableReplenishmentActions: Requested can be approved; Approved can be paid only by
+    -- someone other than its approver, requester and custodian. The old list cap is still first.
+    for row_record in
+      select r.*, to_jsonb(f) as float from public.imprest_replenishments r
+      left join public.imprest_floats f on f.id = r.float_id
+      where r.status in ('Requested', 'Approved') order by r.requested_at limit 200
+    loop
+      if access_level not in ('Admin', 'Finance') then continue; end if;
+      if row_record.float is null or row_record.float = 'null'::jsonb then continue; end if;
+      if row_record.requested_by = viewer or row_record.float->>'custodian_id' = viewer::text then continue; end if;
+      if row_record.status = 'Approved' and row_record.approved_by = viewer then continue; end if;
+      return next jsonb_build_object('key', 'imprest:rep:' || row_record.id, 'kind', 'imprest',
+        'createdAt', coalesce(row_record.requested_at::text, ''), 'row', to_jsonb(row_record));
+    end loop;
+  end if;
+
+  -- useInvoicesAwaitingViewer: select the active ownership mode's Draft list, then the client
+  -- affordance checks BOTH the legacy author scalar and every embedded append-only author.
+  if access_level in ('Admin', 'Finance') then
+    select external_tier into ownership from public.external_domain_ownership where domain = 'revenue';
+    if ownership is null or ownership = 'odoo' then
+      for row_record in
+        select s.*, public.retention_held(s) as retention_held,
+          case when c.id is null then null else coalesce(nullif(btrim(c.short_name), ''), c.name) end as customer_name,
+          coalesce(a.ids, '{}'::uuid[]) as author_user_ids
+        from public.sales_invoices s left join public.companies c on c.id = s.customer_id
+        left join lateral (select array_agg(user_id) as ids from public.sales_invoice_authors where sales_invoice_id = s.id) a on true
+        where s.status = 'Draft' and s.paired_erp_invoice_id is null
+          and (ownership is not null or s.pmo_native is true)
+        order by s.invoice_date desc, s.created_at desc, s.id
+      loop
+        if ownership = 'odoo' and row_record.pmo_native is true then continue; end if;
+        if row_record.author_user_id is null and cardinality(row_record.author_user_ids) = 0 then continue; end if;
+        if row_record.author_user_id = viewer or viewer = any(row_record.author_user_ids) then continue; end if;
+        return next jsonb_build_object('key', 'invoice:' || row_record.id, 'kind', 'invoice',
+          'createdAt', row_record.created_at, 'row', to_jsonb(row_record));
+      end loop;
+    end if;
+  end if;
+end $$;
+
+-- Normalize only representation differences (nullable embeds and timestamp JSON formatting),
+-- preserving every field the home's approvalItem uses: identity, age, title, person, money and link.
+create function pg_temp.home_display_row(e jsonb) returns jsonb
+language sql immutable as $$
+  select jsonb_build_object('key', e->'key', 'kind', e->'kind',
+    'createdAt', nullif(e->>'createdAt', '')::timestamptz,
+    'display', case e->>'kind'
+      when 'timesheets' then jsonb_build_object('id', e#>'{row,id}', 'week', e#>'{row,week_start_date}', 'owner', e#>>'{row,owner,full_name}')
+      when 'expense' then jsonb_build_object('id', e#>'{row,claim,id}', 'title', e#>'{row,claim,title}', 'amount', e#>'{row,claim,amount}',
+        'currency', coalesce(e#>>'{row,claim,float,currency}', e#>>'{row,claim,currency}'), 'claimant', e#>>'{row,claim,claimant,full_name}')
+      when 'imprest' then jsonb_build_object('id', e#>'{row,id}', 'float', e#>'{row,float_id}', 'number', e#>>'{row,number}', 'month', e#>>'{row,month}')
+      when 'invoice' then jsonb_build_object('id', e#>'{row,id}', 'number', e#>'{row,pmo_number}', 'customer', e#>'{row,customer_name}',
+        'amount', e#>'{row,amount}', 'tax', e#>'{row,tax_amount}', 'treatment', e#>'{row,tax_treatment}', 'currency', e#>'{row,currency}')
+    end)
+$$;
+
+create function pg_temp.non_null_money_paths(payload jsonb) returns setof text
+language sql immutable as $$
+  with recursive nodes(path, key, value) as (
+    select array[]::text[], null::text, payload
+    union all
+    select n.path || child.key, child.key, child.value from nodes n
+    cross join lateral (
+      select o.key, o.value from jsonb_each(case when jsonb_typeof(n.value) = 'object' then n.value else '{}'::jsonb end) o
+      union all
+      select a.ordinality::text, a.value from jsonb_array_elements(case when jsonb_typeof(n.value) = 'array' then n.value else '[]'::jsonb end) with ordinality a
+    ) child
+  )
+  select array_to_string(path, '.') from nodes
+  where key ~* '(amount|total|value)' and value <> 'null'::jsonb
+$$;
+
 -- ── organisations and people ──────────────────────────────────────────────
 insert into organizations (id, name, default_currency, leave_requests_enabled, leave_approver_role) values
   ('28500000-0000-0000-0000-00000000000a','2838 org A','USD',true,'Admin'),
@@ -281,29 +434,133 @@ select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_h
 select results_eq($actual$select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in (select distinct kind from public.my_waiting_decisions()) order by 1$actual$, $legacy$select kind || ':' || record_id from public.my_waiting_decisions() order by 1$legacy$, 'Engineer: all database-listed decision rows agree');
 
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array['expense:28500000-0000-0000-0000-0000000000a8','expense:28500000-0000-0000-0000-0000000000a9','imprest:plan:28500000-0000-0000-0000-0000000000e5','imprest:rep:28500000-0000-0000-0000-0000000000ec','imprest:rep:28500000-0000-0000-0000-0000000000ee','invoice:28500000-0000-0000-0000-0000000000f1','timesheets:28500000-0000-0000-0000-0000000000d5','timesheets:28500000-0000-0000-0000-0000000000d6']::text[], 'Admin: exact eligible legacy client-composed keys');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='timesheets' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='timesheets' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Admin timesheets: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='expense' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='expense' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Admin expense: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='imprest' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='imprest' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Admin imprest: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='invoice' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='invoice' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Admin invoice: rows match old client SELECTs and selectors');
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a2","role":"authenticated"}';
-select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array['expense:28500000-0000-0000-0000-0000000000a8','expense:28500000-0000-0000-0000-0000000000a9','expense:28500000-0000-0000-0000-0000000000aa','timesheets:28500000-0000-0000-0000-0000000000d6','timesheets:28500000-0000-0000-0000-0000000000d8']::text[], 'Executive: exact eligible legacy client-composed keys');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='timesheets' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='timesheets' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Executive timesheets: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='expense' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='expense' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Executive expense: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='imprest' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='imprest' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Executive imprest: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='invoice' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='invoice' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Executive invoice: rows match old client SELECTs and selectors');
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a3","role":"authenticated"}';
-select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array['expense:28500000-0000-0000-0000-0000000000a8','expense:28500000-0000-0000-0000-0000000000a9','expense:28500000-0000-0000-0000-0000000000aa','imprest:plan:28500000-0000-0000-0000-0000000000e5','imprest:plan:28500000-0000-0000-0000-0000000000e6','timesheets:28500000-0000-0000-0000-0000000000d5']::text[], 'PM: exact eligible legacy client-composed keys');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='timesheets' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='timesheets' order by e->>'key'$legacy$,
+  'AC-S21-DIFF PM timesheets: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='expense' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='expense' order by e->>'key'$legacy$,
+  'AC-S21-DIFF PM expense: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='imprest' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='imprest' order by e->>'key'$legacy$,
+  'AC-S21-DIFF PM imprest: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='invoice' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='invoice' order by e->>'key'$legacy$,
+  'AC-S21-DIFF PM invoice: rows match old client SELECTs and selectors');
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a4","role":"authenticated"}';
-select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array['expense:28500000-0000-0000-0000-0000000000a8','expense:28500000-0000-0000-0000-0000000000a9','expense:28500000-0000-0000-0000-0000000000aa','imprest:plan:28500000-0000-0000-0000-0000000000e5','imprest:plan:28500000-0000-0000-0000-0000000000e6','imprest:rep:28500000-0000-0000-0000-0000000000ec','imprest:rep:28500000-0000-0000-0000-0000000000ed','invoice:28500000-0000-0000-0000-0000000000f1','invoice:28500000-0000-0000-0000-0000000000f2']::text[], 'Finance: exact eligible legacy client-composed keys');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='timesheets' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='timesheets' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Finance timesheets: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='expense' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='expense' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Finance expense: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='imprest' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='imprest' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Finance imprest: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='invoice' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='invoice' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Finance invoice: rows match old client SELECTs and selectors');
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a5","role":"authenticated"}';
-select is(array(select e->>'key' from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' in ('timesheets','expense','imprest','invoice') order by 1), array[]::text[], 'Engineer: exact eligible legacy client-composed keys');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='timesheets' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='timesheets' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Engineer timesheets: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='expense' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='expense' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Engineer expense: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='imprest' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='imprest' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Engineer imprest: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='invoice' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='invoice' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Engineer invoice: rows match old client SELECTs and selectors');
 
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000c1","role":"authenticated"}';
 select ok(exists(select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' = 'procurement:28500000-0000-0000-0000-0000000000e0'), 'legacy requester-absent purchase remains in the same client population');
 select is(public.my_home_needs(null, true)->'sources', jsonb_build_object('approvals', public.my_home_needs()->'sources'->'approvals'), 'queue-only read preserves rows without other home sources');
+
+set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='timesheets' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='timesheets' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Other-org Admin (capped claims and Odoo) timesheets: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='expense' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='expense' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Other-org Admin (capped claims and Odoo) expense: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='imprest' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='imprest' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Other-org Admin (capped claims and Odoo) imprest: rows match old client SELECTs and selectors');
+select results_eq(
+  $actual$select pg_temp.home_display_row(e) from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind'='invoice' order by e->>'key'$actual$,
+  $legacy$select pg_temp.home_display_row(e) from pg_temp.old_client_composition() e where e->>'kind'='invoice' order by e->>'key'$legacy$,
+  'AC-S21-DIFF Other-org Admin (capped claims and Odoo) invoice: rows match old client SELECTs and selectors');
 
 -- Hidden-price full member: the home offers their own queues, with no company money sources.
 reset role;
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 update organizations set hide_prices_from_requesters = true where id = '28500000-0000-0000-0000-00000000000a';
 update profiles set built_in_role = 'quantity_surveyor' where id = '28500000-0000-0000-0000-0000000000a5';
+-- Give the hidden-price member a real, eligible approval row, so recursive row checks are non-vacuous.
+insert into auth.users (id, email) values ('28500000-0000-0000-0000-0000000000a8', 'home-proof-report@example.test');
+insert into profiles (id, org_id, role, email, full_name, status, manager_id) values
+  ('28500000-0000-0000-0000-0000000000a8','28500000-0000-0000-0000-00000000000a','Engineer','home-proof-report@example.test','Proof report','active','28500000-0000-0000-0000-0000000000a5');
+insert into timesheets (id, org_id, user_id, week_start_date, status) values
+  ('28500000-0000-0000-0000-0000000000d0','28500000-0000-0000-0000-00000000000a','28500000-0000-0000-0000-0000000000a8','2026-10-12','Submitted');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28500000-0000-0000-0000-0000000000a5","role":"authenticated"}';
 select is(public.actor_may_see_prices_now(), false, 'fixture is a full member without price right');
 select is((public.my_home_needs()->'sources') ?| array['dashboard','salesInvoices','supplierTotals','workOrders','budgetReview','pmBudgetPositions'], false, 'hidden-price member receives no money sources');
+select cmp_ok(jsonb_array_length(public.my_home_needs()->'sources'->'approvals'), '>', 0, 'hidden-price recursive checks inspect a nonempty eligible approval population');
+select is_empty($sql$select * from pg_temp.non_null_money_paths(public.my_home_needs())$sql$,
+  'AC-S21-PRICE full snapshot has no non-null amount/total/value key at any object or array depth');
+select is_empty($sql$select * from pg_temp.non_null_money_paths(public.my_home_needs('Engineer', true))$sql$,
+  'AC-S21-PRICE queue-only snapshot has no non-null amount/total/value key at any object or array depth');
 select throws_ok($sql$select public.my_home_needs('Finance')$sql$, '42501', 'Home role is unavailable', 'presentation parameter cannot select a higher access home');
 
 -- The two site-cash caps precede self-exclusion, exactly as the old client list.
