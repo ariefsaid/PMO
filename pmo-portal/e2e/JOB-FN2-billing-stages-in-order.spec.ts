@@ -9,7 +9,7 @@ import { loadEnv } from 'vite';
 import { requireServiceRoleKey } from './helpers';
 import { userClient } from './support/stockFixture';
 import { roleJobUser } from './support/roleJobUser';
-import { runId, serviceClient } from './support/jobFixtures';
+import { e2eDbContainer, runId, serviceClient } from './support/jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 const ORG_ID = process.env.E2E_ORG_ID ?? '00000000-0000-0000-0000-000000000001';
@@ -88,7 +88,7 @@ test.afterEach(async () => {
       fail('receipts', (await admin.from('incoming_payments').delete().in('sales_invoice_id', ids)).error);
     }
     if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error('Invalid fixture project id');
-    execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], {
+    execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], {
       input: `begin; set local session_replication_role = replica; delete from public.retention_releases where project_id = '${projectId}'; commit;`, encoding: 'utf8',
     });
     fail('invoices', (await admin.from('sales_invoices').delete().eq('project_id', projectId)).error);

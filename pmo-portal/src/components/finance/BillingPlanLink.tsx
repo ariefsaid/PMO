@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useBillingPlanCandidates, useBillingPlanSettings } from '@/src/hooks/useBillingPlan';
+import { useBillingEntryLinks } from '@/src/hooks/useBillingEntryLinks';
 
 /**
  * #2682 — the entry to the billing plan, shown only when the organisation has set a plan or has at least one candidate,
@@ -15,10 +15,9 @@ class Silent extends React.Component<{ children: React.ReactNode }, { failed: bo
 
 const Inner: React.FC<{ className?: string }> = ({ className }) => {
   const { t } = useTranslation('finance');
-  const candidates = useBillingPlanCandidates(null).data?.rows.length ?? 0;
-  const configured = useBillingPlanSettings().data;
-  const hasSettings = Boolean(configured && (configured.monthlyTarget !== null || configured.monthTargets.length > 0 || configured.reminderOn));
-  if (candidates === 0 && !hasSettings) return null;
+  // One read answers both: candidates exist, or a plan is set (a monthly target, a month target or the reminder on; 2880).
+  const links = useBillingEntryLinks().data;
+  if (!links?.hasPlanCandidates && !links?.hasPlanSettings) return null;
   return (
     <Link to="/finance/billing-plan" data-testid="receivables-billing-plan-link" className={className ?? 'inline-flex min-h-8 items-center text-control font-medium underline underline-offset-2'}>
       {t('billingPlan.entryLink', 'Billing plan')}

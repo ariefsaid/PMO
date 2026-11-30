@@ -42418,6 +42418,17 @@
     },
     {
       "schema": "public",
+      "name": "billing_entry_links",
+      "arguments": "",
+      "argumentNames": [
+        "has_plan_candidates",
+        "has_board_claims",
+        "has_plan_settings"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "billing_plan_candidates",
       "arguments": "p_project uuid DEFAULT NULL::uuid",
       "argumentNames": [
@@ -42770,6 +42781,17 @@
         "p_rate",
         "p_numerator",
         "p_denominator"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "calendar_tasks",
+      "arguments": "p_from date, p_to date, p_project_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_from",
+        "p_to",
+        "p_project_id"
       ],
       "execute": true
     },
@@ -47282,6 +47304,20 @@
         "p_warehouse_id",
         "p_item_id",
         "p_include_zero"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_stock_on_hand_page",
+      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_include_zero boolean DEFAULT false, p_search text DEFAULT NULL::text, p_tag text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 25",
+      "argumentNames": [
+        "p_warehouse_id",
+        "p_include_zero",
+        "p_search",
+        "p_tag",
+        "p_page",
+        "p_page_size"
       ],
       "execute": true
     },
@@ -60679,6 +60715,13 @@
         "month",
         "billed"
       ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "work_order_board_progress",
+      "arguments": "",
+      "argumentNames": null,
       "execute": true
     },
     {

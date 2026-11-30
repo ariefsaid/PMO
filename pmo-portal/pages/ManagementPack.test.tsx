@@ -18,6 +18,7 @@ vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ export
 vi.mock('@/src/components/reports/RecordProgressModal', () => ({ RecordProgressModal: () => null }));
 
 import ManagementPackPage from './ManagementPack';
+import { useManagementPackEarned } from '@/src/hooks/useManagementPackEarned';
 
 const month = '2026-10-01';
 const report = (): ManagementPack => ({
@@ -49,6 +50,13 @@ const renderPage = () => {
 };
 
 describe('Management pack money display (#1260, #1437)', () => {
+  it('leaves the earned-and-billed reads to their section below the table (read when it comes near or the browser is idle)', () => {
+    vi.mocked(useManagementPackEarned).mockClear();
+    state.pack = null;
+    renderPage();
+    expect(useManagementPackEarned).not.toHaveBeenCalled();
+  });
+
   it('#2109 reads no delivery until the Record progress modal opens', () => {
     const pack = report();
     state.pack = { ...pack, rows: pack.rows.map((row) => ({ ...row, projectId: 'p1', projectName: 'Alpha' })) };

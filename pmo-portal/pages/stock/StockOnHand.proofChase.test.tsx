@@ -9,7 +9,7 @@ import stockEn from '@/public/locales/en/stock.json';
 const h = vi.hoisted(() => ({ timing: 'before_posting' as string, proof: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: {
   master: { listWarehouses: vi.fn().mockResolvedValue([]), listKeepers: vi.fn().mockResolvedValue([]) },
-  reports: { onHand: vi.fn().mockResolvedValue([]) }, reorder: { worklist: vi.fn().mockResolvedValue([]) },
+  reports: { onHand: vi.fn().mockResolvedValue([]), onHandPage: vi.fn().mockResolvedValue({ rows: [], page: 1, total: 0, allTotal: 0, items: 0, warehouses: 0, central: 0, tags: [], sharedNames: [] }) }, reorder: { worklist: vi.fn().mockResolvedValue([]) },
 } } }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({ stockTransfersRepository: {
   settings: { get: () => Promise.resolve({ mode: 'one_step', proofTiming: h.timing }) },

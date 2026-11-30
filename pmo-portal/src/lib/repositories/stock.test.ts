@@ -48,13 +48,22 @@ vi.mock('@/src/lib/db/stockDocuments', () => ({
   listStockDocuments: vi.fn(), countStockDocuments: vi.fn(), getStockDocument: vi.fn(), createStockDocument: vi.fn(), saveStockDraft: vi.fn(),
   postStockDocument: vi.fn(), cancelStockDocument: vi.fn(), listIssuableWorkItems: vi.fn(), listProjectIssueLines: vi.fn(),
 }));
-vi.mock('@/src/lib/db/stockReports', () => ({ getStockOnHand: vi.fn(), getStockLedgerPage: vi.fn(), getStockLedgerAll: vi.fn(), getProjectConsumption: vi.fn() }));
+vi.mock('@/src/lib/db/stockReports', () => ({ getStockOnHand: vi.fn(), getStockOnHandPage: vi.fn(), getStockLedgerPage: vi.fn(), getStockLedgerAll: vi.fn(), getProjectConsumption: vi.fn() }));
 vi.mock('@/src/lib/db/stockAllowances', () => ({ listAllowances: vi.fn(), setAllowance: vi.fn(), clearAllowance: vi.fn() }));
 import * as docs from '@/src/lib/db/stockDocuments';
 import * as reports from '@/src/lib/db/stockReports';
 import * as allowances from '@/src/lib/db/stockAllowances';
 
 describe('stock repository (documents and reports)', () => {
+  it('2879 on-hand page delegates the filters to the DAL and maps a refusal to an AppError', async () => {
+    const f = { warehouseId: 'w', search: 'cem', page: 2, pageSize: 25 };
+    vi.mocked(reports.getStockOnHandPage).mockResolvedValue({ rows: [], page: 2, total: 0, allTotal: 0, items: 0, warehouses: 0, central: 0, tags: [], sharedNames: [] });
+    await repositories.stock.reports.onHandPage(f);
+    expect(reports.getStockOnHandPage).toHaveBeenCalledWith(f);
+    vi.mocked(reports.getStockOnHandPage).mockRejectedValue(new Error('boom'));
+    await expect(repositories.stock.reports.onHandPage(f)).rejects.toBeInstanceOf(AppError);
+  });
+
   it('C8 stock documents count delegates the same filters to the DAL', async () => {
     vi.mocked(docs.countStockDocuments).mockResolvedValue(51);
     const filters = { kind: 'issue' as const, status: 'Posted' as const };

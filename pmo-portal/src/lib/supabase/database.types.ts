@@ -30753,6 +30753,14 @@ export type Database = {
         }[]
       }
       billing_claim_invoiced: { Args: { p_claim: string }; Returns: boolean }
+      billing_entry_links: {
+        Args: never
+        Returns: {
+          has_board_claims: boolean
+          has_plan_candidates: boolean
+          has_plan_settings: boolean
+        }[]
+      }
       billing_plan_candidates: {
         Args: { p_project?: string }
         Returns: {
@@ -30906,6 +30914,10 @@ export type Database = {
           p_treatment: string
         }
         Returns: number
+      }
+      calendar_tasks: {
+        Args: { p_from: string; p_project_id?: string; p_to: string }
+        Returns: Json
       }
       can_add_incident_evidence: {
         Args: { p_incident: string }
@@ -33525,6 +33537,17 @@ export type Database = {
         Args: {
           p_include_zero?: boolean
           p_item_id?: string
+          p_warehouse_id?: string
+        }
+        Returns: Json
+      }
+      get_stock_on_hand_page: {
+        Args: {
+          p_include_zero?: boolean
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+          p_tag?: string
           p_warehouse_id?: string
         }
         Returns: Json
@@ -40077,6 +40100,7 @@ export type Database = {
           status: string
         }[]
       }
+      work_order_board_progress: { Args: never; Returns: Json }
       work_order_checkpoint_flag: {
         Args: { p_date?: string; p_work_order: string }
         Returns: boolean

@@ -16,6 +16,9 @@ test('AC-NBR-020 invoice deep link shows the record before the list request fini
   // Warm the dev bundle first so the timing below measures the data reads, not a cold compile.
   await page.goto('/sales-invoices');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // The list page's own reads start just after its heading shows: let them finish, or one of them is caught by the hold below
+  // and its release (3 s later) is mistaken for the deep link's list read being released.
+  await page.waitForLoadState('networkidle');
   let listReleasedAt = 0;
   await page.route(/\/rest\/v1\/sales_invoices\?/, async (route) => {
     const url = route.request().url();

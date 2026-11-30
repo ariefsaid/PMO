@@ -109,10 +109,23 @@ describe('StockSetup screen states (AC-STK-032)', () => {
 
   it('AC-STK-032 an archived row is dimmed with a Restore action', async () => {
     master.listUnits.mockResolvedValue([{ ...unit, archived_at: '2026-02-01T00:00:00Z' }]);
-    renderPage();
+    renderPage('Admin', 'Admin', '/stock/setup?archived=true');
     expect(await screen.findByText('Archived')).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole('button', { name: /row actions/i })[0]);
     expect(await screen.findByRole('menuitem', { name: 'Restore' })).toBeInTheDocument();
+  });
+});
+
+describe('StockSetup reads only the open tab', () => {
+  it('the Units tab reads the units once; items, locations, keepers, people and projects wait for their tab', async () => {
+    renderPage();
+    expect(await screen.findByText('Bag')).toBeInTheDocument();
+    expect(master.listUnits).toHaveBeenCalledOnce();
+    for (const [name, read] of Object.entries({ items: master.listItems, locations: master.listWarehouses, keepers: master.listKeepers, people: profile.listOrgProfiles, projects: project.listIdentity, onHand: reports.onHand })) expect(read, name).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('tab', { name: 'Warehouses' }));
+    expect(await screen.findByText('Central store')).toBeInTheDocument();
+    expect(master.listKeepers).toHaveBeenCalledOnce();
+    expect(master.listItems).not.toHaveBeenCalled();
   });
 });
 

@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 const h = vi.hoisted(() => ({
   user: { value: { org_id: 'org1' } as { org_id: string } | null },
   repo: {
-    list: vi.fn(), get: vi.fn(), waitingForMe: vi.fn(), linePlans: vi.fn(), chain: vi.fn(), cutoff: vi.fn(), standIns: vi.fn(),
+    list: vi.fn(), get: vi.fn(), waitingForMe: vi.fn(), linePlans: vi.fn(), chain: vi.fn(), settings: vi.fn(), standIns: vi.fn(),
     saveDraft: vi.fn(), submit: vi.fn(), decideStep: vi.fn(), cancel: vi.fn(), retryTransfer: vi.fn(), setChain: vi.fn(),
     setCutoff: vi.fn(), setStandIn: vi.fn(), revokeStandIn: vi.fn(),
   },
@@ -17,7 +17,7 @@ vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepos
 
 import {
   useMaterialRequests, useMaterialRequest, useWaitingForMe, useLinePlans, useApprovalChain, useMaterialRequestCutoff,
-  useStandIns, useMaterialRequestMutations,
+  useStandIns, useMaterialRequestMutations, useUsageInstalledSource,
 } from '../useMaterialRequests';
 
 let qc: QueryClient;
@@ -42,7 +42,14 @@ describe('material request reads', () => {
     expect(h.repo.get).toHaveBeenCalledWith('mr1');
     expect(h.repo.waitingForMe).toHaveBeenCalled();
     expect(h.repo.chain).toHaveBeenCalled();
-    expect(h.repo.cutoff).toHaveBeenCalled();
+    expect(h.repo.settings).toHaveBeenCalled();
+  });
+  it('every material request setting comes from one shared read of the settings row', async () => {
+    h.repo.settings.mockResolvedValue({ cutoff: '12:00:00', deliveryNote: { enabled: true, signatureBlocks: ['A'] }, usageThresholds: { pct1: 80, pct2: 100 }, approverInbox: true, usageInstalledSource: 'site_reports' });
+    const { result } = renderHook(() => ({ cutoff: useMaterialRequestCutoff(), installed: useUsageInstalledSource() }), { wrapper });
+    await waitFor(() => expect(result.current.cutoff.data).toBe('12:00:00'));
+    expect(result.current.installed.data).toBe('site_reports');
+    expect(h.repo.settings).toHaveBeenCalledTimes(1);
   });
   it('FR-MRQ-002 plans are fetched for the sorted items only when there is a work order and at least one item', async () => {
     const { rerender } = renderHook(({ wo, items }: { wo?: string; items: string[] }) => useLinePlans(wo, items, 'mr9'), { wrapper, initialProps: { wo: undefined as string | undefined, items: ['b', 'a'] } });

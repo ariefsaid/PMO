@@ -7,7 +7,7 @@ import {
 } from '@/src/components/ui';
 import { CanWrite } from '@/src/auth/usePermission';
 import { usePerson } from '@/src/hooks/useDocumentExpiry';
-import { useClearanceDue, useClearanceStateMutations, useClearanceSummary, usePersonChecklist } from '@/src/hooks/useClearance';
+import { useClearanceStateMutations, usePersonChecklist, usePersonClearanceDue, usePersonClearanceSummary } from '@/src/hooks/useClearance';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { clearanceDueByItem } from '@/src/lib/checklistDue';
@@ -67,10 +67,11 @@ export default function PersonClearance() {
   const enabled = useOrgSwitch('clearance');
   const person = usePerson(personId);
   const checklist = usePersonChecklist(personId, enabled.data === true);
-  const summary = useClearanceSummary();
-  // The due day and the overdue answer are the database's (#2800, `person_clearance_due`); this screen reads the same
-  // batch the people list does and picks this person's rows.
-  const due = useClearanceDue(enabled.data === true);
+  // Only this person's rows: the summary waits for the switch like the checklist (a switched-off page shows neither).
+  const summary = usePersonClearanceSummary(personId, enabled.data === true);
+  // The due day and the overdue answer are the database's (#2800, `person_clearance_due`), for this person only; opened
+  // from the people list, its batch is reused.
+  const due = usePersonClearanceDue(personId, enabled.data === true);
   const dueByItem = useMemo(() => clearanceDueByItem(due.data ?? [], personId), [due.data, personId]);
   const { clear } = useClearanceStateMutations(personId);
   const [editing, setEditing] = useState<PersonChecklistRow | null>(null);

@@ -36,8 +36,9 @@ export function useVendorResponseReady(): boolean {
   return Boolean(auth && query);
 }
 
-export function useVendorNames(): (id: string) => string {
-  const vendors = useCompanyOptions({ enabled: true }, 'Vendor');
+/** `enabled`: off while nothing on screen names a vendor, so no vendor list is read. */
+export function useVendorNames(enabled = true): (id: string) => string {
+  const vendors = useCompanyOptions({ enabled }, 'Vendor');
   return (id) => vendors.data?.find((v) => v.id === id)?.name ?? id;
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { act, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 // C11: the follow-up task button mounts with its host page now, so every render here runs
 // inside the shared test query client and the button's open-task read is stubbed quiet.
@@ -29,6 +29,8 @@ const h = vi.hoisted(() => ({
   agingRows: [] as Array<Record<string, unknown>>,
   floats: [] as Array<Record<string, unknown>>,
   floatReads: 0,
+  choiceReads: 0,
+  receiptReads: 0,
   userId: 'eng',
   realRole: 'Engineer',
   m: {
@@ -42,11 +44,11 @@ vi.mock('@/src/hooks/useExpenseClaims', () => ({
   useExpenseClaimLines: () => (h.lines ? { data: h.lines, isPending: false, isError: false, isSuccess: true } : { data: [], isPending: false, isError: false }),
   useExpenseClaimRoute: () => ({ data: h.route }),
   useExpenseAdvanceOutstanding: () => ({ data: h.outstanding, isPending: h.outstandingState === 'loading', isError: h.outstandingState === 'error' }),
-  useOwnExpenseAdvances: () => ({ data: { rows: h.agingRows, truncated: false }, isPending: false, isError: false, refetch: vi.fn() }),
+  useOwnExpenseAdvances: () => { h.choiceReads += 1; return { data: { rows: h.agingRows, truncated: false }, isPending: false, isError: false, refetch: vi.fn() }; },
   useExpenseClaimMutations: () => h.m,
 }));
 vi.mock('@/src/hooks/useExpenseReceipts', () => ({
-  useExpenseReceipts: () => ({
+  useExpenseReceipts: () => (h.receiptReads += 1, {
     list: { data: [], isPending: false, isError: false }, upload: { mutate: vi.fn() }, archive: { mutate: vi.fn(), isPending: false },
     download: vi.fn(), progress: null, uploadError: null, clearUploadError: vi.fn(),
   }),
@@ -55,7 +57,7 @@ vi.mock('@/src/hooks/useImprest', () => ({
   useImprestFloatChoices: () => ({ data: [] }),
   useImprestFloat: () => { h.floatReads += 1; return { data: undefined, isPending: false }; },
 }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: h.projects }) }));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => { h.choiceReads += 1; return { data: h.projects }; } }));
 vi.mock('@/src/hooks/useExpensePostingReadiness', () => ({ useExpensePostingReadiness: () => ({ state: 'inactive', retry: vi.fn() }) }));
 // #775 phase B — the Ledger postings card is proven by its own test (AC-EXP-131); it needs a QueryClient this page test does not mount.
 vi.mock('./expenses/ExpensePostingsCard', () => ({ ExpensePostingsCard: () => null, ExpensePostingNote: () => null }));
@@ -91,6 +93,8 @@ beforeEach(() => {
   h.agingRows = [];
   h.floats = [];
   h.floatReads = 0;
+  h.choiceReads = 0;
+  h.receiptReads = 0;
   h.m.update.mutateAsync.mockReset();
   h.m.update.mutateAsync.mockResolvedValue(undefined);
   h.m.transition.mutateAsync.mockReset();
@@ -111,6 +115,33 @@ const renderAtWithI18n = () =>
   );
 
 describe('ExpenseClaimDetail', () => {
+  it('reads the receipts card after the first render, not with it', () => {
+    let fire: ((entries: Array<{ isIntersecting: boolean }>) => void)[] = [];
+    class StubObserver { constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) { fire.push(cb); } observe() {} disconnect() {} }
+    vi.stubGlobal('IntersectionObserver', StubObserver);
+    try {
+      h.claim = base;
+      as('eng', 'Engineer');
+      renderAt();
+      expect(h.receiptReads).toBe(0);
+      act(() => { for (const f of fire) f([{ isIntersecting: true }]); });
+      expect(h.receiptReads).toBeGreaterThan(0);
+    } finally {
+      vi.unstubAllGlobals();
+      fire = [];
+    }
+  });
+  it('reads the edit form\'s project and advance choices only when the form opens', async () => {
+    h.claim = base;
+    as('eng', 'Engineer');
+    renderAt();
+    expect(screen.getByRole('button', { name: 'More actions' })).toBeInTheDocument();
+    expect(h.choiceReads).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit details' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Edit details');
+    expect(h.choiceReads).toBeGreaterThan(0);
+  });
   it('AC-RLT-015 the follow-up task action is offered on the claim itself (#2587)', async () => {
     h.claim = base;
     as('eng', 'Engineer');
