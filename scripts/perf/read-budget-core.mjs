@@ -61,14 +61,15 @@ export async function measureReads(page, url, apiOrigin) {
       if (ready && reads.length && !pending.size && Date.now() - last >= 800) return;
       await page.waitForTimeout(100);
     }
-    throw new Error(`data did not settle: ${reads.join(', ')}`);
+    const shell = await page.evaluate(() => document.querySelector('main')?.innerText.slice(0, 300) ?? 'no main').catch(() => '?');
+    throw new Error(`data did not settle: ${url} pending=${pending.size} main=${JSON.stringify(shell)}: ${reads.join(', ')}`);
   };
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await settle();
     if (new URL(page.url()).pathname !== new URL(url).pathname) throw new Error(`redirected: ${page.url()}`);
     const first = reads.length;
-    for (let step = 0; step < 100; step++) {
+    for (let step = 0; step < 1000; step++) {
       const moved = await page.evaluate(() => {
         let changed = false;
         for (const el of [document.scrollingElement, ...document.querySelectorAll('main, main *')]) {
@@ -82,7 +83,7 @@ export async function measureReads(page, url, apiOrigin) {
       await page.waitForTimeout(100); await settle();
       if (!moved) return { first, total: reads.length, names: reads };
     }
-    throw new Error('scroll did not reach bottom');
+    throw new Error(`scroll did not reach bottom: ${url} reads=${reads.length}`);
   } finally {
     page.off('request', started); page.off('requestfinished', finished); page.off('requestfailed', finished);
   }
