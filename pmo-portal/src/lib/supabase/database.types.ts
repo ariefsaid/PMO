@@ -40080,6 +40080,7 @@ export type Database = {
           status: string
         }[]
       }
+      work_order_board_progress: { Args: never; Returns: Json }
       work_order_checkpoint_flag: {
         Args: { p_date?: string; p_work_order: string }
         Returns: boolean
