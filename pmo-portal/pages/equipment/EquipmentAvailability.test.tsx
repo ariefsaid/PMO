@@ -36,8 +36,7 @@ vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgBusinessTimezone: () => 
 vi.mock('./RentalInvoiceCheck', () => ({ default: ({assets}: {assets: {id: string}[]}) => <div>Rental invoice check{assets.map(a => <span key={a.id}>{a.id}</span>)}</div> }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [{ id: 'v1', name: 'Vendor' }] }) }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
-  useStatusDays: (from: string, to: string) => { h.statusRange = [from, to]; return { data: h.statusRows, isError: h.statusError }; },
-  useLatestStatusDays: () => ({ data: h.latestRows }),
+  useLatestStatusDays: (_ids: string[], asOf: string) => { h.statusRange = [asOf]; return { data: [...h.latestRows, ...h.statusRows], isError: h.statusError }; },
   useEquipmentProofs: () => ({ data: h.provenRows }),
   useDowntimeFlags: () => ({ data: h.flagRows }),
   useEquipmentMetrics: (ids: string[]) => { h.metricIds = ids; return { data: [] }; },

@@ -59,13 +59,21 @@ describe('AC-EQU-017 equipment hooks', () => {
     expect(equipment.countAssets).not.toHaveBeenCalled();
   });
 
-  it('uses the server count for the asset register total while pages are still loading', async () => {
+  it('uses the server count for the asset register total while later pages are still unread', async () => {
     equipment.listAssets.mockResolvedValue({ rows: [{ id: 'a1' }], truncated: true });
     equipment.countAssets.mockResolvedValue(201);
     const { result } = renderHook(() => useEquipmentAssetPages({ withTotal: true }), { wrapper: wrap(fresh()) });
 
     await waitFor(() => expect(result.current.total).toBe(201));
     expect(result.current.hasNextPage).toBe(true);
+  });
+
+  it('counts a register that fits on one page from its rows, with no count read', async () => {
+    equipment.listAssets.mockResolvedValue({ rows: [{ id: 'a1' }, { id: 'a2' }], truncated: false });
+    const { result } = renderHook(() => useEquipmentAssetPages({ withTotal: true }), { wrapper: wrap(fresh()) });
+
+    await waitFor(() => expect(result.current.total).toBe(2));
+    expect(equipment.countAssets).not.toHaveBeenCalled();
   });
 
   it('AC-EQU-017 every query key carries the org id', async () => {

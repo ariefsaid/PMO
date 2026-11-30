@@ -150,7 +150,7 @@ export const repositories: Repositories = {
   documentCategory: lazyRepository(() => import('./documentCategories').then((module) => module.documentCategoryRepository),
     { list: true, create: true, rename: true, setAccess: true, archive: true, restore: true, reorder: true, refileLineage: true }),
   equipmentAvailability: lazyRepository(() => import('./equipmentAvailability').then((module) => module.equipmentAvailabilityRepository),
-    { endRentalTerm: true, savedRentalChecks: true, rentalInvoiceChoices: true, hourlyRentalCheck: true, rentalCheck: true, proofUrl: true, createRentedAsset: true, listStatusDays: true, listLatestStatusDays: true, listEquipmentProofs: true, setStatusBulk: true, setStatus: true, addProof: true, uploadProof: true, getMetrics: true, listDowntimeFlags: true, setOwnership: true, setWorkingHours: true, getTargets: true, setTargets: true, listRentalTerms: true, saveRentalTerm: true, changeRentalRate: true }),
+    { endRentalTerm: true, savedRentalChecks: true, rentalInvoiceChoices: true, hourlyRentalCheck: true, rentalCheck: true, proofUrl: true, createRentedAsset: true, listLatestStatusDays: true, listEquipmentProofs: true, setStatusBulk: true, setStatus: true, addProof: true, uploadProof: true, getMetrics: true, listDowntimeFlags: true, setOwnership: true, setWorkingHours: true, getTargets: true, setTargets: true, listRentalTerms: true, saveRentalTerm: true, changeRentalRate: true }),
   people: lazyRepository(() => import('./people').then((module) => module.peopleRepository),
     { list: true, create: true, update: true, updateFields: true, markLeft: true }),
   timeAndMaterials: lazyRepository(() => import('./timeAndMaterials').then((module) => module.timeAndMaterialsRepository),

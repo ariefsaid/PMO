@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -227,6 +228,12 @@ const UsageCard: React.FC<{ assetId: string; today: string; projectName: (id: st
   );
 };
 
+/** The last two cards sit below the first screen: their reads start when the reader scrolls near them, not on open. */
+const WhenNear: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [ref, near] = useNearViewport();
+  return near ? <>{children}</> : <div ref={ref} aria-hidden="true" className="h-px" />;
+};
+
 /** Equipment → asset detail: usage, the costing setting with history and preview, and the allocation table with its drill-down (FR-EQU-071). */
 const EquipmentAssetDetail: React.FC = () => {
   const { t } = useTranslation();
@@ -285,8 +292,10 @@ const EquipmentAssetDetail: React.FC = () => {
         {may('manage', 'equipmentAvailability', { record: { viewOnly: realRole !== effectiveRole, ownership: asset.ownership } }) && <EquipmentRentalTerms key={asset.id} asset={asset} />}
         <VendorResponsePanel asset={asset} today={today} />
         <UsageCard assetId={asset.id} today={today} projectName={projectName} />
-        {may('view', 'equipmentCosting') && <CostingCard asset={asset} assetRow={asset} projectName={projectName} money={money} />}
-        {may('view', 'equipmentCosting') && <AllocationsCard assetId={asset.id} today={today} projectName={projectName} money={money} />}
+        {may('view', 'equipmentCosting') && <WhenNear>
+          <CostingCard asset={asset} assetRow={asset} projectName={projectName} money={money} />
+          <AllocationsCard assetId={asset.id} today={today} projectName={projectName} money={money} />
+        </WhenNear>}
       </RecordStack>
     </div>
   );

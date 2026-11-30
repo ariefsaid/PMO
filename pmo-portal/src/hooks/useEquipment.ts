@@ -20,7 +20,8 @@ const namesOne = (q: { assetId?: string; projectId?: string }): boolean => Boole
 
 /** The register screen pages through every asset instead of treating its 200-row sentinel as the whole list.
  *  Every screen that names an asset reads through this page chain, so nothing stops silently at the first page.
- *  `withTotal`: also read the exact count, for the screens that print it (the register and the equipment home). */
+ *  `withTotal`: the screens that print the count (the register and the equipment home). When the first page holds every asset
+ *  the count is its row count; only a register past one page asks the server for it. */
 export function useEquipmentAssetPages({ withTotal = false }: { withTotal?: boolean } = {}) {
   const orgId = useOrgId();
   const pages = useInfiniteQuery({
@@ -41,9 +42,10 @@ export function useEquipmentAssetPages({ withTotal = false }: { withTotal?: bool
         return undefined;
       }
     },
-    enabled: Boolean(orgId) && withTotal,
+    enabled: Boolean(orgId) && withTotal && pages.data?.pages[0]?.truncated === true,
   });
-  return { ...pages, total: count.data };
+  const whole = pages.data?.pages[0]?.truncated === false ? pages.data.pages[0].rows.length : undefined;
+  return { ...pages, total: withTotal ? whole ?? count.data : undefined };
 }
 
 export function useEquipmentUsage(range: { from: string; to: string; assetId?: string; projectId?: string; status?: UsageStatus }) {
