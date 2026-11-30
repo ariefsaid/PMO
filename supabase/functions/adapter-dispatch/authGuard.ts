@@ -10,6 +10,7 @@
 // (b) the actor is an ACTIVE member of that org and their CURRENT role is permitted for a money write
 //     IN THAT DOMAIN → public.actor_authorization_state(orgId, userId) + moneyWriteRolesForDomain(domain)
 // (c) command.domain matches KIND_DOMAIN[erp_doc_kind] → rejects cross-domain kinds (e.g. domain:'procurement' with erp_doc_kind:'incoming-payment')
+import { BILLING_OFFICER_REFUSAL, actorIsBillingOfficer, billingOfficerRefusedCommand } from './billingOfficerGuard.ts';
 import { KIND_DOMAIN } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/feedKinds.ts';
 import { EQUIPMENT_KIND_DOMAIN } from '../../../pmo-portal/src/lib/adapterSeam/odoo/assets/kinds.ts';
 import { ERPNEXT_TIER } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/adapter.ts';
@@ -247,6 +248,10 @@ export async function checkOutboxReplayAuthorization(
   }
 
   const payload = candidate.payload ?? {};
+  // 2895: a stored payment, receipt, invoice cancel or journal by a Billing Officer is not replayed (fail closed on a read error).
+  if (billingOfficerRefusedCommand(candidate.domain, payload) && await actorIsBillingOfficer(client, candidate.actorUserId)) {
+    return { ok: false, status: 403, message: `outbox row ${candidate.id} not replayed — ${BILLING_OFFICER_REFUSAL}` };
+  }
   const result = await checkCommandAuthorization(client, orgId, candidate.actorUserId, {
     domain: candidate.domain,
     record: { erp_doc_kind: payload.erp_doc_kind },

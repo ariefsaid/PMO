@@ -16,7 +16,11 @@
 -- approve_journal, return_journal, request_journal_reversal), cancelling an approved customer invoice
 -- (transition_native_sales_invoice), customer receipts with their withholding (record_native_receipt,
 -- record_native_on_account_receipt, apply_native_receipt, unapply_native_allocation, cancel_native_receipt; fail closed,
--- MP may ask for this back), and supplier-side voids (void_subcontract_bill, void_vendor_withholding_slip).
+-- MP may ask for this back), supplier-side voids (void_subcontract_bill, void_vendor_withholding_slip), cancelling or billing a
+-- submitted or approved subcontract certificate (cancel_subcontract_certificate, bill_subcontract_certificate), recording an
+-- advance return (record_expense_advance_return) and resolving a held accounting-system command (resolve_held_outbox_command).
+-- The ERP dispatch (adapter-dispatch) asks the same held-key test before it sends a payment, a receipt, an invoice cancel or a
+-- journal; billing_officer_key_held answers it for a stored actor on replay.
 -- The approval routes no longer name a Billing Officer as an approver: get_invoice_approval_route and the default
 -- purchase approvers (purchase_default_approver_ids, 2892 body).
 -- Restated: assert_sales_invoice_approver (0275, one new test first), budget_activator (2843, one new arm),
@@ -100,7 +104,9 @@ create trigger a000_imprest_float_changes_refuse_billing_officer before update o
   for each row when (new.status in ('Approved','Rejected') and old.status is distinct from new.status)
   execute function public.refuse_billing_officer('decides site cash floats');                  -- mut:bo_imprest_float
 create trigger a000_subcontract_certificates_refuse_billing_officer before update of status on public.subcontract_certificates
-  for each row when (new.status in ('approved','returned') and old.status is distinct from new.status)
+  for each row when (old.status is distinct from new.status
+                     and (new.status in ('approved','returned','billed')
+                          or (new.status = 'cancelled' and old.status in ('submitted','approved'))))
   execute function public.refuse_billing_officer('decides subcontract certificates');          -- mut:bo_certificate
 create trigger a000_journal_entries_refuse_billing_officer before insert or update on public.journal_entries
   for each row execute function public.refuse_billing_officer('keeps the journals');           -- mut:bo_journal
@@ -117,6 +123,21 @@ create trigger a000_procurement_invoices_refuse_billing_officer_void before upda
 create trigger a000_vendor_withholding_slips_refuse_billing_officer_void before update of status on public.vendor_withholding_slips
   for each row when (new.status = 'void' and old.status is distinct from new.status)
   execute function public.refuse_billing_officer('voids supplier withholding slips');          -- mut:bo_slip_void
+create trigger a000_expense_advance_returns_refuse_billing_officer before insert on public.expense_advance_returns
+  for each row execute function public.refuse_billing_officer('settles expense advances');     -- mut:bo_advance_return
+create trigger a000_external_command_outbox_refuse_billing_officer_held before update of state on public.external_command_outbox
+  for each row when (old.state = 'held' and new.state is distinct from old.state)
+  execute function public.refuse_billing_officer('resolves held accounting-system commands');  -- mut:bo_held_command
+
+-- ── the ERP dispatch replays a stored command as the service role: the same held-key test for a named person ─────────────────
+-- adapter-dispatch asks actor_holds_job_role with the caller's token on a live request, and this for a stored actor on replay.
+create function public.billing_officer_key_held(p_user uuid) returns boolean
+  language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(public.holds_job_role(p_user, 'billing_officer')
+                  and exists (select 1 from public.profiles p where p.id = p_user and p.built_in_role = 'billing_officer'), false)  -- mut:bo_key_held
+$$;
+revoke all on function public.billing_officer_key_held(uuid) from public, anon, authenticated;
+grant execute on function public.billing_officer_key_held(uuid) to service_role;
 
 -- ── the approval routes never name a Billing Officer (1569 body, one filter) ──────────────────────────────────────────────────
 create or replace function public.get_invoice_approval_route(p_invoice_id uuid)

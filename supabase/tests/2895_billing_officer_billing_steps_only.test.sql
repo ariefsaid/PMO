@@ -108,6 +108,9 @@ select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-000
   from unnest(array['181','182','189']) k;
 insert into sales_invoice_authors (org_id, sales_invoice_id, user_id)
 select '28950000-0000-0000-0000-00000000000a', ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-0000000000a5' from unnest(array['181','182','189']) k;
+insert into external_command_outbox (id, org_id, domain, pmo_record_id, idempotency_key, external_tier, operation, state)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', 'procurement', 'p-' || k, 'bo-held-' || k, 'odoo', 'create', 'held'
+  from unnest(array['191','199']) k;
 set local session_replication_role = origin;
 
 -- run one statement as a user: 'ok', or the sqlstate and the refusal (the text before any colon)
@@ -282,13 +285,49 @@ select lives_ok($$select public.grant_sales_invoice_submit_clearance('28950000-0
   'AC-BO-020 the Finance Officer is cleared for the same invoice');
 reset role;
 
--- AC-BO-021 another organisation's Finance Officer reaches none of the refused rows
-select ok(pg_temp.err('b1', $$select public.transition_procurement('28950000-0000-0000-0000-0000000000f5', 'Paid', null)$$) like '42501%'
-  or pg_temp.err('b1', $$select public.transition_procurement('28950000-0000-0000-0000-0000000000f5', 'Paid', null)$$) like 'P0002%', 'AC-BO-021 cross-organisation: Paid is refused');
-select ok(pg_temp.err('b1', $$select public.create_payment('28950000-0000-0000-0000-0000000000f5', null, 'PAY-X', 'Scheduled', current_date, 1)$$) <> 'ok', 'AC-BO-021 cross-organisation: a supplier payment is refused');
-select ok(pg_temp.err('b1', $$select public.approve_bill_match_exception('28950000-0000-0000-0000-000000000e02', 'agreed')$$) <> 'ok', 'AC-BO-021 cross-organisation: a held bill is refused');
-select ok(pg_temp.err('b1', $$select public.activate_budget_version('28950000-0000-0000-0000-000000000b09')$$) <> 'ok', 'AC-BO-021 cross-organisation: a budget activation is refused');
-select ok(pg_temp.err('b1', $$select public.transition_procurement('28950000-0000-0000-0000-000000000109', 'Approved', null)$$) <> 'ok', 'AC-BO-021 cross-organisation: a purchase approval is refused');
+-- AC-BO-021 another organisation's Finance Officer reaches none of the refused rows (each answer is the org gate's own)
+select is(pg_temp.err('b1', $$select public.transition_procurement('28950000-0000-0000-0000-0000000000f5', 'Paid', null)$$), '42501 not authorized', 'AC-BO-021 cross-organisation: Paid is refused');
+select is(pg_temp.err('b1', $$select public.create_payment('28950000-0000-0000-0000-0000000000f5', null, 'PAY-X', 'Scheduled', current_date, 1)$$), '42501 not authorized', 'AC-BO-021 cross-organisation: a supplier payment is refused');
+select is(pg_temp.err('b1', $$select public.approve_bill_match_exception('28950000-0000-0000-0000-000000000e02', 'agreed')$$), 'P0002 invoice not found', 'AC-BO-021 cross-organisation: a held bill is refused');
+select is(pg_temp.err('b1', $$select public.activate_budget_version('28950000-0000-0000-0000-000000000b09')$$), '42501 not authorized', 'AC-BO-021 cross-organisation: a budget activation is refused');
+select is(pg_temp.err('b1', $$select public.transition_procurement('28950000-0000-0000-0000-000000000109', 'Approved', null)$$), '42501 not authorized', 'AC-BO-021 cross-organisation: a purchase approval is refused');
+select is(pg_temp.err('b1', $$select public.transition_expense_claim('28950000-0000-0000-0000-000000000121', 'Approved', null, null)$$), '42501 not authorized', 'AC-BO-021 cross-organisation: an expense claim approval is refused');
+select is(pg_temp.err('b1', $$select public.transition_imprest_replenishment('28950000-0000-0000-0000-000000000131', 'Approved', null, null)$$), 'P0002 replenishment not found', 'AC-BO-021 cross-organisation: a site cash top-up is refused');
+select is(pg_temp.err('b1', $$select public.decide_po_variation('28950000-0000-0000-0000-000000000111', false, 'no')$$), 'P0002 variation not found', 'AC-BO-021 cross-organisation: a purchase variation is refused');
+select is(pg_temp.err('b1', $$select public.approve_subcontract_certificate('28950000-0000-0000-0000-000000000161')$$), 'P0002 certificate not found', 'AC-BO-021 cross-organisation: a subcontract certificate is refused');
+select is(pg_temp.err('b1', $$select public.void_vendor_withholding_slip('28950000-0000-0000-0000-000000000172', 1, 'typo')$$), 'P0002 P0002', 'AC-BO-021 cross-organisation: a withholding slip void is refused');
+select is(pg_temp.err('b1', format('select public.transition_native_sales_invoice(%L, %L)', pg_temp.inv('approve-fo'), 'Cancelled')), '42501 not authorized', 'AC-BO-021 cross-organisation: an invoice cancel is refused');
+select is(pg_temp.err('b1', format('select public.record_native_receipt(%L, 100, 100, 0, null, current_date)', pg_temp.inv('approve-fo'))), '42501 not authorized', 'AC-BO-021 cross-organisation: a customer receipt is refused');
+
+-- AC-BO-023 a submitted or approved subcontract certificate is not cancelled or billed by the Billing Officer (H3)
+select is(pg_temp.err_owner('a1', $$update subcontract_certificates set status = 'cancelled' where id = '28950000-0000-0000-0000-000000000169'$$),
+  '42501 the Billing Officer runs billing steps; Finance decides subcontract certificates', 'AC-BO-023 the Billing Officer cannot cancel a submitted certificate');
+select is(pg_temp.err_owner('a1', $$update subcontract_certificates set status = 'billed' where id = '28950000-0000-0000-0000-000000000169'$$),
+  '42501 the Billing Officer runs billing steps; Finance decides subcontract certificates', 'AC-BO-023 the Billing Officer cannot bill a certificate');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update subcontract_certificates set status = 'cancelled' where id = '28950000-0000-0000-0000-000000000169'$$)),
+  'AC-BO-023 a Finance person with no job role is not refused by this rule');
+-- AC-BO-024 recording cash returned against an expense advance (H2)
+select is(pg_temp.err_owner('a1', $$insert into expense_advance_returns (org_id, advance_id, amount, recorded_by, returned_on)
+  values ('28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-000000000129', 1, '28950000-0000-0000-0000-0000000000a1', current_date)$$),
+  '42501 the Billing Officer runs billing steps; Finance settles expense advances', 'AC-BO-024 the Billing Officer cannot record an advance return');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$insert into expense_advance_returns (org_id, advance_id, amount, recorded_by, returned_on)
+  values ('28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-000000000129', 1, '28950000-0000-0000-0000-0000000000a4', current_date)$$)),
+  'AC-BO-024 a Finance person with no job role is not refused by this rule');
+select ok(pg_temp.err('a1', $$select public.record_expense_advance_return('28950000-0000-0000-0000-000000000129', 1, 'r')$$) <> 'ok',
+  'AC-BO-024 the advance-return function does not complete for the Billing Officer');
+-- AC-BO-025 resolving a held accounting-system command (payment, receipt or invoice)
+select is(pg_temp.err_owner('a1', $$update external_command_outbox set state = 'failed' where id = '28950000-0000-0000-0000-000000000191'$$),
+  '42501 the Billing Officer runs billing steps; Finance resolves held accounting-system commands', 'AC-BO-025 the Billing Officer cannot release a held command');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update external_command_outbox set state = 'failed' where id = '28950000-0000-0000-0000-000000000191'$$)),
+  'AC-BO-025 a Finance person with no job role is not refused by this rule');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$update external_command_outbox set state = 'failed' where id = '28950000-0000-0000-0000-000000000199' and false$$)),
+  'AC-BO-025 fixture: no row, no refusal');
+-- AC-BO-026 the ERP dispatch's stored-actor test: held key only
+select is(public.billing_officer_key_held('28950000-0000-0000-0000-0000000000a1'), true, 'AC-BO-026 the Billing Officer holds the key');
+select is(public.billing_officer_key_held('28950000-0000-0000-0000-0000000000a4'), false, 'AC-BO-026 a Finance person with no job role does not');
+select is(public.billing_officer_key_held('28950000-0000-0000-0000-0000000000a2'), false, 'AC-BO-026 the Finance Officer does not');
+select is(pg_temp.err('a1', $$select public.billing_officer_key_held('28950000-0000-0000-0000-0000000000a1')$$), '42501 permission denied for function billing_officer_key_held',
+  'AC-BO-026 a signed-in person cannot ask it about anyone');
 
 -- AC-BO-022 the approval routes never name a Billing Officer (L1)
 select is(pg_temp.err('a5', pg_temp.raise_sql('route-check')), 'ok', 'AC-BO-022 fixture: a draft waiting for approval');
@@ -371,5 +410,15 @@ drop trigger a000_sales_invoices_refuse_billing_officer_cancel on public.sales_i
 select ok(pg_temp.not_bo(pg_temp.err('a1', format('select public.transition_native_sales_invoice(%L, %L)', pg_temp.inv('approve-fo'), 'Cancelled'))),
   'AC-BO-019 invoice cancel: without its 2895 trigger the Billing Officer is not refused');
 
+drop trigger a000_expense_advance_returns_refuse_billing_officer on public.expense_advance_returns;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$insert into expense_advance_returns (org_id, advance_id, amount, recorded_by, returned_on)
+  values ('28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-000000000121', 1, '28950000-0000-0000-0000-0000000000a1', current_date)$$)),
+  'AC-BO-019 advance return: without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_external_command_outbox_refuse_billing_officer_held on public.external_command_outbox;
+select is(pg_temp.err_owner('a1', $$update external_command_outbox set state = 'failed' where id = '28950000-0000-0000-0000-000000000199'$$), 'ok',
+  'AC-BO-019 held command: without its 2895 trigger the Billing Officer releases it');
+select pg_temp.mutate('public.billing_officer_key_held(uuid)', 'p.built_in_role = ''billing_officer''', 'true');
+select is(public.billing_officer_key_held('28950000-0000-0000-0000-0000000000a4'), true,
+  'AC-BO-019 stored-actor test: without the held-key arm a Finance person with no key counts as a Billing Officer');
 select * from finish();
 rollback;

@@ -15,6 +15,9 @@ drop trigger if exists a000_incoming_payments_refuse_billing_officer on public.i
 drop trigger if exists a000_incoming_payment_allocations_refuse_billing_officer on public.incoming_payment_allocations;
 drop trigger if exists a000_procurement_invoices_refuse_billing_officer_void on public.procurement_invoices;
 drop trigger if exists a000_vendor_withholding_slips_refuse_billing_officer_void on public.vendor_withholding_slips;
+drop trigger if exists a000_expense_advance_returns_refuse_billing_officer on public.expense_advance_returns;
+drop trigger if exists a000_external_command_outbox_refuse_billing_officer_held on public.external_command_outbox;
+drop function if exists public.billing_officer_key_held(uuid);
 drop trigger if exists procurements_refuse_billing_officer_paid on public.procurements;
 drop trigger if exists payments_refuse_billing_officer on public.payments;
 drop trigger if exists bill_match_exceptions_refuse_billing_officer on public.bill_match_exceptions;

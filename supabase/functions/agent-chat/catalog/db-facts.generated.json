@@ -42418,6 +42418,15 @@
     },
     {
       "schema": "public",
+      "name": "billing_officer_key_held",
+      "arguments": "p_user uuid",
+      "argumentNames": [
+        "p_user"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "billing_plan_candidates",
       "arguments": "p_project uuid DEFAULT NULL::uuid",
       "argumentNames": [

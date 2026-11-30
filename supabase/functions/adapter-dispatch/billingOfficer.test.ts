@@ -1,0 +1,133 @@
+/**
+ * 2895 (OD-SCOPE-3 amendment): the Billing Officer job role sends no supplier payment, customer receipt, invoice cancel or
+ * journal through the accounting-system dispatch. Drives the SHIPPED served handler (index.ts via the Deno.serve stub) with
+ * `globalThis.fetch` mocked: the held-key question goes to the database with the CALLER's token, a holder is refused 403
+ * before any outbox or ERP call, a read error refuses too, and a person with no key goes on to the ordinary gates. The replay
+ * re-check (sweep) asks the same question for the stored actor.
+ */
+import { describe, it } from '@std/testing/bdd';
+import { assert, assertEquals } from '@std/assert';
+import {
+  createJwtAuthority,
+  createTestJwksResolver,
+  installEdgeEnv,
+  jsonResponse,
+  supabaseRpc,
+  supabaseSelect,
+  withFetchMock,
+  type FetchCall,
+} from '../_shared/testing/edgeTestKit.ts';
+import { installErpCredentials } from './bfyServedFixture.ts';
+import { checkOutboxReplayAuthorization } from './authGuard.ts';
+import { BILLING_OFFICER_REFUSAL } from './billingOfficerGuard.ts';
+
+const env = installEdgeEnv();
+Deno.env.set('SUPABASE_ANON_KEY', 'test-anon-key');
+const restoreCreds = installErpCredentials();
+const auth = await createJwtAuthority(env.SUPABASE_URL);
+
+let servedHandler: ((req: Request) => Promise<Response>) | null = null;
+(Deno as unknown as { serve: (h: unknown) => unknown }).serve = (h: unknown) => {
+  servedHandler = h as (req: Request) => Promise<Response>;
+  return { finished: Promise.resolve() };
+};
+const { setTestJwks } = await import('./index.ts');
+setTestJwks(createTestJwksResolver(auth));
+
+addEventListener('unload', () => {
+  restoreCreds();
+  env.restore();
+});
+
+const ORG_ID = '11111111-1111-4111-8111-111111111111';
+const USER_ID = '22222222-2222-4222-8222-222222222222';
+const RECORD = '66666666-6666-4666-8666-666666666601';
+const KEY = '88888888-8888-4888-8888-888888888801';
+
+type Held = 'yes' | 'no' | 'error';
+
+async function dispatch(held: Held, command: Record<string, unknown>) {
+  const jwt = await auth.mintJwt({ sub: USER_ID });
+  return await withFetchMock([
+    supabaseSelect('profiles', () => jsonResponse({ org_id: ORG_ID }, { headers: { 'content-type': 'application/vnd.pgrst.object+json' } })),
+    supabaseRpc('actor_holds_job_role', () => held === 'error'
+      ? jsonResponse({ message: 'boom' }, { status: 500 })
+      : jsonResponse(held === 'yes')),
+    // Anything after the 2895 gate is out of scope here: answer "unmocked" so a key-less caller stops at the next gate.
+    { label: 'later gates', response: () => jsonResponse({ message: 'unmocked' }, { status: 404 }) },
+  ], async ({ calls }) => {
+    const res = await servedHandler!(new Request('http://edge.test/adapter-dispatch', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ idempotencyKey: KEY, ...command }),
+    }));
+    return { status: res.status, body: await res.text(), calls, jwt };
+  });
+}
+
+const asked = (calls: FetchCall[]) => calls.filter((c) => c.url.pathname === '/rest/v1/rpc/actor_holds_job_role');
+const wrote = (calls: FetchCall[]) => calls.filter((c) =>
+  (c.url.pathname === '/rest/v1/external_command_outbox' && c.method !== 'GET') || !c.url.pathname.startsWith('/rest/v1/'));
+
+const REFUSED: Array<[string, Record<string, unknown>]> = [
+  ['a supplier payment', { domain: 'procurement', operation: 'create', record: { id: RECORD, procurementId: RECORD, invoiceId: RECORD, paid_amount: 1, date: '2026-11-30', erp_doc_kind: 'payment' } }],
+  ['a customer receipt', { domain: 'revenue', operation: 'create', record: { id: RECORD, salesInvoiceId: RECORD, erp_doc_kind: 'incoming-payment' } }],
+  ['a customer receipt cancel', { domain: 'revenue', operation: 'update', record: { id: RECORD, erp_doc_kind: 'incoming-payment', verb: 'cancel', externalRecordId: 'ACC-PAY-1' } }],
+  ['an invoice cancel', { domain: 'revenue', operation: 'update', record: { id: RECORD, erp_doc_kind: 'sales-invoice', verb: 'cancel', externalRecordId: 'ACC-SINV-1' } }],
+  ['a journal post', { domain: 'accounting', operation: 'create', record: { id: RECORD, erp_doc_kind: 'manual-journal' } }],
+];
+
+describe('2895 the Billing Officer sends no payment, receipt, invoice cancel or journal through the accounting-system dispatch', () => {
+  for (const [what, command] of REFUSED) {
+    it(`AC-BO-027 ${what}: a key holder is refused 403 before any outbox or ERP call, asked with the caller's own token`, async () => {
+      const r = await dispatch('yes', command);
+      assertEquals(r.status, 403, r.body);
+      assert(r.body.includes(BILLING_OFFICER_REFUSAL), r.body);
+      assertEquals(asked(r.calls).length, 1);
+      assertEquals(asked(r.calls)[0].headers.get('authorization'), `Bearer ${r.jwt}`, 'asked under the caller JWT, not the service role');
+      assertEquals(wrote(r.calls).length, 0, 'nothing written');
+    });
+
+    it(`AC-BO-027 ${what}: a read error refuses (fail closed)`, async () => {
+      const r = await dispatch('error', command);
+      assertEquals(r.status, 403, r.body);
+      assert(r.body.includes(BILLING_OFFICER_REFUSAL), r.body);
+      assertEquals(wrote(r.calls).length, 0, 'nothing written');
+    });
+
+    it(`AC-BO-027 ${what}: a person with no key is not refused by this gate`, async () => {
+      const r = await dispatch('no', command);
+      assertEquals(asked(r.calls).length, 1);
+      assert(!r.body.includes(BILLING_OFFICER_REFUSAL), r.body);
+    });
+  }
+
+  it('AC-BO-027 raising and submitting an invoice is not asked (the role raises; submit has its own approver check)', async () => {
+    for (const verb of ['submit', undefined]) {
+      const r = await dispatch('yes', { domain: 'revenue', operation: verb ? 'update' : 'create', record: { id: RECORD, erp_doc_kind: 'sales-invoice', ...(verb ? { verb } : {}) } });
+      assertEquals(asked(r.calls).length, 0, r.body);
+      assert(!r.body.includes(BILLING_OFFICER_REFUSAL), r.body);
+    }
+  });
+
+  it('AC-BO-027 replay: a stored payment by a key holder is not replayed; a read error refuses; no key goes on', async () => {
+    const candidate = { id: 'o1', state: 'pending', domain: 'procurement', operation: 'create', pmoRecordId: RECORD, actorUserId: USER_ID,
+      payload: { erp_doc_kind: 'payment' } };
+    const client = (answer: Held) => ({
+      rpc: (fn: string, args: Record<string, unknown>) => {
+        if (fn === 'billing_officer_key_held') {
+          assertEquals(args.p_user, USER_ID);
+          return Promise.resolve(answer === 'error' ? { data: null, error: { message: 'boom' } } : { data: answer === 'yes', error: null });
+        }
+        if (fn === 'actor_authorization_state') return Promise.resolve({ data: { role: 'Finance', active: true }, error: null });
+        return Promise.resolve({ data: true, error: null });
+      },
+    });
+    const held = await checkOutboxReplayAuthorization(client('yes') as never, ORG_ID, candidate);
+    assertEquals(held.ok, false);
+    assert(held.message.includes(BILLING_OFFICER_REFUSAL), held.message);
+    assertEquals((await checkOutboxReplayAuthorization(client('error') as never, ORG_ID, candidate)).ok, false);
+    const none = await checkOutboxReplayAuthorization(client('no') as never, ORG_ID, candidate);
+    assert(!none.message.includes(BILLING_OFFICER_REFUSAL), none.message);
+  });
+});
