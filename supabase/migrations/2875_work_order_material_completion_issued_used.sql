@@ -4,6 +4,14 @@
 -- Both reads keep their shipped guards and access; no table, grant or policy changes. Proven by supabase/tests/2101_work_order_material_completion.test.sql and 1341_work_order_material_vs_progress.test.sql.
 -- ── REVERSE: rollback/2875_work_order_material_completion_issued_used_down.sql restores the 2101 body (with the office guard of 2440) and the 1341 issued basis.
 
+-- drops: get_work_order_material_completion(uuid) | "coalesce(le.issued, 0) as issued, coalesce(le.returned, 0) as returned," | issued now means what reached the work order and used carries the old issue figure
+-- drops: get_work_order_material_completion(uuid) | "coalesce(le.issued_value, 0) as issued_value, coalesce(le.returned_value, 0) as returned_value, coalesce(b.on_site_value, 0) as balance_value" | issued value follows the same basis; the used value is no longer shown
+-- drops: get_work_order_material_completion(uuid) | "'issued', trim_scale(c.issued)::text, 'returned', trim_scale(c.returned)::text, 'moved_in', trim_scale(c.moved_in)::text," | the row gains a used field beside issued
+-- drops: get_work_order_material_completion(uuid) | "'totals', coalesce((select jsonb_agg(jsonb_build_object('unit_code', x.unit_code, 'issued', trim_scale(x.issued)::text, 'returned', trim_scale(x.returned)::text," | the totals gain a used field beside issued
+-- drops: get_work_order_material_completion(uuid) | "from (select unit_code, sum(issued) issued, sum(returned) returned, sum(moved_in) moved_in, sum(moved_out) moved_out, sum(counted) counted, sum(balance) balance" | the per-unit sums gain used
+-- drops: get_work_order_material_vs_progress(uuid) | "select (e->>'item_id')::uuid as item_id, sum((e->>'issued_qty')::numeric) as q" | the issued share reads the completion report's issued figure
+-- drops: get_work_order_material_vs_progress(uuid) | "from jsonb_array_elements(public.get_work_order_stock_balance(p_work_order_id, null)) e group by 1" | the completion report's rows are already one per material
+
 create or replace function public.get_work_order_material_completion(p_work_order_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = public, pg_catalog, pg_temp as $$
 declare v_org uuid; v_cost boolean; v_out jsonb;
