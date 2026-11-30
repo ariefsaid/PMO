@@ -1,6 +1,7 @@
 /**
- * 2895 (OD-SCOPE-3 amendment): through the accounting-system dispatch the Billing Officer job role only raises a customer
- * invoice (allowlist); every other kind, operation or verb is refused. Drives the SHIPPED served handler (index.ts via the Deno.serve stub) with
+ * 2895 (OD-SCOPE-3 amendment): through the accounting-system dispatch a Billing Officer key holder sends no finance
+ * command except raising a customer invoice; non-finance kinds (own hours, master data, purchasing paperwork, equipment,
+ * stock, tasks) pass to their ordinary gates; an unknown kind is refused (fail closed). Drives the SHIPPED served handler (index.ts via the Deno.serve stub) with
  * `globalThis.fetch` mocked: the held-key question goes to the database with the CALLER's token, a holder is refused 403
  * before any outbox or ERP call, a read error refuses too, and a person with no key goes on to the ordinary gates. The replay
  * re-check (sweep) asks the same question for the stored actor.
@@ -81,10 +82,30 @@ const REFUSED: Array<[string, Record<string, unknown>]> = [
   ['a supplier bill amend', { domain: 'procurement', operation: 'transition', record: { id: RECORD, procurementId: RECORD, erp_doc_kind: 'purchase-invoice', verb: 'amend', externalRecordId: 'ACC-PINV-1' } }],
   ['an update of a sent supplier bill', { domain: 'procurement', operation: 'update', record: { id: RECORD, procurementId: RECORD, erp_doc_kind: 'purchase-invoice', externalRecordId: 'ACC-PINV-1' } }],
   ['a journal post', { domain: 'accounting', operation: 'create', record: { id: RECORD, erp_doc_kind: 'manual-journal' } }],
+  ['a supplier bill create', { domain: 'procurement', operation: 'create', record: { id: RECORD, procurementId: RECORD, erp_doc_kind: 'purchase-invoice' } }],
+  ['an expense posting', { domain: 'expenses', operation: 'create', record: { id: RECORD, erp_doc_kind: 'expense-payment' } }],
+  ['a site cash transfer', { domain: 'expenses', operation: 'create', record: { id: RECORD, erp_doc_kind: 'imprest-transfer' } }],
+  ['a budget push', { domain: 'budget', operation: 'create', record: { id: RECORD, erp_doc_kind: 'budget' } }],
   ['a kind the allowlist has never heard of', { domain: 'revenue', operation: 'create', record: { id: RECORD, erp_doc_kind: 'credit-note' } }],
+  ['a non-finance kind sent under another domain', { domain: 'revenue', operation: 'create', record: { id: RECORD, erp_doc_kind: 'customer' } }],
 ];
 
-describe('2895 through the accounting-system dispatch a Billing Officer only raises customer invoices (allowlist)', () => {
+const OTHER_USER = '33333333-3333-4333-8333-333333333333';
+/** Non-finance classes pass this gate to their ordinary gates (the next gate here answers the catch-all mock). */
+const PASSES: Array<[string, Record<string, unknown>]> = [
+  ['raising a customer invoice', { domain: 'revenue', operation: 'create', record: { id: RECORD, erp_doc_kind: 'sales-invoice' } }],
+  ['their own timesheet', { domain: 'timesheets', operation: 'create', record: { id: RECORD, erp_doc_kind: 'timesheet', employeeUserId: USER_ID } }],
+  ["another person's timesheet (its approval gate decides)", { domain: 'timesheets', operation: 'create', record: { id: RECORD, erp_doc_kind: 'timesheet', employeeUserId: OTHER_USER } }],
+  ['a customer', { domain: 'companies', operation: 'create', record: { id: RECORD, erp_doc_kind: 'customer', name: 'C' } }],
+  ['a contact', { domain: 'companies', operation: 'create', record: { id: RECORD, erp_doc_kind: 'contact' } }],
+  ['a supplier', { domain: 'companies', operation: 'update', record: { id: RECORD, erp_doc_kind: 'supplier' } }],
+  ['a purchase order', { domain: 'procurement', operation: 'create', record: { id: RECORD, procurementId: RECORD, erp_doc_kind: 'purchase-order' } }],
+  ['a goods receipt', { domain: 'procurement', operation: 'create', record: { id: RECORD, procurementId: RECORD, erp_doc_kind: 'goods-receipt' } }],
+  ['an equipment register', { domain: 'equipment', operation: 'create', record: { id: RECORD, erp_doc_kind: 'register-equipment' } }],
+  ['a task', { domain: 'tasks', operation: 'create', record: { id: RECORD } }],
+];
+
+describe('2895 through the accounting-system dispatch a Billing Officer sends no finance command except raising a customer invoice', () => {
   for (const [what, command] of REFUSED) {
     it(`AC-BO-027 ${what}: a key holder is refused 403 before any outbox or ERP call, asked with the caller's own token`, async () => {
       const r = await dispatch('yes', command);
@@ -109,11 +130,13 @@ describe('2895 through the accounting-system dispatch a Billing Officer only rai
     });
   }
 
-  it('AC-BO-027 raising a customer invoice is on the allowlist: a key holder is not asked and not refused', async () => {
-    const r = await dispatch('yes', { domain: 'revenue', operation: 'create', record: { id: RECORD, erp_doc_kind: 'sales-invoice' } });
-    assertEquals(asked(r.calls).length, 0, r.body);
-    assert(!r.body.includes(BILLING_OFFICER_REFUSAL), r.body);
-  });
+  for (const [what, command] of PASSES) {
+    it(`AC-BO-027 ${what}: a key holder is not asked and not refused by this gate (its ordinary gates decide)`, async () => {
+      const r = await dispatch('yes', command);
+      assertEquals(asked(r.calls).length, 0, r.body);
+      assert(!r.body.includes(BILLING_OFFICER_REFUSAL), r.body);
+    });
+  }
 
   it('AC-BO-027 replay: a stored command off the allowlist by a key holder is not replayed; a read error refuses; no key goes on; a raise is not asked', async () => {
     const candidate = { id: 'o1', state: 'pending', domain: 'procurement', operation: 'create', pmoRecordId: RECORD, actorUserId: USER_ID,
@@ -138,5 +161,9 @@ describe('2895 through the accounting-system dispatch a Billing Officer only rai
     assertEquals(amend.ok, false);
     const raise = await checkOutboxReplayAuthorization(client('yes') as never, ORG_ID, { ...candidate, domain: 'revenue', operation: 'create', payload: { erp_doc_kind: 'sales-invoice' } });
     assert(!raise.message.includes(BILLING_OFFICER_REFUSAL), raise.message);
+    const hours = await checkOutboxReplayAuthorization(client('yes') as never, ORG_ID, { ...candidate, domain: 'timesheets', operation: 'create', payload: { erp_doc_kind: 'timesheet' } });
+    assert(!hours.message.includes(BILLING_OFFICER_REFUSAL), hours.message);
+    const posting = await checkOutboxReplayAuthorization(client('yes') as never, ORG_ID, { ...candidate, domain: 'expenses', operation: 'create', payload: { erp_doc_kind: 'expense-payment' } });
+    assertEquals(posting.ok, false);
   });
 });
