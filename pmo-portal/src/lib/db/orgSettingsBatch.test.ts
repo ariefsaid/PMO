@@ -15,6 +15,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, auth: { 
 
 import { readOrgColumns, readOrgColumnsStrict, invalidateOrgReads, SHELL_ORG_COLUMNS } from './orgSettingsBatch';
 import { getOrgDefaultCurrency, getOrgLifecycleState } from './orgs';
+import { queryClient } from '@/src/lib/queryClient';
 import { getLeaveSettings } from './leave';
 import { getClaimOverCap } from './claimOverCap';
 import { getCrewLoansEnabled } from './crewLoans';
@@ -166,4 +167,20 @@ describe('the kept organisation read and sign-in events', () => {
     expect(await keptAfter('SIGNED_OUT')).toBe(false);
     expect(await keptAfter('SIGNED_IN', 'u3')).toBe(false); // first sign-in after a sign-out
   });
+});
+
+it('keeps shell settings across later page opens until an Admin write invalidates them', async () => {
+  h.state.rows = [{ default_currency: 'USD' }];
+  expect(await getOrgDefaultCurrency()).toBe('USD');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600_000);
+  try {
+    expect(await getOrgDefaultCurrency()).toBe('USD');
+    expect(h.from).toHaveBeenCalledTimes(1);
+    const settingWrite = queryClient.getMutationCache().build(queryClient, {
+      mutationFn: async () => { h.state.rows = [{ default_currency: 'IDR' }]; },
+    });
+    await settingWrite.execute(undefined);
+    expect(await getOrgDefaultCurrency()).toBe('IDR');
+    expect(h.from).toHaveBeenCalledTimes(2);
+  } finally { clock.mockRestore(); }
 });

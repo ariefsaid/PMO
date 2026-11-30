@@ -355,6 +355,29 @@ function profileFor(id: string, locale: string): Record<string, unknown> {
 }
 
 describe('AuthProvider refreshCurrentUser (profile language settings slice)', () => {
+  it('a refreshed role drops the former role cache', async () => {
+    const { queryClient } = await import('@/src/lib/queryClient');
+    state.session = { user: { id: 'u-role' } };
+    state.profile = profileFor('u-role', 'en');
+    render(<AuthProvider><RefreshProbe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en'));
+    queryClient.setQueryData(['former-role'], true);
+    state.profile = { ...profileFor('u-role', 'en'), role: 'Admin' };
+    await act(async () => state.authChange?.('USER_UPDATED', { user: { id: 'u-role' } }));
+    expect(queryClient.getQueryData(['former-role'])).toBeUndefined();
+  });
+
+  it('a same-session SIGNED_IN notification does not reload the shell on navigation or tab focus', async () => {
+    state.session = { user: { id: 'u-nav' } };
+    state.profile = profileFor('u-nav', 'en');
+    render(<AuthProvider><RefreshProbe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en'));
+    const { supabase } = await import('@/src/lib/supabase/client');
+    const reads = vi.mocked(supabase.from).mock.calls.length;
+    await act(async () => state.authChange?.('SIGNED_IN', { user: { id: 'u-nav' } }));
+    expect(supabase.from).toHaveBeenCalledTimes(reads);
+  });
+
   it('keeps a newer auth event when an older initial session read resolves afterward', async () => {
     let resolveInitial!: (value: { data: { session: unknown } }) => void;
     state.sessionPromise = new Promise((resolve) => { resolveInitial = resolve; });

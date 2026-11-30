@@ -75,3 +75,18 @@ describe('useOwnershipCacheSync', () => {
     expect(h.clearOwnershipCache).toHaveBeenCalled();
   });
 });
+
+it('project binding reads survive navigation remounts', async () => {
+  const client = new QueryClient();
+  const stableWrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  h.useExternalDomainOwnership.mockReturnValue({ data: [] });
+  const first = renderHook(() => useOwnershipCacheSync(), { wrapper: stableWrapper });
+  await waitFor(() => expect(client.getQueryData(['integrations', 'project-bindings', 'org-1'])).toEqual([]));
+  first.unmount();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600_000);
+  try {
+    renderHook(() => useOwnershipCacheSync(), { wrapper: stableWrapper });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(h.listProjectBindings).toHaveBeenCalledTimes(1);
+  } finally { clock.mockRestore(); client.clear(); }
+});
