@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global document, window, location -- page.evaluate bodies run in the browser */
 // Route sweep (#3018, issue 1129 speed round). LOCAL ONLY: drives a production build (vite build + vite preview)
 // against the local Supabase stack seeded with scripts/perf/large-org-seed.sql + large-org-field-seed.sql, and records for
 // every route a role can open: API reads started on open, peak reads in flight, time to first content, time to settled,
@@ -37,6 +38,7 @@ const PASSWORD = process.env.PERF_PASSWORD ?? 'Passw0rd!dev';
 const DB_URL = process.env.PERF_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const QUIET = Number(process.env.PERF_QUIET ?? 800);
 const API_ORIGIN = '127.0.0.1:54321';
+const VIEWPORT = process.env.PERF_PHONE === '1' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/u.test(BASE)) { console.error('local base only'); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
 
@@ -142,7 +144,7 @@ export function buildRoutes(id) {
 
 // ---- in-page instrumentation -------------------------------------------------------------------------------------
 const INIT = `(() => {
-  const S = window.__sw = { reads: [], inflight: 0, peak: 0, lastApi: 0, lastMut: 0, shell: null, heading: null, first: null };
+  const S = window.__sw = { reads: [], inflight: 0, peak: 0, lastApi: 0, lastMut: 0, shell: null, heading: null, first: null, firstViewport: null };
   const ORIGIN = ${JSON.stringify(API_ORIGIN)};
   const of = window.fetch.bind(window);
   window.fetch = function (input, init) {
@@ -169,6 +171,12 @@ const INIT = `(() => {
     const h = [...main.querySelectorAll('h1:not(.sr-only)')].find(visible);
     if (h && S.heading === null) S.heading = now;
     if (h && S.first === null && !busy(main)) S.first = now;
+    // A deferred section below the screen must not hold the first-screen milestone.
+    // Keep the original whole-main milestone above for comparison with earlier sweeps.
+    const inView = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
+    const loading = [...main.querySelectorAll('[aria-busy="true"],.animate-pulse,[data-testid*="loading"],[data-testid*="skeleton"]')].some(inView)
+      || [...main.querySelectorAll('[role="status"]')].some(el => inView(el) && LOAD.test(el.textContent || ''));
+    if (h && S.firstViewport === null && !loading) S.firstViewport = now;
   }
   new MutationObserver((muts) => {
     if (muts.some((m) => m.type === 'childList' || m.type === 'characterData')) S.lastMut = performance.now();
@@ -184,7 +192,7 @@ const sessions = {};
 async function stateFor(role) {
   const cur = sessions[role];
   if (cur && Date.now() - cur.at < 20 * 60 * 1000) return cur.state;
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ viewport: VIEWPORT });
   const page = await ctx.newPage();
   await page.goto(`${BASE}/login`);
   await page.getByLabel(/email/i).fill(ROLES[role]);
@@ -200,7 +208,7 @@ async function stateFor(role) {
 
 async function loadOnce(role, route, throttled) {
   const state = await stateFor(role);
-  const ctx = await browser.newContext({ storageState: state, viewport: { width: 1440, height: 900 }, locale: 'en-US', timezoneId: 'UTC', serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ storageState: state, viewport: VIEWPORT, locale: 'en-US', timezoneId: 'UTC', serviceWorkers: 'block' });
   try {
     await ctx.addInitScript(INIT);
     const page = await ctx.newPage();
@@ -228,7 +236,7 @@ async function loadOnce(role, route, throttled) {
       const S = window.__sw;
       const main = document.querySelector('main');
       return {
-        S: { reads: S.reads, peak: S.peak, lastApi: S.lastApi, lastMut: S.lastMut, shell: S.shell, heading: S.heading, first: S.first },
+        S: { reads: S.reads, peak: S.peak, lastApi: S.lastApi, lastMut: S.lastMut, shell: S.shell, heading: S.heading, first: S.first, firstViewport: S.firstViewport },
         path: location.pathname, text: (main?.innerText || document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 200),
         h1: document.querySelector('main h1:not(.sr-only)')?.textContent?.trim() ?? null,
       };
@@ -237,6 +245,8 @@ async function loadOnce(role, route, throttled) {
     const tally = {};
     for (const r of d.S.reads) { const k = `${r.m} ${r.u.split('?')[0]}`; (tally[k] ??= { n: 0, ms: 0 }); tally[k].n++; tally[k].ms += (r.e ?? settled) - r.s; }
     return {
+      readsBeforeViewport: d.S.firstViewport === null ? null : d.S.reads.filter((r) => r.s <= d.S.firstViewport).length,
+      firstViewport: d.S.firstViewport,
       reads: d.S.reads.length, peak: d.S.peak, first: d.S.first, heading: d.S.heading, settled: capped ? 30000 : settled, capped,
       path: d.path, h1: d.h1, text: d.text, tally,
       timeline: d.S.reads.map((r) => [r.m === 'GET' ? '' : r.m[0], r.u.split('?')[0], Math.round(r.s), r.e == null ? null : Math.round(r.e), r.q]),

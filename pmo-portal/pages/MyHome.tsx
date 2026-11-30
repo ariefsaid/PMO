@@ -2,10 +2,19 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReadState } from '@/src/components/ui';
 import { useAuth } from '@/src/auth/useAuth';
-import { useMyAbsence, useMyDeliveries, useMyHome, useMyNotices, useMyTaskStatus } from '@/src/hooks/useMyHome';
-import { useOrgToday } from '@/src/hooks/useOrgToday';
+import { useMyDeliveries, useMyHome, useMyNotices, useMyTaskStatus } from '@/src/hooks/useMyHome';
+import { HomeSection } from '@/src/components/dashboard/HomeSection';
 import { AbsentTodaySection, ClockInSection, DeliveriesSection, MyIssues, MyNotices, MyTasks, MyWorkOrders } from '@/src/components/my';
 import { CrewRoster } from './myHome/CrewRoster';
+
+function HomeDeliveries() {
+  const { t } = useTranslation('myHome');
+  const deliveries = useMyDeliveries();
+  return <ReadState query={deliveries} renderLoading={() => null} quiet
+    errorTitle={t('myHome:deliveries.error', "Couldn't load deliveries")} empty={null}>
+    {(rows) => <DeliveriesSection deliveries={rows} />}
+  </ReadState>;
+}
 
 /**
  * The light account's one phone home screen (#2710, OD-SCOPE-4): my tasks, clock in, deliveries to confirm, issues I reported,
@@ -16,12 +25,9 @@ const MyHome: React.FC = () => {
   const { t } = useTranslation('myHome');
   const { currentUser } = useAuth();
   const home = useMyHome();
-  const deliveries = useMyDeliveries();
   const status = useMyTaskStatus();
-  // The Notices section and the absence section below read these same queries; asking here starts them with the home read instead of
-  // after it. The absence read is for the organisation's own today (what the home names), so the section finds it already read.
+  // Notices lead the phone home; lower sections wait for their own viewport.
   useMyNotices();
-  useMyAbsence(useOrgToday());
   const isForeman = currentUser?.built_in_role === 'foreman';
 
   return (
@@ -35,17 +41,9 @@ const MyHome: React.FC = () => {
             <MyTasks tasks={data.tasks} busyId={status.isPending ? (status.variables?.id ?? null) : null}
               onSetStatus={(id, s) => status.mutate({ id, status: s })} />
             {data.work_orders.length === 0 && <MyWorkOrders workOrders={data.work_orders} />}
-            <AbsentTodaySection today={data.today} workOrders={data.work_orders} />
-            {isForeman && <CrewRoster today={data.today} workOrders={data.work_orders} />}
-            <ReadState
-              query={deliveries}
-              renderLoading={() => null}
-              quiet
-              errorTitle={t('myHome:deliveries.error', "Couldn't load deliveries")}
-              empty={null}
-            >
-              {(rows) => <DeliveriesSection deliveries={rows} />}
-            </ReadState>
+            {data.work_orders.some((wo) => wo.my_worker_id) && <HomeSection className="empty:absolute [&>section:first-child]:border-t [&>section:first-child]:pt-4">{(near) => near ? <AbsentTodaySection today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
+            {isForeman && <HomeSection className="empty:absolute [&>section:first-child]:border-t [&>section:first-child]:pt-4">{(near) => near ? <CrewRoster today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
+            <HomeSection className="empty:absolute [&>section:first-child]:border-t [&>section:first-child]:pt-4">{(near) => near ? <HomeDeliveries /> : null}</HomeSection>
             <MyIssues issues={data.issues} />
           </>
         )}
