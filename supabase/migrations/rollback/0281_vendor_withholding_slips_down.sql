@@ -47,6 +47,8 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.record_history_visible(text,uuid) FROM public,anon;
 GRANT EXECUTE ON FUNCTION public.record_history_visible(text,uuid) TO authenticated,service_role;
+-- A later policy that reads the bills (2952 opm_no_overhead) goes first, as its own rollback would, so the drop never meets it.
+DROP POLICY IF EXISTS opm_no_overhead ON public.vendor_withholding_slips;
 DROP TABLE IF EXISTS public.vendor_withholding_slip_bills;
 DROP TABLE IF EXISTS public.vendor_withholding_slips;
 -- Tenant keys may also support later features. Keep any key still referenced by a foreign key.

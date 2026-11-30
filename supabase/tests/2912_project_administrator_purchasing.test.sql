@@ -206,6 +206,7 @@ select ok(not order_receiving_purchaser(), 'AC-PAR-007 the ordering right brings
 
 -- seeds for AC-PAR-018/019 (superuser: the bill and quote below are not attributed to the Project Administrator unless stated)
 reset role;
+set local request.jwt.claims = '{}';  -- the audit trail stamps the claim's user, so the claim goes too
 insert into auth.users (id, email) values
  ('28420000-0000-0000-0000-0000000000a5', 'par-light@example.com'),
  ('28420000-0000-0000-0000-0000000000a6', 'par-pa2@example.com');

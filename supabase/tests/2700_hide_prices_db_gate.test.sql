@@ -205,7 +205,9 @@ select is_empty($$ select distinct c.relname from pg_class c join pg_attribute a
       'work_order_consumable_plan_lines','stock_warehouses',
       -- read only at a level that always sees prices (Project Manager, Finance, Executive, Admin)
       'equipment_costing_settings','subcontract_certificates','subcontract_backcharges','subcontract_certificate_backcharges',
-      'vendor_withholding_slips','vendor_withholding_slip_bills')
+      'vendor_withholding_slips','vendor_withholding_slip_bills',
+      -- 2903: a finished work order's sales and cost, read like live work-order money (Project Manager level and above)
+      'work_order_history')
   order by 1 $$,
   'AC-HPG-008 every readable table with a price column is gated or classified as visible');
 

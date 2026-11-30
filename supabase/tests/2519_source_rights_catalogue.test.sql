@@ -164,10 +164,12 @@ select is(pg_temp.val('a6',$$select count(*)::text from work_order_revenue_plan$
  'AC-SRCAT-PLANNER no direct financial-plan table read, despite authenticated SELECT grant');
 select is(pg_temp.val('a6',$$select dsr_may_see_revenue('25190000-0000-0000-0000-0000000000c1')::text$$),'false',
  'AC-SRCAT-PLANNER the shared gate for other financial tables and readers stays false');
+-- 2905: the daily target read takes the same test as the plan read, so the Planner reads it too.
+select is(pg_temp.err('a6',$$select wo_daily_target_vs_actual('25190000-0000-0000-0000-000000000031')$$),
+ 'ok','AC-SRCAT-PLANNER the Planner reads the work order''s daily targets (2905)');
 select is(left(pg_temp.err('a6',c.sql),5),'42501','AC-SRCAT-PLANNER other financial entry refused: '||c.name)
 from (values
  ('project plan',$$select project_revenue_plan_vs_actual('25190000-0000-0000-0000-0000000000c1')$$),
- ('daily targets',$$select wo_daily_target_vs_actual('25190000-0000-0000-0000-000000000031')$$),
  ('project daily targets',$$select project_daily_target_vs_actual('25190000-0000-0000-0000-0000000000c1')$$),
  ('cost performance',$$select get_work_order_performance('25190000-0000-0000-0000-0000000000c1')$$),
  ('discipline revenue',$$select project_discipline_revenue('25190000-0000-0000-0000-0000000000c1')$$),

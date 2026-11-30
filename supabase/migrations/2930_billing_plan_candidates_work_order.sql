@@ -2,7 +2,7 @@
 -- A work order's "Done, not yet claimed" list read the whole project's candidates, which stop at 501 rows (highest value
 -- first), and filtered on the client: on a large project an order whose lines rank past the cap showed a short total or
 -- "all claimed". The optional p_work_order narrows both arms (contract lines and money-only orders) BEFORE the cap.
--- Body restated from 1376 with only the two work-order lines added; same role gate, SECURITY INVOKER, writes nothing.
+-- Body restated from 2904 (1376 plus the Lead Engineer job role admission) with only the two work-order lines added; same role gate, SECURITY INVOKER, writes nothing.
 -- Callers with no argument or p_project only are unchanged (both parameters default to null).
 -- Proven by supabase/tests/2930_billing_plan_candidates_work_order.test.sql. REVERSE: rollback/2930_billing_plan_candidates_work_order_down.sql
 -- drops: billing_plan_candidates(uuid) | "create function public.billing_plan_candidates(p_project uuid default null)" | re-signatured with the optional work-order filter (#3130)
@@ -32,7 +32,8 @@ create function public.billing_plan_candidates(p_project uuid default null, p_wo
       cross join lateral jsonb_array_elements(coalesce(l.x -> 'allocations', '[]'::jsonb)) a(x)
       join public.boq_items b on b.id = (a.x ->> 'boq_item_id')::uuid
       join public.work_orders wo on wo.id = (a.x ->> 'work_order_id')::uuid
-     where (select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
+     where ((select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
+            or (select public.actor_holds_job_role('lead_engineer')))   -- mut:rr_lead_billing_plan (2904)
        and pr.archived_at is null
        and (p_project is null or pr.id = p_project)
        and (p_work_order is null or wo.id = p_work_order)
@@ -45,7 +46,8 @@ create function public.billing_plan_candidates(p_project uuid default null, p_wo
            null::numeric, null::numeric, null::numeric, null::numeric, b.remaining::numeric
       from public.work_order_billing b
       join public.projects pr on pr.id = b.project_id
-     where (select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
+     where ((select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
+            or (select public.actor_holds_job_role('lead_engineer')))   -- mut:rr_lead_billing_plan (2904)
        and pr.archived_at is null
        and (p_project is null or pr.id = p_project)
        and (p_work_order is null or b.work_order_id = p_work_order)

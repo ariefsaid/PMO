@@ -1,4 +1,4 @@
--- Rollback of 2930_billing_plan_candidates_work_order.sql: back to the project-only read of 1376; no data is touched.
+-- Rollback of 2930_billing_plan_candidates_work_order.sql: back to the project-only read of 2904 (1376 plus the Lead Engineer admission); no data is touched.
 begin;
 drop function if exists public.billing_plan_candidates(uuid, uuid);
 create function public.billing_plan_candidates(p_project uuid default null)
@@ -23,7 +23,8 @@ create function public.billing_plan_candidates(p_project uuid default null)
       cross join lateral jsonb_array_elements(coalesce(l.x -> 'allocations', '[]'::jsonb)) a(x)
       join public.boq_items b on b.id = (a.x ->> 'boq_item_id')::uuid
       join public.work_orders wo on wo.id = (a.x ->> 'work_order_id')::uuid
-     where (select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
+     where ((select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
+            or (select public.actor_holds_job_role('lead_engineer')))   -- mut:rr_lead_billing_plan
        and pr.archived_at is null
        and (p_project is null or pr.id = p_project)
        and exists (select 1 from public.work_order_acceptances ac where ac.project_id = pr.id and ac.status = 'Confirmed')
@@ -35,7 +36,8 @@ create function public.billing_plan_candidates(p_project uuid default null)
            null::numeric, null::numeric, null::numeric, null::numeric, b.remaining::numeric
       from public.work_order_billing b
       join public.projects pr on pr.id = b.project_id
-     where (select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
+     where ((select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')
+            or (select public.actor_holds_job_role('lead_engineer')))   -- mut:rr_lead_billing_plan
        and pr.archived_at is null
        and (p_project is null or pr.id = p_project)
        and b.line_count = 0 and b.figures_complete and b.remaining > 0 and b.status in ('Issued', 'Closed')

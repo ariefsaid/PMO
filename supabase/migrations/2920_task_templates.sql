@@ -77,6 +77,13 @@ create policy task_template_items_select on public.task_template_items for selec
 create policy task_template_item_dependencies_select on public.task_template_item_dependencies for select to authenticated
   using (org_id = (select public.auth_org_id())
          and exists (select 1 from public.task_template_items i where i.id = task_template_item_dependencies.item_id));
+-- A field account reads none of them: the standard restrictive guard every org table carries (2711 sweep).
+create policy light_account_deny_select on public.task_templates as restrictive for select to authenticated
+  using ((select public.actor_is_light()) is not true);
+create policy light_account_deny_select on public.task_template_items as restrictive for select to authenticated
+  using ((select public.actor_is_light()) is not true);
+create policy light_account_deny_select on public.task_template_item_dependencies as restrictive for select to authenticated
+  using ((select public.actor_is_light()) is not true);
 
 revoke all on public.task_templates, public.task_template_items, public.task_template_item_dependencies from public, anon, authenticated;
 grant select on public.task_templates, public.task_template_items, public.task_template_item_dependencies to authenticated;
