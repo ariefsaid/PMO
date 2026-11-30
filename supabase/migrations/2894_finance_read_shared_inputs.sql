@@ -1,3 +1,33 @@
+-- drops: get_project_finances(uuid) | "declare v_result jsonb; v_role public.user_role := public.auth_role();" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "if not exists(select 1 from public.projects p where p.id = p_project_id and p.org_id = public.auth_org_id()) or not public.project_money_in_scope(p_project_id) then" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "where si.org_id = public.auth_org_id() and si.project_id = p_project_id" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "where v.org_id = public.auth_org_id() and v.project_id = p_project_id and v.status in ('Active','Draft')" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "where si.org_id = public.auth_org_id() and si.project_id = p_project_id" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "where a.org_id = public.auth_org_id() and a.reversed_at is null" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "where ip.org_id = public.auth_org_id() and not ip.pmo_native" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "where ip.org_id = public.auth_org_id() and not ip.pmo_native" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "where ip.org_id = public.auth_org_id() and not ip.pmo_native" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "where ip.org_id = public.auth_org_id()" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: get_project_finances(uuid) | "where a.org_id = public.auth_org_id() and a.reversed_at is null" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
+-- drops: project_mapped_actuals_all(text) | "), reading_as_of as (" | Group recency once over the same reading, attribution and charge rows; preserve absent readings.
+-- drops: project_mapped_actuals_all(text) | "select v.id as project_id," | Group recency once over the same reading, attribution and charge rows; preserve absent readings.
+-- drops: project_mapped_actuals_all(text) | "greatest((select max(r.as_of) from reading r where r.project_id = v.id)," | Group recency once over the same reading, attribution and charge rows; preserve absent readings.
+-- drops: project_mapped_actuals_all(text) | "(select max(t.as_of) from attributed t where t.project_id = v.id)," | Group recency once over the same reading, attribution and charge rows; preserve absent readings.
+-- drops: project_mapped_actuals_all(text) | "(select max(q.as_of) from charged q where q.project_id = v.id)) as v" | Group recency once over the same reading, attribution and charge rows; preserve absent readings.
+-- drops: project_mapped_actuals_all(text) | "from visible v" | Group recency once over the same reading, attribution and charge rows; preserve absent readings.
+-- drops: project_mapped_actuals(uuid,text) | "with generation as (" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: project_mapped_actuals(uuid,text) | "where s.org_id = public.auth_org_id()" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: project_mapped_actuals(uuid,text) | "where s.org_id = public.auth_org_id() and s.project_id = p_project_id" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: project_mapped_actuals(uuid,text) | "and exists (select 1 from public.projects p where p.id = p_project_id" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: project_mapped_actuals(uuid,text) | "and (public.money_read_is_internal() or public.project_money_in_scope(p.id)))" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: project_mapped_actuals(uuid,text) | "where m.org_id = public.auth_org_id()" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: project_mapped_actuals(uuid,text) | "where exists (select 1 from public.projects p where p.id = p_project_id" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: project_mapped_actuals(uuid,text) | "and (public.money_read_is_internal() or public.project_money_in_scope(p.id)))" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: project_mapped_actuals(uuid,text) | "where exists (select 1 from public.projects p where p.id = p_project_id" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: project_mapped_actuals(uuid,text) | "and (public.money_read_is_internal() or public.project_money_in_scope(p.id)))" | Reuse the same caller organisation and project-scope result through a materialized caller CTE.
+-- drops: cost_attribution_project_actuals_scoped(uuid,text) | "select * from public.cost_attribution_project_actuals_core(p_project_id, p_fiscal_year) where public.assert_not_light() and public.project_money_in_scope(p_project_id)" | Invoke the existing calculation engine behind the same light, scope, active-member, role, organisation and configuration guards.
+-- drops: equipment_charge_project_actuals_scoped(uuid,text) | "select * from public.equipment_charge_project_actuals_core(p_project_id, p_fiscal_year) where public.assert_not_light() and public.project_money_in_scope(p_project_id)" | Invoke the existing calculation engine behind the same light, scope, active-member, role, organisation and configuration guards.
+
 -- Share caller inputs, compute project recency in one grouped pass, and remove redundant internal wrapper work.
 -- Client signatures, invoker/definer boundaries, scope, light-account refusal and numeric formulas are preserved.
 -- Each callable scoped boundary retains its own guard and invokes the existing calculation engines directly.
