@@ -9,6 +9,10 @@ import { ReadsHarness } from '@/test/readInventory';
 import { recordReads } from '@/test/readCalls';
 import ProcurementPage from './Procurement';
 
+// test/setup.ts stubs both job-role hooks (answer: no); the real reads are what this file counts.
+vi.unmock('@/src/hooks/useOrderJobRoles');
+vi.unmock('@/src/hooks/usePurchaseCaseRead');
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 async function open(role: Role) {
