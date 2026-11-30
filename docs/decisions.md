@@ -3846,6 +3846,8 @@ functions a contractor has. Each new role starts from one of today's five access
 Role names are renameable per client. Custom roles, custom approvals, automations and custom fields are Q1 2027 (roles map #902).
 **What breaks without it:** a contractor's functions cannot be told apart, so access follows five blunt levels.
 
+**Amendment (owner, 30 Nov 2026):** confirmed custom role access stays Q1 2027 (ADR-0103). For 15 December every built-in role that MP's process needs to differ from its starting access level gets its own rights now, with the existing held-only job-role grant pattern, each proven by an on-screen test as that role. Closing that gap is first priority.
+
 ### OD-SCOPE-4 — light accounts: Foreman and Field user
 Two roles are light accounts, counted as a separate, cheaper seat: **Foreman** and **Field user**. A light account has one phone home
 screen showing only its own tasks (any project), clock-in at work orders where it is rostered (off-roster goes to the supervisor),
