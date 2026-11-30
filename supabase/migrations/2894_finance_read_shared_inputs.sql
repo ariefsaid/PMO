@@ -1,3 +1,4 @@
+-- drops: get_project_finances(uuid) | "), candidate_receipt_ids as (" | Compute the same deduplicated receipt IDs once before joining receipts.
 -- drops: get_project_finances(uuid) | "declare v_result jsonb; v_role public.user_role := public.auth_role();" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
 -- drops: get_project_finances(uuid) | "if not exists(select 1 from public.projects p where p.id = p_project_id and p.org_id = public.auth_org_id()) or not public.project_money_in_scope(p_project_id) then" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
 -- drops: get_project_finances(uuid) | "where si.org_id = public.auth_org_id() and si.project_id = p_project_id" | Reuse the same caller organisation from v_org; the project scope predicate is retained.
@@ -113,7 +114,7 @@ begin
       from public.sales_invoices si
      where si.org_id = v_org and si.project_id = p_project_id
        and si.paired_erp_invoice_id is null   -- 0498 (#1602): a paired copy never carries receipts, and none is read through it
-  ), candidate_receipt_ids as (
+  ), candidate_receipt_ids as materialized (
     -- UNION deduplicates the receipt before any allocation fan-out, regardless of which identity path matched.
     -- 0731 (#1415): a PMO receipt reaches a project through its LIVE ALLOCATIONS on that project's invoices (an on-account receipt reaches none).
     select a.incoming_payment_id as id
