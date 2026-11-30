@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — its own organisation, two project manager logins and an engineer login, project, approver row, purchase and stand-in; deletes the organisation and its users in finally.
 // JOB-PM stand-in (#3233): a manager approves and stands in for another manager. A purchase routed to the manager away
-// waits; the manager standing in sees no Approve until the stand-in is named, then approves it on the purchase page.
+// waits; the other manager cannot open it until named as stand-in, then approves it on the purchase page.
 import { test, expect } from '@playwright/test';
 import { inDays, serviceClient, need } from './support/jobJourney';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
@@ -28,12 +28,10 @@ test('JOB-PM a project manager standing in for another manager approves the purc
       total_value: 4_000, budget_category: 'Materials', currency: 'USD',
     }).select('id').single());
 
-    // Before a stand-in is named, the other manager is told who decides and has no Approve.
+    // Before a stand-in is named, another manager's project is outside this manager's money: no record, no Approve.
     await standIn.signIn(page);
     await page.goto(`/procurement/${purchase.id}`);
-    await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested', { timeout: 15_000 });
-    await expect(page.getByTestId('approval-route-note')).toBeVisible();
+    await expect(page.getByRole('heading', { name: "You don't have access to this record" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 
     // The manager away names the stand-in for this week, as they (or an Admin) do in the approval settings.
@@ -44,6 +42,7 @@ test('JOB-PM a project manager standing in for another manager approves the purc
     // The goal: the manager standing in approves the purchase.
     await page.reload();
     await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested', { timeout: 15_000 });
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
