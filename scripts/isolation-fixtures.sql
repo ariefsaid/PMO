@@ -527,6 +527,12 @@ insert into public.stock_handover_confirmations (id, org_id, transfer_id, stage,
   select 'a6120000-0000-4000-8000-000000000328', 'a6120000-0000-4000-8000-00000000000a',
          'a6120000-0000-4000-8000-000000000326', 'send', 'paper', 'guest', 'Isolation visitor', profile,
          '[]'::jsonb, 'iso/none/none/handover.jpg' from _iso_a;
+-- 2886 / 2903: a supervisor's count of the transfer above, and a finished work order's past record (rows, so write probes run).
+insert into public.stock_transfer_site_counts (id, org_id, transfer_id, counted_by, counts)
+  select 'a6120000-0000-4000-8000-0000000003a1', 'a6120000-0000-4000-8000-00000000000a',
+         'a6120000-0000-4000-8000-000000000326', profile, '[{"line_no":1,"qty":1}]'::jsonb from _iso_a;
+insert into public.work_order_history (id, org_id, work_order_id, closed_on, currency, sales_amount, cost_amount, loaded_by)
+  select 'a6120000-0000-4000-8000-0000000003a2', 'a6120000-0000-4000-8000-00000000000a', wo2, current_date - 1, 'IDR', 1, 1, profile from _iso_a;
 insert into public.stock_wo_transfers (id, org_id, number, project_id, warehouse_id, from_work_order_id,
   to_work_order_id, occurred_on, created_by)
   select 'a6120000-0000-4000-8000-000000000329', 'a6120000-0000-4000-8000-00000000000a', 'ISO-WOT-1',

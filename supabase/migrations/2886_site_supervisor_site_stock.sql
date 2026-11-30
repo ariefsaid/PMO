@@ -364,6 +364,7 @@ create policy light_account_scope_select on public.stock_transfer_site_counts as
                      where t.id = stock_transfer_site_counts.transfer_id and t.to_user_id = (select auth.uid())));
 revoke all on public.stock_transfer_site_counts from public, anon, authenticated, service_role;
 grant select on public.stock_transfer_site_counts to authenticated;   -- no client write: receive_stock_transfer writes as its owner
+grant select on public.stock_transfer_site_counts to service_role;  -- read like the transfer's other tables (stock_transfer_lines); never written by it
 
 create or replace function public.transfer_receipt_may_decide(p_record uuid) returns boolean
   language sql stable set search_path = public, pg_temp as $$
