@@ -76,8 +76,7 @@ grant execute on function public.get_work_order_material_completion(uuid) to aut
 CREATE OR REPLACE FUNCTION public.get_work_order_material_vs_progress(p_work_order_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_catalog', 'pg_temp'
+ STABLE SECURITY DEFINER set search_path = public, pg_catalog, pg_temp
 AS $function$
 declare v_org uuid; v_thr numeric; v_progress numeric; v_items jsonb;
 begin
