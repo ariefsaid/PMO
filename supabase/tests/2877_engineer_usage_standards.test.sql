@@ -1,4 +1,4 @@
--- 2877_engineer_usage_standards.test.sql — the Engineer job role writes consumable usage standards (migration 2877). Ids 28770000-… (synthetic).
+-- 2906_engineer_usage_standards.test.sql — the Engineer job role writes consumable usage standards (migration 2877). Ids 28770000-… (synthetic).
 -- MUTATION: delete the `actor_holds_job_role('engineer')` admission from the insert policy (mut:rr_engineer_standards) and 'engineer adds' goes red;
 -- make it `true` and 'no-key engineer refused' goes red.
 begin;
