@@ -23,6 +23,7 @@ const baseProps = () => ({
   integrationsRef: { current: null },
   canCreate: true,
   onNewTask: vi.fn(),
+  onCreateFromTemplate: undefined as (() => void) | undefined,
   scope: 'mine' as TaskScope,
   setTaskScope: vi.fn(),
   workOrderFilter: 'all', onWorkOrderFilter: vi.fn(), workOrderOptions: [],
@@ -130,5 +131,37 @@ describe('TasksToolbar — group by (#3192)', () => {
   it('hides it on the board', () => {
     renderToolbar({ groupMode: 'phase', onGroupMode: vi.fn(), view: 'board' } as never);
     expect(screen.queryByLabelText('Group by')).toBeNull();
+  });
+});
+
+describe('TasksToolbar — split Create (#3194)', () => {
+  it('AC-TTPL-017 the main part of Create opens the task form', async () => {
+    const props = renderToolbar();
+    await userEvent.click(screen.getByRole('button', { name: 'Create new task' }));
+    expect(props.onNewTask).toHaveBeenCalled();
+  });
+
+  it('AC-TTPL-017 without the apply right the Create menu offers only Create task', async () => {
+    const props = renderToolbar();
+    await userEvent.click(screen.getByRole('button', { name: 'Create options' }));
+    expect(await screen.findByRole('menuitem', { name: 'Create task' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Create from template' })).toBeNull();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Create task' }));
+    expect(props.onNewTask).toHaveBeenCalled();
+  });
+
+  it('AC-TTPL-017 with the apply right the Create menu also offers Create from template', async () => {
+    const onCreateFromTemplate = vi.fn();
+    renderToolbar({ onCreateFromTemplate });
+    await userEvent.click(screen.getByRole('button', { name: 'Create options' }));
+    expect(await screen.findByRole('menuitem', { name: 'Create task' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Create from template' }));
+    expect(onCreateFromTemplate).toHaveBeenCalled();
+  });
+
+  it('AC-TTPL-017 with neither right there is no Create button', () => {
+    renderToolbar({ canCreate: false });
+    expect(screen.queryByRole('button', { name: 'Create new task' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create options' })).toBeNull();
   });
 });
