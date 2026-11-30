@@ -29,6 +29,8 @@ export interface StockDocumentInput {
   procurementId?: string;
   reason?: string;
   note?: string;
+  /** A count's client form number (#3140); an empty string clears it on a draft save. */
+  externalRef?: string;
   occurredOn?: string;
   lines: StockLineInput[];
 }
@@ -37,7 +39,7 @@ const defined = (o: Record<string, unknown>): Record<string, string | null> =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Record<string, string | null>;
 const header = (i: StockDocumentInput) => defined({
   kind: i.kind, warehouse_id: i.warehouseId, to_warehouse_id: i.toWarehouseId, project_id: i.projectId,
-  work_order_id: i.workOrderId, procurement_id: i.procurementId, reason: i.reason, note: i.note, occurred_on: i.occurredOn,
+  work_order_id: i.workOrderId, procurement_id: i.procurementId, reason: i.reason, note: i.note, external_ref: i.externalRef, occurred_on: i.occurredOn,
 });
 const lines = (i: StockDocumentInput) => i.lines.map((l) => defined({
   item_id: l.itemId, quantity: l.quantity, unit_cost: l.unitCost, boq_item_id: l.boqItemId,
@@ -107,12 +109,12 @@ export async function cancelStockDocument(documentId: string): Promise<void> {
   if (error) throw toAppError(error);
 }
 
-const DOC_COLS = 'id, number, kind, status, revision, warehouse_id, to_warehouse_id, project_id, work_order_id, procurement_id, reason, note, occurred_on, created_by, created_at, posted_by, posted_at, cancelled_at';
+const DOC_COLS = 'id, number, kind, status, revision, warehouse_id, to_warehouse_id, project_id, work_order_id, procurement_id, reason, note, external_ref, occurred_on, created_by, created_at, posted_by, posted_at, cancelled_at';
 const DOC_LIST_SELECT = `${DOC_COLS}, warehouse:stock_warehouses!warehouse_id(code,name), to_warehouse:stock_warehouses!to_warehouse_id(code,name), project:projects(name), author:profiles!created_by(full_name)`;
 
 export interface StockDocumentListRow {
   id: string; number: string; kind: StockDocumentKind; status: StockDocumentStatus; revision: number;
-  warehouse_id: string; to_warehouse_id: string | null; project_id: string | null; work_order_id?: string | null; occurred_on: string; created_by: string; created_at: string;
+  warehouse_id: string; to_warehouse_id: string | null; project_id: string | null; work_order_id?: string | null; external_ref?: string | null; occurred_on: string; created_by: string; created_at: string;
   warehouse: { code: string; name: string } | null; to_warehouse: { code: string; name: string } | null;
   project: { name: string } | null; author: { full_name: string } | null;
 }

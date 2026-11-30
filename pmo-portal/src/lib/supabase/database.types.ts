@@ -21657,6 +21657,7 @@ export type Database = {
           created_at: string
           created_by: string
           discipline_id: string | null
+          external_ref: string | null
           id: string
           kind: string
           note: string | null
@@ -21683,6 +21684,7 @@ export type Database = {
           created_at?: string
           created_by: string
           discipline_id?: string | null
+          external_ref?: string | null
           id?: string
           kind: string
           note?: string | null
@@ -21709,6 +21711,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           discipline_id?: string | null
+          external_ref?: string | null
           id?: string
           kind?: string
           note?: string | null

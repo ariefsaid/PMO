@@ -23,6 +23,9 @@ let realRole: Role = 'Engineer';
 let effectiveRole: Role = 'Engineer';
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole, effectiveRole }) }));
 
+const { upload } = vi.hoisted(() => ({ upload: vi.fn() }));
+vi.mock('@/src/lib/repositories/stockSiteWork', () => ({ stockSiteWorkRepository: { files: { upload } } }));
+
 import StockCount from './StockCount';
 
 const unit = { id: 'u1', code: 'bag', name: 'Bag', whole_only: true, archived_at: null };
@@ -187,6 +190,27 @@ describe('StockCount', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('Say why the stock changed.')).toBeInTheDocument();
     expect(documents.create).not.toHaveBeenCalled();
+  });
+
+  it('#3140 the sheet takes the client form number and the signed copy, sent with the save', async () => {
+    upload.mockResolvedValue(undefined);
+    renderAt('/stock/new/count');
+    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    await pickItem('cab', /CAB - Cable 4mm/);
+    await userEvent.type(screen.getByLabelText(/^Counted/), '100');
+    await userEvent.type(screen.getByLabelText(/^Client form number/), ' JC-117 ');
+    const file = new File(['x'], 'joint-count.pdf', { type: 'application/pdf' });
+    await userEvent.upload(screen.getByLabelText(/^Signed copy/), file);
+    await userEvent.click(await screen.findByRole('button', { name: 'Post count' }));
+    await waitFor(() => expect(documents.create).toHaveBeenCalledTimes(1));
+    expect(documents.create.mock.calls[0][0]).toMatchObject({ externalRef: 'JC-117' });
+    await waitFor(() => expect(upload).toHaveBeenCalledWith('org-1', 'doc-1', file, null));
+  });
+
+  it('#3140 an adjustment sheet does not ask for a client form number', async () => {
+    renderAt('/stock/new/adjustment', 'Project Manager');
+    await screen.findByLabelText(/^Warehouse/);
+    expect(screen.queryByLabelText(/^Client form number/)).toBeNull();
   });
 
   it('FR-STK-062 a count with no variance may be posted by its author', async () => {
