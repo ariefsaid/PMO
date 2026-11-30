@@ -117,12 +117,10 @@ async function onDevice(browser: import('@playwright/test').Browser) {
 }
 
 test('AC-PWA-021 step 2: after B is published, one reopen tells the person a new version is ready', async ({ browser }) => {
-  // KNOWN DEFECT (#3027 follow-up): the page that A shows after B is published cannot load the update
-  // notice. The notice is a lazy chunk (AppUpdateNotice-*.js) that A's worker never kept (it is opened only
-  // when an update waits), and the host no longer serves A's files: the import fails (404 through the worker),
-  // src/lib/chunkReload.ts reloads the tab once and then stays quiet. B sits installed behind a page that
-  // never says so. test.fail() keeps this green while the defect stands and goes red when it is fixed.
-  test.fail(true, 'the update notice chunk of A is gone from the host and was never kept on the device');
+  // #3027 follow-up: the update notice is imported statically (index.tsx), so it ships inside A's
+  // precached entry chunk. A kept old build can still render the notice after B is published — the
+  // former lazy chunk (AppUpdateNotice-*.js) was never precached and the host 404'd it, so the first
+  // reopen stayed silent while B waited installed.
   test.setTimeout(180_000);
   const { context, page, pm } = await onDevice(browser);
   try {
