@@ -631,6 +631,29 @@ describe('DocumentsTab — create / edit metadata form (AC-DOC-003 / AC-DOC-004)
     );
   });
 
+  it('#3124: a file picked in the add form is stored on the new row in the same step', async () => {
+    mutations.create.mutateAsync.mockResolvedValueOnce({ id: 'new-1' });
+    fileUploadState.upload.mutate.mockClear();
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
+    const file = new File(['%PDF'], 'found.pdf', { type: 'application/pdf' });
+    await userEvent.upload(within(dialog).getByLabelText('File'), file);
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    await waitFor(() => expect(fileUploadState.upload.mutate).toHaveBeenCalledWith(expect.objectContaining({ docId: 'new-1', file, destination: 'private' })));
+  });
+
+  it('#3124: a file type that is not allowed is refused in the form and nothing is uploaded', async () => {
+    fileUploadState.upload.mutate.mockClear();
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.upload(within(dialog).getByLabelText('File'), new File(['x'], 'run.exe', { type: 'application/octet-stream' }), { applyAccept: false });
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('File type not allowed');
+    expect(fileUploadState.upload.mutate).not.toHaveBeenCalled();
+  });
+
   it('AC-DCV-018: the create form offers only the categories the caller may see and files by category id', async () => {
     categoryState.offered = [
       { id: 'cat-drawing', name: 'Drawing', is_system: true, sort_order: 10, archived_at: null, roles: ['Finance'] },
@@ -1069,6 +1092,8 @@ describe('DocumentsTab — file upload integration (AC-DOC-050 / AC-DOC-080 / AC
     await userEvent.upload(fileInput, file);
     // One shared mutation (OE13R01-001): neither action may dispatch.
     expect(fileUploadState.upload.mutate).not.toHaveBeenCalled();
+    // #3152: and the pick says why it did nothing.
+    expect(await findToastAnnouncement('alert', /Could not tell where to store files yet/)).toBeTruthy();
   });
 
   it('AC-DOC-021: selecting a valid file from Replace dispatches the shared upload mutation with the old path', async () => {
