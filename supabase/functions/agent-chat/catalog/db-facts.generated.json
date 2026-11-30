@@ -41015,6 +41015,15 @@
     },
     {
       "schema": "public",
+      "name": "approvals_inbox",
+      "arguments": "p_view_role user_role DEFAULT NULL::user_role",
+      "argumentNames": [
+        "p_view_role"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "approve_bill_match_exception",
       "arguments": "p_invoice_id uuid, p_reason text",
       "argumentNames": [
