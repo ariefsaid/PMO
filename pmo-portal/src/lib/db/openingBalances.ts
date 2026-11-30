@@ -4,7 +4,7 @@ import { wireValidator } from '@/src/lib/wireDoc';
 
 /**
  * Opening balances (FR-OBS-001, migration 2161): what the CLI loaders put in at go-live, read-only. One security-definer read
- * (stock value is cost, which clients do not read); the database gates it to Admin and Finance and scopes it to the caller's
+ * (stock value is cost, which clients do not read); the database gates it to the roles that read work-order money (a Project Manager only on their own projects) and scopes it to the caller's
  * organisation, so no org id is sent. Every number is validated: a missing figure is an error, never a plausible 0.
  */
 export interface OpeningStockLine { itemCode: string; itemName: string; quantity: number; value: number }

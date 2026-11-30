@@ -60,8 +60,10 @@ location holds, so progress, billing and stock continue from the right point ins
   and nothing is sent to an ERP. Loading is audited (`work_order_history.load`).
 - **FR-OPB-013** An Admin may reverse a past record while nothing else has happened on the work order: it returns to Draft
   for a corrected load. Audited (`work_order_history.reverse`).
-- **FR-OPB-014** Admin and Finance read each live past record's sales, cost and margin (sales less cost) on Finance →
-  Opening balances, totalled per currency. Opening-balance money readers read the record (FR-OPB-009); Engineers do not.
+- **FR-OPB-014** A past record's sales, cost and margin (sales less cost) follow the live work-order money rule: Admin,
+  Executive and Finance read every finished work order's; a Project Manager only those of projects they manage; Engineers,
+  light accounts and other organisations none. The table and the report apply that one rule; the report is totalled per
+  currency on Finance → Opening balances. Hide-prices does not reach it, as it does not reach live work-order money.
 
 ## Acceptance (owner layer: pgTAP, `supabase/tests/opening_balances.test.sql`)
 
@@ -94,8 +96,8 @@ role job: `e2e/JOB-PC14-finished-work-order-history.spec.ts`, the Administrator)
   missing or over-precise cost, and a second record on the same order are refused.
 - **AC-OPB-014** Given nothing since, an Admin reverses it and the work order is Draft again; with activity since, another
   organisation's Admin or Finance, reversal is refused.
-- **AC-OPB-015** Admin and Finance read each record's sales, cost and margin (a loss is negative); a Project Manager is refused;
-  another organisation's Admin and an Engineer read none.
+- **AC-OPB-015** Admin, Executive and Finance read each record's sales, cost and margin (a loss is negative); a Project Manager
+  reads only the projects they manage; another organisation's Admin, an Engineer and a light account read none; anon is refused.
 
 ## How an Admin loads (CLI, active Admin tier)
 

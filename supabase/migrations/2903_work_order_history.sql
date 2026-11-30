@@ -25,13 +25,19 @@ create table public.work_order_history (
 create unique index work_order_history_live on public.work_order_history (work_order_id) where reversed_at is null;
 create index work_order_history_org_idx on public.work_order_history (org_id, closed_on);
 
--- Written only by the definer RPCs below. Read like opening balances and claims (FR-OPB-009): never Engineers.
+-- Written only by the definer RPCs below. Read by the live work-order money rule (2769, owner ruling 30 Nov 2026): Admin,
+-- Executive and Finance read every finished work order; a Project Manager only those of projects in their money scope; never
+-- Engineers. Hide-prices does not reach it: live work-order money (work_orders, progress_claims) is not on that list either.
 alter table public.work_order_history enable row level security; alter table public.work_order_history force row level security;
 create policy work_order_history_select on public.work_order_history for select to authenticated
   using (org_id = (select public.auth_org_id()) and (select public.is_active_member())
          and (select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance'));     -- mut:read_roles
 create policy light_account_deny_select on public.work_order_history as restrictive for select to authenticated
   using ((select public.actor_is_light()) is not true);
+create policy work_order_history_money_scope on public.work_order_history as restrictive for select to authenticated
+  using ((select public.money_read_is_internal())
+         or exists (select 1 from public.work_orders w where w.id = work_order_history.work_order_id
+                      and public.project_money_in_scope(w.project_id)));                                 -- mut:pm_scope
 revoke all on public.work_order_history from public, anon, authenticated;
 grant select on public.work_order_history to authenticated;
 
@@ -45,9 +51,10 @@ begin
   perform public.assert_is_active_member();
   if public.auth_role() is distinct from 'Admin' then                                                   -- mut:admin
     raise exception 'only an Admin loads or reverses a finished work order''s past record' using errcode = '42501'; end if;
-  perform public.lock_work_order_billing(p_work_order_id);
-  select * into w from public.work_orders x where x.id = p_work_order_id and x.org_id = v_org for update;   -- mut:org
+  perform 1 from public.work_orders x where x.id = p_work_order_id and x.org_id = v_org;                  -- mut:org
   if not found then raise exception 'work order not found' using errcode = 'P0002'; end if;
+  perform public.lock_work_order_billing(p_work_order_id);                                               -- mut:lock_after_org
+  select * into w from public.work_orders x where x.id = p_work_order_id and x.org_id = v_org for update;
   if w.status <> 'Draft' then                                                                            -- mut:draft
     raise exception 'a past record is loaded onto the Draft work order imported from the file, before anything else happens on it' using errcode = 'P0001'; end if;
   if exists (select 1 from public.work_order_lines l where l.work_order_id = w.id) then                 -- mut:no_lines
@@ -94,8 +101,9 @@ begin
     'closed_on', h.closed_on, 'sales_amount', h.sales_amount, 'cost_amount', h.cost_amount));
 end $$;
 
--- FR-OPB-014: sales against cost per finished work order, to check against the file. Admin and Finance (the opening-balances
--- screen's readers); definer because cost is not a client read, so the role gate and the org filter are here.
+-- FR-OPB-014: sales against cost per finished work order, to check against the file. The table's own read rule: Admin, Executive
+-- and Finance read all; a Project Manager only projects in their money scope. Definer for the loader's name; the role gate,
+-- the money scope and the org filter are here.
 create or replace function public.work_order_history_report()
   returns table (id uuid, work_order_id uuid, label text, project_name text, closed_on date, currency text,
                  sales_amount numeric, cost_amount numeric, margin numeric, note text, loaded_at timestamptz, loaded_by_name text)
@@ -103,8 +111,8 @@ create or replace function public.work_order_history_report()
 begin
   perform public.assert_not_light();
   perform public.assert_is_active_member();
-  if public.auth_role() not in ('Admin', 'Finance') then                                                 -- mut:report_roles
-    raise exception 'only Admin and Finance read the past records' using errcode = '42501'; end if;
+  if public.auth_role() not in ('Admin', 'Executive', 'Project Manager', 'Finance') then                                                 -- mut:report_roles
+    raise exception 'only Admin, Executive, Project Manager and Finance read the past records' using errcode = '42501'; end if;
   return query
   select h.id, h.work_order_id, coalesce(w.wo_number, w.client_po_number, w.title), pr.name, h.closed_on, h.currency,
          h.sales_amount, h.cost_amount, h.sales_amount - h.cost_amount, h.note, h.loaded_at, p.full_name
@@ -113,6 +121,7 @@ begin
     left join public.projects pr on pr.id = w.project_id
     left join public.profiles p on p.id = h.loaded_by
    where h.org_id = public.auth_org_id() and h.reversed_at is null                                       -- mut:report_org
+     and public.project_money_in_scope(w.project_id)                                                       -- mut:report_pm_scope
    order by h.closed_on, 3;
 end $$;
 
