@@ -3848,6 +3848,8 @@ Role names are renameable per client. Custom roles, custom approvals, automation
 
 **Amendment (owner, 30 Nov 2026):** confirmed custom role access stays Q1 2027 (ADR-0103). For 15 December every built-in role that MP's process needs to differ from its starting access level gets its own rights now, with the existing held-only job-role grant pattern, each proven by an on-screen test as that role. Closing that gap is first priority.
 
+**DD (Director, 30 Nov 2026), Billing Officer:** the `billing_officer` job role does billing steps and raises the customer invoice. Every other Finance decision is refused for a person holding that key (held-only; a Finance person with no key keeps every right): approving, paying or cancelling an approved customer invoice; approving, returning or paying purchases, their amounts and variations; expense claims; site cash top-ups, plans and float changes; subcontract certificates; journals; customer receipts and their withholding; supplier-side voids; budget activation. The refusal sits on the record each decision writes (migration 2895), so it holds on every path. Approval routes never name a Billing Officer. Customer receipts are closed by default (fail closed): if MP's process gives receipt recording to the Billing Officer, MP can ask for it back.
+
 ### OD-SCOPE-4 — light accounts: Foreman and Field user
 Two roles are light accounts, counted as a separate, cheaper seat: **Foreman** and **Field user**. A light account has one phone home
 screen showing only its own tasks (any project), clock-in at work orders where it is rostered (off-roster goes to the supervisor),

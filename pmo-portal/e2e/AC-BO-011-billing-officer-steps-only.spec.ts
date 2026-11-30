@@ -1,8 +1,8 @@
-// @e2e-isolation: self-isolated — creates its own client, project, work order, billing step and purchase; deletes them in afterEach.
+// @e2e-isolation: self-isolated — creates its own client, project, work order, billing step and purchases; deletes them in afterEach.
 /**
  * AC-BO-011 (2895, role rights): the Billing Officer runs billing steps; Finance pays and approves. Signed in as the billing_officer
  * job role, the officer marks its own work-order billing step done and opens the billing board. A purchase waiting for payment
- * offers it no payment action, and the Finance hub is closed to it. Goal: the step is done by the billing role, and no payment or
+ * offers it no payment action, a purchase request offers it no Approve or Return, and the Finance hub is closed to it. Goal: the step is done by the billing role, and no payment or
  * Finance desk is within reach.
  */
 import { test, expect } from '@playwright/test';
@@ -19,6 +19,7 @@ let projectId = '';
 let workOrderId = '';
 let companyId = '';
 let purchaseId = '';
+let requestId = '';
 let users: Awaited<ReturnType<typeof createJobRoleUser>>[] = [];
 
 test.beforeEach(async () => {
@@ -45,12 +46,18 @@ test.beforeEach(async () => {
     total_value: 100_000, approved_total_value: 100_000, approved_by_id: approver.id, budget_category: 'Materials', currency: 'IDR',
   }).select('id').single()).id as string;
   ok('item', await db.from('procurement_items').insert({ org_id: ORG_ID, procurement_id: purchaseId, name: 'Cement', quantity: 100, rate: 1000 }));
+  requestId = need('request', await db.from('procurements').insert({
+    org_id: ORG_ID, title: `${run} sand`, project_id: projectId, requested_by_id: approver.id, status: 'Requested',
+    total_value: 1_000, budget_category: 'Materials', currency: 'IDR',
+  }).select('id').single()).id as string;
+  ok('request item', await db.from('procurement_items').insert({ org_id: ORG_ID, procurement_id: requestId, name: 'Sand', quantity: 1, rate: 1000 }));
 });
 
 test.afterEach(async () => {
   if (!admin) return;
   const fail = (step: string, e: { message: string } | null) => { if (e) throw new Error(`AC-BO-011 cleanup ${step}: ${e.message}`); };
   if (purchaseId) fail('purchase', (await admin.from('procurements').delete().eq('id', purchaseId)).error);
+  if (requestId) fail('request', (await admin.from('procurements').delete().eq('id', requestId)).error);
   if (projectId) {
     fail('steps', (await admin.from('work_order_billing_steps').delete().eq('project_id', projectId)).error);
     fail('work order', (await admin.from('work_orders').delete().eq('id', workOrderId)).error);
@@ -86,6 +93,11 @@ test('AC-BO-011 the billing officer marks its billing step done, and has no paym
   await expect(page.getByRole('heading', { name: /cement/ }).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: /^(record payment|mark as paid)$/i })).toHaveCount(0);
 
+  // Deciding a purchase request is Finance's too: no Approve or Return.
+  await page.goto(`/procurement/${requestId}`);
+  await expect(page.getByRole('heading', { name: /sand/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: /^(approve|return)$/i })).toHaveCount(0);
+
   // The Finance desk is closed to it.
   await page.goto('/finance');
   await expect(page.getByText('Finance is available to Finance, Executive and Admin roles.')).toBeVisible({ timeout: 15_000 });
@@ -98,4 +110,6 @@ test('AC-BO-011 the billing officer marks its billing step done, and has no paym
   await officer.signIn(page);
   await page.goto(`/procurement/${purchaseId}`);
   await expect(page.getByRole('button', { name: /^(record payment|mark as paid)$/i }).first()).toBeVisible({ timeout: 15_000 });
+  await page.goto(`/procurement/${requestId}`);
+  await expect(page.getByRole('button', { name: /^approve$/i }).first()).toBeVisible({ timeout: 15_000 });
 });

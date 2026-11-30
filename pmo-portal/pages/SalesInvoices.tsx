@@ -466,7 +466,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   };
 
   const builtRowMenu = buildInvoiceRowMenu({
-    t, may, pdfDownload, native, odooOffline: Boolean(odooOffline), canCancel, canRecordReceipt, canRecordEfaktur,
+    t, may, pdfDownload, native, odooOffline: Boolean(odooOffline), canCancel, canCancelIssued: may('approve', 'salesInvoice'), canRecordReceipt, canRecordEfaktur,
     canApproveDraft, openRecord: recordContext.openRecord, setProjectTarget, setReceiptTarget, setEfakturTarget, setCancelTarget, setSubmitTarget,
   });
 

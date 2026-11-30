@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { can } from './policy';
 import { allowedActions } from '@/src/lib/procurement/mainAction';
+import { availableExpenseActions } from '@/src/lib/expenses/expenseRules';
+import { availableFloatChangeActions, availablePlanActions, availableReplenishmentActions } from '@/src/lib/imprest/imprestRules';
 
 const t = ((_: string, fallback: string) => fallback) as never;
 
@@ -20,6 +22,15 @@ describe('2895 the Billing Officer runs billing steps; Finance raises, approves 
     ['approve', 'billMatch', {}],
     ['transition', 'budgetVersion', draftBudget],
     ['pay', 'procurement', {}],
+    ['approve', 'procurement', {}],
+    ['create', 'incomingPayment', {}],
+    ['transition', 'incomingPayment', {}],
+    ['void', 'procurementInvoice', {}],
+    ['archive', 'vendorWithholdingSlip', {}],
+    ['approve', 'subcontractCertificate', {}],
+    ['return', 'subcontractCertificate', {}],
+    ['decide', 'poVariation', {}],
+    ['create', 'journal', {}],
   ] as const)('AC-BO-010 %s %s: refused for the Billing Officer, kept for the Finance Officer and a Finance person with no key', (action, entity, extra) => {
     expect(can(action, entity, { ...billing, ...extra })).toBe(false);
     expect(can(action, entity, { ...officer, ...extra })).toBe(true);
@@ -38,5 +49,31 @@ describe('2895 the Billing Officer runs billing steps; Finance raises, approves 
       .some((action) => action.to === 'Paid');
     expect(paid(false)).toBe(false);
     expect(paid(true)).toBe(true);
+  });
+
+  it('AC-BO-010 approve a journal: refused for the Billing Officer, kept for a Finance person with no key', () => {
+    const record = { maker_id: 'other', author_ids: [] as string[] };
+    expect(can('approve', 'journal', { ...billing, record })).toBe(false);
+    expect(can('approve', 'journal', { ...noKey, record })).toBe(true);
+  });
+
+  it('AC-BO-010 expense claims and site cash: no approve, return or pay for the Billing Officer', () => {
+    const claim = (key: string | null, status: 'Submitted' | 'Approved') => availableExpenseActions({
+      claim: { kind: 'reimbursement', status, claimant_id: 'eng', approved_by_id: 'pm' } as never, userId: 'me', realRole: 'Finance', builtInRoleKey: key,
+    });
+    expect(claim('billing_officer', 'Submitted')).not.toContain('approve');
+    expect(claim('billing_officer', 'Approved')).not.toContain('pay');
+    expect(claim(null, 'Submitted')).toContain('approve');
+    expect(claim(null, 'Approved')).toContain('pay');
+    const rep = (key: string | null) => availableReplenishmentActions({ userId: 'me', realRole: 'Finance', custodianId: 'c', builtInRoleKey: key,
+      rep: { status: 'Requested', requested_by: 'c', approved_by: null } });
+    expect(rep('billing_officer')).not.toContain('approveReplenishment');
+    expect(rep(null)).toContain('approveReplenishment');
+    const plan = (key: string | null) => availablePlanActions({ userId: 'me', realRole: 'Finance', custodianId: 'c', builtInRoleKey: key, plan: { status: 'Submitted', author_id: 'c' } });
+    expect(plan('billing_officer')).not.toContain('approvePlan');
+    expect(plan(null)).toContain('approvePlan');
+    const change = (key: string | null) => availableFloatChangeActions({ userId: 'me', realRole: 'Finance', custodianId: 'c', builtInRoleKey: key, change: { status: 'Proposed', proposed_by: 'c' } });
+    expect(change('billing_officer')).toEqual([]);
+    expect(change(null)).toContain('approveFloatChange');
   });
 });

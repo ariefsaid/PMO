@@ -10,7 +10,7 @@ import {
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { usePermission } from '@/src/auth/usePermission';
+import { usePermission, useBuiltInRoleKey } from '@/src/auth/usePermission';
 import {
   useImprestCounts, useImprestFloat, useImprestFloatChanges, useImprestFloatClaims, useImprestPlans, useImprestPosition, useImprestPostingStates, useImprestReplenishments,
   useRecordCount, useRequestReplenishment, useTransitionReplenishment,
@@ -52,6 +52,7 @@ const ImprestFloatDetail: React.FC = () => {
   const { toast } = useToast();
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
+  const builtInRoleKey = useBuiltInRoleKey();
   const may = usePermission();
   const floats = useImprestFloat(floatId);
   // The change and plan sections mount once the float is read; their reads need only the route id, so start them now.
@@ -164,7 +165,7 @@ const ImprestFloatDetail: React.FC = () => {
       {r.status === 'Rejected' && <ReturnedBanner record="imprest" reason={r.decided_notes} person={r.rejecter?.full_name} at={r.rejected_at} className="mb-0" />}
     </div> },
     { key: 'actions', header: <span className="sr-only">{t('imprest:rep.actions', 'Actions')}</span>, cell: (r) => {
-      const acts = availableReplenishmentActions({ userId, realRole, custodianId: flt.custodian_id, rep: r });
+      const acts = availableReplenishmentActions({ userId, realRole, custodianId: flt.custodian_id, rep: r, builtInRoleKey });
       const btn = (a: ImprestAction, label: string, variant: 'primary' | 'outline' | 'ghost') => acts.includes(a) &&
         <Button variant={variant} size="sm" onClick={() => setDialog({ kind: 'rep', rep: r, action: a as never })}>{label}</Button>;
       return <span className="flex flex-wrap gap-1">

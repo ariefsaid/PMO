@@ -851,7 +851,7 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       drawerDetails.requested_by_id === currentUser?.id,
       Boolean(currentUser?.id) && drawerDetails.approved_by_id === currentUser?.id,
       tCommon,
-      mayDecideRoutedApproval(drawerDetails.approvalRoute ?? selected.approvalRoute, currentUser?.id, role === 'Admin'),
+      mayDecideRoutedApproval(drawerDetails.approvalRoute ?? selected.approvalRoute, currentUser?.id, role === 'Admin') && may('approve', 'procurement'),
       (drawerDetails.payments?.length ?? 0) > 0,
       purchaseHasValue(drawerDetails),
       mayOrderByRole,

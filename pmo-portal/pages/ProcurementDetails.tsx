@@ -421,7 +421,8 @@ const ProcurementDetails: React.FC = () => {
   const isApprover = !!currentUser?.id && p.approved_by_id === currentUser.id;
   // D8: sort so primary → outline/success → destructive (Cancel/Reject always last)
   // #803 (FR-APR-030/031/035): routing narrows who may decide. UX only — transition_procurement enforces.
-  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, realRole === 'Admin');
+  // 2895: the Billing Officer job role never decides a purchase, whatever the route says.
+  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, realRole === 'Admin') && may('approve', 'procurement');
   const routeNote =
     p.approvalRoute && !routeAllows && !isRequester
       ? approvalRouteNote(p.approvalRoute, p.budget_category, t)
@@ -550,7 +551,7 @@ const ProcurementDetails: React.FC = () => {
   // 0349: where payment is blocked because the billed amount exceeds the approved amount, an eligible
   // approver (the Approve role set, never the requester) may approve the higher amount. UX only — the
   // server decides eligibility from the approval route and refuses the quote selector / bill recorder.
-  const canApproveAmount = !readOnlyDecision && canApproveReject(role) && !isRequester && !p.planPurchaseContext?.isSubmitter;
+  const canApproveAmount = !readOnlyDecision && canApproveReject(role) && may('approve', 'procurement') && !isRequester && !p.planPurchaseContext?.isSubmitter;
   const currentAmountApproval = canApproveAmount && !detailQuery.isPending && !detailQuery.isFetching && !detailQuery.isError && p.paymentEligibility === 'allowed';
   const approveHigherAmount = async (amount: number) => {
     if (!currentAmountApproval) return;
@@ -1113,6 +1114,7 @@ const ProcurementDetails: React.FC = () => {
       {bupotId && <VendorWithholdingSlipDetails
         slipId={bupotId}
         canWrite={!readOnlyDecision && may('edit', 'vendorWithholdingSlip', { record: { viewOnly: effectiveRole !== realRole } })}
+        canVoid={!readOnlyDecision && may('archive', 'vendorWithholdingSlip', { record: { viewOnly: effectiveRole !== realRole } })}
         onClose={() => setBupotSelection(null)}
         suppressArrivalFocus={Boolean(targetInvoiceId)}
         onOpenProcurement={(id, slipId, invoiceId) => {

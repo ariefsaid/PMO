@@ -58,6 +58,58 @@ insert into work_order_billing_steps (id, org_id, work_order_id, project_id, pos
   ('28950000-0000-0000-0000-000000000041', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-000000000031',
    '28950000-0000-0000-0000-0000000000d1', 1, 'Measure', (now() at time zone 'UTC')::date);
 
+-- the other Finance decisions (OD-SCOPE-3 amendment): rows waiting for a decision, written as the owner with the table
+-- triggers off (fixture only; every test below runs with them on)
+insert into projects (id, org_id, name, status, project_manager_id) values
+  ('28950000-0000-0000-0000-0000000001d6', '28950000-0000-0000-0000-00000000000a', 'BO route project', 'Ongoing Project', '28950000-0000-0000-0000-0000000000a1');
+insert into procurements (id, org_id, title, project_id, requested_by_id, status, total_value, budget_category, currency, is_subcontract)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', 'BO request ' || k, '28950000-0000-0000-0000-0000000000d1',
+       '28950000-0000-0000-0000-0000000000a8', 'Requested', 1000, 'Materials', 'IDR', false
+  from unnest(array['101','102','103','109']) k;
+insert into procurement_items (org_id, procurement_id, name, quantity, rate)
+select '28950000-0000-0000-0000-00000000000a', ('28950000-0000-0000-0000-000000000' || k)::uuid, 'Sand', 1, 1000 from unnest(array['101','102','103','109']) k;
+set local session_replication_role = replica;
+insert into po_variations (id, org_id, po_id, procurement_id, project_id, number, origin, reason, amount, requested_by)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000001f0', '28950000-0000-0000-0000-0000000000f1',
+       '28950000-0000-0000-0000-0000000000d1', 'VAR-' || k, 'pre_work', 'more', 10, '28950000-0000-0000-0000-0000000000a8'
+  from unnest(array['111','119']) k;
+insert into expense_claims (id, org_id, title, claimant_id, status, currency)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', 'claim ' || k, '28950000-0000-0000-0000-0000000000a7', 'Submitted', 'IDR'
+  from unnest(array['121','129']) k;
+insert into imprest_floats (id, org_id, project_id, custodian_id, currency, created_by) values
+  ('28950000-0000-0000-0000-0000000001fa', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000d1', '28950000-0000-0000-0000-0000000000a7', 'IDR', '28950000-0000-0000-0000-0000000000a8'),
+  ('28950000-0000-0000-0000-0000000001fb', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000d2', '28950000-0000-0000-0000-0000000000a7', 'IDR', '28950000-0000-0000-0000-0000000000a8');
+insert into imprest_replenishments (id, org_id, float_id, kind, number, amount, requested_by, status)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000001fa', 'replenishment', 'IMP-' || k, 10, '28950000-0000-0000-0000-0000000000a7', 'Requested'
+  from unnest(array['131','139']) k;
+insert into imprest_plans (id, org_id, float_id, month, status, author_id)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000001fa', date_trunc('month', now())::date + (n || ' month')::interval, 'Submitted', '28950000-0000-0000-0000-0000000000a7'
+  from (values ('141', 1), ('149', 2)) v(k, n);
+insert into imprest_float_changes (id, org_id, float_id, proposed_amount, proposed_by)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', ('28950000-0000-0000-0000-0000000001' || fl)::uuid, 50, '28950000-0000-0000-0000-0000000000a7'
+  from (values ('151', 'fa'), ('159', 'fb')) v(k, fl);
+insert into subcontract_certificates (id, org_id, procurement_id, po_id, project_id, work_order_id, vendor_company_id, currency,
+                                      period_start, period_end, prepared_by, status, gross, backcharge_total, net)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000f1', '28950000-0000-0000-0000-0000000001f0',
+       '28950000-0000-0000-0000-0000000000d1', '28950000-0000-0000-0000-000000000031', '28950000-0000-0000-0000-0000000000c1', 'IDR',
+       (date_trunc('month', now()) - (n || ' month')::interval)::date,
+       (date_trunc('month', now()) - (n || ' month')::interval + interval '1 month -1 day')::date,
+       '28950000-0000-0000-0000-0000000000a8', 'submitted', 100, 0, 100
+  from (values ('161', 1), ('169', 2)) v(k, n);
+insert into vendor_withholding_slips (id, org_id, vendor_id, slip_number, slip_date, tax_period, pph_type, currency, tax_base,
+                                      withheld_amount, invoice_count, created_by, create_payload)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000c1', 'BUPOT-' || k, current_date,
+       date_trunc('month', now())::date, 'pph23', 'IDR', 1000, 20, 1, '28950000-0000-0000-0000-0000000000a2', '{}'
+  from unnest(array['171','172','179']) k;
+-- ERP-path customer invoices (the mirror shape the service role writes), authored by a5
+insert into sales_invoices (id, org_id, project_id, customer_id, si_number, invoice_date, amount, tax_treatment, tax_amount, currency, status, erp_docstatus, author_user_id)
+select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000d1', '28950000-0000-0000-0000-0000000000c1',
+       'SI-BO-' || k, current_date, 100, 'exclusive', 0, 'IDR', 'Draft', 0, '28950000-0000-0000-0000-0000000000a5'
+  from unnest(array['181','182','189']) k;
+insert into sales_invoice_authors (org_id, sales_invoice_id, user_id)
+select '28950000-0000-0000-0000-00000000000a', ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-0000000000a5' from unnest(array['181','182','189']) k;
+set local session_replication_role = origin;
+
 -- run one statement as a user: 'ok', or the sqlstate and the refusal (the text before any colon)
 create function pg_temp.err(p_user text, p_sql text) returns text language plpgsql as $$
 declare m text;
@@ -83,6 +135,9 @@ exception when others then
   get stacked diagnostics m = message_text;
   return sqlstate || ' ' || split_part(m, ':', 1);
 end $$;
+-- true when the refusal is not this rule's (the write may still fail on its own rules: then they decide, not 2895)
+create function pg_temp.not_bo(p_result text) returns boolean language sql as $$
+  select p_result not like '%the Billing Officer runs billing steps%' $$;
 create function pg_temp.mutate(p_sig text, p_from text, p_to text) returns void language plpgsql as $$
 declare v text := pg_get_functiondef(p_sig::regprocedure);
 begin
@@ -173,6 +228,88 @@ select is(pg_temp.err('a1', format('select public.complete_work_order_step(%L, %
 select set_config('request.jwt.claims', '{}', true);
 select is((select public.actor_holds_job_role('billing_officer')), false, 'AC-BO-008 a service path with no signed-in user holds no billing officer key');
 
+-- ── every other Finance decision (OD-SCOPE-3 amendment): refused for the key, kept for a Finance person with no key ──────────────
+select is(pg_temp.err('a1', $$select public.transition_procurement('28950000-0000-0000-0000-000000000101', 'Approved', null)$$), '42501 the Billing Officer runs billing steps; Finance decides purchases', 'AC-BO-012 purchases: approve a purchase request (H1): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err('a4', $$select public.transition_procurement('28950000-0000-0000-0000-000000000103', 'Approved', null)$$)), 'AC-BO-012 purchases: approve a purchase request (H1): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err('a1', $$select public.transition_procurement('28950000-0000-0000-0000-000000000102', 'Rejected', 'not needed')$$), '42501 the Billing Officer runs billing steps; Finance decides purchases', 'AC-BO-012 purchases: return a purchase request (H1): the Billing Officer is refused');
+select is(pg_temp.err_owner('a1', $$update procurements set amount_approved_by_id = '28950000-0000-0000-0000-0000000000a1' where id = '28950000-0000-0000-0000-0000000000f8'$$), '42501 the Billing Officer runs billing steps; Finance approves purchase amounts', 'AC-BO-013 purchases: approve the billed amount (H1): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update procurements set amount_approved_by_id = '28950000-0000-0000-0000-0000000000a4' where id = '28950000-0000-0000-0000-0000000000f8'$$)), 'AC-BO-013 purchases: approve the billed amount (H1): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$update po_variations set status = 'Rejected', decided_by = '28950000-0000-0000-0000-0000000000a1' where id = '28950000-0000-0000-0000-000000000111'$$), '42501 the Billing Officer runs billing steps; Finance decides purchase variations', 'AC-BO-013 purchases: decide a purchase variation (H1): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update po_variations set status = 'Rejected', decided_by = '28950000-0000-0000-0000-0000000000a4' where id = '28950000-0000-0000-0000-000000000111'$$)), 'AC-BO-013 purchases: decide a purchase variation (H1): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$update expense_claims set status = 'Approved' where id = '28950000-0000-0000-0000-000000000121'$$), '42501 the Billing Officer runs billing steps; Finance approves and pays expense claims', 'AC-BO-014 expense claims: approve, return or pay (H2): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update expense_claims set status = 'Approved' where id = '28950000-0000-0000-0000-000000000121'$$)), 'AC-BO-014 expense claims: approve, return or pay (H2): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$update imprest_replenishments set status = 'Approved' where id = '28950000-0000-0000-0000-000000000131'$$), '42501 the Billing Officer runs billing steps; Finance approves and pays site cash', 'AC-BO-014 site cash: approve or pay a top-up (H2): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update imprest_replenishments set status = 'Approved' where id = '28950000-0000-0000-0000-000000000131'$$)), 'AC-BO-014 site cash: approve or pay a top-up (H2): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$update imprest_plans set status = 'Approved' where id = '28950000-0000-0000-0000-000000000141'$$), '42501 the Billing Officer runs billing steps; Finance decides site cash plans', 'AC-BO-014 site cash: decide a monthly plan (H2): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update imprest_plans set status = 'Approved' where id = '28950000-0000-0000-0000-000000000141'$$)), 'AC-BO-014 site cash: decide a monthly plan (H2): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$update imprest_float_changes set status = 'Approved' where id = '28950000-0000-0000-0000-000000000151'$$), '42501 the Billing Officer runs billing steps; Finance decides site cash floats', 'AC-BO-014 site cash: decide a float change (H2): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update imprest_float_changes set status = 'Approved' where id = '28950000-0000-0000-0000-000000000151'$$)), 'AC-BO-014 site cash: decide a float change (H2): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$update subcontract_certificates set status = 'approved' where id = '28950000-0000-0000-0000-000000000161'$$), '42501 the Billing Officer runs billing steps; Finance decides subcontract certificates', 'AC-BO-015 subcontract certificates: approve or return (H3): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update subcontract_certificates set status = 'approved' where id = '28950000-0000-0000-0000-000000000161'$$)), 'AC-BO-015 subcontract certificates: approve or return (H3): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$insert into journal_entries (org_id, kind, entry_date, memo, maker_id) values ('28950000-0000-0000-0000-00000000000a', 'fee', current_date, 'bo', '28950000-0000-0000-0000-0000000000a1')$$), '42501 the Billing Officer runs billing steps; Finance keeps the journals', 'AC-BO-015 journals: draft, submit, approve, return or reverse (H3): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$insert into journal_entries (org_id, kind, entry_date, memo, maker_id) values ('28950000-0000-0000-0000-00000000000a', 'fee', current_date, 'fin', '28950000-0000-0000-0000-0000000000a4')$$)), 'AC-BO-015 journals: draft, submit, approve, return or reverse (H3): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$insert into incoming_payments (org_id, amount) values ('28950000-0000-0000-0000-00000000000a', 1)$$), '42501 the Billing Officer runs billing steps; Finance records customer receipts', 'AC-BO-017 customer receipts: record a receipt (M2, fail closed): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$insert into incoming_payments (org_id, amount) values ('28950000-0000-0000-0000-00000000000a', 1)$$)), 'AC-BO-017 customer receipts: record a receipt (M2, fail closed): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$insert into incoming_payment_allocations (org_id, amount) values ('28950000-0000-0000-0000-00000000000a', 1)$$), '42501 the Billing Officer runs billing steps; Finance records customer receipts', 'AC-BO-017 customer receipts: apply or reverse a receipt, withholding included (M2): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$insert into incoming_payment_allocations (org_id, amount) values ('28950000-0000-0000-0000-00000000000a', 1)$$)), 'AC-BO-017 customer receipts: apply or reverse a receipt, withholding included (M2): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err_owner('a1', $$update procurement_invoices set voided_at = now(), voided_by = '28950000-0000-0000-0000-0000000000a1', void_reason = 'typo' where id = '28950000-0000-0000-0000-000000000e01'$$), '42501 the Billing Officer runs billing steps; Finance voids supplier bills', 'AC-BO-018 supplier side: void a supplier bill (M3): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$update procurement_invoices set voided_at = now(), voided_by = '28950000-0000-0000-0000-0000000000a4', void_reason = 'typo' where id = '28950000-0000-0000-0000-000000000e01'$$)), 'AC-BO-018 supplier side: void a supplier bill (M3): a Finance person with no job role is not refused by this rule');
+select is(pg_temp.err('a1', $$select public.void_vendor_withholding_slip('28950000-0000-0000-0000-000000000171', 1, 'typo')$$), '42501 the Billing Officer runs billing steps; Finance voids supplier withholding slips', 'AC-BO-018 supplier side: void a withholding slip (M3): the Billing Officer is refused');
+select ok(pg_temp.not_bo(pg_temp.err('a4', $$select public.void_vendor_withholding_slip('28950000-0000-0000-0000-000000000172', 1, 'typo')$$)), 'AC-BO-018 supplier side: void a withholding slip (M3): a Finance person with no job role is not refused by this rule');
+select is((select status::text from procurements where id = '28950000-0000-0000-0000-000000000101'), 'Requested', 'AC-BO-012 the request the Billing Officer tried stays waiting');
+
+-- AC-BO-016 cancelling an approved customer invoice (M1); cancelling a draft stays open
+select is(pg_temp.err('a1', format('select public.transition_native_sales_invoice(%L, %L)', pg_temp.inv('approve-fo'), 'Cancelled')),
+  '42501 the Billing Officer runs billing steps; Finance cancels approved customer invoices', 'AC-BO-016 the Billing Officer cannot cancel an approved customer invoice');
+select ok(pg_temp.not_bo(pg_temp.err('a3', format('select public.transition_native_sales_invoice(%L, %L)', pg_temp.inv('approve-fm'), 'Cancelled'))),
+  'AC-BO-016 the Finance Manager is not refused by this rule');
+select is(pg_temp.err('a1', pg_temp.raise_sql('bo-draft-cancel')), 'ok', 'AC-BO-016 fixture: the Billing Officer raises a draft');
+select is(pg_temp.err('a1', format('select public.transition_native_sales_invoice(%L, %L)', pg_temp.inv('bo-draft-cancel'), 'Cancelled')), 'ok',
+  'AC-BO-016 the Billing Officer still cancels its own draft');
+select is(pg_temp.err('a1', format('select public.record_native_receipt(%L, 100, 100, 0, null, current_date)', pg_temp.inv('approve-fo'))),
+  '42501 the Billing Officer runs billing steps; Finance records customer receipts',
+  'AC-BO-017 the Billing Officer cannot record a receipt through the receipt function');
+
+-- AC-BO-020 the ERP submit paths refuse the role through the shared helper, and Finance still approves what it raised there
+select is(pg_temp.err('a1', $$select public.submit_sales_invoice('28950000-0000-0000-0000-000000000181')$$),
+  '42501 the Billing Officer runs billing steps; Finance approves customer invoices', 'AC-BO-020 the Billing Officer cannot submit an ERP-path invoice');
+select ok(pg_temp.not_bo(pg_temp.err('a4', $$select public.submit_sales_invoice('28950000-0000-0000-0000-000000000182')$$)),
+  'AC-BO-020 a Finance person with no job role is not refused submitting one');
+set local role service_role;
+select throws_ok($$select public.grant_sales_invoice_submit_clearance('28950000-0000-0000-0000-000000000181', '28950000-0000-0000-0000-0000000000a1', '28950000-0000-0000-0000-0000000001e1')$$,
+  '42501', 'the Billing Officer runs billing steps; Finance approves customer invoices', 'AC-BO-020 no ERP submit clearance for the Billing Officer');
+select lives_ok($$select public.grant_sales_invoice_submit_clearance('28950000-0000-0000-0000-000000000181', '28950000-0000-0000-0000-0000000000a2', '28950000-0000-0000-0000-0000000001e2')$$,
+  'AC-BO-020 the Finance Officer is cleared for the same invoice');
+reset role;
+
+-- AC-BO-021 another organisation's Finance Officer reaches none of the refused rows
+select ok(pg_temp.err('b1', $$select public.transition_procurement('28950000-0000-0000-0000-0000000000f5', 'Paid', null)$$) like '42501%'
+  or pg_temp.err('b1', $$select public.transition_procurement('28950000-0000-0000-0000-0000000000f5', 'Paid', null)$$) like 'P0002%', 'AC-BO-021 cross-organisation: Paid is refused');
+select ok(pg_temp.err('b1', $$select public.create_payment('28950000-0000-0000-0000-0000000000f5', null, 'PAY-X', 'Scheduled', current_date, 1)$$) <> 'ok', 'AC-BO-021 cross-organisation: a supplier payment is refused');
+select ok(pg_temp.err('b1', $$select public.approve_bill_match_exception('28950000-0000-0000-0000-000000000e02', 'agreed')$$) <> 'ok', 'AC-BO-021 cross-organisation: a held bill is refused');
+select ok(pg_temp.err('b1', $$select public.activate_budget_version('28950000-0000-0000-0000-000000000b09')$$) <> 'ok', 'AC-BO-021 cross-organisation: a budget activation is refused');
+select ok(pg_temp.err('b1', $$select public.transition_procurement('28950000-0000-0000-0000-000000000109', 'Approved', null)$$) <> 'ok', 'AC-BO-021 cross-organisation: a purchase approval is refused');
+
+-- AC-BO-022 the approval routes never name a Billing Officer (L1)
+select is(pg_temp.err('a5', pg_temp.raise_sql('route-check')), 'ok', 'AC-BO-022 fixture: a draft waiting for approval');
+create function pg_temp.route_names_bo() returns boolean language plpgsql as $$
+declare r jsonb;
+begin
+  perform set_config('request.jwt.claims', '{"sub":"28950000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
+  r := public.get_invoice_approval_route(pg_temp.inv('route-check'));
+  if r->>'route_kind' <> 'named' then raise exception 'route fixture: %', r; end if;
+  return r->'approvers' @> '[{"id":"28950000-0000-0000-0000-0000000000a1"}]';
+end $$;
+create function pg_temp.default_names_bo() returns boolean language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"sub":"28950000-0000-0000-0000-0000000000a2","role":"authenticated"}', true);
+  return '28950000-0000-0000-0000-0000000000a1'::uuid = any(public.purchase_default_approver_ids('28950000-0000-0000-0000-00000000000a',
+           '28950000-0000-0000-0000-0000000001d6', null, '28950000-0000-0000-0000-0000000000a7'));
+end $$;
+select is(pg_temp.route_names_bo(), false, 'AC-BO-022 the invoice approval route does not name the Billing Officer');
+select is(pg_temp.default_names_bo(), false, 'AC-BO-022 the default purchase approvers do not name the Billing Officer as project manager');
+
+
 -- AC-BO-009 BREAK THE RULE: each arm removed, the Billing Officer gets through
 select pg_temp.mutate('public.assert_sales_invoice_approver(uuid,uuid,uuid)', 'p.built_in_role = ''billing_officer''', 'false');
 select is(pg_temp.err('a1', format('select public.transition_native_sales_invoice(%L, %L)', pg_temp.inv('approve-mut'), 'Unpaid')), 'ok',
@@ -198,6 +335,41 @@ drop trigger bill_match_exceptions_refuse_billing_officer on public.bill_match_e
 select is(pg_temp.err_owner('a1', $$insert into bill_match_exceptions (invoice_id, org_id, approved_by, reason, match) values
   ('28950000-0000-0000-0000-000000000e01', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000a1', 'agreed', '{}')$$), 'ok',
   'AC-BO-009 bill match: without the 2895 trigger the Billing Officer approves a held bill');
+
+-- AC-BO-019 BREAK THE RULE: each OD-SCOPE-3 trigger dropped, the Billing Officer gets through
+drop trigger a000_procurements_refuse_billing_officer_decide on public.procurements;
+select ok(pg_temp.not_bo(pg_temp.err('a1', $$select public.transition_procurement('28950000-0000-0000-0000-000000000109', 'Approved', null)$$)), 'AC-BO-019 purchases: approve a purchase request (H1): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_procurements_refuse_billing_officer_amount on public.procurements;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$update procurements set amount_approved_by_id = '28950000-0000-0000-0000-0000000000a1' where id = '28950000-0000-0000-0000-0000000000f9'$$)), 'AC-BO-019 purchases: approve the billed amount (H1): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_po_variations_refuse_billing_officer on public.po_variations;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$update po_variations set status = 'Rejected', decided_by = '28950000-0000-0000-0000-0000000000a1' where id = '28950000-0000-0000-0000-000000000119'$$)), 'AC-BO-019 purchases: decide a purchase variation (H1): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_expense_claims_refuse_billing_officer on public.expense_claims;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$update expense_claims set status = 'Paid' where id = '28950000-0000-0000-0000-000000000129'$$)), 'AC-BO-019 expense claims: approve, return or pay (H2): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_imprest_replenishments_refuse_billing_officer on public.imprest_replenishments;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$update imprest_replenishments set status = 'Approved' where id = '28950000-0000-0000-0000-000000000139'$$)), 'AC-BO-019 site cash: approve or pay a top-up (H2): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_imprest_plans_refuse_billing_officer on public.imprest_plans;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$update imprest_plans set status = 'Rejected' where id = '28950000-0000-0000-0000-000000000149'$$)), 'AC-BO-019 site cash: decide a monthly plan (H2): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_imprest_float_changes_refuse_billing_officer on public.imprest_float_changes;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$update imprest_float_changes set status = 'Rejected' where id = '28950000-0000-0000-0000-000000000159'$$)), 'AC-BO-019 site cash: decide a float change (H2): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_subcontract_certificates_refuse_billing_officer on public.subcontract_certificates;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$update subcontract_certificates set status = 'returned' where id = '28950000-0000-0000-0000-000000000169'$$)), 'AC-BO-019 subcontract certificates: approve or return (H3): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_journal_entries_refuse_billing_officer on public.journal_entries;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$insert into journal_entries (org_id, kind, entry_date, memo, maker_id) values ('28950000-0000-0000-0000-00000000000a', 'fee', current_date, 'mut', '28950000-0000-0000-0000-0000000000a1')$$)), 'AC-BO-019 journals: draft, submit, approve, return or reverse (H3): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_incoming_payments_refuse_billing_officer on public.incoming_payments;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$insert into incoming_payments (org_id, amount) values ('28950000-0000-0000-0000-00000000000a', 1)$$)), 'AC-BO-019 customer receipts: record a receipt (M2, fail closed): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_incoming_payment_allocations_refuse_billing_officer on public.incoming_payment_allocations;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$insert into incoming_payment_allocations (org_id, amount) values ('28950000-0000-0000-0000-00000000000a', 1)$$)), 'AC-BO-019 customer receipts: apply or reverse a receipt, withholding included (M2): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_procurement_invoices_refuse_billing_officer_void on public.procurement_invoices;
+select ok(pg_temp.not_bo(pg_temp.err_owner('a1', $$update procurement_invoices set voided_at = now(), voided_by = '28950000-0000-0000-0000-0000000000a1', void_reason = 'typo' where id = '28950000-0000-0000-0000-000000000e09'$$)), 'AC-BO-019 supplier side: void a supplier bill (M3): without its 2895 trigger the Billing Officer is not refused');
+drop trigger a000_vendor_withholding_slips_refuse_billing_officer_void on public.vendor_withholding_slips;
+select ok(pg_temp.not_bo(pg_temp.err('a1', $$select public.void_vendor_withholding_slip('28950000-0000-0000-0000-000000000179', 1, 'typo')$$)), 'AC-BO-019 supplier side: void a withholding slip (M3): without its 2895 trigger the Billing Officer is not refused');
+select pg_temp.mutate('public.get_invoice_approval_route(uuid)', 'and p.built_in_role is distinct from ''billing_officer''', '');
+select is(pg_temp.route_names_bo(), true, 'AC-BO-019 invoice route: without the 2895 filter the route names the Billing Officer');
+select pg_temp.mutate('public.purchase_default_approver_ids(uuid,uuid,uuid,uuid)', 'and pf.built_in_role is distinct from ''billing_officer''', '');
+select is(pg_temp.default_names_bo(), true, 'AC-BO-019 purchase route: without the 2895 filter the defaults name the Billing Officer');
+drop trigger a000_sales_invoices_refuse_billing_officer_cancel on public.sales_invoices;
+select ok(pg_temp.not_bo(pg_temp.err('a1', format('select public.transition_native_sales_invoice(%L, %L)', pg_temp.inv('approve-fo'), 'Cancelled'))),
+  'AC-BO-019 invoice cancel: without its 2895 trigger the Billing Officer is not refused');
 
 select * from finish();
 rollback;

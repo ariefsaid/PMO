@@ -897,6 +897,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     view: allow(MASTER_DATA), create: allow(IMPREST_SETUP), edit: allow(IMPREST_SETUP),
     decide: (role, ctx) => {
       const route = ctx.record?.imprestLimitRoute;
+      if (holds(ctx, 'billing_officer')) return false;
       return route?.action === 'approve' && (role === 'Admin' ||
         (route.route_kind === 'named' && !!ctx.currentUserId && route.approvers.some((actor) => actor.id === ctx.currentUserId)));
     },
@@ -936,12 +937,12 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    */
   journal: {
     view: notBillingOfficer(allow(MONEY_AUTHORITY)),
-    create: allow(MONEY_AUTHORITY),
-    edit: allow(MONEY_AUTHORITY),
+    create: notBillingOfficer(allow(MONEY_AUTHORITY)),
+    edit: notBillingOfficer(allow(MONEY_AUTHORITY)),
     approve: (role, ctx) => {
       const record = ctx.record;
       const me = ctx.currentUserId;
-      if (!has(MONEY_AUTHORITY, role) || !record || record.viewOnly === true || !me) return false;
+      if (!has(MONEY_AUTHORITY, role) || holds(ctx, 'billing_officer') || !record || record.viewOnly === true || !me) return false;
       if (record.sole_active_member === true) return true;
       const wrote = (ids: unknown): boolean => Array.isArray(ids) && ids.includes(me);
       return record.maker_id !== me && !wrote(record.author_ids) && !wrote(record.original_author_ids);
@@ -964,6 +965,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     create: allow(ALL), // ANY member incl. Engineer (requester server-stamped)
     edit: allow(ALL), // record-scoped (requester while Draft/Rejected) at the call-site
     transition: allow([...MASTER_DATA]), // FE shows; SoD identity + RPC are the authority
+    /** Approve or return a request and approve its amounts (2895: never the Billing Officer). Routing and SoD stay with the caller. */
+    approve: notBillingOfficer(allow([...MASTER_DATA])),
     /** An Admin may decide any request, not only the ones routed to them (the waiting list counts all of them for an Admin). */
     decide: allow(ADMIN),
     setPaymentChannel: (role, ctx) =>
@@ -1233,7 +1236,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     record_efaktur: allow(REVENUE_WRITE),
     // #1671: voiding a mistyped PMO-native subcontract bill is a post-capture bill write, Admin/Finance like the
     // line attribution and e-Faktur. UX only — void_subcontract_bill (0885) enforces role, author SoD and the ERP boundary.
-    void: allow(REVENUE_WRITE),
+    void: notBillingOfficer(allow(REVENUE_WRITE)),
     // Recording a supplier bill from the payables list: Admin or Finance, never while viewing as another role. UX only — the bill RPCs decide.
     create: (role, ctx) => ctx.record?.viewOnly !== true && (has(REVENUE_WRITE, role) || holds(ctx, 'equipment_officer')),
   },
@@ -1250,17 +1253,18 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     view: allow(MASTER_DATA),
     create: (role, ctx) => has(REVENUE_WRITE, role) && ctx.record?.viewOnly !== true,
     edit: (role, ctx) => has(REVENUE_WRITE, role) && ctx.record?.viewOnly !== true,
-    archive: (role, ctx) => has(REVENUE_WRITE, role) && ctx.record?.viewOnly !== true,
+    /** Void a slip (2895: never the Billing Officer). */
+    archive: notBillingOfficer((role, ctx) => has(REVENUE_WRITE, role) && ctx.record?.viewOnly !== true),
   },
   incomingPayment: {
     // Incoming Payments index — mirrors the salesInvoice view set (Admin·Exec·PM·Finance);
     // Engineer has no revenue nav/page. Missing entirely before this entry, which made
     // /incoming-payments render "You don't have access" for EVERY role incl. Admin.
     view: allow(MASTER_DATA),
-    // Record a receipt = Finance + Admin (owner ruling 2026-07-20).
-    create: allow(REVENUE_WRITE),
+    // Record a receipt = Finance + Admin (owner ruling 2026-07-20); 2895: never the Billing Officer (fail closed, OD-SCOPE-3).
+    create: notBillingOfficer(allow(REVENUE_WRITE)),
     // Cancel (docstatus 1→2). No `edit` — the page has no update mutation.
-    transition: allow(REVENUE_WRITE),
+    transition: notBillingOfficer(allow(REVENUE_WRITE)),
   },
   // External bindings management — Admin only
   externalBinding: {
@@ -1707,9 +1711,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
       (has(['Admin', 'Finance'], role) ||
         (role === 'Project Manager' && !!ctx.currentUserId && ctx.record?.project_manager_id === ctx.currentUserId)),
     approve: (role, ctx) =>
-      ctx.record?.viewOnly !== true && has(['Admin', 'Finance', 'Executive'], role) &&
+      ctx.record?.viewOnly !== true && has(['Admin', 'Finance', 'Executive'], role) && !holds(ctx, 'billing_officer') &&
       !(ctx.currentUserId && (ctx.record?.prepared_by === ctx.currentUserId || ctx.record?.submitted_by === ctx.currentUserId)),
-    return: allowUnlessViewOnly(['Admin', 'Finance', 'Executive']),
+    return: notBillingOfficer(allowUnlessViewOnly(['Admin', 'Finance', 'Executive'])),
     bill: allowUnlessViewOnly(['Admin', 'Finance']),
   },
   // #2705: phone check-in settings — who decides outside-area check-ins (1210: active Admin). UX ONLY.
@@ -1734,7 +1738,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
       ctx.record?.viewOnly !== true &&
       (has(MASTER_DATA, role) ||
         (has(ALL, role) && !!ctx.currentUserId && ctx.record?.requested_by_id === ctx.currentUserId)),
-    decide: allowUnlessViewOnly(['Admin', 'Finance', 'Executive', 'Project Manager']),
+    decide: notBillingOfficer(allowUnlessViewOnly(['Admin', 'Finance', 'Executive', 'Project Manager'])),
     revise: allowUnlessViewOnly(['Admin', 'Finance', 'Project Manager']),
     link: allowUnlessViewOnly(['Admin', 'Finance', 'Project Manager']),
   },
