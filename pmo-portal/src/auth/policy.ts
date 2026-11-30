@@ -26,6 +26,7 @@ import { baseLevelOf, roleHasCapability } from './builtInRoles';
 export type Action =
   | 'view'
   | 'linkWorkOrder'
+  | 'requireProof'
   | 'act'
   | 'create'
   | 'edit'
@@ -186,6 +187,7 @@ export type Entity =
   | 'odooLedgerLines'
   | 'odooLedgerBasis'
   | 'finance'
+  | 'billingPlan'
   | 'openingBalance'
   | 'workInHand'
   | 'stockItem'
@@ -668,7 +670,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   },
   /** Consumable usage standards (#2577, 1075): mirrors `stock_master_writer()` - rank >= 20 (PM, Finance, Executive, Admin) writes;
    *  archive, never delete (ADR-0018). UX only; RLS is the authority. */
-  usageStandard: { view: allow(ALL), create: allowUnlessViewOnly(MASTER_DATA), edit: allowUnlessViewOnly(MASTER_DATA), archive: allowUnlessViewOnly(MASTER_DATA) },
+  usageStandard: {
+    view: allow(ALL),
+    // 2877: the Engineer job role (and the Lead Engineer, which holds the engineer key) writes standards too.
+    create: (role, ctx) => ctx.record?.viewOnly !== true && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+    edit: (role, ctx) => ctx.record?.viewOnly !== true && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+    archive: (role, ctx) => ctx.record?.viewOnly !== true && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+  },
   /** Work-order consumable plan (#2577, 1076; 2261): generation and edits keep today's writers plus Engineer/PCM.
    *  The work order's PROJECT row is `ctx.record`; approval mirrors the server's PCM route and creator SoD. UX only. */
   consumablePlan: {
@@ -911,6 +919,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     delete: allow(ADMIN),
   },
   finance: { view: allow(MONEY_AUTHORITY), act: allow(REVENUE_WRITE) },
+  // 2875: the billing plan page also opens for the Project Control Manager and the Lead Engineer (the candidates read admits both). UX only.
+  billingPlan: { view: (role, ctx) => has(MONEY_AUTHORITY, role) || holds(ctx, 'project_control_manager') || holds(ctx, 'lead_engineer') },
   // Work in hand is server scoped to a PM's assigned projects; company-wide readers retain the finance roles.
   workInHand: {
     view: allow([...MONEY_AUTHORITY, 'Project Manager']),
@@ -991,7 +1001,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     delete: allow(MASTER_DATA),
   },
   task: {
-    linkWorkOrder: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'planner'),
+    linkWorkOrder: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'planner') || holds(ctx, 'project_administrator'),
+    // 2879: a Project Administrator requires proof on a task they create on a work order; the database admits it on insert only.
+    requireProof: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'project_administrator'),
     // DD-TASK-8 (#551, migration 0204): an Engineer may create tasks. The old exclusion had no
     // ruling behind it — it traced to the 0002 bootstrap role list and was copied forward by four
     // migrations, while OD-MTG-1 ruled every role may minute a meeting whose /action creates a task.
@@ -1290,7 +1302,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // #2671 dated revenue plan per work order. UX ONLY — wo_revenue_plan_* (1276) and the reads (1277) are the authority
   // (ADR-0016): the project's own Project Manager only, Admin/Executive/Finance on any project.
   workOrderRevenuePlan: {
-    view: (role, ctx) => has(['Admin', 'Executive', 'Finance', 'Project Manager'], role) || holds(ctx, 'planner'),
+    view: (role, ctx) => has(['Admin', 'Executive', 'Finance', 'Project Manager'], role) || holds(ctx, 'planner') || holds(ctx, 'lead_engineer'), // 2876
     manage: (role, ctx) => ctx.record?.viewOnly !== true && (has(['Admin', 'Executive', 'Finance', 'Project Manager'], role) || holds(ctx, 'project_control_manager') || holds(ctx, 'planner')),
   },
   stockIssueCostSettings: { manage: allow(ADMIN) },
@@ -1531,7 +1543,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * would see a figure built from rows they cannot read. `attendanceTarget` mirrors the Admin-only organizations
    * update policy (0207/0231) and the column grant of 1436.
    */
-  attendanceRate: { view: allow(['Admin', 'Executive', 'Project Manager', 'Finance']) },
+  attendanceRate: { view: (role, ctx) => has(['Admin', 'Executive', 'Project Manager', 'Finance'], role) || holds(ctx, 'hr_officer') }, // 2880
   attendanceTarget: { manage: allow(ADMIN) },
 
   /**
