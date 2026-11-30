@@ -1,7 +1,7 @@
--- 2875_lead_engineer_billing_plan.sql: the Lead Engineer job role reads the billing plan's candidates (what is done and not yet claimed).
+-- 2904_lead_engineer_billing_plan.sql: the Lead Engineer job role reads the billing plan's candidates (what is done and not yet claimed).
 -- Held-only (actor_holds_job_role): a person with no job role, and an Engineer, gain nothing. Nothing is written; the read is the 1376 body
 -- with one more admission in each of its two role tests. Organisation isolation and active membership are decided by the tables' own RLS, as before.
--- Rollback: rollback/2875_lead_engineer_billing_plan_down.sql
+-- Rollback: rollback/2904_lead_engineer_billing_plan_down.sql
 -- drops: billing_plan_candidates(uuid) | "where (select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')" | the role test also admits the Lead Engineer job role (twice: the quantity lines and the money-only orders)
 -- drops: billing_plan_candidates(uuid) | "where (select public.auth_role()) in ('Admin', 'Executive', 'Project Manager', 'Finance')" | second occurrence, same change
 

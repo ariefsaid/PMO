@@ -1,4 +1,4 @@
--- 2875_lead_engineer_billing_plan.test.sql — the Lead Engineer job role reads the billing plan candidates (migration 2875). Ids 28750000-… (synthetic).
+-- 2904_lead_engineer_billing_plan.test.sql — the Lead Engineer job role reads the billing plan candidates (migration 2875). Ids 28750000-… (synthetic).
 -- MUTATION: replace the `actor_holds_job_role('lead_engineer')` admission (mut:rr_lead_billing_plan, two places) with `false` and 'lead engineer reads ...' goes red;
 -- make it `true` and 'engineer / no-key / foreign / inactive read nothing' goes red.
 begin;
