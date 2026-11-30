@@ -119,6 +119,17 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  it('retries the shared scope read once, alongside acceptances', async () => {
+    const allocations = q(undefined, { isError: true });
+    const boq = q(undefined, { isError: true });
+    const acceptances = q(undefined, { isError: true });
+    h.alloc = allocations; h.boq = boq; h.basts = acceptances;
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(allocations.refetch).toHaveBeenCalledTimes(1);
+    expect(boq.refetch).not.toHaveBeenCalled();
+    expect(acceptances.refetch).toHaveBeenCalledTimes(1);
+  });
   it('starts each lower section read only when its section is shown', () => {
     const observers: Array<() => void> = [];
     const margins: string[] = [];
@@ -172,8 +183,8 @@ describe('WorkOrderDetail', () => {
       try {
         const prefetchedKeys = prefetch.mock.calls.map(([options]) => options.queryKey);
         // #3063: the record, its allocations and this order's contract lines start from the route.
-        expect(prefetchedKeys).toHaveLength(3);
-        expect(prefetchedKeys).toContainEqual(['work-order-lines', 'o1', 'wo', 'w1', 'boq']);
+        expect(prefetchedKeys).toHaveLength(2);
+        expect(prefetchedKeys).toContainEqual(['work-order-lines', 'o1', 'wo', 'w1', 'scope']);
         expect(client.getQueryCache().getAll().map((query) => query.queryKey)).toEqual(expect.arrayContaining(prefetchedKeys));
       } finally {
         page.unmount();

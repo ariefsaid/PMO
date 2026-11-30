@@ -29,7 +29,7 @@ const CrewsPage: React.FC = () => {
   const { realRole, effectiveRole } = useEffectiveRole();
   const canCreate = may('create', 'crew', { record: { viewOnly: realRole !== effectiveRole } });
   const maySeeRate = may('view', 'attendanceRate');
-  const target = useAttendanceTarget();
+  const target = useAttendanceTarget(maySeeRate);
   const rateOffered = maySeeRate && target.data !== null && target.data !== undefined;
   const { values, setFilter } = useUrlFilters(['view']);
   const view: View = values.view === 'roster' || values.view === 'attendance' || values.view === 'tools' || values.view === 'manpower' || (values.view === 'rate' && rateOffered)

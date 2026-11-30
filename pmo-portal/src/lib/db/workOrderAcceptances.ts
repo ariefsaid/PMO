@@ -11,6 +11,24 @@ import type { Tables, TablesInsert } from '@/src/lib/supabase/database.types';
  * DML grant exists). org_id is never sent from the client.
  */
 export type WorkOrderLineRow = Tables<'work_order_lines'>;
+export interface WorkOrderScope {
+  allocations: WorkOrderLineRow[];
+  boq: BoqItemRow[];
+}
+
+/** One allocation-table scan for the scope page's quantities and visible contract items. */
+export async function listWorkOrderScope(workOrderId: string): Promise<WorkOrderScope> {
+  const { data, error } = await supabase.from('work_order_lines').select('*, boq_items(*)')
+    .eq('work_order_id', workOrderId)
+    .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(LIST_LIMIT);
+  if (error) fail(error);
+  const rows = (data ?? []) as Array<WorkOrderLineRow & { boq_items: BoqItemRow | null }>;
+  refuseSaturated(rows, 'allocations');
+  return {
+    allocations: rows.map(({ boq_items: _item, ...allocation }) => allocation),
+    boq: rows.flatMap(({ boq_items }) => boq_items ? [boq_items] : []),
+  };
+}
 export type WorkOrderAcceptanceRow = Tables<'work_order_acceptances'>;
 export type WorkOrderAcceptanceLineRow = Tables<'work_order_acceptance_lines'>;
 

@@ -49,12 +49,12 @@ export function useDsrValidationQueue(enabled: boolean) {
   return useQuery({ queryKey: dsrKeys.queue(orgId), queryFn: () => repo().queue(), enabled: Boolean(orgId) && enabled });
 }
 
-export function useDsrLookups(workOrderId: string | undefined, reportId: string | undefined) {
+export function useDsrLookups(workOrderId: string | undefined, reportId: string | undefined, needed: { idle?: boolean; weather?: boolean; items?: boolean } = {}) {
   const orgId = useOrg();
   const on = Boolean(orgId);
-  const idle = useQuery({ queryKey: dsrKeys.lookups(orgId, 'idle'), queryFn: () => repo().listIdleReasons(), enabled: on, staleTime: 300_000 });
-  const weather = useQuery({ queryKey: dsrKeys.lookups(orgId, 'weather'), queryFn: () => repo().listWeatherConditions(), enabled: on, staleTime: 300_000 });
-  const items = useQuery({ queryKey: dsrKeys.lookups(orgId, 'items', workOrderId), queryFn: () => repo().listContractItems(workOrderId as string), enabled: on && Boolean(workOrderId) });
+  const idle = useQuery({ queryKey: dsrKeys.lookups(orgId, 'idle'), queryFn: () => repo().listIdleReasons(), enabled: on && needed.idle !== false, staleTime: 300_000 });
+  const weather = useQuery({ queryKey: dsrKeys.lookups(orgId, 'weather'), queryFn: () => repo().listWeatherConditions(), enabled: on && needed.weather !== false, staleTime: 300_000 });
+  const items = useQuery({ queryKey: dsrKeys.lookups(orgId, 'items', workOrderId), queryFn: () => repo().listContractItems(workOrderId as string), enabled: on && Boolean(workOrderId) && needed.items !== false });
   const hours = useQuery({
     queryKey: dsrKeys.lookups(orgId, 'hours', reportId),
     queryFn: () => repo().reportHours(reportId as string),

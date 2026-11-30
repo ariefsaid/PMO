@@ -27,6 +27,6 @@ export function useCrewLoanMutations() {
   };
 }
 
-export function useSupervisorLoanCrews() {
- return useOrgQuery(['supervisor-loan-crews'], () => crewLoanRepository.supervisorCrews());
+export function useSupervisorLoanCrews(enabled = true) {
+ return useOrgQuery(['supervisor-loan-crews'], () => crewLoanRepository.supervisorCrews(), { enabled });
 }

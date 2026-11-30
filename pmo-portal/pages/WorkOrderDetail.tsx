@@ -290,7 +290,7 @@ const WorkOrderDetail: React.FC = () => {
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project.data?.project_manager_id ?? null} status={row.status} />
             <SiteLocationSection workOrderId={row.id} projectId={row.project_id} />
             <ScopeSection projectId={row.project_id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
-              onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); }} />
+              onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
             <WhenNearViewport rootMargin="0px">
               <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
             </WhenNearViewport>

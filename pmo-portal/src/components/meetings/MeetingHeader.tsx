@@ -27,6 +27,7 @@ interface HeaderDraft {
 interface MeetingHeaderProps {
   meeting: MeetingWithRefs;
   projects: ProjectPickerOption[];
+  onEditingChange?: (editing: boolean) => void;
   canEdit: boolean;
   canArchive: boolean;
   canDelete: boolean;
@@ -51,6 +52,7 @@ const sameHeaderDraft = (left: HeaderDraft, right: HeaderDraft): boolean =>
 const MeetingHeader: React.FC<MeetingHeaderProps> = ({
   meeting,
   projects,
+  onEditingChange,
   canEdit,
   canArchive,
   canDelete,
@@ -69,6 +71,7 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   // Facts first: the edit form opens from one action, never as the header's resting state.
   const [editing, setEditing] = useState(false);
+  useEffect(() => { onEditingChange?.(editing); }, [editing, onEditingChange]);
   const headerDraftRef = useRef(headerDraft);
   headerDraftRef.current = headerDraft;
   const syncedHeaderRef = useRef<{ meetingId: string; draft: HeaderDraft } | null>(null);
