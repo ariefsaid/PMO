@@ -395,7 +395,9 @@ const ProcurementDetails: React.FC = () => {
   // of the organisation; money stays behind the access-level views below.
   const namedApprover = p.status === 'Requested' && Boolean(currentUser?.id && p.approvalRoute?.approvers.some((a) => a.id === currentUser.id));
   // A buyer in the ordering audience is already admitted by mayOrderByRole; only the officer's rental scope is added here.
-  const billJobScope = role === 'Engineer' && currentUser?.built_in_role === 'equipment_officer' && p.rental_from != null;
+  // 2908: the equipment manager approves a held rental bill's exception, so opens any rental purchase.
+  const billJobScope = p.rental_from != null && ((role === 'Engineer' && currentUser?.built_in_role === 'equipment_officer')
+    || (role === 'Project Manager' && currentUser?.built_in_role === 'equipment_manager'));
   const billJobRole = role === 'Engineer' && (currentUser?.built_in_role === 'buyer' || currentUser?.built_in_role === 'equipment_officer');
   const ordinaryRecordScope = namedApprover || mayOrderByRole || billJobScope || (role === 'Engineer'
     ? raisedByMe

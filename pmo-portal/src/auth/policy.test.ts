@@ -22,6 +22,17 @@ it('AC-VBJR-001 job roles read bills and matches without approval rights', () =>
   expect(can('create', 'procurementInvoice', { realRole: 'Engineer', builtInRoleKey: 'equipment_officer', record: { viewOnly: true } })).toBe(false);
 });
 
+it('AC-EMX-001 an equipment manager approves a rental bill exception only, never on a purchase they raised; no key gains nothing (2908)', () => {
+  const eqm = { realRole: 'Project Manager' as const, builtInRoleKey: 'equipment_manager', currentUserId: 'u-eqm' };
+  expect(can('approve', 'billMatch', { ...eqm, record: { rental: true, requested_by_id: 'u-other' } })).toBe(true);
+  expect(can('approve', 'billMatch', { ...eqm, record: { rental: true, requested_by_id: 'u-eqm' } })).toBe(false);
+  expect(can('approve', 'billMatch', { ...eqm, record: { rental: false } })).toBe(false);
+  expect(can('approve', 'billMatch', eqm)).toBe(false);
+  expect(can('approve', 'billMatch', { realRole: 'Project Manager', record: { rental: true } })).toBe(false);
+  expect(can('approve', 'billMatch', { realRole: 'Engineer', builtInRoleKey: 'equipment_officer', record: { rental: true } })).toBe(false);
+  expect(can('approve', 'billMatch', { realRole: 'Finance', record: { rental: false } })).toBe(true);
+});
+
 const ALL_ROLES: Role[] = ['Admin', 'Executive', 'Project Manager', 'Finance', 'Engineer'];
 const STATEMENT_NON_VIEW_ACTIONS: Exclude<Action, 'view'>[] = [
   'create',
