@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { materialRequestRepository as repo } from '@/src/lib/repositories/materialRequests';
 import { useOrgId } from '@/src/hooks/useOrgId';
-import { MATERIAL_REQUEST_QUERY_ROOT, useMaterialRequestSetting } from '@/src/hooks/useMaterialRequests';
+import { MATERIAL_REQUEST_QUERY_ROOT } from '@/src/hooks/useMaterialRequests';
+import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequestSettings';
 import type { MaterialRequestSettings } from '@/src/lib/repositories/materialRequests';
 
 const pickApproverInbox = (s: MaterialRequestSettings) => s.approverInbox;

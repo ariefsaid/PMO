@@ -1,4 +1,4 @@
-import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequests';
+import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequestSettings';
 import type { MaterialRequestSettings, UsageThresholds } from '@/src/lib/repositories/materialRequests';
 
 const pick = (s: MaterialRequestSettings) => s.usageThresholds;

@@ -5,6 +5,7 @@ import type {
 } from '@/src/lib/repositories/materialRequests';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useEnabledOffWhenModuleOff } from '@/src/hooks/moduleGate';
+import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequestSettings';
 
 /** Material requests (#2524) over the repository seam (ADR-0017). Keys carry org_id (tenant scope); every write refreshes the whole root. */
 export const MATERIAL_REQUEST_QUERY_ROOT = 'material-requests';
@@ -56,11 +57,6 @@ export function usePriorRequests(workOrderId: string | undefined, itemId: string
 export function useApprovalChain() {
   const orgId = useOrgId();
   return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'chain'], queryFn: () => repo.chain(), enabled: Boolean(orgId) });
-}
-/** The org's one settings row, read once and shared: every setting hook below selects its slice from this query. */
-export function useMaterialRequestSetting<T>(pick: (s: MaterialRequestSettings) => T, enabled = true) {
-  const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'settings'], queryFn: () => repo.settings(), select: pick, enabled: enabled && Boolean(orgId) });
 }
 const pickCutoff = (s: MaterialRequestSettings) => s.cutoff;
 const pickDeliveryNote = (s: MaterialRequestSettings) => s.deliveryNote;

@@ -135,12 +135,7 @@ export async function listReports(filter: DsrListFilter, page = 0): Promise<{ ro
 /** The report with its project, work order and every child list in one read (each embedded table keeps its own RLS). */
 export async function getReport(id: string): Promise<DsrReportDetail | null> {
   const { data, error } = await supabase.from('daily_site_reports')
-    .select(`${HEADER}, work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), `
-      + 'progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id), '
-      + 'idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), '
-      + 'consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), '
-      + 'photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at), '
-      + 'events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at)')
+    .select(`${HEADER}, work_orders(title, wo_number, currency, order_value), project:projects!daily_site_reports_project_id_fkey(id, name, project_manager_id, pm:profiles!projects_project_manager_id_fkey(full_name)), progress:dsr_progress_lines!dsr_progress_lines_report_id_fkey(id, position, work_order_line_id, sub_stage, quantity, unit, section_id), idle:dsr_idle_periods!dsr_idle_periods_report_id_fkey(id, position, minutes, reason_id), consumables:dsr_consumables!dsr_consumables_report_id_fkey(id, position, stock_item_id, quantity, unit, work_order_line_id), photos:dsr_photos!dsr_photos_report_id_fkey(id, kind, file_path, created_at), events:dsr_events!dsr_events_report_id_fkey(id, action, actor_id, reason, at)`)
     .eq('id', id)
     .order('position', { referencedTable: 'progress' }).order('position', { referencedTable: 'idle' }).order('position', { referencedTable: 'consumables' })
     .order('created_at', { referencedTable: 'photos' }).order('id', { referencedTable: 'photos' })
@@ -148,7 +143,7 @@ export async function getReport(id: string): Promise<DsrReportDetail | null> {
     .maybeSingle();
   if (error) fail(error);
   if (!data) return null;
-  const { work_orders: wo, project, progress, idle, consumables, photos, events, ...report } = data as unknown as DsrReport & {
+  const { work_orders: wo, project, progress, idle, consumables, photos, events, ...report } = data as DsrReport & {
     project: DsrReportDetail['project']; work_orders: { title: string; wo_number: string | null; currency: string; order_value: number } | null;
     progress: DsrProgressLine[] | null; idle: DsrIdlePeriod[] | null; consumables: DsrConsumable[] | null; photos: DsrPhoto[] | null; events: DsrEvent[] | null;
   };

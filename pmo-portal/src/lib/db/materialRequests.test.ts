@@ -215,7 +215,7 @@ describe('material request detail read', () => {
     expect(d?.round).toBe(2);
     expect(d?.lines).toEqual([{ id: 'l1', lineNo: 1, itemId: 'i1', quantity: 12.5, planQty: null, planSource: null, priorQty: 3, overPlanReason: null, itemCode: null, itemName: null, unitCode: null }]);
     expect(d?.steps[0]).toMatchObject({ position: 1, role: 'Engineer', jobRole: 'storekeeper', status: 'open', decidedBy: null });
-    expect(h.calls.select[0]).toContain('steps:material_request_steps(');
+    expect(h.calls.select[0]).toContain('steps:material_request_steps!');
     expect(h.calls.select[0]).toContain('job_role');
     expect(d?.events[0]).toMatchObject({ action: 'returned', actorId: 'u2', actedFor: 'u3', reason: 'split it', stepPosition: 1 });
   });
