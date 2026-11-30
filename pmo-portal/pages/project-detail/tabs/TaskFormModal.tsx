@@ -89,6 +89,8 @@ interface TaskFormModalProps {
   /** #2531: may the viewer set the work-order link and the proof flag (Admin/Executive/Project Manager). */
   canStructure?: boolean;
   canLinkWorkOrder?: boolean;
+  /** 2879: the Project Administrator may require proof on a NEW work-order task (the database admits it on insert only). */
+  canRequireProof?: boolean;
   /** FR-CUA-070 breadth (review fix #4): the edit-modal save is an external write origin — its
    *  pending-push state surfaces in the modal (pushing while saving / push-failed when the save is
    *  rejected and the modal stays open). Idle for create + PMO-owned. */
@@ -112,6 +114,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   workOrders = [],
   canStructure = false,
   canLinkWorkOrder = false,
+  canRequireProof = false,
   pendingPushState = IDLE_PENDING_PUSH,
   onClose,
   onCreate,
@@ -265,7 +268,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
             milestone_id: milestoneId,
             parent_task_id: null,
             ...((canStructure || canLinkWorkOrder) && workOrderId ? { work_order_id: workOrderId } : {}),
-            ...(canStructure && proofRequired ? { proof_required: true } : {}),
+            ...((canStructure || canRequireProof) && proofRequired ? { proof_required: true } : {}),
             ...(canStructure && taskGroupId ? { task_group_id: taskGroupId } : {}),
           }, namedDrafts(drafts));
         }
@@ -415,7 +418,7 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
               noun="work order"
             />
           )}
-          {canStructure && (
+          {(canStructure || (canRequireProof && !task)) && (
             <Checkbox
               checked={proofRequired}
               onChange={setProofRequired}

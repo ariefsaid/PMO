@@ -33,4 +33,12 @@ describe('role rights 2875–2880', () => {
     expect(can('delete', 'usageStandard', as('Engineer', 'engineer'))).toBe(false);
   });
 
+  it('2879 the Project Administrator links a task to a work order and requires proof; a no-key Engineer does neither', () => {
+    expect(can('linkWorkOrder', 'task', as('Engineer', 'project_administrator'))).toBe(true);
+    expect(can('requireProof', 'task', as('Engineer', 'project_administrator'))).toBe(true);
+    expect(can('requireProof', 'task', as('Engineer', null))).toBe(false);
+    expect(can('requireProof', 'task', as('Engineer', 'planner'))).toBe(false);
+    expect(can('requireProof', 'task', as('Project Manager', null))).toBe(true);
+  });
+
 });

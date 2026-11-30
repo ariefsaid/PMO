@@ -26,6 +26,7 @@ import { baseLevelOf, roleHasCapability } from './builtInRoles';
 export type Action =
   | 'view'
   | 'linkWorkOrder'
+  | 'requireProof'
   | 'act'
   | 'create'
   | 'edit'
@@ -998,7 +999,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     delete: allow(MASTER_DATA),
   },
   task: {
-    linkWorkOrder: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'planner'),
+    linkWorkOrder: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'planner') || holds(ctx, 'project_administrator'),
+    // 2879: a Project Administrator requires proof on a task they create on a work order; the database admits it on insert only.
+    requireProof: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'project_administrator'),
     // DD-TASK-8 (#551, migration 0204): an Engineer may create tasks. The old exclusion had no
     // ruling behind it — it traced to the 0002 bootstrap role list and was copied forward by four
     // migrations, while OD-MTG-1 ruled every role may minute a meeting whose /action creates a task.
