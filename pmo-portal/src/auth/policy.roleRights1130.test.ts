@@ -15,4 +15,11 @@ describe('role rights 2875–2880', () => {
     expect(can('view', 'billingPlan', as('Project Manager', 'construction_manager'))).toBe(false);
   });
 
+  it('2876 the Lead Engineer reads the work order revenue plan but does not write it', () => {
+    expect(can('view', 'workOrderRevenuePlan', as('Engineer', 'lead_engineer'))).toBe(true);
+    expect(can('manage', 'workOrderRevenuePlan', as('Engineer', 'lead_engineer'))).toBe(false);
+    expect(can('view', 'workOrderRevenuePlan', as('Engineer', 'engineer'))).toBe(false);
+    expect(can('view', 'workOrderRevenuePlan', as('Engineer', null))).toBe(false);
+  });
+
 });

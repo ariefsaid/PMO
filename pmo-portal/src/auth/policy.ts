@@ -1291,7 +1291,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // #2671 dated revenue plan per work order. UX ONLY — wo_revenue_plan_* (1276) and the reads (1277) are the authority
   // (ADR-0016): the project's own Project Manager only, Admin/Executive/Finance on any project.
   workOrderRevenuePlan: {
-    view: (role, ctx) => has(['Admin', 'Executive', 'Finance', 'Project Manager'], role) || holds(ctx, 'planner'),
+    view: (role, ctx) => has(['Admin', 'Executive', 'Finance', 'Project Manager'], role) || holds(ctx, 'planner') || holds(ctx, 'lead_engineer'), // 2876
     manage: (role, ctx) => ctx.record?.viewOnly !== true && (has(['Admin', 'Executive', 'Finance', 'Project Manager'], role) || holds(ctx, 'project_control_manager') || holds(ctx, 'planner')),
   },
   stockIssueCostSettings: { manage: allow(ADMIN) },
