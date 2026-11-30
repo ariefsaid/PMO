@@ -1,0 +1,85 @@
+-- One set-based read for the project's Orders table. Every relation retains the caller's RLS.
+create or replace function public.project_orders_table(
+  p_project_id uuid, p_billing boolean default true, p_cost boolean default true
+) returns jsonb language sql stable security invoker
+set search_path = pg_catalog, public, pg_temp
+as $$
+with rights as materialized (
+  select public.is_active_member() and not public.actor_is_light()
+    and public.auth_role() in ('Admin','Executive','Finance','Project Manager')
+    and public.project_money_in_scope(p_project_id) as money,
+    public.native_org_today(public.auth_org_id()) as today
+), orders as materialized (
+  select w.id, w.wo_number, w.title, w.status, w.project_id, w.end_date, w.created_at
+  from public.work_orders w
+  where w.project_id = p_project_id and w.org_id = public.auth_org_id()
+), accepted as (
+  select a.work_order_id, al.boq_item_id, sum(al.quantity) quantity
+  from public.work_order_acceptances a
+  join orders w on w.id = a.work_order_id
+  join public.work_order_acceptance_lines al on al.acceptance_id = a.id
+  where a.status = 'Confirmed'
+  group by a.work_order_id, al.boq_item_id
+), allocations as materialized (
+  select l.id, l.work_order_id, l.quantity, b.id item_id, b.rate, b.discipline_id,
+    coalesce(a.quantity, 0) accepted
+  from public.work_order_lines l
+  join orders w on w.id = l.work_order_id
+  left join public.boq_items b on b.id = l.boq_item_id and b.project_id = p_project_id
+  left join accepted a on a.work_order_id = l.work_order_id and a.boq_item_id = l.boq_item_id
+), progress as (
+  select work_order_id,
+    case when count(item_id) = count(*) and sum(coalesce(rate,0) * quantity) > 0
+      then sum(coalesce(rate,0) * least(accepted,quantity)) / sum(coalesce(rate,0) * quantity) * 100 end pct
+  from allocations group by work_order_id
+), discipline_rows as (
+  select work_order_id, discipline_id, min(id::text) first_line
+  from allocations where discipline_id is not null group by work_order_id, discipline_id
+), disciplines_by_order as (
+  select work_order_id, jsonb_agg(discipline_id order by first_line) ids
+  from discipline_rows group by work_order_id
+), steps as (
+  select s.work_order_id, count(*) open,
+    count(*) filter (where s.started_on is not null and s.target_days is not null
+      and r.today - s.started_on > s.target_days) late
+  from public.work_order_billing_steps s join orders w on w.id = s.work_order_id
+  cross join rights r
+  where w.status = 'Issued' and s.project_id = p_project_id and s.done_on is null and s.skipped_on is null
+  group by s.work_order_id
+), closeout as (
+  select c.work_order_id, count(*) late
+  from public.work_order_closeout_items c join orders w on w.id = c.work_order_id cross join rights r
+  where w.status = 'Issued' and c.done_on is null and c.due_on < r.today group by c.work_order_id
+), billing as materialized (
+  select b.* from public.work_order_billing b cross join rights r
+  where b.project_id = p_project_id and p_billing and r.money
+), costs as materialized (
+  select c.value row from rights r,
+    lateral jsonb_array_elements(case when p_cost and r.money
+      then public.work_order_dashboard_costs(array[p_project_id]) else '[]'::jsonb end) c
+), table_rows as (
+  select w.created_at, w.id, coalesce(s.late,0) + coalesce(c.late,0) late,
+    jsonb_build_object(
+      'id',w.id,'wo_number',w.wo_number,'title',w.title,'status',w.status,
+      'project_id',w.project_id,'project_name',null,'end_date',w.end_date,
+      'disciplineIds',coalesce(d.ids,'[]'::jsonb),'progress',p.pct,
+      'billing',case when b.work_order_id is not null then jsonb_build_object(
+        'currency',b.currency,'invoiced',b.invoiced,'orderNet',b.order_net,'complete',b.figures_complete) end,
+      'cost',case when f.row is not null then jsonb_build_object(
+        'currency',f.row->'currency','direct',f.row->'direct','plan',f.row->'plan') end,
+      'openSteps',coalesce(s.open,0),'late',coalesce(s.late,0)+coalesce(c.late,0)
+    ) row
+  from orders w left join progress p on p.work_order_id=w.id
+  left join disciplines_by_order d on d.work_order_id=w.id
+  left join steps s on s.work_order_id=w.id left join closeout c on c.work_order_id=w.id
+  left join billing b on b.work_order_id=w.id left join costs f on f.row->>'workOrderId'=w.id::text
+)
+select jsonb_build_object(
+  'rows',coalesce((select jsonb_agg(row order by late desc,created_at desc,id) from table_rows),'[]'::jsonb),
+  'disciplines',coalesce((select jsonb_agg(jsonb_build_object('id',d.id,'code',d.code,'name',d.name) order by d.name,d.code)
+    from public.cost_disciplines d where d.org_id=public.auth_org_id() and d.archived_at is null),'[]'::jsonb),
+  'costError',p_cost and not coalesce((select money from rights),false)
+);
+$$;
+revoke all on function public.project_orders_table(uuid,boolean,boolean) from public,anon;
+grant execute on function public.project_orders_table(uuid,boolean,boolean) to authenticated;

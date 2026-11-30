@@ -89,7 +89,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const orgToday = useOrgToday();
   const today = organizationDay ?? orgToday;
   const { toast } = useToast();
-  const { data, isPending, isError, refetch } = useTasks(projectId);
+  const { data, isPending, isError, refetch, related } = useTasks(projectId, { tab: true });
   useEffect(() => {
     onCountChange?.(isPending || isError || data == null ? null : data.length);
   }, [data, isError, isPending, onCountChange]);
@@ -102,11 +102,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const updateAsync = update.mutateAsync;
   const archiveAsync = archive.mutateAsync;
   const { data: milestones } = useMilestones(projectId);
-  const { data: taskGroupRows } = useTaskGroups(projectId);
+  const { data: cachedTaskGroups } = useTaskGroups(projectId, false);
+  const taskGroupRows = related?.groups ?? cachedTaskGroups;
   // #2679: the group manager stays out of the tab until the project has a group or a manager asks for it from the menu.
   const [groupsRequested, setGroupsRequested] = useState(false);
   const activeTaskGroups = useMemo(() => (taskGroupRows ?? []).filter((g) => !g.archived_at), [taskGroupRows]);
-  const { data: workOrders } = useProjectWorkOrders(projectId);
+  const { data: cachedWorkOrders } = useProjectWorkOrders(projectId, false);
+  const workOrders = related?.orders ?? cachedWorkOrders;
   // One label per work order, shared by the filter and the group-by-work-order sections (#3192).
   const workOrderLabels = useMemo(() => new Map((workOrders ?? []).map((w) => [w.id, w.wo_number ? `${w.wo_number} · ${w.title}` : w.title])), [workOrders]);
   // #2531: the work-order link and proof flag are structure edits (migration 0991 refuses any other writer).

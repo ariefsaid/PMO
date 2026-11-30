@@ -40101,6 +40101,7 @@ export type Database = {
         }[]
       }
       work_order_board_progress: { Args: never; Returns: Json }
+      project_orders_table: { Args: { p_project_id: string; p_billing?: boolean; p_cost?: boolean }; Returns: Json }
       work_order_checkpoint_flag: {
         Args: { p_date?: string; p_work_order: string }
         Returns: boolean

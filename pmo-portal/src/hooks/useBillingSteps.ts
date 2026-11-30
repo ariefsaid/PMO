@@ -98,8 +98,8 @@ export function useBoardWorkOrderSteps(projectId?: string) {
 }
 
 /** The work-order dashboard's open steps (a thin read: only what the board counts). */
-export function useDashboardOpenSteps(projectId?: string) {
-  return useOrgQuery(['work-order-billing-steps', 'dashboard', projectId ?? 'all'], () => repositories.billingStages.dashboardOpenSteps(projectId));
+export function useDashboardOpenSteps(projectId?: string, enabled = true) {
+  return useOrgQuery(['work-order-billing-steps', 'dashboard', projectId ?? 'all'], () => repositories.billingStages.dashboardOpenSteps(projectId), { enabled });
 }
 
 /** The viewer's waiting work-order steps (the shared needs-you list). Derived on read: nothing to clear when a step is done. */
@@ -112,6 +112,7 @@ export function useWorkOrderStepMutations() {
   const orgId = useOrgId();
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ['work-order-billing-steps', orgId] });
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
     void qc.invalidateQueries({ queryKey: ['waiting-work-order-steps', orgId] });
   };
   const complete = useMutation({

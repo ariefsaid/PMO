@@ -5,8 +5,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
 /** Org-scoped, per-project task groups over the repository seam (#2679). */
-export function useTaskGroups(projectId: string) {
-  return useOrgQuery(['task-groups', projectId], () => repositories.milestone.listTaskGroups(projectId), { enabled: Boolean(projectId) });
+export function useTaskGroups(projectId: string, enabled = true) {
+  return useOrgQuery(['task-groups', projectId], () => repositories.milestone.listTaskGroups(projectId), { enabled: enabled && Boolean(projectId) });
 }
 
 /**

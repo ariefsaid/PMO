@@ -71,12 +71,14 @@ export function useWorkOrderAcceptanceMutations(projectId: string) {
   const orgId = useAuth().currentUser?.org_id;
   const userId = useAuth().currentUser?.id;
   const refreshAcceptances = () => {
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
     void qc.invalidateQueries({ queryKey: ['work-order-acceptances', orgId, projectId] });
     // The writer's OWN waiting list: a prepared Draft can become theirs to confirm, and a confirmed or
     // withdrawn one leaves it. Caller-scoped, so another Finance user's cache is untouched.
     void qc.invalidateQueries({ queryKey: acceptancesAwaitingConfirmationKey(orgId, userId) });
   };
   const refreshAllocations = () => {
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
     void qc.invalidateQueries({ queryKey: ['work-order-lines', orgId] });
     void qc.invalidateQueries({ queryKey: ['billing-reconciliation', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['project-billing', orgId, projectId] });

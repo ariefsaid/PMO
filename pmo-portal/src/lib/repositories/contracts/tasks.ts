@@ -3,8 +3,10 @@ import type {
   SubtaskDraft,
   TaskRow, TaskDueRow, CalendarTask, TaskWithRefs, TaskInput, TaskPatch, TaskStatus, MyTask, TaskLinkedRecord, RecordLinkType,
 } from '@/src/lib/db/tasks';
+import type { ProjectTaskTabRead } from '@/src/lib/db/projectTaskTab';
 
 export interface TaskRepository {
+  listTab(projectId: string): Promise<ProjectTaskTabRead>;
   /** Per-project tasks with assignee + dependency edges. */
   list(projectId: string, opts?: { workOrderId?: string | 'none' }): Promise<TaskWithRefs[]>;
   /** #2531: the open (not Done, not archived) tasks of one work order, with assignee and due date. */
