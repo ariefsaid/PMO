@@ -24086,6 +24086,7 @@ export type Database = {
           sort_order: number
           procurement_id: string | null
           progress_claim_id: string | null
+          source_record_id: string | null
           source_template_id: string | null
           source_template_name: string | null
           work_order_id: string | null
@@ -24101,6 +24102,7 @@ export type Database = {
           sort_order?: number
           procurement_id?: string | null
           progress_claim_id?: string | null
+          source_record_id?: string | null
           source_template_id?: string | null
           source_template_name?: string | null
           work_order_id?: string | null
@@ -24116,6 +24118,7 @@ export type Database = {
           sort_order?: number
           procurement_id?: string | null
           progress_claim_id?: string | null
+          source_record_id?: string | null
           source_template_id?: string | null
           source_template_name?: string | null
           work_order_id?: string | null

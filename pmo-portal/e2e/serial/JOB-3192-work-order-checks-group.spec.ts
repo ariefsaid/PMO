@@ -1,33 +1,36 @@
-// @e2e-isolation: serial — it sets the seed organisation's standard checks (an org-global list that every captured work order copies), archives the live lines first and restores them in finally; it owns its project, project-control login and work order.
+// @e2e-isolation: serial — it sets the seed organisation's capture-triggered task template (an org-global rule every captured work order follows), archives the live ones first and restores them in finally; it owns its template, project, project-control and Admin logins and work order.
 /**
  * JOB-3192 (#3192, map #2516) — the project-control manager who captures a client's work order opens the project's tasks
  * and sees the standard checks together in ONE task group named after the work order, with its done/open roll-up; grouping
  * the list by work order puts the same checks under that work order.
- * Setup an Admin would do: the organisation's standard checks list holds two lines (a job role and days each).
+ * Setup an Admin would do: the organisation's standard checks are a "Checks" task template applied when a work order is
+ * captured (#3194), with two checks (a job role and days each), saved through the Administration screen's save.
  */
 import { expect, test } from '@playwright/test';
 import { cleanupAll, need, ok, ORG_ID, runId, serviceClient } from '../support/jobFixtures';
 import { roleJobUser } from '../support/roleJobUser';
-import { signInJourneyActor } from '../support/seedSession';
+import { seedSession, signInJourneyActor } from '../support/seedSession';
 
 test.setTimeout(180_000);
 
 const svc = serviceClient('JOB-3192');
 let pcm: Awaited<ReturnType<typeof roleJobUser>> | undefined;
+let admin: Awaited<ReturnType<typeof roleJobUser>> | undefined;
 let projectId = '';
 let liveBefore: string[] = [];
-let mine: string[] = [];
+let mine = '';
 
 test.afterEach(async () => {
-  if (mine.length) await svc.from('work_order_checklist_items').delete().in('id', mine);
-  if (liveBefore.length) await svc.from('work_order_checklist_items').update({ archived_at: null }).in('id', liveBefore);
   if (projectId) {
     await svc.from('tasks').delete().eq('project_id', projectId);
     await svc.from('task_groups').delete().eq('project_id', projectId);
     await cleanupAll(svc, [['work_orders', 'project_id', [projectId]], ['projects', 'id', [projectId]]]);
   }
+  if (mine) await svc.from('task_templates').delete().eq('id', mine);
+  if (liveBefore.length) await svc.from('task_templates').update({ archived_at: null }).in('id', liveBefore);
   await pcm?.cleanup();
-  mine = []; liveBefore = []; projectId = ''; pcm = undefined;
+  await admin?.cleanup();
+  mine = ''; liveBefore = []; projectId = ''; pcm = undefined; admin = undefined;
 });
 
 test('JOB-3192 the captured work order shows its standard checks in one task group, and the list groups by work order', async ({ page }) => {
@@ -38,12 +41,17 @@ test('JOB-3192 the captured work order shows its standard checks in one task gro
     org_id: ORG_ID, name: `${run} project`, status: 'Ongoing Project', currency: 'USD',
     contract_value: 900_000_000_000, tax_treatment: 'exclusive', tax_amount: 0,
   }).select('id').single()).id as string;
-  liveBefore = need('live checks', await svc.from('work_order_checklist_items').select('id').eq('org_id', ORG_ID).is('archived_at', null)).map((r) => r.id as string);
-  if (liveBefore.length) ok('archive live checks', await svc.from('work_order_checklist_items').update({ archived_at: new Date().toISOString() }).in('id', liveBefore));
-  mine = need('standard checks', await svc.from('work_order_checklist_items').insert([
-    { org_id: ORG_ID, label: `${run} drawings checked`, position: 1, required: false, owner_job_role: 'engineer', target_days: 3 },
-    { org_id: ORG_ID, label: `${run} material checked`, position: 2, required: false, owner_job_role: 'storekeeper', target_days: 5 },
-  ]).select('id')).map((r) => r.id as string);
+  // Only this run's capture template may fire: park the organisation's live ones, restored in afterEach.
+  liveBefore = need('live capture templates', await svc.from('task_templates').select('id').eq('org_id', ORG_ID)
+    .eq('auto_event', 'work_order_captured').is('archived_at', null)).map((r) => r.id as string);
+  if (liveBefore.length) ok('park capture templates', await svc.from('task_templates').update({ archived_at: new Date().toISOString() }).in('id', liveBefore));
+  admin = await roleJobUser(svc, 'administrator', `${run}-admin`, 'Admin');
+  const asAdmin = await seedSession(admin.email, admin.password);
+  mine = need('checks template', await asAdmin.rpc('set_task_template', { p_id: null, p_payload: {
+    name: 'Checks', record_type: 'work_order', auto_event: 'work_order_captured', items: [
+      { key: 'a', parent_key: null, name: `${run} drawings checked`, description: null, owner: { kind: 'job_role', job_role: 'engineer' }, timing: { anchor: 'applied', start_offset_days: 0, duration_days: 3 }, depends_on: [] },
+      { key: 'b', parent_key: null, name: `${run} material checked`, description: null, owner: { kind: 'job_role', job_role: 'storekeeper' }, timing: { anchor: 'applied', start_offset_days: 0, duration_days: 5 }, depends_on: [] },
+    ] } })) as string;
 
   // 1. The issuer captures the work order.
   await signInJourneyActor(page, pcm.email, pcm.password);
@@ -62,7 +70,7 @@ test('JOB-3192 the captured work order shows its standard checks in one task gro
 
   // 2. The project's tasks show one group named after the work order, holding both checks, none done yet.
   await page.goto(`/projects/${projectId}/tasks?scope=all`);
-  const groupRow = page.getByRole('row').filter({ hasText: `${title}: checks` });
+  const groupRow = page.getByRole('row').filter({ hasText: `${title}: Checks` });
   await expect(groupRow).toBeVisible({ timeout: 20_000 });
   await expect(groupRow).toContainText('2 open');
   await expect(groupRow.getByRole('progressbar', { name: 'Group progress' })).toHaveAttribute('aria-valuenow', '0');
@@ -73,7 +81,7 @@ test('JOB-3192 the captured work order shows its standard checks in one task gro
   await page.getByLabel('Group by').selectOption('workOrder');
   const woRow = page.getByRole('row').filter({ hasText: title }).filter({ hasText: '2 open' });
   await expect(woRow).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: `${title}: checks` })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: `${title}: Checks` })).toHaveCount(0);
   await expect(page.getByRole('button', { name: `Open task ${run} drawings checked` })).toBeVisible();
   await expect(page.getByRole('button', { name: `Open task ${run} material checked` })).toBeVisible();
 });
