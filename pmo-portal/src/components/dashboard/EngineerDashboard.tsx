@@ -1,3 +1,4 @@
+import { HomeSection } from './HomeSection';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
@@ -210,7 +211,7 @@ export const EngineerDashboard: React.FC = () => {
               <StackedBar ariaLabel={hoursTitle} parts={projectParts} />
             </ChartCard>
           </div>
-          <WorkOrdersTile />
+          <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
           {recentEl}
         </div>
       </FigureScope>
@@ -226,7 +227,7 @@ export const EngineerDashboard: React.FC = () => {
         <EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} />
         <EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} />
       </div>
-      <WorkOrdersTile />
+      <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
       {recentEl}
     </div>
   );

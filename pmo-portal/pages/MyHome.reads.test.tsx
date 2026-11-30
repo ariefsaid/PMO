@@ -1,7 +1,7 @@
 /** PERF-3182 (#3014): which reads the phone home asks for, and when. Behaviour on screen is covered by MyHome.test.tsx. */
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
@@ -31,8 +31,25 @@ beforeEach(() => {
   h.myAbsence.mockResolvedValue(null);
   h.listPage.mockResolvedValue({ rows: [], nextCursor: null });
 });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('phone home reads', () => {
+  it('starts lower absence and delivery sections only when they enter the viewport', async () => {
+    const reveal: Array<() => void> = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: (rows: Array<{ isIntersecting: boolean }>) => void) { reveal.push(() => callback([{ isIntersecting: true }])); }
+      observe() {}
+      disconnect() {}
+    });
+    h.get.mockResolvedValue(home([wo('pw1')]));
+    mount();
+    await screen.findByRole('heading', { name: 'Clock in' });
+    expect(h.myAbsence).not.toHaveBeenCalled();
+    expect(h.deliveries).not.toHaveBeenCalled();
+    act(() => reveal.forEach((show) => show()));
+    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledWith('2026-11-21'));
+    await waitFor(() => expect(h.deliveries).toHaveBeenCalledTimes(1));
+  });
   it('the notices read starts with the home read, not after it', async () => {
     h.get.mockReturnValue(new Promise(() => undefined)); // the home never answers in this test
     mount();
@@ -40,19 +57,20 @@ describe('phone home reads', () => {
     expect(h.get).toHaveBeenCalledTimes(1);
   });
 
-  it('today\'s absence read starts with the home read, for the organisation\'s own today', async () => {
+  it('holds absence and delivery reads while the home is still loading', async () => {
     h.get.mockReturnValue(new Promise(() => undefined));
     mount();
-    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledTimes(1));
-    expect(h.myAbsence).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    await waitFor(() => expect(h.get).toHaveBeenCalledTimes(1));
+    expect(h.myAbsence).not.toHaveBeenCalled();
+    expect(h.deliveries).not.toHaveBeenCalled();
   });
 
-  it('when the home names the same day, the absence section reuses that read', async () => {
+  it('reads absence only for the day the home names', async () => {
     let answer: (v: unknown) => void = () => undefined;
     h.get.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     mount();
-    await waitFor(() => expect(h.myAbsence).toHaveBeenCalledTimes(1));
-    const day = h.myAbsence.mock.calls[0][0] as string;
+    await waitFor(() => expect(h.get).toHaveBeenCalledTimes(1));
+    const day = '2026-11-21';
     answer({ ...home([wo('pw1')]), today: day });
     await screen.findByRole('heading', { name: 'Not coming in today?' });
     expect(h.myAbsence).toHaveBeenCalledTimes(1);
@@ -63,6 +81,7 @@ describe('phone home reads', () => {
     mount();
     await screen.findByRole('heading', { name: 'Clock in' });
     expect(screen.queryByRole('heading', { name: 'Not coming in today?' })).not.toBeInTheDocument();
+    expect(h.myAbsence).not.toHaveBeenCalled();
   });
 
   it('a person on a crew still has their absence read for today', async () => {

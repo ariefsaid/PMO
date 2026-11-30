@@ -348,6 +348,8 @@ export interface NeedsYouResult {
   areaItems: NeedsItem[];
   /** The approvals themselves (oldest first); undefined while unknown. */
   approvals: ApprovalPopulationEntry[] | undefined;
+  availableApprovals?: ApprovalPopulationEntry[];
+  approvalsPendingKinds?: import('@/src/lib/approvals/waitingKinds').WaitingKind[];
   /** Overdue client invoices for company roles; undefined while unknown or for other roles. */
   overdueInvoices: OverdueInvoiceNeeds | undefined;
   /** The approval sources alone (A14): the approval rows draw as soon as these land, whatever else is still loading. */
@@ -494,6 +496,8 @@ export function useNeedsYou(role: Role | null): NeedsYouResult {
     sourceRead: read,
     items,
     areaItems,
+    availableApprovals: approvalPopulation,
+    approvalsPendingKinds: waiting.pendingKinds,
     approvals: approvalsCount === undefined ? undefined : approvalPopulation,
     overdueInvoices: companyRole ? invoiceNeeds : undefined,
     approvalsPending: approvalSourcesPending,

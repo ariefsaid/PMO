@@ -8,21 +8,17 @@
  */
 import { test, expect } from '@playwright/test';
 import { signIn, waitForFonts } from './helpers';
-import { ENGINEER_ID, need, ORG_ID, PM_ID, serviceClient } from './support/jobJourney';
+import { ENGINEER_ID, need, ORG_ID, orgToday, PM_ID, serviceClient } from './support/jobJourney';
 import { formatDay } from '../src/lib/format';
 
 test.setTimeout(180_000);
 const must = need('JOB-CF-EQ-4');
 const db = serviceClient('JOB-CF-EQ-4');
 const run = Date.now().toString(36);
-// The usage grid's week, its "today" column and its editable-cell lock all come from the BROWSER clock, which
-// playwright.config.ts pins to UTC — so the day this journey types into is the UTC calendar day. The organisation's
-// Jakarta day runs a day ahead between 17:00 and 24:00 UTC, which would put a seeded entry in a column the grid draws as
-// future (and, on a UTC Sunday evening, outside the week it shows). The database accepts the UTC day either way:
-// save_equipment_usage refuses only a date after the organisation's own today.
-// e2e-org-day: allow — the usage grid's week and "today" column come from the BROWSER clock, which
-// playwright.config.ts pins to UTC; an org-day entry could land in a column the grid draws as future.
-const workDay = new Date().toISOString().slice(0, 10);
+// The usage grid's week, its "today" column, the editable-cell lock and the broken-machine lookup all come from the
+// ORGANISATION's day (useOrgToday), not the browser clock. Between 17:00 and 24:00 UTC that is a day ahead of UTC (and a
+// UTC Sunday evening is already the next week's Monday), so a UTC-day fixture sits outside the week the grid shows.
+const workDay = orgToday();
 const clashCode = `000-CF4A-${run}`;
 const brokenCode = `000-CF4B-${run}`;
 let clashId = ''; let brokenId = ''; let projectId = ''; let projectName = '';

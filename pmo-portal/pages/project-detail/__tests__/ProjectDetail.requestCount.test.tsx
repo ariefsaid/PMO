@@ -298,7 +298,7 @@ const financeAuth = {
 } as unknown as AuthContextValue;
 
 let activeClient: QueryClient;
-function renderProjectDetail(): QueryClient {
+function renderProjectDetail(tab = ""): QueryClient {
   // Mirror the app's shared client (src/lib/queryClient.ts, ADR-0005): staleTime 30s is what
   // dedupes a read shared by several mount points into ONE request. Only `retry` differs: a
   // retried failed read would double-count endpoints in the log, so the harness retries never.
@@ -314,7 +314,7 @@ function renderProjectDetail(): QueryClient {
       <ImpersonationProvider realRole="Finance">
         <QueryClientProvider client={client}>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/projects/6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f']}>
+            <MemoryRouter initialEntries={[`/projects/6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f${tab}`]}>
               <Routes>
                 <Route path="/projects/:projectId/:tab?" element={<ProjectDetail />} />
               </Routes>
@@ -441,4 +441,14 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(endpointLabels().filter((label) => label.startsWith('read:work_order'))).toHaveLength(3);
   });
+});
+
+describe("tab reads", () => {
+  it("S19 documents skips unused overview summaries and shares header reads", async () => {
+    renderProjectDetail("/documents");
+    await settleRequests();
+    expect(endpointLabels()).not.toContain("rpc:get_project_overview_read");
+    expect(endpointLabels().filter(x => x === "rpc:project_budget_positions")).toHaveLength(1);
+  });
+
 });

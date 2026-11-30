@@ -5,14 +5,17 @@
  */
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as homeNeeds from '@/src/hooks/useHomeNeedsSnapshot';
+import { homeNeedsHookFixture, homeNeedsSnapshot } from '@/src/test/homeNeedsSnapshot';
 
 const h = vi.hoisted(() => ({
   procurements: { data: [] as unknown[] | undefined, isPending: false, isError: false, refetch: () => Promise.resolve() },
   timesheetsAwaiting: [] as unknown[],
   timesheetsAwaitingFails: false,
   role: 'Executive' as string,
+  snapshotReads: 0,
 }));
 
 vi.mock('@/src/hooks/useMedicalRelease', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useMedicalRelease')>()), useMedicalReleases: () => ({ data: [], isPending: false, isError: false, refetch: () => undefined }) }));
@@ -69,9 +72,9 @@ vi.mock('@/src/lib/repositories', () => ({
 
 vi.mock("@/src/lib/db/homeNeeds", async () => {
   const { homeNeedsSnapshot } = await import("@/src/test/homeNeedsSnapshot");
-  return { readHomeNeeds: () => Promise.resolve(homeNeedsSnapshot({
+  return { readHomeNeeds: () => { h.snapshotReads += 1; return Promise.resolve(homeNeedsSnapshot({
     approvals: h.timesheetsAwaiting.map((row) => ({ key: `timesheets:${(row as { id: string }).id}`, kind: "timesheets", createdAt: "2026-10-20", row })),
-  }, [...(h.procurements.isError ? ["procurement"] : []), ...(h.timesheetsAwaitingFails ? ["timesheets"] : [])], { timesheets: h.timesheetsAwaiting.length })) };
+  }, [...(h.procurements.isError ? ["procurement"] : []), ...(h.timesheetsAwaitingFails ? ["timesheets"] : [])], { timesheets: h.timesheetsAwaiting.length })); } };
 });
 
 import { useNeedsYou } from './useNeedsYou';
@@ -86,6 +89,8 @@ function renderNeeds(role = 'Executive') {
 const approvals = (items: Array<{ id: string; count: number }>) => items.find((item) => item.id === 'approvals');
 
 beforeEach(() => {
+  vi.restoreAllMocks();
+  h.snapshotReads = 0;
   h.procurements = { data: [], isPending: false, isError: false, refetch: () => Promise.resolve() };
   h.timesheetsAwaiting = [];
   h.timesheetsAwaitingFails = false;
@@ -93,6 +98,36 @@ beforeEach(() => {
 });
 
 describe('Executive approvals count on a failed source (AC-W2-4-06)', () => {
+  it('JOB-T3 exposes answered approvals while another kind is pending without inventing a total', () => {
+    h.procurements = { data: undefined, isPending: true, isError: false, refetch: () => Promise.resolve() };
+    h.timesheetsAwaiting = [{ id: 'ready-timesheet', week_start_date: '2026-11-02' }];
+    // This test owns the projection of a partial waiting state. Supply it at the replaced
+    // waiting seam; the snapshot wire/pending behavior has its own hook tests.
+    const partial = homeNeedsHookFixture(homeNeedsSnapshot({ approvals: [{
+      key: 'timesheets:ready-timesheet', kind: 'timesheets', createdAt: '2026-11-02', row: h.timesheetsAwaiting[0],
+    }] }));
+    vi.spyOn(homeNeeds, 'useHomeNeedsSnapshot').mockReturnValue({ ...partial, waiting: {
+      ...partial.waiting, count: undefined, pendingKinds: ['procurement'], isPending: true,
+    } });
+    const { result } = renderNeeds('Finance');
+    expect(result.current.availableApprovals).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'timesheets' })]));
+    expect(result.current.approvalsPendingKinds).toContain('procurement');
+    expect(result.current.approvals).toBeUndefined();
+  });
+  it('JOB-T3 retains answered approvals beside a failed kind and retries the snapshot once', async () => {
+    h.procurements = { data: undefined, isPending: false, isError: true, refetch: () => Promise.resolve() };
+    h.timesheetsAwaiting = [{ id: 'ready-timesheet', week_start_date: '2026-11-02' }];
+    const { result } = renderNeeds('Finance');
+    await waitFor(() => expect(result.current.approvalsError).toBe(true));
+    expect(result.current.availableApprovals).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'timesheets' })]));
+    expect(result.current.approvals).toBeUndefined();
+    expect(h.snapshotReads).toBe(1);
+    h.procurements = { data: [], isPending: false, isError: false, refetch: () => Promise.resolve() };
+    await act(async () => result.current.refetch());
+    await waitFor(() => expect(result.current.approvalsError).toBe(false));
+    expect(result.current.approvals).toHaveLength(1);
+    expect(h.snapshotReads).toBe(2);
+  });
   it('AC-W2-4-06: a failed procurements read reports the error and no approvals count, never 0', async () => {
     h.procurements = { data: undefined, isPending: false, isError: true, refetch: () => Promise.resolve() };
     const { result } = renderNeeds();

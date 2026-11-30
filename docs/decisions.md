@@ -4256,3 +4256,11 @@ The production database keeps its current size. Slow opens are fixed by making e
 ## OD-PERF-2 — Speed target: 2 s every open, 3.5 s the first open after a release, at 100 users (owner, 2026-11-29, map #3014)
 
 Every route shows its content within 2 s on an old phone over 4G with 100 concurrent users. The first open right after a release, which pays the full first download, may take up to 3.5 s. Measured with the all-routes sweep (4x CPU, Fast 4G) and a 100-user load run on the large-organisation seed.
+
+## OD-PERF-3 — Read budget: at most 8 data reads before a screen's first content, 15 per screen (owner, 2026-11-30, map #3014)
+
+Every screen starts at most 8 data reads before its own first content shows and at most 15 in total once scrolled. A check measures every route and role and fails a change that raises a screen above its recorded ceiling; ceilings only go down, toward 8 and 15, as screens are fixed (`docs/perf/read-budget.json`, spec `PERF-BUDGET-001`). Reads are cut by doing less per open (shared queries, no unused reads, sections reading when near), not by bundling the same work into one call; one server read built for a screen's first content is allowed when it is cheaper than the reads it replaces and keeps every access rule.
+
+## OD-PERF-4 — The last loaded data is kept on the device (owner, 2026-11-30, #3021)
+
+A reopened screen shows the data it last showed at once and refreshes it in the background, on every screen. Data is kept per person and organisation, wiped on sign-out and session end, holds only what that person was already shown, is not shown when older than a day, and shows a refreshing state while newer data loads; edits and approvals use fresh data. Security review before it ships.

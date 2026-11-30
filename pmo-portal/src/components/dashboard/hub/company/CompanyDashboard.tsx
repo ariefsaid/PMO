@@ -21,7 +21,7 @@ import { can } from '@/src/auth/policy';
 import { useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useProjects } from '@/src/hooks/useProjects';
-import { useNearViewport, whenBrowserIdle } from '@/src/hooks/useNearViewport';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useProjectManagementOverview, useProjectsDelivery, useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
 import { useFinancePosition } from '@/src/hooks/useFinancePosition';
 import { useErpPurchases } from '@/src/hooks/useErpPurchases';
@@ -52,6 +52,7 @@ import { BudgetReviewCard, FinanceAnalysis, PHONE_TABLE_HOLD, ReadyToPayCard } f
 import { useSupplierUnpaid } from './financeData';
 import { InvoicedCollectedCard, LossReasonsCard, PurchasingCard, ReceivablesAgeCard, SalesOverviewCard } from './OverviewCards';
 import { ApprovalItems } from './ApprovalItems';
+import { scopeLabelText } from '@/src/lib/approvals/waitingKinds';
 import { FindingLine, PipelineCurrencyReport, UncheckedReport } from './FindingLine';
 import { ProjectHealthCard } from './ProjectHealthCard';
 import { FinancesCard, LeftToBillSection } from './FinancesCard';
@@ -87,23 +88,13 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [workInHandRef, workInHandNear] = useNearViewport();
   const [portfolioRef, portfolioNear] = useNearViewport();
   const [readyRef, readyNear] = useNearViewport();
-  // Sections below the first screen also start once the first screen has settled and the browser is idle, so the page
-  // settles without a scroll; the burst stays in two parts (first screen, then the rest).
-  const [afterFirstScreen, setAfterFirstScreen] = React.useState(false);
-  const near = (seen: boolean) => !overview || seen || afterFirstScreen;
+  const near = (seen: boolean) => !overview || seen;
   // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
   const needs = useNeedsYou(role);
   const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, needs.sourceRead);
   // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
   const financeNear = near(billingNear) || figures.mayBeEmpty;
   const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;
-  // The executive dashboard read and the waits-on-you reads are the first screen's on any size of screen. Waiting on them, not on
-  // every read in flight: shell reads and polling may never all be idle at once, which would hold the rest back for good.
-  const firstScreenSettled = !figures.dashboardPending && !needs.isPending;
-  React.useEffect(() => {
-    if (!overview || afterFirstScreen || !firstScreenSettled) return;
-    return whenBrowserIdle(() => setAfterFirstScreen(true));
-  }, [overview, afterFirstScreen, firstScreenSettled]);
   // The portfolio table is the only overview reader of the project list, and only with management views on.
   const projectsWanted = managementViewsEnabled && (near(portfolioNear) || figures.mayBeEmpty) || !overview;
   const projects = useProjects({ enabled: projectsWanted });
@@ -472,16 +463,20 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
         budgetLinkOnOverBudget={finance} />
     );
-    const approvalsTotal = needs.approvals?.length ?? 0;
+    const availableApprovals = needs.availableApprovals ?? needs.approvals;
+    const approvalsTotal = availableApprovals?.length ?? 0;
     const otherWaits = waitRows.filter((row) => row.id !== 'approvals');
     const nothingYet = otherWaits.length === 0 && approvalsTotal === 0;
     // The badge counts the items themselves (each approval, each invoice in a row), never the number of rows.
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     const waits = (
-      <DashboardWaitsOnYou plain count={waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} className="max-[899px]:order-3" rows={otherWaits}
+      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} className="max-[899px]:order-3" rows={otherWaits}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
-        lead={needs.approvals && needs.approvals.length > 0 ? <ApprovalItems entries={needs.approvals} /> : undefined}
-        actions={approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
+        lead={availableApprovals?.length || needs.approvalsPendingKinds?.length ? <>
+          {availableApprovals && <ApprovalItems entries={availableApprovals} />}
+          {needs.approvalsPendingKinds?.map((kind) => <li key={kind} role="status" className="py-2.5 text-control text-muted-foreground">{scopeLabelText(kind, (key, fallback) => t(key, fallback))}: {t('common:loading', 'Loading…')}</li>)}
+        </> : undefined}
+        actions={!needs.approvalsPending && !needs.approvalsError && approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
     );
     const firstRow = (
       <>

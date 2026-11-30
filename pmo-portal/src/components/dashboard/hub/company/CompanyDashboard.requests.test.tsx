@@ -39,7 +39,7 @@ const pack = {
   rows: [],
   totals: [{ currency: 'USD', months: [{ month: '2026-10', planned: 0, recognised: 0, invoiced: 0, invoiceCount: 0, recognisedToDate: 0, invoicedToDate: 0, invoiceCountToDate: 0, unbilled: 0, remainingWork: 0, leftToBill: 0 }] }],
 };
-const h = vi.hoisted(() => ({ dash: null as unknown, win: null as unknown, pack: { months: [] as string[], rows: [] as unknown[], totals: [] as unknown[] }, procurementList: vi.fn(), erpPurchases: vi.fn(), supplierTotals: vi.fn() }));
+const h = vi.hoisted(() => ({ dash: null as unknown, win: null as unknown, pack: { months: [] as string[], rows: [] as unknown[], totals: [] as unknown[] }, procurementPending: false, procurementList: vi.fn(), erpPurchases: vi.fn(), supplierTotals: vi.fn() }));
 
 vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
   const { homeNeedsSnapshot, homeNeedsHookFixture } = await import("@/src/test/homeNeedsSnapshot");
@@ -47,7 +47,9 @@ vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
   return { useHomeNeedsSnapshot: () => {
     const fixture = homeNeedsHookFixture(homeNeedsSnapshot({ dashboard: h.dash }));
     const supplier = useSupplierPayablesTotals("2026-10-27");
-    return { ...fixture, read: (key: string) => key === "supplierTotals" ? supplier : fixture.read(key) };
+    return { ...fixture,
+      waiting: h.procurementPending ? { ...fixture.waiting, count: undefined, pendingKinds: ['procurement' as const], isPending: true } : fixture.waiting,
+      read: (key: string) => key === "supplierTotals" ? supplier : fixture.read(key) };
   } };
 });
 
@@ -113,7 +115,7 @@ const renderExec = (role: 'Executive' | 'Finance' = 'Finance') => render(
   </QueryClientProvider>,
 );
 
-beforeEach(() => { h.dash = { ...base }; h.win = null; h.pack = pack; h.procurementList.mockReset().mockResolvedValue([]); h.erpPurchases.mockReset().mockResolvedValue([]); h.supplierTotals.mockReset().mockResolvedValue([]); localStorage.removeItem('home-layout'); });
+beforeEach(() => { h.dash = { ...base }; h.win = null; h.pack = pack; h.procurementPending = false; h.procurementList.mockReset().mockResolvedValue([]); h.erpPurchases.mockReset().mockResolvedValue([]); h.supplierTotals.mockReset().mockResolvedValue([]); localStorage.removeItem('home-layout'); });
 afterEach(async () => { await act(async () => { await i18next.changeLanguage('en'); }); });
 
 describe('company dashboard procurement reads (PERF-FIN-1)', () => {
@@ -152,15 +154,16 @@ describe('company dashboard procurement reads (PERF-FIN-1)', () => {
 });
 
 describe('company dashboard layout stability (CLS) and loading gates', () => {
-  it('while the procurement list loads, the figures band shows its figures, the supplier side holds a loading state and the approvals line keeps its loaded height', () => {
+  it('while procurement loads, settled figures remain visible and procurement is explicitly pending', () => {
+    // The waiting state now comes from the shared snapshot, separately from the ready-to-pay read.
+    h.procurementPending = true;
     h.procurementList.mockReset().mockReturnValue(new Promise(() => {}));
     h.supplierTotals.mockReset().mockReturnValue(new Promise(() => {}));
     renderExec();
     const band = screen.getByRole('region', { name: 'Company figures' });
     expect(within(band).queryAllByTestId('kpi-skeleton')).toHaveLength(0);
     expect(within(screen.getByTestId('owed-to-suppliers')).getAllByTestId('liststate-loading').length).toBeGreaterThan(0);
-    // The approvals list holds its rows while the queue loads (row silhouettes, not a collapsed line).
-    const approvals = within(screen.getByTestId('waits-on-you')).getAllByTestId('liststate-loading')[0];
-    expect(approvals.querySelectorAll('[data-skeleton-shape="items"] > *').length).toBeGreaterThanOrEqual(3);
+    expect(within(screen.getByTestId('waits-on-you')).getByText(/Procurement.*Loading/)).toBeInTheDocument();
+    expect(within(screen.getByTestId('waits-on-you')).queryByText('Nothing waits on you.')).toBeNull();
   });
 });

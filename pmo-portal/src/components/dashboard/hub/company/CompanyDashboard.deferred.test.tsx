@@ -208,21 +208,21 @@ describe('company home reads start when a section comes near (#3180)', () => {
     expect(names(h.reads.pickerOptions)).toBe(1);
   });
 
-  it('once the first screen has settled and the browser is idle, the sections below start without a scroll', async () => {
+  it('keeps unseen sections unread after the first screen settles and the browser is idle', async () => {
     h.needsSettled = true;
     renderHome();
     await settle();
     expect(names(h.reads.salesPipeline)).toBe(0);
-    // No scroll: the first screen's reads are done, so after an idle moment the rest start.
+    // An idle browser is not evidence that the reader needs an unseen section.
     await settle();
     await goIdle();
-    expect(names(h.reads.salesPipeline)).toBe(1);
-    expect(names(h.reads.winRate)).toBe(1);
-    expect(names(h.reads.lossBreakdown)).toBe(1);
-    expect(names(h.reads.workInHand)).toBe(1);
-    expect(names(h.reads.openWorkOrders)).toBe(1);
-    expect(names(h.reads.pickerOptions)).toBe(1);
-    expect(names(h.reads.managementPack)).toBeGreaterThan(0);
+    expect(names(h.reads.salesPipeline)).toBe(0);
+    expect(names(h.reads.winRate)).toBe(0);
+    expect(names(h.reads.lossBreakdown)).toBe(0);
+    expect(names(h.reads.workInHand)).toBe(0);
+    expect(names(h.reads.openWorkOrders)).toBe(0);
+    expect(names(h.reads.pickerOptions)).toBe(0);
+    expect(names(h.reads.managementPack)).toBe(0);
   });
 
   it('never reads a default window while the organisation day is still unknown (it would be thrown away when the real window resolves)', async () => {
