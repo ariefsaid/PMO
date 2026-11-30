@@ -14,6 +14,7 @@ insert into organizations (id, name, default_currency) values
 insert into auth.users (id, email) values
   ('28780000-0000-0000-0000-0000000000a1', 'pbh-fin@example.com'),
   ('28780000-0000-0000-0000-0000000000a2', 'pbh-admin@example.com'),
+  ('28780000-0000-0000-0000-0000000000a3', 'pbh-light@example.com'),
   ('28780000-0000-0000-0000-0000000000b1', 'pbh-b-fin@example.com');
 insert into profiles (id, org_id, full_name, email, role, status) values
   ('28780000-0000-0000-0000-0000000000a1', '28780000-0000-0000-0000-00000000000a', 'PBH Fin A', 'pbh-fin@example.com', 'Finance', 'active'),
@@ -40,34 +41,34 @@ set local role authenticated;
 select pg_temp.act_as('28780000-0000-0000-0000-0000000000a2');
 select set_three_way_match_settings(p_enabled => true, p_quantity_tolerance_pct => 0, p_amount_tolerance_pct => 0);
 select pg_temp.act_as('28780000-0000-0000-0000-0000000000a1');
-perform create_procurement_invoice(
+select create_procurement_invoice(
   p_procurement_id => '28780000-0000-0000-0000-0000000000f1', p_status => 'Received', p_invoice_date => current_date,
   p_amount => 100000, p_tax_treatment => 'exclusive', p_tax_amount => 0);
 
 -- A held bill reads as held, in one set-based call, and org B's purchase is not answered to org A.
 select is(
-  (select bool_or(has_held_bill) from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f1','28780000-0000-0000-0000-0000000000f2'])),
+  (select bool_or(has_held_bill) from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f1','28780000-0000-0000-0000-0000000000f2']::uuid[])),
   true, 'a purchase whose bill is held by the match reads as held');
 select is(
-  (select count(*) from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f1','28780000-0000-0000-0000-0000000000f2'])),
+  (select count(*) from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f1','28780000-0000-0000-0000-0000000000f2']::uuid[])),
   1::bigint, 'another organisation purchase is not answered at all, not even as false');
 
 -- Org B (the match never switched on) reads its own purchase as not held.
 select pg_temp.act_as('28780000-0000-0000-0000-0000000000b1');
 select is(
-  (select has_held_bill from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f2'])),
+  (select has_held_bill from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f2']::uuid[])),
   false, 'an organisation without the match reads no hold');
 
 -- A non-member identity (claims of a user with no profile here) reads nothing.
 select pg_temp.act_as('28780000-0000-0000-0000-0000000000b1');
 select is(
-  (select count(*) from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f1'])),
+  (select count(*) from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f1']::uuid[])),
   0::bigint, 'another organisation purchase is never answered to this caller either');
 
 -- A light account (foreman) is refused outright, like every client-callable definer read (1209).
 select pg_temp.act_as('28780000-0000-0000-0000-0000000000a3');
 select throws_ok(
-  $$ select count(*) from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f1']) $$,
+  $$ select count(*) from public.payables_bill_hold(array['28780000-0000-0000-0000-0000000000f1']::uuid[]) $$,
   '42501', 'LIGHT_ACCOUNT: this account has one phone home screen and cannot read this',
   'a light account cannot read the payables hold states');
 

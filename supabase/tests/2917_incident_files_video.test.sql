@@ -27,7 +27,7 @@ select is(
   (select allowed_mime_types @> array['video/mp4','video/quicktime','video/webm']
      from storage.buckets where id = 'incident-files'), true,
   'the incident-files bucket accepts the common phone-camera video formats');
-select is((select file_size_limit from storage.buckets where id = 'incident-files'), 52428800,
+select is((select file_size_limit from storage.buckets where id = 'incident-files'), 52428800::bigint,
   'the incident-files bucket ceiling is 50 MB');
 
 -- ── evidence objects at the size rules' edges ───────────────────────────────────────────────────────
