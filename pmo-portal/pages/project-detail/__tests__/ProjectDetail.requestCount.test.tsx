@@ -22,9 +22,10 @@ import React from 'react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
+import { AuthContext, type AuthContextValue, type Role } from '@/src/auth/AuthContext';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/ui';
+import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
 
 const stub = vi.hoisted(() => {
   type Endpoint = { kind: 'table' | 'write' | 'rpc'; label: string };
@@ -122,6 +123,15 @@ const stub = vi.hoisted(() => {
     // get_project_billing: null is a VALID summary ("invisible project" / nothing billable) and
     // every consumer renders it without an error, so the default-[] entry is not needed here.
     get_project_billing: null,
+    get_work_order_performance: {
+      enabled: true, as_of: '2026-11-30', bands: { low: '0.90', high: '1.10' }, truncated: false, omitted: 0,
+      rows: [{
+        work_order_id: 'wo-1', wo_number: 'WO-1', title: 'Installed work', status: 'Issued', currency: 'USD',
+        as_of: '2026-11-30', start_date: '2026-01-01', end_date: '2026-12-31',
+        bac: '1000.00', ev: '600.00', pv: '750.00', ac: '500.00', ac_status: 'complete',
+        unrated_lines: 0, undated_cost_lines: 0,
+      }],
+    },
     org_reads_erp_ledger: false,
     budget_version_read_totals: [{ version_id: 'bv-1', total: 1000 }],
     // Step 3: the one read that carries every Overview summary (AC-PERF-009). Same empty-but-valid
@@ -152,7 +162,11 @@ const stub = vi.hoisted(() => {
   const endpoints: Endpoint[] = [];
   let readGate: Promise<void> | null = null;
   let releaseGate: (() => void) | null = null;
-  const blockFirstReads = () => { readGate = new Promise<void>((resolve) => { releaseGate = resolve; }); };
+  let holdProject = true;
+  const blockFirstReads = (includeProject = true) => {
+    holdProject = includeProject;
+    readGate = new Promise<void>((resolve) => { releaseGate = resolve; });
+  };
   const releaseFirstReads = () => { releaseGate?.(); readGate = null; releaseGate = null; };
 
   /**
@@ -209,7 +223,7 @@ const stub = vi.hoisted(() => {
           state.settled = true;
           endpoints.push({ kind: op === 'read' ? 'table' : 'write', label: `${op}:${table}` });
         }
-        const gate = table === 'projects' ? readGate : null;
+        const gate = table === 'projects' && holdProject ? readGate : null;
         return (gate ? gate.then(payload) : Promise.resolve(payload())).then(onFulfilled, onRejected);
       },
       catch: (onRejected?: ((reason: unknown) => unknown) | null) =>
@@ -298,7 +312,7 @@ const financeAuth = {
 } as unknown as AuthContextValue;
 
 let activeClient: QueryClient;
-function renderProjectDetail(tab = ""): QueryClient {
+function renderProjectDetail(tab = "", role: Role = 'Finance', performanceEnabled = false): QueryClient {
   // Mirror the app's shared client (src/lib/queryClient.ts, ADR-0005): staleTime 30s is what
   // dedupes a read shared by several mount points into ONE request. Only `retry` differs: a
   // retried failed read would double-count endpoints in the log, so the harness retries never.
@@ -308,10 +322,16 @@ function renderProjectDetail(tab = ""): QueryClient {
       mutations: { retry: false },
     },
   });
+  if (performanceEnabled) {
+    client.setQueryData(['org-locale-defaults', 'org-1'], { defaultLocale: null, defaultNumberLocale: null, defaultTimezone: 'Asia/Jakarta' });
+    // The indices sit behind the site-day module; the stub's organisation row carries no module column, which reads as off.
+    client.setQueryData(orgSwitchKey('org-1', 'moduleSiteDay'), true);
+    client.setQueryData(['org-performance-settings', 'org-1'], { enabled: true, bands: { low: '0.90', high: '1.10' } });
+  }
   activeClient = client;
   render(
-    <AuthContext.Provider value={financeAuth}>
-      <ImpersonationProvider realRole="Finance">
+    <AuthContext.Provider value={{ ...financeAuth, role, currentUser: { ...financeAuth.currentUser!, role } }}>
+      <ImpersonationProvider realRole={role}>
         <QueryClientProvider client={client}>
           <ToastProvider>
             <MemoryRouter initialEntries={[`/projects/6a2cf7e2-1c3b-4a5d-9e8f-0a1b2c3d4e5f${tab}`]}>
@@ -329,6 +349,9 @@ function renderProjectDetail(tab = ""): QueryClient {
 
 /** Let the query tree drain: return once the endpoint log has been stable for two consecutive ticks. */
 async function settleRequests(): Promise<void> {
+  // Repositories load on their first call. Drain those imports before the DOM wait,
+  // so compilation time on the shared machine is not mistaken for a missing shell.
+  await act(async () => { await vi.dynamicImportSettled(); });
   await screen.findByRole('tablist', { name: /project sections/i });
   await act(async () => { await vi.dynamicImportSettled(); });
   await waitFor(() => expect(activeClient.isFetching()).toBe(0));
@@ -358,7 +381,7 @@ afterEach(() => {
 const endpointLabels = (): string[] => stub.endpoints.map((e) => e.label);
 
 describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', () => {
-  it('fires exactly the measured endpoint set on Overview mount, total 8 (including the statement binding read at mount)', async () => {
+  it('fires exactly the measured endpoint set on Overview mount, total 9 (including the statement binding read at mount)', async () => {
     vi.stubGlobal('IntersectionObserver', stub.IO);
     renderProjectDetail();
     await settleRequests();
@@ -386,6 +409,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'rpc:get_project_overview_read', // finances, billing, BoQ, budget, committed spend, ownership, ledger, milestones, comment count, fx
         'read:sales_invoices',
         'read:procurements',
+        'read:tasks', // Phase progress and its actions must be available on open.
         'rpc:project_budget_positions', // Added by S04: one shared read supplies the header, Overview and Budget figures.
         // #2057: the ERP match-review context (a second projects read + the org binding check) now loads when
         // the header's Project details popover opens, not on mount.
@@ -396,12 +420,13 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'read:organizations',
       ].sort(),
     );
-    expect(endpointLabels()).toHaveLength(8);
+    expect(endpointLabels()).toHaveLength(9);
   });
 
   it('starts the shared budget position in the initial batch while project and overview reads are pending', async () => {
     stub.blockFirstReads();
     renderProjectDetail();
+    await act(async () => { await vi.dynamicImportSettled(); });
     await waitFor(() => {
       expect(endpointLabels()).toContain('read:projects');
       expect(endpointLabels()).toContain('rpc:get_project_overview_read');
@@ -440,14 +465,38 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(endpointLabels().filter((label) => label.startsWith('read:work_order'))).toHaveLength(3);
   });
-  it('starts the lower timeline task read only when the timeline is visible', async () => {
+  it('starts phase tasks on open before any viewport intersection', async () => {
     vi.stubGlobal('IntersectionObserver', stub.IO);
     renderProjectDetail();
     await settleRequests();
-    expect(endpointLabels().filter((label) => label === 'read:tasks')).toHaveLength(0);
-    expect(stub.IO.instances[0].options?.rootMargin).toBe('0px');
-    act(() => stub.IO.instances[0].trigger(true));
+
     await vi.waitFor(() => expect(endpointLabels().filter((label) => label === 'read:tasks')).toHaveLength(1));
+  });
+
+  it('AC-DEL-022: a project manager can plan phases before any viewport intersection', async () => {
+    vi.stubGlobal('IntersectionObserver', stub.IO);
+    renderProjectDetail('', 'Project Manager');
+    await settleRequests();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Update phases' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Plan delivery phases' }));
+    expect(await screen.findByRole('dialog', { name: 'New phase' })).toBeInTheDocument();
+  });
+
+  it('AC-CSP-016: starts performance before the overview summaries settle, sharing the panel read', async () => {
+    vi.stubGlobal('IntersectionObserver', stub.IO);
+    stub.blockFirstReads(false);
+    renderProjectDetail('', 'Finance', true);
+    await act(async () => { await vi.dynamicImportSettled(); });
+    await screen.findByRole('tablist', { name: /project sections/i });
+    expect(screen.getByTestId('project-detail-panel-loading')).toBeInTheDocument();
+    await waitFor(() => expect(endpointLabels().filter((label) => label === 'rpc:get_work_order_performance')).toHaveLength(1));
+
+    stub.releaseFirstReads();
+    await settleRequests();
+    expect(screen.getByTestId('project-performance-cpi-value')).toHaveTextContent('1.20');
+    expect(screen.getByTestId('project-performance-spi-value')).toHaveTextContent('0.80');
+    expect(endpointLabels().filter((label) => label === 'rpc:get_work_order_performance')).toHaveLength(1);
   });
 });
 
