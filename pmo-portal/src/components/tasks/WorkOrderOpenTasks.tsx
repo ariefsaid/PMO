@@ -4,16 +4,20 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
 import { repositories } from '@/src/lib/repositories';
+import { useContractOrderReads } from '@/src/components/contract/ContractOrderReads';
 
 export const WorkOrderOpenTasks: React.FC<{ workOrderId: string }> = ({ workOrderId }) => {
   const { t } = useTranslation('tasks');
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  const { data, isPending, isError } = useQuery({
+  const shared = useContractOrderReads();
+  const individual = useQuery({
     queryKey: ['tasks', orgId, 'work-order', workOrderId],
     queryFn: () => repositories.task.listOpenByWorkOrder(workOrderId),
-    enabled: Boolean(orgId) && Boolean(workOrderId),
+    enabled: !shared && Boolean(orgId) && Boolean(workOrderId),
   });
+  const { isPending, isError } = shared?.tasks ?? individual;
+  const data = shared ? shared.tasks.data?.filter((task) => task.work_order_id === workOrderId) : individual.data;
   if (isPending) return <p className="text-sm text-muted-foreground">{t('workOrderTasks.loading')}</p>;
   if (isError) return <p role="alert" className="text-sm text-destructive">{t('workOrderTasks.loadFailed')}</p>;
   if (!data || data.length === 0) return <p className="text-sm text-muted-foreground">{t('workOrderTasks.empty')}</p>;
