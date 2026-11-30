@@ -474,6 +474,7 @@
       "sheet": "Lembar hitung"
     },
     "counted": "Terhitung",
+    "unitAfterItem": "Satuan tampil setelah barang dipilih.",
     "systemNow": "Sistem saat ini",
     "variance": "Selisih",
     "fill": "Isi dari stok yang ada",

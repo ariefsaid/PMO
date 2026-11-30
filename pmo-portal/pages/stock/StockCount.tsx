@@ -13,6 +13,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useStockDocument, useStockDocumentCosts, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockOnHand, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal, subtractDecimal } from '@/src/lib/stockFormat';
 import type { StockDocumentDetail, StockDocumentInput, StockLineCost, StockLineInput } from '@/src/lib/db/stockDocuments';
 
@@ -61,7 +62,8 @@ const CountLineCard = React.memo(function CountLineCard({
             options={[{ value: 'out', label: t('count.out') }, { value: 'in', label: t('count.in') }]} />
         )}
         <TextField label={`${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`} required inputMode="decimal" autoComplete="off"
-          value={kind === 'count' ? line.counted : line.quantity} onChange={(x) => onPatch(line.key, kind === 'count' ? { counted: x } : { quantity: x })} error={qtyError} />
+          value={kind === 'count' ? line.counted : line.quantity} onChange={(x) => onPatch(line.key, kind === 'count' ? { counted: x } : { quantity: x })} error={qtyError}
+          helper={unitCode ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCode, t) }) : t('count.unitAfterItem', 'The unit shows once you pick the item.')} />
         {needsCost && (
           <TextField label={costLabel} required={system === '0' && !line.costOnFile} inputMode="decimal" autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
             helper={line.costOnFile ? t('count.costOnFile') : system === '0' ? undefined : t('count.costDefault')} error={costError} />

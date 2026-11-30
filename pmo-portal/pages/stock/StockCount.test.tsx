@@ -118,6 +118,15 @@ describe('StockCount', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('#3142 the counted box says where its unit comes from before an item is chosen, then names the unit', async () => {
+    renderAt('/stock/new/count');
+    await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');
+    expect(screen.getByText('The unit shows once you pick the item.')).toBeInTheDocument();
+    await pickItem('cab', /CAB - Cable 4mm/);
+    expect(screen.queryByText('The unit shows once you pick the item.')).not.toBeInTheDocument();
+    expect(screen.getByText(/^Enter the quantity in /)).toBeInTheDocument();
+  });
+
   it('asks before Cancel discards typed count quantities and Stay keeps the count', async () => {
     renderAt('/stock/new/count');
     await userEvent.selectOptions(await screen.findByLabelText(/^Warehouse/), 'w1');

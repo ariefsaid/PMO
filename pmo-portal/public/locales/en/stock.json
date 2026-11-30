@@ -474,6 +474,7 @@
       "sheet": "Count sheet"
     },
     "counted": "Counted",
+    "unitAfterItem": "The unit shows once you pick the item.",
     "systemNow": "System now",
     "variance": "Difference",
     "fill": "Fill from stock on hand",
