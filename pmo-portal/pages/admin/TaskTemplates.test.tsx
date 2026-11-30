@@ -15,11 +15,14 @@ vi.mock('@/src/hooks/useJobRoleOptions', () => ({
 }));
 
 import TaskTemplates from './TaskTemplates';
+import { ToastProvider } from '@/src/components/ui';
+
+const renderPage = () => render(<ToastProvider><TaskTemplates /></ToastProvider>);
 
 beforeEach(() => { h.save.mockReset(); h.save.mockResolvedValue('t1'); h.may.mockReturnValue(true); h.list = []; });
 
 const openNew = async () => {
-  render(<TaskTemplates />);
+  renderPage();
   await userEvent.click(screen.getAllByRole('button', { name: 'New template' })[0]);
   return screen.getByRole('dialog', { name: 'New task template' });
 };
@@ -39,7 +42,7 @@ const startsAfter = async (dialog: HTMLElement, line: number, other: RegExp) => 
 describe('Administration › Task templates (#3194)', () => {
   it('shows nothing to a non-Admin', () => {
     h.may.mockReturnValue(false);
-    render(<TaskTemplates />);
+    renderPage();
     expect(screen.queryByRole('button', { name: 'New template' })).toBeNull();
   });
 
@@ -57,6 +60,7 @@ describe('Administration › Task templates (#3194)', () => {
 
   it('AC-TTPL-020 an order that loops is blocked with the line named, before any request', async () => {
     const dialog = await openNew();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Mobilisation');
     await addTasks(dialog, ['Mobilise', 'Coat']);
     await startsAfter(dialog, 2, /Mobilise/);
     await startsAfter(dialog, 1, /Coat/);

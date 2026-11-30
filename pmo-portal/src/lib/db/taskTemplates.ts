@@ -88,7 +88,7 @@ export async function listTaskTemplates(): Promise<TaskTemplateSummary[]> {
   if (error) fail(error);
   return (data ?? []).map((r) => ({
     id: r.id, name: r.name, recordType: r.record_type as TemplateRecordType, autoEvent: r.auto_event as TemplateAutoEvent | null,
-    archivedAt: r.archived_at, taskCount: (r.task_template_items as unknown as { count: number }[])[0]?.count ?? 0,
+    archivedAt: r.archived_at, taskCount: r.task_template_items[0]?.count ?? 0,
   }));
 }
 
@@ -105,7 +105,7 @@ export async function getTaskTemplate(id: string): Promise<TaskTemplateDetail> {
     .eq('id', id).single();
   if (error) fail(error);
   const row = data!;
-  const items = ([...(row.task_template_items as unknown as ItemRow[])]).sort((a, b) => a.position - b.position);
+  const items: ItemRow[] = [...row.task_template_items].sort((a, b) => a.position - b.position);
   return {
     id: row.id, name: row.name, recordType: row.record_type as TemplateRecordType, autoEvent: row.auto_event as TemplateAutoEvent | null,
     archivedAt: row.archived_at,

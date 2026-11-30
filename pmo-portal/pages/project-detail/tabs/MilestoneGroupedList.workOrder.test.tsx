@@ -15,7 +15,7 @@ const tasks = [
   task('t4', 'Loose task', 'To Do'),
 ];
 const columns = [{ key: 'name', header: 'Task', cell: (x: TaskWithRefs) => <span>{x.name}</span> }];
-const group = { id: 'g1', org_id: 'o1', project_id: 'p1', name: 'WO-1 · Pump: checks', sort_order: 0, milestone_id: null, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
+const group = { id: 'g1', org_id: 'o1', project_id: 'p1', name: 'WO-1 · Pump: checks', sort_order: 0, milestone_id: null, archived_at: null, created_at: '2026-01-01T00:00:00Z', source_template_id: null, source_template_name: null, work_order_id: null, procurement_id: null, progress_claim_id: null };
 
 const renderList = (groupMode: 'phase' | 'workOrder') => render(<MilestoneGroupedList
   milestones={[]}

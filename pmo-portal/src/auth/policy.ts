@@ -1279,7 +1279,6 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // UX ONLY — RLS is the enforcement authority (ADR-0016), and the FE may be stricter, never looser.
   orgProjectClassification: { manage: allow(ADMIN) },
   orgStageNames: { manage: allow(ADMIN) },
-  // #2898: the standard checks copied onto each new Draft work order. Admin-only (set_work_order_check_template). UX ONLY; the database decides.
   // #3194 FR-TTPL-006/020: Admin defines; delivery roles or a held planner apply; never a light account (apply_task_template decides).
   taskTemplate: { manage: allow(ADMIN), apply: (role, ctx) => !isLightRoleKey(ctx.builtInRoleKey) && (has(DELIVERY, role) || holds(ctx, 'planner')) },
   // #2898: adding a check (a task linked to the work order). Mirrors check_task_work_order's manager trio (2680). UX ONLY.
