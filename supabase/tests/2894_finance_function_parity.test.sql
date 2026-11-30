@@ -881,7 +881,7 @@ for u in select * from s26_callers loop
 perform set_config('request.jwt.claims',jsonb_build_object('sub',u.id,'role','authenticated')::text,true);
 execute 'set local role authenticated';
 for n in 1..3 loop
-q:=format('select get_project_finances(%L::uuid)',md5('s26-project-'||n)::uuid);
+q:=format('select get_project_finances(%L::uuid) as payload',md5('s26-project-'||n)::uuid);
 oldq:=replace(q,'get_project_finances','_s26_old_get_project_finances');
 insert into s26_results values(u.label||' hidden='||prices||' finance project '||n,pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
 end loop;
@@ -902,14 +902,14 @@ select ok(exists(select 1 from s26_results where new_result ? 'rows') and exists
  'AC-S26-PARITY comparison exercises successful reads and errors');
 set local role authenticated;
 select set_config('request.jwt.claims',jsonb_build_object('sub',md5('s26-job-project_manager')::uuid,'role','authenticated')::text,true);
-select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid)',md5('s26-project-1')::uuid)) ? 'rows',
+select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as payload',md5('s26-project-1')::uuid)) ? 'rows',
  'AC-S26-SCOPE manager reads own project');
-select is(pg_temp.s26_capture(format('select get_project_finances(%L::uuid)',md5('s26-project-3')::uuid))->>'state','P0002',
+select is(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as payload',md5('s26-project-3')::uuid))->>'state','P0002',
  'AC-S26-SCOPE manager cannot read other project (scope mutation oracle)');
 select set_config('request.jwt.claims',jsonb_build_object('sub',md5('s26-job-deputy_project_manager')::uuid,'role','authenticated')::text,true);
-select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid)',md5('s26-project-1')::uuid)) ? 'rows',
+select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as payload',md5('s26-project-1')::uuid)) ? 'rows',
  'AC-S26-SCOPE deputy reads named project');
-select is(pg_temp.s26_capture(format('select get_project_finances(%L::uuid)',md5('s26-project-2')::uuid))->>'state','P0002',
+select is(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as payload',md5('s26-project-2')::uuid))->>'state','P0002',
  'AC-S26-SCOPE deputy cannot read other project');
 reset role;
 select * from finish();
