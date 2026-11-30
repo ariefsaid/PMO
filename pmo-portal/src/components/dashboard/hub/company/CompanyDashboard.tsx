@@ -20,7 +20,7 @@ import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { can } from '@/src/auth/policy';
 import { useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useProcurements } from '@/src/hooks/useProcurements';
-import type { BudgetReviewRow } from '@/src/lib/db/dashboard';
+import type { BudgetReviewRow } from '@/src/lib/repositories';
 import { useProjects } from '@/src/hooks/useProjects';
 import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useProjectManagementOverview, useProjectsDelivery, useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
