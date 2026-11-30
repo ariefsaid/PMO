@@ -1,4 +1,4 @@
--- 2878_check_owner_lead_engineer.test.sql — a check naming the engineer key reaches the lone Lead Engineer when there is no engineer (migration 2878). Ids 28780000-… (synthetic).
+-- 2913_check_owner_lead_engineer.test.sql — a check naming the engineer key reaches the lone Lead Engineer when there is no engineer (migration 2878). Ids 28780000-… (synthetic).
 -- MUTATION: delete the lead_engineer fallback (mut:rr_check_owner_lead) and 'the lone lead engineer owns the check' goes red; drop the `not exists (... engineer ...)` test and 'an organisation with an engineer is unchanged' goes red.
 begin;
 create extension if not exists pgtap;
