@@ -4,10 +4,12 @@
 --   2909: delete the hours-only arm of work_order_cost_amounts ......................... 'PMCH-001 ...'
 --   2909: put `sum(l.amount)::text` in the hours-only arm's amount (mut:hours_only_no_money)  'PMCH-002 ...'
 --   2909: put `l.discipline_id` in the hours-only arm's select and group by .......... 'PMCH-002 ...' (discipline)
---   2909: replace `where v_pm and l.amount is not null` with `where l.amount is not null` 'PMCH-004 ...'
+--   2909: replace `where v_pm and v_hours and l.amount is not null` with `where l.amount is not null` 'PMCH-004 ...'
+--   2909: `v_hours := ...` -> `v_hours := true` (mut:hours_only_named) .................. 'PMCH-008 ...', 'PMCH-009 ...'
+--   2909: drop `p.deputy_manager_id` from the named check ................................. 'PMCH-007 ...'
 begin;
 create extension if not exists pgtap;
-select plan(12);
+select plan(15);
 
 insert into organizations (id, name, default_currency) values
   ('28750000-0000-0000-0000-00000000000a', 'Crew Hours Org', 'IDR'),
@@ -130,6 +132,32 @@ select throws_ok($$select * from public.work_order_cost_amounts('28750000-0000-0
 select pg_temp.act_as('28750000-0000-0000-0000-0000000000a2');
 select is((select count(*)::int from public.work_order_idle_cost('28750000-0000-0000-0000-0000000000d1') where hourly_cost is not null), 0,
   'PMCH-006 the idle cost still shows a Project Manager no hourly cost');
+
+-- OD-SCOPE-3 amendment: the hours-only rows go to the project's own manager and its deputy only; another masked reader at
+-- Project Manager level and the engineer key get nothing new (money per work order beside hours would give a class rate).
+reset role;
+update organizations set built_in_roles_enabled = true where id = '28750000-0000-0000-0000-00000000000a';
+insert into auth.users (id, email) values
+  ('28750000-0000-0000-0000-0000000000a6', 'pmch-dpm@example.com'), ('28750000-0000-0000-0000-0000000000a7', 'pmch-cm@example.com'),
+  ('28750000-0000-0000-0000-0000000000a8', 'pmch-eng@example.com');
+insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
+  ('28750000-0000-0000-0000-0000000000a6', '28750000-0000-0000-0000-00000000000a', 'Deputy', 'pmch-dpm@example.com', 'Project Manager', 'active', 'deputy_project_manager'),
+  ('28750000-0000-0000-0000-0000000000a7', '28750000-0000-0000-0000-00000000000a', 'Construction', 'pmch-cm@example.com', 'Project Manager', 'active', 'construction_manager'),
+  ('28750000-0000-0000-0000-0000000000a8', '28750000-0000-0000-0000-00000000000a', 'Engineer key', 'pmch-eng@example.com', 'Engineer', 'active', 'engineer');
+update projects set deputy_manager_id = '28750000-0000-0000-0000-0000000000a6' where id = '28750000-0000-0000-0000-0000000000d1';
+update work_orders set responsible_person_id = '28750000-0000-0000-0000-0000000000a8' where id = '28750000-0000-0000-0000-000000000401';
+set local role authenticated;
+select pg_temp.act_as('28750000-0000-0000-0000-0000000000a6');
+select is((select count(*)::int from public.work_order_cost_amounts('28750000-0000-0000-0000-0000000000d1') where reason = 'hours-only'), 3,
+  'PMCH-007 the project''s deputy manager reads the crew-hours rows too');
+select pg_temp.act_as('28750000-0000-0000-0000-0000000000a7');
+select is((select array[count(*) filter (where reason = 'hours-only'), sign(count(*) filter (where reason = 'counted'))]::int[]
+             from public.work_order_cost_amounts('28750000-0000-0000-0000-0000000000d1')), array[0, 1],
+  'PMCH-008 a manager-level reader not named on the project gets no crew-hours rows (it still reads the money)');
+select pg_temp.act_as('28750000-0000-0000-0000-0000000000a8');
+select is((select array[count(*) filter (where reason = 'hours-only'), sign(count(*) filter (where reason = 'counted'))]::int[]
+             from public.work_order_cost_amounts('28750000-0000-0000-0000-0000000000d1')), array[0, 1],
+  'PMCH-009 the engineer read gets no crew-hours rows beside its money per work order (it still reads the money)');
 
 select * from finish();
 rollback;

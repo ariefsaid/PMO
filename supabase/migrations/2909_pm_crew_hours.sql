@@ -1,8 +1,10 @@
 -- 2909_pm_crew_hours.sql — a Project Manager's crew hours include no-login attendance and head-count days (#2822).
 -- work_order_cost_amounts restated from 2822 (the latest body). A masked reader (Project Manager, or the engineer read) gets
--- the class-priced lines' money as before (1933: one row per source, work order and discipline, no class, no quantity) and,
--- added here, their hours as one row per source and work order with reason 'hours-only': no money, class, discipline,
--- record, date or person. Every reader filters cost by reason ('counted', 'unresolved-direct'), so no money figure changes.
+-- the class-priced lines' money as before (1933: one row per source, work order and discipline, no class, no quantity).
+-- Added here, for the project's own Project Manager and its Deputy Project Manager only (OD-SCOPE-3 amendment): their hours
+-- as one row per source and work order with reason 'hours-only': no money, class, discipline, record, date or person.
+-- The engineer read and any other masked reader get nothing new (money per work order beside hours would give a class rate).
+-- Every reader filters cost by reason ('counted', 'unresolved-direct'), so no money figure changes.
 -- Admin, Executive and Finance read per-row hours as before and get no hours-only row.
 -- Proven by supabase/tests/2909_pm_crew_hours.test.sql.
 -- Rollback: supabase/migrations/rollback/2909_pm_crew_hours_down.sql
@@ -18,6 +20,7 @@ declare
   v_cur text;
   v_pm boolean;
   v_eng boolean;
+  v_hours boolean;
 begin
   perform public.assert_not_light();
   if not public.is_active_member() or public.auth_role() is null
@@ -30,6 +33,10 @@ begin
   select o.default_currency into v_cur from public.organizations o where o.id = v_org;
   v_pm := public.auth_role() = 'Project Manager' or public.auth_role() not in ('Admin', 'Executive', 'Finance');   -- the engineer reads masked, like a Project Manager   -- mut:rr_eng_mask
   v_eng := public.auth_role() not in ('Admin', 'Executive', 'Finance', 'Project Manager');   -- reaching here through the engineer key only
+  -- 2909: the hours-only rows go to the project's named manager or deputy at Project Manager level, never the engineer key.
+  v_hours := public.auth_role() = 'Project Manager'
+             and exists (select 1 from public.projects p where p.id = p_project_id and p.org_id = v_org
+                          and auth.uid() in (p.project_manager_id, p.deputy_manager_id));                  -- mut:hours_only_named
 
   -- the engineer reads only the work orders they work on (the project-wide and unattributed lines stay out of their read)
   return query select q.* from (
@@ -51,12 +58,12 @@ begin
    where v_pm and l.amount is not null
    group by l.source, l.work_order_id, l.discipline_id, l.quantity_unit
   union all
-  -- 2909: the same reader's crew hours on those lines, one row per source and work order, with no money, class, discipline,
-  -- record, date or person (reason 'hours-only', never summed as cost), so a Project Manager's crew hours are complete.
+  -- 2909: the project manager's (or deputy's) crew hours on those lines, one row per source and work order, with no money,
+  -- class, discipline, record, date or person (reason 'hours-only', never summed as cost), so their crew hours are complete.
   select l.source, null::uuid, p_project_id, l.work_order_id, null::uuid, null::date, null::text, null::text,
          null::text, 'hours-only', sum(l.quantity), l.quantity_unit, null::uuid, null::uuid                -- mut:hours_only_no_money
     from cls l
-   where v_pm and l.amount is not null
+   where v_pm and v_hours and l.amount is not null
    group by l.source, l.work_order_id, l.quantity_unit
   union all
   select b.source, b.record_id, b.project_id, b.work_order_id, b.discipline_id, b.occurred_on, b.reference, b.currency,

@@ -3848,6 +3848,21 @@ Role names are renameable per client. Custom roles, custom approvals, automation
 
 **Amendment (owner, 30 Nov 2026):** confirmed custom role access stays Q1 2027 (ADR-0103). For 15 December every built-in role that MP's process needs to differ from its starting access level gets its own rights now, with the existing held-only job-role grant pattern, each proven by an on-screen test as that role. Closing that gap is first priority.
 
+**Amendment (Director, 30 Nov 2026) — crew hours and spending stand-ins (#2822, #3233):**
+- Crew hours per work order (the no-money hours rows, migration 2909) go to the project's own Project Manager and its Deputy
+  Project Manager only. The engineer read and other manager-level readers get nothing new: money per work order beside hours
+  per work order would give a class rate.
+- A stand-in decides spending only when the stand-in row is marked for spending (`covers_spending`, default off, so no existing
+  material-request stand-in gains anything). Only on the project's own within-budget route, where the person away is the
+  project's manager or deputy and is named on it; never on a senior, tiered, over-budget, unknown-figure or Admin-only route,
+  nor where a default approver fills an Admin-only route. The person away marks it (for a stand-in at their access level or
+  below), or an Admin does; each mark is audited. One hop, fail closed, never the requester or the purchase's requester; same
+  organisation, active people.
+- Every spending decision records `acting_for` (the person stood in for; empty when the decider is on the route in their own
+  right). The purchase and claim screens and the record history show "<stand-in> for <person away>".
+- Spec: `docs/specs/spend-stand-ins.spec.md`. **What breaks without it:** a stand-in set up for material requests would
+  silently decide spending an Admin routed elsewhere, and the record would not say whose decision it was.
+
 ### OD-SCOPE-4 — light accounts: Foreman and Field user
 Two roles are light accounts, counted as a separate, cheaper seat: **Foreman** and **Field user**. A light account has one phone home
 screen showing only its own tasks (any project), clock-in at work orders where it is rostered (off-roster goes to the supervisor),

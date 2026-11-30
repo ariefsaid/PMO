@@ -14,7 +14,7 @@ import {
   useExpenseAdvanceOutstanding, useExpenseClaim, useExpenseClaimLines, useExpenseClaimMutations, useExpenseClaimRoute,
 } from '@/src/hooks/useExpenseClaims';
 import { availableExpenseActions, settlementPreview } from '@/src/lib/expenses/expenseRules';
-import { approvalRouteNote } from '@/src/lib/procurement/approvalRoute';
+import { approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -99,7 +99,7 @@ const ExpenseClaimDetail: React.FC = () => {
   // The record's one finding, under the title: where the claim is and who has it next (from fields and the route the page already reads).
   const lineCount = linesQuery.data?.length ?? 0;
   const approverNames = route && route.route !== 'admin' && route.approvers.length > 0
-    ? route.approvers.map((a) => a.fullName).join(t('expenseClaims:detail.statusLine.joiner', ' or ')) : null;
+    ? route.approvers.map((a) => approverName(a, t)).join(t('expenseClaims:detail.statusLine.joiner', ' or ')) : null;
   const statusLine = claim.status === 'Draft' && !hasReturnDetails
     ? (claim.kind === 'claim' ? t('expenseClaims:detail.statusLine.draft', { defaultValue: 'Not sent yet · {{count}} lines', count: lineCount }) : t('expenseClaims:detail.statusLine.draftAdvance', 'Not sent yet'))
     : claim.status === 'Submitted' && claim.submitted_at

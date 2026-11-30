@@ -1,6 +1,7 @@
-// @e2e-isolation: self-isolated — its own organisation, two project manager logins and an engineer login, project, approver row, purchase and stand-in; deletes the organisation and its users in finally.
-// JOB-PM stand-in (#3233): a manager approves and stands in for another manager. A purchase routed to the manager away
-// waits; the other manager cannot open it until named as stand-in, then approves it on the purchase page.
+// @e2e-isolation: self-isolated — its own organisation, two project manager logins and an engineer login, project, budget, approver row, purchase and stand-in; deletes the organisation and its users in finally.
+// JOB-PM stand-in (#3233): a manager approves and stands in for another manager. A within-budget purchase routed to the
+// manager away waits; the other manager cannot open it until named as stand-in for spending (OD-SCOPE-3 amendment), then
+// approves it on the purchase page.
 import { test, expect } from '@playwright/test';
 import { inDays, serviceClient, need } from './support/jobJourney';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
@@ -21,6 +22,13 @@ test('JOB-PM a project manager standing in for another manager approves the purc
     const project = must('project', await db.from('projects').insert({
       org_id: org.id, name: 'Wharf works', status: 'Ongoing Project', currency: 'USD', project_manager_id: away.id,
     }).select('id').single());
+    const version = must('budget', await db.from('budget_versions').insert({
+      org_id: org.id, project_id: project.id, name: 'Wharf budget', version: 1, status: 'Draft', currency: 'USD',
+    }).select('id').single());
+    must('budget line', await db.from('budget_line_items').insert({
+      org_id: org.id, budget_version_id: version.id, category: 'Materials', budgeted_amount: 100_000,
+    }).select('id'));
+    must('active budget', await db.from('budget_versions').update({ status: 'Active' }).eq('id', version.id).select('id'));
     // The manager away is the project's named approver.
     must('approver', await db.from('spend_approvers').insert({ org_id: org.id, project_id: project.id, profile_id: away.id }).select('id'));
     const purchase = must('purchase', await db.from('procurements').insert({
@@ -34,9 +42,11 @@ test('JOB-PM a project manager standing in for another manager approves the purc
     await expect(page.getByRole('heading', { name: "You don't have access to this record" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 
-    // The manager away names the stand-in for this week, as they (or an Admin) do in the approval settings.
+    // The manager away names the stand-in for this week and lets them decide spending, as they (or an Admin) do in the
+    // approval settings.
     must('stand-in', await db.from('approval_stand_ins').insert({
       org_id: org.id, delegator_id: away.id, stand_in_id: standIn.id, starts_on: inDays(-1), ends_on: inDays(5), created_by: away.id,
+      covers_spending: true,
     }).select('id'));
 
     // The goal: the manager standing in approves the purchase.

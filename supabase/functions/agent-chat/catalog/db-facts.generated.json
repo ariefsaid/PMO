@@ -936,6 +936,13 @@
           "ordinal": 10,
           "description": null,
           "select": true
+        },
+        {
+          "name": "covers_spending",
+          "udt_name": "bool",
+          "ordinal": 11,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -57756,6 +57763,16 @@
     },
     {
       "schema": "public",
+      "name": "set_stand_in_covers_spending",
+      "arguments": "p_id uuid, p_covers boolean",
+      "argumentNames": [
+        "p_id",
+        "p_covers"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_stock_handover_scope",
       "arguments": "p_scope text",
       "argumentNames": [
@@ -58287,7 +58304,8 @@
         "reason",
         "approver_ids",
         "line_budget",
-        "line_used"
+        "line_used",
+        "stand_ins"
       ],
       "execute": true
     },
@@ -58310,7 +58328,8 @@
         "reason",
         "approver_ids",
         "line_budget",
-        "line_used"
+        "line_used",
+        "stand_ins"
       ],
       "execute": true
     },
@@ -58350,6 +58369,16 @@
     },
     {
       "schema": "public",
+      "name": "spend_route_acting_for",
+      "arguments": "p_stand_ins jsonb, p_decider uuid",
+      "argumentNames": [
+        "p_stand_ins",
+        "p_decider"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "spend_route_project_figures_core",
       "arguments": "p_project_ids uuid[]",
       "argumentNames": [
@@ -58373,13 +58402,25 @@
     {
       "schema": "public",
       "name": "spend_route_stand_ins",
-      "arguments": "p_org uuid, p_route text, p_ids uuid[], p_requester uuid, p_procurement uuid",
+      "arguments": "p_org uuid, p_project uuid, p_route text, p_reason text, p_ids uuid[], p_requester uuid, p_procurement uuid",
       "argumentNames": [
         "p_org",
+        "p_project",
         "p_route",
+        "p_reason",
         "p_ids",
         "p_requester",
         "p_procurement"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "spend_route_stood_for",
+      "arguments": "p_stand_ins jsonb, p_id uuid",
+      "argumentNames": [
+        "p_stand_ins",
+        "p_id"
       ],
       "execute": true
     },

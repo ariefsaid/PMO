@@ -24,6 +24,15 @@ export type ApprovalRouteReason =
 export interface ApprovalRouteApprover {
   id: string;
   fullName: string;
+  /** Set when this approver is on the route as a stand-in: the person they stand in for (2910). */
+  forName?: string | null;
+}
+
+/** "Ana", or for a stand-in "Budi for Ana", so the screen never names a stand-in as the approver in their own right. */
+export function approverName(a: ApprovalRouteApprover, t: TFunction): string {
+  return a.forName
+    ? t('procurement:routeWhy.standInFor', { defaultValue: '{{name}} for {{forName}}', name: a.fullName, forName: a.forName })
+    : a.fullName;
 }
 
 export interface ApprovalRoute {
@@ -65,7 +74,7 @@ export function approvalRouteNote(
     );
   }
   const names = route.approvers
-    .map((a) => a.fullName)
+    .map((a) => approverName(a, t))
     .join(t('procurementDetail.route.nameJoiner', ' or '));
   const cat = category ? budgetCategoryLabel(category, t) : '';
   let why: string;

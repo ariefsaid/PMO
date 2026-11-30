@@ -46,7 +46,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import RentalCheckHistory from './equipment/RentalCheckHistory';
 import { useSavedRentalChecks } from '@/src/hooks/useEquipmentAvailability';
 import RentalPanel from '@/src/components/procurement/RentalPanel';
-import { mayDecideRoutedApproval, approvalRouteNote } from '@/src/lib/procurement/approvalRoute';
+import { mayDecideRoutedApproval, approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
 import { waitingForText } from '@/src/lib/approvals/waitingFor';
 import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
@@ -438,7 +438,7 @@ const ProcurementDetails: React.FC = () => {
       ? t('procurementRecord:approval.withinLimit', 'Within your limit')
       // A route with no named approver says nothing rather than "Goes to" with an empty name.
       : p.approvalRoute.approvers.length > 0
-        ? t('procurementRecord:approval.goesTo', 'Goes to {{name}}', { name: p.approvalRoute.approvers.map((approver) => approver.fullName).join(' or ') })
+        ? t('procurementRecord:approval.goesTo', 'Goes to {{name}}', { name: p.approvalRoute.approvers.map((approver) => approverName(approver, t)).join(' or ') })
         : null
     : null;
   // #2695: the approver sees how much of the budget line is already used. Text, not colour; absent when the figures are
@@ -465,7 +465,7 @@ const ProcurementDetails: React.FC = () => {
     : null;
   const waitingNote = p.status === 'Requested' && isRequester
     ? waitingForText({
-        names: (requestedRoute?.approvers ?? []).map((approver) => approver.fullName),
+        names: (requestedRoute?.approvers ?? []).map((approver) => approverName(approver, t)),
         role: requestedRoute?.route === 'admin' ? t('waitingList:waitingFor.roleAdmin', 'Admin')
           : requestedRoute?.route === 'org' ? t('waitingList:waitingFor.roleOrg', 'senior approver')
           : requestedRoute?.route === 'project' ? t('waitingList:waitingFor.roleProject', 'project approver')

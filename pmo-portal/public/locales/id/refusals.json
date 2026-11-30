@@ -263,6 +263,7 @@
   "RSV_OFF": "Pencadangan belum diaktifkan.",
   "RSV_OVERDRAW": "Cadangan lebih sedikit dari yang dipakai permintaan.",
   "RSV_WORK_ORDER": "$t(common:terms.clientWorkOrder) sudah ditutup atau dibatalkan.",
+  "STAND_IN_SPENDING": "Hanya orang yang berhalangan, atau Admin, yang menentukan apakah pengganti juga memutuskan pengeluaran, dan hanya untuk pengganti aktif pada tingkat akses orang itu atau di bawahnya.",
   "STK_ACTOR": "Hanya anggota aktif organisasi ini yang dapat memposting stok.",
   "STK_ARCHIVED": "Data ini sudah diarsipkan.",
   "STK_BACKDATE": "Hanya Admin yang dapat memberi tanggal lebih dari 31 hari ke belakang, dan tidak ada yang dapat memakai tanggal di masa depan.",
