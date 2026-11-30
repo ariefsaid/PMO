@@ -185,7 +185,6 @@
     "unchecked": "Not yet checked: {{names}}",
     "needNote": "Write a note for the No answers first: {{items}}",
     "errNote": "A checklist item answered No needs a note. Write the note, then lock again.",
-    "errLocked": "This day is already locked. Reload the page.",
-    "errAuthor": "Only the person who started this safety day can lock it."
+    "errLocked": "This day is already locked. Reload the page."
   }
 }

@@ -185,7 +185,6 @@
     "unchecked": "Belum diperiksa: {{names}}",
     "needNote": "Tulis catatan untuk jawaban Tidak lebih dulu: {{items}}",
     "errNote": "Item daftar periksa yang dijawab Tidak harus diberi catatan. Tulis catatannya, lalu kunci lagi.",
-    "errLocked": "Hari ini sudah dikunci. Muat ulang halaman.",
-    "errAuthor": "Hanya orang yang memulai hari keselamatan ini yang bisa mengunci."
+    "errLocked": "Hari ini sudah dikunci. Muat ulang halaman."
   }
 }
