@@ -89,6 +89,15 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
     expect(h.list).not.toHaveBeenCalled();
   });
 
+  it('AC-PERF-2106-2 a requester who may attach to the request finds the Attach control on a closed entry, with no files read', async () => {
+    renderTimeline(true);
+    const rows = await screen.findAllByTestId('procurement-timeline-row');
+    const withAttach = rows.filter((row) => within(row).queryByLabelText('Attach a file'));
+    expect(withAttach).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(h.listForParents).not.toHaveBeenCalled();
+  });
+
   it('AC-PERF-2106-2 8 records on the Timeline cost ONE files request (was 8) once an entry opens, and none per row', async () => {
     renderTimeline();
     await userEvent.click(summaryOf(screen.getAllByTestId('procurement-timeline-row')[1]));
