@@ -377,12 +377,12 @@ begin
   -- identity. It is therefore run once per distinct combination of those columns (on one representative row) instead of once per
   -- row; the helper stays the single rule, and the rows listed are the same.
   with dr_ok as materialized (
-    select g.project_id, g.is_author
-      from (select distinct on (d.project_id, (d.author_id is not distinct from v_uid))
-                   d.project_id, (d.author_id is not distinct from v_uid) as is_author, d.id
+    select g.project_id, g.work_order_id, g.is_author
+      from (select distinct on (d.project_id, d.work_order_id, (d.author_id is not distinct from v_uid))      -- 2886: the supervisor's arm is per work order (mut:ss_queue_per_wo)
+                   d.project_id, d.work_order_id, (d.author_id is not distinct from v_uid) as is_author, d.id
               from public.daily_site_reports d
              where d.org_id = v_org and d.status = 'submitted'
-             order by d.project_id, (d.author_id is not distinct from v_uid), d.id) g
+             order by d.project_id, d.work_order_id, (d.author_id is not distinct from v_uid), d.id) g
      where public.daily_report_may_decide(g.id)
   ), wo_ok as materialized (
     select g.non_positive, g.value_set, g.value_setter
@@ -409,7 +409,7 @@ begin
          coalesce(d.submitted_at, d.updated_at)
     from public.daily_site_reports d
     join public.work_orders w on w.id = d.work_order_id
-    join dr_ok on dr_ok.project_id = d.project_id and dr_ok.is_author = (d.author_id is not distinct from v_uid)
+    join dr_ok on dr_ok.project_id = d.project_id and dr_ok.work_order_id = d.work_order_id and dr_ok.is_author = (d.author_id is not distinct from v_uid)
    where d.org_id = v_org and d.status = 'submitted'
   union all
   -- work_order_issue: the gate's role set; a Project Manager only for the projects they manage; money rows follow the SoD predicate
