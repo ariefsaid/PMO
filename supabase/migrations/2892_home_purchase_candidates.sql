@@ -1,5 +1,11 @@
 -- Bound default-approver eligibility work to the candidates that can be selected.
 -- Same approver set and caller checks as 2824. Rollback: rollback/2892_home_purchase_candidates_down.sql.
+-- drops: purchase_default_approver_ids(uuid,uuid,uuid,uuid) | "return (with el as (" | Materialize identity candidates before eligibility.
+-- drops: purchase_default_approver_ids(uuid,uuid,uuid,uuid) | "select pf.id, pf.built_in_role from public.profiles pf" | Carry role through the bounded candidate set.
+-- drops: purchase_default_approver_ids(uuid,uuid,uuid,uuid) | "and public.holds_spend_approval_authority(pf.role))," | Apply the unchanged authority rule after narrowing candidates.
+-- drops: purchase_default_approver_ids(uuid,uuid,uuid,uuid) | "pj as (select j.deputy_manager_id d, j.project_manager_id m from public.projects j where j.id = p_project and j.org_id = p_org)," | Materialize the same project lookup before candidate selection.
+-- drops: purchase_default_approver_ids(uuid,uuid,uuid,uuid) | "svc as (select exists (select 1 from public.procurements pr join public.purchase_types t on t.id = pr.purchase_type_id" | Materialize the same purchase-type classification before candidate selection.
+-- drops: purchase_default_approver_ids(uuid,uuid,uuid,uuid) | "where pr.id = p_procurement and pr.org_id = p_org and (t.is_service or t.is_rental)) is_svc)" | Preserve the classification predicates in the earlier CTE.
 create or replace function public.purchase_default_approver_ids(p_org uuid, p_project uuid, p_procurement uuid, p_requester uuid) returns uuid[]
   language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
