@@ -108,6 +108,15 @@ select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-000
   from unnest(array['181','182','189']) k;
 insert into sales_invoice_authors (org_id, sales_invoice_id, user_id)
 select '28950000-0000-0000-0000-00000000000a', ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-0000000000a5' from unnest(array['181','182','189']) k;
+-- a paid advance (for the advance-return function) and an approved certificate (cancel from approved)
+insert into expense_claims (id, org_id, title, claimant_id, status, currency, kind, amount)
+values ('28950000-0000-0000-0000-00000000012a', '28950000-0000-0000-0000-00000000000a', 'advance', '28950000-0000-0000-0000-0000000000a7', 'Paid', 'IDR', 'advance', 100);
+insert into subcontract_certificates (id, org_id, procurement_id, po_id, project_id, work_order_id, vendor_company_id, currency,
+                                      period_start, period_end, prepared_by, status, gross, backcharge_total, net, approved_by, approved_at)
+values ('28950000-0000-0000-0000-00000000016a', '28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-0000000000f1', '28950000-0000-0000-0000-0000000001f0', '28950000-0000-0000-0000-0000000000d1',
+        '28950000-0000-0000-0000-000000000031', '28950000-0000-0000-0000-0000000000c1', 'IDR',
+        (date_trunc('month', now()) - interval '3 month')::date, (date_trunc('month', now()) - interval '3 month' + interval '1 month -1 day')::date,
+        '28950000-0000-0000-0000-0000000000a8', 'approved', 100, 0, 100, '28950000-0000-0000-0000-0000000000a6', now());
 insert into external_command_outbox (id, org_id, domain, pmo_record_id, idempotency_key, external_tier, operation, state)
 select ('28950000-0000-0000-0000-000000000' || k)::uuid, '28950000-0000-0000-0000-00000000000a', 'procurement', 'p-' || k, 'bo-held-' || k, 'odoo', 'create', 'held'
   from unnest(array['191','199']) k;
@@ -313,8 +322,12 @@ select is(pg_temp.err_owner('a1', $$insert into expense_advance_returns (org_id,
 select ok(pg_temp.not_bo(pg_temp.err_owner('a4', $$insert into expense_advance_returns (org_id, advance_id, amount, recorded_by, returned_on)
   values ('28950000-0000-0000-0000-00000000000a', '28950000-0000-0000-0000-000000000129', 1, '28950000-0000-0000-0000-0000000000a4', current_date)$$)),
   'AC-BO-024 a Finance person with no job role is not refused by this rule');
-select ok(pg_temp.err('a1', $$select public.record_expense_advance_return('28950000-0000-0000-0000-000000000129', 1, 'r')$$) <> 'ok',
-  'AC-BO-024 the advance-return function does not complete for the Billing Officer');
+select is(pg_temp.err('a1', $$select public.record_expense_advance_return('28950000-0000-0000-0000-00000000012a', 1, 'r')$$),
+  '42501 the Billing Officer runs billing steps; Finance settles expense advances', 'AC-BO-024 the advance-return function refuses the Billing Officer');
+select ok(pg_temp.not_bo(pg_temp.err('a4', $$select public.record_expense_advance_return('28950000-0000-0000-0000-00000000012a', 1, 'r')$$)),
+  'AC-BO-024 a Finance person with no job role is not refused by the function');
+select is(pg_temp.err_owner('a1', $$update subcontract_certificates set status = 'cancelled' where id = '28950000-0000-0000-0000-00000000016a'$$),
+  '42501 the Billing Officer runs billing steps; Finance decides subcontract certificates', 'AC-BO-023 the Billing Officer cannot cancel an approved certificate');
 -- AC-BO-025 resolving a held accounting-system command (payment, receipt or invoice)
 select is(pg_temp.err_owner('a1', $$update external_command_outbox set state = 'failed' where id = '28950000-0000-0000-0000-000000000191'$$),
   '42501 the Billing Officer runs billing steps; Finance resolves held accounting-system commands', 'AC-BO-025 the Billing Officer cannot release a held command');

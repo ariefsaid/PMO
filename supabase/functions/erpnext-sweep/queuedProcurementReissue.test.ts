@@ -68,6 +68,7 @@ function fakeServiceClient(refusal: string | null) {
       rpcs.push({ fn, args });
       if (fn === 'claim_outbox_for_commit') return { data: { ...quarantinedRow, state: 'committing', claim_generation: 4 }, error: null };
       if (fn === 'domain_owned_by_tier') return { data: true, error: null };
+      if (fn === 'billing_officer_key_held') return { data: false, error: null }; // 2895: no key
       if (fn === 'actor_authorization_state') return { data: { role: 'Finance', active: true }, error: null };
       if (fn === 'procurement_create_refusal') return { data: refusal, error: null };
       return { data: 1, error: null };

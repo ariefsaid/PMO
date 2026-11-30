@@ -139,7 +139,7 @@ A screen that needs a new capability adds one catalogue row and one gate in its 
 
 - FR-BO-001: While a person holds the `billing_officer` key, the system shall let them run billing steps and raise a customer invoice.
 - FR-BO-002: When a person holding the `billing_officer` key approves, pays or decides any other Finance record (customer invoice approval or cancel after approval, purchase approve/return/amount/variation, purchase Paid and supplier payment, held-bill exception, expense claim and advance return, site cash top-up/plan/float change, subcontract certificate approve/return/cancel/bill, release of a held accounting-system command, journal, customer receipt incl. withholding, supplier bill or withholding slip void, budget activate/return), the system shall refuse it.
-- FR-BO-004: When a person holding the key sends a supplier payment, a customer receipt, an invoice cancel or a journal to a connected accounting system, the dispatch shall refuse it before any write, asking the database with the caller's token (fail closed), and shall not replay such a stored command.
+- FR-BO-004: When a person holding the key sends any command to a connected accounting system other than raising a customer invoice (sales-invoice create), the dispatch shall refuse it before any write, asking the database with the caller's token (fail closed), and shall not replay such a stored command.
 - FR-BO-003: The system shall not name a Billing Officer as an approver on the invoice approval route or the default purchase approvers.
 - NFR-BO-001: The refusal is held-only: a Finance person with no key, and service paths with no signed-in user, are unchanged.
 - Customer receipts fail closed; MP may ask for receipt recording back.

@@ -1,6 +1,6 @@
 /**
- * 2895 (OD-SCOPE-3 amendment): the Billing Officer job role sends no supplier payment, customer receipt, invoice cancel or
- * journal through the accounting-system dispatch. Drives the SHIPPED served handler (index.ts via the Deno.serve stub) with
+ * 2895 (OD-SCOPE-3 amendment): through the accounting-system dispatch the Billing Officer job role only raises a customer
+ * invoice (allowlist); every other kind, operation or verb is refused. Drives the SHIPPED served handler (index.ts via the Deno.serve stub) with
  * `globalThis.fetch` mocked: the held-key question goes to the database with the CALLER's token, a holder is refused 403
  * before any outbox or ERP call, a read error refuses too, and a person with no key goes on to the ordinary gates. The replay
  * re-check (sweep) asks the same question for the stored actor.
@@ -72,12 +72,19 @@ const wrote = (calls: FetchCall[]) => calls.filter((c) =>
 const REFUSED: Array<[string, Record<string, unknown>]> = [
   ['a supplier payment', { domain: 'procurement', operation: 'create', record: { id: RECORD, procurementId: RECORD, invoiceId: RECORD, paid_amount: 1, date: '2026-11-30', erp_doc_kind: 'payment' } }],
   ['a customer receipt', { domain: 'revenue', operation: 'create', record: { id: RECORD, salesInvoiceId: RECORD, erp_doc_kind: 'incoming-payment' } }],
-  ['a customer receipt cancel', { domain: 'revenue', operation: 'update', record: { id: RECORD, erp_doc_kind: 'incoming-payment', verb: 'cancel', externalRecordId: 'ACC-PAY-1' } }],
-  ['an invoice cancel', { domain: 'revenue', operation: 'update', record: { id: RECORD, erp_doc_kind: 'sales-invoice', verb: 'cancel', externalRecordId: 'ACC-SINV-1' } }],
+  ['a customer receipt cancel', { domain: 'revenue', operation: 'transition', record: { id: RECORD, erp_doc_kind: 'incoming-payment', verb: 'cancel', externalRecordId: 'ACC-PAY-1' } }],
+  ['an invoice cancel', { domain: 'revenue', operation: 'transition', record: { id: RECORD, erp_doc_kind: 'sales-invoice', verb: 'cancel', externalRecordId: 'ACC-SINV-1' } }],
+  ['an invoice amend', { domain: 'revenue', operation: 'transition', record: { id: RECORD, erp_doc_kind: 'sales-invoice', verb: 'amend', externalRecordId: 'ACC-SINV-1' } }],
+  ['an update of a sent invoice', { domain: 'revenue', operation: 'update', record: { id: RECORD, erp_doc_kind: 'sales-invoice', externalRecordId: 'ACC-SINV-1' } }],
+  ['an invoice submit', { domain: 'revenue', operation: 'transition', record: { id: RECORD, erp_doc_kind: 'sales-invoice', verb: 'submit', externalRecordId: 'ACC-SINV-1' } }],
+  ['a supplier bill cancel', { domain: 'procurement', operation: 'transition', record: { id: RECORD, procurementId: RECORD, erp_doc_kind: 'purchase-invoice', verb: 'cancel', externalRecordId: 'ACC-PINV-1' } }],
+  ['a supplier bill amend', { domain: 'procurement', operation: 'transition', record: { id: RECORD, procurementId: RECORD, erp_doc_kind: 'purchase-invoice', verb: 'amend', externalRecordId: 'ACC-PINV-1' } }],
+  ['an update of a sent supplier bill', { domain: 'procurement', operation: 'update', record: { id: RECORD, procurementId: RECORD, erp_doc_kind: 'purchase-invoice', externalRecordId: 'ACC-PINV-1' } }],
   ['a journal post', { domain: 'accounting', operation: 'create', record: { id: RECORD, erp_doc_kind: 'manual-journal' } }],
+  ['a kind the allowlist has never heard of', { domain: 'revenue', operation: 'create', record: { id: RECORD, erp_doc_kind: 'credit-note' } }],
 ];
 
-describe('2895 the Billing Officer sends no payment, receipt, invoice cancel or journal through the accounting-system dispatch', () => {
+describe('2895 through the accounting-system dispatch a Billing Officer only raises customer invoices (allowlist)', () => {
   for (const [what, command] of REFUSED) {
     it(`AC-BO-027 ${what}: a key holder is refused 403 before any outbox or ERP call, asked with the caller's own token`, async () => {
       const r = await dispatch('yes', command);
@@ -102,15 +109,13 @@ describe('2895 the Billing Officer sends no payment, receipt, invoice cancel or 
     });
   }
 
-  it('AC-BO-027 raising and submitting an invoice is not asked (the role raises; submit has its own approver check)', async () => {
-    for (const verb of ['submit', undefined]) {
-      const r = await dispatch('yes', { domain: 'revenue', operation: verb ? 'update' : 'create', record: { id: RECORD, erp_doc_kind: 'sales-invoice', ...(verb ? { verb } : {}) } });
-      assertEquals(asked(r.calls).length, 0, r.body);
-      assert(!r.body.includes(BILLING_OFFICER_REFUSAL), r.body);
-    }
+  it('AC-BO-027 raising a customer invoice is on the allowlist: a key holder is not asked and not refused', async () => {
+    const r = await dispatch('yes', { domain: 'revenue', operation: 'create', record: { id: RECORD, erp_doc_kind: 'sales-invoice' } });
+    assertEquals(asked(r.calls).length, 0, r.body);
+    assert(!r.body.includes(BILLING_OFFICER_REFUSAL), r.body);
   });
 
-  it('AC-BO-027 replay: a stored payment by a key holder is not replayed; a read error refuses; no key goes on', async () => {
+  it('AC-BO-027 replay: a stored command off the allowlist by a key holder is not replayed; a read error refuses; no key goes on; a raise is not asked', async () => {
     const candidate = { id: 'o1', state: 'pending', domain: 'procurement', operation: 'create', pmoRecordId: RECORD, actorUserId: USER_ID,
       payload: { erp_doc_kind: 'payment' } };
     const client = (answer: Held) => ({
@@ -129,5 +134,9 @@ describe('2895 the Billing Officer sends no payment, receipt, invoice cancel or 
     assertEquals((await checkOutboxReplayAuthorization(client('error') as never, ORG_ID, candidate)).ok, false);
     const none = await checkOutboxReplayAuthorization(client('no') as never, ORG_ID, candidate);
     assert(!none.message.includes(BILLING_OFFICER_REFUSAL), none.message);
+    const amend = await checkOutboxReplayAuthorization(client('yes') as never, ORG_ID, { ...candidate, domain: 'revenue', operation: 'transition', payload: { erp_doc_kind: 'sales-invoice', verb: 'amend' } });
+    assertEquals(amend.ok, false);
+    const raise = await checkOutboxReplayAuthorization(client('yes') as never, ORG_ID, { ...candidate, domain: 'revenue', operation: 'create', payload: { erp_doc_kind: 'sales-invoice' } });
+    assert(!raise.message.includes(BILLING_OFFICER_REFUSAL), raise.message);
   });
 });
