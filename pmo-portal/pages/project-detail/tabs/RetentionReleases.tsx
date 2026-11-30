@@ -9,12 +9,13 @@ import { useRetentionReleases } from '@/src/hooks/useBillingStages';
 import { useDocuments } from '@/src/hooks/useDocuments';
 import { formatIsoDay, formatTableMoney } from '@/src/lib/format';
 
-export const RetentionReleases: React.FC<{ claimId: string; projectId: string; currency: string; today: string; withdrawn: boolean }> = ({ claimId, projectId, currency, today, withdrawn }) => {
+/** `unscheduled`: the retention not yet scheduled for release; the amount starts there (#3138). */
+export const RetentionReleases: React.FC<{ claimId: string; projectId: string; currency: string; today: string; withdrawn: boolean; unscheduled?: number }> = ({ claimId, projectId, currency, today, withdrawn, unscheduled = 0 }) => {
   const { t } = useTranslation('project');
   const may = usePermission();
   const { releases, schedule, release, cancel } = useRetentionReleases(claimId, projectId);
   const documents = useDocuments(projectId);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(unscheduled > 0 ? String(Math.round(unscheduled * 100) / 100) : '');
   const [dueOn, setDueOn] = useState(today);
   const [drafts, setDrafts] = useState<Record<string, { releasedOn: string; reference: string; documentId: string }>>({});
   const changeDraft = (id: string, patch: Partial<{ releasedOn: string; reference: string; documentId: string }>) => {

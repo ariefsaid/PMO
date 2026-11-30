@@ -40,6 +40,13 @@ describe('RetentionReleases', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm release' }));
     expect(h.release).toHaveBeenCalledWith({ releaseId: 'r2', releasedOn: '2026-03-20', reference: null, documentId: null });
   });
+  it('#3138: the amount starts at the retention not yet scheduled', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><RetentionReleases claimId="c1" projectId="p1" currency="IDR" today="2026-03-20" withdrawn={false} unscheduled={75} /></MemoryRouter>);
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toHaveValue('75');
+    await user.click(screen.getByRole('button', { name: 'Schedule release' }));
+    expect(h.schedule).toHaveBeenCalledWith({ claimId: 'c1', amount: 75, dueOn: '2026-03-20', note: null });
+  });
   it('explains when a scheduled amount exceeds the retention', async () => {
     h.schedule.mockRejectedValue({ code: 'retention-exceeded' });
     const user = userEvent.setup();

@@ -159,7 +159,8 @@ export const ClaimBillingStages: React.FC<ClaimBillingStagesProps> = ({ claimId,
         scheduled: formatTableMoney(trace.retention.scheduled, currency) ?? '', released: formatTableMoney(trace.retention.released, currency) ?? '',
       })}
     </p>}
-    {trace.retention && trace.retention.amount > 0 && <RetentionReleases claimId={claimId} projectId={projectId} currency={currency} today={today} withdrawn={withdrawn} />}
+    {trace.retention && trace.retention.amount > 0 && <RetentionReleases claimId={claimId} projectId={projectId} currency={currency} today={today} withdrawn={withdrawn}
+      unscheduled={Math.max(0, trace.retention.amount - trace.retention.scheduled)} />}
     {open && current !== null && <p className="text-sm text-muted-foreground">
       {invoiceStep
         ? t('projectDetail.billing.stages.gateBefore', 'Complete the stages before {{stage}} to raise the invoice.', { stage: invoiceStep.name })
