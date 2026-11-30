@@ -21,7 +21,6 @@ $$;
 grant execute on function pg_temp.plain() to authenticated;
 
 -- Fixtures: the seed organisation (Admin a5, Executive a1, PM a2, Finance a3, Engineer a4) and a second organisation.
-set local session_replication_role = replica;
 insert into organizations (id, name) values ('28910000-0000-0000-0000-000000000002', 'WB Org B');
 insert into auth.users (id, email) values ('28910000-0000-0000-0000-0000000000b1', 'wb-b-admin@example.com');
 insert into profiles (id, org_id, full_name, email, role, status) values
@@ -39,6 +38,8 @@ insert into boq_items (id, org_id, project_id, item_code, description, unit, qua
 insert into work_order_lines (id, org_id, work_order_id, boq_item_id, quantity) values
   ('28910000-0000-0000-0000-000000000011', 'c0000000-0000-0000-0000-000000000001', '28910000-0000-0000-0000-0000000000e1', '28910000-0000-0000-0000-0000000000f1', 60),
   ('28910000-0000-0000-0000-000000000012', '28910000-0000-0000-0000-000000000002', '28910000-0000-0000-0000-0000000000e2', '28910000-0000-0000-0000-0000000000f3', 10);
+-- Acceptances are stated as already confirmed (the confirm workflow is not under test here): triggers off for these rows only.
+set local session_replication_role = replica;
 insert into work_order_acceptances (id, org_id, project_id, work_order_id, acceptance_date, status, prepared_by) values
   ('28910000-0000-0000-0000-000000000a01', 'c0000000-0000-0000-0000-000000000001', '28910000-0000-0000-0000-0000000000c1', '28910000-0000-0000-0000-0000000000e1', '2026-01-10', 'Confirmed', '00000000-0000-0000-0000-0000000000a2'),
   ('28910000-0000-0000-0000-000000000a02', 'c0000000-0000-0000-0000-000000000001', '28910000-0000-0000-0000-0000000000c1', '28910000-0000-0000-0000-0000000000e1', '2026-01-11', 'Draft', '00000000-0000-0000-0000-0000000000a2'),
