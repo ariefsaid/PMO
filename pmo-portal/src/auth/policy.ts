@@ -262,6 +262,8 @@ export interface PolicyContext {
     /** Which master kind a connector surface acts on (ECA2-T17): Finance may accept
      *  account matches only; every other integration manage affordance is Admin-only. */
     kind?: string;
+    /** 2875: the purchase is a rental (its type is a rental type; `rental_from` is set exactly then, 1351). */
+    rental?: boolean;
     /** The organisation hides prices from this person: the engineer's plan block (it reads cost) is then hidden, as the database refuses the read. */
     pricesHidden?: boolean;
     status?: string | null;
@@ -1310,8 +1312,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // #2668 (FR-WAG-002): the organisation's work-order area and group lists. Mirrors 1382's RLS (Admin writes). UX ONLY.
   workOrderList: { create: allow(ADMIN), edit: allow(ADMIN), archive: allow(ADMIN) },
   // #2622 (1018): a bill's three-way match. get_bill_match reads for Admin/Executive/PM/Finance; approve_bill_match_exception
-  // is Admin/Finance, never the bill's author nor its lines' recorder (SoD in the RPC). UX ONLY.
-  billMatch: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true), approve: allow(['Admin', 'Finance']), edit: allow(WORK_ORDER_MONEY) },
+  // is Admin/Finance, or (2875) an equipment manager on a rental purchase; never the bill's author nor its lines' recorder (SoD in the RPC). UX ONLY.
+  billMatch: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true),
+    approve: (role, ctx) => has(['Admin', 'Finance'], role) || (holds(ctx, 'equipment_manager') && ctx.record?.rental === true), edit: allow(WORK_ORDER_MONEY) },
   // #2634 (1018 §8 / 1357): the organisation's match on/off and tolerances. set_three_way_match_settings is Admin only. UX ONLY.
   // `billMatch.edit` is the receipt-line and bill-line editors (record_receipt_match_lines / record_bill_match_lines).
   threeWayMatchSettings: { manage: allow(ADMIN) },

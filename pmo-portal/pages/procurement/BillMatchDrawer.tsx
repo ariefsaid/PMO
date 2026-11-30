@@ -17,13 +17,15 @@ export interface BillMatchDrawerProps {
   invoiceId: string;
   /** The bill's own number or reference, for the title. */
   billLabel: string;
+  /** The purchase is a rental: an equipment manager may then approve its exception (2875). */
+  rental?: boolean;
   onClose: () => void;
 }
 
 const REASON_MAX = 1000;
 const STATUS_VARIANT: Record<BillMatchStatus, StatusVariant> = { held: 'lost', matched: 'won', exception_approved: 'neutral', not_applicable: 'neutral' };
 
-export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, billLabel, onClose }) => {
+export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, billLabel, rental = false, onClose }) => {
   const { t } = useTranslation(['common', 'procurement', 'walkMoney']);
   const may = usePermission();
   const [query] = useBillMatches([invoiceId], true);
@@ -59,7 +61,7 @@ export const BillMatchDrawer: React.FC<BillMatchDrawerProps> = ({ invoiceId, bil
   const match = query?.data;
   const people = useUsers({ enabled: Boolean(match?.exception) });
   const decider = people.data?.find((person) => person.id === match?.exception?.approvedBy)?.full_name;
-  const canApprove = may('approve', 'billMatch') && match?.status === 'held';
+  const canApprove = may('approve', 'billMatch', { record: { rental } }) && match?.status === 'held';
   const reasonTrimmed = reason.trim();
   const reasonTooLong = reasonTrimmed.length > REASON_MAX;
 

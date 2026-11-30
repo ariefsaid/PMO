@@ -698,7 +698,7 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
         />
       )}
 
-      {matchFor && <BillMatchDrawer invoiceId={matchFor.id} billLabel={matchFor.label} onClose={() => setMatchFor(null)} />}
+      {matchFor && <BillMatchDrawer invoiceId={matchFor.id} billLabel={matchFor.label} rental={detail.rental_from != null} onClose={() => setMatchFor(null)} />}
       {linesFor && <MatchLinesEditor kind={linesFor.kind} targetId={linesFor.id} procurementId={procurementId} label={linesFor.label} onClose={() => setLinesFor(null)} />}
 
       {canVoidBill && voidTarget && (
