@@ -65,6 +65,12 @@ export function useClearanceStateMutations(personId: string) {
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: [KEY] });
   const save = useMutation({ mutationFn: (v: { itemId: string; input: ClearanceStateInput }) => clearanceRepository.saveState(personId, v.itemId, v.input), onSuccess: refresh });
+  /** Several items in one action: the same dates and note on each (#3159). */
+  const saveMany = useMutation({ mutationFn: (v: { itemIds: string[]; input: ClearanceStateInput }) => clearanceRepository.saveStates(personId, v.itemIds, v.input), onSuccess: refresh });
   const clear = useMutation({ mutationFn: (itemId: string) => clearanceRepository.clearState(personId, itemId), onSuccess: refresh });
-  return { save, clear };
+  /** The proof file (#3119): uploaded first, its path then saved on the item. */
+  const upload = useMutation({ mutationFn: (file: File) => clearanceRepository.uploadFile(personId, file) });
+  return { save, saveMany, clear, upload };
 }
+/** A short-lived link to an item's proof file. */
+export const clearanceFileUrl = (path: string) => clearanceRepository.fileUrl(path);

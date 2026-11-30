@@ -1375,13 +1375,29 @@
       "fromDocument": "Dari dokumen {{type}}",
       "noDocument": "Belum ada dokumen {{type}}. Tambahkan di catatan orangnya.",
       "open": "Buka daftar periksa",
-      "progress": "{{done}} dari {{count}} selesai"
+      "progress": "{{done}} dari {{count}} selesai",
+      "status": "Status",
+      "expectedOn": "Diharapkan pada",
+      "reference": "Nomor referensi klien (opsional)",
+      "file": "Berkas bukti",
+      "fileHelp": "PDF atau gambar, maksimal 5 MB.",
+      "fileKeep": "Sudah ada berkas terlampir. Pilih berkas lain untuk menggantinya.",
+      "errWaiting": "Isi tanggal yang diharapkan atau alasannya",
+      "expectedLine": "Diharapkan {{date}}",
+      "referenceLine": "Referensi {{reference}}",
+      "openFile": "Buka berkas",
+      "openFileLabel": "Buka berkas {{name}}",
+      "select": "Pilih {{name}}",
+      "selectAll": "Pilih semua butir yang belum selesai",
+      "recordSelected": "Catat {{count}} terpilih",
+      "recordMany": "Catat {{count}} butir"
     },
     "state": {
       "done": "Selesai",
       "expiring": "Segera kedaluwarsa",
       "expired": "Kedaluwarsa",
-      "missing": "Belum selesai"
+      "missing": "Belum selesai",
+      "waiting": "Menunggu"
     }
   },
   "stockIssueCost": {

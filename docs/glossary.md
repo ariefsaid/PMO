@@ -302,6 +302,8 @@ in at most one crew on any day. A correction is versioned and audited and never 
 
 **Roster (crew)** — which crews serve a work order on which dates; a crew serves one work order on any day.
 
+**Waiting (clearance item)** (*menunggu*) — a checklist item that has a record but no done date: it carries an expected date or a reason, and the client's own reference if there is one. It is not done: it does not make a person cleared, and it still counts as due and overdue.
+
 **Manpower need** (*kebutuhan tenaga kerja*) — a position and head count a project needs by a date, optionally for one work order and crew, with the people proposed linked to it. Its position comes from the organisation's Cost disciplines list. Progress is read, never typed: **asked** is the head count, **filled** counts linked people the cleared-for-site checklist says are cleared, **in progress** counts linked people not yet cleared, **open** is the places with no person linked. A need is open, met or cancelled; a person with the crew authority or the HR capability records and changes needs, everyone else reads.
 
 **Crew loan** — a worker lent from their home crew to a host crew for an inclusive date range (#2704). On those days the

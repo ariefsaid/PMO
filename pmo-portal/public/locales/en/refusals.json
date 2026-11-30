@@ -457,6 +457,7 @@
   "SVY_NEEDS_SHEET": "Attach the survey sheet before confirming this survey.",
   "SVY_NEEDS_SHEET_detail": "Attach the signed or recorded survey sheet (and any quality documents), then confirm.",
   "CLR_DOC_TYPE": "Choose one of your document types for people.",
+  "CLR_FILE": "The file must belong to this person. Attach it from their own checklist.",
   "OPN_NOT_ADMIN": "Only an Admin can load opening stock. Ask an Admin to do it.",
   "OPN_ROW_INVALID": "A cell in this row is not valid. Check the date, direction and quantity against the template, then choose the file again.",
   "OPN_ROW_INVALID_figures": "Row {{row}} has a cell that is not valid. Check its date, direction and quantity against the template, then choose the file again.",

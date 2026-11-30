@@ -15062,35 +15062,44 @@ export type Database = {
       }
       person_clearances: {
         Row: {
-          done_on: string
+          done_on: string | null
+          expected_on: string | null
           expires_on: string | null
+          file_path: string | null
           id: string
           item_id: string
           note: string | null
           org_id: string
           person_id: string
+          reference: string | null
           updated_at: string
           updated_by: string | null
         }
         Insert: {
-          done_on: string
+          done_on?: string | null
+          expected_on?: string | null
           expires_on?: string | null
+          file_path?: string | null
           id?: string
           item_id: string
           note?: string | null
           org_id?: string
           person_id: string
+          reference?: string | null
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
-          done_on?: string
+          done_on?: string | null
+          expected_on?: string | null
           expires_on?: string | null
+          file_path?: string | null
           id?: string
           item_id?: string
           note?: string | null
           org_id?: string
           person_id?: string
+          reference?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -31364,9 +31373,12 @@ export type Database = {
         Args: { p_project_id: string }
         Returns: number
       }
-      clearance_document_done: {
-        Args: { p_person: string; p_type: string }
-        Returns: boolean
+      clearance_documents_done: {
+        Args: never
+        Returns: {
+          person_id: string
+          type_id: string
+        }[]
       }
       clearance_due_on: {
         Args: {
@@ -31375,6 +31387,8 @@ export type Database = {
           p_target_set_at: string
           p_tz: string
         }
+      clearance_file_object_readable: { Args: { p_name: string }; Returns: boolean }
+      clearance_file_object_writable: { Args: { p_name: string }; Returns: boolean }
         Returns: string
       }
       clickup_sweep_tick: { Args: never; Returns: undefined }
@@ -36099,11 +36113,14 @@ export type Database = {
           document_type_id: string
           document_type_name: string
           done_on: string
+          expected_on: string
           expires_on: string
+          file_path: string
           is_required: boolean
           item_id: string
           name: string
           note: string
+          reference: string
           sort_order: number
           state: string
         }[]
