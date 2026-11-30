@@ -33283,6 +33283,14 @@ export type Database = {
         Args: { p_kind: string; p_record_id: string }
         Returns: Json
       }
+      get_imprest_requester_routes: {
+        Args: { p_ids: string[]; p_kinds: string[] }
+        Returns: {
+          kind: string
+          record_id: string
+          route: Json
+        }[]
+      }
       get_invoice_approval_route: {
         Args: { p_invoice_id: string }
         Returns: Json
