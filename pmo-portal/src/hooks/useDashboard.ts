@@ -135,13 +135,13 @@ function toPipelineProject(row: DealProjectRow, winProbability: number): Pipelin
  * repository seam is for entity CRUD). queryKey includes org_id for cache isolation.
  * Consumed by the N17 Budget review card.
  */
-export function useFinanceBudgetReview() {
+export function useFinanceBudgetReview(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery<BudgetReviewRow[]>({
     queryKey: ['finance-budget-review', orgId],
     queryFn: () => repositories.dashboard.financeBudgetReview(),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
     ...MONEY_QUERY_OPTIONS,
   });
 }

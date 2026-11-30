@@ -161,6 +161,12 @@ describe('company home reads start when a section comes near (#3180)', () => {
     expect(screen.getByTestId('dashboard-work-in-hand').querySelector('[data-testid="liststate-loading"]')).not.toBeNull();
   });
 
+  it('the budget review comes with the home snapshot: the same database function is not asked a second time', async () => {
+    renderHome('Finance');
+    await settle();
+    expect(names(h.reads.financeBudgetReview)).toBe(0);
+  });
+
   it('a section starts its own reads when it comes near, and only its own', async () => {
     renderHome();
     await settle();

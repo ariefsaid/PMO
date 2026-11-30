@@ -19,7 +19,7 @@ import { FinanceAttention } from '@/src/components/finance/FinanceAttention';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useFinanceAccess } from '@/src/components/finance/useFinanceAccess';
 import { useFinancePosition } from '@/src/hooks/useFinancePosition';
-import { useWaitingForYou } from '@/src/hooks/useWaitingForYou';
+import { useHomeNeedsSnapshot } from '@/src/hooks/useHomeNeedsSnapshot';
 import { ApprovalItems } from '@/src/components/dashboard/hub/company/ApprovalItems';
 import { useFinanceHubFigures } from '@/src/hooks/useFinanceHubFigures';
 import { useOrgCurrencyState } from '@/src/hooks/useOrgCurrency';
@@ -68,7 +68,8 @@ const FinanceHub: React.FC<{ noAccounting?: boolean }> = ({ noAccounting = false
   const figures = useFinanceHubFigures(canView);
   const projects = useProjects({ enabled: canView });
   // fix-waiting item 2: what waits for Finance is the SAME list the home and the inbox show, never a second computation.
-  const waiting = useWaitingForYou();
+  // One database read gives that list (the home's own snapshot, waiting part only), not ten list reads; none for a login that cannot open this page.
+  const { waiting } = useHomeNeedsSnapshot(realRole, true, canView);
   const setupWorkflows = useSetupWorkflows();
 
   if (!canView) return <FinanceAccessDenied />;
