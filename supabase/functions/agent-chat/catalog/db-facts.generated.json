@@ -42422,7 +42422,8 @@
       "arguments": "",
       "argumentNames": [
         "has_plan_candidates",
-        "has_board_claims"
+        "has_board_claims",
+        "has_plan_settings"
       ],
       "execute": true
     },

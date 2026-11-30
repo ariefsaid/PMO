@@ -74,9 +74,12 @@ insert into progress_claims (id, org_id, project_id, work_order_id, kind, curren
 insert into claim_billing_stages (org_id, claim_id, project_id, position, name, client_side, started_on) values
   ('28760000-0000-0000-0000-0000000000a3', '28760000-0000-0000-0000-0000000000f2', '28760000-0000-0000-0000-0000000000c5', 1, 'Check', false, date '2026-01-01'),
   ('28760000-0000-0000-0000-0000000000a3', '28760000-0000-0000-0000-0000000000f3', '28760000-0000-0000-0000-0000000000c5', 1, 'Check', false, date '2026-01-01');
+-- The fixture states "this claim was invoiced"; the stage guard (1021) that refuses raising it with a stage open is not under test here.
+alter table public.sales_invoices disable trigger sales_invoices_zz_billing_stages;
 insert into sales_invoices (tax_treatment, tax_amount, id, org_id, project_id, customer_id, si_number, invoice_date, amount, erp_outstanding_amount, status, erp_docstatus, author_user_id) values
   ('exclusive', 0, '28760000-0000-0000-0000-0000000000f2', '28760000-0000-0000-0000-0000000000a3', '28760000-0000-0000-0000-0000000000c5', '28760000-0000-0000-0000-0000000000cc',
    'SI-BEL-001', '2026-03-02', 500.00, 500.00, 'Unpaid', 1, '28760000-0000-0000-0000-0000000000b8');
+alter table public.sales_invoices enable trigger sales_invoices_zz_billing_stages;
 
 create function pg_temp.as_user(p_user text) returns void language plpgsql as $$
 begin
