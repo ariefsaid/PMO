@@ -11,12 +11,12 @@ const h = vi.hoisted(() => ({
   batch: vi.fn(async (_ids: readonly string[]) => [{ workOrderId: 'w1', currency: 'USD', direct: '3.00', plan: '5.00' }]),
   billing: vi.fn(async () => [{ workOrderId: 'w1', projectId: 'p1', status: 'Issued', currency: 'USD', orderNet: 10, invoiced: 4, pending: 0, paid: 0, remaining: 6, figuresComplete: true, lineCount: 1, unpaidCount: 0 }]),
   plan: vi.fn(),
-  lines: vi.fn(async () => []), items: vi.fn(async () => []), acceptances: vi.fn(async () => []),
+  progress: vi.fn(async () => ({ lines: [], items: [], acceptances: [] })),
   idle: () => ({ data: undefined, isPending: false, isError: false, refetch: () => undefined }),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1', role: 'Engineer' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => h.allowed.has(`${action}:${entity}`) }));
-vi.mock('@/src/lib/repositories/workOrderDashboard', () => ({ workOrderDashboardRepository: { lines: h.lines, items: h.items, acceptances: h.acceptances, billing: h.billing } }));
+vi.mock('@/src/lib/repositories/workOrderDashboard', () => ({ workOrderDashboardRepository: { progress: h.progress, billing: h.billing } }));
 vi.mock('@/src/lib/repositories/workOrderFinance', () => ({ workOrderFinanceRepository: { projectPlanVsActual: h.plan, dashboardCosts: h.batch } }));
 vi.mock('./useWorkOrders', () => ({
   useAllWorkOrders: () => ({ data: h.projectIds.map((id, i) => ({ id: `w${i + 1}`, wo_number: `WO-${i + 1}`, title: 'Order', status: 'Issued', project_id: id, project_name: 'Project', start_date: null, end_date: null })), isPending: h.listPending, isError: false, refetch: vi.fn() }),
@@ -40,7 +40,7 @@ beforeEach(() => { h.allowed = new Set(); h.projectIds = ['p1']; h.listPending =
 describe('useWorkOrderDashboard', () => {
   it('AC-WOD-006 a role without the invoice and plan rights gets no billed or cost figure and no billing or cost read', async () => {
     const { result } = renderHook(() => useWorkOrderDashboard(), { wrapper });
-    await waitFor(() => expect(h.lines).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(h.progress).toHaveBeenCalledTimes(1));
     expect(h.billing).not.toHaveBeenCalled();
     expect(h.plan).not.toHaveBeenCalled();
     expect(h.batch).not.toHaveBeenCalled();
@@ -57,6 +57,11 @@ describe('useWorkOrderDashboard', () => {
     await waitFor(() => expect(result.current.rows[0].cost).toMatchObject({ direct: '3.00', plan: '5.00' }));
     expect(h.batch).toHaveBeenCalledExactlyOnceWith(null);
     expect(h.plan).not.toHaveBeenCalled();
+  });
+
+  it('reads the three progress sets in one request', async () => {
+    renderHook(() => useWorkOrderDashboard(), { wrapper });
+    await waitFor(() => expect(h.progress).toHaveBeenCalledTimes(1));
   });
 
   it('asks for the cost read while the list is still loading', async () => {

@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/src/auth/useAuth';
 import { clearanceRepository } from '@/src/lib/repositories/clearance';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import type { ClearanceItemInput, ClearanceStateInput } from '@/src/lib/repositories/clearance';
@@ -22,6 +23,29 @@ export function useClearanceDue(on = true) {
   return useOrgQuery([KEY, 'due'], () => clearanceRepository.due(), { enabled: on });
 }
 /** `on` is the organisation switch: while it is off nothing is fetched. */
+/**
+ * One person's summary row and due rows (the person's own page): two one-person reads instead of the whole organisation's
+ * batch. Opened from the people list, the list's batch is already cached and the person's rows are taken from it (no read).
+ * `on` is the organisation switch: while it is off nothing is fetched.
+ */
+function usePersonSlice<T extends { person_id?: string; personId?: string }>(tail: 'summary' | 'due', personId: string, on: boolean, read: () => Promise<T[]>) {
+  const orgId = useAuth().currentUser?.org_id;
+  const qc = useQueryClient();
+  const batchKey = [KEY, orgId, tail];
+  return useQuery({
+    queryKey: [KEY, orgId, tail, 'person', personId],
+    queryFn: read,
+    enabled: Boolean(orgId && personId && on),
+    initialData: () => qc.getQueryData<T[]>(batchKey)?.filter((r) => (r.person_id ?? r.personId) === personId),
+    initialDataUpdatedAt: () => qc.getQueryState(batchKey)?.dataUpdatedAt,
+  });
+}
+export function usePersonClearanceSummary(personId: string, on = true) {
+  return usePersonSlice('summary', personId, on, () => clearanceRepository.summary(personId));
+}
+export function usePersonClearanceDue(personId: string, on = true) {
+  return usePersonSlice('due', personId, on, () => clearanceRepository.due(personId));
+}
 export function usePersonChecklist(personId: string, on = true) {
   return useOrgQuery([KEY, 'checklist', personId], () => clearanceRepository.checklist(personId), { enabled: Boolean(personId && on) });
 }

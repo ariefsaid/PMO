@@ -17,9 +17,6 @@ export function useRefreshRentalChecks() {
   return () => qc.invalidateQueries({ queryKey: [KEY] });
 }
 
-export function useStatusDays(from: string, to: string, assetIds: string[]) {
-  return useOrgQuery([KEY, 'status', from, to, assetIds], () => repositories.equipmentAvailability.listStatusDays(from, to, assetIds), { enabled: assetIds.length > 0 });
-}
 export function useLatestStatusDays(assetIds: string[], asOf: string) {
   return useOrgQuery([KEY, 'latest', assetIds, asOf], () => repositories.equipmentAvailability.listLatestStatusDays(assetIds, asOf), { enabled: assetIds.length > 0 });
 }
