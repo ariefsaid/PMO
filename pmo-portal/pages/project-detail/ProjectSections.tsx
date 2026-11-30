@@ -91,7 +91,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
   const openBudget = useCallback(() => onOpen('budget'), [onOpen]);
   const canSeeMoney = useMayViewProjectMoney();
   const delivery = <div className={BELOW_FOLD}><DeliveryBlock projectId={project.id}>{curve}</DeliveryBlock><ProjectPerformance projectId={project.id} /></div>;
-  const deliverySection = deferDelivery ? <WhenNearViewport>{delivery}</WhenNearViewport> : delivery;
+  const deliverySection = deferDelivery ? <WhenNearViewport rootMargin="0px">{delivery}</WhenNearViewport> : delivery;
   if (isPipeline) {
     if (lens === 'delivery') {
       return (

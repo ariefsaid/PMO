@@ -291,11 +291,11 @@ const WorkOrderDetail: React.FC = () => {
             <SiteLocationSection workOrderId={row.id} projectId={row.project_id} />
             <ScopeSection projectId={row.project_id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); }} />
-            <WhenNearViewport>
+            <WhenNearViewport rootMargin="0px">
               <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
             </WhenNearViewport>
-            <WhenNearViewport><WorkOrderCrewLink workOrderId={row.id} /></WhenNearViewport>
-            <WhenNearViewport><SiteReportsSection workOrderId={row.id} /></WhenNearViewport>
+            <WhenNearViewport rootMargin="0px"><WorkOrderCrewLink workOrderId={row.id} /></WhenNearViewport>
+            <WhenNearViewport rootMargin="0px"><SiteReportsSection workOrderId={row.id} /></WhenNearViewport>
           </>}
           {area === 'cost' && <>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}

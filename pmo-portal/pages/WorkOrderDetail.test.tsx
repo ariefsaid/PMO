@@ -119,10 +119,12 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
-  it('starts lower section reads only when the section approaches the viewport', () => {
+  it('starts each lower section read only when its section is shown', () => {
     const observers: Array<() => void> = [];
+    const margins: string[] = [];
     class Observer {
-      constructor(callback: IntersectionObserverCallback) {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        margins.push(options?.rootMargin ?? '');
         observers.push(() => callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
       }
       observe() {} disconnect() {} unobserve() {} takeRecords() { return []; }
@@ -134,6 +136,7 @@ describe('WorkOrderDetail', () => {
       expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
       expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
       expect(observers).toHaveLength(3);
+      expect(margins).toEqual(['0px', '0px', '0px']);
       act(() => observers[0]());
       expect(screen.getByTestId('sections-stub')).toHaveTextContent('w1');
       expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();

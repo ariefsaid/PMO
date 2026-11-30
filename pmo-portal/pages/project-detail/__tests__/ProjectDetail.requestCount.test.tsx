@@ -440,6 +440,15 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(endpointLabels().filter((label) => label.startsWith('read:work_order'))).toHaveLength(3);
   });
+  it('starts the lower timeline task read only when the timeline is visible', async () => {
+    vi.stubGlobal('IntersectionObserver', stub.IO);
+    renderProjectDetail();
+    await settleRequests();
+    expect(endpointLabels().filter((label) => label === 'read:tasks')).toHaveLength(0);
+    expect(stub.IO.instances[0].options?.rootMargin).toBe('0px');
+    act(() => stub.IO.instances[0].trigger(true));
+    await vi.waitFor(() => expect(endpointLabels().filter((label) => label === 'read:tasks')).toHaveLength(1));
+  });
 });
 
 describe("tab reads", () => {
