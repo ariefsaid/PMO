@@ -1,7 +1,7 @@
 import { getActiveOrgTimezone } from "@/src/lib/locale/activeLocale";
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, RecordSection, SelectField, StatusPill, TextField, useToast } from '@/src/components/ui';
+import { Button, DateField, RecordSection, SelectField, StatusPill, TextField, useToast } from '@/src/components/ui';
 import { useSafetyList, useSafetyMutations } from '@/src/hooks/useSafetyDays';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatDay, formatInstantTime, zonedDatetimeLocalToInstant } from '@/src/lib/format';
@@ -18,13 +18,17 @@ export const PermitsPart: React.FC<{ detail: SafetyDayDetail; editable: boolean 
   const date = detail.day.work_date;
   const [number, setNumber] = useState('');
   const [typeId, setTypeId] = useState('');
+  const [fromDate, setFromDate] = useState(date);
   const [from, setFrom] = useState('07:00');
+  const [toDate, setToDate] = useState(date);
   const [to, setTo] = useState('17:00');
   const [issuedBy, setIssuedBy] = useState('');
   const fail = (err: unknown) => { const { headline, detail: d } = classifyMutationError(err); toast(headline, d, 'warning'); };
-  const orderOk = from <= to;
-  const validFrom = zonedDatetimeLocalToInstant(`${date}T${from}`, getActiveOrgTimezone())?.toISOString();
-  const validTo = zonedDatetimeLocalToInstant(`${date}T${to}`, getActiveOrgTimezone())?.toISOString();
+  // #3125: validity is a start and an end day, each with its wall time, so a multi-day permit reads as issued.
+  const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+  const orderOk = `${toDate}T${to}` >= `${fromDate}T${from}`;
+  const validFrom = fromDate && isoDay.test(fromDate) ? zonedDatetimeLocalToInstant(`${fromDate}T${from}`, getActiveOrgTimezone())?.toISOString() : undefined;
+  const validTo = toDate && isoDay.test(toDate) ? zonedDatetimeLocalToInstant(`${toDate}T${to}`, getActiveOrgTimezone())?.toISOString() : undefined;
   const ok = validFrom && validTo && number.trim() && /^\d{2}:\d{2}$/.test(from) && /^\d{2}:\d{2}$/.test(to) && orderOk;
   const typeLabel = (id: string | null) => types.data?.find((x) => x.id === id)?.label;
 
@@ -65,8 +69,10 @@ export const PermitsPart: React.FC<{ detail: SafetyDayDetail; editable: boolean 
           {(types.data?.length ?? 0) > 0 && (
             <SelectField label={t('permits.type', 'Permit type')} value={typeId} onChange={setTypeId} options={[{ value: '', label: t('permits.typeNone', 'No type') }, ...(types.data ?? []).map((x) => ({ value: x.id, label: x.label }))]} />
           )}
-          <TextField label={t('permits.validFrom', 'Valid from')} type="time" value={from} onChange={setFrom} required error={validFrom ? undefined : t("form.invalidWallTime", "This time does not exist in the organisation timezone")} />
-          <TextField label={t('permits.validTo', 'Valid to')} type="time" value={to} onChange={setTo} required error={!validTo ? t("form.invalidWallTime", "This time does not exist in the organisation timezone") : orderOk ? undefined : t('permits.order', 'Valid-to must not be before valid-from')} />
+          <DateField label={t('permits.validFrom', 'Valid from')} value={fromDate} onChange={setFromDate} fullWidth />
+          <TextField label={t('permits.fromTime', 'From time')} type="time" value={from} onChange={setFrom} required error={isoDay.test(fromDate) && !validFrom ? t("form.invalidWallTime", "This time does not exist in the organisation timezone") : undefined} />
+          <DateField label={t('permits.validTo', 'Valid to')} value={toDate} onChange={setToDate} fullWidth error={validFrom && validTo && !orderOk ? t('permits.order', 'Valid-to must not be before valid-from') : undefined} />
+          <TextField label={t('permits.toTime', 'To time')} type="time" value={to} onChange={setTo} required error={isoDay.test(toDate) && !validTo ? t("form.invalidWallTime", "This time does not exist in the organisation timezone") : undefined} />
           <TextField label={t('permits.issuer', 'Issued by')} value={issuedBy} onChange={setIssuedBy} />
           <div className="sm:col-span-2"><Button type="submit" variant="primary" disabled={!ok || m.savePermit.isPending} data-testid="safety-permit-add">{t('permits.add', 'Add permit')}</Button></div>
         </form>

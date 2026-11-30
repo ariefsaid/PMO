@@ -115,7 +115,9 @@
     "type": "Jenis izin",
     "typeNone": "Tanpa jenis",
     "validFrom": "Berlaku dari",
-    "validTo": "Berlaku sampai"
+    "validTo": "Berlaku sampai",
+    "fromTime": "Jam mulai",
+    "toTime": "Jam selesai"
   },
   "section": {
     "empty": "Tidak ada hari keselamatan dalam 30 hari terakhir",

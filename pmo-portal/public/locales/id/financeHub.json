@@ -138,7 +138,17 @@
         "unknownNote_other": "{{count}} invoice tanpa jumlah dan tidak masuk total",
         "oldestBasis": "sejak tanggal invoice",
         "unknownSupplierInvoices_one": "{{count}} invoice, supplier belum dicatat",
-        "unknownSupplierInvoices_other": "{{count}} invoice, supplier belum dicatat"
+        "unknownSupplierInvoices_other": "{{count}} invoice, supplier belum dicatat",
+        "statusHeader": "Status",
+        "status": {
+          "held": "Ditahan",
+          "scheduled": "Terjadwal",
+          "awaiting": "Menunggu pembayaran"
+        },
+        "statusFilterLabel": "Status tagihan",
+        "statusAll": "Semua status",
+        "noStatusMatch": "Tidak ada invoice supplier yang cocok dengan status ini.",
+        "noStatusOverdueMatch": "Tidak ada invoice supplier di atas 90 hari yang cocok dengan status ini."
       },
       "attention": {
         "finance": "Perlu perhatian",
