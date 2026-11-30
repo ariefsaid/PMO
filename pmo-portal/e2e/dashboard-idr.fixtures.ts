@@ -211,7 +211,10 @@ export async function installIdrDashboardFixture(page: Page) {
   await page.route('**/rest/v1/rpc/my_home_needs*', (route) => rewriteRead(route, (body) => {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
     const snapshot = body as { sources?: Record<string, unknown> };
-    if (!snapshot.sources || !('dashboard' in snapshot.sources)) return body;
+    if (!snapshot.sources) return body;
+    // The PM home reads its projects from the snapshot, not get_pm_dashboard_projects: same IDR fixture; no budget positions exist for it.
+    if ('pmProjects' in snapshot.sources) return { ...snapshot, sources: { ...snapshot.sources, pmProjects, pmBudgetPositions: {} } };
+    if (!('dashboard' in snapshot.sources)) return body;
     return { ...snapshot, sources: { ...snapshot.sources, dashboard: executive } };
   }));
   await page.route('**/rest/v1/rpc/get_finance_hub_figures*', json(financeHubFiguresFixture()));
