@@ -46828,7 +46828,10 @@
       "arguments": "p_kinds text[], p_ids text[]",
       "argumentNames": [
         "p_kinds",
-        "p_ids"
+        "p_ids",
+        "kind",
+        "record_id",
+        "route"
       ],
       "execute": true
     },
