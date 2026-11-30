@@ -116,6 +116,17 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     expect(await screen.findByText('ISS-1')).toBeInTheDocument();
     await waitFor(() => expect(master.listKeepers).toHaveBeenCalledTimes(1));
   });
+  it('1201 a draft keeps the place of its action while the keeper list is read, then shows Post there', async () => {
+    let release: (rows: unknown[]) => void = () => undefined;
+    master.listKeepers.mockReturnValue(new Promise((r) => { release = r; }));
+    documents.get.mockResolvedValue(adjDraft());
+    renderPage('Project Manager');
+    expect(await screen.findByTestId('draft-action-space')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
+    release([]);
+    expect(await screen.findByRole('button', { name: 'Post' })).toBeInTheDocument();
+    expect(screen.queryByTestId('draft-action-space')).not.toBeInTheDocument();
+  });
   it('1201 opening the files panel on a posted record reads the keepers once, for the upload right', async () => {
     master.listKeepers.mockResolvedValue([]);
     renderPage('Engineer');
