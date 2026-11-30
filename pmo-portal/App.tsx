@@ -20,7 +20,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/src/lib/queryClient';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
-import { preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadWorkOrder } from '@/src/lib/routeData';
+import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadWorkOrder } from '@/src/lib/routeData';
 import { LoadingFallback } from './components/LoadingFallback';
 import { AuthProvider } from '@/src/auth/AuthProvider';
 import { I18nProvider } from '@/src/lib/i18n/I18nProvider';
@@ -260,9 +260,11 @@ interface PreloadRule {
   data?: (params: Readonly<Record<string, string | undefined>>, context: RouteDataContext, search: URLSearchParams) => void;
 }
 
-/** Every project tab runs the page's project, overview and budget-position reads (ProjectDetail), so a deep link starts them at route entry, alongside the code. */
-const preloadProjectEntry: NonNullable<PreloadRule['data']> = ({ projectId }, { client, orgId, overviewAccess }) => {
-  if (projectId) preloadProjectOverview(client, orgId, projectId, overviewAccess);
+/** Tabs share the header reads; Overview summaries belong to Overview and its activity deep link. */
+const preloadProjectEntry: NonNullable<PreloadRule['data']> = ({ projectId, tab }, { client, orgId, overviewAccess }) => {
+  if (!projectId) return;
+  if (tab === 'activity' || tab === 'history') preloadProjectOverview(client, orgId, projectId, overviewAccess);
+  else preloadProjectHeader(client, orgId, projectId, overviewAccess);
 };
 
 const PRELOAD_RULES: PreloadRule[] = [
