@@ -746,13 +746,30 @@ export const ProcurementLedger: React.FC<ProcurementLedgerProps> = ({
           busy={captureBusy}
           onCreate={handleCreate}
         />
-        {heldBills.map((invoice) => (
+        {heldBills.map((invoice) => {
+          // #3144: name what is missing and put the fixing action beside it (no hunting through a row menu).
+          const match = billMatches[matchedBills.indexOf(invoice)]?.data;
+          const reasonTexts: Record<string, string> = {
+            no_lines: t('procurement:threeWayMatch.reason.noLines', 'No match lines recorded'),
+            amount_mismatch: t('procurement:threeWayMatch.reason.amountMismatch', 'Bill amount differs from its lines'),
+            not_on_order: t('procurement:threeWayMatch.reason.notOnOrder', 'Not on the order'),
+            over_received: t('procurement:threeWayMatch.reason.overReceived', 'Billed more than received'),
+            over_ordered: t('procurement:threeWayMatch.reason.overOrdered', 'Billed more than ordered'),
+            price_variance: t('procurement:threeWayMatch.reason.priceVariance', 'Rate above the order rate'),
+          };
+          const reasons = [...new Set([...(match?.reasons ?? []), ...(match?.lines ?? []).flatMap((line) => line.reasons)])];
+          const receipt = rows.find((row) => row.type === 'GR');
+          const mayRecordReceipt = canEditLines && purchaseOpen && !detail.is_subcontract && !!receipt && reasons.includes('over_received');
+          return (
           <div key={invoice.id} role="status" data-testid={`bill-match-held-${invoice.id}`} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-destructive-text">{t('procurement:threeWayMatch.heldNotice', '{{bill}} is held by the three-way match, so payments wait.', { bill: billLabel(invoice) })}</span>
+            {reasons.length > 0 && <span className="text-muted-foreground">{reasons.map((reason) => reasonTexts[reason]).join(' · ')}</span>}
+            {mayRecordReceipt && receipt && <Button variant="outline" size="sm" onClick={() => setLinesFor({ kind: 'receipt', id: receipt.recordId, label: receipt.systemNumber ?? t('procurement:threeWayMatch.lines.receiptFallback', 'Goods receipt') })}>{t('procurement:threeWayMatch.lines.receiptAction', 'Record received quantities')}</Button>}
             <Button variant="outline" size="sm" onClick={() => setMatchFor({ id: invoice.id, label: billLabel(invoice) })}>{t('procurement:threeWayMatch.review', 'Review match')}</Button>
             {billLinesEditable(invoice, matchedBills.indexOf(invoice)) && <Button variant="outline" size="sm" onClick={() => setLinesFor({ kind: 'bill', id: invoice.id, label: billLabel(invoice) })}>{t('procurement:threeWayMatch.lines.billAction', 'Edit bill lines')}</Button>}
           </div>
-        ))}
+          );
+        })}
         {billsHiddenForRole && (
           <p className="mt-3 text-sm text-muted-foreground" data-testid="ledger-bills-hidden-note">
             {t('procurement:ledger.billsHiddenForRole', 'Supplier invoices and payments are not shown for your role.')}
