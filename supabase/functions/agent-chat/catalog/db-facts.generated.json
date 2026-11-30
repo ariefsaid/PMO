@@ -42418,6 +42418,17 @@
     },
     {
       "schema": "public",
+      "name": "billing_entry_links",
+      "arguments": "",
+      "argumentNames": [
+        "has_plan_candidates",
+        "has_board_claims",
+        "has_plan_settings"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "billing_plan_candidates",
       "arguments": "p_project uuid DEFAULT NULL::uuid",
       "argumentNames": [

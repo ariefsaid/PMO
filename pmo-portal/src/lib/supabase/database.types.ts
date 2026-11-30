@@ -30753,6 +30753,14 @@ export type Database = {
         }[]
       }
       billing_claim_invoiced: { Args: { p_claim: string }; Returns: boolean }
+      billing_entry_links: {
+        Args: never
+        Returns: {
+          has_board_claims: boolean
+          has_plan_candidates: boolean
+          has_plan_settings: boolean
+        }[]
+      }
       billing_plan_candidates: {
         Args: { p_project?: string }
         Returns: {

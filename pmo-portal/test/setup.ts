@@ -67,6 +67,7 @@ vi.mock('@/pages/project-detail/WorkOrderPlanVsActual', () => ({
 vi.mock('@/pages/project-detail/DisciplineProfit', () => ({ default: () => null }));
 vi.mock('@/pages/project-detail/EarnedBilledProfit', () => ({ default: () => null })); // #2733
 vi.mock('@/pages/ManagementPackEarned', () => ({ default: () => null })); // #2733
+vi.mock('@/src/hooks/useManagementPackEarned', () => ({ useManagementPackEarned: vi.fn(() => ({})) })); // its reads belong to the table
 vi.mock('@/pages/project-detail/BoqDisciplinePicker', () => ({ default: () => null }));
 vi.mock('@/pages/admin/OrgDisciplineProfit', () => ({ default: () => null }));
 
