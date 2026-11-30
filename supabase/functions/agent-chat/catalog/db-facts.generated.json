@@ -47738,6 +47738,15 @@
     },
     {
       "schema": "public",
+      "name": "guard_incident_file_size",
+      "arguments": "p_path text",
+      "argumentNames": [
+        "p_path"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "guard_incident_issue_fields",
       "arguments": "",
       "argumentNames": null,
@@ -52879,6 +52888,17 @@
         "claim_id",
         "step_name",
         "days_over"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "payables_bill_hold",
+      "arguments": "p_procurement_ids uuid[]",
+      "argumentNames": [
+        "p_procurement_ids",
+        "procurement_id",
+        "has_held_bill"
       ],
       "execute": true
     },
