@@ -1,5 +1,20 @@
 -- S26: frozen pre-change bodies; compare exact JSON, text numerics, NULLs and error diagnostics.
 -- Synthetic fixtures deliberately bypass write guards to exercise historical ERP states; reads use real RLS.
+-- The same role/edge-case matrix runs in CI with compact volumes. The manual performance proof sets
+-- s26_heavy=true before including this file: 500 projects / 812 invoices / 405 receipts / 5,000 snapshot rows.
+\if :{?s26_heavy}
+\else
+\set s26_heavy false
+\endif
+\if :s26_heavy
+\set s26_projects 500
+\set s26_invoices 400
+\set s26_receipts 200
+\else
+\set s26_projects 12
+\set s26_invoices 24
+\set s26_receipts 12
+\endif
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -1035,27 +1050,27 @@ select '28940000-0000-0000-0000-000000000001',md5('s26-native-receipt')::uuid,md
 -- Imported receipts exercise the JSON identity joins as well as native allocations.
 insert into sales_invoices(id,org_id,project_id,si_number,invoice_date,amount,tax_treatment,tax_amount,currency,status,erp_docstatus,erp_outstanding_amount)
 select md5('s26-import-invoice-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-project-'||(1+n%12))::uuid,
-'S26-IMPORT-'||n,'2026-11-02',100,'inclusive',0,'IDR','Submitted',1,50 from generate_series(1,400)n;
+'S26-IMPORT-'||n,'2026-11-02',100,'inclusive',0,'IDR','Submitted',1,50 from generate_series(1,:s26_invoices)n;
 insert into incoming_payments(id,org_id,ip_number,amount,received_amount,withheld_amount,currency,status,erp_docstatus,allocation_details)
 select md5('s26-import-receipt-'||n)::uuid,'28940000-0000-0000-0000-000000000001','S26-IP-'||n,100,100,0,'IDR','Paid',1,
 jsonb_build_array(jsonb_build_object('invoice_id',md5('s26-import-invoice-'||(2*n-1))::uuid,'invoice_number',null,'amount','50.00','currency','IDR'),
-jsonb_build_object('invoice_id',md5('s26-import-invoice-'||(2*n))::uuid,'invoice_number',null,'amount','50.00','currency','IDR')) from generate_series(1,200)n;
+jsonb_build_object('invoice_id',md5('s26-import-invoice-'||(2*n))::uuid,'invoice_number',null,'amount','50.00','currency','IDR')) from generate_series(1,:s26_receipts)n;
 -- Production-shaped money volume in addition to the edge-case rows above.
 insert into sales_invoices(id,org_id,project_id,customer_id,invoice_date,amount,tax_treatment,tax_amount,currency,status,pmo_native,native_lines,erp_outstanding_amount)
 select md5('s26-heavy-invoice-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-project-'||(1+n%12))::uuid,
-md5('s26-customer')::uuid,'2026-11-02',100,'inclusive',0,'IDR','Unpaid',true,'[]'::jsonb,50 from generate_series(1,400)n;
+md5('s26-customer')::uuid,'2026-11-02',100,'inclusive',0,'IDR','Unpaid',true,'[]'::jsonb,50 from generate_series(1,:s26_invoices)n;
 insert into incoming_payments(id,org_id,customer_id,amount,received_amount,withheld_amount,currency,status,pmo_native)
-select md5('s26-heavy-receipt-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-customer')::uuid,100,100,0,'IDR','Paid',true from generate_series(1,200)n;
+select md5('s26-heavy-receipt-'||n)::uuid,'28940000-0000-0000-0000-000000000001',md5('s26-customer')::uuid,100,100,0,'IDR','Paid',true from generate_series(1,:s26_receipts)n;
 insert into incoming_payment_allocations(org_id,incoming_payment_id,sales_invoice_id,amount,cash_amount,withheld_amount,currency,request_id)
-select '28940000-0000-0000-0000-000000000001',md5('s26-heavy-receipt-'||((n+1)/2))::uuid,md5('s26-heavy-invoice-'||n)::uuid,50,50,0,'IDR',md5('s26-heavy-apply-'||((n+1)/2))::uuid from generate_series(1,400)n;
+select '28940000-0000-0000-0000-000000000001',md5('s26-heavy-receipt-'||((n+1)/2))::uuid,md5('s26-heavy-invoice-'||n)::uuid,50,50,0,'IDR',md5('s26-heavy-apply-'||((n+1)/2))::uuid from generate_series(1,:s26_invoices)n;
 insert into projects(id,org_id,name,pmo_project_number,currency,status)
-select md5('s26-project-'||n)::uuid,'28940000-0000-0000-0000-000000000001','S26 background '||n,'S26-'||n,'IDR','Ongoing Project' from generate_series(13,500)n;
+select md5('s26-project-'||n)::uuid,'28940000-0000-0000-0000-000000000001','S26 background '||n,'S26-'||n,'IDR','Ongoing Project' from generate_series(13,:s26_projects)n;
 insert into budget_category_account_map(org_id,category,erp_account,is_push_target)
 select '28940000-0000-0000-0000-000000000001',c,'S26-'||c,true from unnest(enum_range(null::budget_category))c;
 insert into erp_actuals_snapshot(org_id,project_id,account,fiscal_year,net,as_of,snapshot_id,created_at)
 select '28940000-0000-0000-0000-000000000001',md5('s26-project-'||n)::uuid,'S26-'||c,'2026',
 case when n=2 and c='Labor' then null else (n*100.01)::numeric end,'2026-11-30',md5('s26-generation')::uuid,'2026-11-30'
-from generate_series(1,500)n cross join unnest(enum_range(null::budget_category))c;
+from generate_series(1,:s26_projects)n cross join unnest(enum_range(null::budget_category))c;
 
 set local session_replication_role=origin;
 
@@ -1120,6 +1135,7 @@ select is(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as p
  'AC-S26-SCOPE deputy cannot read other project');
 reset role;
 
+\if :s26_heavy
 create temp table s26_timings(label text,run int,ms numeric);
 grant all on s26_timings to authenticated;
 do $measure$
@@ -1149,5 +1165,6 @@ end loop; end $$;
 select ok(percentile_cont(0.5) within group(order by ms) < case when label like '%positions-all%' then 300 else 100 end,
  'AC-S26-LATENCY '||label) from s26_timings where label like '% new' group by label order by label;
 
+\endif
 select * from finish();
 rollback;
