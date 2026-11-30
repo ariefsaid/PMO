@@ -1072,7 +1072,7 @@ select '28940000-0000-0000-0000-000000000001',c,'S26-'||c,true from unnest(enum_
 insert into erp_actuals_snapshot(org_id,project_id,account,fiscal_year,net,as_of,snapshot_id,created_at)
 select '28940000-0000-0000-0000-000000000001',md5('s26-project-'||n)::uuid,'S26-'||c,'2026',
 case when n=2 and c='Labor' then null else (n*100.01)::numeric end,'2026-11-30',md5('s26-generation')::uuid,'2026-11-30'
-from generate_series(1,:s26_projects)n cross join unnest(enum_range(null::budget_category))c;
+from generate_series(1,12)n cross join unnest(enum_range(null::budget_category))c;
 
 set local session_replication_role=origin;
 
@@ -1154,6 +1154,14 @@ select ok(not has_function_privilege('authenticated','public.equipment_charge_pr
  'AC-S26-PRIVATE equipment core stays unavailable to clients');
 
 \if :s26_heavy
+-- The role matrix above covers every role on the money-heavy domain. Grow snapshot volume for the
+-- three-role stress proof and timings afterward, so the quadratic frozen oracle runs a bounded number of times.
+set local session_replication_role=replica;
+insert into erp_actuals_snapshot(org_id,project_id,account,fiscal_year,net,as_of,snapshot_id,created_at)
+select '28940000-0000-0000-0000-000000000001',md5('s26-project-'||n)::uuid,'S26-'||c,'2026',
+(n*100.01)::numeric,'2026-11-30',md5('s26-generation')::uuid,'2026-11-30'
+from generate_series(13,:s26_projects)n cross join unnest(enum_range(null::budget_category))c;
+set local session_replication_role=origin;
 create temp table s26_timings(label text,run int,ms numeric);
 grant all on s26_timings to authenticated;
 do $measure$
