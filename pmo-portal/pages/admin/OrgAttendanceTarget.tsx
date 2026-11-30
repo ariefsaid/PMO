@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, FieldError, ListState, TextField, useToast } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
@@ -25,10 +25,6 @@ const OrgAttendanceTarget: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const shown = draft ?? (saved === null ? '' : String(saved));
 
-  useEffect(() => {
-    if (query.isSuccess) setDraft(null);
-  }, [query.isSuccess, saved]);
-
   if (!canManage) return null;
 
   const parse = (): number | null => {
@@ -45,6 +41,7 @@ const OrgAttendanceTarget: React.FC = () => {
     if (issue === 'precision') { setError(t('administration:admin.attendanceTarget.precision', 'Give the target at most two decimals.')); return; }
     try {
       await mutation.mutateAsync(value);
+      setDraft(null);
       toast(t('administration:admin.attendanceTarget.saved', 'Attendance target saved'), undefined, 'success');
     } catch (err) {
       const { headline, detail } = classifyMutationError(err);

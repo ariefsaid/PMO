@@ -379,7 +379,11 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     const region = scrollRegionRef.current;
     if (!region) return;
     const reveal = () => {
-      const active = region.querySelector<HTMLElement>('a[aria-current="page"]');
+      // Late entitlement reads re-run this effect: never pull the scroll away from a destination the keyboard is on.
+      const focused = document.activeElement;
+      const active = focused instanceof HTMLElement && focused !== region && region.contains(focused)
+        ? focused
+        : region.querySelector<HTMLElement>('a[aria-current="page"]');
       if (!active) return false;
       active.scrollIntoView?.({ block: 'nearest' });
       return true;

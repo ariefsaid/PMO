@@ -67,6 +67,27 @@ describe('walk fix — menu entries and daily order', () => {
     }
   });
 
+  it('AC-NAV-KB-001: a late entitlement read keeps the scroll on the link the keyboard is on, not the active page', async () => {
+    state.key = 'project_manager';
+    const revealed: HTMLElement[] = [];
+    const previous = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function () { revealed.push(this); };
+    const tree = () => <AuthContext.Provider value={{ currentUser: { id: 'me', org_id: 'org-1', built_in_role: state.key } } as unknown as AuthContextValue}><MemoryRouter initialEntries={['/my-tasks']}><RailDrawerContext.Provider value><Rail /></RailDrawerContext.Provider></MemoryRouter></AuthContext.Provider>;
+    try {
+      const page = render(tree());
+      const active = screen.getByRole('link', { name: 'My Tasks' });
+      const other = screen.getByRole('link', { name: 'Work order' });
+      act(() => other.focus());
+      revealed.length = 0;
+      state.safety = true;
+      page.rerender(tree());
+      await waitFor(() => expect(revealed).toContain(other));
+      expect(revealed).not.toContain(active);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = previous;
+    }
+  });
+
   it('JOB-NAV-WO: every role has a Work orders entry, named by the terminology dictionary', () => {
     state.key = 'project_manager';
     renderRail();
