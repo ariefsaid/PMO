@@ -90,7 +90,15 @@
       "total": "Total ditagih"
     },
     "openContract": "Klaim dan invoice",
-    "invoicesTitle": "Invoice"
+    "invoicesTitle": "Invoice",
+    "doneNotClaimed": {
+      "title": "Selesai, belum diklaim",
+      "loadError": "Pekerjaan yang belum diklaim tidak dapat dimuat",
+      "allClaimed": "Semua pekerjaan yang diterima pada SPK ini sudah diklaim.",
+      "leftToClaim": "Sisa untuk diklaim",
+      "unclaimedQty": "{{qty}} {{unit}} diterima, belum diklaim",
+      "moneyOnly": "Tanpa baris kontrak"
+    }
   },
   "documents": {
     "title": "Dokumen",

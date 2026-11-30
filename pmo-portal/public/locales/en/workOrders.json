@@ -90,7 +90,15 @@
       "total": "Total billed"
     },
     "openContract": "Claims and invoices",
-    "invoicesTitle": "Invoices"
+    "invoicesTitle": "Invoices",
+    "doneNotClaimed": {
+      "title": "Done, not yet claimed",
+      "loadError": "Couldn't load the work not yet claimed",
+      "allClaimed": "All accepted work on this work order is claimed.",
+      "leftToClaim": "Left to claim",
+      "unclaimedQty": "{{qty}} {{unit}} accepted, not claimed",
+      "moneyOnly": "No contract lines"
+    }
   },
   "documents": {
     "title": "Documents",
