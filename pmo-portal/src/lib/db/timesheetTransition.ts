@@ -165,6 +165,18 @@ export async function listTimesheetsAwaitingApproval(
     const res = await query.limit(limit);
     return { data: res.data as unknown as TimesheetAwaitingApproval[] | null, error: res.error };
   });
+  return finishAwaitingApproval(data, selfId, viewerRole);
+}
+
+/**
+ * What the manager queue does with the rows it read: newest week first, only the sheets the viewer may decide, hours as numbers.
+ * Shared with the Approvals inbox (`approvals_inbox()`), which reads the same rows in one request.
+ */
+export function finishAwaitingApproval(
+  data: TimesheetAwaitingApproval[],
+  selfId: string,
+  viewerRole: TimesheetApprovalViewerRole | null,
+): TimesheetAwaitingApproval[] {
   data.sort((a, b) => b.week_start_date.localeCompare(a.week_start_date) || a.id.localeCompare(b.id));
   // Mirror the RPC's approve authority locally so the queue never advertises an action the server
   // will reject. A missing owner join fails closed rather than being treated as a null manager.
@@ -315,4 +327,22 @@ export async function listReopenableApprovedTimesheets(
     entries: sheet.entries.map(e => ({ ...e, hours: Number(e.hours) })),
     pushCommandState: stateById.get(sheet.id) ?? null,
   }));
+}
+
+/**
+ * The Approvals inbox's form of the same read: the rows and each sheet's in-flight push state arrive together
+ * (`push_command_state`), so only the viewer's own record-level filter and the shape remain.
+ */
+export function finishReopenableApproved(
+  rows: Array<ReopenableApprovedTimesheet & { push_command_state?: string | null }>,
+  selfId: string,
+  viewerRole: TimesheetApprovalViewerRole | null,
+): ReopenableApprovedTimesheet[] {
+  return rows
+    .filter(sheet => canDecideTimesheet(sheet, selfId, viewerRole))
+    .map(({ push_command_state: pushState, ...sheet }) => ({
+      ...sheet,
+      entries: sheet.entries.map(e => ({ ...e, hours: Number(e.hours) })),
+      pushCommandState: pushState ?? null,
+    }));
 }

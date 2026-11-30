@@ -157,6 +157,11 @@ export async function listWorkOrderBoq(workOrderId: string): Promise<BoqItemRow[
 export async function listAcceptancesAwaitingConfirmation(): Promise<AcceptanceAwaitingConfirmationRow[]> {
   const rows = await fetchAllPages<AcceptanceAwaitingConfirmationRow>((from, to) =>
     supabase.rpc('acceptances_awaiting_my_confirmation').range(from, to));
+  return sortAcceptancesAwaiting(rows);
+}
+
+/** Oldest prepared first, id as the tie-break (also what the Approvals inbox reads once for every kind). */
+export function sortAcceptancesAwaiting(rows: AcceptanceAwaitingConfirmationRow[]): AcceptanceAwaitingConfirmationRow[] {
   return [...rows].sort((a, b) => a.prepared_at.localeCompare(b.prepared_at) || a.id.localeCompare(b.id));
 }
 
