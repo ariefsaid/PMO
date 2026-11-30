@@ -514,10 +514,13 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
                     {entry.ledger && <>
                       {workOrderLinks[entry.ledger.recordId] && <p>{t('timeline.workOrder', 'Work order')} · <Link className="underline" to={`/work-orders/${workOrderLinks[entry.ledger.recordId].id}`}>{workOrderLinks[entry.ledger.recordId].label}</Link></p>}
                       {entry.ledger.groupRef && <p>{t('timeline.groupRef', 'Group ref')} · {entry.ledger.groupRef}</p>}
-                      {filesWanted && (() => {
+                      {(() => {
                         const phase = phaseByType[entry.ledger.type];
+                        const canWrite = canWriteFiles || (phase === 'purchase_request' && canWriteRequestFiles);
+                        // The attach action stays mounted for a writer, as a closed entry offered it before the read cut; the reads wait for an open.
+                        if (!filesWanted && !canWrite) return null;
                         const files = filesBatch.data?.[procurementFileParentKey(phase, entry.ledger.recordId)];
-                        return <ProcurementFilesSubsection phase={phase} parentId={entry.ledger.recordId} procurementId={procurement.id} canWrite={canWriteFiles || (phase === 'purchase_request' && canWriteRequestFiles)} canRemove={canWriteFiles} uploadedById={uploadedById} files={files ?? []} loading={files === undefined && !filesBatch.isError} failed={files === null || (files === undefined && filesBatch.isError)} />;
+                        return <ProcurementFilesSubsection phase={phase} parentId={entry.ledger.recordId} procurementId={procurement.id} deferReads={!filesWanted} canWrite={canWrite} canRemove={canWriteFiles} uploadedById={uploadedById} files={files ?? []} loading={files === undefined && !filesBatch.isError} failed={files === null || (files === undefined && filesBatch.isError)} />;
                       })()}
                     </>}
                   </div>

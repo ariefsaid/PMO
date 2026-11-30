@@ -10,10 +10,12 @@ import type { UploadFailureKind } from '@/src/lib/m365/uploadClient';
  */
 export type UploadDestination = { kind: 'microsoft' } | { kind: 'private' } | { kind: 'unknown' };
 
-export function useUploadDestination(): UploadDestination {
+/** `enabled: false` starts no read and answers `unknown` (the attach control stays disabled until the destination is read). */
+export function useUploadDestination({ enabled = true }: { enabled?: boolean } = {}): UploadDestination {
   const m365 = useFeature('m365_integration');
-  const { defaultLibrary, isPending, defaultError } = useMicrosoftDocuments();
+  const { defaultLibrary, isPending, defaultError } = useMicrosoftDocuments({ enabled });
   if (!m365) return { kind: 'private' };
+  if (!enabled) return { kind: 'unknown' };
   // Only the org default decides the destination; a connection status failure is reported by the upload itself.
   if (defaultError || isPending) return { kind: 'unknown' };
   return defaultLibrary ? { kind: 'microsoft' } : { kind: 'private' };
