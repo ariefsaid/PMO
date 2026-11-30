@@ -166,8 +166,8 @@ insert into organizations (id, name, default_currency, hide_prices_from_requeste
   ('29110000-0000-0000-0000-00000000000d','2911 org D','USD',true,true);
 insert into org_plans (org_id, plan_id) values ('29110000-0000-0000-0000-00000000000d','enterprise');
 insert into org_features (org_id, feature_key, enabled) values ('29110000-0000-0000-0000-00000000000d','procurement',true);
--- the field role that may not see prices (as 2700 withdraws the equipment officer's grant, inside this rolled-back test)
-delete from built_in_role_capabilities where role_key = 'equipment_officer' and capability = 'sees_prices';
+-- a Project-Manager-level role that may not see prices (as 2784 withdraws the Construction Manager's grant, inside this rolled-back test)
+delete from built_in_role_capabilities where role_key = 'construction_manager' and capability = 'sees_prices';
 insert into auth.users (id, email) values
   ('29110000-0000-0000-0000-0000000000d1','inbox-d-admin@example.test'),
   ('29110000-0000-0000-0000-0000000000d2','inbox-d-pm-field@example.test'),
@@ -176,7 +176,7 @@ insert into profiles (id, org_id, full_name, email, role, status) values
   ('29110000-0000-0000-0000-0000000000d1','29110000-0000-0000-0000-00000000000d','D Admin','inbox-d-admin@example.test','Admin','active'),
   ('29110000-0000-0000-0000-0000000000d2','29110000-0000-0000-0000-00000000000d','D PM field','inbox-d-pm-field@example.test','Project Manager','active'),
   ('29110000-0000-0000-0000-0000000000d3','29110000-0000-0000-0000-00000000000d','D Finance','inbox-d-fin@example.test','Finance','active');
-update profiles set built_in_role = 'equipment_officer' where id = '29110000-0000-0000-0000-0000000000d2';
+update profiles set built_in_role = 'construction_manager' where id = '29110000-0000-0000-0000-0000000000d2';
 insert into companies (id, org_id, name, type) values ('29110000-0000-0000-0000-0000000000d4','29110000-0000-0000-0000-00000000000d','D vendor','Vendor');
 insert into projects (id, org_id, name, status, currency) values
   ('29110000-0000-0000-0000-0000000000d5','29110000-0000-0000-0000-00000000000d','2911 D project','Ongoing Project','USD');
@@ -437,7 +437,7 @@ select is((select r -> 'mirror' ->> 'ts_number' from jsonb_array_elements(public
 select is((select r ->> 'push_command_state' from jsonb_array_elements(public.approvals_inbox() -> 'reopenable') r where r ->> 'id' = '29110000-0000-0000-0000-0000000000e1'), 'pending', 'a push still in flight shows its command state (a settled one does not)');
 select is((public.approvals_inbox() -> 'pushes' -> 0 ->> 'owner_name') || '/' || (public.approvals_inbox() -> 'pushes' -> 0 ->> 'push_state'), 'A Eng/failed', 'Admin: the failed ERP push names its sheet''s owner');
 set local request.jwt.claims = '{"sub":"29110000-0000-0000-0000-0000000000a2","role":"authenticated"}';
-select is(jsonb_array_length(public.approvals_inbox() -> 'timesheets'), 1, 'Executive: only the unmanaged owner''s sheet');
+select is(jsonb_array_length(public.approvals_inbox() -> 'timesheets'), 2, 'Executive: the sheets of the two unmanaged owners (the Admin''s own sheet is theirs to decide)');
 set local request.jwt.claims = '{"sub":"29110000-0000-0000-0000-0000000000a3","role":"authenticated"}';
 select is(jsonb_array_length(public.approvals_inbox() -> 'timesheets'), 1, 'Project Manager: only the sheet of the person they manage');
 set local request.jwt.claims = '{"sub":"29110000-0000-0000-0000-0000000000a5","role":"authenticated"}';
