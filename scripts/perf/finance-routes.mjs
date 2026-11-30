@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global window, document, location, MutationObserver */ // INIT and the evaluate callbacks run in the page
 // Finance routes (speed build 6): cold and warm opens of /finance, /finance/reports and /finance/receivables, a copy of pb1-routes.mjs
 // (branch tmp/pb1-baseline) with the account and routes of the Finance role. pb1: cold and warm opens of selected routes on a throttled phone profile (4x CPU, Chrome DevTools Fast 4G),
 // one signed-in job role per route, on the LOCAL stack seeded by large-org-seed.sql + large-org-field-seed.sql.
@@ -11,7 +12,6 @@
 import { createRequire } from 'node:module';
 import { mkdirSync, appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createHash } from 'node:crypto';
 const require = createRequire(resolve('pmo-portal/package.json'));
 const { chromium } = require('playwright');
 const base = process.env.PB1_URL ?? 'http://127.0.0.1:3219';
@@ -21,7 +21,6 @@ const ONLY = process.env.PB1_ONLY?.split(',');
 const API = process.env.PB1_API ?? 'http://127.0.0.1:54321', ANON = process.env.SUPABASE_ANON_KEY;
 if (!['127.0.0.1', 'localhost'].includes(new URL(base).hostname)) throw Error('local only');
 mkdirSync(out, { recursive: true });
-const sid = (n) => { const h = createHash('md5').update(n).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
 
 
 const FINA = [process.env.FIN_EMAIL ?? 'finance@acme.test', 0];
@@ -46,18 +45,13 @@ async function login([role, n]) {
   await fetch(`${API}/rest/v1/profiles?id=eq.${sess.user.id}`, { method: 'PATCH', headers: { apikey: ANON, authorization: `Bearer ${sess.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify({ locale: 'id' }) });
   return (states[k] = { st, uid: sess.user.id, token: sess.access_token });
 }
-async function projectId() {
-  const a = await login(PM);
-  const r = await (await fetch(`${API}/rest/v1/work_orders?select=project_id&id=eq.${wo(241)}`, { headers: { apikey: ANON, authorization: `Bearer ${a.token}` } })).json();
-  return r[0]?.project_id;
-}
 const PROJECT = null;
 
 const INIT = () => {
   const p = (window.__p = { lcp: 0, fcp: 0, h1: null, lastMut: 0, long: [] });
-  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => (p.lcp = e.startTime))).observe({ type: 'largest-contentful-paint', buffered: true }); } catch {}
-  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => p.long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true }); } catch {}
-  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => e.name === 'first-contentful-paint' && (p.fcp = e.startTime))).observe({ type: 'paint', buffered: true }); } catch {}
+  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => (p.lcp = e.startTime))).observe({ type: 'largest-contentful-paint', buffered: true }); } catch { /* observer type unsupported in this browser */ }
+  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => p.long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true }); } catch { /* observer type unsupported in this browser */ }
+  try { new PerformanceObserver((l) => l.getEntries().forEach((e) => e.name === 'first-contentful-paint' && (p.fcp = e.startTime))).observe({ type: 'paint', buffered: true }); } catch { /* observer type unsupported in this browser */ }
   const chk = () => { p.lastMut = performance.now(); if (p.h1 == null) { const h = document.querySelector('main h1:not(.sr-only), h1:not(.sr-only)'); if (h && h.getBoundingClientRect().height > 0 && h.textContent.trim()) p.h1 = performance.now(); } };
   new MutationObserver(chk).observe(document, { subtree: true, childList: true, characterData: true });
 };
@@ -79,7 +73,7 @@ async function open(ctx, url, temp) {
   let ok = false;
   while (performance.now() - began < 45000) {
     await new Promise((r) => setTimeout(r, 250));
-    let sinceMut = 1e9; try { sinceMut = await page.evaluate(() => (window.__p?.lastMut ? performance.now() - window.__p.lastMut : 1e9)); } catch { continue; }
+    let sinceMut; try { sinceMut = await page.evaluate(() => (window.__p?.lastMut ? performance.now() - window.__p.lastMut : 1e9)); } catch { continue; }
     if (inflight <= 0 && performance.now() - lastNet > 1500 && sinceMut > 1500 && performance.now() - began > 2500) { ok = true; break; }
   }
   const d = await page.evaluate(() => ({ ...window.__p, path: location.pathname, title: document.title, h1t: document.querySelector('h1')?.textContent?.trim().slice(0, 60), body: document.body.innerText.length, err: /something went wrong|error/i.test(document.body.innerText.slice(0, 3000)) }));
