@@ -36,25 +36,33 @@ export const WorkOrderSupplyWarning: React.FC<{ workOrderId: string; projectId: 
 };
 
 /** Walk PU18: the same warning on a purchase from a supplier marked at risk or inactive (the record the buyer opens). */
-const SupplierRiskNoteBody: React.FC<{ supplierId: string }> = ({ supplierId }) => {
+const SupplierRiskLine: React.FC<{ supplierId: string; name: string; status: string | null | undefined }> = ({ supplierId, name, status }) => {
   const { t } = useTranslation('supplyRisk');
-  const supplier = useCompany(supplierId).data;
-  const status = supplier?.supply_risk_status;
-  if (!supplier || (status !== 'at_risk' && status !== 'inactive')) return null;
+  if (status !== 'at_risk' && status !== 'inactive') return null;
   return (
     <p role="note" className="text-control text-warning-foreground" data-testid="supply-risk-purchase-warning">
       <strong className="font-semibold">{t('warning.lead', 'Supplier warning')}</strong>
       {': '}
-      <Link to={`/companies/${supplier.id}`} className="underline underline-offset-2">{supplier.name}</Link>
+      <Link to={`/companies/${supplierId}`} className="underline underline-offset-2">{name}</Link>
       {' '}
       {t('warning.purchaseBody', 'is {{status}}.', { status: supplyRiskLabel(t as never, status).toLowerCase() })}
     </p>
   );
 };
 
-/** Renders nothing outside the auth and query providers (bare renders of the page in unit tests). */
-export const SupplierRiskNote: React.FC<{ supplierId: string }> = (props) => {
+const SupplierRiskNoteBody: React.FC<{ supplierId: string }> = ({ supplierId }) => {
+  const supplier = useCompany(supplierId).data;
+  if (!supplier) return null;
+  return <SupplierRiskLine supplierId={supplier.id} name={supplier.name} status={supplier.supply_risk_status} />;
+};
+
+/**
+ * Renders nothing outside the auth and query providers (bare renders of the page in unit tests). A caller that already holds
+ * the supplier's name and risk status (the purchase read carries them) passes `supplier`, and no read is made.
+ */
+export const SupplierRiskNote: React.FC<{ supplierId: string; supplier?: { name: string; supply_risk_status?: string | null } | null }> = ({ supplierId, supplier }) => {
   const auth = useContext(AuthContext);
   if (!auth) return null;
-  return <SupplierRiskNoteBody {...props} />;
+  if (supplier && supplier.supply_risk_status !== undefined) return <SupplierRiskLine supplierId={supplierId} name={supplier.name} status={supplier.supply_risk_status} />;
+  return <SupplierRiskNoteBody supplierId={supplierId} />;
 };

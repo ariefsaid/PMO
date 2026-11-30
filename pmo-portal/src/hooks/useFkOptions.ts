@@ -28,14 +28,14 @@ const FK_STALE_MS = 5 * 60_000; // FK reference lists change rarely; cache for 5
  * Org-scoped vendor companies as FK options (id→value, name→label). Every option is a supplier, so no
  * type tag rides on the row; a company with a short name keeps its legal name as the sub (AC-NICK-001).
  */
-export function useVendorOptions() {
+export function useVendorOptions(opts?: { enabled?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: ['companies', orgId, 'options'],
     queryFn: () => repositories.company.listOptions(),
     select: (rows) => rows.filter((c) => c.type === 'Vendor').map((c) => ({ value: c.id, label: companyDisplayName(c), ...(c.short_name ? { sub: c.name } : {}) })),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && opts?.enabled !== false,
     staleTime: FK_STALE_MS,
   });
 }

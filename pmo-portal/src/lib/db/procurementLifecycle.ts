@@ -70,6 +70,7 @@ export type ProcurementDetail = Omit<
   'purchase_requests' | 'purchase_orders' | 'receipts' | 'procurement_invoices' | 'payments'
 > & {
   approved_by: { full_name: string } | null;
+  vendor: { name: string; supply_risk_status?: string | null } | null;
   planPurchaseContext?: PlanPurchaseSubmitContext;
   /** Editable line items (CRUD+RBAC Procurement slice) joined into the detail. */
   items: ProcurementItemRow[];
@@ -178,7 +179,8 @@ const detailSelect = (includeQuotations: boolean) => [
   // columns (0 in seed, contradict the dashboards). Include the human PMO number for tax evidence.
   'project:projects(name,short_name,code,pmo_project_number,project_manager_id,status)',
   // status: the tender/pipeline stage the approval panel names beside the project. project_manager_id: the PM-scope check on the record page reads it from here, not from a second project read (#2107; UX scope only, RLS stays the authority).
-  'vendor:companies(name)',
+  // supply_risk_status: the supplier warning on the record reads it here, not from a second read of the company.
+  'vendor:companies(name,supply_risk_status)',
   'requested_by:profiles!procurements_requested_by_id_fkey(full_name)',
   'approved_by:profiles!procurements_approved_by_id_fkey(full_name)',
   'items:procurement_items(*)',

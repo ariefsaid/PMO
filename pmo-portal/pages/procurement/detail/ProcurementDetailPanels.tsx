@@ -19,7 +19,7 @@ import { stageDates, stageForStatus, type StageKey } from '@/src/lib/procurement
 import { computeBudgetSignal } from '@/src/lib/procurement/computeBudgetSignal';
 import { ProcurementFilesSubsection } from '../ProcurementFilesSubsection';
 import { useProcurementFilesBatch } from '@/src/hooks/useProcurementFilesBatch';
-import { procurementFileParentKey } from '@/src/lib/db/procurementFiles';
+import { procurementFileParentKey, type ProcurementFileParent } from '@/src/lib/db/procurementFiles';
 import { recordStatusLabel } from '@/src/lib/procurement/recordStatusLabel';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
@@ -383,6 +383,8 @@ export interface ProcurementTimelineProps {
   workOrderLinks?: Record<string, { id: string; label: string }>;
 }
 
+const NO_PARENTS: readonly ProcurementFileParent[] = [];
+
 export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procurement, ledgerRows, linkedDocuments, isEngineer, canWriteFiles, canWriteRequestFiles = false, uploadedById, onFullHistory, focusedRecordId, workOrderLinks = {} }) => {
   const { t } = useTranslation('procurementRecord');
   const maySeePrices = useMaySeePrices(); // #2699
@@ -446,7 +448,10 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
     () => entries.flatMap((entry) => (entry.ledger ? [{ phase: phaseByType[entry.ledger.type], parentId: entry.ledger.recordId }] : [])),
     [entries],
   );
-  const filesBatch = useProcurementFilesBatch(procurement.id, fileParents);
+  // Closed entries read nothing: the files (and the upload destination their panel resolves) start when an entry first
+  // opens — or at once when the page opened on a focused record, whose entry is already open.
+  const [filesWanted, setFilesWanted] = useState(Boolean(focusedRecordId));
+  const filesBatch = useProcurementFilesBatch(procurement.id, filesWanted ? fileParents : NO_PARENTS);
 
   return (
     <RecordSection
@@ -480,7 +485,7 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
           <ol className="divide-y divide-border/70">
             {visible.map((entry) => (
               <li key={entry.id} id={entry.ledger ? `cost-${entry.ledger.recordId}` : undefined} data-testid="procurement-timeline-row" className="py-2.5 first:pt-0 last:pb-0">
-                <details open={Boolean(focusedRecordId && entry.ledger?.recordId === focusedRecordId) || undefined}>
+                <details open={Boolean(focusedRecordId && entry.ledger?.recordId === focusedRecordId) || undefined} onToggle={(event) => { if (event.currentTarget.open) setFilesWanted(true); }}>
                   <summary className="grid cursor-pointer list-none grid-cols-[20px_92px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring max-[640px]:grid-cols-[20px_minmax(0,1fr)_auto]">
                     <span aria-hidden="true" className={`grid size-5 place-items-center rounded-full ${entry.source === 'accounting-system' ? 'bg-violet/10 text-status-violet-text' : entry.approval ? 'bg-success/10 text-success-text' : 'bg-secondary text-secondary-foreground'}`}>
                       <Icon name={entry.icon} className="size-3.5" />
@@ -509,7 +514,7 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
                     {entry.ledger && <>
                       {workOrderLinks[entry.ledger.recordId] && <p>{t('timeline.workOrder', 'Work order')} · <Link className="underline" to={`/work-orders/${workOrderLinks[entry.ledger.recordId].id}`}>{workOrderLinks[entry.ledger.recordId].label}</Link></p>}
                       {entry.ledger.groupRef && <p>{t('timeline.groupRef', 'Group ref')} · {entry.ledger.groupRef}</p>}
-                      {(() => {
+                      {filesWanted && (() => {
                         const phase = phaseByType[entry.ledger.type];
                         const files = filesBatch.data?.[procurementFileParentKey(phase, entry.ledger.recordId)];
                         return <ProcurementFilesSubsection phase={phase} parentId={entry.ledger.recordId} procurementId={procurement.id} canWrite={canWriteFiles || (phase === 'purchase_request' && canWriteRequestFiles)} canRemove={canWriteFiles} uploadedById={uploadedById} files={files ?? []} loading={files === undefined && !filesBatch.isError} failed={files === null || (files === undefined && filesBatch.isError)} />;
