@@ -48,8 +48,8 @@ const ExpenseClaimNew: React.FC = () => {
   const canCreate = may('create', 'expenseClaim');
   const currentUserId = useAuth().currentUser?.id;
   const projectChoices = useProjectChoices();
-  const { data: claims } = useExpenseClaims({ kind: 'claim' });
-  const { data: advances } = useExpenseClaims({ kind: 'advance' });
+  // One read of the caller's own claims and advances: category precedents and each advance's float use only their own rows.
+  const { data: ownRecords } = useExpenseClaims({ claimantId: currentUserId });
   const capture = useExpenseCapture();
   const { transition } = useExpenseClaimMutations();
   const isDesktop = useIsDesktop();
@@ -86,7 +86,7 @@ const ExpenseClaimNew: React.FC = () => {
   const options = projectChoices.options;
   const categoryPrecedents = useMemo(() => {
     const newestByProject = new Map<string, { budgetCategory: BudgetCategory; sourceTitle: string }>();
-    const ordered = [...(claims?.rows ?? [])].sort((left, right) =>
+    const ordered = [...(ownRecords?.rows ?? []).filter((row) => row.kind === 'claim')].sort((left, right) =>
       right.created_at.localeCompare(left.created_at) || right.id.localeCompare(left.id),
     );
     for (const row of ordered) {
@@ -94,7 +94,7 @@ const ExpenseClaimNew: React.FC = () => {
       newestByProject.set(row.project_id, { budgetCategory: row.budget_category, sourceTitle: row.title });
     }
     return newestByProject;
-  }, [claims?.rows, currentUserId]);
+  }, [ownRecords?.rows, currentUserId]);
   const categories = [{ value: '', label: t('expenses.form.category.none', 'No category') }, ...Constants.public.Enums.budget_category.map((value) => ({ value, label: budgetCategoryLabel(value, t) }))];
   const lineInputs: ExpenseLineInput[] = lines.filter((line) => line.date || line.type || line.description || line.amount).map((line) => ({
     expenseDate: line.date, expenseType: line.type as ExpenseType, description: line.description.trim(), amount: parseMoneyInputAtScale(line.amount, 2) ?? 0,
@@ -103,7 +103,7 @@ const ExpenseClaimNew: React.FC = () => {
   const chargedFloatId = chosenFloat ? floatId : '';
   const unknownCurrency = t('imprest:form.unknownCurrency', 'Unknown');
   // PQ-7: a claim settles only an advance on its own float (or an off-float advance when it is off-float).
-  const advanceFloat = new Map((advances?.rows ?? []).map((row) => [row.id, row.imprest_float_id ?? '']));
+  const advanceFloat = new Map((ownRecords?.rows ?? []).filter((row) => row.kind === 'advance').map((row) => [row.id, row.imprest_float_id ?? '']));
   const advanceOptions = ownAdvances.options.filter((option) => (advanceFloat.get(option.value) ?? '') === chargedFloatId);
   const totalCents = toCents(lineInputs.reduce((sum, line) => sum + line.amount, 0));
   const floatHint = chosenFloat && totalCents > 0 ? {

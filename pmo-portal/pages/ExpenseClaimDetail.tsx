@@ -9,7 +9,6 @@ import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
-import { useProjectChoices } from './expenses/useProjectChoices';
 import {
   useExpenseAdvanceOutstanding, useExpenseClaim, useExpenseClaimLines, useExpenseClaimMutations, useExpenseClaimRoute,
 } from '@/src/hooks/useExpenseClaims';
@@ -25,8 +24,7 @@ import { ExpenseReceiptsCard } from './expenses/ExpenseReceiptsCard';
 import { ExpenseAttributionCard } from './expenses/ExpenseAttributionCard';
 import { canAttributeExpenseClaim } from './expenses/canAttributeExpenseClaim';
 import { ExpensePostingNote, ExpensePostingsCard } from './expenses/ExpensePostingsCard';
-import { ExpenseClaimFormModal } from './expenses/ExpenseClaimFormModal';
-import { useOwnAdvanceOptions } from './expenses/useOwnAdvanceOptions';
+import { ExpenseClaimFormWithChoices } from './expenses/ExpenseClaimFormWithChoices';
 import { expenseKindLabel } from './expenses/expenseLabels';
 
 /** `/expenses/:claimId` (FR-EXP-063..065). Shows only the actions the server would allow; the RPCs decide. */
@@ -44,8 +42,6 @@ const ExpenseClaimDetail: React.FC = () => {
   const outstandingQuery = useExpenseAdvanceOutstanding(claim?.kind === 'advance' ? claim.id : claim?.advance_id ?? null);
   const { update, transition } = useExpenseClaimMutations();
   const { toast } = useToast();
-  const projectChoices = useProjectChoices();
-  const ownAdvances = useOwnAdvanceOptions(claim?.advance_id ?? null);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const backLabel = t('expenses.detail.back', 'Expenses');
@@ -211,12 +207,8 @@ const ExpenseClaimDetail: React.FC = () => {
       </RecordStack>
 
       {editOpen && (
-        <ExpenseClaimFormModal
+        <ExpenseClaimFormWithChoices
           kind={claim.kind}
-          projectOptions={projectChoices.options}
-          projectLoad={projectChoices}
-          advanceOptions={ownAdvances.options}
-          advanceLoad={ownAdvances}
           initial={{
             title: claim.title, projectId: claim.project_id, budgetCategory: claim.budget_category,
             purpose: claim.purpose, amount, advanceId: claim.advance_id, imprestFloatId: claim.imprest_float_id,

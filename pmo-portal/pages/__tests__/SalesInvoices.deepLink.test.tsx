@@ -18,6 +18,7 @@ const hoisted = vi.hoisted(() => ({
   odooUnreachable: false,
   odooCommands: [] as unknown[],
   incomingPaymentsArgs: undefined as unknown[] | undefined,
+  salesInvoicesArgs: undefined as unknown[] | undefined,
   getInvoice: vi.fn(),
   projectOptions: [{ value: 'project-1', label: 'Northwind Build', contractualName: 'Northwind Build', sub: 'NW-1', clientId: 'cust-1', subjectToVat: false, taxRate: null, archived: false, customerContractRef: 'CLIENT-PO-1' }],
   incomingPaymentsState: {
@@ -132,7 +133,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
     return incomingPaymentsState;
   },
   useAssignInvoiceProject: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useSalesInvoices: () => salesInvoicesState,
+  useSalesInvoices: (...args: unknown[]) => { hoisted.salesInvoicesArgs = args; return salesInvoicesState; },
   useRevenueMutations: () => ({
     setReceivedDate: { mutateAsync: hoisted.received, isPending: false },
     setEfaktur: { mutateAsync: vi.fn(), isPending: false },
@@ -268,10 +269,12 @@ describe('SalesInvoices — a paired PMO copy by direct link (ECA-5 M10)', () =>
     expect(await screen.findByText("Couldn't load sales invoices")).toBeInTheDocument();
     expect(screen.queryByText('Invoice not found')).not.toBeInTheDocument();
   });
-  it('does not fetch when the list already holds the invoice', () => {
-    hoisted.getInvoice.mockClear();
+  it('a record address reads its one invoice by id and leaves the whole list unread', async () => {
+    hoisted.getInvoice.mockReset();
+    hoisted.getInvoice.mockResolvedValue({ ...SEED_INVOICES[1] });
     renderAt('/sales-invoices/inv-2');
-    expect(hoisted.getInvoice).not.toHaveBeenCalled();
+    await waitFor(() => expect(hoisted.getInvoice).toHaveBeenCalledWith('inv-2'));
+    expect(hoisted.salesInvoicesArgs?.[1]).toEqual({ enabled: false });
   });
 });
 

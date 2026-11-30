@@ -29,6 +29,7 @@ const h = vi.hoisted(() => ({
   agingRows: [] as Array<Record<string, unknown>>,
   floats: [] as Array<Record<string, unknown>>,
   floatReads: 0,
+  choiceReads: 0,
   userId: 'eng',
   realRole: 'Engineer',
   m: {
@@ -42,7 +43,7 @@ vi.mock('@/src/hooks/useExpenseClaims', () => ({
   useExpenseClaimLines: () => (h.lines ? { data: h.lines, isPending: false, isError: false, isSuccess: true } : { data: [], isPending: false, isError: false }),
   useExpenseClaimRoute: () => ({ data: h.route }),
   useExpenseAdvanceOutstanding: () => ({ data: h.outstanding, isPending: h.outstandingState === 'loading', isError: h.outstandingState === 'error' }),
-  useOwnExpenseAdvances: () => ({ data: { rows: h.agingRows, truncated: false }, isPending: false, isError: false, refetch: vi.fn() }),
+  useOwnExpenseAdvances: () => { h.choiceReads += 1; return { data: { rows: h.agingRows, truncated: false }, isPending: false, isError: false, refetch: vi.fn() }; },
   useExpenseClaimMutations: () => h.m,
 }));
 vi.mock('@/src/hooks/useExpenseReceipts', () => ({
@@ -55,7 +56,7 @@ vi.mock('@/src/hooks/useImprest', () => ({
   useImprestFloatChoices: () => ({ data: [] }),
   useImprestFloat: () => { h.floatReads += 1; return { data: undefined, isPending: false }; },
 }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: h.projects }) }));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => { h.choiceReads += 1; return { data: h.projects }; } }));
 vi.mock('@/src/hooks/useExpensePostingReadiness', () => ({ useExpensePostingReadiness: () => ({ state: 'inactive', retry: vi.fn() }) }));
 // #775 phase B — the Ledger postings card is proven by its own test (AC-EXP-131); it needs a QueryClient this page test does not mount.
 vi.mock('./expenses/ExpensePostingsCard', () => ({ ExpensePostingsCard: () => null, ExpensePostingNote: () => null }));
@@ -91,6 +92,7 @@ beforeEach(() => {
   h.agingRows = [];
   h.floats = [];
   h.floatReads = 0;
+  h.choiceReads = 0;
   h.m.update.mutateAsync.mockReset();
   h.m.update.mutateAsync.mockResolvedValue(undefined);
   h.m.transition.mutateAsync.mockReset();
@@ -111,6 +113,17 @@ const renderAtWithI18n = () =>
   );
 
 describe('ExpenseClaimDetail', () => {
+  it('reads the edit form\'s project and advance choices only when the form opens', async () => {
+    h.claim = base;
+    as('eng', 'Engineer');
+    renderAt();
+    expect(screen.getByRole('button', { name: 'More actions' })).toBeInTheDocument();
+    expect(h.choiceReads).toBe(0);
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit details' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Edit details');
+    expect(h.choiceReads).toBeGreaterThan(0);
+  });
   it('AC-RLT-015 the follow-up task action is offered on the claim itself (#2587)', async () => {
     h.claim = base;
     as('eng', 'Engineer');
