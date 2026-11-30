@@ -64,6 +64,7 @@ export type Action =
   | 'link'
   | 'void'
   | 'approve'
+  | 'pay'
   | 'bill'
   | 'set_readiness'
   | 'set_plan'
@@ -172,6 +173,7 @@ export type Entity =
   | 'costDiscipline'
   | 'workOrderList'
   | 'billMatch'
+  | 'billingWork'
   | 'threeWayMatchSettings'
   | 'employeeLink'
   | 'pushHold'
@@ -467,6 +469,8 @@ const expiryDocumentWrite: Predicate = (role, ctx) => {
 /** The equipment officer adds and renews an equipment document (2822, 2836); archiving and a person's document stay with Admin, Project Manager and the HR rights. */
 const expiryDocumentRenew: Predicate = (role, ctx) =>
   expiryDocumentWrite(role, ctx) || (ctx.record?.viewOnly !== true && ctx.record?.kind === 'equipment' && holds(ctx, 'equipment_officer'));
+/** 2895: the Billing Officer job role runs billing steps only; Finance raises, approves and pays (refuse_billing_officer). */
+const notBillingOfficer = (p: Predicate): Predicate => (role, ctx) => !holds(ctx, 'billing_officer') && p(role, ctx);
 const allowUnlessViewOnly = (set: Role[]): Predicate => (role, ctx) => has(set, role) && ctx.record?.viewOnly !== true;
 
 /** Stock master data (#1512, 0412): mirrors the RLS - rank >= 20 writes, Admin deletes. UX only; RLS is the authority. */
@@ -908,7 +912,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     archive: allow(ARCHIVE_ROLES),
     delete: allow(ADMIN),
   },
-  finance: { view: allow(MONEY_AUTHORITY), act: allow(REVENUE_WRITE) },
+  finance: { view: notBillingOfficer(allow(MONEY_AUTHORITY)), act: allow(REVENUE_WRITE) },
+  /** 2895: the billing board and billing plan stay open to the finance readers, the Billing Officer included. */
+  billingWork: { view: allow(MONEY_AUTHORITY) },
   // Work in hand is server scoped to a PM's assigned projects; company-wide readers retain the finance roles.
   workInHand: {
     view: allow([...MONEY_AUTHORITY, 'Project Manager']),
@@ -916,7 +922,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   },
   /** M8: monthly capacity in org currency is Admin-only (enforced by organizations_update_work_in_hand_capacity + column grant). */
   workInHandCapacity: { manage: allowUnlessViewOnly(ADMIN) },
-  financialStatements: { view: allow(MONEY_AUTHORITY) },
+  financialStatements: { view: notBillingOfficer(allow(MONEY_AUTHORITY)) },
   /** The opening balances the CLI loaded at go-live (migration 2161). Read-only here; the database read is Admin and Finance only. */
   openingBalance: { view: allow(['Admin', 'Finance']) },
   /** Setup workflows are an organisation Admin setting; RLS owns the persisted switch. */
@@ -929,7 +935,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * journal (`record.sole_active_member` carries the server's `may_approve_journal` answer). Deny without a record or a user id. UX only; the RPC is the authority.
    */
   journal: {
-    view: allow(MONEY_AUTHORITY),
+    view: notBillingOfficer(allow(MONEY_AUTHORITY)),
     create: allow(MONEY_AUTHORITY),
     edit: allow(MONEY_AUTHORITY),
     approve: (role, ctx) => {
@@ -966,6 +972,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
         (role === 'Admin' || (!!ctx.currentUserId && ctx.record?.requested_by_id === ctx.currentUserId))) ||
        (has(['Finance', 'Admin'], role) && ctx.record?.status !== 'Paid' && ctx.record?.status !== 'Cancelled')),
     // no archive / no hard delete — Cancel only (handled as a transition)
+    /** Mark Paid and record a supplier payment (transition_procurement / create_payment); 2895 refuses the Billing Officer. */
+    pay: notBillingOfficer(allow(['Admin', 'Finance'])),
   },
   procItem: {
     create: allow(MASTER_DATA),
@@ -1074,7 +1082,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    */
   budgetVersion: {
     transition: (role, ctx) => {
-      if (!has(['Admin', 'Executive', 'Finance'], role) || ctx.record?.status !== 'Draft') return false;
+      if (!has(['Admin', 'Executive', 'Finance'], role) || holds(ctx, 'billing_officer') || ctx.record?.status !== 'Draft') return false;
       const drafter = ctx.record?.created_by ?? null;
       if (ctx.currentUserId && (ctx.record?.editor_ids ?? []).includes(ctx.currentUserId)) return false;
       if (drafter === null) return role === 'Admin' || role === 'Finance';
@@ -1174,7 +1182,10 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     view: allow(MASTER_DATA),
     // Raise an invoice = Finance + Admin (owner ruling 2026-07-20). Without this entry the
     // "New Invoice" affordance rendered for NO role and the whole P3a create path was unreachable.
+    // #3022: the Billing Officer raises at its own billing step; 2895 leaves raising open and refuses approving.
     create: allow(REVENUE_WRITE),
+    /** 2895: approving a customer invoice (transition_native_sales_invoice to Unpaid) — Finance and Admin, never the Billing Officer. */
+    approve: notBillingOfficer(allow(REVENUE_WRITE)),
     // Cancel (docstatus 1→2) is modelled as a `transition` — the same write set as create.
     // NOTE: no `edit` entry on purpose — the page has no update mutation (the row-menu Edit is a
     // no-op stub), so granting `edit` would surface an affordance that does nothing.
@@ -1199,7 +1210,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     // `submit_sales_invoice` RPC on exactly these roles, so offering Exec/PM the affordance would
     // render a button that 403s.
     submit_sales_invoice: (role, ctx) => {
-      if (!has(REVENUE_WRITE, role)) return false;
+      if (!has(REVENUE_WRITE, role) || holds(ctx, 'billing_officer')) return false;
       if (!ctx.currentUserId) return false;
       const authorIds = ctx.record?.author_ids ?? null;
       const authorScalar = ctx.record?.author_id ?? null;
@@ -1311,7 +1322,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   workOrderList: { create: allow(ADMIN), edit: allow(ADMIN), archive: allow(ADMIN) },
   // #2622 (1018): a bill's three-way match. get_bill_match reads for Admin/Executive/PM/Finance; approve_bill_match_exception
   // is Admin/Finance, never the bill's author nor its lines' recorder (SoD in the RPC). UX ONLY.
-  billMatch: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true), approve: allow(['Admin', 'Finance']), edit: allow(WORK_ORDER_MONEY) },
+  billMatch: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true), approve: notBillingOfficer(allow(['Admin', 'Finance'])), edit: allow(WORK_ORDER_MONEY) },
   // #2634 (1018 §8 / 1357): the organisation's match on/off and tolerances. set_three_way_match_settings is Admin only. UX ONLY.
   // `billMatch.edit` is the receipt-line and bill-line editors (record_receipt_match_lines / record_bill_match_lines).
   threeWayMatchSettings: { manage: allow(ADMIN) },

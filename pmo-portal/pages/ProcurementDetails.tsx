@@ -387,6 +387,8 @@ const ProcurementDetails: React.FC = () => {
 
   const p: ProcurementDetail = detailQuery.data;
   const role = realRole ?? '';
+  // 2895: marking Paid and recording a payment — Finance and Admin, never the Billing Officer job role.
+  const mayPay = INVOICE_PAY_ROLES.has(role) && may('pay', 'procurement');
   // The record's own project embed carries the manager (#2107): no second read, so no pending state to wait on.
   const managerId = p.project?.project_manager_id;
   // The requester always sees their own procurement, whatever project (or none) it sits on.
@@ -425,7 +427,7 @@ const ProcurementDetails: React.FC = () => {
       ? approvalRouteNote(p.approvalRoute, p.budget_category, t)
       : null;
   const hasValue = purchaseHasValue(p);
-  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext));
+  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext, mayPay));
   const actionFor = (to: ProcurementStatus) => actions.find((action) => action.to === to);
   const stateMain = stateMainAction(p.status, actions, t);
   const transitionMainAction = stateMain?.transition;
@@ -570,14 +572,14 @@ const ProcurementDetails: React.FC = () => {
     />
   ) : null;
   // C3: the one line saying why "Mark as Paid" is absent — only to someone who would otherwise be offered it.
-  const paidNeedsValue = !hasValue && INVOICE_PAY_ROLES.has(role) && !isApprover
+  const paidNeedsValue = !hasValue && mayPay && !isApprover
     && (p.status === 'Draft' || canRecordBillAtStatus(p.status))
     && ((p.payments?.length ?? 0) > 0 || p.status === 'Vendor Invoiced');
   const gateMsg = sodGateMessage(p, role, isRequester, t)
     ?? (paidNeedsValue ? t('procurement:detail.paidNeedsValue', 'Add a line item or a document with an amount before marking this paid.') : null);
   // SoD-b teaching at Vendor Invoiced: the viewer who may release payment learns why the approver cannot, and the
   // approver who cannot pay learns who can. Display-only; the transition RPC enforces it.
-  const payerSodNote = p.status === 'Vendor Invoiced' && INVOICE_PAY_ROLES.has(role)
+  const payerSodNote = p.status === 'Vendor Invoiced' && mayPay
     ? isApprover
       ? t('procurementRecord:sod.approverCannotPay', "Payment must be released by a different finance user. The approver can't also pay this procurement.")
       : actionFor('Paid')
@@ -633,7 +635,7 @@ const ProcurementDetails: React.FC = () => {
   const recordKinds = isClosed || readOnlyDecision ? [] : recordableFirstKinds({
     canSource: canSource(role),
     canReceive: isRequester || RECEIPT_ROLES.has(role),
-    canInvoicePay: INVOICE_PAY_ROLES.has(role),
+    canInvoicePay: mayPay,
     canInvoice: canRecordVendorBill,
                 canRequest: !billJobRole,
   });
@@ -969,7 +971,7 @@ const ProcurementDetails: React.FC = () => {
               firstDocumentKinds={readOnlyDecision ? [] : recordableFirstKinds({
                 canSource: canSource(role),
                 canReceive: isRequester || RECEIPT_ROLES.has(role),
-                canInvoicePay: INVOICE_PAY_ROLES.has(role),
+                canInvoicePay: mayPay,
                 canInvoice: canRecordVendorBill,
                 canRequest: !billJobRole,
               })}

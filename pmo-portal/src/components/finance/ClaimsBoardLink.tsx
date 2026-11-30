@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useFeature } from '@/src/auth/useFeature';
-import { useFinanceAccess } from './useFinanceAccess';
+import { usePermission } from '@/src/auth/usePermission';
 
 /**
  * One tap to the claims board (by step and age) from a page that has no other way there. Drawn only where the board's own route is
@@ -17,8 +17,8 @@ class Silent extends React.Component<{ children: React.ReactNode }, { failed: bo
 const Inner: React.FC<{ className: string; label?: string; chevron?: React.ReactNode }> = ({ className, label, chevron }) => {
   const { t } = useTranslation('dashboard');
   const hasRevenue = useFeature('revenue');
-  const { canView } = useFinanceAccess();
-  if (!hasRevenue || !canView) return null;
+  const may = usePermission();
+  if (!hasRevenue || !may('view', 'billingWork')) return null;
   return (
     <Link to="/finance/billing-board" data-testid="claims-board-link" className={className}>
       <span>{label ?? t('dashboard:hub.company.claimsBoard', 'Claims board')}</span>{chevron}
