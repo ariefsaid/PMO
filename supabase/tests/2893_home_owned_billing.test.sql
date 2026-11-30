@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(4);
+select plan(18);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('26800000-0000-0000-0000-0000000000a2', 'CBS Org B', 'IDR', 'UTC');
@@ -503,5 +503,53 @@ end $$;
 select * from pg_temp.check_home();
 select set_config('request.jwt.claims','{"sub":"26800000-0000-0000-0000-0000000000b9","role":"authenticated"}',true);
 select is(public.my_home_needs()->'sources'->'billingSteps','[]'::jsonb,'S23 another organization sees no billing pointer');
+reset role;
+select set_config('request.jwt.claims','{}',true);
+insert into auth.users(id,email) values ('26800000-0000-0000-0000-0000000000b7','s23-executive@example.test');
+insert into profiles(id,org_id,full_name,email,role,status) values
+('26800000-0000-0000-0000-0000000000b7','00000000-0000-0000-0000-000000000001','S23 Executive','s23-executive@example.test','Executive','active');
+update organizations set hide_prices_from_requesters=true where id='00000000-0000-0000-0000-000000000001';
+update profiles set built_in_role='quantity_surveyor' where id='26800000-0000-0000-0000-0000000000b6';
+-- Materialize already-billed records without exercising the unrelated invoice write workflow.
+set local session_replication_role=replica;
+-- Use the document ledger for the added financial fixture, so billed revenue is observable in margin.
+delete from external_org_bindings where org_id='00000000-0000-0000-0000-000000000001';
+insert into sales_invoices(id,org_id,project_id,status,pmo_native,tax_treatment,tax_amount,amount,currency,native_lines)
+select ('26800000-0000-0000-0000-00000000400'||n)::uuid,
+       case when n=3 then '26800000-0000-0000-0000-0000000000a2' else '00000000-0000-0000-0000-000000000001' end::uuid,
+       ('26800000-0000-0000-0000-0000000000c'||n)::uuid,
+       'Paid',true,'exclusive',0,n*123456,'IDR','[]'::jsonb
+from generate_series(1,3) n;
+set local session_replication_role=origin;
+
+create function pg_temp.billed_role_parity() returns setof text language plpgsql as $$
+declare actor record; actual jsonb; expected jsonb;
+begin
+ for actor in select * from (values
+   ('b4','owning PM'),('b5','another PM'),('b1','Finance'),('b3','Admin'),
+   ('b7','Executive'),('b6','hidden-price role'),('b9','foreign-org Finance')
+ ) x(suffix,label) loop
+   perform set_config('request.jwt.claims',jsonb_build_object('sub','26800000-0000-0000-0000-0000000000'||actor.suffix,'role','authenticated')::text,true);
+   actual:=public.my_home_needs(); expected:=public.s23_previous_home();
+   return next is(actual,expected,'S23 billed full snapshot parity: '||actor.label);
+   if actor.suffix in ('b4','b5') then
+     return next is((select array_agg(p->>'id') from jsonb_array_elements(actual->'sources'->'pmProjects') p),
+       array['26800000-0000-0000-0000-0000000000c'||case when actor.suffix='b4' then '1' else '2' end],
+       'S23 billed project population belongs only to '||actor.label);
+     return next is((actual->'sources'->'pmProjects'->0->>'realized_margin')::numeric,
+       case when actor.suffix='b4' then 123456 else 246912 end::numeric,
+       'S23 billed margin includes only the invoice of '||actor.label);
+   elsif actor.suffix='b6' then
+     return next is(public.actor_may_see_prices_now(),false,'S23 hidden-price actor has no price right');
+     return next is((actual->'sources') ? 'pmProjects',false,'S23 hidden-price actor receives no PM financial rows');
+   end if;
+ end loop;
+end $$;
+set local role authenticated;
+select * from pg_temp.billed_role_parity();
+reset role;
+select is((select count(*)::integer from sales_invoice_work_billed where id in
+ ('26800000-0000-0000-0000-000000004001','26800000-0000-0000-0000-000000004002','26800000-0000-0000-0000-000000004003')
+ and status='Paid' and not is_down_payment),3,'S23 eligible billed fixtures cover owned, same-org other, and foreign projects');
 select * from finish();
 rollback;
