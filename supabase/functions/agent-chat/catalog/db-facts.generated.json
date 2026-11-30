@@ -22966,6 +22966,27 @@
           "ordinal": 9,
           "description": null,
           "select": true
+        },
+        {
+          "name": "expected_on",
+          "udt_name": "date",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reference",
+          "udt_name": "text",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "file_path",
+          "udt_name": "text",
+          "ordinal": 12,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -43518,11 +43539,11 @@
     },
     {
       "schema": "public",
-      "name": "clearance_document_done",
-      "arguments": "p_person uuid, p_type uuid",
+      "name": "clearance_documents_done",
+      "arguments": "",
       "argumentNames": [
-        "p_person",
-        "p_type"
+        "person_id",
+        "type_id"
       ],
       "execute": true
     },
@@ -43535,6 +43556,24 @@
         "p_target_set_at",
         "p_target_days",
         "p_tz"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "clearance_file_object_readable",
+      "arguments": "p_name text",
+      "argumentNames": [
+        "p_name"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "clearance_file_object_writable",
+      "arguments": "p_name text",
+      "argumentNames": [
+        "p_name"
       ],
       "execute": true
     },
@@ -52960,7 +52999,10 @@
         "note",
         "state",
         "document_type_id",
-        "document_type_name"
+        "document_type_name",
+        "expected_on",
+        "reference",
+        "file_path"
       ],
       "execute": true
     },
