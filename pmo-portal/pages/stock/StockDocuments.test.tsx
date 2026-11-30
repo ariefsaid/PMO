@@ -119,4 +119,20 @@ describe('StockDocuments (AC-STK-032)', () => {
   });
 });
 
-it("keeps documents visible and offers retry when their count fails", async () => { documents.count.mockRejectedValueOnce(new Error("offline")); renderPage(); expect(await screen.findByRole("button", {name: /retry/i})).toBeInTheDocument(); expect(await screen.findByText("ISS-1")).toBeInTheDocument(); });
+it("keeps documents visible and offers retry when their count fails", async () => {
+  const page = Array.from({ length: 50 }, (_, i) => doc(i + 1, { id: `d${i + 1}`, number: `ISS-${i + 1}`, created_at: `2026-10-01T00:00:${String(i).padStart(2, '0')}Z` }));
+  documents.list.mockResolvedValue(page);
+  documents.count.mockRejectedValueOnce(new Error("offline"));
+  renderPage();
+  expect(await screen.findByRole("button", {name: /retry/i})).toBeInTheDocument();
+  expect(await screen.findByText("ISS-1")).toBeInTheDocument();
+});
+
+it('1201 a first page that is not full is the whole set: its length is the total and no count read starts', async () => {
+  documents.list.mockResolvedValue([doc(1), doc(2), doc(3)]);
+  renderPage();
+  expect(await screen.findByText('ISS-1')).toBeInTheDocument();
+  expect(await screen.findByText('ISS-3')).toBeInTheDocument();
+  expect(documents.count).not.toHaveBeenCalled();
+  expect(screen.queryByText('Document count unavailable')).not.toBeInTheDocument();
+});

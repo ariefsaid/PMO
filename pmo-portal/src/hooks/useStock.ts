@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { LIST_STALE_TIME } from '@/src/lib/queryPolicies';
 import { can } from '@/src/auth/policy';
 import type { StockItemFilters, StockItemInput, StockUnitInput, StockWarehouseInput } from '@/src/lib/db/stockMaster';
 import type { StockDocumentFilters, StockDocumentInput } from '@/src/lib/db/stockDocuments';
@@ -112,15 +113,26 @@ export function useStockKeeperCandidates(enabled = true) {
   });
 }
 
+/** Tag names of the tagged items. A screen that also shows the item list already has it (its rows carry their tag's name), read or
+ *  being read, so the names come from that one list; any other screen asks the narrow tagged-items read as before. */
 function useReadStockItemTags() {
   const { currentUser } = useAuth();
   const qc = useQueryClient();
-  return () => qc.fetchQuery({
-    queryKey: ['stock-tags', currentUser?.org_id, 'item-names', currentUser?.id],
-    queryFn: () => repositories.stock.master.listItemTagNames(),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+  return () => {
+    const orgId = currentUser?.org_id;
+    const itemsKey = ['stock-items', orgId, 'all'];
+    const listed = qc.getQueryState(itemsKey);
+    if (listed && (listed.data !== undefined || listed.fetchStatus === 'fetching')) {
+      return qc.fetchQuery({ queryKey: itemsKey, queryFn: () => repositories.stock.master.listItems(true), staleTime: LIST_STALE_TIME, retry: false })
+        .then((rows) => rows.flatMap((r) => (r.tag?.name ? [{ itemId: r.id, tagName: r.tag.name }] : [])));
+    }
+    return qc.fetchQuery({
+      queryKey: ['stock-tags', orgId, 'item-names', currentUser?.id],
+      queryFn: () => repositories.stock.master.listItemTagNames(),
+      staleTime: 5 * 60_000,
+      retry: false,
+    });
+  };
 }
 
 const DOC_PAGE = 50;
@@ -156,12 +168,15 @@ export function useStockDocuments(f: Omit<StockDocumentFilters, 'before' | 'limi
     getNextPageParam: (last) => (last.length < DOC_PAGE ? undefined : { createdAt: last[last.length - 1].created_at, id: last[last.length - 1].id }),
     enabled: Boolean(orgId),
   });
+  // A first page that is not full IS the whole set, so its length is the total; the count is read only when more pages exist.
   const count = useQuery({
     queryKey: ['stock-documents-count', orgId, f],
     queryFn: () => repositories.stock.documents.count(f),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && pages.hasNextPage === true,
   });
-  return { ...pages, total: count.data, countError: count.isError, retryCount: count.refetch };
+  const loadedAll = pages.isSuccess && !pages.hasNextPage;
+  const total = count.data ?? (loadedAll ? pages.data.pages.reduce((n, page) => n + page.length, 0) : undefined);
+  return { ...pages, total, countError: count.isError, retryCount: count.refetch };
 }
 export function useStockDocumentEntries(documentId: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;
