@@ -108,14 +108,14 @@ const selectInvoiceProjectOptions = (rows: ProjectWithRefs[]): InvoiceProjectOpt
 }));
 
 /** Client companies as FK options (id→value, name→label). Every option is a client, so no type tag rides on the row. */
-export function useClientCompanyOptions() {
+export function useClientCompanyOptions(enabled = true) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   return useQuery({
     queryKey: ['companies', orgId, 'options'],
     queryFn: () => repositories.company.listOptions(),
     select: (rows) => rows.filter((c) => c.type === 'Client').map((c) => ({ value: c.id, label: companyDisplayName(c), ...(c.short_name ? { sub: c.name } : {}) })),
-    enabled: Boolean(orgId),
+    enabled: enabled && Boolean(orgId),
     staleTime: FK_STALE_MS,
   });
 }

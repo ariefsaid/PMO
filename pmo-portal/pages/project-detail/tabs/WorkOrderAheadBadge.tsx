@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { StatusPill } from '@/src/components/ui';
+import { useContractOrderReads } from '@/src/components/contract/ContractOrderReads';
 import { useWorkOrderMaterialAlertCount, useWorkOrderMaterialAlertCounts } from '@/src/hooks/useWorkOrderMaterialAlerts';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 
@@ -18,9 +19,10 @@ const AlertCountsContext = createContext<Record<string, number> | null>(null);
 
 const ProviderInner: React.FC<{ workOrderIds: string[]; children: React.ReactNode }> = ({ workOrderIds, children }) => {
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
-  const q = useWorkOrderMaterialAlertCounts(workOrderIds, ownership === 'pmo');
+  const shared = useContractOrderReads();
+  const q = useWorkOrderMaterialAlertCounts(workOrderIds, !shared && ownership === 'pmo');
   // Until the batch has answered (or if it fails) every badge shows nothing, as a badge whose own read had not answered did.
-  return <AlertCountsContext.Provider value={q.data ?? {}}>{children}</AlertCountsContext.Provider>;
+  return <AlertCountsContext.Provider value={shared?.alerts.data?.counts ?? q.data ?? {}}>{children}</AlertCountsContext.Provider>;
 };
 export const WorkOrderAlertCountsProvider: React.FC<{ workOrderIds: string[]; children: React.ReactNode }> = ({ workOrderIds, children }) => {
   const auth = useContext(AuthContext);

@@ -144,7 +144,7 @@ describe('ExpiryDocumentsCard (#2542)', () => {
     const user = userEvent.setup();
     h.role = 'Engineer';
     h.key = 'hr_officer';
-    h.docs.data = [doc({ id: 'd2', subject_kind: 'person', number: 'WP-1' }), doc({ id: 'd3', subject_kind: 'person', number: null, type_id: 't2', is_medical: true, medical_status: 'fit' })];
+    h.docs.data = [doc({ id: 'd2', subject_kind: 'person', number: 'WP-1' }), doc({ id: 'd3', subject_kind: 'person', number: null, type_id: 't2', type_name: 'Medical check', is_medical: true, medical_status: 'fit' })];
     h.types = { data: [type({ id: 't1', name: 'Work permit', applies_to: 'person' }), type({ id: 't2', name: 'Medical check', is_medical: true, applies_to: 'person' })] };
     renderCard('person');
     expect(screen.getByRole('button', { name: /Edit WP-1/ })).toBeInTheDocument();

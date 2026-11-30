@@ -49,6 +49,7 @@ import {
   type PendingTransition,
 } from './workOrdersTabFigures';
 import WorkOrderCustomerOrderCard from './WorkOrderCustomerOrderCard';
+import { ContractOrderReadsProvider } from '@/src/components/contract/ContractOrderReads';
 import { WorkOrderAlertCountsProvider } from './WorkOrderAheadBadge';
 import WorkOrdersDraftOrders from './WorkOrdersDraftOrders';
 import WorkOrdersClaimsCard, { WorkOrdersOrderlessInvoices } from './WorkOrdersClaimsCard';
@@ -253,7 +254,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
   const erp = useErpItemOptions('sales');
   const invoicesQuery = useSalesInvoices(projectId, { enabled: canViewBilling });
   // #1457: the org's business day (not the viewer's device day) bounds the overdue figure.
-  const orgDay = useFxOrgDay(canViewBilling).day;
+  const orgDay = useFxOrgDay(canViewBilling, true).day;
   const invoiceRows = useMemo(() => (invoicesQuery.data ?? []) as InvoiceWithWorkOrder[], [invoicesQuery.data]);
   const invoicesByWo = useMemo(() => {
     const grouped = new Map<string, InvoiceWithWorkOrder[]>();
@@ -609,6 +610,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
             />)}</div>;
 
   return (
+    <ContractOrderReadsProvider orderIds={alertCountIds}>
     <WorkOrderAlertCountsProvider workOrderIds={alertCountIds}>
     <div className="space-y-[var(--space-panel-gap)]">
       {canViewBilling && dpNotice !== null && (
@@ -947,6 +949,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
 
     </div>
     </WorkOrderAlertCountsProvider>
+    </ContractOrderReadsProvider>
   );
 };
 

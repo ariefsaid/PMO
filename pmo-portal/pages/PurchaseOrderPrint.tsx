@@ -46,8 +46,10 @@ const PurchaseOrderPrintPage: React.FC = () => {
 
   const woQuery = useWorkOrder(po?.work_order_id ?? undefined);
   // A line's own work order and discipline (wo-per-purchase-line) print under the item, so the paper says what each line is for.
-  const projectOrders = useProjectWorkOrders(procurement?.project_id ?? '');
-  const lineDisciplines = useCostDisciplines();
+  // Read only when a line names one: most orders print without either list.
+  const lines = procurement?.items ?? [];
+  const projectOrders = useProjectWorkOrders(lines.some((i) => i.work_order_id) ? procurement?.project_id ?? '' : '');
+  const lineDisciplines = useCostDisciplines(lines.some((i) => i.discipline_id));
   const wo = woQuery.data;
 
   const backToRecord = () =>

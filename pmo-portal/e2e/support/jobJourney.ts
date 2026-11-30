@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv } from 'vite';
 import { requireServiceRoleKey } from '../helpers';
+import { e2eDbContainer } from './jobFixtures';
 import { requireMatchingLocalSupabaseUrls } from '../../src/lib/testing/localSupabaseUrl';
 import { formatCalendarDayInTimeZone } from '../../src/lib/format';
 import { addDays } from '../../src/lib/reports/months';
@@ -34,5 +35,5 @@ export const inDays = (n: number) => addDays(orgToday(), n);
 
 /** Runs SQL as the database owner in the local container, for jobs no role may call (the scheduled jobs). */
 export function sql(statement: string): string {
-  return execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'], { input: statement, encoding: 'utf8' }).trim();
+  return execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1'], { input: statement, encoding: 'utf8' }).trim();
 }

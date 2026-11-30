@@ -1,0 +1,2 @@
+# stock on-hand screen page read (2879): new, authenticated only, member-only, own organisation; 2879 pgTAP.
+get_stock_on_hand_page  # called by the stock on-hand screen; refuses an offboarded or light account, reads the caller's own organisation

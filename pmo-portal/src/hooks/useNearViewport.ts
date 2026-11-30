@@ -39,3 +39,14 @@ export function whenBrowserIdle(run: () => void): () => void {
   const id = setTimeout(run, 200);
   return () => clearTimeout(id);
 }
+
+/**
+ * #3021: a section below the first screen starts its reads when it comes near, or once the browser is idle after it
+ * mounted (the first screen has drawn), whichever is first: off the first screen's path, yet ready when the reader arrives.
+ */
+export function useNearOrIdle(margin = '200px'): [(el: Element | null) => void, boolean] {
+  const [ref, near] = useNearViewport(margin);
+  const [idle, setIdle] = useState(false);
+  useEffect(() => (near || idle ? undefined : whenBrowserIdle(() => setIdle(true))), [near, idle]);
+  return [ref, near || idle];
+}

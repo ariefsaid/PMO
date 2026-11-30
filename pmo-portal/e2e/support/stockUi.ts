@@ -8,6 +8,16 @@ export async function chooseItem(page: Page, code: string) {
   await page.getByRole('option', { name: new RegExp(code) }).click();
 }
 
+/**
+ * Type an item code into the stock page's search and wait for the list to narrow to it, as a person would before acting on a row.
+ * The search reaches the server after a typing pause and the previous page stays on screen until then, so a row's button
+ * clicked straight after `fill` can belong to the unfiltered list's first row.
+ */
+export async function searchStock(page: Page, code: string) {
+  await page.getByPlaceholder('Search items').fill(code);
+  await expect(page.getByRole('table', { name: 'Stock' }).getByRole('row').nth(1)).toContainText(code, { timeout: 20_000 });
+}
+
 export async function postTransfer(page: Page, from: { code: string; name: string }, to: { code: string; name: string }, itemCode: string, qty: string) {
   await page.goto('/stock/new/transfer');
   await page.getByLabel('From warehouse').selectOption({ label: whLabel(from) });

@@ -3,8 +3,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { formatCalendarDayInTimeZone } from '@/src/lib/format';
 import { useOrgFxContext } from './useOrgFxContext';
 
-export function useFxOrgDay(enabled: boolean) {
-  const context = useOrgFxContext();
+export function useFxOrgDay(enabled: boolean, skipUnusedContext = false) {
+  const context = useOrgFxContext(enabled || !skipUnusedContext);
   const org = useAuth().currentUser?.org_id;
   const timezone = context.data?.timezone;
   const day = useQuery({

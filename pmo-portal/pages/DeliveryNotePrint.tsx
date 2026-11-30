@@ -3,9 +3,6 @@ import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, ListState } from '@/src/components/ui';
 import { useMaterialRequest, useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
-import { useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
-import { useWorkOrder } from '@/src/hooks/useWorkOrderRecord';
-import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useOrgName } from '@/src/hooks/useOrgName';
 import { formatDayYear } from '@/src/lib/format';
@@ -35,16 +32,11 @@ const DeliveryNotePrintPage: React.FC = () => {
   const orgName = useOrgName();
   const reqQuery = useMaterialRequest(requestId);
   const settingsQuery = useDeliveryNoteSettings();
-  const { data: stockItems } = useStockItems(true);
-  const { data: stockUnits } = useStockUnits(true);
-  const { data: warehouses } = useStockWarehouses();
-  const { data: projects } = useProjectPickerOptions();
-
+  // The work order, project, destination and item names come with the request in its one read.
   const req = reqQuery.data;
-  const woQuery = useWorkOrder(req?.workOrderId);
-  const wo = woQuery.data;
-  const project = req?.projectId ? projects?.find((p) => p.id === req.projectId) : undefined;
-  const destWarehouse = req?.toWarehouseId ? warehouses?.find((w) => w.id === req.toWarehouseId) : undefined;
+  const wo = req?.workOrder;
+  const project = req?.project ?? undefined;
+  const destWarehouse = req?.toWarehouse ?? undefined;
 
   if (reqQuery.isPending || settingsQuery.isPending) {
     return <ListState variant="loading" rows={4} />;
@@ -132,18 +124,12 @@ const DeliveryNotePrintPage: React.FC = () => {
       key: 'itemCode',
       header: t('deliveryNote.itemCode', 'Item code'),
       width: '120px',
-      render: (line) => {
-        const item = stockItems?.find((i) => i.id === line.itemId);
-        return <span className="font-mono font-medium">{item?.code ?? '—'}</span>;
-      },
+      render: (line) => <span className="font-mono font-medium">{line.itemCode ?? '—'}</span>,
     },
     {
       key: 'itemName',
       header: t('deliveryNote.itemName', 'Description'),
-      render: (line) => {
-        const item = stockItems?.find((i) => i.id === line.itemId);
-        return <span>{item?.name ?? '—'}</span>;
-      },
+      render: (line) => <span>{line.itemName ?? '—'}</span>,
     },
     {
       key: 'quantity',
@@ -156,11 +142,7 @@ const DeliveryNotePrintPage: React.FC = () => {
       key: 'unit',
       header: t('deliveryNote.unit', 'Unit'),
       width: '80px',
-      render: (line) => {
-        const item = stockItems?.find((i) => i.id === line.itemId);
-        const unit = item?.unit_id ? stockUnits?.find((u) => u.id === item.unit_id) : undefined;
-        return <span className="text-muted-foreground">{unit?.code ?? '—'}</span>;
-      },
+      render: (line) => <span className="text-muted-foreground">{line.unitCode ?? '—'}</span>,
     },
     {
       key: 'remarks',

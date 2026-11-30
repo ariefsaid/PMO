@@ -6,7 +6,7 @@ import type {
 import type {
   IssuableWorkItem, IssueLineRow, StockDocumentDetail, StockErpState, StockDocumentFilters, StockDocumentInput, StockDocumentListRow, StockLineCost,
 } from '@/src/lib/db/stockDocuments';
-import type { ProjectConsumption, StockAtRiskRow, StockLedgerFilters, StockLedgerPage, StockLedgerRow, StockOnHandRow } from '@/src/lib/db/stockReports';
+import type { ProjectConsumption, StockOnHandPage, StockOnHandPageFilter, StockAtRiskRow, StockLedgerFilters, StockLedgerPage, StockLedgerRow, StockOnHandRow } from '@/src/lib/db/stockReports';
 import type { MaterialAllowance, MaterialAllowanceInput } from '@/src/lib/db/stockAllowances';
 import type { BelowReorderRow, ReorderSuggestion } from '@/src/lib/db/stockReorder';
 
@@ -54,6 +54,8 @@ export interface StockDocumentsRepository {
 /** Stock reads (#1512 S3): cost keys are absent from the data below Project Manager rank. */
 export interface StockReportsRepository {
   onHand(f: { warehouseId?: string; itemId?: string; includeZero?: boolean }, readTags?: ReadStockItemTags): Promise<StockOnHandRow[]>;
+  /** One server page of the on-hand list with the whole filtered set's summary (2879). */
+  onHandPage(f: StockOnHandPageFilter): Promise<StockOnHandPage>;
   ledgerPage(f: StockLedgerFilters & { beforeSeq?: number; limit?: number }, readTags?: ReadStockItemTags): Promise<StockLedgerPage>;
   ledgerAll(f: StockLedgerFilters): Promise<StockLedgerRow[]>;
   atRisk(): Promise<StockAtRiskRow[]>;

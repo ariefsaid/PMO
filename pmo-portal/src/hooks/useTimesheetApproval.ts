@@ -57,7 +57,8 @@ const proposedLinksKey = (orgId: string | undefined) => ['erp-employee-links-pro
  * Cache key: ['timesheets-awaiting', orgId, userId] (AC-911 hook, FR-TS-011).
  * Disabled when orgId or userId are absent.
  */
-export function useTimesheetsAwaitingApproval() {
+/** `enabled`: a screen that shows nothing from the list for this login (the timesheet page's count for a non-approver) skips it. */
+export function useTimesheetsAwaitingApproval(enabled = true) {
   const { currentUser, role } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
@@ -67,7 +68,7 @@ export function useTimesheetsAwaitingApproval() {
     queryFn: () => repositories.timesheet.listAwaitingApproval(userId!, role),
     refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
     meta: POLLED_META,
-    enabled: Boolean(orgId && userId),
+    enabled: Boolean(orgId && userId) && enabled,
   });
 }
 

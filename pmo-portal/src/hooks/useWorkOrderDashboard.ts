@@ -13,6 +13,7 @@ import { useDashboardOpenSteps } from './useBillingSteps';
 import { useOpenCloseoutDue } from './useCloseoutChecklist';
 import { useCostDisciplines } from './useWorkOrderCosts';
 import { workOrderDashboardRepository } from '@/src/lib/repositories/workOrderDashboard';
+import type { WorkOrderBoardProgress } from '@/src/lib/db/workOrderDashboard';
 import { buildDashboardRows, type DashboardRow, type DashboardWorkOrder } from '@/src/lib/workOrderDashboard';
 import { closeoutOverdueByWorkOrder, orgToday } from '@/src/lib/checklistDue';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
@@ -39,9 +40,14 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
 
   const allOrders = useAllWorkOrders(!scoped);
   const projectOrders = useProjectWorkOrders(pid);
-  const allLines = useOrgQuery(['work-order-dashboard', 'lines'], workOrderDashboardRepository.lines, { enabled: !scoped });
-  const allItems = useOrgQuery(['work-order-dashboard', 'items'], workOrderDashboardRepository.items, { enabled: !scoped });
-  const allAcceptances = useOrgQuery(['work-order-dashboard', 'acceptances'], workOrderDashboardRepository.acceptances, { enabled: !scoped });
+  // The list's three progress sets arrive in one read (2891); each is handed on like a read of its own.
+  const allProgress = useOrgQuery(['work-order-dashboard', 'progress'], workOrderDashboardRepository.progress, { enabled: !scoped });
+  const part = <K extends keyof WorkOrderBoardProgress>(key: K) => ({
+    data: allProgress.data?.[key], isPending: allProgress.isPending, isError: allProgress.isError, refetch: allProgress.refetch,
+  });
+  const allLines = part('lines');
+  const allItems = part('items');
+  const allAcceptances = part('acceptances');
   const allBilling = useOrgQuery(['work-order-dashboard', 'billing'], workOrderDashboardRepository.billing, { enabled: !scoped && canBilling });
   const projectLines = useProjectWorkOrderLines(pid);
   const projectItems = useBoqItems(pid);

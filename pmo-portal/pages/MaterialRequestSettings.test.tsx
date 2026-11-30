@@ -23,6 +23,7 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
     setStandIn: { mutateAsync: vi.fn(), isPending: false }, revokeStandIn: { mutateAsync: h.revoke },
   }),
 }));
+vi.mock('@/src/hooks/useUsageThresholds', () => ({ useUsageThresholds: () => ({ thresholds: { pct1: null, pct2: null }, isPending: false, isError: false, reload: vi.fn() }) }));
 vi.mock('@/src/hooks/useUsers', () => ({
   useUsers: () => ({ data: [{ id: 'u1', full_name: 'Una', status: 'active' }, { id: 'u2', full_name: 'Dua', status: 'active' }] }),
 }));

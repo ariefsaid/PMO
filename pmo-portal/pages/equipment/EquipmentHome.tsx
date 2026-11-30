@@ -21,7 +21,7 @@ const MachinesView: React.FC = () => {
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   const writeCtx = { record: { viewOnly: realRole !== effectiveRole } };
-  const assets = useEquipmentAssetPages();
+  const assets = useEquipmentAssetPages({ withTotal: true });
   const planFeature = useFeature('procurement');
   const plan = useEquipmentPlanSettings();
   const [creating, setCreating] = useState(false);

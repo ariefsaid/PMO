@@ -62,9 +62,13 @@ export async function cleanupAll(admin: SupabaseClient, steps: [table: string, c
 }
 
 const FINANCE_ID = '00000000-0000-0000-0000-0000000000a3';
+/** Docker container of the local Supabase database the owner-SQL helpers run against; PMO_E2E_DB_CONTAINER retargets them at a second local stack (issue 3218). */
+export function e2eDbContainer(): string {
+  return process.env.PMO_E2E_DB_CONTAINER?.trim() || 'supabase_db_pmo-portal';
+}
 /** Superuser SQL against the local DB, for deletes the app forbids by design (approved usage, append-only rows). Scoped by the caller. */
 export function sqlAsOwner(sql: string): void {
-  execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], {
+  execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], {
     input: `begin; set local session_replication_role = replica; ${sql} commit;`, encoding: 'utf8',
   });
 }
