@@ -19,14 +19,14 @@ export interface ClearanceItemInput {
   /** Omitted = leave the target alone / no target; null clears it (the database then clears `target_set_at`). */
   target_days?: number | null;
 }
-/** `waiting`: a record with no done date, an expected date or a reason (2876). Not done, so it never counts toward cleared. */
+/** `waiting`: a record with no done date, an expected date or a reason (2901). Not done, so it never counts toward cleared. */
 export type ClearanceState = 'done' | 'expiring' | 'expired' | 'missing' | 'waiting';
 export interface PersonChecklistRow {
   item_id: string; name: string; is_required: boolean; sort_order: number;
   done_on: string | null; expires_on: string | null; note: string | null; state: ClearanceState;
   /** Set when the item is linked to a document type: the dates then come from the person's document (1612). */
   document_type_id: string | null; document_type_name: string | null;
-  /** Waiting items: the date the client expects it; the client's own reference; the proof file's storage path (2876). */
+  /** Waiting items: the date the client expects it; the client's own reference; the proof file's storage path (2901). */
   expected_on: string | null; reference: string | null; file_path: string | null;
 }
 export interface ClearanceSummaryRow { person_id: string; required_count: number; satisfied_count: number; cleared: boolean }

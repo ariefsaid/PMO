@@ -46,9 +46,9 @@
 - **AC-CLR-011** An Admin defines an item, opens a person, marks it done, and sees Cleared. *(Playwright, one journey)*
 - **AC-CLR-013** The setting defaults to off; an Admin turns it on; a non-Admin cannot; off, the routes show not-enabled and fetch no checklist. *(pgTAP for default and write role; Vitest for the screens)*
 - **AC-CLR-020** The HR Officer ticks several open items and records them with one dialog and one save; a done or document-tied item is not selectable; a read-only role sees no checkboxes. *(Vitest; Playwright JOB-H2b)*
-- **AC-CLR-021** A waiting record needs an expected date or a reason and no expiry; the reference is 100 characters at most; a waiting item reads `waiting`, is not counted toward cleared, stays on the due list and is reported by the overdue runner; a Storekeeper cannot save one. *(pgTAP 2876; Vitest)*
-- **AC-CLR-022** A file kept on an item must sit under the organisation and the person; the HR Officer uploads it for another person and reads it; a Storekeeper, a field account and another organisation's HR Officer cannot upload or read it; the HR Officer cannot upload for their own record. *(pgTAP 2876; Vitest; Playwright JOB-H2b)*
-- **AC-CLR-023** The due list gives the HR Officer, a Project Manager and a manager the same answers as before about live documents and none to a role that reads no checklist. *(pgTAP 1831, 2876)*
+- **AC-CLR-021** A waiting record needs an expected date or a reason and no expiry; the reference is 100 characters at most; a waiting item reads `waiting`, is not counted toward cleared, stays on the due list and is reported by the overdue runner; a Storekeeper cannot save one. *(pgTAP 2901; Vitest)*
+- **AC-CLR-022** A file kept on an item must sit under the organisation and the person; the HR Officer uploads it for another person and reads it; a Storekeeper, a field account and another organisation's HR Officer cannot upload or read it; the HR Officer cannot upload for their own record. *(pgTAP 2901; Vitest; Playwright JOB-H2b)*
+- **AC-CLR-023** The due list gives the HR Officer, a Project Manager and a manager the same answers as before about live documents and none to a role that reads no checklist. *(pgTAP 1831, 2901)*
 - **AC-CLR-012** Existing screens, routes and `can()` kinds are unchanged; existing tests pass untouched. *(CI regression; touched-file vitest)*
 
 ## Review

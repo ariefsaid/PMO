@@ -106,7 +106,7 @@ export function attachmentExtension(fileName: string): string {
   return dot >= 0 ? fileName.slice(dot).toLowerCase() : '';
 }
 
-/** Uploads under {org}/{kind}/{subject}/{file}/{filename}; the org segment is read from the subject row, never the caller. `clearance`: a person's checklist item proof (2876), kept under the person. */
+/** Uploads under {org}/{kind}/{subject}/{file}/{filename}; the org segment is read from the subject row, never the caller. `clearance`: a person's checklist item proof (2901), kept under the person. */
 export async function uploadExpiryAttachment(kind: SubjectKind | 'clearance', subjectId: string, file: File): Promise<string> {
   const ext = attachmentExtension(file.name);
   if (!(EXPIRY_ATTACHMENT_EXTENSIONS as readonly string[]).includes(ext)) throw new AppError(`File type not allowed (${ext || 'none'})`);

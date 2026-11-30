@@ -1,4 +1,4 @@
--- Reverse of 2876. Waiting rows are not done and cannot exist without the new shape, so they are removed first.
+-- Reverse of 2901. Waiting rows are not done and cannot exist without the new shape, so they are removed first.
 drop policy storage_objects_clearance_file_read on storage.objects;
 drop policy storage_objects_clearance_file_insert on storage.objects;
 drop function public.clearance_file_object_readable(text), public.clearance_file_object_writable(text);
@@ -86,7 +86,7 @@ begin
    where d.due is not null
      and not (case when i.document_type_id is null
                    then exists (select 1 from public.person_clearances c where c.person_id = p.id and c.item_id = i.id)
-                   -- 2875: from the one read above, so a reader who may not see a medical document still gets the right figure.
+                   -- 2900: from the one read above, so a reader who may not see a medical document still gets the right figure.
                    else exists (select 1 from docs where docs.person_id = p.id and docs.type_id = i.document_type_id) end);
 end $$;
 revoke all on function public.person_clearance_due() from public, anon;

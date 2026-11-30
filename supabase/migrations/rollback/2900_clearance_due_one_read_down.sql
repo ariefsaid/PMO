@@ -1,4 +1,4 @@
--- Reverse of 2875: the 1935 helper and the 1935 body of person_clearance_due; the set helper goes.
+-- Reverse of 2900: the 1935 helper and the 1935 body of person_clearance_due; the set helper goes.
 create function public.clearance_document_done(p_person uuid, p_type uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce((
