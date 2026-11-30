@@ -627,6 +627,17 @@ insert into public.company_tax_numbers (company_id, org_id, tax_number)
   select id, org_id, '00.000.000.0-000.000' from public.companies
    where org_id = 'a6120000-0000-4000-8000-00000000000a' order by id limit 1
   on conflict do nothing;
+-- 2920 (#3194): give A one task template with two tasks and a dependency, so the by-id reads run instead of skipping.
+insert into public.task_templates (id, org_id, name, record_type)
+  values ('a6120000-0000-4000-8000-000000000365', 'a6120000-0000-4000-8000-00000000000a', 'Isolation template', 'work_order')
+  on conflict do nothing;
+insert into public.task_template_items (id, org_id, template_id, position, name)
+  values ('a6120000-0000-4000-8000-000000000366', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000365', 1, 'Isolation template task'),
+         ('a6120000-0000-4000-8000-000000000367', 'a6120000-0000-4000-8000-00000000000a', 'a6120000-0000-4000-8000-000000000365', 2, 'Isolation template task 2')
+  on conflict do nothing;
+insert into public.task_template_item_dependencies (item_id, depends_on_item_id, org_id)
+  values ('a6120000-0000-4000-8000-000000000367', 'a6120000-0000-4000-8000-000000000366', 'a6120000-0000-4000-8000-00000000000a')
+  on conflict do nothing;
 select 'ISO-COPY-SKIPPED ' || tbl || ': ' || why from _iso_skipped order by tbl;
 \endif
 
