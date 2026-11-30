@@ -136,7 +136,8 @@ const ProjectDetail: React.FC = () => {
   const area = areaFromParam(tabParam);
   // AC-PERF-007/008: the Overview's summaries arrive in one request, in parallel with the project; leaf hooks mount
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
-  const overview = useProjectOverviewRead(projectId, true);
+  const showsOverview = area === 'overview' || area === 'activity';
+  const overview = useProjectOverviewRead(projectId, showsOverview);
   // Start the shared budget read with the project and overview reads, before their responses arrive.
   useProjectBudgetPositions(projectId ? [projectId] : []);
   const { updateHeader } = useProjectMutations();
@@ -243,7 +244,7 @@ const ProjectDetail: React.FC = () => {
     <>
       <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact
         primaryAction={primaryActionAllowed ? <span className="hidden md:inline-flex"><PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /></span> : undefined}
-        facts={overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
+        facts={showsOverview && overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
         menuContent={(
           <>
             <ProjectDetailRail project={project} detailsOnly />

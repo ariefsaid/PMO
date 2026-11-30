@@ -9,6 +9,14 @@ import type { QueryClient } from '@tanstack/react-query';
 import { projectBudgetPositionsQuery, projectOverviewQuery } from './projectRouteQueries';
 
 /** Navigation uses the hooks' query factories and resolved real-role policy. */
+export function preloadProjectHeader(client: QueryClient, orgId: string, projectId: string, access?: ProjectOverviewAccess): void {
+  if (!orgId || !projectId || !access?.realRole || !isPriceVisibilityResolved()) return;
+  void client.prefetchQuery(projectQuery(orgId, projectId));
+  if (access.may("view", "salesInvoice")) {
+    void client.prefetchQuery(projectBudgetPositionsQuery(orgId, [projectId]));
+  }
+}
+
 export function preloadProjectOverview(client: QueryClient, orgId: string, projectId: string, access?: ProjectOverviewAccess): void {
   if (!orgId || !projectId || !access?.realRole || !isPriceVisibilityResolved()) return;
   void client.prefetchQuery(projectQuery(orgId, projectId));
