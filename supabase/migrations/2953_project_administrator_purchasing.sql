@@ -21,9 +21,9 @@
 -- drops: create_procurement_receipt(uuid,procurement_receipt_status,date,text,text,uuid,timestamptz) | "or coalesce(auth.uid() = v_requester, false))" | the same test, its closing parenthesis moves after the new project administrator line
 -- drops: create_procurement_invoice(uuid,procurement_invoice_status,date,text,numeric,text,uuid,timestamptz,text,numeric,numeric,text,integer,integer,text,numeric,text) | "and not (public.actor_bill_job_role() = 'equipment_officer' and public.actor_bill_purchase_scope(p_procurement_id) and public.actor_shown_prices()))" | the same test, its closing parenthesis moves after the new project administrator line
 -- drops: procurement_payment_within_ceiling(uuid) | "or not coalesce(public.auth_role() in ('Admin', 'Executive', 'Project Manager', 'Finance'), false)) then" | the same test, now also admitting the project administrator on a project purchase
--- Rollback: rollback/2912_project_administrator_purchasing_down.sql
+-- Rollback: rollback/2953_project_administrator_purchasing_down.sql
 
--- mut:pa_sees_prices — delete the next row and supabase/tests/2912_project_administrator_purchasing.test.sql AC-PAR-001 goes red.
+-- mut:pa_sees_prices — delete the next row and supabase/tests/2953_project_administrator_purchasing.test.sql AC-PAR-001 goes red.
 insert into public.built_in_role_capabilities (role_key, capability) values
 ('project_administrator','sees_prices');
 

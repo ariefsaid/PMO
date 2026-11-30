@@ -1,2 +1,2 @@
-# spending stand-ins (2910): the person away or an Admin marks a stand-in for spending; checks the caller's own organisation, refuses light accounts, audited; 2910_spend_route_stand_ins pgTAP.
+# spending stand-ins (2910): the person away or an Admin marks a stand-in for spending; checks the caller's own organisation, refuses light accounts, audited; 2951_spend_route_stand_ins pgTAP.
 set_stand_in_covers_spending  # called from the approval settings

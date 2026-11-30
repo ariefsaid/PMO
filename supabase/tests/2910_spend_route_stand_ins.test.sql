@@ -1,5 +1,5 @@
--- 2910_spend_route_stand_ins.test.sql — a project manager's stand-in, marked for spending, decides the spending routed to that
--- manager (#3233; OD-SCOPE-3 amendment, Director 30 Nov 2026). Migration under test: 2910_spend_route_stand_ins.sql.
+-- 2951_spend_route_stand_ins.test.sql — a project manager's stand-in, marked for spending, decides the spending routed to that
+-- manager (#3233; OD-SCOPE-3 amendment, Director 30 Nov 2026). Migration under test: 2951_spend_route_stand_ins.sql.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   v_ids union -> skip the union (mut:standin_applied) .................................... 'SRS-001 the stand-in is named ...'
 --   delete `and s.covers_spending` (mut:standin_flag) ...................................... 'SRS-010 ...'

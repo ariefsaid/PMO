@@ -1,7 +1,7 @@
 # Spending stand-ins (#3233)
 
 Ruling: OD-SCOPE-3 amendment (Director, 30 Nov 2026), `docs/decisions.md`. Migration 2910; proof
-`supabase/tests/2910_spend_route_stand_ins.test.sql` (SRS-###); journey `pmo-portal/e2e/JOB-PM-stand-in-approves-purchase.spec.ts`.
+`supabase/tests/2951_spend_route_stand_ins.test.sql` (SRS-###); journey `pmo-portal/e2e/JOB-PM-stand-in-approves-purchase.spec.ts`.
 
 ## Requirements (EARS)
 
@@ -37,7 +37,7 @@ Ruling: OD-SCOPE-3 amendment (Director, 30 Nov 2026), `docs/decisions.md`. Migra
 
 ## Owning layer
 
-pgTAP owns every AC above (`2910_spend_route_stand_ins.test.sql`); the screen text is owned by Vitest
+pgTAP owns every AC above (`2951_spend_route_stand_ins.test.sql`); the screen text is owned by Vitest
 (`approvalRoute.test.ts`, `RecordHistory.test.tsx`); the job journey is the JOB-PM e2e.
 
 ## Not in this slice

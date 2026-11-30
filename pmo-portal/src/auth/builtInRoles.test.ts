@@ -30,12 +30,12 @@ const leadRoles = [...leadEngineer.matchAll(/^\('([a-z_]+)','([^']+)','(\w+)','(
   .map((m) => ({ key: m[1], base: m[2], tier: m[3], functionKey: m[4], sortOrder: Number(m[5]), nameEn: m[6], nameId: m[7] }));
 const leadCaps = [...leadEngineer.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
 // Migration 2911 adds the Operational Manager role (one catalogue row, two capability rows).
-const opsManager = readFileSync(resolve(__dirname, '../../../supabase/migrations/2911_operational_manager_role.sql'), 'utf8');
+const opsManager = readFileSync(resolve(__dirname, '../../../supabase/migrations/2952_operational_manager_role.sql'), 'utf8');
 const opsRoles = [...opsManager.matchAll(/^\('([a-z_]+)','([^']+)','(\w+)','(\w+)',(\d+),'([^']+)','([^']+)'\)[,;]$/gm)]
   .map((m) => ({ key: m[1], base: m[2], tier: m[3], functionKey: m[4], sortOrder: Number(m[5]), nameEn: m[6], nameId: m[7] }));
 const opsCaps = [...opsManager.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
 // Migration 2912 gives the Project Administrator the price right (records a project purchase's quotes, bills and payments).
-const projectAdmin = readFileSync(resolve(__dirname, '../../../supabase/migrations/2912_project_administrator_purchasing.sql'), 'utf8');
+const projectAdmin = readFileSync(resolve(__dirname, '../../../supabase/migrations/2953_project_administrator_purchasing.sql'), 'utf8');
 const projectAdminCaps = [...projectAdmin.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
 const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps, ...vendorBillCaps, ...leadCaps, ...opsCaps, ...projectAdminCaps];
 

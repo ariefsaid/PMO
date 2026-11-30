@@ -1,4 +1,4 @@
--- 2910_spend_route_stand_ins.sql — a project manager's stand-in decides the spending routed to that manager, when the
+-- 2951_spend_route_stand_ins.sql — a project manager's stand-in decides the spending routed to that manager, when the
 -- stand-in is marked for spending (#3233; OD-SCOPE-3 amendment, Director 30 Nov 2026). Spec: docs/specs/spend-stand-ins.spec.md.
 -- Reuses the approval stand-ins (approval_stand_ins, 1000) with a new mark, covers_spending, default false: a stand-in set for
 -- material requests decides no spending until the person away (at their own access level or below) or an Admin marks it.
@@ -36,8 +36,8 @@
 -- drops: spend_approval_route_from_figures(uuid,uuid,public.budget_category,numeric,text,uuid,uuid,timestamptz,jsonb,uuid) | "else" | the same 2824 outcomes in one flow, ending in a single return through the stand-in rule
 -- drops: spend_approval_route_from_figures(uuid,uuid,public.budget_category,numeric,text,uuid,uuid,timestamptz,jsonb,uuid) | "return query select 'project'::text, r.reason, v_def, r.line_budget, r.line_used;" | the same 2824 outcomes in one flow, ending in a single return through the stand-in rule
 -- drops: procurement_amount_approver(uuid,uuid) | "and v.status in ('Approved', 'Revised')))" | the variation arm now continues with the stood-for arm
--- Proven by supabase/tests/2910_spend_route_stand_ins.test.sql.
--- Rollback: supabase/migrations/rollback/2910_spend_route_stand_ins_down.sql
+-- Proven by supabase/tests/2951_spend_route_stand_ins.test.sql.
+-- Rollback: supabase/migrations/rollback/2951_spend_route_stand_ins_down.sql
 
 alter table public.approval_stand_ins add column covers_spending boolean not null default false;
 alter table public.approval_stand_ins add column covers_spending_by uuid;   -- who set the mark (no FK: postgrest embed rule, 1000)

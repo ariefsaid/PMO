@@ -1,4 +1,4 @@
--- 2909_pm_crew_hours.test.sql — a Project Manager's crew hours include the class-priced lines (no-login attendance, head count)
+-- 2950_pm_crew_hours.test.sql — a Project Manager's crew hours include the class-priced lines (no-login attendance, head count)
 -- without the class, the record or any money on the hours (#2822). Migration under test: 2909.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   2909: delete the hours-only arm of work_order_cost_amounts ......................... 'PMCH-001 ...'

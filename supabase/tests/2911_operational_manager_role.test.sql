@@ -1,6 +1,6 @@
--- 2911_operational_manager_role.test.sql — the Operational Manager built-in role: every project's money and procurement,
+-- 2952_operational_manager_role.test.sql — the Operational Manager built-in role: every project's money and procurement,
 -- budget activation under separation of duties, no overheads, no company-wide finance.
--- Migration under test: 2911_operational_manager_role.sql. Spec: docs/specs/operational-manager-role.spec.md.
+-- Migration under test: 2952_operational_manager_role.sql. Spec: docs/specs/operational-manager-role.spec.md.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
 --   delete the operational_manager catalogue row (mut:opm_role) ............ AC-OPM-001
 --   drop the overhead policies (mut:opm_overhead) ........................... AC-OPM-003 (overheads, their items and payments)
