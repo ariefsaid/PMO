@@ -9,7 +9,6 @@ import {
   ListState,
   SelectField,
   TaxBasisLabel,
-  WhenNearViewport,
   useToast,
   type Column,
 } from '@/src/components/ui';
@@ -795,7 +794,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
         openInvoiceDrawer={openInvoiceDrawer}
       />}
 
-      {canViewBilling && <WhenNearViewport><BillingReconciliation projectId={projectId} workOrderId={null} currency={currency} /></WhenNearViewport>}
+      {canViewBilling && <BillingReconciliation projectId={projectId} workOrderId={null} currency={currency} />}
 
       {deliverySelectorOpen && <DeliverySelectorDrawer
         open

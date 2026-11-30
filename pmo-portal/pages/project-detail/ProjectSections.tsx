@@ -187,8 +187,8 @@ const AreaContent: React.FC<{ project: ProjectWithRefs; area: Exclude<Area, 'ove
       return (
         <ContractCascade project={project} contractTools={<BillingTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
           projectManagerId={project.project_manager_id ?? null} mode="contract-tools" />}
-          timeAndMaterials={<WhenNearViewport force={Boolean(window.location.search)}>{timeAndMaterials}</WhenNearViewport>}>
-          <WhenNearViewport force={Boolean(window.location.search)}>{workOrders}</WhenNearViewport>
+          timeAndMaterials={timeAndMaterials}>
+          {workOrders}
         </ContractCascade>
       );
     }
