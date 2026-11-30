@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/src/auth/useAuth';
 import { orderReceivingRepository } from '@/src/lib/repositories/orderReceiving';
 
-export function useOrderReceivingEnabled() {
+export function useOrderReceivingEnabled(enabled = true) {
   const org = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['order-receiving-enabled', org], queryFn: orderReceivingRepository.enabled, enabled: Boolean(org) });
+  return useQuery({ queryKey: ['order-receiving-enabled', org], queryFn: orderReceivingRepository.enabled, enabled: Boolean(org) && enabled });
 }
 export function useReceivingOrders(enabled: boolean) {
   const org = useAuth().currentUser?.org_id;

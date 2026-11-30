@@ -56,7 +56,7 @@ export default function OrderReceiving() {
   const orders = useReceivingOrders(true);
   const order = useOrderReceiving(orderId);
   const warehouses = useStockWarehouses();
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   const user = useAuth().currentUser;
   const { realRole, effectiveRole } = useEffectiveRole();
   const viewOnly = realRole !== effectiveRole;

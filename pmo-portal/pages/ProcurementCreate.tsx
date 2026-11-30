@@ -122,22 +122,25 @@ export default function ProcurementCreate() {
   const realRole = useOptionalRealRole();
   const { toast } = useToast();
   const create = useCreateProcurementWithItems();
-  const orgFxContext = useOrgFxContext();
   const orgCurrencyState = useOrgCurrencyState();
   const currencyKnown = orgCurrencyState.isResolved;
   const orgCurrency = orgCurrencyState.currency;
   const params = new URLSearchParams(location.search);
   const [projectId] = useState(() => params.get('project'));
-  const projectQuery = useProjectOptions();
-  const supplierQuery = useVendorOptions();
-  const { data: projects = [] } = projectQuery;
-  const { data: suppliers = [] } = supplierQuery;
   // Recording an existing order, supplier invoice or payment is for roles that may capture those documents;
   // everyone else raises a plain request.
   const canCaptureDocuments = may('create', 'procDoc');
   const [haveChoice, setHave] = useState<ProcurementHave | null>(() => parseHave(params.get('have')));
   // B3: a role that can only raise a need has one choice, so it starts straight on that form.
   const have: ProcurementHave | null = canCaptureDocuments ? haveChoice : 'need';
+  // Until a type is chosen the screen is the choice list, which shows none of the form's pickers: their lists start with the form.
+  const formOpen = have !== null;
+  const needFormOpen = have === 'need';
+  const orgFxContext = useOrgFxContext(needFormOpen);
+  const projectQuery = useProjectOptions({ enabled: formOpen });
+  const supplierQuery = useVendorOptions({ enabled: formOpen });
+  const { data: projects = [] } = projectQuery;
+  const { data: suppliers = [] } = supplierQuery;
   // The page the request was started from (explicit `from`); a pre-filled line when started from Stock.
   const [origin] = useState(() => resolveFormOrigin(location.search));
   const [restock] = useState(() => readRestockLine(location.search));
@@ -150,7 +153,7 @@ export default function ProcurementCreate() {
   // Where the cost goes, asked here at the request. Starts on the project's only open work order when it has just one.
   const [attribution, setAttribution] = useState<CostAttribution>(NO_ATTRIBUTION);
   const attributionTouched = useRef(false);
-  const soleWorkOrder = useSoleWorkOrder(selectedProject);
+  const soleWorkOrder = useSoleWorkOrder(needFormOpen ? selectedProject : null);
   useEffect(() => {
     if (attributionTouched.current) return;
     setAttribution((current) => (current.workOrderId === soleWorkOrder ? current : { ...current, workOrderId: soleWorkOrder }));
@@ -171,15 +174,16 @@ export default function ProcurementCreate() {
   const addRowDescriptionRef = useRef<HTMLInputElement>(null);
   const lineItemsRef = useRef<LineItemsSectionHandle | null>(null);
   // #2696 — off unless the organisation turned line planning on; then each line may carry a category and a needed-by date.
-  const linePlanningOn = useLinePlanningEnabled();
+  const linePlanningOn = useLinePlanningEnabled(needFormOpen);
   const lineCategories = useLineCategories(linePlanningOn);
   const [planning, setPlanning] = useState<Record<string, LinePlanningValue>>({});
   // A work order per line (wo-per-purchase-line): '' = same as the request. A work order belongs to one project, so a project change clears the picks.
   const [lineWorkOrders, setLineWorkOrders] = useState<Record<string, LineAttributionValue>>({});
-  const lineDisciplines = useCostDisciplines();
-  const stockItems = useStockItems(true);
-  const projectWorkOrders = useProjectWorkOrders(selectedProject ?? '');
+  const projectWorkOrders = useProjectWorkOrders(needFormOpen ? selectedProject ?? '' : '');
   const woOptions = (projectWorkOrders.data ?? []).map((wo) => ({ id: wo.id, label: wo.wo_number ?? wo.title, cancelled: wo.status === 'Cancelled' }));
+  // Disciplines serve the work-order columns, which show when the chosen project has work orders.
+  const lineDisciplines = useCostDisciplines(needFormOpen && Boolean(selectedProject) && !projectWorkOrders.isLoading && woOptions.length > 0);
+  const stockItems = useStockItems(true, { enabled: needFormOpen });
   const { t: tp } = useTranslation('procurement');
   const refusalLine = useRefusalLine();
   useEffect(() => { setLineWorkOrders({}); }, [selectedProject]);

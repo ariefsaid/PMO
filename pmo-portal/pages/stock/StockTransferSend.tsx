@@ -49,7 +49,7 @@ const StockTransferSend: React.FC = () => {
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
   const [confirming, setConfirming] = useState(false);
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   const supervised = useMySupervisedSites();
   const kept = useKeptLocations();
   const may = usePermission();

@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/src/lib/supabase/client';
 import { trackAuthLogoutSucceeded } from '@/src/lib/analytics';
 import { queryClient } from '@/src/lib/queryClient';
+import { invalidateOrgReads } from '@/src/lib/db/orgSettingsBatch';
 import { purgeNonBuildCaches } from '@/src/lib/pwa';
 import { AuthContext, type Profile } from './AuthContext';
 import { readShellBootstrap, seedShellQueries, type ShellBootstrap } from '@/src/lib/db/shellBootstrap';
@@ -61,7 +62,10 @@ function syncOrgScope(orgIdRef: { current: string | null }, nextOrgId: string | 
   const previous = orgIdRef.current;
   orgIdRef.current = nextOrgId;
   // Leaving a known org (to another, or to none) makes every org-scoped cached read wrong.
-  if (previous !== null && previous !== nextOrgId) queryClient.clear();
+  if (previous !== null && previous !== nextOrgId) {
+    queryClient.clear();
+    invalidateOrgReads();
+  }
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -83,6 +87,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const identityRef = useRef<string | null>(null);
   const orgIdRef = useRef<string | null>(null);
   const manualRefreshesRef = useRef(0);
+  const profileLoadedRef = useRef(false);
+  const roleRef = useRef<Profile['role'] | null>(null);
+  const syncRole = useCallback((role: Profile['role']) => {
+    if (roleRef.current !== null && roleRef.current !== role) {
+      queryClient.clear();
+      invalidateOrgReads();
+    }
+    roleRef.current = role;
+  }, []);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -103,6 +116,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       initialized = true;
       if (identityRef.current !== nextId) {
         identityRef.current = nextId;
+        profileLoadedRef.current = false;
+        roleRef.current = null;
+        invalidateOrgReads();
         setCurrentUser(null);
         setLoading(true);
         queryClient.clear();
@@ -119,7 +135,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setProfileErrorKind(result.errorKind);
         } else {
           syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
+          if (result.profile) syncRole(result.profile.role);
           if (result.boot) seedShellQueries(queryClient, result.boot);
+          profileLoadedRef.current = true;
           setCurrentUser(result.profile);
           setProfileError(null);
           setProfileErrorKind(null);
@@ -142,6 +160,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // #3027: nothing but build files may stay on the device after sign-out or an account switch.
       if (e === 'SIGNED_OUT') void purgeNonBuildCaches();
       authEventReceived = true;
+      // Supabase also emits SIGNED_IN when the existing session is confirmed on focus.
+      // It carries no profile change; explicit refresh and USER_UPDATED/TOKEN_REFRESHED still revalidate.
+      if (e === 'SIGNED_IN' && s?.user.id === identityRef.current && profileLoadedRef.current) {
+        sessionRef.current = s;
+        setSession(s);
+        return;
+      }
       void apply(s);
     });
     return () => {
@@ -149,7 +174,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       mountedRef.current = false;
       sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [syncRole]);
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -241,6 +266,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error: result.error };
       }
       syncOrgScope(orgIdRef, result.profile?.org_id ?? null);
+      if (result.profile) syncRole(result.profile.role);
       if (result.boot) seedShellQueries(queryClient, result.boot);
       setCurrentUser(result.profile);
       setProfileError(null);
@@ -252,7 +278,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       manualRefreshesRef.current -= 1;
     }
-  }, [profileError]);
+  }, [profileError, syncRole]);
 
   const value = useMemo(
     () => ({

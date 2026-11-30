@@ -23,7 +23,8 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { documents, r
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 let role: Role = 'Engineer';
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: role, effectiveRole: role }) }));
-vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: () => ({ data: { id: 'wo1', wo_number: 'WO-1', title: 'Install' } }) }));
+const workOrderRead = vi.hoisted(() => vi.fn());
+vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: (...a: unknown[]) => { workOrderRead(...a); return { data: null }; } }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'me', full_name: 'Eka Engineer' }], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 
@@ -95,9 +96,43 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
   });
 
   it('AC-WORP-004 opens the readable work order named by the stock document', async () => {
-    documents.get.mockResolvedValue(detail({ work_order_id: 'wo1' }));
+    documents.get.mockResolvedValue(detail({ work_order_id: 'wo1', work_order: { id: 'wo1', wo_number: 'WO-1', title: 'Install' } }));
     renderPage();
     expect(await screen.findByRole('link', { name: 'WO-1' })).toHaveAttribute('href', '/work-orders/wo1');
+    // 1201: the number and title come with the document's own read; no second work order read (and its eligibility check) starts.
+    expect(workOrderRead).not.toHaveBeenCalled();
+  });
+  it('1201 a posted record reads the document and its entries only: nobody asks who keeps which location until it matters', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    renderPage('Engineer');
+    expect(await screen.findByText('ISS-1')).toBeInTheDocument();
+    await waitFor(() => expect(reports.ledgerAll).toHaveBeenCalled());
+    expect(master.listKeepers).not.toHaveBeenCalled();
+  });
+  it('1201 a draft reads the keepers, since Post and Cancel depend on them', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    documents.get.mockResolvedValue(detail({ status: 'Draft', posted_at: null, posted_by: null }));
+    renderPage('Engineer');
+    expect(await screen.findByText('ISS-1')).toBeInTheDocument();
+    await waitFor(() => expect(master.listKeepers).toHaveBeenCalledTimes(1));
+  });
+  it('1201 a draft keeps the place of its action while the keeper list is read, then shows Post there', async () => {
+    let release: (rows: unknown[]) => void = () => undefined;
+    master.listKeepers.mockReturnValue(new Promise((r) => { release = r; }));
+    documents.get.mockResolvedValue(detail({ status: 'Draft', posted_at: null, posted_by: null }));
+    renderPage('Project Manager');
+    expect(await screen.findByTestId('draft-action-space')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
+    release([{ warehouse_id: 'w1', user_id: 'me', org_id: 'org-1' }]);
+    expect(await screen.findByRole('button', { name: 'Post' })).toBeInTheDocument();
+    expect(screen.queryByTestId('draft-action-space')).not.toBeInTheDocument();
+  });
+  it('1201 opening the files panel on a posted record reads the keepers once, for the upload right', async () => {
+    master.listKeepers.mockResolvedValue([]);
+    renderPage('Engineer');
+    await screen.findByText('ISS-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Attachments' }));
+    await waitFor(() => expect(master.listKeepers).toHaveBeenCalledTimes(1));
   });
   it('AC-STK-032 loading, then the header, the lines and the ledger entries it posted', async () => {
     renderPage();
@@ -170,7 +205,8 @@ describe('StockDocumentDetail (AC-STK-032)', () => {
     renderPage('Project Manager');
     expect(await screen.findByText(/Another person must post this/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Edit draft' }));
+    // The keeper list is asked once the draft is known, so the draft's actions arrive a beat after the record.
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit draft' }));
     expect(await screen.findByText('edit page')).toBeInTheDocument();
   });
 

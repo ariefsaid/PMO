@@ -12,8 +12,9 @@ import { ProcurementTimeline } from './ProcurementDetailPanels';
  *
  * Before: `<details>` per timeline entry rendered ProcurementFilesSubsection while closed (React mounts closed
  * details children), and each subsection ran its own useProcurementFiles query — one files request per ledger
- * record every time a procurement was opened on the default Timeline tab. After: the files of every record are read
- * in ONE batched call up front; an opened entry shows its files at once, with no request of its own.
+ * record every time a procurement was opened on the default Timeline tab. After #2106: one batched call up front.
+ * Read-budget round (1 Dec): a closed entry shows nothing that needs the files, so the batched call (and the upload
+ * destination each entry's panel resolves) starts when an entry first opens; still ONE call, none per row.
  */
 
 const h = vi.hoisted(() => ({ list: vi.fn(), listForParents: vi.fn() }));
@@ -72,7 +73,7 @@ const summaryOf = (row: HTMLElement) => row.querySelector('summary') as HTMLElem
 
 const fileRow = (parentId: string) => ({ id: `f-${parentId}`, org_id: 'o', title: `Spec ${parentId}`, file_path: `o/${parentId}/spec-${parentId}.pdf`, uploaded_by_id: null, created_at: '2026-09-01', archived_at: null, parent_id: parentId });
 
-describe('AC-PERF-2106-2 the Timeline reads every record’s files in one request', () => {
+describe('AC-PERF-2106-2 the Timeline reads every record’s files in one request, when an entry first opens', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.list.mockResolvedValue([]);
@@ -80,20 +81,48 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
       Object.fromEntries(parents.map((p) => [`${p.phase}:${p.parentId}`, p.parentId === 'rec-0' ? [fileRow('rec-0')] : []])));
   });
 
-  it('AC-PERF-2106-2 8 records on the Timeline cost ONE files request (was 8), and none per row', async () => {
+  it('AC-PERF-2106-2 a Timeline with every entry closed reads no files', async () => {
     renderTimeline();
+    await screen.findByTestId('procurement-timeline');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(h.listForParents).not.toHaveBeenCalled();
+    expect(h.list).not.toHaveBeenCalled();
+  });
+
+  it('AC-PERF-2106-2 a requester who may attach to the request finds the Attach control on a closed entry, with no files read', async () => {
+    renderTimeline(true);
+    const rows = await screen.findAllByTestId('procurement-timeline-row');
+    const withAttach = rows.filter((row) => within(row).queryByLabelText('Attach a file'));
+    expect(withAttach).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(h.listForParents).not.toHaveBeenCalled();
+  });
+
+  it('AC-PERF-2106-2 8 records on the Timeline cost ONE files request (was 8) once an entry opens, and none per row', async () => {
+    renderTimeline();
+    await userEvent.click(summaryOf(screen.getAllByTestId('procurement-timeline-row')[1]));
     await waitFor(() => expect(h.listForParents).toHaveBeenCalledTimes(1));
     expect(h.listForParents.mock.calls[0][0]).toHaveLength(8);
     expect(h.list).not.toHaveBeenCalled();
   });
 
+  it('AC-PERF-2106-2 a page opened on a focused record reads its files at once', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ToastProvider>
+          <ProcurementTimeline procurement={procurement} ledgerRows={rows} linkedDocuments={[]} isEngineer={false} canWriteFiles={false}
+            uploadedById={null} onFullHistory={vi.fn()} focusedRecordId="rec-0" />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(h.listForParents).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('spec-rec-0.pdf')).toBeInTheDocument();
+  });
+
   it('AC-PERF-2106-2 an opened entry shows its files at once, with no request of its own', async () => {
     const user = userEvent.setup();
     renderTimeline();
-    await waitFor(() => expect(h.listForParents).toHaveBeenCalledTimes(1));
     await screen.findByTestId('procurement-timeline');
-    await waitFor(() => expect(h.listForParents.mock.results[0]).toBeDefined());
-    await new Promise((r) => setTimeout(r, 20));
     // Row 0 is the "Procurement raised" entry (no record); row 1 is the first ledger record, which has a file.
     await user.click(summaryOf(screen.getAllByTestId('procurement-timeline-row')[1]));
     expect(await screen.findByText('spec-rec-0.pdf')).toBeInTheDocument();
@@ -110,7 +139,7 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
     renderTimeline();
     const row = screen.getAllByTestId('procurement-timeline-row')[1];
     await user.click(summaryOf(row));
-    expect(within(row).getByText(/Loading attachments/)).toBeInTheDocument();
+    expect(await within(row).findByText(/Loading attachments/)).toBeInTheDocument();
     release({ 'purchase_request:rec-0': [fileRow('rec-0')] });
     expect(await screen.findByText('spec-rec-0.pdf')).toBeInTheDocument();
     expect(h.listForParents).toHaveBeenCalledTimes(1);
@@ -120,6 +149,7 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
   it('AC-PERF-2106-2 switching the timeline filter does not re-read the files', async () => {
     const user = userEvent.setup();
     renderTimeline();
+    await user.click(summaryOf(screen.getAllByTestId('procurement-timeline-row')[1]));
     await waitFor(() => expect(h.listForParents).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole('button', { name: 'Financial' }));
     await user.click(screen.getByRole('button', { name: 'All' }));
@@ -130,7 +160,6 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
     const user = userEvent.setup();
     h.listForParents.mockRejectedValue(new Error('boom'));
     renderTimeline();
-    await waitFor(() => expect(h.listForParents).toHaveBeenCalled());
     const row = screen.getAllByTestId('procurement-timeline-row')[1];
     await user.click(summaryOf(row));
     expect(await within(row).findByText(/load attachments/)).toBeInTheDocument();
@@ -143,8 +172,6 @@ describe('AC-PERF-2106-2 the Timeline reads every record’s files in one reques
       Object.fromEntries(parents.map((p) => [`${p.phase}:${p.parentId}`,
         p.phase === 'purchase_request' ? null : p.parentId === 'rec-3' ? [fileRow('rec-3')] : []])));
     renderTimeline();
-    await waitFor(() => expect(h.listForParents).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 20));
     const trows = screen.getAllByTestId('procurement-timeline-row');
     await user.click(summaryOf(trows[1])); // PR record — its phase failed
     expect(await within(trows[1]).findByText(/load attachments/)).toBeInTheDocument();

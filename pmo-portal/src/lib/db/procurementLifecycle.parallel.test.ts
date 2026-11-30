@@ -21,3 +21,13 @@ it('starts independent purchase enrichments together and preserves their fields'
   release([{ ...base, approvalRoute: { route: 'budget' } }]);
   await expect(result).resolves.toEqual({ ...base, approvalRoute: { route: 'budget' }, paymentCeiling: null, planPurchaseContext: { linked: true } });
 });
+it('lean read (approvals preview) issues no route, ceiling or plan-context read', async () => {
+  setHidePricesActive(false); setPricesHidden(false);
+  vi.clearAllMocks();
+  const base = { id: 'purchase', status: 'Requested' };
+  h.single.mockResolvedValue({ data: base, error: null });
+  await expect(getProcurementDetail('purchase', { lean: true })).resolves.toEqual({ ...base, quotations: [] });
+  expect(h.route).not.toHaveBeenCalled();
+  expect(h.ceiling).not.toHaveBeenCalled();
+  expect(h.plan).not.toHaveBeenCalled();
+});

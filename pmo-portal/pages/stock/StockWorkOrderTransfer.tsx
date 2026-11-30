@@ -43,7 +43,7 @@ const StockWorkOrderTransfer: React.FC = () => {
   const returnable = useReturnable(from || undefined);
   const loc = getNumberLocale();
   const isAdmin = realRole === 'Admin';
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   const wos = useMemo(() => (workOrders.data ?? []).filter((w) => w.status !== 'Cancelled'), [workOrders.data]);
   const places = useMemo(
     () => (warehouses.data ?? []).filter((w) => PROJECT_KINDS.has(w.kind) && (w as { project_id?: string | null }).project_id === projectId && (isAdmin || mine.keeps(w.id))),

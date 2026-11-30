@@ -20,7 +20,7 @@
 #
 # Usage:
 #   scripts/e2e-local.sh [--reset]                # chromium + serial lanes
-#   scripts/e2e-local.sh [--reset] AC-DEL-022     # pass-through playwright args (single spec, --repeat-each, …)
+#   scripts/e2e-local.sh [--reset] AC-DEL-022     # pass-through playwright args (single spec, --repeat-each, …); without --project: chromium, then serial
 #   --reset: `supabase db reset` first. Needed when your branch adds/changes a migration or the seed
 #            (or the shared DB is in another branch's schema); implied by E2E_SECOND_ORG=1.
 #   A no-reset run that finds the seed org missing resets INSIDE its own lock hold (#2638), so the
@@ -161,15 +161,6 @@ case " $* " in
   *consent*|*AC-CON-*|*AC-VISUAL-CHECKBOX*) export E2E_CONSENT_LANE=1 ;;
   *) export E2E_CONSENT_LANE=0 ;;
 esac
-if [ "$#" -gt 0 ]; then
-  # Pass-through workers honour E2E_WORKERS (default 2) so a caller — e.g. affected-e2e.mjs --run's
-  # serial phase — can pick the worker count per invocation without stacking a second --workers
-  # flag (playwright's last-flag-wins would bury which value actually ran).
-  workers="${E2E_WORKERS:-2}"
-  echo "[e2e-local] playwright --workers=$workers $* (consent lane: $E2E_CONSENT_LANE)"
-  exec npx playwright test "--workers=$workers" "$@"
-fi
-
 # Playwright CLEARS its outputDir at the start of every invocation, so two phases sharing the config
 # default (`os.tmpdir()/pmo-portal-test-results`, playwright.config.ts) delete each other's evidence:
 # phase 2 used to wipe phase 1's traces/videos/error-context, and a red chromium spec could no longer
@@ -190,6 +181,26 @@ if [ -f "$REPO/scripts/affected-e2e.mjs" ]; then
 else
   echo "[e2e-local] WARNING: $REPO/scripts/affected-e2e.mjs is absent — using the playwright.config.ts default artifact root ($results_root). If the config moves outputDir, this fallback will not follow it." >&2
 fi
+if [ "$#" -gt 0 ]; then
+  # Pass-through workers honour E2E_WORKERS (default 2) so a caller — e.g. affected-e2e.mjs --run's
+  # serial phase — can pick the worker count per invocation without stacking a second --workers
+  # flag (playwright's last-flag-wins would bury which value actually ran).
+  workers="${E2E_WORKERS:-2}"
+  case " $* " in
+    *" --project"*|*" --list"*)
+      echo "[e2e-local] playwright --workers=$workers $* (consent lane: $E2E_CONSENT_LANE)"
+      exec npx playwright test "--workers=$workers" "$@" ;;
+  esac
+  # No --project: playwright would run the chromium and serial projects AT THE SAME TIME, so a serial
+  # spec's org-wide setting (a configured senior approver set) bleeds into a parallel journey (1 Dec: AC-IMP-090 +
+  # JOB-PU10-senior went red together, green apart). Same order as the full run below: chromium, then serial.
+  echo "[e2e-local] playwright $* — chromium (--workers=$workers), then serial (--workers=1)$([ "$E2E_CONSENT_LANE" = 1 ] && echo ', then consent') (consent lane: $E2E_CONSENT_LANE)"
+  npx playwright test --project=chromium "--workers=$workers" --pass-with-no-tests --output="$results_root/chromium" "$@"
+  npx playwright test --project=serial --workers=1 --pass-with-no-tests --output="$results_root/serial" "$@"
+  [ "$E2E_CONSENT_LANE" = 1 ] && npx playwright test --project=consent --workers=1 --pass-with-no-tests --output="$results_root/consent" "$@"
+  exit 0
+fi
+
 echo "[e2e-local] phase 1: chromium (--workers=2) — failure artifacts: $results_root/chromium"
 npx playwright test --project=chromium --workers=2 --output="$results_root/chromium"
 echo "[e2e-local] phase 2: serial (--workers=1) — failure artifacts: $results_root/serial"

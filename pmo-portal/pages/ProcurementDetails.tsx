@@ -45,7 +45,6 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
 import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import RentalCheckHistory from './equipment/RentalCheckHistory';
-import { useSavedRentalChecks } from '@/src/hooks/useEquipmentAvailability';
 import RentalPanel from '@/src/components/procurement/RentalPanel';
 import { mayDecideRoutedApproval, approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
 import { waitingForText } from '@/src/lib/approvals/waitingFor';
@@ -53,7 +52,7 @@ import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hoo
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useAuth } from '@/src/auth/useAuth';
-import { ProcurementDetailsTab, ProcurementItemsTab, ProcurementQuotesTab } from './procurement/ProcurementDetailTabs';
+import { ProcurementDetailsTab, ProcurementItemsTab, ProcurementQuotesTab, type ItemsTabProps } from './procurement/ProcurementDetailTabs';
 import { LinePlanPanel } from './procurement/LinePlanPanel';
 import { OrderReceivingProgress } from './stock/OrderReceivingProgress';
 import { procurementAttachTargets, procurementDetailRows, procurementTabs, tabFromParam, type ProcTab } from './procurement/procurementDetailView';
@@ -142,6 +141,16 @@ const TimelineWithReadableOrders: React.FC<TimelineWithOrdersProps & { records: 
   return <ProcurementTimeline {...props} workOrderLinks={workOrderLinks} />;
 };
 
+/**
+ * The Items tab with the stock list that names its lines. The list is read only while it is used: a line can be edited
+ * (the standard-item picker) or a line already names a stock item (its code shows under the name). An ERP-owned catalogue never uses it.
+ */
+const ItemsTabWithStock: React.FC<Omit<ItemsTabProps, 'stockItems'>> = (props) => {
+  const needed = !props.erpItems.connected && (props.canEditItems || props.p.items.some((item) => item.stock_item_id));
+  const stockItems = useStockItems(true, { enabled: needed });
+  return <ProcurementItemsTab {...props} stockItems={(stockItems.data ?? []).map((item) => ({ id: item.id, code: item.code, name: item.name, archived: Boolean(item.archived_at) }))} />;
+};
+
 const ProcurementDetails: React.FC = () => {
   const { t } = useTranslation(['common', 'waitingList', 'walkMoney', 'procurement']);
   const { procurementId, tab: tabParam } = useParams<{ procurementId: string; tab?: string }>();
@@ -154,10 +163,8 @@ const ProcurementDetails: React.FC = () => {
   // The Operational Manager (2911) reads every project's procurement, read-only unless they are otherwise in scope.
   const overseesProjects = realRole === 'Project Manager' && !ownProjectsOnly;
   const may = usePermission();
-  // The warning needs only the route id. Start it beside the purchase read,
-  // rather than waiting for the purchase and its invoice sections to render.
-  useSavedRentalChecks(undefined, may('transition', 'equipmentAvailability') ? procurementId : undefined);
-  const mayReadAllCases = usePurchaseCaseRead();
+  // The case-read answer only lets an Engineer or a Project Manager inspect a record outside their own scope; every other role is in scope already.
+  const mayReadAllCases = usePurchaseCaseRead(realRole === 'Engineer' || realRole === 'Project Manager');
   // roles-that-decide FR-RTD-009: the database gate says whether this person orders by built-in role (view-as never widens it).
   const mayOrderByRole = useMayOrderPurchases() && realRole === effectiveRole;
   const { currentUser } = useAuth();
@@ -168,23 +175,26 @@ const ProcurementDetails: React.FC = () => {
   const bupotId = bupotParams.get('bupot');
   const targetInvoiceId = bupotId ? bupotParams.get('bupotBill') : null;
 
-  const ownership = useDomainOwnershipMode('procurement');
+  // Only the Documents tab's Void bill action reads whether the organisation has an active ERP binding.
+  const ownership = useDomainOwnershipMode('procurement', { orgBinding: tab === 'files' && may('void', 'procurementInvoice') });
   const itemEligibility = useProcurementItemEligibility(procurementId, ownership.mode === 'external');
   const detailQuery = useProcurementDetail(procurementId);
   // An Ordered purchase is ASSIGNED to the people 1560 puts on the receipt list (an Admin, the actual requester while
   // their role may record a receipt, and this project's own PM) — not every Finance/Executive, not another project's
   // PM, and no light account (the receipt gate refuses a light caller). Only fetched while Ordered.
-  const receiptWaiting = useOperationalWaitingRoute('delivery_record', procurementId, detailQuery.data?.status === 'Ordered');
+  const orderedHere = detailQuery.data?.status === 'Ordered';
+  // The line names who the receipt waits for; the people who can record it themselves never see it, so it is not read for them.
+  const receiptWaiting = useOperationalWaitingRoute('delivery_record', procurementId, orderedHere && !(detailQuery.data?.requested_by_id === currentUser?.id || RECEIPT_ROLES.has(realRole ?? '')));
   const { label: roleLabel } = useRoleOptions();
   const linkedErpQuery = useLinkedErpDocuments(procurementId);
   const linkedDocs = linkedErpQuery.data ?? [];
-  const gates = useProcurementGates().data;
+  // The purchase rules explain a blocked first step in the Documents tab's ledger; no other tab shows them.
+  const gates = useProcurementGates(tab === 'files').data;
   const poSettingsQuery = usePurchaseOrderSettings();
   const mutations = useProcurementMutations(procurementId ?? '');
   const crud = useProcurementCrudMutations(procurementId ?? '');
   const recordMutations = useProcurementRecordMutations(procurementId ?? '');
   const erpItems = useErpItemOptions('purchase');
-  const stockItems = useStockItems(true);
   const withholding = useProcurementWithholding();
   const setBupotSelection = (slipId: string | null) => {
     const params = new URLSearchParams(location.search);
@@ -202,13 +212,6 @@ const ProcurementDetails: React.FC = () => {
   // Vendor name map for VendorQuotesTab — reuses the cached FK option list so
   // there is no extra fetch; org_id scoping is handled by RLS inside the repo.
   const maySeePrices = useMaySeePrices();
-  const vendorQuery = useVendorOptions();
-  const { data: vendorOptions } = vendorQuery;
-  const vendorReferencesReady = !vendorQuery.isPending && !vendorQuery.isError && vendorOptions !== undefined;
-  const vendorMap: Record<string, string> = React.useMemo(
-    () => Object.fromEntries((vendorOptions ?? []).map((o) => [o.value, o.label])),
-    [vendorOptions],
-  );
 
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [captureDirty, setCaptureDirty] = useState(false);
@@ -227,6 +230,14 @@ const ProcurementDetails: React.FC = () => {
   // there is no archive/delete (Cancel is a lifecycle transition, in the action zone).
   const [headerEditOpen, setHeaderEditOpen] = useState(false);
   const [vendorPickerOpen, setVendorPickerOpen] = useState(false);
+  // The supplier list serves the quotes tab, the open supplier picker and the open withholding form; no other view reads it.
+  const vendorQuery = useVendorOptions({ enabled: tab === 'quotes' || vendorPickerOpen || Boolean(withholding.recordInvoice) });
+  const { data: vendorOptions } = vendorQuery;
+  const vendorReferencesReady = !vendorQuery.isPending && !vendorQuery.isError && vendorOptions !== undefined;
+  const vendorMap: Record<string, string> = React.useMemo(
+    () => Object.fromEntries((vendorOptions ?? []).map((o) => [o.value, o.label])),
+    [vendorOptions],
+  );
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
   // O3 (AC-W3-O3): "Mark Vendor Invoiced" inline capture — open when the user
   // clicks the action so invoice details are captured BEFORE the transition fires.
@@ -801,7 +812,7 @@ const ProcurementDetails: React.FC = () => {
   if (inspectionOnly) return <FigureScope><RecordStack>
     <BackBar label={t('procurementDetail.backToProcurement', 'Procurement')} onBack={goBack} />
     <RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={maySeePrices ? p.vendor?.name : undefined}>
-      {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} />}
+      {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
     </RecordHeader>
     <TimelineWithOrders procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={false} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
     {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
@@ -871,7 +882,7 @@ const ProcurementDetails: React.FC = () => {
       >
         {/* The notes that speak about the header's actions sit inside the header, under its band. */}
         {headerNotes.length > 0 ? headerNotes : null}
-        {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} />}
+        {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
         <div><FollowUpTaskButton type="procurement" recordId={p.id} projectId={p.project_id} defaultName={p.po_number ?? p.pr_number ?? p.title} finished={p.status === 'Paid' || p.status === 'Cancelled'} /></div>
       </RecordHeader>
 
@@ -901,7 +912,8 @@ const ProcurementDetails: React.FC = () => {
       )}
       </div>
 
-      {may('transition', 'equipmentAvailability') && <RentalCheckHistory procurementId={p.id} />}
+      {/* A saved rental check is found through a supplier invoice of this purchase, so with none there is nothing to read. */}
+      {may('transition', 'equipmentAvailability') && p.invoices.length > 0 && <RentalCheckHistory procurementId={p.id} />}
       {/* #2697: type, rental period, extension links and the guided extend step. Mounted only on a typed purchase, so an organisation
           without purchase types renders exactly what it did before. */}
       {p.purchase_type_id && (
@@ -942,7 +954,7 @@ const ProcurementDetails: React.FC = () => {
           {historyOpen && <RecordSection data-testid="procurement-full-history" title={t('procurementRecord:timeline.fullHistory', 'Full history')} actions={<Button variant="outline" size="sm" onClick={() => setHistoryOpen(false)}>{t('procurementRecord:close', 'Close')}</Button>}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
         </RecordStack>}
 
-        {tab === 'items' && <RecordStack><ProcurementItemsTab readOnly={readOnlyDecision} p={p} stockItems={(stockItems.data ?? []).map((item) => ({ id: item.id, code: item.code, name: item.name, archived: Boolean(item.archived_at) }))} ownership={ownership} ownershipReady={ownershipReady} casePushInFlight={casePushInFlight} canEditItems={canEditItems} canEditItemValues={canEditItemValues} itemEligibility={itemEligibility} erpItems={erpItems} crud={crud} onMutationError={onMutationError} currentUserId={currentUserId} managerId={managerId} /><OrderReceivingProgress orderId={primaryPo?.id} />
+        {tab === 'items' && <RecordStack><ItemsTabWithStock readOnly={readOnlyDecision} p={p} ownership={ownership} ownershipReady={ownershipReady} casePushInFlight={casePushInFlight} canEditItems={canEditItems} canEditItemValues={canEditItemValues} itemEligibility={itemEligibility} erpItems={erpItems} crud={crud} onMutationError={onMutationError} currentUserId={currentUserId} managerId={managerId} /><OrderReceivingProgress orderId={primaryPo?.id} />
           {/* One table for when and for what each line is needed (category, needed-by, work order), under the money table. */}
           <LinePlanPanel procurementId={p.id} items={p.items} projectId={p.project_id} requestWorkOrderId={p.work_order_id}
             planningEditable={canEditItems && canEditItemValues}

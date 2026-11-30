@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { ReactNode } from 'react';
 import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useParams } from 'react-router';
@@ -14,6 +15,7 @@ const h = vi.hoisted(() => ({
   route: null as unknown,
   m: {} as Record<string, { mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }>,
 }));
+vi.mock('./imprest/RequesterRoutesScope', () => ({ RequesterRoutesScope: ({ children }: { children: ReactNode }) => <>{children}</> })); // proven by its own test
 vi.mock('./imprest/OpenRequestsSection', () => ({ OpenRequestsSection: () => null })); // proven by its own test
 vi.mock('./imprest/FloatAmountSection', () => ({ FloatAmountSection: () => null }));
 vi.mock('./imprest/CashAccountSection', () => ({ CashAccountSection: () => null }));

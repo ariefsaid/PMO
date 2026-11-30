@@ -319,11 +319,12 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   // additional AND over the entitlement (S3 constraint): an Operator cannot re-enable a capability
   // the deployment turned off, and flipping the env var still hides the surface for every org.
   const userViewsEnabled = useFeature('user_views');
-  // The saved-views read only runs for an org that has the module (the rail is on every page).
-  // The rail's own facts start after the opening screen's data (the shell's AfterFirstData gate):
-  // same figures, a moment later — they are not needed to use the first screen.
+  // Saved views are below the main navigation. Read them when that part of the rail is shown,
+  // or immediately on a saved-view route where its label is needed for wayfinding.
   const afterFirstData = useAfterFirstData();
-  const { data: userViews } = useUserViews(userViewsEnabled && afterFirstData);
+  const [viewsVisible, setViewsVisible] = useState(() => typeof IntersectionObserver === 'undefined');
+  const viewsAnchorRef = useRef<HTMLDivElement>(null);
+  const { data: userViews } = useUserViews(userViewsEnabled && afterFirstData && (viewsVisible || location.pathname.startsWith('/views')));
   const agentAssistantEnabled = useFeature('agent_assistant');
   const leaveEnabled = useLeaveEnabled(afterFirstData);
   const safetyEnabled = useSafetyMenuOn(afterFirstData);
@@ -343,6 +344,16 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const railId = useId().replaceAll(':', '');
   const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
   const scrollRegionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (viewsVisible || !userViewsEnabled || !role || typeof IntersectionObserver === 'undefined') return undefined;
+    const target = viewsAnchorRef.current;
+    if (!target) return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) { setViewsVisible(true); observer.disconnect(); }
+    }, { root: scrollRegionRef.current, rootMargin: '0px' });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [viewsVisible, userViewsEnabled, role]);
   const [hasScrollCue, setHasScrollCue] = useState(false);
   const listExists = Boolean(role);
   useEffect(() => {
@@ -707,6 +718,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
                 </div>
               );
             })}
+            <div ref={viewsAnchorRef} data-rail-user-views>
             {items.filter((item) => item.to === '/views').map((item) => (
               <React.Fragment key={item.to}>
                 {renderItem(item)}
@@ -731,6 +743,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
                 )}
               </React.Fragment>
             ))}
+            </div>
           </div>
           {hasScrollCue && (
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-border" />

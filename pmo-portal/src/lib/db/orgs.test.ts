@@ -40,6 +40,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, auth: h.
 
 beforeEach(() => { h.authChange(); invalidateOrgReads(); }); // each case starts without a shared org-settings read
 
+import { queryClient } from '@/src/lib/queryClient';
 import { invalidateOrgReads } from './orgSettingsBatch';
 import { getOrgDefaultCurrency, getOrgLocaleDefaults, getOrgProjectNumberPattern, getOrgProjectNumberTimezone, setOrgProjectNumberPattern } from './orgs';
 
@@ -87,7 +88,7 @@ describe('#2111 the org settings the app reads on load are one request', () => {
     expect(h.calls.from).toEqual(['organizations']);
   });
 
-  it('reads again once the share window has passed, and after a failed read', async () => {
+  it('shares settings for the session and reads the new currency after an Admin settings mutation', async () => {
     vi.useFakeTimers();
     try {
       const first = getOrgDefaultCurrency();
@@ -97,6 +98,16 @@ describe('#2111 the org settings the app reads on load are one request', () => {
       const second = getOrgDefaultCurrency();
       await vi.advanceTimersByTimeAsync(10);
       await second;
+      expect(h.calls.from).toEqual(['organizations']);
+      const mutation = queryClient.getMutationCache().build(queryClient, {
+        mutationFn: async () => {
+          h.result.value = { data: [{ default_currency: 'USD' }], error: null };
+        },
+      });
+      await mutation.execute(undefined);
+      const updated = getOrgDefaultCurrency();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(await updated).toBe('USD');
       expect(h.calls.from).toEqual(['organizations', 'organizations']);
     } finally {
       vi.useRealTimers();

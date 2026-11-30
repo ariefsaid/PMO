@@ -106,6 +106,18 @@ beforeEach(() => {
 });
 
 describe('reads', () => {
+  it('starts the eligibility read for a draft, but not for issued or missing orders', async () => {
+    h.result.value = { data: { id: 'wo-1', status: 'Issued' }, error: null };
+    await expect(getWorkOrder('wo-1')).resolves.toMatchObject({ status: 'Issued' });
+    expect(h.calls.rpc.filter(([name]) => name === 'work_order_issue_eligibility')).toHaveLength(0);
+    h.result.value = { data: null, error: null };
+    await expect(getWorkOrder('wo-1')).resolves.toBeNull();
+    expect(h.calls.rpc.filter(([name]) => name === 'work_order_issue_eligibility')).toHaveLength(0);
+    h.result.value = { data: { id: 'wo-1', status: 'Draft' }, error: null };
+    h.rpcResult.value = { data: [{ work_order_id: 'wo-1', reason: 'allowed' }], error: null };
+    await expect(getWorkOrder('wo-1')).resolves.toMatchObject({ issue_eligibility: 'allowed' });
+    expect(h.calls.rpc.filter(([name]) => name === 'work_order_issue_eligibility')).toHaveLength(1);
+  });
   it('lists a project’s work orders newest first, sending no org_id', async () => {
     // served in keyset (id) order, i.e. NOT display order
     h.result.value = {
@@ -144,7 +156,7 @@ describe('reads', () => {
     await expect(getWorkOrder('wo-1')).resolves.toEqual({ id: 'wo-1', status: 'Draft', issue_eligibility: 'allowed' });
   });
 
-  it('#2895 asks for the issue decision while the row is still being read — the id is already known', async () => {
+  it('asks for the issue decision after a draft row is known', async () => {
     const oneShotBuilder = (pending: Promise<unknown>) => {
       const b: Record<string, unknown> = {};
       const chain = () => b;
@@ -163,9 +175,9 @@ describe('reads', () => {
     });
     const pending = getWorkOrder('wo-1');
     await Promise.resolve();
-    // the decision read is already in flight while the row read has not returned
-    expect(h.calls.rpc).toContainEqual(['work_order_issue_eligibility', { p_ids: ['wo-1'] }]);
+    expect(h.calls.rpc).not.toContainEqual(['work_order_issue_eligibility', { p_ids: ['wo-1'] }]);
     resolveRow({ data: { id: 'wo-1', status: 'Draft' }, error: null });
+    await vi.waitFor(() => expect(h.calls.rpc).toContainEqual(['work_order_issue_eligibility', { p_ids: ['wo-1'] }]));
     resolveRpc({ data: [{ work_order_id: 'wo-1', reason: 'allowed' }], error: null });
     await expect(pending).resolves.toEqual({ id: 'wo-1', status: 'Draft', issue_eligibility: 'allowed' });
   });

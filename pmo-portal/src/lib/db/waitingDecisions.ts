@@ -14,6 +14,11 @@ export interface WaitingDecisionRow {
 /** `my_waiting_decisions()` (1560): what the caller may decide now among the kinds that had no per-person read. The database is the authority. */
 export async function listWaitingDecisions(): Promise<WaitingDecisionRow[]> {
   const data = await fetchAllPages((from, to) => supabase.rpc('my_waiting_decisions').range(from, to));
+  return toWaitingDecisionRows(data);
+}
+
+/** The rows of `my_waiting_decisions()` as the screen holds them (also what the Approvals inbox reads once for every kind). */
+export function toWaitingDecisionRows(data: { kind: string; record_id: string; project_id: string | null; title: string; created_at: string }[]): WaitingDecisionRow[] {
   return data.map((r) => ({ kind: r.kind as DatabaseListedKind, recordId: r.record_id, projectId: r.project_id, title: r.title, createdAt: r.created_at }));
 }
 

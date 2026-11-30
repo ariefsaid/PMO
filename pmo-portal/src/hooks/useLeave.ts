@@ -3,6 +3,8 @@ import { QueryClient, QueryClientContext, useMutation, useQuery, useQueryClient,
 import { leaveRepository, type LeaveRequestInput, type LeaveSettings } from '@/src/lib/repositories/leave';
 import { useOptionalOrgId } from '@/src/hooks/useOrgId';
 import { useModuleOn } from '@/src/hooks/useOrgSwitch';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { leaveOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Leave requests (#2708) over the repository seam (ADR-0017). Keys carry org_id. Off means off: every read below the
  *  settings read waits for `enabled`, so an organisation that never switched it on makes no leave call but one. */
@@ -46,7 +48,8 @@ export function useLeaveTypes() {
 export function useLeaveRequests(enabled = true) {
   const orgId = useOptionalOrgId();
   const { refetchPrerequisite, ...availability } = useLeaveAvailability(enabled);
-  const query = useLeaveQuery(['leave-requests', orgId], () => leaveRepository.visible(), availability.enabled);
+  const visible = useInboxQueryFn(() => leaveRepository.visible(), leaveOf);
+  const query = useLeaveQuery(['leave-requests', orgId], visible, availability.enabled);
   return {
     ...query,
     ...availability,

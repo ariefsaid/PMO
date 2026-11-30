@@ -16,6 +16,7 @@ import type {
   WorkOrderAcceptanceWithLines,
   WorkOrderLineInput,
   WorkOrderLineRow,
+  WorkOrderScope,
 } from '@/src/lib/db/workOrderAcceptances';
 import type { ProjectBillingFacts } from '@/src/lib/progressBilling';
 import type {
@@ -125,6 +126,7 @@ export interface ProgressBillingRepository {
  * acceptances (definer RPCs only). Nothing here dispatches to an ERP.
  */
 export interface WorkOrderAcceptanceRepository {
+  listScope(workOrderId: string): Promise<WorkOrderScope>;
   /** Every acceptance on a project with its lines, newest first; refuses a saturated list. */
   listByProject(projectId: string): Promise<WorkOrderAcceptanceWithLines[]>;
   /** The acceptances of one work order with their lines, newest first; refuses a saturated list. */

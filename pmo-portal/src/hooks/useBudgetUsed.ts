@@ -12,6 +12,10 @@ export type { BudgetUsed };
  */
 export function useBudgetUsed(project: ProjectWithRefs): BudgetUsed {
   const positions = useProjectBudgetPositions([project.id], { refetchOnMount: false });
-  const idrRate = useFxIdrRate();
-  return budgetUsedFigure(positions.data?.[project.id], project.currency, idrRate.status === 'ready' ? idrRate.match.rate : null);
+  const position = positions.data?.[project.id];
+  // Equal-currency ratios are exact; an unknown position cannot consume a rate either.
+  const needsRate = Boolean(position && position.budgetCurrency !== position.currency
+    && position.activeBudgetAmount != null && position.spent != null);
+  const idrRate = useFxIdrRate(needsRate);
+  return budgetUsedFigure(position, project.currency, idrRate.status === 'ready' ? idrRate.match.rate : null);
 }

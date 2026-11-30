@@ -11,7 +11,7 @@ import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 /** The order's stock receipt position; the server returns quantity facts only for purchasing users. */
 export function OrderReceivingProgress({ orderId }: { orderId: string | undefined }) {
   const { t } = useTranslation('stock');
-  const flag = useOrderReceivingEnabled();
+  const flag = useOrderReceivingEnabled(Boolean(orderId));
   const order = useOrderReceiving(flag.data && orderId ? orderId : '');
   if (!orderId || flag.isPending || flag.data === false) return null;
   if (flag.isError || order.isError) return <div role="alert"><p>{t('receiving.loadError')}</p><Button variant="outline" onClick={() => { void flag.refetch(); void order.refetch(); }}>{t('receiving.retry')}</Button></div>;

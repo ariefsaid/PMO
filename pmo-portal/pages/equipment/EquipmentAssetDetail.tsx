@@ -243,7 +243,7 @@ const EquipmentAssetDetail: React.FC = () => {
   const projectName = (id: string) => { const p = byId.get(id); return p ? projectDisplayName(p) : '—'; };
   // A project row carries its own currency; an unallocated pool has none, so it reads in the organisation's currency —
   // a money figure never prints as a bare number.
-  const orgCurrency = useOrgCurrency();
+  const orgCurrency = useOrgCurrency(may('view', 'equipmentCosting')); // money shows only in the two costing cards
   const headerUsage = useEquipmentUsageTotals({ assetId, ...rangeFor(today) });
   const latestUsageMonth = headerUsage.data?.rows.reduce((latest, row) => row.month > latest ? row.month : latest, '');
   const money = (amount: number, projectId: string | null) => {

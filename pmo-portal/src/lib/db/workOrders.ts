@@ -258,16 +258,14 @@ export async function listOpenWorkOrdersForHome() {
 
 /** One work order by id, or null when not found / not readable. RLS scopes the row. */
 export async function getWorkOrder(id: string): Promise<WorkOrderRow | null> {
-  // #2895: the id is known before either read, so the advisory issue decision travels WITH the row
-  // read instead of one serial round behind it (it gates the header's Issue action). The decision is
-  // still attached only to a Draft, and an unreadable decision still fails closed to null.
-  const [row, decisions] = await Promise.all([
-    supabase.from('work_orders').select('*').eq('id', id).maybeSingle(),
-    issueEligibilityMap([id]),
-  ]);
+  // Eligibility is used only by the Draft issue action. Wait for the row so an issued,
+  // closed, cancelled or unreadable order does not start an unused decision read.
+  const row = await supabase.from('work_orders').select('*').eq('id', id).maybeSingle();
   if (row.error) throwWrite(row.error);
   if (!row.data) return null;
-  return row.data.status === 'Draft' ? { ...row.data, issue_eligibility: decisions.get(id) ?? null } : row.data;
+  if (row.data.status !== 'Draft') return row.data;
+  const decisions = await issueEligibilityMap([id]);
+  return { ...row.data, issue_eligibility: decisions.get(id) ?? null };
 }
 
 /**

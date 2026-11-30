@@ -12,7 +12,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
 import { useBelowReorder, useMyStockLocations, useStockOnHand, useStockOnHandPage, useStockWarehouses } from '@/src/hooks/useStock';
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
-import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
+import { useStockCurrency } from '@/src/hooks/useStockCurrency';
 import { formatQuantity, formatStockValue, sumDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { parseRefusal } from '@/src/lib/refusals';
@@ -47,7 +47,7 @@ const StockOnHand: React.FC = () => {
   const may = usePermission();
   const woTransfers = useOrgSwitch('stockWoTransfers').data === true;   // the move between work orders starts here too, not only under Documents
   const { realRole, effectiveRole } = useEffectiveRole();
-  const currency = useOrgCurrency();
+  const currency = useStockCurrency();
   const loc = getNumberLocale();
   // R2: all four filters are URL-owned so Back/refresh keep them; defaults stay out of the URL
   // (empty = all warehouses, zero balances hidden, no search, worklist off).
@@ -67,7 +67,7 @@ const StockOnHand: React.FC = () => {
   const { canRequest, request: requestPurchase } = useRequestPurchase();
 
   const warehouses = useStockWarehouses(false);
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   // The worklist always loads: its size is the one thing on this page that waits on someone.
   const below = useBelowReorder(belowOnly);
   // The default list is one server page with the whole filtered set's summary (2879). The below-level view merges the worklist

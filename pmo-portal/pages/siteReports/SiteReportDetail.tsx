@@ -82,7 +82,8 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
     && (report.author_id === userId || can('create', 'dailySiteReport', ctx));
   // The contract items and sections name the report's lines: a read-only report with no lines reads neither.
   const hasLines = editable || detail.progress.length > 0 || detail.consumables.length > 0;
-  const sections = useWorkOrderSectionRollup(report.work_order_id, editable || detail.progress.length > 0);
+  const showsSections = editable || detail.progress.length > 0;
+  const sections = useWorkOrderSectionRollup(showsSections ? report.work_order_id : undefined, showsSections);
   const mayWithdraw = report.status === 'submitted' && report.author_id === userId;
   const mayValidate = report.status === 'submitted' && can('approve', 'dailySiteReport', ctx);
   const mayCorrect = report.status === 'validated' && !report.superseded_at && can('revise', 'dailySiteReport', ctx);

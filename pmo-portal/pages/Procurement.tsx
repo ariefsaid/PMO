@@ -163,12 +163,13 @@ const ProcurementPage: React.FC = () => {
     }
   }, [location.search, navigate]);
 
-  const mayOrder = useMayOrderPurchases();
-  const mayReadAllCases = usePurchaseCaseRead();
   const isEngineer = realRole === 'Engineer';
   const isProjectManager = realRole === 'Project Manager';
   // Every Project Manager-level role but the Operational Manager lists its own projects' procurement (2911).
   const ownProjectsOnly = listsOwnProjectsOnly(realRole, useBuiltInRoleKey());
+  // The two job-role answers narrow an Engineer's or an own-projects role's rows; every other role sees the whole list either way.
+  const mayOrder = useMayOrderPurchases(isEngineer || ownProjectsOnly);
+  const mayReadAllCases = usePurchaseCaseRead(isEngineer || ownProjectsOnly);
   const canSeeOrphans = realRole === 'Finance' || realRole === 'Admin';
   // A Project Manager reads the certificates of the projects they manage (the list is RLS-scoped).
   const canSeeCertificates = !isEngineer && (isProjectManager || may('view', 'subcontractCertificate'));
@@ -178,8 +179,10 @@ const ProcurementPage: React.FC = () => {
 
   const listScope = useProcurementListScope(ownProjectsOnly);
   const { data, isPending, isError, refetch } = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: listScope.ready });
-  const projectQuery = useProjectOptions();
-  const supplierQuery = useVendorOptions();
+  // The import wizards' project and supplier lists are read when the More menu (their only entry) first opens.
+  const [referencesWanted, setReferencesWanted] = useState(false);
+  const projectQuery = useProjectOptions({ enabled: referencesWanted });
+  const supplierQuery = useVendorOptions({ enabled: referencesWanted });
   const [importRefs, setImportRefs] = useState<{ projects: { id: string; name: string }[]; suppliers: { id: string; name: string }[] }>({ projects: [], suppliers: [] });
   const [importKind, setImportKind] = useState<'bulk' | 'cycle' | null>(null);
   const [refreshingRefs, setRefreshingRefs] = useState(false);
@@ -432,6 +435,7 @@ const ProcurementPage: React.FC = () => {
       {tab !== 'orphans' && ready && isDesktop && <ViewToggle<ProcurementRouteView> options={routeViewOptions} value={currentView} onChange={onViewChange} ariaLabel={t('view.label', 'Procurement view')} />}
       <MobileToolbarDisclosure
         label={t('more', 'More')}
+        onOpenChange={(open) => { if (open) setReferencesWanted(true); }}
         className="relative shrink-0"
         panelClassName="absolute left-0 right-auto top-full z-30 sm:left-auto sm:right-0 mt-1 flex w-auto min-w-56 flex-col gap-1 rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-md"
       >

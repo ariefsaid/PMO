@@ -74,7 +74,7 @@ const ErpnextProjectProfitLoss: React.FC<ProjectProfitLossSectionProps & { catal
         viewKind: 'project_totals',
       }
     : null;
-  const readQuery = useFinancialStatement(selection, Boolean(catalogueQuery.eligible && selection));
+  const readQuery = useFinancialStatement(selection, Boolean(catalogueQuery.eligible && selection), undefined, catalogue);
   const totalsRead = readQuery.data;
   const validRead = selection !== null && isTotalsRead(totalsRead);
   const unexpectedResult = selection !== null && totalsRead?.state === 'complete' && totalsRead.result !== null &&
