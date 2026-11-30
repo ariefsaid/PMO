@@ -1,11 +1,11 @@
--- 2875_pm_crew_hours.sql — a Project Manager's crew hours include no-login attendance and head-count days (#2822).
+-- 2909_pm_crew_hours.sql — a Project Manager's crew hours include no-login attendance and head-count days (#2822).
 -- work_order_cost_amounts restated from 2822 (the latest body). A masked reader (Project Manager, or the engineer read) gets
 -- the class-priced lines' money as before (1933: one row per source, work order and discipline, no class, no quantity) and,
 -- added here, their hours as one row per source and work order with reason 'hours-only': no money, class, discipline,
 -- record, date or person. Every reader filters cost by reason ('counted', 'unresolved-direct'), so no money figure changes.
 -- Admin, Executive and Finance read per-row hours as before and get no hours-only row.
--- Proven by supabase/tests/2875_pm_crew_hours.test.sql.
--- Rollback: supabase/migrations/rollback/2875_pm_crew_hours_down.sql
+-- Proven by supabase/tests/2909_pm_crew_hours.test.sql.
+-- Rollback: supabase/migrations/rollback/2909_pm_crew_hours_down.sql
 
 CREATE OR REPLACE FUNCTION public.work_order_cost_amounts(p_project_id uuid)
  RETURNS TABLE(source text, record_id uuid, project_id uuid, work_order_id uuid, discipline_id uuid, occurred_on date, reference text, currency text, amount text, reason text, quantity numeric, quantity_unit text, person_id uuid, labour_class_id uuid)
@@ -51,7 +51,7 @@ begin
    where v_pm and l.amount is not null
    group by l.source, l.work_order_id, l.discipline_id, l.quantity_unit
   union all
-  -- 2875: the same reader's crew hours on those lines, one row per source and work order, with no money, class, discipline,
+  -- 2909: the same reader's crew hours on those lines, one row per source and work order, with no money, class, discipline,
   -- record, date or person (reason 'hours-only', never summed as cost), so a Project Manager's crew hours are complete.
   select l.source, null::uuid, p_project_id, l.work_order_id, null::uuid, null::date, null::text, null::text,
          null::text, 'hours-only', sum(l.quantity), l.quantity_unit, null::uuid, null::uuid                -- mut:hours_only_no_money

@@ -60,7 +60,7 @@ export function parseCostAmountRows(rows: CostAmountRow[]): CostAmountLine[] {
     // quantity. No record id and no date either way. Every other row resolves to its record.
     const aggregatedLabour = ((source === 'timesheet_entry' || source === 'attendance_day' || source === 'headcount_day') && reason === 'counted'
       && r.record_id === null && (!!r.labour_class_id || source !== 'timesheet_entry'))
-      // 2875: the same reader's crew hours on class-priced labour, one row per source and work order, no money.
+      // 2909: the same reader's crew hours on class-priced labour, one row per source and work order, no money.
       || ((source === 'attendance_day' || source === 'headcount_day') && reason === 'hours-only' && r.record_id === null && r.amount === null);
     if (!aggregatedLabour) v.str(r.record_id, 'record_id');
     const amount = r.amount === null ? null : v.money(String(r.amount), 'amount');

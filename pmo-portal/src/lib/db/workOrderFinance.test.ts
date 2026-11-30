@@ -123,7 +123,7 @@ describe('listProjectCostAmounts', () => {
     expect(lines[0]).toMatchObject({ personId: null, labourClassId: 'cls-guard', quantity: 24, quantityUnit: 'hours' });
   });
 
-  it('a Project Manager\'s crew-hours row (2875, #2822) parses: hours per source and work order, no money, no record', async () => {
+  it('a Project Manager\'s crew-hours row (2909, #2822) parses: hours per source and work order, no money, no record', async () => {
     h.queue.push({ data: [
       row({ source: 'attendance_day', record_id: null, occurred_on: null, person_id: null, labour_class_id: null, discipline_id: null, currency: null, amount: null, reason: 'hours-only', quantity: 14, quantity_unit: 'hours', work_order_id: 'A' }),
       row({ source: 'headcount_day', record_id: null, occurred_on: null, person_id: null, labour_class_id: null, discipline_id: null, currency: null, amount: null, reason: 'hours-only', quantity: 16, quantity_unit: 'hours', work_order_id: 'A' }),

@@ -1,10 +1,10 @@
--- 2875_pm_crew_hours.test.sql — a Project Manager's crew hours include the class-priced lines (no-login attendance, head count)
--- without the class, the record or any money on the hours (#2822). Migration under test: 2875.
+-- 2909_pm_crew_hours.test.sql — a Project Manager's crew hours include the class-priced lines (no-login attendance, head count)
+-- without the class, the record or any money on the hours (#2822). Migration under test: 2909.
 -- MUTATION NOTES (break the rule; the named assertion must go red; restore):
---   2875: delete the hours-only arm of work_order_cost_amounts ......................... 'PMCH-001 ...'
---   2875: put `sum(l.amount)::text` in the hours-only arm's amount (mut:hours_only_no_money)  'PMCH-002 ...'
---   2875: put `l.discipline_id` in the hours-only arm's select and group by .......... 'PMCH-002 ...' (discipline)
---   2875: replace `where v_pm and l.amount is not null` with `where l.amount is not null` 'PMCH-004 ...'
+--   2909: delete the hours-only arm of work_order_cost_amounts ......................... 'PMCH-001 ...'
+--   2909: put `sum(l.amount)::text` in the hours-only arm's amount (mut:hours_only_no_money)  'PMCH-002 ...'
+--   2909: put `l.discipline_id` in the hours-only arm's select and group by .......... 'PMCH-002 ...' (discipline)
+--   2909: replace `where v_pm and l.amount is not null` with `where l.amount is not null` 'PMCH-004 ...'
 begin;
 create extension if not exists pgtap;
 select plan(12);

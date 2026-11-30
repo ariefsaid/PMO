@@ -425,7 +425,7 @@ describe('rollupProject — actuals and roll-ups (FR-WPVA-010..032)', () => {
     expect(r.workOrders[0].crewSize).toBe(2);
   });
 
-  it('a Project Manager\'s crew hours include no-login attendance and head count hours (2875, #2822); no money is added', () => {
+  it('a Project Manager\'s crew hours include no-login attendance and head count hours (2909, #2822); no money is added', () => {
     const r = rollupProject({
       workOrders: [wo('A', 'WO-1')],
       lines: [
