@@ -1,7 +1,7 @@
--- 2879_project_administrator_task_proof.sql: the Project Administrator job role links a task to a work order and requires proof on it.
+-- 2914_project_administrator_task_proof.sql: the Project Administrator job role links a task to a work order and requires proof on it.
 -- Held-only (actor_holds_job_role): an Engineer with no job role, and a field account, stay refused. Everything after the creator test (same project,
 -- no cancelled work order, the move rule) applies to the Project Administrator exactly as to a manager. Body is 2822's with one added condition.
--- Rollback: rollback/2879_project_administrator_task_proof_down.sql
+-- Rollback: rollback/2914_project_administrator_task_proof_down.sql
 
 create or replace function public.check_task_work_order() returns trigger
   language plpgsql security definer set search_path = public, pg_temp as $$
