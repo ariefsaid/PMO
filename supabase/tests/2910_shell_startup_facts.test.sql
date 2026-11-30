@@ -26,6 +26,7 @@ delete from pipeline_stage_config where org_id = '28100000-0000-0000-0000-000000
 insert into pipeline_stage_config (org_id, status, win_probability, label_en) values ('28100000-0000-0000-0000-000000000001','Leads',0.1,'A stage');
 
 reset role;
+set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 update profiles set role = 'Admin' where id = '28100000-0000-0000-0000-0000000000a2';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a2","role":"authenticated"}';
@@ -36,6 +37,7 @@ select is(shell_bootstrap()->'ownership', (select coalesce(jsonb_agg(d order by 
 select is(shell_bootstrap()->'project_bindings', (select coalesce(jsonb_agg(b order by b.id), '[]'::jsonb) from (select id, org_id, project_id, external_tier, external_container_id, config, linked_by, linked_at, disconnected_at from external_project_bindings where org_id = auth_org_id() and disconnected_at is null) b), 'Admin bindings parity');
 
 reset role;
+set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 update profiles set role = 'Project Manager' where id = '28100000-0000-0000-0000-0000000000a2';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a2","role":"authenticated"}';
@@ -46,6 +48,7 @@ select is(shell_bootstrap()->'ownership', (select coalesce(jsonb_agg(d order by 
 select is(shell_bootstrap()->'project_bindings', (select coalesce(jsonb_agg(b order by b.id), '[]'::jsonb) from (select id, org_id, project_id, external_tier, external_container_id, config, linked_by, linked_at, disconnected_at from external_project_bindings where org_id = auth_org_id() and disconnected_at is null) b), 'Project Manager bindings parity');
 
 reset role;
+set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 update profiles set role = 'Finance' where id = '28100000-0000-0000-0000-0000000000a2';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a2","role":"authenticated"}';
@@ -56,6 +59,7 @@ select is(shell_bootstrap()->'ownership', (select coalesce(jsonb_agg(d order by 
 select is(shell_bootstrap()->'project_bindings', (select coalesce(jsonb_agg(b order by b.id), '[]'::jsonb) from (select id, org_id, project_id, external_tier, external_container_id, config, linked_by, linked_at, disconnected_at from external_project_bindings where org_id = auth_org_id() and disconnected_at is null) b), 'Finance bindings parity');
 
 reset role;
+set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 update profiles set role = 'Engineer' where id = '28100000-0000-0000-0000-0000000000a2';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a2","role":"authenticated"}';
@@ -66,6 +70,7 @@ select is(shell_bootstrap()->'ownership', (select coalesce(jsonb_agg(d order by 
 select is(shell_bootstrap()->'project_bindings', (select coalesce(jsonb_agg(b order by b.id), '[]'::jsonb) from (select id, org_id, project_id, external_tier, external_container_id, config, linked_by, linked_at, disconnected_at from external_project_bindings where org_id = auth_org_id() and disconnected_at is null) b), 'Engineer bindings parity');
 
 reset role;
+set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 update profiles set role = 'Engineer', built_in_role = 'site_supervisor' where id = '28100000-0000-0000-0000-0000000000a2';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a2","role":"authenticated"}';
@@ -76,6 +81,7 @@ select is(shell_bootstrap()->'ownership', (select coalesce(jsonb_agg(d order by 
 select is(shell_bootstrap()->'project_bindings', (select coalesce(jsonb_agg(b order by b.id), '[]'::jsonb) from (select id, org_id, project_id, external_tier, external_container_id, config, linked_by, linked_at, disconnected_at from external_project_bindings where org_id = auth_org_id() and disconnected_at is null) b), 'Site Supervisor bindings parity');
 
 reset role;
+set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 update profiles set role = 'Engineer', built_in_role = 'safety_officer' where id = '28100000-0000-0000-0000-0000000000a2';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a2","role":"authenticated"}';
