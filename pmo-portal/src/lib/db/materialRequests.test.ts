@@ -227,6 +227,13 @@ describe('material request detail read', () => {
     expect(d).toMatchObject({ workOrder: { wo_number: 'WO-1', title: 'Slab' }, project: { name: 'Tower' }, toWarehouse: { code: 'S1', name: 'Site 1' } });
     expect(d?.lines.map((l) => [l.itemCode, l.itemName, l.unitCode])).toEqual([['C1', 'Cement', 'bag'], [null, null, null]]);
   });
+  it('AC-RSV-009 a request that was never checked reads no borrowing; a checked one maps its borrowed quantities, from the same read', async () => {
+    h.result.value = { data: [{ id: 'q', borrowing: false, reservation_checked: false, steps: [], events: [], lines: [] }], error: null };
+    expect((await dal.getMaterialRequest('q'))?.borrowing).toBeNull();
+    h.result.value = { data: [{ id: 'q', borrowing: true, reservation_checked: true, steps: [], events: [], lines: [{ id: 'l', line_no: 1, item_id: 'i', quantity: 5, reserved_use_qty: '2.000', borrowed_qty: '3.000' }] }], error: null };
+    expect((await dal.getMaterialRequest('q'))?.borrowing).toEqual({ borrowing: true, lines: [{ itemId: 'i', reservedUseQty: '2.000', borrowedQty: '3.000' }] });
+    expect(h.calls.select.at(-1)).toContain('reservation_checked');
+  });
   it('FR-MRQ-008 an unknown request is null, a failed read throws with its code', async () => {
     h.result.value = { data: [], error: null };
     await expect(dal.getMaterialRequest('nope')).resolves.toBeNull();

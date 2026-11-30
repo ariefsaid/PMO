@@ -56,7 +56,8 @@ const MaterialRequestDetailPage: React.FC = () => {
   const waiting = useWaitingForMe(pending);
   const { data: dnSettings } = useDeliveryNoteSettings();
   const { data: warehouses } = useStockWarehouses(false, pickSource);
-  const myLocations = useMyStockLocations(pickSource);
+  // Who keeps which warehouse matters only when keeping one is what lets this person send from it (an Admin may regardless).
+  const myLocations = useMyStockLocations(pickSource && !may('create', 'stockDocument', { record: { isKeeper: false } }));
   const m = useMaterialRequestMutations();
   const pins = useStepPins(pending ? r?.projectId : undefined);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -154,7 +155,7 @@ const MaterialRequestDetailPage: React.FC = () => {
       </RecordHeader>
 
       <RecordStack>
-        <RequestBorrowingNotice requestId={req.id} />
+        <RequestBorrowingNotice borrowing={req.borrowing} />
         {req.transferDocumentId && (
           <RecordSection title={t('detail.transfer', 'Delivery')}>
             <p>

@@ -100,6 +100,8 @@ export interface MaterialRequestDetail extends MaterialRequestRow {
   workOrder?: { wo_number: string | null; title: string } | null;
   project?: { name: string; short_name: string | null } | null;
   toWarehouse?: { code: string; name: string } | null;
+  /** AC-RSV-009: whether the request takes another work order's reserved stock, per line; null until the request was checked. */
+  borrowing?: { borrowing: boolean; lines: { itemId: string; reservedUseQty: string; borrowedQty: string }[] } | null;
   lines: MaterialRequestLine[];
   steps: MaterialRequestStep[];
   events: MaterialRequestEvent[];
@@ -319,10 +321,10 @@ const lineItem = (i: LineItemRow | null | undefined) => ({ itemCode: i?.code ?? 
 
 /** One request with its lines, every step of every round and its history, in one read (each embedded table keeps its own RLS). */
 export async function getMaterialRequest(id: string): Promise<MaterialRequestDetail | null> {
-  const req = await (supabase.from('material_requests').select(`${REQUEST_COLUMNS}, `
+  const req = await (supabase.from('material_requests').select(`${REQUEST_COLUMNS}, borrowing, reservation_checked, `
       + 'work_order:work_orders!material_requests_work_order_id_fkey(wo_number, title), project:projects!material_requests_project_id_fkey(name, short_name), '
       + 'to_warehouse:stock_warehouses!material_requests_to_warehouse_id_fkey(code, name), '
-      + 'lines:material_request_lines!material_request_lines_request_id_fkey(id, line_no, item_id, quantity, plan_qty, plan_source, prior_qty, over_plan_reason, '
+      + 'lines:material_request_lines!material_request_lines_request_id_fkey(id, line_no, item_id, quantity, plan_qty, plan_source, prior_qty, over_plan_reason, reserved_use_qty, borrowed_qty, '
       + 'item:stock_items!material_request_lines_item_id_fkey(code, name, unit:stock_units!stock_items_unit_id_fkey(code))), '
       + 'steps:material_request_steps!material_request_steps_request_id_fkey(id, round, position, role, job_role, label, status, decided_by, acted_for, decided_at, reason), '
       + 'events:material_request_events!material_request_events_request_id_fkey(id, action, from_status, to_status, step_position, actor_id, acted_for, reason, created_at)')
@@ -332,6 +334,7 @@ export async function getMaterialRequest(id: string): Promise<MaterialRequestDet
     .order('created_at', { referencedTable: 'events', ascending: true }).order('id', { referencedTable: 'events', ascending: true }).limit(1000, { referencedTable: 'events' })
     .limit(1) as unknown as DbResult<Array<RequestDbRow & Record<'lines' | 'steps' | 'events', Array<Record<string, unknown>> | null> & {
       work_order?: MaterialRequestDetail['workOrder']; project?: MaterialRequestDetail['project']; to_warehouse?: MaterialRequestDetail['toWarehouse'];
+      borrowing?: boolean | null; reservation_checked?: boolean | null;
     }>>);
   if (req.error) fail(req.error);
   const head = req.data?.[0];
@@ -339,6 +342,10 @@ export async function getMaterialRequest(id: string): Promise<MaterialRequestDet
   return {
     ...toRow(head),
     workOrder: head.work_order ?? null, project: head.project ?? null, toWarehouse: head.to_warehouse ?? null,
+    borrowing: head.reservation_checked === true ? {
+      borrowing: head.borrowing === true,
+      lines: (head.lines ?? []).map((l) => ({ itemId: String(l.item_id), reservedUseQty: String(l.reserved_use_qty), borrowedQty: String(l.borrowed_qty) })),
+    } : null,
     lines: (head.lines ?? []).map((l) => ({
       id: String(l.id), lineNo: Number(l.line_no), itemId: String(l.item_id), quantity: Number(l.quantity),
       planQty: l.plan_qty == null ? null : Number(l.plan_qty), planSource: asPlanSource(l.plan_source), priorQty: l.prior_qty == null ? null : Number(l.prior_qty),

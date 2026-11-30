@@ -97,15 +97,3 @@ export async function listWorkOrderReservations(workOrderId: string): Promise<(R
   }));
 }
 
-/** Whether a request takes another work order's reserved stock, and how much per line (shown only while reservations are on). */
-export async function getRequestBorrowing(requestId: string): Promise<RequestBorrowing | null> {
-  const head = await supabase.from('material_requests').select('borrowing, reservation_checked').eq('id', requestId).maybeSingle();
-  if (head.error) throw toAppError(head.error);
-  if (!head.data || head.data.reservation_checked !== true) return null;
-  const lines = await supabase.from('material_request_lines').select('item_id, reserved_use_qty, borrowed_qty').eq('request_id', requestId).order('line_no', { ascending: true }).limit(200);
-  if (lines.error) throw toAppError(lines.error);
-  return {
-    borrowing: head.data.borrowing === true,
-    lines: (lines.data ?? []).map((l) => ({ itemId: l.item_id, reservedUseQty: String(l.reserved_use_qty), borrowedQty: String(l.borrowed_qty) })),
-  };
-}

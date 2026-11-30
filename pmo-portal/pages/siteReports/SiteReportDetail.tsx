@@ -72,12 +72,14 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const roleLabels = useRoleLabels();
   const jobRoleLabel = useBuiltInRoleName();
   const { report } = detail;
-  const sections = useWorkOrderSectionRollup(report.work_order_id);
   const project = detail.project ?? null;
   const qsReportRevenue = useOrgSwitch('qsReportRevenue').data === true;
   const ctx = { realRole, builtInRoleKey, dailyReportValidateRoles, currentUserId: userId, record: { status: report.status, qs_report_revenue_enabled: qsReportRevenue, author_id: report.author_id, project_manager_id: project?.project_manager_id ?? null } };
   const editable = (report.status === 'draft' || report.status === 'returned')
     && (report.author_id === userId || can('create', 'dailySiteReport', ctx));
+  // The contract items and sections name the report's lines: a read-only report with no lines reads neither.
+  const hasLines = editable || detail.progress.length > 0 || detail.consumables.length > 0;
+  const sections = useWorkOrderSectionRollup(report.work_order_id, editable || detail.progress.length > 0);
   const mayWithdraw = report.status === 'submitted' && report.author_id === userId;
   const mayValidate = report.status === 'submitted' && can('approve', 'dailySiteReport', ctx);
   const mayCorrect = report.status === 'validated' && !report.superseded_at && can('revise', 'dailySiteReport', ctx);
@@ -113,7 +115,7 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
         ? dsrWaitingForText(knownRoute, t, waitingLabels)
         : null;
 
-  const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id) });
+  const lookups = useDsrLookups(report.work_order_id, report.id, { idle: editable || detail.idle.length > 0, weather: editable || Boolean(report.weather_id), items: hasLines });
   const stock = useQuery({ queryKey: ['daily-site-reports', 'stock-items'], queryFn: () => repositories.stock.master.listItems(false), enabled: editable || detail.consumables.length > 0 });
   const revenue = useDailySiteReportRevenue(report.id, seeRevenue);
   const woRevenue = useWorkOrderValidatedRevenue(report.work_order_id, seeWorkOrderRevenue);
