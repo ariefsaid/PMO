@@ -31,10 +31,10 @@ insert into profiles (id, org_id, full_name, email, role, status, built_in_role)
 insert into projects (id, org_id, name, status, currency, contract_value, tax_treatment, tax_amount, project_manager_id, start_date) values
   ('29210000-0000-0000-0000-0000000000c1', '29210000-0000-0000-0000-0000000000a1', 'TA project', 'Ongoing Project', 'IDR', 90000000, 'exclusive', 0, '29210000-0000-0000-0000-0000000000b3', '2027-01-04'),
   ('29210000-0000-0000-0000-0000000000c2', '29210000-0000-0000-0000-0000000000a2', 'TA foreign project', 'Ongoing Project', 'IDR', 90000000, 'exclusive', 0, null, null);
-insert into work_orders (id, project_id, wo_number, title, order_value, tax_treatment, tax_amount, start_date, responsible_person_id) values
-  ('29210000-0000-0000-0000-000000000031', '29210000-0000-0000-0000-0000000000c1', 'WO-TA-1', 'TA pump skid', 0, 'exclusive', 0, '2026-12-10', '29210000-0000-0000-0000-0000000000b5'),
-  ('29210000-0000-0000-0000-000000000032', '29210000-0000-0000-0000-0000000000c1', null, 'TA no dates', 0, 'exclusive', 0, null, null),
-  ('29210000-0000-0000-0000-000000000039', '29210000-0000-0000-0000-0000000000c2', 'WO-TA-9', 'TA foreign', 0, 'exclusive', 0, null, null);
+insert into work_orders (id, org_id, project_id, wo_number, title, order_value, currency, tax_treatment, tax_amount, start_date, responsible_person_id) values
+  ('29210000-0000-0000-0000-000000000031', '29210000-0000-0000-0000-0000000000a1', '29210000-0000-0000-0000-0000000000c1', 'WO-TA-1', 'TA pump skid', 0, 'IDR', 'exclusive', 0, '2026-12-10', '29210000-0000-0000-0000-0000000000b5'),
+  ('29210000-0000-0000-0000-000000000032', '29210000-0000-0000-0000-0000000000a1', '29210000-0000-0000-0000-0000000000c1', null, 'TA no dates', 0, 'IDR', 'exclusive', 0, null, null),
+  ('29210000-0000-0000-0000-000000000039', '29210000-0000-0000-0000-0000000000a2', '29210000-0000-0000-0000-0000000000c2', 'WO-TA-9', 'TA foreign', 0, 'IDR', 'exclusive', 0, null, null);
 insert into procurements (id, org_id, project_id, code, title, requested_by_id) values
   ('29210000-0000-0000-0000-000000000041', '29210000-0000-0000-0000-0000000000a1', '29210000-0000-0000-0000-0000000000c1', 'PR-TA-1', 'TA valves', '29210000-0000-0000-0000-0000000000b5'),
   ('29210000-0000-0000-0000-000000000042', '29210000-0000-0000-0000-0000000000a1', null, 'PR-TA-2', 'TA office chairs', '29210000-0000-0000-0000-0000000000b5');

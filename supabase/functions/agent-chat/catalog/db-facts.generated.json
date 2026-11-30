@@ -35708,6 +35708,48 @@
           "ordinal": 8,
           "description": null,
           "select": true
+        },
+        {
+          "name": "source_template_id",
+          "udt_name": "uuid",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "source_template_name",
+          "udt_name": "text",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "source_record_id",
+          "udt_name": "uuid",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "work_order_id",
+          "udt_name": "uuid",
+          "ordinal": 12,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "procurement_id",
+          "udt_name": "uuid",
+          "ordinal": 13,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "progress_claim_id",
+          "udt_name": "uuid",
+          "ordinal": 14,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -35826,6 +35868,208 @@
           "name": "created_at",
           "udt_name": "timestamptz",
           "ordinal": 6,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "task_template_item_dependencies",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "item_id",
+        "depends_on_item_id"
+      ],
+      "columns": [
+        {
+          "name": "item_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "depends_on_item_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "task_template_items",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "template_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "parent_item_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "position",
+          "udt_name": "int4",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "description",
+          "udt_name": "text",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "owner_kind",
+          "udt_name": "text",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "owner_field",
+          "udt_name": "text",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "owner_job_role",
+          "udt_name": "text",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "anchor",
+          "udt_name": "text",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "start_offset_days",
+          "udt_name": "int4",
+          "ordinal": 12,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "duration_days",
+          "udt_name": "int4",
+          "ordinal": 13,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "task_templates",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "record_type",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "auto_event",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "updated_at",
+          "udt_name": "timestamptz",
+          "ordinal": 8,
           "description": null,
           "select": true
         }
@@ -40875,6 +41119,13 @@
     },
     {
       "schema": "public",
+      "name": "apply_auto_task_templates",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "apply_connect_bring_in",
       "arguments": "p_org uuid, p_tier text, p_kind text, p_ext text, p_snapshot jsonb",
       "argumentNames": [
@@ -41012,6 +41263,16 @@
       "arguments": "",
       "argumentNames": null,
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "apply_task_template",
+      "arguments": "p_template uuid, p_record uuid",
+      "argumentNames": [
+        "p_template",
+        "p_record"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -41218,6 +41479,15 @@
     {
       "schema": "public",
       "name": "archive_survey_draft",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "archive_task_template",
       "arguments": "p_id uuid",
       "argumentNames": [
         "p_id"
@@ -43964,13 +44234,6 @@
     {
       "schema": "public",
       "name": "copy_line_work_order_to_header",
-      "arguments": "",
-      "argumentNames": null,
-      "execute": false
-    },
-    {
-      "schema": "public",
-      "name": "copy_work_order_checks",
       "arguments": "",
       "argumentNames": null,
       "execute": false
@@ -57897,6 +58160,16 @@
     },
     {
       "schema": "public",
+      "name": "set_task_template",
+      "arguments": "p_id uuid, p_payload jsonb",
+      "argumentNames": [
+        "p_id",
+        "p_payload"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_three_way_match_settings",
       "arguments": "p_enabled boolean, p_quantity_tolerance_pct numeric, p_amount_tolerance_pct numeric",
       "argumentNames": [
@@ -57960,15 +58233,6 @@
         "p_lat",
         "p_lng",
         "p_radius_m"
-      ],
-      "execute": true
-    },
-    {
-      "schema": "public",
-      "name": "set_work_order_check_template",
-      "arguments": "p_items jsonb",
-      "argumentNames": [
-        "p_items"
       ],
       "execute": true
     },
@@ -59694,6 +59958,35 @@
       "arguments": "",
       "argumentNames": null,
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "task_template_apply_core",
+      "arguments": "p_template uuid, p_record uuid, p_today date",
+      "argumentNames": [
+        "p_template",
+        "p_record",
+        "p_today"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "task_template_migrate_checks",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "task_template_record_fields",
+      "arguments": "p_record_type text",
+      "argumentNames": [
+        "p_record_type",
+        "kind",
+        "key"
+      ],
+      "execute": true
     },
     {
       "schema": "public",

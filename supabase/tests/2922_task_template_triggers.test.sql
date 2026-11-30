@@ -59,11 +59,11 @@ select is(task_template_migrate_checks(), 0, 'AC-TTPL-015 running the step again
 
 -- AC-TTPL-013: an Engineer captures a Draft; its group and tasks exist with owners and dates (2680/2845 expectations kept).
 select pg_temp.as_user('b2');
-select is(pg_temp.err($$insert into work_orders (id, project_id, wo_number, title, order_value, tax_treatment, tax_amount) values
-  ('29220000-0000-0000-0000-000000000031', '29220000-0000-0000-0000-0000000000c1', 'WO-TG-1', 'TG captured', 0, 'exclusive', 0)$$), 'ok',
+select is(pg_temp.err($$insert into work_orders (id, project_id, title, order_value, tax_treatment, tax_amount) values
+  ('29220000-0000-0000-0000-000000000031', '29220000-0000-0000-0000-0000000000c1', 'TG captured', 0, 'exclusive', 0)$$), 'ok',
   'AC-TTPL-013 an Engineer captures a Draft');
 reset role;
-select is((select string_agg(g.name, ',') from task_groups g where g.work_order_id = '29220000-0000-0000-0000-000000000031'), 'WO-TG-1: Checks',
+select is((select string_agg(g.name, ',') from task_groups g where g.work_order_id = '29220000-0000-0000-0000-000000000031'), 'TG captured: Checks',
   'AC-TTPL-013 the capture gets one group "<work order>: Checks" linked to it');
 select is((select string_agg(t.name || ':' || coalesce(t.assignee_id::text, 'none') || ':' || (t.start_date - current_date) || ':' || (t.end_date - current_date), ',' order by t.name)
              from tasks t join task_groups g on g.id = t.task_group_id where g.work_order_id = '29220000-0000-0000-0000-000000000031' and t.work_order_id = g.work_order_id),
