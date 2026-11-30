@@ -17,7 +17,7 @@
 begin;
 create extension if not exists pgtap;
 -- 17 assertions.
-select plan(17);
+select plan(18);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('29070000-0000-0000-0000-000000000a01', 'COT Org A', 'IDR', 'UTC'),
@@ -129,6 +129,7 @@ select set_config('request.jwt.claims', json_build_object('sub', '29070000-0000-
 set local role authenticated;
 select is((select count(*)::int from public.my_waiting_closeout_items()), 2,
   'AC-2907-006 the holder reads both of their open items through the waiting read, as authenticated');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'closeout'), 2, 'AC-S21 home snapshot includes the same nonempty closeout queue');
 select set_config('request.jwt.claims', json_build_object('sub', '29070000-0000-0000-0000-000000000b07')::text, true);
 select is((select count(*)::int from public.my_waiting_closeout_items()), 0,
   'AC-2907-006 a light (field) account reads nothing from the waiting read — it cannot open the item');

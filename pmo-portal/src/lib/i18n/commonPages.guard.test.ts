@@ -27,7 +27,7 @@ function walk(dir: string, out: string[] = []): string[] {
   }
   return out;
 }
-const files = new Set([...fs.readdirSync(APP).filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name)), ...walk('pages'), ...walk('src'), ...walk('components')]);
+const files = new Set(['App.tsx', 'index.tsx', ...walk('pages'), ...walk('src'), ...walk('components')]);
 const src = new Map([...files].map((f) => [f, fs.readFileSync(path.join(APP, f), 'utf8')]));
 
 function resolveSpec(from: string, spec: string): string | undefined {
@@ -65,10 +65,10 @@ function reachers(target: string): Set<string> {
 }
 
 /** Route chunk files -> the URL paths whose preload rule starts them (read from the rule source). */
-const appText = src.get('routePreload.ts')!;
+const appText = src.get('App.tsx')!;
 const lazyFile = new Map<string, string>(); // identifier -> file
-for (const f of ['routePreload.ts', 'pages/project-detail/lazyProjectChunks.ts']) {
-  for (const m of src.get(f)!.matchAll(/(?:const|export const)\s+(\w+)(?:\s*:[^=\n]+)?\s*=\s*lazyWithPreload\(\s*\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]/g)) {
+for (const f of ['App.tsx', 'pages/project-detail/lazyProjectChunks.ts']) {
+  for (const m of src.get(f)!.matchAll(/(?:const|export const)\s+(\w+)\s*=\s*lazyWithPreload\(\s*\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]/g)) {
     const t = resolveSpec(f, m[2]); if (t) lazyFile.set(m[1], t);
   }
 }
