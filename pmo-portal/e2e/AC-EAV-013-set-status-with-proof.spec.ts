@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { requireServiceRoleKey, signIn } from './helpers';
 import { inDays } from './support/jobJourney';
+import { SEED_PROJECT_ID } from './support/stockFixture';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 
 test.setTimeout(180_000);
@@ -31,7 +32,8 @@ test.beforeEach(async () => {
     status: day < 3 ? statuses[i] : 'ready',
   })));
   need('seed statuses', await db.from('equipment_status_days').insert(rows).select('id'));
-  const project = need('read project', await db.from('projects').select('id').eq('org_id', org).limit(1).single());
+  // The seeded project, never "any project": an unordered pick can land on another journey's live project and block its cleanup.
+  const project = need('read project', await db.from('projects').select('id').eq('id', SEED_PROJECT_ID).eq('org_id', org).single());
   const people = need('read roles', await db.from('profiles').select('id,role').eq('org_id', org).eq('status', 'active').in('role', ['Engineer', 'Project Manager']));
   const engineer = people.find((p) => p.role === 'Engineer'); const manager = people.find((p) => p.role === 'Project Manager');
   if (!engineer || !manager) throw new Error('rich seed needs an active engineer and project manager');

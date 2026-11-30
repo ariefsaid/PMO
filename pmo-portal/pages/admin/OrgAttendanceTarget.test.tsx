@@ -9,12 +9,13 @@ import { ToastProvider } from '@/src/components/ui';
  */
 const h = vi.hoisted(() => ({
   canManage: true,
+  loaded: true,
   target: 75 as number | null,
   mutateAsync: vi.fn(),
 }));
 
 vi.mock('@/src/hooks/useAttendanceRate', () => ({
-  useAttendanceTarget: () => ({ data: h.target, isSuccess: true, isError: false, refetch: vi.fn() }),
+  useAttendanceTarget: () => ({ data: h.target, isSuccess: h.loaded, isError: false, refetch: vi.fn() }),
   useSetAttendanceTarget: () => ({ mutateAsync: h.mutateAsync, isPending: false }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canManage }));
@@ -26,11 +27,38 @@ const renderPanel = () => render(<ToastProvider><OrgAttendanceTarget /></ToastPr
 beforeEach(() => {
   vi.clearAllMocks();
   h.canManage = true;
+  h.loaded = true;
   h.target = 75;
   h.mutateAsync.mockResolvedValue(undefined);
 });
 
 describe('attendance target setting (#2706)', () => {
+  it('follows a server change while untouched and clears the draft only after saving', async () => {
+    const panel = renderPanel();
+    h.target = 85;
+    panel.rerender(<ToastProvider><OrgAttendanceTarget /></ToastProvider>);
+    const field = screen.getByLabelText('Target rate (%)');
+    expect(field).toHaveValue('85');
+    const user = userEvent.setup();
+    await user.clear(field);
+    await user.type(field, '90');
+    h.mutateAsync.mockImplementation(async () => { h.target = 90; });
+    await user.click(screen.getByRole('button', { name: 'Save target' }));
+    h.target = 95;
+    panel.rerender(<ToastProvider><OrgAttendanceTarget /></ToastProvider>);
+    expect(field).toHaveValue('95');
+  });
+  it('AC-ATR-011 keeps a draft typed before the target read resolves', async () => {
+    h.loaded = false;
+    h.target = null;
+    const panel = renderPanel();
+    await userEvent.setup().type(screen.getByLabelText('Target rate (%)'), '80.1');
+    h.loaded = true;
+    h.target = 75;
+    panel.rerender(<ToastProvider><OrgAttendanceTarget /></ToastProvider>);
+    expect(screen.getByLabelText('Target rate (%)')).toHaveValue('80.1');
+    expect(screen.getByRole('button', { name: 'Save target' })).toBeEnabled();
+  });
   it.each(['80.1', '0.29', '92.25'])('saves the valid target %s from the form', async (value) => {
     const user = userEvent.setup();
     renderPanel();

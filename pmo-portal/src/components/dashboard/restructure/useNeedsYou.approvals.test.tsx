@@ -86,6 +86,14 @@ beforeEach(() => {
 });
 
 describe('Executive approvals count on a failed source (AC-W2-4-06)', () => {
+  it('JOB-T3 exposes answered approvals while another kind is pending without inventing a total', () => {
+    h.procurements = { data: undefined, isPending: true, isError: false, refetch: () => Promise.resolve() };
+    h.timesheetsAwaiting = [{ id: 'ready-timesheet', week_start_date: '2026-11-02' }];
+    const { result } = renderNeeds('Finance');
+    expect(result.current.availableApprovals).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'timesheets' })]));
+    expect(result.current.approvalsPendingKinds).toContain('procurement');
+    expect(result.current.approvals).toBeUndefined();
+  });
   it('AC-W2-4-06: a failed procurements read reports the error and no approvals count, never 0', async () => {
     h.procurements = { data: undefined, isPending: false, isError: true, refetch: () => Promise.resolve() };
     const { result } = renderNeeds();
