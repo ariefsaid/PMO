@@ -164,7 +164,12 @@ const renderAs = async (realRole: Role, path: string) => {
 
 
 describe('PERF-1129: early start of the performance read', () => {
-  it.each(['/projects/p1', '/projects/p1/activity'])('starts on %s', async (path) => {
+  it('does not prefetch lower performance on the overview', async () => {
+    started.count = 0;
+    await renderAs('Admin', '/projects/p1');
+    expect(started.count).toBe(0);
+  });
+  it.each(['/projects/p1/activity'])('starts on %s', async (path) => {
     started.count = 0;
     await renderAs('Admin', path);
     expect(started.count).toBeGreaterThan(0);

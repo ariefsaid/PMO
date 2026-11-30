@@ -358,7 +358,7 @@ afterEach(() => {
 const endpointLabels = (): string[] => stub.endpoints.map((e) => e.label);
 
 describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', () => {
-  it('fires exactly the measured endpoint set on Overview mount, total 9 (including the statement binding read at mount)', async () => {
+  it('fires exactly the measured endpoint set on Overview mount, total 8 (including the statement binding read at mount)', async () => {
     vi.stubGlobal('IntersectionObserver', stub.IO);
     renderProjectDetail();
     await settleRequests();
@@ -373,7 +373,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     //     the org's ERP binding; the Overview foot's survey eligibility resolves org features.
     // Step-1 deltas (1a/1b/1c) each remove exactly the deferred reads; totals shift down from here.
     // Step 3 (AC-PERF-009): the finance-lens mount is the plan's five route reads (project, overview read,
-    // invoices, tasks, procurements) plus one in-tree consumer the plan did not itemize (survey eligibility);
+    // invoices, procurements) plus one in-tree consumer the plan did not itemize (survey eligibility);
     // #2057 moved ProjectErpLink's two reads behind the Project details popover.
     // Statements already read the Odoo binding after successful money resolution. Their host
     // now mounts alongside the money reads to avoid a waterfall, so that same binding read
@@ -385,7 +385,6 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'read:external_org_bindings', // Statement ledger mode starts with its host, independent of money projections.
         'rpc:get_project_overview_read', // finances, billing, BoQ, budget, committed spend, ownership, ledger, milestones, comment count, fx
         'read:sales_invoices',
-        'read:tasks',
         'read:procurements',
         'rpc:project_budget_positions', // Added by S04: one shared read supplies the header, Overview and Budget figures.
         // #2057: the ERP match-review context (a second projects read + the org binding check) now loads when
@@ -397,7 +396,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
         'read:organizations',
       ].sort(),
     );
-    expect(endpointLabels()).toHaveLength(9);
+    expect(endpointLabels()).toHaveLength(8);
   });
 
   it('starts the shared budget position in the initial batch while project and overview reads are pending', async () => {
@@ -432,7 +431,7 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     expect(endpointLabels().filter((label) => label.startsWith('read:work_order') || label === 'read:work_orders')).toEqual([]);
 
     // The user scrolls: the block enters the 300px approach margin and mounts.
-    act(() => stub.IO.instances[0].trigger(true));
+    act(() => stub.IO.instances.at(-1)!.trigger(true));
     await vi.waitFor(() => {
       const labels = endpointLabels().filter((label) => label.startsWith('read:work_order'));
       expect(labels.sort()).toEqual(['read:work_order_billing', 'read:work_order_uninvoiced_acceptance', 'read:work_orders']);
@@ -440,6 +439,15 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     // Exactly once — let everything drain, then re-check.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(endpointLabels().filter((label) => label.startsWith('read:work_order'))).toHaveLength(3);
+  });
+  it('starts the lower timeline task read only when the timeline is visible', async () => {
+    vi.stubGlobal('IntersectionObserver', stub.IO);
+    renderProjectDetail();
+    await settleRequests();
+    expect(endpointLabels().filter((label) => label === 'read:tasks')).toHaveLength(0);
+    expect(stub.IO.instances[0].options?.rootMargin).toBe('0px');
+    act(() => stub.IO.instances[0].trigger(true));
+    await vi.waitFor(() => expect(endpointLabels().filter((label) => label === 'read:tasks')).toHaveLength(1));
   });
 });
 

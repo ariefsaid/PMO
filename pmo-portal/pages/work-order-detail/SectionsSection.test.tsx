@@ -18,14 +18,16 @@ const h = vi.hoisted(() => ({
   counts: { data: null } as Record<string, unknown>,
   progress: { data: [] as unknown[] } as Record<string, unknown>,
   check: { data: [] as unknown[], isPending: false, isError: false } as Record<string, unknown>,
+  readinessReads: [] as string[],
+  profiles: vi.fn().mockResolvedValue([{ id: 'u-foreman', full_name: 'Fiona Foreman', status: 'active' }]),
   setReadiness: vi.fn(), archive: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.userId, org_id: 'o1' } }) }));
-vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => () => Promise.resolve([{ id: 'u-foreman', full_name: 'Fiona Foreman', status: 'active' }]) }));
+vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => h.profiles }));
 vi.mock('@/src/hooks/useWorkOrderSections', () => ({
   useWorkOrderSectionRollup: () => h.roll,
-  useWorkOrderSectionReadiness: () => h.counts,
+  useWorkOrderSectionReadiness: (id: string | undefined) => { if (id) h.readinessReads.push(id); return h.counts; },
   useWorkOrderSectionProgress: () => h.progress,
   useSetSectionReadiness: () => ({ mutate: h.setReadiness, isPending: false }),
   useArchiveSection: () => ({ mutateAsync: h.archive, isPending: false }),
@@ -67,10 +69,28 @@ beforeEach(() => {
   setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
   h.role = 'Project Manager'; h.userId = 'u-pm';
   h.roll = ok([]); h.counts = { data: null }; h.progress = { data: [] }; h.check = { data: [], isPending: false, isError: false };
-  h.setReadiness.mockReset();
+  h.setReadiness.mockReset(); h.profiles.mockClear(); h.readinessReads = [];
 });
 
 describe('SectionsSection (#2576)', () => {
+  it('starts no readiness read for an order with no sections', async () => {
+    const empty = await mount();
+    expect(screen.getByTestId('wo-sections-empty')).toBeInTheDocument();
+    expect(h.readinessReads).toEqual([]);
+    empty.unmount();
+    h.roll = ok([row({})]);
+    await mount();
+    expect(h.readinessReads).toContain('w1');
+  });
+  it('starts the profile read only when visible section names need it', async () => {
+    const empty = await mount();
+    expect(h.profiles).not.toHaveBeenCalled();
+    empty.unmount();
+    h.roll = ok([row({})]);
+    await mount();
+    expect(await screen.findByText(/Fiona Foreman/)).toBeInTheDocument();
+    expect(h.profiles).toHaveBeenCalledTimes(1);
+  });
   it('AC-WOS-001 a work order with no sections shows the empty block with the add action to a user who may add one', async () => {
     await mount();
     expect(screen.getByTestId('wo-sections-empty').textContent).toBe('No sections yet.');
