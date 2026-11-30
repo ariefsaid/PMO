@@ -243,3 +243,20 @@ test('quiet data settles after first content even when a deferred card is not re
   assert.equal(measured.first, 1);
   assert.equal(measured.total, 1);
 });
+
+test('work-in-hand route gates deny Engineer on both entry URLs', () => {
+  for (const route of ['/projects/work-in-hand', '/finance/work-in-hand']) {
+    assert.equal(expectedOutcome(route, 'engineer'), 'denied');
+    for (const role of ['admin', 'executive', 'finance', 'pm']) assert.equal(expectedOutcome(route, role), 'content');
+  }
+});
+
+test('work-in-hand AccessDenied region is recognised without a generic alert title', (t) => {
+  const old = globalThis.document;
+  globalThis.document = { querySelector: () => ({
+    innerText: 'Work in hand\nWork in hand is available to Finance, Executive, Admin,\nand Project Managers for their assigned projects.',
+    querySelectorAll: () => [],
+  }) };
+  t.after(() => { if (old === undefined) delete globalThis.document; else globalThis.document = old; });
+  assert.equal(screenReady('denied'), true);
+});

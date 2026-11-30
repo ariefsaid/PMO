@@ -53,6 +53,8 @@ export function validateRatchet(before, after) {
  * PurchaseOrderPrint reads purchase_orders, whose shipped restrictive price gate denies these roles.
  */
 export function expectedOutcome(route, role) {
+  // App.WorkInHandAccessRoute + policy.workInHand: Finance/Executive/Admin/PM only.
+  if (['/projects/work-in-hand', '/finance/work-in-hand'].includes(route) && ['engineer', 'field'].includes(role)) return 'denied';
   // ViewBuilder + policy.userView: the fixed saved-view fixture is Admin-owned (seed W.5).
   if (route === '/views/:viewId/edit' && role !== 'admin') return 'denied';
   // Administration's operator-only panels; the performance seed roles are not platform operators.
@@ -70,7 +72,7 @@ export function screenReady(outcome = 'content') {
   const alert = [...root.querySelectorAll('[role="alert"]')].some(visible);
   const headings = [...root.querySelectorAll('h1:not(.sr-only)')].filter(visible);
   if (headings.some((el) => /^(something went wrong|ada yang salah|terjadi kesalahan)$/iu.test((el.textContent ?? '').trim()))) return false;
-  const denied = /you cannot edit this view|you don't have access|access denied|operator-only access|tidak.*akses|anda tidak dapat mengedit/iu.test(text);
+  const denied = /you cannot edit this view|you don't have access|access denied|operator-only access|work in hand is available to finance, executive, admin,\s+and project managers|tidak.*akses|anda tidak dapat mengedit/iu.test(text);
   if (outcome === 'denied') return alert || denied;
   // A ready page may contain a failed or lazily deferred card. Those states are content,
   // not outstanding network work; first-content and data quiet are separate signals.

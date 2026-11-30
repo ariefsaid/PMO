@@ -3,12 +3,12 @@
     "first": 8,
     "total": 15
   },
-  "baseline": "0fc3d4f89",
+  "baseline": "60083711e",
   "routes": [
     {
       "route": "/calendar",
       "role": "executive",
-      "first": 1,
+      "first": 9,
       "total": 25,
       "expectedOutcome": "content",
       "status": "measured"
@@ -16,7 +16,7 @@
     {
       "route": "/calendar",
       "role": "admin",
-      "first": 1,
+      "first": 9,
       "total": 25,
       "expectedOutcome": "content",
       "status": "measured"
@@ -24,7 +24,7 @@
     {
       "route": "/calendar",
       "role": "finance",
-      "first": 1,
+      "first": 9,
       "total": 25,
       "expectedOutcome": "content",
       "status": "measured"
@@ -32,7 +32,7 @@
     {
       "route": "/calendar",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 28,
       "expectedOutcome": "content",
       "status": "measured"
@@ -40,7 +40,7 @@
     {
       "route": "/calendar",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 25,
       "expectedOutcome": "content",
       "status": "measured"
@@ -48,7 +48,7 @@
     {
       "route": "/projects",
       "role": "admin",
-      "first": 7,
+      "first": 9,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -56,7 +56,7 @@
     {
       "route": "/finance/reports",
       "role": "executive",
-      "first": 8,
+      "first": 10,
       "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
@@ -64,7 +64,7 @@
     {
       "route": "/finance/reports",
       "role": "admin",
-      "first": 8,
+      "first": 10,
       "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
@@ -112,7 +112,7 @@
     {
       "route": "/sales",
       "role": "executive",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -120,7 +120,7 @@
     {
       "route": "/sales",
       "role": "admin",
-      "first": 6,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -160,7 +160,7 @@
     {
       "route": "/sales",
       "role": "finance",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -224,7 +224,7 @@
     {
       "route": "/finance/reports",
       "role": "finance",
-      "first": 8,
+      "first": 10,
       "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
@@ -232,7 +232,7 @@
     {
       "route": "/projects/:projectId/procurement",
       "role": "admin",
-      "first": 10,
+      "first": 11,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -320,7 +320,7 @@
     {
       "route": "/finance/work-in-hand",
       "role": "executive",
-      "first": 4,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -368,7 +368,7 @@
     {
       "route": "/finance/work-in-hand",
       "role": "finance",
-      "first": 5,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -376,7 +376,7 @@
     {
       "route": "/finance/work-in-hand",
       "role": "admin",
-      "first": 4,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -384,7 +384,7 @@
     {
       "route": "/procurement",
       "role": "engineer",
-      "first": 8,
+      "first": 12,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -464,7 +464,7 @@
     {
       "route": "/finance/receivables",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -472,7 +472,7 @@
     {
       "route": "/finance/receivables",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -488,7 +488,7 @@
     {
       "route": "/stock/ledger",
       "role": "finance",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -504,15 +504,15 @@
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "engineer",
-      "first": 10,
-      "total": 10,
+      "first": 11,
+      "total": 11,
       "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/finance",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -528,7 +528,7 @@
     {
       "route": "/site-reports",
       "role": "admin",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -560,7 +560,7 @@
     {
       "route": "/finance",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -584,7 +584,7 @@
     {
       "route": "/stock/ledger",
       "role": "admin",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -608,7 +608,7 @@
     {
       "route": "/contacts",
       "role": "executive",
-      "first": 7,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -616,7 +616,7 @@
     {
       "route": "/contacts",
       "role": "admin",
-      "first": 7,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -640,7 +640,7 @@
     {
       "route": "/site-reports",
       "role": "finance",
-      "first": 8,
+      "first": 9,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -657,7 +657,7 @@
       "route": "/stock/new/receive",
       "role": "pm",
       "first": 3,
-      "total": 17,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -688,7 +688,7 @@
     {
       "route": "/stock/ledger",
       "role": "executive",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -705,14 +705,14 @@
       "route": "/site-reports/:reportId",
       "role": "engineer",
       "first": 8,
-      "total": 27,
+      "total": 28,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/billing-plan",
       "role": "finance",
-      "first": 7,
+      "first": 10,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -720,7 +720,7 @@
     {
       "route": "/site-reports",
       "role": "executive",
-      "first": 6,
+      "first": 9,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -736,7 +736,7 @@
     {
       "route": "/companies",
       "role": "admin",
-      "first": 6,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -800,7 +800,7 @@
     {
       "route": "/incidents",
       "role": "admin",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -840,7 +840,7 @@
     {
       "route": "/expenses/:claimId",
       "role": "pm",
-      "first": 5,
+      "first": 6,
       "total": 20,
       "expectedOutcome": "content",
       "status": "measured"
@@ -872,7 +872,7 @@
     {
       "route": "/expenses/:claimId",
       "role": "engineer",
-      "first": 5,
+      "first": 8,
       "total": 23,
       "expectedOutcome": "content",
       "status": "measured"
@@ -880,7 +880,7 @@
     {
       "route": "/companies",
       "role": "executive",
-      "first": 6,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -937,7 +937,7 @@
       "route": "/site-reports/:reportId",
       "role": "pm",
       "first": 8,
-      "total": 24,
+      "total": 25,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -968,7 +968,7 @@
     {
       "route": "/finance/billing-plan",
       "role": "executive",
-      "first": 7,
+      "first": 10,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -992,7 +992,7 @@
     {
       "route": "/meetings/new",
       "role": "executive",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1024,7 +1024,7 @@
     {
       "route": "/contacts",
       "role": "finance",
-      "first": 7,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1049,7 +1049,7 @@
       "route": "/stock/new/receive",
       "role": "engineer",
       "first": 3,
-      "total": 20,
+      "total": 21,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1064,7 +1064,7 @@
     {
       "route": "/finance/billing-plan",
       "role": "admin",
-      "first": 7,
+      "first": 10,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1080,7 +1080,7 @@
     {
       "route": "/projects/new",
       "role": "admin",
-      "first": 1,
+      "first": 9,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1104,7 +1104,7 @@
     {
       "route": "/meetings/new",
       "role": "admin",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1144,7 +1144,7 @@
     {
       "route": "/incidents",
       "role": "executive",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1161,14 +1161,14 @@
       "route": "/stock/new/receive",
       "role": "executive",
       "first": 10,
-      "total": 17,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses/:claimId",
       "role": "finance",
-      "first": 6,
+      "first": 13,
       "total": 20,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1177,7 +1177,7 @@
       "route": "/stock",
       "role": "finance",
       "first": 9,
-      "total": 16,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1216,7 +1216,7 @@
     {
       "route": "/equipment/assets/:assetId",
       "role": "executive",
-      "first": 10,
+      "first": 13,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1240,7 +1240,7 @@
     {
       "route": "/companies",
       "role": "finance",
-      "first": 6,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1249,7 +1249,7 @@
       "route": "/stock",
       "role": "executive",
       "first": 9,
-      "total": 16,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1257,14 +1257,14 @@
       "route": "/stock",
       "role": "admin",
       "first": 9,
-      "total": 16,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incoming-payments/:receiptId",
       "role": "executive",
-      "first": 7,
+      "first": 13,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1296,7 +1296,7 @@
     {
       "route": "/contacts/:contactId",
       "role": "executive",
-      "first": 9,
+      "first": 12,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1312,7 +1312,7 @@
     {
       "route": "/equipment",
       "role": "admin",
-      "first": 6,
+      "first": 9,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1320,7 +1320,7 @@
     {
       "route": "/expenses/:claimId",
       "role": "executive",
-      "first": 6,
+      "first": 13,
       "total": 20,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1336,8 +1336,8 @@
     {
       "route": "/stock/documents",
       "role": "finance",
-      "first": 7,
-      "total": 14,
+      "first": 9,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1384,7 +1384,7 @@
     {
       "route": "/incoming-payments/:receiptId",
       "role": "pm",
-      "first": 6,
+      "first": 7,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1392,7 +1392,7 @@
     {
       "route": "/equipment/availability",
       "role": "executive",
-      "first": 5,
+      "first": 9,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1400,7 +1400,7 @@
     {
       "route": "/equipment/availability",
       "role": "admin",
-      "first": 5,
+      "first": 9,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1424,7 +1424,7 @@
     {
       "route": "/incoming-payments/:receiptId",
       "role": "finance",
-      "first": 7,
+      "first": 13,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1456,7 +1456,7 @@
     {
       "route": "/expenses/:claimId",
       "role": "admin",
-      "first": 7,
+      "first": 13,
       "total": 20,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1472,7 +1472,7 @@
     {
       "route": "/contacts/:contactId",
       "role": "admin",
-      "first": 10,
+      "first": 12,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1480,7 +1480,7 @@
     {
       "route": "/equipment",
       "role": "executive",
-      "first": 6,
+      "first": 9,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1488,7 +1488,7 @@
     {
       "route": "/finance/payables",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1504,7 +1504,7 @@
     {
       "route": "/meetings/:meetingId",
       "role": "pm",
-      "first": 6,
+      "first": 7,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1536,7 +1536,7 @@
     {
       "route": "/incoming-payments/:receiptId",
       "role": "admin",
-      "first": 7,
+      "first": 13,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1544,7 +1544,7 @@
     {
       "route": "/contacts/:contactId",
       "role": "finance",
-      "first": 10,
+      "first": 12,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1568,7 +1568,7 @@
     {
       "route": "/equipment",
       "role": "finance",
-      "first": 6,
+      "first": 9,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1576,7 +1576,7 @@
     {
       "route": "/imprest/:floatId",
       "role": "finance",
-      "first": 12,
+      "first": 17,
       "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1592,7 +1592,7 @@
     {
       "route": "/incidents",
       "role": "finance",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1600,7 +1600,7 @@
     {
       "route": "/timesheets",
       "role": "executive",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1608,7 +1608,7 @@
     {
       "route": "/meetings/new",
       "role": "finance",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1632,7 +1632,7 @@
     {
       "route": "/meetings/:meetingId",
       "role": "engineer",
-      "first": 6,
+      "first": 7,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1640,7 +1640,7 @@
     {
       "route": "/meetings/:meetingId",
       "role": "admin",
-      "first": 7,
+      "first": 14,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1656,7 +1656,7 @@
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "admin",
-      "first": 10,
+      "first": 15,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1672,15 +1672,15 @@
     {
       "route": "/stock/documents",
       "role": "admin",
-      "first": 7,
-      "total": 14,
+      "first": 9,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/timesheets",
       "role": "admin",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1720,8 +1720,8 @@
     {
       "route": "/administration/all-settings",
       "role": "admin",
-      "first": 6,
-      "total": 13,
+      "first": 9,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1744,7 +1744,7 @@
     {
       "route": "/equipment/availability",
       "role": "finance",
-      "first": 5,
+      "first": 9,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1752,7 +1752,7 @@
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "pm",
-      "first": 9,
+      "first": 10,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1760,7 +1760,7 @@
     {
       "route": "/views/new",
       "role": "admin",
-      "first": 1,
+      "first": 9,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1768,7 +1768,7 @@
     {
       "route": "/views/new",
       "role": "finance",
-      "first": 1,
+      "first": 9,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1776,7 +1776,7 @@
     {
       "route": "/stock/usage-standards",
       "role": "finance",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1792,7 +1792,7 @@
     {
       "route": "/equipment/assets",
       "role": "admin",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1808,7 +1808,7 @@
     {
       "route": "/finance/payables",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1824,7 +1824,7 @@
     {
       "route": "/finance/statements",
       "role": "finance",
-      "first": 8,
+      "first": 10,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1840,8 +1840,8 @@
     {
       "route": "/stock/documents",
       "role": "executive",
-      "first": 7,
-      "total": 14,
+      "first": 9,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -1856,7 +1856,7 @@
     {
       "route": "/stock/usage-standards",
       "role": "admin",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1872,7 +1872,7 @@
     {
       "route": "/views/new",
       "role": "executive",
-      "first": 1,
+      "first": 9,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1880,7 +1880,7 @@
     {
       "route": "/equipment/assets",
       "role": "executive",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1888,7 +1888,7 @@
     {
       "route": "/finance/reports",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1904,7 +1904,7 @@
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "finance",
-      "first": 10,
+      "first": 15,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1912,7 +1912,7 @@
     {
       "route": "/equipment/assets",
       "role": "finance",
-      "first": 5,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1920,15 +1920,15 @@
     {
       "route": "/administration/all-settings",
       "role": "executive",
-      "first": 7,
-      "total": 13,
+      "first": 9,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/at-risk",
       "role": "finance",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1936,7 +1936,7 @@
     {
       "route": "/views/new",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1952,7 +1952,7 @@
     {
       "route": "/procurement/:procurementId/purchase-orders/:orderId/print",
       "role": "executive",
-      "first": 10,
+      "first": 15,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1960,7 +1960,7 @@
     {
       "route": "/stock/usage-standards",
       "role": "executive",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -1968,7 +1968,7 @@
     {
       "route": "/views/:viewId",
       "role": "admin",
-      "first": 4,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2000,7 +2000,7 @@
     {
       "route": "/stock/at-risk",
       "role": "admin",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2008,7 +2008,7 @@
     {
       "route": "/finance/statements",
       "role": "executive",
-      "first": 8,
+      "first": 10,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2016,7 +2016,7 @@
     {
       "route": "/my-tasks",
       "role": "admin",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2056,7 +2056,7 @@
     {
       "route": "/my-tasks",
       "role": "executive",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2064,7 +2064,7 @@
     {
       "route": "/views/new",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2072,7 +2072,7 @@
     {
       "route": "/stock/at-risk",
       "role": "executive",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2080,7 +2080,7 @@
     {
       "route": "/finance/statements",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2096,15 +2096,15 @@
     {
       "route": "/quantity-changes",
       "role": "admin",
-      "first": 5,
-      "total": 12,
+      "first": 9,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/finance/statements",
       "role": "admin",
-      "first": 8,
+      "first": 10,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2128,7 +2128,7 @@
     {
       "route": "/views/:viewId/edit",
       "role": "admin",
-      "first": 3,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2160,7 +2160,7 @@
     {
       "route": "/incidents/:incidentId",
       "role": "executive",
-      "first": 6,
+      "first": 13,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2192,7 +2192,7 @@
     {
       "route": "/my-tasks",
       "role": "finance",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2200,7 +2200,7 @@
     {
       "route": "/finance/reports",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2208,7 +2208,7 @@
     {
       "route": "/projects/new",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2217,14 +2217,14 @@
       "route": "/equipment/people/:personId",
       "role": "pm",
       "first": 5,
-      "total": 13,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/new",
       "role": "executive",
-      "first": 1,
+      "first": 9,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2232,7 +2232,7 @@
     {
       "route": "/master-data/account",
       "role": "finance",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2240,7 +2240,7 @@
     {
       "route": "/master-data/warehouse",
       "role": "executive",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2248,7 +2248,7 @@
     {
       "route": "/views/:viewId",
       "role": "executive",
-      "first": 6,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2280,7 +2280,7 @@
     {
       "route": "/timesheets/review",
       "role": "admin",
-      "first": 5,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2288,7 +2288,7 @@
     {
       "route": "/imprest/:floatId",
       "role": "admin",
-      "first": 12,
+      "first": 17,
       "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2296,7 +2296,7 @@
     {
       "route": "/material-requests",
       "role": "admin",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2312,7 +2312,7 @@
     {
       "route": "/finance/statements",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2336,7 +2336,7 @@
     {
       "route": "/master-data/product",
       "role": "finance",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2344,15 +2344,15 @@
     {
       "route": "/equipment/people/:personId",
       "role": "finance",
-      "first": 6,
-      "total": 13,
+      "first": 11,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/meetings",
       "role": "executive",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2360,7 +2360,7 @@
     {
       "route": "/views/:viewId",
       "role": "finance",
-      "first": 4,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2368,7 +2368,7 @@
     {
       "route": "/meetings",
       "role": "admin",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2376,7 +2376,7 @@
     {
       "route": "/master-data/warehouse",
       "role": "admin",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2385,14 +2385,14 @@
       "route": "/equipment/people/:personId",
       "role": "executive",
       "first": 12,
-      "total": 13,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/expenses",
       "role": "admin",
-      "first": 8,
+      "first": 9,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2400,7 +2400,7 @@
     {
       "route": "/master-data/account",
       "role": "admin",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2416,7 +2416,7 @@
     {
       "route": "/stock/transfers",
       "role": "finance",
-      "first": 4,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2424,7 +2424,7 @@
     {
       "route": "/work-orders/:id/material-completion",
       "role": "executive",
-      "first": 6,
+      "first": 13,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2432,7 +2432,7 @@
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "engineer",
-      "first": 12,
+      "first": 13,
       "total": 25,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2456,7 +2456,7 @@
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "admin",
-      "first": 12,
+      "first": 20,
       "total": 22,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2464,7 +2464,7 @@
     {
       "route": "/material-requests",
       "role": "executive",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2472,7 +2472,7 @@
     {
       "route": "/master-data/warehouse",
       "role": "finance",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2488,7 +2488,7 @@
     {
       "route": "/master-data/product",
       "role": "executive",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2496,7 +2496,7 @@
     {
       "route": "/purchase-types/settings",
       "role": "admin",
-      "first": 6,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2504,15 +2504,15 @@
     {
       "route": "/equipment/people/:personId",
       "role": "admin",
-      "first": 6,
-      "total": 13,
+      "first": 12,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/incidents/:incidentId",
       "role": "finance",
-      "first": 7,
+      "first": 13,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2520,15 +2520,15 @@
     {
       "route": "/administration/clearance/:personId",
       "role": "finance",
-      "first": 6,
-      "total": 13,
+      "first": 14,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/stock/transfers",
       "role": "executive",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2536,7 +2536,7 @@
     {
       "route": "/subcontract-certificates",
       "role": "finance",
-      "first": 7,
+      "first": 9,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2544,7 +2544,7 @@
     {
       "route": "/incidents/:incidentId",
       "role": "admin",
-      "first": 7,
+      "first": 13,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2552,8 +2552,8 @@
     {
       "route": "/administration/clearance/:personId",
       "role": "executive",
-      "first": 6,
-      "total": 13,
+      "first": 14,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2568,7 +2568,7 @@
     {
       "route": "/equipment-plans",
       "role": "admin",
-      "first": 3,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2584,7 +2584,7 @@
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "pm",
-      "first": 12,
+      "first": 13,
       "total": 22,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2600,7 +2600,7 @@
     {
       "route": "/journals",
       "role": "finance",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2624,7 +2624,7 @@
     {
       "route": "/quantity-changes",
       "role": "finance",
-      "first": 5,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2640,7 +2640,7 @@
     {
       "route": "/incidents/closing-time",
       "role": "executive",
-      "first": 4,
+      "first": 10,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2648,7 +2648,7 @@
     {
       "route": "/finance/billing-board",
       "role": "executive",
-      "first": 8,
+      "first": 10,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2656,7 +2656,7 @@
     {
       "route": "/meetings",
       "role": "finance",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2664,7 +2664,7 @@
     {
       "route": "/stock/transfers",
       "role": "admin",
-      "first": 4,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2680,7 +2680,7 @@
     {
       "route": "/master-data/account",
       "role": "executive",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2696,7 +2696,7 @@
     {
       "route": "/journals",
       "role": "admin",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2720,7 +2720,7 @@
     {
       "route": "/safety",
       "role": "engineer",
-      "first": 5,
+      "first": 6,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2728,7 +2728,7 @@
     {
       "route": "/settings/profile",
       "role": "admin",
-      "first": 1,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2736,7 +2736,7 @@
     {
       "route": "/quantity-changes",
       "role": "executive",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2752,7 +2752,7 @@
     {
       "route": "/subcontract-certificates",
       "role": "executive",
-      "first": 6,
+      "first": 9,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2760,7 +2760,7 @@
     {
       "route": "/master-data/product",
       "role": "admin",
-      "first": 7,
+      "first": 9,
       "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2776,7 +2776,7 @@
     {
       "route": "/settings/profile",
       "role": "finance",
-      "first": 1,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2792,7 +2792,7 @@
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "finance",
-      "first": 12,
+      "first": 20,
       "total": 22,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2800,7 +2800,7 @@
     {
       "route": "/journals",
       "role": "executive",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2808,7 +2808,7 @@
     {
       "route": "/incidents/:incidentId",
       "role": "engineer",
-      "first": 5,
+      "first": 6,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2816,7 +2816,7 @@
     {
       "route": "/purchase-types/settings",
       "role": "executive",
-      "first": 6,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2832,7 +2832,7 @@
     {
       "route": "/material-requests/:requestId/delivery-note",
       "role": "executive",
-      "first": 13,
+      "first": 20,
       "total": 22,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2840,7 +2840,7 @@
     {
       "route": "/imprest/:floatId",
       "role": "executive",
-      "first": 12,
+      "first": 17,
       "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2848,15 +2848,15 @@
     {
       "route": "/administration/clearance/:personId",
       "role": "admin",
-      "first": 6,
-      "total": 13,
+      "first": 14,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "finance",
-      "first": 6,
+      "first": 13,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2864,7 +2864,7 @@
     {
       "route": "/work-orders/:id/material-completion",
       "role": "admin",
-      "first": 6,
+      "first": 13,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2872,7 +2872,7 @@
     {
       "route": "/finance/billing-board",
       "role": "finance",
-      "first": 8,
+      "first": 10,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2880,7 +2880,7 @@
     {
       "route": "/finance/billing-board",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2896,7 +2896,7 @@
     {
       "route": "/subcontract-certificates",
       "role": "admin",
-      "first": 6,
+      "first": 9,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2904,8 +2904,8 @@
     {
       "route": "/administration/clearance/:personId",
       "role": "pm",
-      "first": 6,
-      "total": 13,
+      "first": 7,
+      "total": 14,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2920,7 +2920,7 @@
     {
       "route": "/settings/profile",
       "role": "executive",
-      "first": 1,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2928,7 +2928,7 @@
     {
       "route": "/settings/profile",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2944,7 +2944,7 @@
     {
       "route": "/finance/billing-board",
       "role": "admin",
-      "first": 8,
+      "first": 10,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2968,7 +2968,7 @@
     {
       "route": "/equipment-plans",
       "role": "finance",
-      "first": 3,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2976,7 +2976,7 @@
     {
       "route": "/equipment-plans",
       "role": "executive",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -2992,7 +2992,7 @@
     {
       "route": "/journals",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3000,7 +3000,7 @@
     {
       "route": "/equipment/expiring",
       "role": "finance",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3016,7 +3016,7 @@
     {
       "route": "/safety",
       "role": "admin",
-      "first": 6,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3048,7 +3048,7 @@
     {
       "route": "/equipment/expiring",
       "role": "executive",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3056,7 +3056,7 @@
     {
       "route": "/expenses",
       "role": "finance",
-      "first": 8,
+      "first": 9,
       "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3072,7 +3072,7 @@
     {
       "route": "/equipment/expiring",
       "role": "admin",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3080,7 +3080,7 @@
     {
       "route": "/site-reports/crews",
       "role": "admin",
-      "first": 3,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3104,7 +3104,7 @@
     {
       "route": "/finance/billing-board",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3128,7 +3128,7 @@
     {
       "route": "/material-requests",
       "role": "finance",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3144,7 +3144,7 @@
     {
       "route": "/settings/profile",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3152,7 +3152,7 @@
     {
       "route": "/journals",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3160,7 +3160,7 @@
     {
       "route": "/finance/opening-balances",
       "role": "executive",
-      "first": 4,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3168,7 +3168,7 @@
     {
       "route": "/views",
       "role": "executive",
-      "first": 3,
+      "first": 9,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3176,7 +3176,7 @@
     {
       "route": "/finance/opening-balances",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3184,7 +3184,7 @@
     {
       "route": "/site-reports/crews",
       "role": "executive",
-      "first": 4,
+      "first": 9,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3224,7 +3224,7 @@
     {
       "route": "/finance/opening-balances",
       "role": "finance",
-      "first": 4,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3248,7 +3248,7 @@
     {
       "route": "/purchase-types/settings",
       "role": "finance",
-      "first": 5,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3264,7 +3264,7 @@
     {
       "route": "/views",
       "role": "finance",
-      "first": 3,
+      "first": 9,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3272,7 +3272,7 @@
     {
       "route": "/finance/opening-balances",
       "role": "admin",
-      "first": 4,
+      "first": 10,
       "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3304,7 +3304,7 @@
     {
       "route": "/leave",
       "role": "executive",
-      "first": 3,
+      "first": 9,
       "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3320,7 +3320,7 @@
     {
       "route": "/imprest",
       "role": "admin",
-      "first": 4,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3328,7 +3328,7 @@
     {
       "route": "/safety",
       "role": "executive",
-      "first": 6,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3344,7 +3344,7 @@
     {
       "route": "/finance/billing-plan",
       "role": "pm",
-      "first": 1,
+      "first": 2,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3352,7 +3352,7 @@
     {
       "route": "/imprest",
       "role": "executive",
-      "first": 4,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3360,7 +3360,7 @@
     {
       "route": "/imprest",
       "role": "finance",
-      "first": 4,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3384,7 +3384,7 @@
     {
       "route": "/safety",
       "role": "finance",
-      "first": 6,
+      "first": 9,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3392,7 +3392,7 @@
     {
       "route": "/views",
       "role": "admin",
-      "first": 3,
+      "first": 9,
       "total": 9,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3400,7 +3400,7 @@
     {
       "route": "/safety",
       "role": "pm",
-      "first": 5,
+      "first": 6,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3416,7 +3416,7 @@
     {
       "route": "/incidents/closing-time",
       "role": "finance",
-      "first": 4,
+      "first": 10,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3424,9 +3424,9 @@
     {
       "route": "/finance/work-in-hand",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
-      "expectedOutcome": "content",
+      "expectedOutcome": "denied",
       "status": "measured"
     },
     {
@@ -3448,7 +3448,7 @@
     {
       "route": "/finance/opening-balances",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3456,7 +3456,7 @@
     {
       "route": "/finance/billing-plan",
       "role": "engineer",
-      "first": 1,
+      "first": 2,
       "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3497,7 +3497,7 @@
       "route": "/administration/clearance",
       "role": "admin",
       "first": 9,
-      "total": 16,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3520,7 +3520,7 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "finance",
-      "first": 5,
+      "first": 12,
       "total": 34,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3528,8 +3528,8 @@
     {
       "route": "/administration/scheduled-reports",
       "role": "admin",
-      "first": 1,
-      "total": 10,
+      "first": 9,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3545,14 +3545,14 @@
       "route": "/administration/clearance",
       "role": "executive",
       "first": 9,
-      "total": 16,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/procurement",
       "role": "executive",
-      "first": 10,
+      "first": 11,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3560,8 +3560,8 @@
     {
       "route": "/administration/document-categories",
       "role": "admin",
-      "first": 4,
-      "total": 11,
+      "first": 9,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3576,16 +3576,16 @@
     {
       "route": "/administration/terminology",
       "role": "executive",
-      "first": 1,
-      "total": 9,
+      "first": 9,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/document-types",
       "role": "executive",
-      "first": 5,
-      "total": 11,
+      "first": 9,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3616,7 +3616,7 @@
     {
       "route": "/projects/:projectId/documents",
       "role": "executive",
-      "first": 9,
+      "first": 11,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3624,16 +3624,16 @@
     {
       "route": "/administration/terminology",
       "role": "admin",
-      "first": 1,
-      "total": 9,
+      "first": 9,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/plan",
       "role": "admin",
-      "first": 3,
-      "total": 10,
+      "first": 9,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3641,31 +3641,31 @@
       "route": "/administration/integrations",
       "role": "executive",
       "first": 9,
-      "total": 21,
+      "total": 22,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/modules",
       "role": "admin",
-      "first": 8,
-      "total": 15,
+      "first": 9,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/document-types",
       "role": "finance",
-      "first": 4,
-      "total": 11,
+      "first": 9,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/exchange-rates",
       "role": "finance",
-      "first": 5,
-      "total": 12,
+      "first": 9,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3689,7 +3689,7 @@
       "route": "/administration/document-types",
       "role": "engineer",
       "first": 2,
-      "total": 14,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3704,8 +3704,8 @@
     {
       "route": "/administration/modules",
       "role": "executive",
-      "first": 8,
-      "total": 15,
+      "first": 9,
+      "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3720,7 +3720,7 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "admin",
-      "first": 5,
+      "first": 12,
       "total": 34,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3736,7 +3736,7 @@
     {
       "route": "/projects/:projectId/procurement",
       "role": "finance",
-      "first": 10,
+      "first": 11,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3769,7 +3769,7 @@
       "route": "/administration/integrations",
       "role": "admin",
       "first": 9,
-      "total": 26,
+      "total": 27,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3784,7 +3784,7 @@
     {
       "route": "/projects/:projectId/documents",
       "role": "admin",
-      "first": 9,
+      "first": 11,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3792,8 +3792,8 @@
     {
       "route": "/administration/exchange-rates",
       "role": "admin",
-      "first": 5,
-      "total": 12,
+      "first": 9,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3824,8 +3824,8 @@
     {
       "route": "/administration/credits",
       "role": "executive",
-      "first": 3,
-      "total": 10,
+      "first": 9,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3840,8 +3840,8 @@
     {
       "route": "/administration/cost-attribution",
       "role": "finance",
-      "first": 5,
-      "total": 12,
+      "first": 9,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3856,8 +3856,8 @@
     {
       "route": "/administration/users",
       "role": "executive",
-      "first": 8,
-      "total": 21,
+      "first": 9,
+      "total": 22,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3872,8 +3872,8 @@
     {
       "route": "/administration/credits",
       "role": "admin",
-      "first": 3,
-      "total": 10,
+      "first": 9,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3889,22 +3889,22 @@
       "route": "/projects/:projectId/budget",
       "role": "finance",
       "first": 11,
-      "total": 21,
+      "total": 22,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/plan",
       "role": "executive",
-      "first": 3,
-      "total": 10,
+      "first": 9,
+      "total": 11,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/contract",
       "role": "engineer",
-      "first": 9,
+      "first": 14,
       "total": 19,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3920,15 +3920,15 @@
     {
       "route": "/projects/work-in-hand",
       "role": "engineer",
-      "first": 3,
-      "total": 3,
-      "expectedOutcome": "content",
+      "first": 4,
+      "total": 15,
+      "expectedOutcome": "denied",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/budget",
       "role": "pm",
-      "first": 9,
+      "first": 11,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -3952,8 +3952,8 @@
     {
       "route": "/administration/document-types",
       "role": "admin",
-      "first": 5,
-      "total": 11,
+      "first": 9,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3976,7 +3976,7 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "executive",
-      "first": 5,
+      "first": 6,
       "total": 34,
       "expectedOutcome": "content",
       "status": "measured"
@@ -4048,7 +4048,7 @@
     {
       "route": "/procurement/:procurementId/items",
       "role": "engineer",
-      "first": 17,
+      "first": 22,
       "total": 22,
       "expectedOutcome": "content",
       "status": "measured"
@@ -4056,7 +4056,7 @@
     {
       "route": "/projects/:projectId/documents",
       "role": "pm",
-      "first": 9,
+      "first": 11,
       "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
@@ -4136,7 +4136,7 @@
     {
       "route": "/projects/:projectId/documents",
       "role": "finance",
-      "first": 9,
+      "first": 11,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -4144,8 +4144,8 @@
     {
       "route": "/administration/cost-attribution",
       "role": "admin",
-      "first": 5,
-      "total": 12,
+      "first": 9,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4160,8 +4160,8 @@
     {
       "route": "/administration/cost-attribution",
       "role": "executive",
-      "first": 5,
-      "total": 12,
+      "first": 9,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4176,8 +4176,8 @@
     {
       "route": "/administration/users",
       "role": "admin",
-      "first": 8,
-      "total": 21,
+      "first": 9,
+      "total": 22,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4209,7 +4209,7 @@
       "route": "/projects/:projectId/overview",
       "role": "engineer",
       "first": 14,
-      "total": 16,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4217,7 +4217,7 @@
       "route": "/administration/clearance",
       "role": "pm",
       "first": 2,
-      "total": 16,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4280,7 +4280,7 @@
     {
       "route": "/projects/:projectId/procurement",
       "role": "pm",
-      "first": 9,
+      "first": 11,
       "total": 16,
       "expectedOutcome": "content",
       "status": "measured"
@@ -4289,7 +4289,7 @@
       "route": "/projects/:projectId/activity",
       "role": "engineer",
       "first": 14,
-      "total": 23,
+      "total": 24,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4313,14 +4313,14 @@
       "route": "/administration/clearance",
       "role": "finance",
       "first": 9,
-      "total": 16,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "pm",
-      "first": 5,
+      "first": 12,
       "total": 25,
       "expectedOutcome": "content",
       "status": "measured"
@@ -4329,7 +4329,7 @@
       "route": "/administration/document-types",
       "role": "pm",
       "first": 2,
-      "total": 11,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4385,7 +4385,7 @@
       "route": "/projects/:projectId/budget",
       "role": "engineer",
       "first": 13,
-      "total": 17,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4408,8 +4408,8 @@
     {
       "route": "/projects/:projectId/overview",
       "role": "pm",
-      "first": 10,
-      "total": 17,
+      "first": 12,
+      "total": 18,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4425,7 +4425,7 @@
       "route": "/projects/:projectId/activity",
       "role": "pm",
       "first": 12,
-      "total": 24,
+      "total": 25,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4457,7 +4457,7 @@
       "route": "/procurement/:procurementId",
       "role": "admin",
       "first": 20,
-      "total": 36,
+      "total": 37,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4497,7 +4497,7 @@
       "route": "/my",
       "role": "field",
       "first": 2,
-      "total": 5,
+      "total": 6,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4510,6 +4510,6 @@
       "status": "measured"
     }
   ],
-  "baselineDev": "0ab92681c",
-  "measurementSource": "2026-11-30 batch D, Part 2: 412 measured pairs and 151 unresolved pairs"
+  "baselineDev": "913bc88a1",
+  "measurementSource": "2026-11-30 uniform corrected local run: all 563 pairs, shell notification HEAD included; initial baseline approved before dev adoption"
 }
