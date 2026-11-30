@@ -261,6 +261,12 @@ export async function workOrderValidatedRevenue(workOrderId: string): Promise<nu
   if (error) fail(error);
   return Number(data);
 }
+/** 2886: the work orders the signed-in site supervisor supervises today; their reports are the ones it validates by default. */
+export async function mySupervisedWorkOrders(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('supervisor_task_issue_work_orders');
+  if (error) fail(error);
+  return data ?? [];
+}
 export async function validationQueue(): Promise<DsrQueueRow[]> {
   const { data, error } = await supabase.rpc('dsr_validation_queue');
   if (error) fail(error);

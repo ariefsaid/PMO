@@ -292,6 +292,8 @@
   "STK_MODE_BLOCKED": "Ini tidak bisa diubah selama ada transfer dalam perjalanan, kurang, berstatus draf, atau terikat aturan konfirmasi.",
   "STK_NOT_FOUND": "Data itu tidak ditemukan di organisasi Anda.",
   "STK_NOT_KEEPER": "Hanya penjaga gudang ini yang dapat melakukannya.",
+  "STK_NO_KEEPER": "Kirim ke lokasi yang memiliki penjaga gudang: penjaga gudang itu yang menerimanya.",
+  "STK_RECEIVER_NOT_KEEPER": "Pilih penjaga gudang tujuan sebagai penerima, atau kosongkan penerima agar penjaga gudang yang menerimanya.",
   "STK_NOT_RECEIVER": "Anda bukan penjaga tujuan dan transfer ini tidak ditujukan kepada Anda.",
   "STK_OWNED_BY_ERP": "Stok dikelola di sistem akuntansi Anda, jadi tidak bisa diubah di sini.",
   "STK_OWNERSHIP": "Stok tidak dikelola di Odoo untuk organisasi ini.",

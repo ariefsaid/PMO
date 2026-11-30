@@ -34043,6 +34043,59 @@
     },
     {
       "schema": "public",
+      "name": "stock_transfer_site_counts",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "transfer_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "counted_by",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "counted_at",
+          "udt_name": "timestamptz",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "counts",
+          "udt_name": "jsonb",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "stock_transfers",
       "kind": "r",
       "description": null,
@@ -45537,6 +45590,17 @@
         "p_report"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dsr_supervisor_validates_wo",
+      "arguments": "p_org uuid, p_profile uuid, p_wo uuid",
+      "argumentNames": [
+        "p_org",
+        "p_profile",
+        "p_wo"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -59354,6 +59418,23 @@
     },
     {
       "schema": "public",
+      "name": "stock_kept_locations",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stock_location_has_keeper",
+      "arguments": "p_org uuid, p_warehouse uuid",
+      "argumentNames": [
+        "p_org",
+        "p_warehouse"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "stock_lock_for_document",
       "arguments": "p_doc stock_documents",
       "argumentNames": [
@@ -59391,6 +59472,13 @@
     {
       "schema": "public",
       "name": "stock_my_default_kept_warehouses",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stock_my_supervised_sites",
       "arguments": "",
       "argumentNames": null,
       "execute": true
@@ -59475,6 +59563,15 @@
       "name": "stock_returns_inherit_work_order",
       "arguments": "",
       "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "stock_supervises_site",
+      "arguments": "p_warehouse uuid",
+      "argumentNames": [
+        "p_warehouse"
+      ],
       "execute": false
     },
     {

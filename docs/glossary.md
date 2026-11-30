@@ -602,6 +602,9 @@ procurement line (`procurement_items` is free text) and not a BoQ line.
 
 **Keeper** — a user assigned to a warehouse who may record its stock movements.
 
+**Site count** — a site supervisor's count of a delivery to their work order's site, kept on record for the keeper, who
+posts the receipt from it. It posts nothing itself unless the site has no keeper (`docs/specs/site-supervisor-site-stock.spec.md`).
+
 **Near duplicate** (stock item) — an active item whose name reads the same as a newly typed name once case, spacing,
 punctuation and accents are ignored, or whose name is one or two small typing mistakes away (the allowance grows with
 name length and is none for very short names). The new-item form names each match and links to it; it is information,

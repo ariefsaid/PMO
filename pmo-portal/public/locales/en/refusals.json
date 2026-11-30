@@ -292,6 +292,8 @@
   "STK_MODE_BLOCKED": "This cannot change while transfers are in transit, short, drafted or tied to a confirmation rule.",
   "STK_NOT_FOUND": "That record was not found in your organisation.",
   "STK_NOT_KEEPER": "Only a keeper of this warehouse can do this.",
+  "STK_NO_KEEPER": "Send it to a location that has a keeper: that keeper receives it.",
+  "STK_RECEIVER_NOT_KEEPER": "Name the destination's keeper as the receiver, or leave the receiver empty so the keeper receives it.",
   "STK_NOT_RECEIVER": "You do not keep the destination and this transfer is not addressed to you.",
   "STK_OWNED_BY_ERP": "Stock is managed in your accounting system, so it cannot be changed here.",
   "STK_OWNERSHIP": "Stock is not managed in Odoo for this organisation.",

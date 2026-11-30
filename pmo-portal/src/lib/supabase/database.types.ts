@@ -22587,6 +22587,62 @@ export type Database = {
           },
         ]
       }
+      stock_transfer_site_counts: {
+        Row: {
+          counted_at: string
+          counted_by: string
+          counts: Json
+          id: string
+          org_id: string
+          transfer_id: string
+        }
+        Insert: {
+          counted_at?: string
+          counted_by: string
+          counts: Json
+          id?: string
+          org_id: string
+          transfer_id: string
+        }
+        Update: {
+          counted_at?: string
+          counted_by?: string
+          counts?: Json
+          id?: string
+          org_id?: string
+          transfer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_transfer_site_counts_counted_by_fkey"
+            columns: ["counted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_site_counts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_site_counts_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transfers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_site_counts_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transit_reconciliation"
+            referencedColumns: ["transfer_id"]
+          },
+        ]
+      }
       stock_transfers: {
         Row: {
           cancel_reason: string | null
@@ -30228,6 +30284,7 @@ export type Database = {
         Returns: boolean
       }
       actor_may_order_purchases: { Args: never; Returns: boolean }
+      stock_kept_locations: { Args: never; Returns: string[] }
       stock_transfer_receiving_items: { Args: { p_transfer: string }; Returns: { item_id: string; item_code: string; item_name: string; needs_quality_check: boolean; from_name: string; to_name: string; proof_rule: string }[] }
       assign_closeout_item_owner: { Args: { p_item: string; p_role?: string }; Returns: undefined }
       supervisor_loan_crews: { Args: Record<PropertyKey, never>; Returns: string[] }
@@ -39273,6 +39330,7 @@ export type Database = {
         Returns: undefined
       }
       stock_my_default_kept_warehouses: { Args: never; Returns: string[] }
+      stock_my_supervised_sites: { Args: never; Returns: string[] }
       stock_org_today: { Args: { p_org: string }; Returns: string }
       stock_post_core: { Args: { p_document_id: string }; Returns: undefined }
       stock_post_leg: {
@@ -39486,6 +39544,7 @@ export type Database = {
         Args: { p_certificate: string }
         Returns: undefined
       }
+      supervisor_task_issue_work_orders: { Args: never; Returns: string[] }
       survey_lock_draft: {
         Args: { p_id: string }
         Returns: {
