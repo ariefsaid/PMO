@@ -203,6 +203,22 @@ describe('ProcurementBlock floor controls', () => {
     expect(await screen.findByText('Link copied')).toBeInTheDocument();
   });
 
+  it('#3135: a Draft the person raised offers Submit for approval in the row menu; once submitted it does not', async () => {
+    authState.userId = 'u-inspector';
+    authState.role = 'Engineer';
+    procState.data = [makeRow({ status: 'Draft', approved_by_id: null, requested_by_id: 'u-inspector' })];
+    const { unmount } = renderBlock();
+    await openFirstRowMenu();
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Submit for approval' }));
+    await waitFor(() => expect(transitionSpy).toHaveBeenCalledWith('p-1', 'Requested'));
+    unmount();
+    procState.data = [makeRow({ status: 'Requested', approved_by_id: null, requested_by_id: 'u-inspector' })];
+    renderBlock();
+    await openFirstRowMenu();
+    await screen.findByRole('menuitem', { name: 'Copy link' });
+    expect(screen.queryByRole('menuitem', { name: 'Submit for approval' })).not.toBeInTheDocument();
+  });
+
   it('floor: Cancel procurement confirms then transitions that row to Cancelled', async () => {
     procState.data = [makeRow({ status: 'Requested', approved_by_id: null })];
     renderBlock();

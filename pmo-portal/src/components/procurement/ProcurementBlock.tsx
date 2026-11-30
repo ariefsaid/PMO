@@ -132,7 +132,7 @@ export const ProcurementList: React.FC<ProcurementListProps> = ({ label, rows, c
 /** Rows per page on the company-wide list (pages over the whole set read in the browser, not a server page). */
 export const COMPANY_LIST_PAGE_SIZE = 50;
 
-type DecisionTarget = 'Approved' | 'Rejected' | 'Cancelled';
+type DecisionTarget = 'Requested' | 'Approved' | 'Rejected' | 'Cancelled';
 type PendingDecision = { rows: ProcurementWithRefs[]; target: DecisionTarget };
 type CurrencyTotal = { currency: string; value: number };
 type ProcurementBudgetCategory = NonNullable<ProcurementWithRefs['budget_category']>;
@@ -485,7 +485,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     setSelectedIds((current) => new Set([...current].filter((id) => failedIds.includes(id))));
     if (successCount > 0 && failedIds.length === 0) {
       toast(
-        to === 'Approved'
+        to === 'Requested'
+          ? t('projectDetail.procurement.toast.submitted', 'Submitted for approval')
+          : to === 'Approved'
           ? t('projectDetail.procurement.toast.approved', 'Procurement approved')
           : to === 'Rejected'
             ? t('projectDetail.procurement.toast.returned', 'Procurement returned')
@@ -550,6 +552,10 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       if (!inDrawer) items.push({ label: t('projectDetail.procurement.rowMenu.approve', 'Approve'), onClick: () => decide([row], 'Approved') });
       // In the drawer Return is a visible header button beside Approve, not a menu entry.
       if (!inDrawer) items.push({ label: t('projectDetail.procurement.rowMenu.return', 'Return'), onClick: () => decide([row], 'Rejected') });
+    }
+    // #3135: a Draft goes for approval from the list too (requester or Admin; transition_procurement is the authority).
+    if (row.status === 'Draft' && (row.requested_by_id === currentUser?.id || role === 'Admin')) {
+      items.push({ label: t('procurement.rowMenu.submit', 'Submit for approval'), onClick: () => { void runTransition([row], 'Requested'); } });
     }
     if (canAttachDocument) {
       items.push({ label: t('procurement.rowMenu.linkFile', 'Link a file'), onClick: () => attachDocument(row) });
