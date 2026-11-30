@@ -35414,6 +35414,7 @@ export type Database = {
           title: string
         }[]
       }
+      my_home_needs: { Args: { p_home_role?: Database["public"]["Enums"]["user_role"]; p_waits_only?: boolean }; Returns: Json }
       my_waiting_for_you_count: { Args: never; Returns: number }
       my_waiting_work_order_steps: {
         Args: never
