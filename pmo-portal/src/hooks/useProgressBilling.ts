@@ -31,6 +31,7 @@ export function useProgressBillingMutations(projectId: string) {
   const qc = useQueryClient();
   const orgId = useAuth().currentUser?.org_id;
   const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
     void qc.invalidateQueries({ queryKey: ['boq-items', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['progress-claims', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['project-billing', orgId, projectId] });

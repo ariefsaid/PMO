@@ -110,6 +110,11 @@ describe('ProjectIntegrationsCard', () => {
     } as any);
   });
 
+  it('does not load ERP company options for the ClickUp-only project card', () => {
+    wrapWithRole('Admin', <ProjectIntegrationsCard projectId="proj-1" />);
+    expect(useIntegrations).toHaveBeenCalledWith({ loadCompanies: false });
+  });
+
   describe('Admin view (write controls visible)', () => {
     it('renders ClickUp tier card with Connected (org) status and Link button when org connected but project not linked', async () => {
       wrapWithRole('Admin', <ProjectIntegrationsCard projectId="proj-1" />);

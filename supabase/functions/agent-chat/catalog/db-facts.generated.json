@@ -54150,6 +54150,17 @@
     },
     {
       "schema": "public",
+      "name": "project_orders_table",
+      "arguments": "p_project_id uuid, p_billing boolean DEFAULT true, p_cost boolean DEFAULT true",
+      "argumentNames": [
+        "p_project_id",
+        "p_billing",
+        "p_cost"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "project_plan_actual_sources",
       "arguments": "p_project_ids uuid[]",
       "argumentNames": [

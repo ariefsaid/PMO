@@ -80,12 +80,15 @@ export function useWorkOrderAcceptanceMutations(projectId: string) {
     void qc.invalidateQueries({ queryKey: acceptancesAwaitingConfirmationKey(orgId, userId) });
   };
   const refreshAllocations = () => {
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
     void qc.invalidateQueries({ queryKey: ['work-order-lines', orgId] });
     void qc.invalidateQueries({ queryKey: ['billing-reconciliation', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['project-billing', orgId, projectId] });
   };
   const refreshClose = () => {
     void refreshAcceptances();
+    // Only a confirmed acceptance moves the Orders table's progress; a draft or a withdrawal does not.
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
     void qc.invalidateQueries({ queryKey: ['project-billing', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['billing-reconciliation', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['work-orders', orgId, projectId] });
