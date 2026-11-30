@@ -171,11 +171,13 @@ select is((select count(*) filter (where import_identity_facts is not null)::int
 
 -- The read rules the views copy are pinned: changing a SELECT policy of these tables must come back here together with the view.
 -- 2911: the overhead rule (opm_no_overhead) is on these tables and in the views (actor_sees_spend / actor_sees_procurement).
+-- 2912: the Project Administrator's project-only fence on procurements, procurement_items, purchase_orders and purchase_requests,
+-- carried into procurements_masked, procurement_items_masked, purchase_orders_masked and purchase_requests_masked.
 select is((select md5(string_agg(tablename || '|' || policyname || '|' || permissive || '|' || roles::text || '|' || cmd || '|' || coalesce(qual, ''),
                                  E'\n' order by tablename, policyname))
              from pg_policies where schemaname = 'public' and cmd in ('SELECT', 'ALL') and policyname <> 'price_hidden_deny'
               and tablename in ('procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines','po_variations','po_variation_lines','equipment_plans','equipment_plan_lines')),
-  '10b11349448bc3f5306c275cdaa13e42', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)');
+  'RECOMPUTE-ON-DB', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)'); -- ponytail: 2911+2912 together change the hash; recompute on the cloud proof
 
 -- Every table that carries a price the ruling names refuses a person who may not see prices.
 select is_empty($$ select t from unnest(array['procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines',

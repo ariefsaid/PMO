@@ -65,7 +65,7 @@ import { OdooCaseStatus } from './procurement/OdooCaseStatus';
 import { useProcurementGates } from '@/src/hooks/useProcurementGates';
 import { usePurchaseOrderSettings } from '@/src/hooks/usePurchaseOrderSettings';
 import { itemsNetTotal } from '@/src/lib/itemsNet';
-import { purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
+import { hasPayableBill, purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
 import { formatCurrency } from '@/src/lib/format';
 import { recordableFirstKinds } from './procurement/firstDocument';
 import { useLinkedErpDocuments } from '@/src/hooks/useErpPurchaseLinks';
@@ -423,6 +423,13 @@ const ProcurementDetails: React.FC = () => {
   const isRequester = p.requested_by_id === currentUser?.id;
   // SoD-b: a user cannot pay a request they themselves approved.
   const isApprover = !!currentUser?.id && p.approved_by_id === currentUser.id;
+  // 2912: the Project Administrator records an approved project purchase's receipt, supplier invoice and payment.
+  const stepRecord = { project_id: p.project_id, status: p.status, approved_by_id: p.approved_by_id, requested_by_id: p.requested_by_id,
+    has_bill: hasPayableBill(p.invoices), viewOnly: effectiveRole !== realRole };
+  const recordsSteps = may('recordSteps', 'procurement', { record: stepRecord });
+  const recordsPayment = may('recordPayment', 'procurement', { record: stepRecord, currentUserId: currentUser?.id });
+  const invoicePays = INVOICE_PAY_ROLES.has(role) || recordsSteps;
+  const receives = isRequester || RECEIPT_ROLES.has(role) || recordsSteps;
   // D8: sort so primary → outline/success → destructive (Cancel/Reject always last)
   // #803 (FR-APR-030/031/035): routing narrows who may decide. UX only — transition_procurement enforces.
   const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, realRole === 'Admin');
@@ -431,7 +438,7 @@ const ProcurementDetails: React.FC = () => {
       ? approvalRouteNote(p.approvalRoute, p.budget_category, t)
       : null;
   const hasValue = purchaseHasValue(p);
-  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext));
+  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext, recordsSteps, recordsPayment));
   const actionFor = (to: ProcurementStatus) => actions.find((action) => action.to === to);
   const stateMain = stateMainAction(p.status, actions, t);
   const transitionMainAction = stateMain?.transition;
@@ -461,7 +468,7 @@ const ProcurementDetails: React.FC = () => {
   // An Ordered purchase is assigned to the actual people the database's receipt list names (the requester while their
   // role allows it, this project's own manager, an Admin) — not every Finance/Executive. The viewer who can record it
   // already has that action, so the line is for everyone else. Pending says nothing; a failed read offers a retry.
-  const canReceiveHere = isRequester || RECEIPT_ROLES.has(role);
+  const canReceiveHere = receives;
   const receiptWaitingNote = p.status === 'Ordered' && !canReceiveHere
     ? receiptWaiting.isError
       ? <button type="button" onClick={() => void receiptWaiting.refetch()} className="font-medium text-primary-text hover:underline">
@@ -576,14 +583,14 @@ const ProcurementDetails: React.FC = () => {
     />
   ) : null;
   // C3: the one line saying why "Mark as Paid" is absent — only to someone who would otherwise be offered it.
-  const paidNeedsValue = !hasValue && INVOICE_PAY_ROLES.has(role) && !isApprover
+  const paidNeedsValue = !hasValue && invoicePays && !isApprover
     && (p.status === 'Draft' || canRecordBillAtStatus(p.status))
     && ((p.payments?.length ?? 0) > 0 || p.status === 'Vendor Invoiced');
-  const gateMsg = sodGateMessage(p, role, isRequester, t)
+  const gateMsg = sodGateMessage(p, role, isRequester, t, recordsSteps)
     ?? (paidNeedsValue ? t('procurement:detail.paidNeedsValue', 'Add a line item or a document with an amount before marking this paid.') : null);
   // SoD-b teaching at Vendor Invoiced: the viewer who may release payment learns why the approver cannot, and the
   // approver who cannot pay learns who can. Display-only; the transition RPC enforces it.
-  const payerSodNote = p.status === 'Vendor Invoiced' && INVOICE_PAY_ROLES.has(role)
+  const payerSodNote = p.status === 'Vendor Invoiced' && invoicePays
     ? isApprover
       ? t('procurementRecord:sod.approverCannotPay', "Payment must be released by a different finance user. The approver can't also pay this procurement.")
       : actionFor('Paid')
@@ -602,13 +609,13 @@ const ProcurementDetails: React.FC = () => {
   // plus Admin break-glass. Finance and Executive are NOT in the GR-creation role set (0018).
   const canShowGRForm =
     !readOnlyDecision && ((p.status === 'Ordered' || p.status === 'Received') &&
-    (isRequester || RECEIPT_ROLES.has(role)));
+    (receives));
   // O3 (review): the after-form is now the RECOVERY surface — it shows only when the PR is at
   // Vendor Invoiced but NO invoice record exists yet (e.g. the inline capture's transition
   // succeeded but the invoice-create failed). On the happy path the inline capture already created
   // the VI, so `p.invoices.length > 0` hides this form — no redundant second-create.
   const canShowVIForm =
-    !readOnlyDecision && (p.status === 'Vendor Invoiced' && (p.invoices?.length ?? 0) === 0 && INVOICE_PAY_ROLES.has(role));
+    !readOnlyDecision && (p.status === 'Vendor Invoiced' && (p.invoices?.length ?? 0) === 0 && invoicePays);
 
   // Rule 13 (one-type): the record title is the only heavy text in the header — the sub-line's
   // project and supplier links render regular weight (the meta wrapper forces `[&_a]:font-normal`
@@ -634,12 +641,12 @@ const ProcurementDetails: React.FC = () => {
   const procTabs = procurementTabs(p, t, documentsCount, ledgerRows);
   // AC-IXD-PROC-005: a closed procurement (Paid, Cancelled, Rejected) takes no new documents — same rule as the Files-tab capture row.
   const isClosed = p.status === 'Paid' || p.status === 'Cancelled' || p.status === 'Rejected';
-  const canRecordVendorBill = may('create', 'procurementInvoice', { record: { viewOnly: effectiveRole !== realRole } })
-    && (role !== 'Engineer' || (currentUser?.built_in_role === 'equipment_officer' && p.rental_from != null));
+  const canRecordVendorBill = recordsSteps || (may('create', 'procurementInvoice', { record: { viewOnly: effectiveRole !== realRole } })
+    && (role !== 'Engineer' || (currentUser?.built_in_role === 'equipment_officer' && p.rental_from != null)));
   const recordKinds = isClosed || readOnlyDecision ? [] : recordableFirstKinds({
     canSource: canSource(role),
-    canReceive: isRequester || RECEIPT_ROLES.has(role),
-    canInvoicePay: INVOICE_PAY_ROLES.has(role),
+    canReceive: receives,
+    canInvoicePay: invoicePays,
     canInvoice: canRecordVendorBill,
                 canRequest: !billJobRole,
   });
@@ -974,8 +981,8 @@ const ProcurementDetails: React.FC = () => {
               isApprover={isApprover}
               firstDocumentKinds={readOnlyDecision ? [] : recordableFirstKinds({
                 canSource: canSource(role),
-                canReceive: isRequester || RECEIPT_ROLES.has(role),
-                canInvoicePay: INVOICE_PAY_ROLES.has(role),
+                canReceive: receives,
+                canInvoicePay: invoicePays,
                 canInvoice: canRecordVendorBill,
                 canRequest: !billJobRole,
               })}

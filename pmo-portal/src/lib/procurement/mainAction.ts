@@ -55,6 +55,10 @@ export function allowedActions(
   /** roles-that-decide FR-RTD-009: the viewer fills a built-in role the organisation lets order (the database gate's answer). */
   mayOrderByRole = false,
   planPurchase?: { maySubmit: boolean; isSubmitter: boolean },
+  /** 2912: the viewer records this approved project purchase's steps (`can('recordSteps','procurement')`, the Project Administrator). */
+  recordsSteps = false,
+  /** 2912: ... and records its payment (`can('recordPayment','procurement')`: a bill is recorded, not its own request). */
+  recordsPayment = false,
 ): ProcurementAction[] {
   const actions: ProcurementAction[] = [];
 
@@ -107,26 +111,26 @@ export function allowedActions(
   }
 
   // Ordered → Received: requester or PM (FR-PROC-008)
-  if (legal('Received') && (isRequester || RECEIPT_ROLES.has(role))) {
+  if (legal('Received') && (isRequester || RECEIPT_ROLES.has(role) || recordsSteps)) {
     actions.push({ to: 'Received', label: t('procurementDetail.action.confirmReceipt', 'Confirm Receipt'), variant: 'primary' });
   }
 
   // Received → Vendor Invoiced: Finance only (FR-PROC-009)
-  if (legal('Vendor Invoiced') && INVOICE_PAY_ROLES.has(role)) {
+  if (legal('Vendor Invoiced') && (INVOICE_PAY_ROLES.has(role) || recordsSteps)) {
     actions.push({ to: 'Vendor Invoiced', label: t('procurementDetail.action.markVendorInvoiced', 'Record supplier invoice'), variant: 'primary' });
   }
 
   // Vendor Invoiced → Paid: Finance only, AND not the user who approved the
   // request. SoD-b is enforced server-side and ALWAYS rejects pay-by-approver,
   // so offering it cosmetically produced a "click that does nothing" — gate it.
-  if (legal('Paid') && INVOICE_PAY_ROLES.has(role) && !isApprover && hasValue) {
+  if (legal('Paid') && (INVOICE_PAY_ROLES.has(role) || recordsPayment) && !isApprover && hasValue) {
     actions.push({ to: 'Paid', label: t('procurementDetail.action.markAsPaid', 'Mark as Paid'), variant: 'primary' });
   }
 
   // FR-PFE-005 payment-first: a recorded (scheduled) payment can be paid from an earlier step. Same role and SoD rule as above.
   const canPayBeforeInvoice = status === 'Draft' || (status !== 'Vendor Invoiced' && canRecordBillAtStatus(status));
   if (hasPaymentRecord && canPayBeforeInvoice
-      && INVOICE_PAY_ROLES.has(role) && !isApprover && hasValue) {
+      && (INVOICE_PAY_ROLES.has(role) || recordsPayment) && !isApprover && hasValue) {
     actions.push({ to: 'Paid', label: t('procurementDetail.action.markAsPaid', 'Mark as Paid'), variant: 'primary' });
   }
 
@@ -199,7 +203,7 @@ export function stateMainAction(
 }
 
 /** Whether the effective role/identity may not yet advance — drives the SoD gate copy. */
-export function sodGateMessage(p: ProcurementDetail, role: string, isRequester: boolean, t?: TFunction): string | null {
+export function sodGateMessage(p: ProcurementDetail, role: string, isRequester: boolean, t?: TFunction, recordsSteps = false): string | null {
   // Approval gate: a Requested PR awaiting a non-requester approver.
   if (p.status === 'Requested' && isRequester) {
     const name = p.requested_by?.full_name;
@@ -209,7 +213,7 @@ export function sodGateMessage(p: ProcurementDetail, role: string, isRequester: 
     return `This procurement was raised by ${name ?? 'you'}. A different user holding the Project-Manager, Finance, or Executive role must review it — the requester cannot self-approve their own procurement.`;
   }
   // Receipt gate: an Ordered PR where the viewer cannot confirm receipt.
-  if (p.status === 'Ordered' && !(isRequester || RECEIPT_ROLES.has(role))) {
+  if (p.status === 'Ordered' && !(isRequester || RECEIPT_ROLES.has(role) || recordsSteps)) {
     return t
       ? t('procurement:detail.sodReceipt', 'To advance from Purchase Order to Goods Receipt, the requester or a Project-Manager must confirm receipt of the goods.')
       : 'To advance from Purchase Order to Goods Receipt, the requester or a Project-Manager must confirm receipt of the goods.';

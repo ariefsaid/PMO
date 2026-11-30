@@ -1313,6 +1313,8 @@ is the one the role is built on. A person who holds a built-in role is judged by
 
 **Operational Manager** (*Manajer Operasional*) — the built-in role (`operational_manager`, Project Manager level, project function) between Executive and Project Manager. Sees every project's money position (gross margin included) and procurement, and activates a budget version someone else drafted, never one they edited. Does not see overheads (a procurement or expense claim tied to no project, unless they raised it), company-wide finance or the finance module (docs/specs/operational-manager-role.spec.md).
 
+**Project Administrator** (*Administrator Proyek*) — the built-in role (`project_administrator`, Engineer level) that runs a project's purchasing: raises purchases, records each step (quotes, order, receipt, supplier invoice, payment) and requests approval, with no approval right of its own. Works only on purchases that belong to a project, never overheads; holds the price right (docs/specs/project-administrator-role.spec.md).
+
 **Roles that order** — the built-in roles an organisation names (Administration › Accounting, "Who can order purchases") whose
 holders (holding the role, not only an access level it is built on) may also raise and send purchase orders, for approved purchases only, beside the four levels that always can. Empty by
 default, which changes nothing.

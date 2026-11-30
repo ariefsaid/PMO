@@ -34,7 +34,10 @@ const opsManager = readFileSync(resolve(__dirname, '../../../supabase/migrations
 const opsRoles = [...opsManager.matchAll(/^\('([a-z_]+)','([^']+)','(\w+)','(\w+)',(\d+),'([^']+)','([^']+)'\)[,;]$/gm)]
   .map((m) => ({ key: m[1], base: m[2], tier: m[3], functionKey: m[4], sortOrder: Number(m[5]), nameEn: m[6], nameId: m[7] }));
 const opsCaps = [...opsManager.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
-const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps, ...vendorBillCaps, ...leadCaps, ...opsCaps];
+// Migration 2912 gives the Project Administrator the price right (records a project purchase's quotes, bills and payments).
+const projectAdmin = readFileSync(resolve(__dirname, '../../../supabase/migrations/2912_project_administrator_purchasing.sql'), 'utf8');
+const projectAdminCaps = [...projectAdmin.matchAll(/^\('([a-z_]+)','([a-z_]+)'\)[,;]$/gm)].map((m) => [m[1], m[2]]);
+const sqlCaps = [...seedCaps, ...billingCaps, ...jobCaps, ...vendorBillCaps, ...leadCaps, ...opsCaps, ...projectAdminCaps];
 
 describe('AC-003 built-in roles: frontend table equals the database seed (migration 1200)', () => {
   it('has the same 30 roles, base levels, tiers, functions and names', () => {
@@ -115,6 +118,11 @@ describe('AC-007/008 capabilities and prices', () => {
     expect(baseLevelOf('operational_manager')).toBe('Project Manager');
     expect(builtInRoleName('operational_manager', 'en')).toBe('Operational Manager');
     expect(builtInRoleName('operational_manager', 'id')).toBe('Manajer Operasional');
+  });
+  it('AC-PAR-001 the Project Administrator holds the price right; its access level is unchanged', () => {
+    expect(projectAdminCaps).toEqual([['project_administrator', 'sees_prices']]);
+    expect(roleSeesPrices('project_administrator')).toBe(true);
+    expect(baseLevelOf('project_administrator')).toBe('Engineer');
   });
   it('names follow the language, defaulting to English', () => {
     expect(builtInRoleName('storekeeper', 'en')).toBe('Storekeeper');

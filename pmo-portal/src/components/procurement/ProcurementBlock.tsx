@@ -68,7 +68,7 @@ import {
   type ProcurementRowDerivation,
 } from '@/src/lib/procurement/rowDerivations';
 import { allowedActions, sortActions, stateMainAction } from '@/src/lib/procurement/mainAction';
-import { purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
+import { hasPayableBill, purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
 import { useBudgetPosition } from '@/src/hooks/useProjectPosition';
 import { matchesSearch } from '@/src/lib/procurementSearch';
 
@@ -851,6 +851,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   ] : [];
   // B4: the drawer offers the record page's own main action for this state and viewer.
   const drawerDetailLoaded = Boolean(selected && drawerDetails && drawerDetails.id === selected.id);
+  const drawerStepRecord = drawerDetails ? { project_id: drawerDetails.project_id, status: drawerDetails.status, approved_by_id: drawerDetails.approved_by_id,
+    requested_by_id: drawerDetails.requested_by_id, has_bill: hasPayableBill(drawerDetails.invoices), viewOnly: role !== realRole } : undefined;
   const drawerMain = selected && drawerDetails && drawerDetailLoaded ? stateMainAction(
     drawerDetails.status,
     sortActions(allowedActions(
@@ -863,6 +865,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       (drawerDetails.payments?.length ?? 0) > 0,
       purchaseHasValue(drawerDetails),
       mayOrderByRole,
+      undefined,
+      may('recordSteps', 'procurement', { record: drawerStepRecord }),
+      may('recordPayment', 'procurement', { record: drawerStepRecord, currentUserId: currentUser?.id }),
     )),
     tCommon,
   ) : undefined;

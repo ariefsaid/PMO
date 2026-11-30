@@ -16646,6 +16646,7 @@ export type Database = {
           received_date: string | null
           reference: string | null
           rfq_id: string | null
+          sourced_by_id: string | null
           total_amount: number
           valid_until: string | null
           vendor_id: string
@@ -16670,6 +16671,7 @@ export type Database = {
           received_date?: string | null
           reference?: string | null
           rfq_id?: string | null
+          sourced_by_id?: string | null
           total_amount?: number
           valid_until?: string | null
           vendor_id: string
@@ -16694,6 +16696,7 @@ export type Database = {
           received_date?: string | null
           reference?: string | null
           rfq_id?: string | null
+          sourced_by_id?: string | null
           total_amount?: number
           valid_until?: string | null
           vendor_id?: string
