@@ -1348,12 +1348,21 @@
         "moved": "Tugas dipindahkan"
       },
       "addGrouping": "Tambah grup",
-      "groupBy": { "label": "Kelompokkan menurut", "phase": "Menurut fase", "workOrder": "Menurut perintah kerja" },
+      "groupBy": {
+        "label": "Kelompokkan menurut",
+        "phase": "Menurut fase",
+        "workOrder": "Menurut perintah kerja"
+      },
       "noWorkOrder": "Tanpa perintah kerja",
       "groupDue": "Tenggat {{date}}",
       "groupStarts": "Mulai {{date}}",
       "newTaskGroup": "Grup tugas",
-      "newPhase": "Fase"
+      "newPhase": "Fase",
+      "create": "Buat",
+      "createNewTask": "Buat tugas baru",
+      "createFromTemplate": "Buat dari templat",
+      "createOptions": "Pilihan buat",
+      "createTask": "Buat tugas"
     },
     "workOrders": {
       "acceptanceAge": "Hari sejak BAST, belum ditagih: {{days}}",

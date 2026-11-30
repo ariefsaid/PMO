@@ -42,6 +42,7 @@ import TaskGroupsPanel from './TaskGroupsPanel';
 import { useProjectTaskColumns } from './TaskList';
 import TaskRecordDrawer from './TaskRecordDrawer';
 import TasksToolbar from './TasksToolbar';
+import CreateFromTemplateDialog from './CreateFromTemplateDialog';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { ViewMode, TaskScope, BulkAction, GroupMode } from './taskViewModel';
 
@@ -179,6 +180,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [searchParams, setSearchParams]);
   // defaultMilestoneId / defaultTaskGroupId — pre-populated when clicking "Add task" within a section;
   // addSubtask opens the task's form with one subtask row ready (#2807).
+  const [fromTemplate, setFromTemplate] = useState(false);
   const [formTarget, setFormTarget] = useState<{ task: TaskWithRefs | null; defaultMilestoneId?: string | null; defaultTaskGroupId?: string | null; addSubtask?: boolean } | null>(null);
   const [moveTarget, setMoveTarget] = useState<TaskWithRefs | null>(null);
   const [newGrouping, setNewGrouping] = useState<'group' | 'phase' | null>(null);
@@ -583,6 +585,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         onManageTaskGroups={may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
         canCreate={canCreate}
         onNewTask={() => setFormTarget({ task: null })}
+        onCreateFromTemplate={routeKnown && may('apply', 'taskTemplate') ? () => setFromTemplate(true) : undefined}
         onNewGroup={may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
         onNewPhase={may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
         scope={scope}
@@ -771,6 +774,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       />
 
       {/* Create / edit modal */}
+      {fromTemplate && <CreateFromTemplateDialog projectId={projectId} onClose={() => setFromTemplate(false)} />}
       {formTarget && (formTarget.task ? canEditTask(formTarget.task) : canCreate) && (
         <TaskFormModal
           key={formTarget.task?.id ?? 'new'}

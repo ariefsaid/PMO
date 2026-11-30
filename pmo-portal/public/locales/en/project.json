@@ -1348,12 +1348,21 @@
         "moved": "Task moved"
       },
       "addGrouping": "Add group",
-      "groupBy": { "label": "Group by", "phase": "By phase", "workOrder": "By work order" },
+      "groupBy": {
+        "label": "Group by",
+        "phase": "By phase",
+        "workOrder": "By work order"
+      },
       "noWorkOrder": "No work order",
       "groupDue": "Due {{date}}",
       "groupStarts": "Starts {{date}}",
       "newTaskGroup": "Task group",
-      "newPhase": "Phase"
+      "newPhase": "Phase",
+      "create": "Create",
+      "createNewTask": "Create new task",
+      "createFromTemplate": "Create from template",
+      "createOptions": "Create options",
+      "createTask": "Create task"
     },
     "workOrders": {
       "acceptanceAge": "Days since acceptance, not invoiced: {{days}}",

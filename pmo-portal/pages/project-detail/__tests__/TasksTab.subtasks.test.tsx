@@ -255,7 +255,7 @@ describe('TasksTab — subtasks are typed in the task form and saved with it (#2
     listState.data = [t('x', 'Existing task')];
     renderTab();
     const user = userEvent.setup();
-    await user.click(screen.getAllByRole('button', { name: 'New task' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Create new task' })[0]);
     const dialog = await screen.findByRole('dialog', { name: 'New task' });
     expect(within(dialog).queryByRole('combobox', { name: /parent task/i })).not.toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(/task name/i), 'Foundations');
