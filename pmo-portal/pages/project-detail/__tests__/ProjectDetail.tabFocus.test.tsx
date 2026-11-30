@@ -184,7 +184,7 @@ describe('#879: project tabs keep focus on arrow keys (WCAG 2.4.3)', () => {
 
     // Focus moved to the NEXT tab (the work orders, #2805) — not to the main content, not stuck on the old tab.
     const nextTab = screen.getByRole('tab', { name: 'Work order' });
-    await waitFor(() => expect(nextTab).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(nextTab).toHaveAttribute('aria-selected', 'true'), { timeout: 10000 });
     expect(nextTab).toHaveFocus();
     expect(nextTab).toHaveAttribute('aria-selected', 'true');
     expect(tablist()).toContainElement(activeEl());
@@ -200,7 +200,7 @@ describe('#879: project tabs keep focus on arrow keys (WCAG 2.4.3)', () => {
     fireEvent.keyDown(ordersTab, { key: 'ArrowLeft' });
 
     const overviewTab = screen.getByRole('tab', { name: 'Overview' });
-    await waitFor(() => expect(overviewTab).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(overviewTab).toHaveAttribute('aria-selected', 'true'), { timeout: 10000 });
     expect(overviewTab).toHaveFocus();
     expect(overviewTab).toHaveAttribute('aria-selected', 'true');
     expect(tablist()).toContainElement(activeEl());

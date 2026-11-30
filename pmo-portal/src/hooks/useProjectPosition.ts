@@ -175,7 +175,8 @@ export function useProjectAttention(project: ProjectWithRefs, lens: 'money' | 'p
   const { realRole } = useEffectiveRole();
   const base = `/projects/${project.id}`;
   const milestones = useMilestones(project.id);
-  const tasks = useTasks(project.id);
+  // Only the delivery lens displays task attention. The lower timeline owns its own shared query.
+  const tasks = useTasks(lens === 'delivery' ? project.id : '');
   const organizationDay = useFxOrgDay(true);
   const budget = useBudgetPosition(project, lens !== 'delivery');
   const receivables = useOverdueReceivables(project, lens !== 'delivery');

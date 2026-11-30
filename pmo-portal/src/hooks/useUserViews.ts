@@ -1,3 +1,4 @@
+import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import type { UserViewRow, UserViewListRow, UserViewInput } from '@/src/lib/db/userViews';
@@ -14,6 +15,7 @@ export function useUserViews(enabled = true) {
   const orgId = currentUser?.org_id;
   return useQuery<UserViewListRow[]>({
     queryKey: ['user_views', orgId],
+    ...SESSION_QUERY_OPTIONS,
     queryFn: () => repositories.userView.list(),
     enabled: Boolean(orgId) && enabled,
   });

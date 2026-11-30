@@ -37,6 +37,7 @@ const state = vi.hoisted(() => ({
   billing: { contractLines: [] as unknown[] },
   boqItems: [] as unknown[],
   tasks: [] as unknown[],
+  taskReads: [] as string[],
 }));
 
 vi.mock('@/src/auth/usePermission', () => ({
@@ -94,7 +95,7 @@ vi.mock('@/src/hooks/useProcurements', () => ({
   useProjectCommittedSpend: () => ({ data: 0, otherCurrencies: [], commitmentSource: 'pmo', ledgerBasis: 'erp', ownershipPending: false, ownershipError: false, isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useProgressBilling', () => ({ useBoqItems: () => ({ data: state.boqItems, isPending: false, isError: false, refetch: vi.fn() }), useProjectBilling: () => ({ data: state.billing, isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: state.tasks, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useTasks', () => ({ useTasks: (id: string) => { if (id) state.taskReads.push(id); return { data: state.tasks, isPending: false, isError: false, refetch: vi.fn() }; } }));
 vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 
 import { useBudgetPosition, useOverdueReceivables, useProjectAttention } from '@/src/hooks/useProjectPosition';
@@ -166,11 +167,20 @@ beforeEach(() => {
   state.billing = { contractLines: [] };
   state.boqItems = [];
   state.tasks = [];
+  state.taskReads = [];
 });
 
 afterEach(() => vi.useRealTimers());
 
 describe('project money position', () => {
+  it('starts the task read for the delivery lens only', () => {
+    const view = renderHook(({ lens }: { lens: 'pm' | 'money' | 'delivery' }) => useProjectAttention(project(), lens), { initialProps: { lens: 'pm' } });
+    expect(state.taskReads).toEqual([]);
+    view.rerender({ lens: 'money' });
+    expect(state.taskReads).toEqual([]);
+    view.rerender({ lens: 'delivery' });
+    expect(state.taskReads).toEqual(['p1']);
+  });
   it('uses the organization day when deciding whether project phases are late', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-28T00:15:00.000Z'));
