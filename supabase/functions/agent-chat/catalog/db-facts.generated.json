@@ -60684,6 +60684,13 @@
     },
     {
       "schema": "public",
+      "name": "work_order_board_progress",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "work_order_certified_cost",
       "arguments": "p_work_order uuid",
       "argumentNames": [
