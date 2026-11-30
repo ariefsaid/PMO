@@ -1101,8 +1101,8 @@ update organizations set hide_prices_from_requesters=prices where id='28940000-0
 for u in select * from s26_callers loop
 perform set_config('request.jwt.claims',jsonb_build_object('sub',u.id,'role','authenticated')::text,true);
 execute 'set local role authenticated';
-for n in 1..3 loop
-q:=format('select get_project_finances(%L::uuid) as payload',md5('s26-project-'||n)::uuid);
+for n in 0..3 loop
+q:=format('select get_project_finances(%L::uuid) as payload',case when n=0 then null::uuid else md5('s26-project-'||n)::uuid end);
 oldq:=replace(q,'get_project_finances','_s26_old_get_project_finances');
 insert into s26_results values(u.label||' ledger='||ledger||' hidden='||prices||' finance project '||n,pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
 end loop;
@@ -1110,8 +1110,12 @@ foreach q in array array[
 'select * from project_budget_positions(null) order by project_id',
 format('select * from project_budget_positions(array[%L::uuid]) order by project_id',md5('s26-project-1')::uuid),
 format('select * from project_budget_positions(array[%L::uuid,%L::uuid]) order by project_id',md5('s26-project-1')::uuid,md5('s26-project-2')::uuid),
-'select * from project_budget_positions(array[]::uuid[]) order by project_id'] loop
-oldq:=replace(q,'project_budget_positions','_s26_old_project_budget_positions');
+'select * from project_budget_positions(array[]::uuid[]) order by project_id',
+format('select * from cost_attribution_project_actuals(%L::uuid,null) order by category',md5('s26-project-1')::uuid),
+format('select * from equipment_charge_project_actuals(%L::uuid,null) order by category',md5('s26-project-1')::uuid)] loop
+oldq:=replace(replace(replace(q,'project_budget_positions','_s26_old_project_budget_positions'),
+ 'cost_attribution_project_actuals','_s26_old_cost_attribution_project_actuals'),
+ 'equipment_charge_project_actuals','_s26_old_equipment_charge_project_actuals');
 insert into s26_results values(u.label||' ledger='||ledger||' hidden='||prices||' '||q,pg_temp.s26_capture(oldq),pg_temp.s26_capture(q));
 end loop;
 execute 'reset role';
@@ -1134,6 +1138,12 @@ select ok(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as p
 select is(pg_temp.s26_capture(format('select get_project_finances(%L::uuid) as payload',md5('s26-project-2')::uuid))->>'state','P0002',
  'AC-S26-SCOPE deputy cannot read other project');
 reset role;
+select ok(not has_function_privilege('authenticated','public.cost_attribution_project_actuals_core(uuid,text)','execute')
+ and not has_function_privilege('anon','public.cost_attribution_project_actuals_core(uuid,text)','execute'),
+ 'AC-S26-PRIVATE attribution core stays unavailable to clients');
+select ok(not has_function_privilege('authenticated','public.equipment_charge_project_actuals_core(uuid,text)','execute')
+ and not has_function_privilege('anon','public.equipment_charge_project_actuals_core(uuid,text)','execute'),
+ 'AC-S26-PRIVATE equipment core stays unavailable to clients');
 
 \if :s26_heavy
 create temp table s26_timings(label text,run int,ms numeric);
