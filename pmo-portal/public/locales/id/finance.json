@@ -279,7 +279,8 @@
       "allocationAlreadyReversed": "Bagian pembayaran ini sudah ditarik dari invoice.",
       "receiptNotApplicable": "Pembayaran ini tidak bisa diterapkan lagi. Mungkin sudah dibatalkan.",
       "requestIdReused": "Permintaan ini sudah dipakai untuk pembayaran lain. Tutup jendela ini dan mulai lagi."
-    }
+    },
+    "createdOnInvoice": "Pembayaran diterima. {{invoice}} kini berstatus {{status}}."
   },
   "statements": {
     "amountsIn": "Jumlah dalam",
