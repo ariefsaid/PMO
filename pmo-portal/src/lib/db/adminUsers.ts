@@ -143,12 +143,13 @@ export async function listUsersPage(input: {
  * 1000-row cap that would quietly make people unassignable). Ordering is total (`full_name`, `id`).
  * org_id is never sent — `profiles_select` RLS scopes the rows.
  */
-export const MANAGER_CHOICE_COLUMNS = 'id,full_name,role';
+export const MANAGER_CHOICE_COLUMNS = 'id,full_name,role,built_in_role';
 
 export interface UserManagerChoice {
   id: string;
   full_name: string;
   role: UserRole;
+  built_in_role?: string | null;
 }
 
 export async function listManagerChoices(): Promise<UserManagerChoice[]> {
