@@ -3,8 +3,7 @@ import { ProjectListActions } from './projects/ProjectListActions';
 import { useProjectListModel } from './projects/useProjectListModel';
 import { projectTableColumns } from './projects/projectTableColumns';
 import { ProjectsFinding } from './projects/ProjectsFinding';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ListPage,
   ListState,
@@ -16,7 +15,11 @@ import {
   Icon,
   useToast,
   cn,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
   type RowMenuItem,
+  type SortState,
 } from '@/src/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -32,7 +35,6 @@ import ProjectCard from '../components/ProjectCard';
 import ProjectCalendarView from '../components/ProjectCalendarView';
 import ProjectKanbanBoard from '../components/ProjectKanbanBoard';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
-import { PaginationFooter } from '@/src/components/ui/PaginationFooter';
 import { readProjectExportData } from './projects/projectExportData';
 
 /** The page's one hidden-figures line: names a column the table dropped, and where it is fixed. */
@@ -80,8 +82,8 @@ const Projects: React.FC = () => {
     })
     : null;
   const displayFiltered = secondaryReadUnavailable && cachedFiltered ? cachedFiltered : filtered;
-  const currentPage = Math.min(page, Math.max(1, Math.ceil(displayFiltered.length / pageSize)));
-  const pageRows = displayFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const handleSort = (key: string) => setSort((current) => cycleSort(current, key));
   // Keep the table's controls and headings visible while the risk read decides which rows belong.
   const tableShellLoading = riskScopeRead && moneyPending && cachedFiltered === null && view === 'table';
   const displayIsAtRiskActual = (project: ProjectWithRefs) => {
@@ -102,8 +104,6 @@ const Projects: React.FC = () => {
       byProjectId: new Map<string, boolean>(all.map((project) => [project.id, isAtRiskActual(project)] as const)),
     };
   }, [all, currentUser?.id, isAtRiskActual, moneyError, moneyPending]);
-  // The desktop toolbar (one row) and the header-line controls switch at the same width.
-  const isWideToolbar = useIsDesktop(1280);
   const { openRecord } = useListReturn({ list: 'projects', contentReady: !isPending && !isError });
   const { updateHeader, archive } = useProjectMutations();
 
@@ -164,6 +164,13 @@ const Projects: React.FC = () => {
     filtered: displayFiltered, availability, deliverySummary, deliveryPending, deliveryError, projectMoney, moneyPending,
     moneyError, canViewMoney, viewerId: currentUser?.id, isAtRiskActual: displayIsAtRiskActual, isOverBudget, lateDays, onOpen, onPrefetch: prefetchProject, t,
   });
+  const columnVisibility = useColumnVisibility('projects-list', tableColumns, currentUser?.id);
+  const sortedFiltered = useMemo(
+    () => (sort ? sortTableRows(displayFiltered, tableColumns, sort) : displayFiltered),
+    [displayFiltered, tableColumns, sort],
+  );
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(sortedFiltered.length / pageSize)));
+  const pageRows = sortedFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const prepareExport = async () => {
     const { money, delivery } = await readProjectExportData(filtered.map((p) => p.id), canViewMoney);
     const { exportColumns } = projectTableColumns({
@@ -252,15 +259,22 @@ const Projects: React.FC = () => {
       ? { label: t('projects.empty.clearFilters', 'Clear filters'), onClick: clearFilters } : undefined,
   };
 
-  const { headerControls, ...toolbar } = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
+  const toolbar = projectsToolbar({ model, prepareExport, t, canViewMoney, moreOpen, setMoreOpen });
 
   return (
     <ListPage
       title={t('projects.title', 'Projects')}
-      primaryAction={isWideToolbar ? <span className="flex items-center gap-2">{headerControls}{primaryAction}</span> : primaryAction}
-      mobileToolbarBreakpoint={1280}
+      count={all.length}
+      primaryAction={primaryAction}
+      toolbarBreakpoint={1280}
       banner={<ProjectsFinding health={health} filter={filter} t={t}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
+      columnsConfig={view === 'table' ? columnVisibility.columnsConfig : undefined}
+      pagination={view === 'cards' && displayFiltered.length > 0 && !secondaryReadUnavailable
+        ? { page: currentPage, pageSize, onPageChange: setPage }
+        : undefined}
+      paginationTotal={view === 'cards' ? displayFiltered.length : undefined}
+      paginationShown={view === 'cards' ? pageRows.length : undefined}
       {...toolbar}
     >
       {/* Body */}
@@ -323,6 +337,9 @@ const Projects: React.FC = () => {
             total={displayFiltered.length}
             pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
             columns={tableColumns}
+            hiddenColumns={columnVisibility.hiddenColumns}
+            sort={sort}
+            onSort={handleSort}
             // A shared contract basis hangs under its header: the head row makes room for that second line.
             className={cn('[--table-row-min-height:40px]', sharedBasis && canViewMoney && '[--table-head-height:64px]')}
             compactRows
@@ -352,7 +369,6 @@ const Projects: React.FC = () => {
           action={emptyState.action}
         />
       ) : (
-        <>
         <div
           className="grid gap-3.5"
           style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}
@@ -375,8 +391,6 @@ const Projects: React.FC = () => {
             </div>
           ))}
         </div>
-        <PaginationFooter pagination={{ page: currentPage, pageSize, onPageChange: setPage }} total={displayFiltered.length} shown={pageRows.length} />
-        </>
       )}
 
       <ProjectListActions
