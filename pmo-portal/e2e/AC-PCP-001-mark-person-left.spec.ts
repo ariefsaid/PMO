@@ -13,7 +13,7 @@ test.setTimeout(90_000);
 test('AC-PCP-001: an Admin marks a person as left; they leave Active and appear under Former staff', async ({ page }) => {
   const name = `E2E Leaver ${Date.now()}`;
   await login(page, 'admin@acme.test');
-  await page.goto('/administration/people');
+  await page.goto('/people');
 
   await page.getByRole('button', { name: 'Add person' }).first().click();
   const add = page.getByRole('dialog');

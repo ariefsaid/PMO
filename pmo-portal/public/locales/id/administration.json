@@ -1048,7 +1048,20 @@
     "leftOn": "Hari pertama keluar dari susunan kru",
     "leftOnHelp": "Mulai tanggal ini, orang ini tidak lagi tercantum dalam susunan kru.",
     "markedLeft": "{{name}} sekarang menjadi mantan personel",
-    "expiring": "Dokumen akan kedaluwarsa"
+    "expiring": "Dokumen akan kedaluwarsa",
+    "listMoved": "Daftar personel kini menjadi daftar tersendiri, di bawah HR pada menu.",
+    "openList": "Buka daftar personel",
+    "navGroup": "SDM",
+    "searchPlaceholder": "Cari personel…",
+    "searchLabel": "Cari personel",
+    "noMatch": "Tidak ada personel yang cocok dengan pencarian Anda",
+    "linkedYes": "Tertaut ke personel",
+    "linkedNo": "Belum tertaut",
+    "noJobTitle": "Tanpa jabatan",
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Kelompok: Tidak ada",
+    "groupStaff": "Kelompok: Status kepegawaian",
+    "groupJob": "Kelompok: Jabatan"
   },
   "roleNames": {
     "title": "Nama peran",
@@ -1382,7 +1395,9 @@
       "expiring": "Segera kedaluwarsa",
       "expired": "Kedaluwarsa",
       "missing": "Belum selesai"
-    }
+    },
+    "title": "Izin ke lokasi",
+    "denied": "Izin ke lokasi dikelola tim personel dan pemberi persetujuan. Anda tidak memiliki akses."
   },
   "stockIssueCost": {
     "title": "Biaya pengeluaran stok",

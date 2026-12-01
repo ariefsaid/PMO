@@ -31,7 +31,7 @@ test('JOB-H2 the HR Officer records papers and medical for a person: two items D
     need('items', await svc.from('clearance_items').insert(Object.values(names).map((name, i) => ({ org_id: ORG_ID, name, sort_order: i }))).select('id'));
 
     await hr.signIn(page);
-    await page.goto('/administration/clearance');
+    await page.goto('/clearance');
     await page.getByRole('link', { name: new RegExp(`${run} person`) }).click();
     await expect(page.getByRole('heading', { name: 'Cleared-for-site checklist' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Not cleared').first()).toBeVisible();

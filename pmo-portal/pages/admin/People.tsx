@@ -27,9 +27,9 @@ const initial = (p?: PersonListRow): FormValues => ({ name: p?.name ?? '', code:
 
 /** Add or edit one person. A blank code on add is assigned by the database (P-0001, …); on edit the code is required. */
 /** Who may set the manager link (1930, the database decides): `any` (an Admin), `others` (the people team: never themselves), `none`. */
-type ManagerMode = { kind: 'any' } | { kind: 'others'; self: string | null } | { kind: 'none' };
+export type ManagerMode = { kind: 'any' } | { kind: 'others'; self: string | null } | { kind: 'none' };
 
-const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<string, string>; managerMode: ManagerMode; onClose: () => void }> = ({ person, profileNames, managerMode, onClose }) => {
+export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<string, string>; managerMode: ManagerMode; onClose: () => void }> = ({ person, profileNames, managerMode, onClose }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { create, update } = usePeopleMutations();

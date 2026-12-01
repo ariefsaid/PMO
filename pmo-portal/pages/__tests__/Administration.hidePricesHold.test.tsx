@@ -52,7 +52,8 @@ function renderAdministration(role: 'Admin' | 'Executive') {
 }
 
 describe('Administration — hide prices setting release (#2790)', () => {
-  it.each([false, true])('shows the hide-prices card to an Admin in Accounting when Clearance is %s', async (clearanceEnabled) => {
+  // #3275: Clearance is an HR page now, so Administration no longer offers it whatever the switch says.
+  it.each([false, true])('shows the hide-prices card to an Admin in Accounting when the clearance switch is %s', async (clearanceEnabled) => {
     access.clearanceEnabled = clearanceEnabled;
     renderAdministration('Admin');
 
@@ -62,8 +63,7 @@ describe('Administration — hide prices setting release (#2790)', () => {
     expect(card?.closest('[data-testid="administration-panel-accounting"]')).toBeInTheDocument();
     expect(await within(card as HTMLElement).findByRole('button', { name: 'Hide prices from requesters' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveAttribute('href', '/administration/accounting');
-    if (clearanceEnabled) expect(screen.getByRole('link', { name: 'Clearance' })).toBeInTheDocument();
-    else expect(screen.queryByRole('link', { name: 'Clearance' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Clearance' })).toBeNull();
   });
 
   it('shows the card to an Executive but keeps the setting toggle Admin-only', async () => {
