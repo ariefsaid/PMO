@@ -82,7 +82,7 @@ describe('project WorkOrdersBoard', () => {
     expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
   });
 
-  it('keeps the SPK import action available when the project has no SPKs yet', () => {
+  it('keeps the SPK import action available when the project has no SPKs yet', async () => {
     h.rows = [];
     h.orders = [];
     renderBoard();
