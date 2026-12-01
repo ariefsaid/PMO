@@ -1354,12 +1354,18 @@
         "moved": "Task moved"
       },
       "addGrouping": "Add group",
-      "groupBy": { "label": "Group by", "phase": "By phase", "workOrder": "By work order" },
+      "groupBy": {
+        "label": "Group by",
+        "phase": "By phase",
+        "workOrder": "By work order"
+      },
       "noWorkOrder": "No work order",
       "groupDue": "Due {{date}}",
       "groupStarts": "Starts {{date}}",
       "newTaskGroup": "Task group",
-      "newPhase": "Phase"
+      "newPhase": "Phase",
+      "emptyTitle": "No tasks yet",
+      "emptySub": "Break the project into tasks, assign them to the team, and track each through to Done."
     },
     "workOrders": {
       "acceptanceAge": "Days since acceptance, not invoiced: {{days}}",

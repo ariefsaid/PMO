@@ -1354,12 +1354,18 @@
         "moved": "Tugas dipindahkan"
       },
       "addGrouping": "Tambah grup",
-      "groupBy": { "label": "Kelompokkan menurut", "phase": "Menurut fase", "workOrder": "Menurut perintah kerja" },
+      "groupBy": {
+        "label": "Kelompokkan menurut",
+        "phase": "Menurut fase",
+        "workOrder": "Menurut perintah kerja"
+      },
       "noWorkOrder": "Tanpa perintah kerja",
       "groupDue": "Tenggat {{date}}",
       "groupStarts": "Mulai {{date}}",
       "newTaskGroup": "Grup tugas",
-      "newPhase": "Fase"
+      "newPhase": "Fase",
+      "emptyTitle": "Belum ada tugas",
+      "emptySub": "Pecah proyek menjadi tugas, tugaskan ke tim, dan pantau tiap tugas sampai Selesai."
     },
     "workOrders": {
       "acceptanceAge": "Hari sejak BAST, belum ditagih: {{days}}",

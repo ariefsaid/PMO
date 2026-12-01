@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 
@@ -36,6 +37,25 @@ describe('QuantityChangesSection', () => {
     expect(screen.getByRole('button', { name: 'Request a quantity change' })).toBeEnabled();
     expect(screen.getByTestId('wo-qcr-all')).toHaveAttribute('href', '/quantity-changes?project=p1');
     expect(screen.getByText(/1 contract lines over their quantity/)).toBeInTheDocument();
+  });
+
+  it('lists the requests on the shared list block: search narrows them, Group sections them, Export is offered (#3282)', async () => {
+    h.list = [
+      { id: 'q1', created_at: '2026-03-10T08:00:00Z', author_name: 'Pat PM', status: 'draft' },
+      { id: 'q2', created_at: '2026-03-11T08:00:00Z', author_name: 'Sari Eng', status: 'approved' },
+    ];
+    const user = userEvent.setup();
+    renderIt();
+
+    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Search quantity change requests/i), 'Sari');
+    expect(screen.queryByText('Pat PM')).not.toBeInTheDocument();
+    expect(screen.getByText('Sari Eng')).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText(/Search quantity change requests/i));
+    await user.selectOptions(screen.getByLabelText(/group by/i), 'status');
+    expect(screen.getByRole('button', { name: /approved/i })).toBeInTheDocument();
   });
 
   it('a Closed work order cannot be raised on, and a role without permission sees no action', () => {

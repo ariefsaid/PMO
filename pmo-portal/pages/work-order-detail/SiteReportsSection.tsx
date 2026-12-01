@@ -1,35 +1,152 @@
-import React from 'react';
-import { Link } from 'react-router';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState, RecordSection, StatusPill } from '@/src/components/ui';
+import {
+  DataTable,
+  ListPage,
+  ListState,
+  StatusPill,
+  useColumnVisibility,
+  type Column,
+} from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
+import { ListFilterChips, type ListFilterDef, type ListFilterValues } from '@/pages/lists/ListFilterChips';
+import { AuthContext } from '@/src/auth/AuthContext';
 import { useDailySiteReports } from '@/src/hooks/useDailySiteReports';
+import type { DsrReportListRow } from '@/src/lib/db/dailySiteReports';
 import { formatDay } from '@/src/lib/format';
 
-/** The latest daily site reports of this work order, with the crew or person each names (docs/specs/site-report-crew-link.spec.md). */
+/** The block keeps the columns chooser per person; a page rendered outside a session has no per-person key. */
+const useColumnViewerId = (): string | undefined => React.useContext(AuthContext)?.currentUser?.id;
+
+/**
+ * The work order's own daily site reports as the shared list block (#3282): each report with the crew
+ * or person it names, searchable, filterable by status, groupable, with the columns chooser and Export.
+ * The full register stays one link away.
+ */
 export const SiteReportsSection: React.FC<{ workOrderId: string }> = ({ workOrderId }) => {
   const { t } = useTranslation('siteReport');
+  const currentUserId = useColumnViewerId();
+  const navigate = useNavigate();
   const list = useDailySiteReports({ workOrderId }, 0);
-  const rows = (list.data?.rows ?? []).slice(0, 10);
+  const rows = useMemo(() => list.data?.rows ?? [], [list.data]);
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<ListFilterValues>({});
+  const [group, setGroup] = useState<'none' | 'status'>('none');
+
+  const statuses = useMemo(() => [...new Set(rows.map((r) => r.status).filter(Boolean))].sort(), [rows]);
+
+  const defs: ListFilterDef[] = useMemo(() => (statuses.length === 0 ? [] : [{
+    key: 'status',
+    label: t('woSection.filter.status', 'Filter by status'),
+    kind: 'select' as const,
+    options: statuses.map((value) => ({ value, label: value })),
+  }]), [statuses, t]);
+
+  const who = useCallback((r: DsrReportListRow) => r.crew_name
+    ? t('list.crewLabel', { defaultValue: 'Crew {{name}}', name: r.crew_name })
+    : r.person_name ? t('list.personLabel', { defaultValue: 'Person {{name}}', name: r.person_name }) : '—', [t]);
+
+  const columns: Column<DsrReportListRow>[] = useMemo(() => [
+    {
+      key: 'work_date',
+      header: t('woSection.col.date', 'Date'),
+      kind: 'date',
+      cell: (r) => <span className="tabular-nums text-foreground">{formatDay(r.work_date)}</span>,
+      exportValue: (r) => r.work_date,
+    },
+    {
+      key: 'who',
+      header: t('woSection.col.who', 'Crew or person'),
+      cell: (r) => <span className="min-w-0 truncate text-foreground">{who(r)}</span>,
+      exportValue: (r) => r.crew_name ?? r.person_name ?? '',
+    },
+    {
+      key: 'author_name',
+      header: t('woSection.col.author', 'Author'),
+      cell: (r) => <span className="truncate text-muted-foreground">{r.author_name ?? '—'}</span>,
+      exportValue: (r) => r.author_name ?? '',
+      colClassName: 'hidden sm:table-cell',
+    },
+    {
+      key: 'status',
+      header: t('woSection.col.status', 'Status'),
+      cell: (r) => <StatusPill record="siteReport" state={r.status} />,
+      exportValue: (r) => r.status,
+    },
+  ], [t, who]);
+
+  const filtered = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return rows.filter((r) => {
+      if (filters.status && r.status !== filters.status) return false;
+      if (!query) return true;
+      return [r.crew_name, r.person_name, r.author_name, formatDay(r.work_date)]
+        .some((value) => value?.toLocaleLowerCase().includes(query));
+    });
+  }, [filters, rows, search]);
+
+  const columnVisibility = useColumnVisibility('work-order-site-reports', columns, currentUserId);
+
   return (
-    <RecordSection title={t('woSection.title', 'Site reports')} actions={<Link to="/site-reports" className="text-control text-primary-text hover:underline">{t('woSection.open', 'Open reports')}</Link>}>
-      {list.isPending ? <ListState variant="loading" rows={2} />
-        : list.isError ? <ListState variant="error" title={t('woSection.error', "Couldn't load the site reports")} onRetry={() => void list.refetch()} />
-        : rows.length === 0 ? <p className="text-control text-muted-foreground">{t('woSection.empty', 'No site reports on this work order yet.')}</p>
-        : (
-          <ul className="divide-y divide-border" data-testid="wo-site-reports">
-            {rows.map((r) => (
-              <li key={r.id}>
-                <Link to={`/site-reports/${r.id}`} className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 py-2 hover:bg-surface-hover">
-                  <span className="tabular-nums text-foreground">{formatDay(r.work_date)}</span>
-                  {r.crew_name && <span className="min-w-0 flex-1 truncate text-foreground">{t('list.crewLabel', { defaultValue: 'Crew {{name}}', name: r.crew_name })}</span>}
-                  {r.person_name && <span className="min-w-0 flex-1 truncate text-foreground" data-testid="wo-dsr-person">{t('list.personLabel', { defaultValue: 'Person {{name}}', name: r.person_name })}</span>}
-                  <span className="text-muted-foreground">{r.author_name ?? '—'}</span>
-                  <StatusPill record="siteReport" state={r.status} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-    </RecordSection>
+    <div data-testid="wo-site-reports">
+    <ListPage
+      embedded
+      title={t('woSection.title', 'Site reports')}
+      count={rows.length}
+      headerSecondaryActions={<Link to="/site-reports" className="text-control text-primary-text hover:underline">{t('woSection.open', 'Open reports')}</Link>}
+      searchConfig={{
+        value: search,
+        onChange: setSearch,
+        placeholder: t('woSection.search.placeholder', 'Search site reports…'),
+        ariaLabel: t('woSection.search.ariaLabel', 'Search site reports'),
+        searchSurface: 'work-order-site-reports',
+        module: 'workOrders',
+        resultCount: filtered.length,
+      }}
+      filterBuilder={defs.length > 0
+        ? <ListFilterChips defs={defs} values={filters} onChange={setFilters} testId="wo-site-reports-filter-chips" />
+        : undefined}
+      groupConfig={{
+        label: t('woSection.group.label', 'Group by'),
+        value: group,
+        onChange: (next) => setGroup(next as typeof group),
+        options: [
+          { value: 'none', label: t('woSection.group.none', 'Group: None') },
+          { value: 'status', label: t('woSection.group.status', 'Group: Status') },
+        ],
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      exportImport={{
+        content: <ExportButton rows={filtered} columns={columns} entity={t('woSection.title', 'Site reports')} disabled={filtered.length === 0} />,
+      }}
+      showing={{ shown: filtered.length, total: rows.length }}
+      desktopToolbarTestId="wo-site-reports-toolbar"
+      mobileToolbarTestId="wo-site-reports-mobile-toolbar"
+    >
+      {list.isPending && <ListState variant="loading" shape="table" rows={2} />}
+      {list.isError && <ListState variant="error" title={t('woSection.error', "Couldn't load the site reports")} onRetry={() => void list.refetch()} />}
+      {!list.isPending && !list.isError && rows.length === 0 && (
+        <ListState variant="empty" icon="doc" title={t('woSection.empty', 'No site reports on this work order yet.')} />
+      )}
+      {!list.isPending && !list.isError && rows.length > 0 && (
+        <DataTable<DsrReportListRow>
+          rows={filtered}
+          columns={columns}
+          rowKey={(r) => r.id}
+          rowHref={(r) => `/site-reports/${r.id}`}
+          rowLabel={(r) => t('woSection.openRow', 'Open the report of {{day}}', { day: formatDay(r.work_date) })}
+          onActivate={(r) => navigate(`/site-reports/${r.id}`)}
+          hiddenColumns={columnVisibility.hiddenColumns}
+          groupBy={group === 'none' ? undefined : (r) => r.status}
+          tableId="wo-site-reports"
+          state={filtered.length === 0 ? 'empty' : undefined}
+          emptyTitle={t('woSection.noMatchTitle', 'No site reports match these filters')}
+          emptySub={t('woSection.noMatchSub', 'Try a different status or clear the search.')}
+          emptyAction={{ label: t('woSection.clearFilters', 'Clear filters'), onClick: () => { setSearch(''); setFilters({}); } }}
+        />
+      )}
+    </ListPage>
+    </div>
   );
 };

@@ -48,6 +48,30 @@ describe('RecordShell', () => {
     expect(onChange).toHaveBeenCalledWith('documents');
   });
 
+  it('the phone area picker carries a tab\'s count after its label (#3282)', () => {
+    render(
+      <MemoryRouter>
+        <RecordShell<'overview' | 'documents'>
+          trail={[{ label: 'Work orders', href: '/work-orders' }, { label: 'WO-0007' }]}
+          header={<RecordHeader name="WO-0007" status={<span>Issued</span>} />}
+          items={[{ value: 'overview', label: 'Overview' }, { value: 'documents', label: 'Documents', count: 3 }]}
+          value="overview"
+          onChange={() => {}}
+          ariaLabel="Work order sections"
+          idBase="wo"
+          mobileNavigation="select"
+          mobileSelectorTestId="wo-area-select"
+        >
+          <p>Overview content</p>
+        </RecordShell>
+      </MemoryRouter>,
+    );
+
+    const picker = within(screen.getByTestId('wo-area-select')).getByRole('combobox');
+    expect(within(picker).getByRole('option', { name: 'Documents 3' })).toBeInTheDocument();
+    expect(within(picker).getByRole('option', { name: 'Overview' })).toBeInTheDocument();
+  });
+
   it('keeps single-section content but hides the tab bar', () => {
     render(
       <MemoryRouter>

@@ -221,6 +221,19 @@
     "overLines": "{{count}} contract lines over their quantity",
     "raise": "Request a quantity change",
     "title": "Quantity changes",
-    "raiseShort": "Request change"
+    "raiseShort": "Request change",
+    "filter.status": "Filter by status",
+    "col.raised": "Raised",
+    "col.author": "Author",
+    "col.status": "Status",
+    "group.label": "Group by",
+    "group.none": "Group: None",
+    "group.status": "Group: Status",
+    "search.placeholder": "Search requests…",
+    "search.ariaLabel": "Search quantity change requests",
+    "openRow": "Open the request of {{day}}",
+    "noMatchTitle": "No requests match these filters",
+    "noMatchSub": "Try a different status or clear the search.",
+    "clearFilters": "Clear filters"
   }
 }

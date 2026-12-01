@@ -221,6 +221,19 @@
     "overLines": "{{count}} baris kontrak melebihi kuantitasnya",
     "raise": "Minta perubahan kuantitas",
     "title": "Perubahan kuantitas",
-    "raiseShort": "Minta perubahan"
+    "raiseShort": "Minta perubahan",
+    "filter.status": "Filter menurut status",
+    "col.raised": "Diajukan",
+    "col.author": "Penulis",
+    "col.status": "Status",
+    "group.label": "Kelompokkan menurut",
+    "group.none": "Kelompok: Tidak ada",
+    "group.status": "Kelompok: Status",
+    "search.placeholder": "Cari permintaan…",
+    "search.ariaLabel": "Cari permintaan perubahan kuantitas",
+    "openRow": "Buka permintaan tanggal {{day}}",
+    "noMatchTitle": "Tidak ada permintaan yang cocok dengan filter ini",
+    "noMatchSub": "Coba status lain atau kosongkan pencarian.",
+    "clearFilters": "Kosongkan filter"
   }
 }

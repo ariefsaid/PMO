@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -242,6 +242,22 @@ describe('TC-PA-13 WorkOrder DocumentsSection', () => {
     await waitFor(() => expect(state.prepareUpload).toHaveBeenCalledWith(DOC_ID, 'plan.pdf'));
     await waitFor(() => expect(state.confirmUpload).toHaveBeenCalledWith(DOC_ID, 'org-1/p/d/plan.pdf'));
     expect(state.ensureFolder).not.toHaveBeenCalled();
+  });
+
+  it('lists the documents on the shared list block: search narrows them and Export is offered (#3282)', async () => {
+    renderSection({ documents: [
+      baseDoc({ id: 'doc-1', title: 'Site sketch', category: 'Drawing' }),
+      baseDoc({ id: 'doc-2', title: 'Handover note', category: 'Correspondence' }),
+    ] });
+    const user = userEvent.setup();
+
+    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Document' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Category' })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Search documents/i), 'Handover');
+    expect(screen.queryByText('Site sketch')).not.toBeInTheDocument();
+    expect(screen.getByText('Handover note')).toBeInTheDocument();
   });
 
   it('plain Engineer sees read-only list with no Add, Upload, or Create-folder buttons', () => {

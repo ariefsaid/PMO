@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 
 /** AC-SRC-006: the work order's own reports, each with its crew. */
@@ -17,15 +18,36 @@ describe('SiteReportsSection', () => {
     expect(screen.getByRole('link', { name: 'Open reports' })).toHaveAttribute('href', '/site-reports');
     expect(h.calls.at(-1)).toEqual({ workOrderId: 'w1' });
     expect(screen.getByText('Crew Pipe crew')).toBeInTheDocument();
-    expect(within(screen.getByTestId('wo-site-reports')).getAllByRole('link')).toHaveLength(2);
-    expect(within(screen.getByTestId('wo-site-reports')).getAllByRole('link')[0]).toHaveAttribute('href', '/site-reports/r1');
+    // Each report stays reachable from the row itself, as it was from the list it replaced (#3282).
+    const rowLinks = screen.getAllByRole('link', { name: /Open the report of/ });
+    expect(rowLinks).toHaveLength(2);
+    expect(rowLinks[0]).toHaveAttribute('href', '/site-reports/r1');
   });
 
   it('AC-SRC-006 shows the named person on a work-order report', () => {
     h.q = { data: { rows: [{ id: 'r3', work_date: '2026-03-08', crew_name: null, person_name: 'Roster person', author_name: 'Report author', status: 'draft' }] }, isPending: false, isError: false, refetch: vi.fn() };
     renderIt();
-    expect(screen.getByTestId('wo-dsr-person')).toHaveTextContent('Person Roster person');
+    expect(screen.getByText('Person Roster person')).toBeInTheDocument();
     expect(screen.getByText('Report author')).toBeInTheDocument();
+  });
+
+  it('searches and groups the reports on the shared list block, and offers Export (#3282)', async () => {
+    h.q = { data: { rows: [
+      { id: 'r1', work_date: '2026-03-10', crew_name: 'Pipe crew', author_name: 'Field One', status: 'draft' },
+      { id: 'r2', work_date: '2026-03-09', crew_name: 'Civil crew', author_name: 'Field Two', status: 'validated' },
+    ] }, isPending: false, isError: false, refetch: vi.fn() };
+    const user = userEvent.setup();
+    renderIt();
+
+    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Search site reports/i), 'Civil');
+    expect(screen.queryByText('Crew Pipe crew')).not.toBeInTheDocument();
+    expect(screen.getByText('Crew Civil crew')).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText(/Search site reports/i));
+    await user.selectOptions(screen.getByLabelText(/group by/i), 'status');
+    expect(screen.getByRole('button', { name: /validated/i })).toBeInTheDocument();
   });
 
   it('says so when there are none', () => {
