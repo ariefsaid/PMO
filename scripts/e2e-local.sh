@@ -189,7 +189,9 @@ if [ "$#" -gt 0 ]; then
   case " $* " in
     *" --project"*|*" --list"*)
       echo "[e2e-local] playwright --workers=$workers $* (consent lane: $E2E_CONSENT_LANE)"
-      exec npx playwright test "--workers=$workers" "$@" ;;
+      npx playwright test "--workers=$workers" "$@"
+      node "$REPO/scripts/journey-stamp.mjs" write -- "$@"   # only reached when green (set -e)
+      exit 0 ;;
   esac
   # No --project: playwright would run the chromium and serial projects AT THE SAME TIME, so a serial
   # spec's org-wide setting (a configured senior approver set) bleeds into a parallel journey (1 Dec: AC-IMP-090 +
@@ -197,7 +199,8 @@ if [ "$#" -gt 0 ]; then
   echo "[e2e-local] playwright $* — chromium (--workers=$workers), then serial (--workers=1)$([ "$E2E_CONSENT_LANE" = 1 ] && echo ', then consent') (consent lane: $E2E_CONSENT_LANE)"
   npx playwright test --project=chromium "--workers=$workers" --pass-with-no-tests --output="$results_root/chromium" "$@"
   npx playwright test --project=serial --workers=1 --pass-with-no-tests --output="$results_root/serial" "$@"
-  [ "$E2E_CONSENT_LANE" = 1 ] && npx playwright test --project=consent --workers=1 --pass-with-no-tests --output="$results_root/consent" "$@"
+  if [ "$E2E_CONSENT_LANE" = 1 ]; then npx playwright test --project=consent --workers=1 --pass-with-no-tests --output="$results_root/consent" "$@"; fi
+  node "$REPO/scripts/journey-stamp.mjs" write -- "$@"   # only reached when every lane passed (set -e)
   exit 0
 fi
 
@@ -206,3 +209,4 @@ npx playwright test --project=chromium --workers=2 --output="$results_root/chrom
 echo "[e2e-local] phase 2: serial (--workers=1) — failure artifacts: $results_root/serial"
 npx playwright test --project=serial --workers=1 --output="$results_root/serial"
 echo "[e2e-local] failure artifacts (trace, video, error-context): chromium → $results_root/chromium | serial → $results_root/serial"
+node "$REPO/scripts/journey-stamp.mjs" write --   # whole suite green: covers every affected spec

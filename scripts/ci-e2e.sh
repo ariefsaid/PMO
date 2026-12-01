@@ -11,7 +11,11 @@
 # is appended to the shared log $HOME/.ci-e2e.log. The coordinator keeps its reservation ledger
 # beside that log. .claude/hooks/ci-e2e-gate.sh blocks raw `gh workflow run`.
 #
-# usage: scripts/ci-e2e.sh <branch> [--bugfix-proof "<why>" | --owner-ok "<quote>"] [--dry-run]
+# Journey guard (owner 2026-12-01): refuses unless the changed screens' journeys already passed OUTSIDE CI on
+# the branch tip's exact tree (stamp = git note refs/notes/e2e-journeys, written by e2e-local.sh; scripts/journey-stamp.mjs).
+# Override: --no-local-journeys "<the owner's quoted words>" (logged to $LOG.journey-overrides).
+#
+# usage: scripts/ci-e2e.sh <branch> [--bugfix-proof "<why>" | --owner-ok "<quote>"] [--no-local-journeys "<quote>"] [--dry-run]
 #        scripts/ci-e2e.sh --self-test
 set -euo pipefail
 
@@ -44,6 +48,7 @@ if [ "${1:-}" = --self-test ]; then
   t 0 0 1 bugfix-proof ok; t 0 0 2 bugfix-proof no; t 0 0 2 owner-ok ok
   t 1 3 0 normal no;       t 1 3 0 owner-ok ok;    t 1 0 1 normal no
   t 1 0 1 bugfix-proof ok; t 1 0 2 bugfix-proof no; t 1 0 2 owner-ok ok
+  node --test "$SCRIPT_DIR/journey-stamp.test.mjs" >/dev/null || { echo "FAIL journey guard (node --test scripts/journey-stamp.test.mjs)"; exit 1; }
   echo "ci-e2e self-test: ok"; exit 0
 fi
 
@@ -54,17 +59,28 @@ if [ -z "${CI_E2E_LOCK_HELD:-}" ]; then
     CI_E2E_LOCK_HELD "another session's CI dispatch check" -- "$0" "$@"
 fi
 
-usage() { echo "usage: $0 <branch> [--bugfix-proof \"<why>\" | --owner-ok \"<quote>\"] [--dry-run]" >&2; exit 2; }
+usage() { echo "usage: $0 <branch> [--bugfix-proof \"<why>\" | --owner-ok \"<quote>\"] [--no-local-journeys \"<quote>\"] [--dry-run]" >&2; exit 2; }
 [ $# -ge 1 ] || usage
 branch=$1; shift
-kind=normal; quote=""; dry=0
+kind=normal; quote=""; dry=0; nojourneys=""
 while [ $# -gt 0 ]; do
   case $1 in
     --bugfix-proof|--owner-ok) [ $# -ge 2 ] && [ -n "$2" ] || usage; kind=${1#--}; quote=$2; shift 2 ;;
+    --no-local-journeys) [ $# -ge 2 ] && [ -n "$2" ] || usage; nojourneys=$2; shift 2 ;;
     --dry-run) dry=1; shift ;;
     *) usage ;;
   esac
 done
+
+# --- journey guard (own block) ---
+if [ -n "$nojourneys" ]; then
+  echo "ci-e2e: journey guard overridden by owner: $nojourneys" >&2
+  printf '%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$branch" "$nojourneys" >> "$LOG.journey-overrides"
+else
+  node "$SCRIPT_DIR/journey-stamp.mjs" check "$branch" || exit 1
+fi
+[ -n "${CI_E2E_GUARD_ONLY:-}" ] && exit 0
+# --- end journey guard ---
 
 coordinator=(node "$SCRIPT_DIR/lib/ci-dispatch-reservations.mjs" coordinate
   --repo "$REPO" --workflow "$WF" --branch "$branch" --kind "$kind" --quote "$quote"

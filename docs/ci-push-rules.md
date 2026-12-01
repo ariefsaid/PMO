@@ -13,6 +13,7 @@ the stamp. A fourth CI round on one branch is refused without the owner's quoted
    off the shared machine.
 4. **Screen, route, shell or start-up change:** run the affected browser journeys (`node scripts/affected-e2e.mjs`)
    before the branch reaches `dev`. New journeys are run once in a browser before `dev`.
+   `scripts/ci-e2e.sh <branch>` refuses until those journeys passed outside CI on the tip's exact tree (a git note on the tested commit, written by `e2e-local.sh`; a cloud run pushes `refs/notes/e2e-journeys`). Override: `--no-local-journeys "<owner's words>"`.
 5. **Red run:** state the root cause from the log or the trace before any fix. A fix that does not explain the
    failure is rejected. Then ask what else the same cause, or the same unrun step, could hide, and prove that too.
 6. **Second red run on one branch, any cause:** stop. Either the full proof in rules 2 to 4 has not been run, or

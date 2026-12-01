@@ -13,6 +13,8 @@ const HELPER = path.join(ROOT, 'scripts/lib/ci-dispatch-reservations.mjs');
 const WRAPPER = path.join(ROOT, 'scripts/ci-e2e.sh');
 const LOCK_CORE = path.join(ROOT, 'scripts/lib/flock-run.sh');
 const KNOWN_NOW = '2026-10-19T12:30:00.000Z';
+// these tests cover dispatch caps; the journey guard has its own test (journey-stamp.test.mjs)
+const OWNER_WORDS = ['--no-local-journeys', 'fixture'];
 const HEAD_A = 'a'.repeat(40);
 const HEAD_B = 'b'.repeat(40);
 
@@ -788,7 +790,7 @@ test('AC-OPS-1133-3 wrapper: self-test is offline; dry-run is byte-stable and do
   assert.match(self.stdout, /ci-e2e self-test: ok/);
   assert.equal(fx.journal().length, 0);
 
-  const dry = spawnSync('bash', [WRAPPER, 'release/one', '--dry-run'], {
+  const dry = spawnSync('bash', [WRAPPER, 'release/one', '--dry-run', ...OWNER_WORDS], {
     encoding: 'utf8', env: fx.env({ CI_E2E_LOG: fx.log, CI_E2E_LOCK: fx.lock, CI_E2E_LOCK_HELD: '1' }),
   });
   assert.equal(dry.status, 0, dry.stderr);
@@ -805,7 +807,7 @@ test('AC-OPS-1133-3 wrapper: self-test is offline; dry-run is byte-stable and do
   const originalLog = `${KNOWN_NOW}\tariefsaid/PMO\tprior#-\tnormal\tkept\n`;
   writeFileSync(fx.ledger, originalLedger);
   writeFileSync(fx.log, originalLog);
-  const dryExisting = spawnSync('bash', [WRAPPER, 'release/one', '--dry-run'], {
+  const dryExisting = spawnSync('bash', [WRAPPER, 'release/one', '--dry-run', ...OWNER_WORDS], {
     encoding: 'utf8', env: fx.env({ CI_E2E_LOG: fx.log, CI_E2E_LOCK: fx.lock, CI_E2E_LOCK_HELD: '1' }),
   });
   assert.equal(dryExisting.status, 3, dryExisting.stderr);
@@ -846,19 +848,19 @@ test('AC-OPS-1133-3 wrapper: self-test is offline; dry-run is byte-stable and do
   writeFileSync(fx.ledger, JSON.stringify(makeLedger()));
   writeFileSync(fx.log, '');
 
-  const accepted = spawnSync('bash', [WRAPPER, 'release/one'], {
+  const accepted = spawnSync('bash', [WRAPPER, 'release/one', ...OWNER_WORDS], {
     encoding: 'utf8', env: fx.env({ CI_E2E_LOG: fx.log, CI_E2E_LOCK: fx.lock, CI_E2E_LOCK_HELD: '1' }),
   });
   assert.equal(accepted.status, 0, accepted.stderr);
   assert.equal(JSON.parse(readFileSync(fx.ledger, 'utf8')).reservations.length, 1);
   assert.equal(fx.journal().filter((entry) => entry.args[0] === 'workflow' && entry.args[1] === 'run').length, 1);
 
-  const approved = spawnSync('bash', [WRAPPER, 'release/one', '--bugfix-proof', 'fixed a synthetic bug'], {
+  const approved = spawnSync('bash', [WRAPPER, 'release/one', '--bugfix-proof', 'fixed a synthetic bug', ...OWNER_WORDS], {
     encoding: 'utf8', env: fx.env({ CI_E2E_LOG: fx.log, CI_E2E_LOCK: fx.lock, CI_E2E_LOCK_HELD: '1' }),
   });
   assert.equal(approved.status, 0, approved.stderr);
   assert.equal(JSON.parse(readFileSync(fx.ledger, 'utf8')).reservations.length, 2);
-  const refused = spawnSync('bash', [WRAPPER, 'release/one', '--owner-ok', 'capacity cannot be overridden'], {
+  const refused = spawnSync('bash', [WRAPPER, 'release/one', '--owner-ok', 'capacity cannot be overridden', ...OWNER_WORDS], {
     encoding: 'utf8', env: fx.env({ CI_E2E_LOG: fx.log, CI_E2E_LOCK: fx.lock, CI_E2E_LOCK_HELD: '1' }),
   });
   assert.notEqual(refused.status, 0);
