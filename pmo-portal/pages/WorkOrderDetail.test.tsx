@@ -382,7 +382,8 @@ describe('WorkOrderDetail', () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('WO-0007');
     expect(screen.getByText('Pump install')).toBeTruthy();
-    expect(screen.getByText('Plant A').closest('a')?.getAttribute('href')).toBe('/projects/p1');
+    // The project is reachable from the record: its trail crumb and the header's project stat both link it.
+    expect(screen.getAllByText('Plant A').map((el) => el.closest('a')?.getAttribute('href'))).toContain('/projects/p1');
     expect(screen.getByTestId('wo-order-value').textContent).toMatch(/1\.500\.000|1,500,000/);
   });
   it('FR-CSR-018 mounts the Client material section for this work order, with its allocation rows as options, only for a role that may view it', () => {

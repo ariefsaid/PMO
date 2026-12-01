@@ -289,7 +289,9 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
 
   return (
     <ListPage
-      title={t('title', 'Incidents')}
+      // Inside a project the list IS that project's incidents (AC-3283); inside one SPK it is the SPK's,
+      // where the tab already names the record and the plain title is the honest one.
+      title={scope?.projectId && !scope?.workOrderId ? t('projectScope', 'Project incidents') : t('title', 'Incidents')}
       primaryAction={
         closingReportSettings?.enabled ? (
           <div className="flex items-center gap-2">
