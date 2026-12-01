@@ -1825,7 +1825,7 @@ jobs:
         id: e2e_timing_audit
         if: ${{ always() && !cancelled() }}
         continue-on-error: true
-        run: node scripts/check-e2e-time-budget.mjs --summary /tmp/pw-time-budget-summary.json /tmp/browser-shards/1/pw-chromium-1.json /tmp/browser-shards/2/pw-chromium-2.json /tmp/browser-shards/3/pw-chromium-3.json /tmp/integration-reports/pw-serial-1.json /tmp/integration-reports/pw-serial-2.json /tmp/integration-reports/pw-consent.json
+        run: node scripts/check-e2e-time-budget.mjs --summary /tmp/pw-time-budget-summary.json --markdown "$GITHUB_STEP_SUMMARY" /tmp/browser-shards/1/pw-chromium-1.json /tmp/browser-shards/2/pw-chromium-2.json /tmp/browser-shards/3/pw-chromium-3.json /tmp/integration-reports/pw-serial-1.json /tmp/integration-reports/pw-serial-2.json /tmp/integration-reports/pw-consent.json
 
       - name: Upload E2E timing summary
         if: ${{ always() && !cancelled() }}
