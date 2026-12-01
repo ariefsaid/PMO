@@ -43,6 +43,15 @@ it('seeds every panel key the panels read, so they issue no second request', asy
   expect(qc.getQueryData(['revenue-plan-settings', ORG])).toEqual({ enabled: true, workingWeekdays: [1, 2, 3, 4, 5] });
 });
 
+it('caches the revenue answers a null plan already gave instead of asking twice', async () => {
+  h.rpc.mockResolvedValue({ data: { ...payload, revenueSettings: null, revenuePlan: null, dailyTarget: null }, error: null });
+  const query = projectWorkOrderPanelsQuery(qc, ORG, PROJECT, { cost: true, discipline: false, revenue: true });
+  await (query.queryFn as () => Promise<unknown>)();
+  expect(qc.getQueryData(['revenue-plan-settings', ORG])).toEqual({ enabled: false, workingWeekdays: [1, 2, 3, 4, 5] });
+  expect(qc.getQueryData(['revenue-plan', ORG, 'project', PROJECT])).toBeNull();
+  expect(qc.getQueryData(['revenue-plan', ORG, 'daily-target', 'project', PROJECT])).toBeNull();
+});
+
 it('seeds nothing for a section the caller may not read', async () => {
   const query = projectWorkOrderPanelsQuery(qc, ORG, PROJECT, { cost: false, discipline: false, revenue: false });
   await (query.queryFn as () => Promise<unknown>)();
