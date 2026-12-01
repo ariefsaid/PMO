@@ -115,7 +115,8 @@ const DOCUMENTS: ListDefinition<StockDocumentListRow> = {
     },
     {
       key: 'warehouse', urlKey: 'warehouse', labelKey: 'stock:documents.columns.warehouse', kind: 'select', optionsFromData: true,
-      matches: (r, value) => r.warehouse?.id === value || r.to_warehouse?.id === value,
+      // Both ends of a transfer: a document whose warehouse or destination is the chosen store.
+      matches: (r, value) => r.warehouse_id === value || r.to_warehouse_id === value,
     },
     {
       key: 'project', urlKey: 'project', labelKey: 'stock:documents.columns.project', kind: 'select', optionsFromData: true,
