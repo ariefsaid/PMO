@@ -71,10 +71,10 @@ const floatSelect = (search?: string) => search?.trim() ? FLOAT_SEARCH_COLUMNS :
 export async function listFloats(page = 1, filters: ImprestFloatFilters = {}): Promise<Bounded<ImprestFloatListRow>> {
   const offset = (Math.max(1, page) - 1) * FLOAT_PAGE_SIZE;
   const { data, error } = await applyFloatFilters(supabase.from('imprest_floats')
-    .select(floatSelect(filters.search))
-    .overrideTypes<ImprestFloatListRow[], { merge: false }>(), filters)
+    .select(floatSelect(filters.search)), filters)
     .order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(offset, offset + FLOAT_PAGE_SIZE);
+    .range(offset, offset + FLOAT_PAGE_SIZE)
+    .overrideTypes<ImprestFloatListRow[], { merge: false }>();
   fail(error);
   const rows = data ?? [];
   return { rows: rows.slice(0, FLOAT_PAGE_SIZE), truncated: rows.length > FLOAT_PAGE_SIZE };
@@ -96,11 +96,10 @@ export async function countFloats(filters: ImprestFloatFilters = {}): Promise<nu
 export async function listAllFloats(filters: ImprestFloatFilters = {}): Promise<ImprestFloatListRow[]> {
   const rows = await fetchAllRowsByKeyset<ImprestFloatListRow>(async (afterId, limit) => {
     let q = applyFloatFilters(supabase.from('imprest_floats')
-      .select(floatSelect(filters.search))
-      .overrideTypes<ImprestFloatListRow[], { merge: false }>(), filters)
+      .select(floatSelect(filters.search)), filters)
       .order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit);
+    return q.limit(limit).overrideTypes<ImprestFloatListRow[], { merge: false }>();
   });
   return rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }

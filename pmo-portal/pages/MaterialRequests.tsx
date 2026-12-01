@@ -161,8 +161,8 @@ const MaterialRequestsPage: React.FC = () => {
         onChange: (value) => setGroupBy(value as GroupBy), options: groupOptions }}
       columnsConfig={view === 'waiting' ? waitingVisibility.columnsConfig : allVisibility.columnsConfig}
       showing={view === 'waiting'
-        ? waiting.data && !waitingHeadersPending && !waitingHeadersError && { shown: waitingPageRows.length, total: waitingRows.length }
-        : list.data && { shown: allRows.length, total: list.total ?? allRows.length }}
+        ? (waiting.data && !waitingHeadersPending && !waitingHeadersError ? { shown: waitingPageRows.length, total: waitingRows.length } : undefined)
+        : (list.data ? { shown: allRows.length, total: list.total ?? allRows.length } : undefined)}
       exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
       {view === 'waiting' ? <>
