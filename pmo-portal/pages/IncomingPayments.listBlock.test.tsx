@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import React from 'react';
+import { ToastProvider } from '@/src/components/ui';
+import { ImpersonationProvider } from '@/src/auth/impersonation';
+import type { IncomingPaymentRow } from '@/src/lib/db/revenue';
+
+/**
+ * #3286 role-job test — Payments received (the Receivables payments dataset), job role Finance Officer.
+ *
+ * The person who records receipts finds one, shows only the paid ones, and takes the list away as a file.
+ */
+
+const h = vi.hoisted(() => ({
+  payments: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
+  invoices: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
+  exportXlsx: vi.fn(async () => undefined),
+}));
+
+const receipt = (over: Record<string, unknown>): IncomingPaymentRow => ({
+  id: 'ip-1', org_id: 'org-1', customer_id: 'cust-1', customer_name: 'Acme Energy', sales_invoice_id: 'si-1',
+  ip_number: null, pmo_number: 'RCV-2610070001', pmo_native: true, cancelled_at: null, reference_number: null,
+  date: '2026-10-07', amount: 500_000, received_amount: 500_000, withheld_amount: 0, withholding_slip_number: null,
+  currency: 'IDR', status: 'Paid', erp_docstatus: null, erp_modified: null, erp_amended_from: null,
+  erp_cancelled_at: null, created_at: '2026-10-07T00:00:00Z', allocations: [], ...over,
+} as IncomingPaymentRow);
+
+vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
+vi.mock('@/src/hooks/useRevenueMode', () => ({ useRevenueMode: () => 'native' }));
+vi.mock('@/src/hooks/useRevenue', () => ({
+  useIncomingPayments: () => h.payments,
+  useSalesInvoices: () => h.invoices,
+  useRevenueMutations: () => ({
+    createPayment: { mutateAsync: vi.fn(), isPending: false },
+    cancelPayment: { mutateAsync: vi.fn(), isPending: false },
+    applyReceipt: { mutateAsync: vi.fn(), isPending: false },
+    unapplyAllocation: { mutateAsync: vi.fn(), isPending: false },
+    pendingPush: { status: 'idle', lastError: null, lastPushAt: null },
+  }),
+}));
+vi.mock('@/src/hooks/useFkOptions', () => ({
+  useClientCompanyOptions: () => ({ data: [] }),
+  useInvoiceProjectOptions: () => ({ data: [] }),
+}));
+vi.mock('@/src/auth/useAuth', () => ({
+  useAuth: () => ({
+    currentUser: { id: 'u-finance', org_id: 'org-1', built_in_role: 'finance_officer' },
+    role: 'Finance',
+  }),
+}));
+vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeDomainWrite: vi.fn(() => 'pmo') }));
+vi.mock('@/src/hooks/useExternalDomainOwnership', () => ({ useExternalDomainOwnership: () => ({ data: [], isError: false }) }));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
+
+import IncomingPayments from './IncomingPayments';
+
+const mount = (entry = '/incoming-payments') => render(
+  <ImpersonationProvider realRole="Finance">
+    <MemoryRouter initialEntries={[entry]}>
+      <ToastProvider>
+        <IncomingPayments />
+      </ToastProvider>
+    </MemoryRouter>
+  </ImpersonationProvider>,
+);
+
+beforeEach(() => {
+  h.exportXlsx.mockClear();
+  h.payments = {
+    data: [
+      receipt({ id: 'ip-1', pmo_number: 'RCV-2610070001', customer_name: 'Acme Energy', status: 'Paid', date: '2026-10-07' }),
+      receipt({ id: 'ip-2', pmo_number: 'RCV-2610070002', customer_name: 'Northwind', status: 'Scheduled', date: '2026-10-20' }),
+    ],
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  };
+  h.invoices.data = [];
+});
+
+describe('a Finance Officer runs the payments-received list', () => {
+  it('finds a receipt and shows only the paid ones', async () => {
+    mount();
+    expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Northwind').length).toBeGreaterThan(0);
+
+    await userEvent.type(screen.getByLabelText('Search incoming payments'), 'rcv-2610070001');
+    await waitFor(() => expect(screen.queryAllByText('Northwind')).toHaveLength(0));
+
+    await userEvent.clear(screen.getByLabelText('Search incoming payments'));
+    await waitFor(() => expect(screen.getAllByText('Northwind').length).toBeGreaterThan(0));
+    await userEvent.click(screen.getByRole('button', { name: 'Paid' }));
+    await waitFor(() => expect(screen.queryAllByText('Northwind')).toHaveLength(0));
+    expect(screen.getAllByText('Acme Energy').length).toBeGreaterThan(0);
+  });
+
+  it('exports the receipts on screen', async () => {
+    mount('/incoming-payments?status=Paid');
+    expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('button', { name: /^export$/i }));
+    await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
+    const [rows, , entity] = h.exportXlsx.mock.calls[0] as unknown as [Array<{ id: string }>, unknown, string];
+    expect(entity).toBe('Incoming Payments');
+    expect(rows.map((row) => row.id)).toEqual(['ip-1']);
+  });
+});
