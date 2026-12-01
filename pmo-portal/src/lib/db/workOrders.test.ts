@@ -191,14 +191,14 @@ describe('reads', () => {
   it('attaches a decision when reading one draft', async () => {
     h.result.value = { data: { id: 'wo-1', status: 'Draft' }, error: null };
     h.rpcResult.value = { data: [{ work_order_id: 'wo-1', reason: 'allowed' }], error: null };
-    await expect(getWorkOrder('wo-1')).resolves.toEqual({ id: 'wo-1', status: 'Draft', issue_eligibility: 'allowed' });
+    await expect(getWorkOrder('wo-1')).resolves.toMatchObject({ id: 'wo-1', status: 'Draft', issue_eligibility: 'allowed', counts: { openTasks: 0, openIssues: 0, materialAlerts: 0 } });
   });
 
   it('asks for the issue decision after a draft row is known', async () => {
     const oneShotBuilder = (pending: Promise<unknown>) => {
       const b: Record<string, unknown> = {};
       const chain = () => b;
-      b.select = chain; b.eq = chain; b.order = chain; b.gt = chain; b.limit = chain; b.maybeSingle = chain;
+      b.select = chain; b.eq = chain; b.neq = chain; b.is = chain; b.order = chain; b.gt = chain; b.limit = chain; b.maybeSingle = chain;
       b.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => pending.then(resolve, reject);
       return b;
     };
@@ -217,14 +217,14 @@ describe('reads', () => {
     resolveRow({ data: { id: 'wo-1', status: 'Draft' }, error: null });
     await vi.waitFor(() => expect(h.calls.rpc).toContainEqual(['work_order_issue_eligibility', { p_ids: ['wo-1'] }]));
     resolveRpc({ data: [{ work_order_id: 'wo-1', reason: 'allowed' }], error: null });
-    await expect(pending).resolves.toEqual({ id: 'wo-1', status: 'Draft', issue_eligibility: 'allowed' });
+    await expect(pending).resolves.toMatchObject({ id: 'wo-1', status: 'Draft', issue_eligibility: 'allowed' });
   });
 
   it('#2895 an unreadable row still returns null, whatever the decision read did', async () => {
     const oneShotBuilder = (pending: Promise<unknown>) => {
       const b: Record<string, unknown> = {};
       const chain = () => b;
-      b.select = chain; b.eq = chain; b.order = chain; b.gt = chain; b.limit = chain; b.maybeSingle = chain;
+      b.select = chain; b.eq = chain; b.neq = chain; b.is = chain; b.order = chain; b.gt = chain; b.limit = chain; b.maybeSingle = chain;
       b.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => pending.then(resolve, reject);
       return b;
     };

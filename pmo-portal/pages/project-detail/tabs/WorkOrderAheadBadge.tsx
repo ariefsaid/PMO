@@ -52,7 +52,7 @@ const Inner: React.FC<Props> = ({ workOrderId, onOpen, href, alertCount }) => {
     : <button type="button" data-testid={`wo-ahead-badge-${workOrderId}`} onClick={onOpen} aria-label={label} title={t('siteWork.materialProgress.alert.badgeHint')} className={cls}>{pill}</button>;
 };
 
-export const WorkOrderAheadBadge: React.FC<Props> = ({ workOrderId, onOpen, href }) => {
+export const WorkOrderAheadBadge: React.FC<Props> = ({ workOrderId, onOpen, href, alertCount }) => {
   const auth = useContext(AuthContext);
-  return auth ? <Inner workOrderId={workOrderId} onOpen={onOpen} href={href} /> : null;
+  return auth ? <Inner workOrderId={workOrderId} onOpen={onOpen} href={href} alertCount={alertCount} /> : null;
 };
