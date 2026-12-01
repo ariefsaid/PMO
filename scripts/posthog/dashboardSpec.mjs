@@ -8,6 +8,7 @@ import usage from './spec/usage.mjs';
 import demo from './spec/demo.mjs';
 import feedback from './spec/feedback.mjs';
 import capacity from './spec/capacity.mjs';
+import slowOpens from './spec/slowOpens.mjs';
 
 const LEGACY_SPEC = [
   {
@@ -130,4 +131,4 @@ const LEGACY_SPEC = [
   },
 ];
 
-export const SPEC = [...LEGACY_SPEC, ...ai, ...errors, ...jobs, ...pushes, ...usage, ...demo, ...feedback, ...capacity];
+export const SPEC = [...LEGACY_SPEC, ...ai, ...errors, ...jobs, ...pushes, ...usage, ...demo, ...feedback, ...capacity, ...slowOpens];

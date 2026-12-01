@@ -399,6 +399,20 @@ export function buildPosthogInitOptions(config: AnalyticsConfig): Parameters<typ
   };
 }
 
+/**
+ * The build stamp (ADR-0042 §4 / AC-PHO-012) as a PostHog super property, so every event — ours,
+ * the SDK's own ($web_vitals, $exception, heatmap) and any future one — is attributable to its
+ * release without every call site passing it.
+ *
+ * ⚑ It MUST be re-applied after `posthog.reset()`: reset() clears persistence, which is where
+ * super properties live, so the stamp vanished on the logout path and every event in the rest of
+ * that page load reported `release: null` (the third of production events seen on 1 Dec 2026).
+ * Proven with the real SDK in client.release.realSdk.test.ts — a mock keeps what the real one drops.
+ */
+function registerRelease(ph: Posthog): void {
+  ph.register({ release: __GIT_SHA__ });
+}
+
 function doInit(config: AnalyticsConfig, defer = false): void {
   activeConfig = config;
   if (!config.enabled || initialized || loading || !config.posthogKey || readOptOut() || isDoNotTrack()) return;
@@ -422,7 +436,7 @@ function doInit(config: AnalyticsConfig, defer = false): void {
       }
       ph.init(key, buildPosthogInitOptions(config));
       // AC-PHO-012: same id the source-map upload uses, so PostHog filters issues by release.
-      ph.register({ release: __GIT_SHA__ });
+      registerRelease(ph);
       sdk = ph;
       const pending = queue;
       queue = [];
@@ -591,7 +605,9 @@ export const analyticsClient = {
 
   register(properties: SafeProperties) {
     if (!isLive()) return;
-    const safe = buildEventProperties('app_route_viewed', properties, activeConfig!.isProd);
+    // `release` rides along on every re-register: reset() clears super properties, and the
+    // provider re-registers its context right after a logout — this is what heals the stamp.
+    const safe = buildEventProperties('app_route_viewed', { ...properties, release: __GIT_SHA__ }, activeConfig!.isProd);
     withSdk((ph) => {
       if (!readOptOut()) ph.register(safe);
     });
@@ -603,9 +619,15 @@ export const analyticsClient = {
       ph.reset();
       // `posthog.reset()` DELETES the SDK's own consent key, so its internal state reads PENDING
       // (i.e. "allowed") again and `is_capturing()`/captures resume for the rest of the session even
-      // though this browser is still opted out in OUR storage. Log out → capture silently resumes —
-      // a privacy promise must not depend on SDK-internal state surviving a call we don't control.
-      if (readOptOut()) ph.opt_out_capturing();
+      // though this browser is still opted out in OUR storage. Re-assert opt-out FIRST and skip
+      // registering `release` so an opted-out logout never writes super-property state to persistence.
+      if (readOptOut()) {
+        ph.opt_out_capturing();
+        return;
+      }
+      // posthog.reset() clears super properties — including the release stamp — so every event
+      // for the REST of the page load would report `release: null`. Re-apply it immediately.
+      registerRelease(ph);
     });
   },
 
