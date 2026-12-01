@@ -18,11 +18,19 @@ const linkProps = (l?: AiLink) => ({ $session_id: l?.sessionId, user_id: l?.user
 
 export interface AiGenerationProps {
   traceId: string; spanId: string; sessionId?: string; model: string;
-  inputTokens: number; outputTokens: number; costUsd: number; latencySeconds: number;
+  /** Undefined on a failed attempt (FR-AIO-001): an unknown token count is omitted, never zero-claimed. */
+  inputTokens: number | undefined; outputTokens: number | undefined; costUsd: number | undefined; latencySeconds: number;
   isError: boolean; httpStatus: number; action: AiAction; orgId: string;
   cachedTokens?: number; reasoningTokens?: number; errorCode?: string;
   /** Assistant catalog content hash and tool-set mode (FR-ACG-009): codes only, never text. */
   catalogVersion?: string; toolMode?: string;
+  /** 1-based transport-attempt ordinal (FR-AIO-001): >1 on a retried call. */
+  attempt?: number;
+  /** Validation-repair attempts consumed (compose path, FR-AIO-004): count only. */
+  repairAttempts?: number;
+  /** Set ONLY when the provider itself reported the cost (FR-AIO-003): PostHog then keeps the
+   *  sent total and leaves the computed input/output costs unset (manual-capture docs). */
+  costPassthrough?: boolean;
   text?: { input?: AiMessage[]; output?: AiMessage[] };
   link?: AiLink;
 }
@@ -34,6 +42,8 @@ export function emitAiGeneration(fn: EdgeFunctionName, p: AiGenerationProps): Pr
     $ai_http_status: p.httpStatus, action: p.action, org_id: p.orgId,
     cached_tokens: p.cachedTokens, reasoning_tokens: p.reasoningTokens, error_code: p.errorCode,
     catalog_version: p.catalogVersion, tool_mode: p.toolMode,
+    attempt: p.attempt, repair_attempts: p.repairAttempts,
+    ...(p.costPassthrough ? { $ai_cost_passthrough: true } : {}),
     $ai_input: p.text?.input, $ai_output_choices: p.text?.output, ...linkProps(p.link),
   }, { allowText: p.text !== undefined });
 }

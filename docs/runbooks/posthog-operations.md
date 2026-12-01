@@ -70,9 +70,14 @@ or explicit instrumentation; browser event counts alone do not establish capacit
 
 _Owned by slice S1._
 
-### Verified against live docs (2026-10-31)
+### Verified against live docs (2026-10-31; event shape and cost rules re-verified 2026-12-02)
 
-Source: PostHog "manual capture" reference for LLM analytics.
+Source: PostHog "manual capture" reference for LLM analytics, and https://posthog.com/docs/ai-observability/calculating-costs + https://posthog.com/docs/ai-observability/installation/manual-capture (fetched 2026-12-02).
+
+**Retry and cost rules added 2026-12-02 (spec `posthog-ai-retries-cost.spec.md`):**
+
+- Every failed transport attempt of a model call emits its own error `$ai_generation` (`attempt` ordinal, `error_code` `RATE_LIMITED`/`UPSTREAM_ERROR`/`NETWORK`, `$ai_http_status`, `$ai_latency`), textless and tokenless, under the run's `$ai_trace_id`; the final generation carries `attempt` = the successful ordinal. Retried calls = `attempt > 1` (dashboard tile).
+- `$ai_total_cost_usd` is present ONLY when the provider reported a price (then `$ai_cost_passthrough: true`); a missing price is omitted so PostHog computes cost from tokens + its pricing (OpenRouter data first) and stamps `$ai_cost_model_source`. An operator reading the cost tiles should treat computed-vs-reported as visible via `$ai_cost_model_source`, and a model PostHog cannot price contributes nothing rather than 0.
 
 | Event | Property | Type |
 |---|---|---|

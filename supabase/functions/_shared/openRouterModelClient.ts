@@ -7,7 +7,17 @@
  * Pure: no Deno globals (fetch/AbortController/setTimeout are Web-standard) —
  * importable in Vitest with fetch mocked (ADR-0039 decision 7).
  */
-import type { ModelClient, ModelClientParams, ModelResponse } from './modelClient.ts';
+import type { ModelAttempt, ModelClient, ModelClientParams, ModelResponse } from './modelClient.ts';
+
+/** Thrown when every transport attempt failed; carries the per-attempt record for telemetry (FR-AIO-002). */
+export class ModelTransportError extends Error {
+  attempts: ModelAttempt[];
+  constructor(message: string, attempts: ModelAttempt[]) {
+    super(message);
+    this.name = 'ModelTransportError';
+    this.attempts = attempts;
+  }
+}
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -290,6 +300,11 @@ export class OpenRouterModelClient implements ModelClient {
     return new Promise((resolve) => setTimeout(resolve, delay));
   }
 
+  /** Stable coarse code for a failed attempt's HTTP status (#1532 retry observability). */
+  private static errorCodeFor(status: number): ModelAttempt['errorCode'] {
+    return status === 429 ? 'RATE_LIMITED' : 'UPSTREAM_ERROR';
+  }
+
   /** One transport attempt: fetch with the 30s abort window, throwing the scrubbed errors. */
   private async attemptFetch(params: ModelClientParams): Promise<Response> {
     const controller = new AbortController();
@@ -344,22 +359,32 @@ export class OpenRouterModelClient implements ModelClient {
 
   async create(params: ModelClientParams): Promise<ModelResponse> {
     let response!: Response;
+    // Retry observability (#1532 S1, FR-AIO-001/002): every failed transport attempt is recorded
+    // (status, stable code, wall time) so the trace can show a provider outage as wasted calls.
+    const attempts: ModelAttempt[] = [];
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const startedAt = Date.now();
       try {
         response = await this.attemptFetch(params);
       } catch (err) {
+        const latencyMs = Date.now() - startedAt;
         // Timeouts are terminal (30s × retries would blow the fn wall clock); plain network
         // failures ('OpenRouter request failed', no status suffix) are transient.
-        if (!(err instanceof Error) || err.message !== 'OpenRouter request failed') throw err;
-        if (attempt === MAX_ATTEMPTS) throw err;
+        if (!(err instanceof Error) || err.message !== 'OpenRouter request failed') {
+          attempts.push({ ok: false, errorCode: 'NETWORK', latencyMs });
+          throw new ModelTransportError(err instanceof Error ? err.message : 'OpenRouter request failed', attempts);
+        }
+        attempts.push({ ok: false, errorCode: 'NETWORK', latencyMs });
+        if (attempt === MAX_ATTEMPTS) throw new ModelTransportError(err.message, attempts);
         await this.backoff(attempt);
         continue;
       }
       if (response.ok) break;
+      attempts.push({ ok: false, httpStatus: response.status, errorCode: OpenRouterModelClient.errorCodeFor(response.status), latencyMs: Date.now() - startedAt });
       const transientError = new Error(`OpenRouter request failed: ${response.status}`);
       // 429 + 5xx are transient upstream conditions; other non-2xx are terminal caller errors.
-      if (response.status !== 429 && response.status < 500) throw transientError;
-      if (attempt === MAX_ATTEMPTS) throw transientError;
+      if (response.status !== 429 && response.status < 500) throw new ModelTransportError(transientError.message, attempts);
+      if (attempt === MAX_ATTEMPTS) throw new ModelTransportError(transientError.message, attempts);
       await this.backoff(attempt);
     }
 
@@ -399,6 +424,8 @@ export class OpenRouterModelClient implements ModelClient {
           }
         : undefined,
       model: body.model,
+      // Retry observability (FR-AIO-001): present ONLY when ≥1 attempt failed before this one.
+      ...(attempts.length > 0 ? { attempts } : {}),
     };
   }
 }

@@ -24,7 +24,7 @@ import { ValidationError, ENTITY_WHITELIST, MAX_PANELS_PER_VIEW } from '../../..
 import { registry } from '../../../pmo-portal/src/lib/viewspec/registry.ts';
 import { COMPOSITION_SPEC_SCHEMA } from './schema.ts';
 import { buildSystemPrompt } from './prompt.ts';
-import type { ModelClient, ModelMessage, ModelToolCall } from '../_shared/modelClient.ts';
+import type { ModelAttempt, ModelClient, ModelMessage, ModelToolCall } from '../_shared/modelClient.ts';
 import type { CompositionSpec } from '../../../pmo-portal/src/lib/viewspec/types.ts';
 
 // ── Constants (shared with handler.ts) ───────────────────────────────────────
@@ -58,7 +58,11 @@ export class ComposeSpecError extends Error {
   tokensUsed: number;
   /** Provider-reported cost accumulated across every model call consumed by the attempt. */
   providerCost: number;
+  /** True when at least one response actually reported a cost (FR-AIO-003); false = no priced response. */
+  providerCostReported: boolean;
   validationError?: { code: string; detail?: string };
+  /** Failed transport attempts across the compose (FR-AIO-004 retry observability); absent when none. */
+  attempts?: ModelAttempt[];
 
   constructor(
     code: 'REPAIR_EXHAUSTED' | 'UPSTREAM_ERROR',
@@ -66,13 +70,17 @@ export class ComposeSpecError extends Error {
     tokensUsed: number,
     providerCost: number,
     validationError?: { code: string; detail?: string },
+    attempts?: ModelAttempt[],
+    providerCostReported = false,
   ) {
     super(`composeSpec failed: ${code}`);
     this.code = code;
     this.repairAttempts = repairAttempts;
     this.tokensUsed = tokensUsed;
     this.providerCost = providerCost;
+    this.providerCostReported = providerCostReported;
     this.validationError = validationError;
+    this.attempts = attempts;
   }
 }
 
@@ -83,24 +91,34 @@ async function callModel(
   model: string,
   system: string,
   messages: ModelMessage[],
-  recordUsage: (tokensUsed: number, providerCost: number) => void,
+  recordUsage: (tokensUsed: number, providerCost: number | undefined) => void,
+  attemptsSink: ModelAttempt[],
 ): Promise<{ spec: CompositionSpec; toolCall: ModelToolCall }> {
-  const response = await modelClient.create({
-    model,
-    max_tokens: 4096,
-    messages: [{ role: 'system', content: system }, ...messages],
-    tools: [
-      {
-        type: 'function',
-        function: {
-          name: 'compose_view',
-          description: "Author a validated CompositionSpec v1 for the user's natural-language request.",
-          parameters: COMPOSITION_SPEC_SCHEMA,
+  let response: Awaited<ReturnType<ModelClient['create']>>;
+  try {
+    response = await modelClient.create({
+      model,
+      max_tokens: 4096,
+      messages: [{ role: 'system', content: system }, ...messages],
+      tools: [
+        {
+          type: 'function',
+          function: {
+            name: 'compose_view',
+            description: "Author a validated CompositionSpec v1 for the user's natural-language request.",
+            parameters: COMPOSITION_SPEC_SCHEMA,
+          },
         },
-      },
-    ],
-    tool_choice: { type: 'function', function: { name: 'compose_view' } },
-  });
+      ],
+      tool_choice: { type: 'function', function: { name: 'compose_view' } },
+    });
+  } catch (err) {
+    // FR-AIO-004: collect the failed transport attempts (thrown error carries them) before rethrowing.
+    const failed = (err as { attempts?: ModelAttempt[] } | undefined)?.attempts;
+    if (failed) attemptsSink.push(...failed);
+    throw err;
+  }
+  if (response.attempts) attemptsSink.push(...response.attempts);
 
   // FN3R01-005 / THEME-BACK-05: the provider RESOLVED this call, so the tokens are spent —
   // record them BEFORE any tool-call/JSON validation can throw. Otherwise a malformed payload
@@ -108,7 +126,8 @@ async function callModel(
   // usage row written at all (single call) or drops the last call's usage (multi-call).
   recordUsage(
     (response.usage?.prompt_tokens ?? 0) + (response.usage?.completion_tokens ?? 0),
-    typeof response.usage?.total_cost === 'number' ? response.usage.total_cost : 0,
+    // undefined = the provider did not report a price this call (never conflated with a real 0).
+    typeof response.usage?.total_cost === 'number' ? response.usage.total_cost : undefined,
   );
 
   const toolCall = response.message.tool_calls?.[0];
@@ -140,7 +159,7 @@ export async function composeSpec(
   prompt: string,
   orgId: string,
   deps: ComposeSpecDeps,
-): Promise<{ spec: CompositionSpec; repairAttempts: number; tokensUsed: number; providerCost?: number }> {
+): Promise<{ spec: CompositionSpec; repairAttempts: number; tokensUsed: number; providerCost?: number; attempts?: ModelAttempt[] }> {
   const { modelClient, userId, model } = deps;
 
   const system = buildSystemPrompt(
@@ -159,20 +178,34 @@ export async function composeSpec(
   let repairAttempts = 0;
   let totalTokensUsed = 0;
   let totalProviderCost = 0;
+  // FR-AIO-003: "reported no price", "reported a real 0" and "no priced response at all" are
+  // three different facts. The accumulated total is surfaced only when at least one response
+  // actually reported a cost; otherwise the PostHog event omits it (the DB row keeps the
+  // FR-AUC-001 default 0).
+  let providerCostReported = false;
+  // Transport attempts across every model call of this compose (FR-AIO-004): the shared client
+  // records its failed attempts per call; composeSpec accumulates them so the handler can emit
+  // the retry events under this compose's trace id.
+  const allAttempts: ModelAttempt[] = [];
   // Accumulate inside the loop the moment each response resolves (see callModel).
-  const recordUsage = (tokensUsed: number, providerCost: number): void => {
+  const recordUsage = (tokensUsed: number, providerCost: number | undefined): void => {
     totalTokensUsed += tokensUsed;
-    totalProviderCost += providerCost;
+    if (providerCost !== undefined) {
+      totalProviderCost += providerCost;
+      providerCostReported = true;
+    }
   };
 
   try {
     while (true) {
-      const { spec, toolCall } = await callModel(modelClient, model, system, conversationMessages, recordUsage);
+      const { spec, toolCall } = await callModel(modelClient, model, system, conversationMessages, recordUsage, allAttempts);
 
       try {
         compileCompositionSpec(spec, ctx);
         // Compile succeeded
-        return { spec, repairAttempts, tokensUsed: totalTokensUsed, providerCost: totalProviderCost };
+        return { spec, repairAttempts, tokensUsed: totalTokensUsed,
+          providerCost: providerCostReported ? totalProviderCost : undefined,
+          ...(allAttempts.length > 0 ? { attempts: allAttempts } : {}) };
       } catch (err) {
         if (!(err instanceof ValidationError)) {
           throw err;
@@ -191,6 +224,8 @@ export async function composeSpec(
             totalTokensUsed,
             totalProviderCost,
             { code: err.code, detail: err.detail },
+            allAttempts.length > 0 ? allAttempts : undefined,
+            providerCostReported,
           );
         }
 
@@ -219,6 +254,8 @@ export async function composeSpec(
       repairAttempts,
       tokensUsed: totalTokensUsed,
     });
-    throw new ComposeSpecError('UPSTREAM_ERROR', repairAttempts, totalTokensUsed, totalProviderCost);
+    const transportAttempts = (err as { attempts?: ModelAttempt[] } | undefined)?.attempts;
+    throw new ComposeSpecError('UPSTREAM_ERROR', repairAttempts, totalTokensUsed, totalProviderCost,
+      undefined, transportAttempts, providerCostReported);
   }
 }

@@ -4,7 +4,7 @@ import {
   type AiAction, type AiLink, type AiMessage,
 } from '../_shared/posthogAi.ts';
 import { emitServerEvent } from '../_shared/posthogServer.ts';
-import type { ModelClient, ModelMessage, ModelResponse } from '../_shared/modelClient.ts';
+import type { ModelAttempt, ModelClient, ModelMessage, ModelResponse } from '../_shared/modelClient.ts';
 import { serverTelemetryEnabled } from '../_shared/posthogServer.ts';
 import { evalSampled, isAllowedJudgeModel, runJudge } from './aiJudge.ts';
 import { detectMissingTool, isEmptyFindResult, routeTemplate } from './missingTool.ts';
@@ -40,8 +40,10 @@ export interface AiRunTelemetry {
   /** Resolves the org's lifecycle once; every emission waits for it (fail closed on error). */
   setOrg(orgId: string, supabase: LifecycleLookup): void;
   setTools(catalog: string[]): void;
-  /** `input` = the messages sent to the model (used only on the demo-text path). */
-  generation(resp: { model: string; usage?: ModelResponse['usage']; message?: ModelResponse['message'] },
+  /** `input` = the messages sent to the model (used only on the demo-text path). `resp.attempts`
+   *  (FR-AIO-001) emits one textless error generation per failed transport attempt before the
+   *  final one — retries read as one trace. */
+  generation(resp: { model: string; usage?: ModelResponse['usage']; message?: ModelResponse['message']; attempts?: ModelAttempt[] },
     latencyMs: number, err?: { code: string; status: number }, input?: ModelMessage[]): void;
   span(toolName: string, latencyMs: number, isError: boolean, io?: { input: unknown; output: unknown }): void;
   /** Watches the event stream: question, last answer, tool outcomes (judge input + demo trace text). */
@@ -97,17 +99,40 @@ export function createAiRunTelemetry(ctx: AiRunContext): AiRunTelemetry {
     setTools(c) { catalog = c; },
     generation(resp, latencyMs, err, input) {
       if (!orgId) return;
+      const u: Partial<NonNullable<ModelResponse['usage']>> = resp.usage ?? {};
+      // FR-AIO-003: cost is reported ONLY when the provider reported it (with the passthrough
+      // marker, so PostHog keeps our number instead of recomputing). An absent price is OMITTED,
+      // never 0 — PostHog then prices the generation from tokens + its model pricing.
+      const providerCost = u.total_cost;
+      const costUsd = providerCost === undefined ? undefined : clampUsageValue(providerCost);
+      const passthrough = providerCost !== undefined;
+      // FR-AIO-001: one textless error generation per failed transport attempt, then the final
+      // generation at its 1-based ordinal — all under the same trace id (one trace per run).
+      const failedAttempts = resp.attempts ?? [];
+      for (let i = 0; i < failedAttempts.length; i++) {
+        const a = failedAttempts[i];
+        const spanId = crypto.randomUUID();
+        later(() => emitAiGeneration('agent-chat', {
+          traceId: ctx.runId, spanId, sessionId: ctx.threadId ?? ctx.runId, model: resp.model,
+          inputTokens: undefined, outputTokens: undefined, costUsd: undefined, latencySeconds: a.latencyMs / 1000,
+          isError: true, httpStatus: a.httpStatus ?? 0, action: ctx.action, orgId,
+          errorCode: a.errorCode, attempt: i + 1, link, catalogVersion: CATALOG.version, toolMode: ctx.toolMode,
+        }));
+      }
       const spanId = crypto.randomUUID();
       lastGeneration = spanId;
-      const u: Partial<NonNullable<ModelResponse['usage']>> = resp.usage ?? {};
       const out = resp.message;
       later(() => emitAiGeneration('agent-chat', {
         traceId: ctx.runId, spanId, sessionId: ctx.threadId ?? ctx.runId, model: resp.model,
-        inputTokens: clampUsageValue(u.prompt_tokens), outputTokens: clampUsageValue(u.completion_tokens),
-        costUsd: clampUsageValue(u.total_cost), latencySeconds: latencyMs / 1000,
+        // A failed call's token counts are unknown — omitted, never zero-claimed (FR-AIO-001).
+        inputTokens: err ? undefined : clampUsageValue(u.prompt_tokens),
+        outputTokens: err ? undefined : clampUsageValue(u.completion_tokens),
+        costUsd, latencySeconds: latencyMs / 1000,
         isError: !!err, httpStatus: err?.status ?? 200, action: ctx.action, orgId,
         cachedTokens: clampUsageValue(u.cached_tokens), reasoningTokens: clampUsageValue(u.reasoning_tokens),
-        errorCode: err?.code, link, catalogVersion: CATALOG.version, toolMode: ctx.toolMode,
+        errorCode: err?.code, attempt: failedAttempts.length + 1,
+        ...(passthrough ? { costPassthrough: true } : {}),
+        link, catalogVersion: CATALOG.version, toolMode: ctx.toolMode,
         text: textOk() && input
           ? {
             input: input.filter((m) => m.role !== 'system').slice(-MAX_CONTEXT_MESSAGES).map(toText),
@@ -166,11 +191,15 @@ export function createAiRunTelemetry(ctx: AiRunContext): AiRunTelemetry {
         if (!res) return;
         const base = { traceId: ctx.runId, sessionId: ctx.threadId ?? ctx.runId, orgId, link };
         const u: Partial<NonNullable<ModelResponse['usage']>> = res.usage ?? {};
-        // The judge's own spend (never text): lets the cost tiles match the provider bill.
+        // The judge's own spend (never text): lets the cost tiles match the provider bill. Same
+        // FR-AIO-003 cost rule: absent provider price ⇒ omitted (PostHog computes), reported ⇒
+        // passthrough. The judge makes one noFallback call; its retries are not surfaced.
         await emitAiGeneration('agent-chat', {
           ...base, spanId: crypto.randomUUID(), model: res.model,
           inputTokens: clampUsageValue(u.prompt_tokens), outputTokens: clampUsageValue(u.completion_tokens),
-          costUsd: clampUsageValue(u.total_cost), latencySeconds: (Date.now() - t) / 1000,
+          costUsd: u.total_cost === undefined ? undefined : clampUsageValue(u.total_cost),
+          ...(u.total_cost !== undefined ? { costPassthrough: true } : {}),
+          latencySeconds: (Date.now() - t) / 1000,
           isError: false, httpStatus: 200, action: 'eval',
         });
         if (!res.verdict) return;
