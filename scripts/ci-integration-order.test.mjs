@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { EXCLUDED } from './run-script-tests.mjs';
 
@@ -102,13 +105,21 @@ test('AC-BSH-003 release lanes run beside three balanced Chromium shards and a r
   assert.match(browser, /shard: \[1, 2, 3\]/);
   assert.match(browser, /max-parallel: 3/);
   assert.match(browser, /fail-fast: false/);
-  assert.match(browser, /--shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\}/);
+  // #3252: shards are planned by recorded duration and run as a --test-list; every shard plans the same split.
+  assert.match(browser, /node \.\.\/scripts\/shard-plan\.mjs --durations \.\.\/scripts\/browser-shard-durations\.json --playwright-list \/tmp\/pw-chromium-full-list\.json --project chromium --shard \$\{\{ matrix\.shard \}\} --total \$\{\{ strategy\.job-total \}\}/);
+  assert.match(browser, /npx playwright test --project=chromium --test-list \/tmp\/pw-chromium-shard\.txt --reporter=list,json/);
+  assert.doesNotMatch(browser, /--shard=/, 'Chromium no longer shards by test count');
   assert.match(integrationLanes, /needs: \[scope\]/);
   assert.doesNotMatch(integrationLanes, /needs:.*browser-chromium/);
   for (const step of ['serial_e2e', 'consent_e2e']) {
-    assert.ok(integrationLanes.includes(`${step}: \${{ steps.${step}.outcome }}`));
     assert.match(integrationLanes, new RegExp(`id: ${step}[\\s\\S]*?continue-on-error: true`));
   }
+  // #3252: serial runs as two shards; each shard's last step fails the job unless its lanes passed,
+  // so the job result (read by the aggregate) is the lanes' outcome.
+  const serialJob = workflow.slice(workflow.indexOf('\n  integration-serial:'), workflow.indexOf('\n  integration-full:'));
+  assert.match(serialJob, /matrix:\n {8}shard: \[1, 2\]/);
+  assert.match(serialJob, /--project=serial --workers=1 --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\}/);
+  assert.match(serialJob, /test "\$\{\{ steps\.serial_e2e\.outcome \}\}" = success\n {10}if \[ "\$\{\{ matrix\.shard \}\}" = 1 \]; then test "\$\{\{ steps\.consent_e2e\.outcome \}\}" = success; fi/);
   assert.match(integrationFull, /needs: \[scope, browser-chromium, integration-lanes, integration-serial, integration-smoke\]/);
   assert.match(workflow, /name: browser-chromium-\$\{\{ matrix\.shard \}\}/);
   assert.match(workflow, /browser-shard-\$\{\{ matrix\.shard \}\}\.json/);
@@ -125,13 +136,13 @@ test('AC-BSH-003 release lanes run beside three balanced Chromium shards and a r
   for (const expression of [
     'needs.browser-chromium.result',
     'needs.integration-lanes.result',
-    'needs.integration-serial.outputs.serial_e2e',
-    'needs.integration-serial.outputs.consent_e2e',
+    'needs.integration-serial.result',
     'needs.integration-smoke.result',
     'steps.chromium_artifact_1.outcome',
     'steps.chromium_artifact_2.outcome',
     'steps.chromium_artifact_3.outcome',
     'steps.integration_reports.outcome',
+    'steps.integration_reports_complete.outcome',
   ]) assert.ok(gate.includes(expression), `required integration gate must inspect ${expression}`);
   for (const step of ['chromium_inventory', 'chromium_evidence', 'e2e_skip_audit', 'e2e_timing_audit']) {
     assert.ok(gate.includes(`steps.${step}.outcome`), `gate must require ${step} to succeed`);
@@ -182,8 +193,8 @@ test('AC-BSH-003 lanes publish env and browsers after a successful reset even wh
   const full = workflow.slice(workflow.indexOf('\n  integration-full:'), workflow.indexOf('\n  integration:'));
   const gate = full.slice(full.indexOf('- name: Required integration result requires all browser evidence and audits'));
   assert.ok(gate.includes('needs.integration-lanes.result'), 'the aggregate must still fail on the lane job result');
-  for (const lane of ['serial_e2e', 'consent_e2e', 'serve_adapter_dispatch']) {
-    assert.ok(gate.includes(lane === 'serve_adapter_dispatch' ? 'needs.integration-smoke.result' : `needs.integration-serial.outputs.${lane}`), `the aggregate must still read the ${lane} outcome`);
+  for (const job of ['integration-serial', 'integration-smoke']) {
+    assert.ok(gate.includes(`needs.${job}.result`), `the aggregate must still read the ${job} outcome`);
   }
 });
 
@@ -195,7 +206,7 @@ test('AC-BSH-001 inventory guard self-test rejects incomplete shard coverage', (
 });
 
 test('served-function smoke and consent run before the serial e2e lane', () => {
-  const e2eStep = workflow.indexOf('- name: E2E tests (Playwright / serial)');
+  const e2eStep = workflow.indexOf('- name: E2E tests (Playwright / serial');
   const servedFunctionStep = workflow.indexOf('- name: Serve adapter-dispatch (served-fn lane smoke)');
   const restoreStep = workflow.indexOf('- name: Restore ordinary local stack after served smoke');
   const consentStep = workflow.indexOf('- name: E2E tests (Playwright / consent)');
@@ -240,7 +251,7 @@ test('no Playwright retries anywhere: a failure runs once (with a trace) and a f
     .join('\n');
   assert.doesNotMatch(workflowCommands, /--reporter=list,json\s*>/);
   assert.match(workflow, /PLAYWRIGHT_JSON_OUTPUT_NAME=\/tmp\/pw-chromium-\$\{\{ matrix\.shard \}\}\.json/);
-  assert.match(workflow, /PLAYWRIGHT_JSON_OUTPUT_NAME=\/tmp\/pw-serial\.json/);
+  assert.match(workflow, /PLAYWRIGHT_JSON_OUTPUT_NAME=\/tmp\/pw-serial-\$\{\{ matrix\.shard \}\}\.json/);
   assert.match(
     workflow,
     /- name: Serve adapter-dispatch \(served-fn lane smoke\)[\s\S]{0,800}playwright test served-fn-smoke --project=chromium/,
@@ -416,12 +427,12 @@ test('non-browser repo guards run in CI verify early', async () => {
   // the condition that scheduled it, so a skipped-but-required lane can never pass silently.
   assert.match(
     verifyJob,
-    /- name: Edge-function lane passed \(when it ran\)\n {8}if: \$\{\{ needs\.scope\.outputs\.release_light != 'true' && needs\.scope\.outputs\.deno == 'true' \}\}\n {8}run: test "\$\{\{ needs\.deno\.result \}\}" = success/,
-    'verify must fail when the deno lane failed, and skip the assertion only when the lane was not scheduled',
+    /- name: Edge-function lane passed \(when it ran\)\n {8}if: \$\{\{ needs\.scope\.outputs\.release_light != 'true' && needs\.scope\.outputs\.deno == 'true' \}\}\n {8}run: test "\$\{\{ needs\.deno\.result \}\}" = success \|\| \{ test "\$\{\{ needs\.deno\.result \}\}" = skipped && test "\$\{\{ needs\.scope\.outputs\.reuse_deno \}\}" = true; \}/,
+    'verify must fail when the deno lane failed, and skip the assertion only when the lane was not scheduled or this tree already passed it',
   );
   assert.match(
     verifyJob,
-    /\n {4}if: \$\{\{ !cancelled\(\) && github\.event_name != 'workflow_dispatch' \}\}\n/,
+    /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set \|\| github\.ref == 'refs\/heads\/dev' \|\| github\.ref == 'refs\/heads\/main'\) \}\}\n/,
     'verify must run (and fail) when a shard failed — a skipped required check passes',
   );
 
@@ -450,16 +461,20 @@ test('non-browser repo guards run in CI verify early', async () => {
   assert.ok(matrixFor(JSON.stringify(large)).every((e) => e.mode === 'affected'));
   const small = scopeOf(files(3));
   assert.deepEqual(matrixFor(JSON.stringify(small)), [{ shard: 1, mode: 'affected' }], 'a small affected set stays one runner (#1584)');
+  // #3252: coverage is measured exactly where it gates — on a pull request (the changed-lines gate
+  // and the `coverage` job are PR-only).
+  const prCoverage = "\\$\\{\\{ github\\.event_name == 'pull_request' && '--coverage' \\|\\| '' \\}\\}";
   assert.match(
     unitJob,
-    /--coverage --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\} .*--reporter=blob/,
-    'each shard must record coverage and derive the shard count from the matrix',
+    new RegExp(`vitest run ${prCoverage} --shard=\\$\\{\\{ matrix\\.shard \\}\\}/\\$\\{\\{ strategy\\.job-total \\}\\} .*--reporter=blob`),
+    'each shard must record coverage on a PR and derive the shard count from the matrix',
   );
   assert.match(
     unitJob,
-    /vitest run --coverage --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\} --reporter=default --reporter=blob .*"\$\{files\[@\]\}"/,
+    new RegExp(`vitest run ${prCoverage} --shard=\\$\\{\\{ matrix\\.shard \\}\\}/\\$\\{\\{ strategy\\.job-total \\}\\} --reporter=default --reporter=blob .*"\\$\\{files\\[@\\]\\}"`),
     'affected mode must record coverage and shard by the matrix too',
   );
+  assert.match(coverageJob, /\n {4}if: \$\{\{ github\.event_name == 'pull_request' && needs\.scope\.outputs\.release_light != 'true' \}\}\n/, 'coverage runs on every non-light PR');
   assert.match(unitJob, /timeout-minutes: 40/, 'unit job must have a timeout (#1528)');
 });
 
@@ -481,7 +496,7 @@ test('AC-CI-002/003/004: scope narrows only a PR to dev; dev pushes run everythi
   const denoJob = workflow.slice(workflow.indexOf('\n  deno:'), workflow.indexOf('\n  coverage:'));
   assert.match(
     denoJob,
-    /\n {4}if: \$\{\{ !cancelled\(\) && github\.event_name != 'workflow_dispatch' && needs\.scope\.outputs\.release_light != 'true' && needs\.scope\.outputs\.deno == 'true' \}\}\n/,
+    /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set\) && needs\.scope\.outputs\.release_light != 'true' && needs\.scope\.outputs\.deno == 'true' && needs\.scope\.outputs\.reuse_deno != 'true' \}\}\n/,
     'the deno job must be gated on scope.deno',
   );
   for (const step of ['denoland/setup-deno', 'bash scripts/deno-typecheck-edge-fns.sh', 'bash scripts/deno-boot-smoke-edge-fns.sh', 'bash scripts/deno-test-edge-fns.sh']) {
@@ -490,17 +505,21 @@ test('AC-CI-002/003/004: scope narrows only a PR to dev; dev pushes run everythi
   assert.doesNotMatch(checksJob, /scripts\/deno-/, 'the Deno steps must not drift back into checks (that re-serialises ~9 min)');
 });
 
-test('a dispatched e2e run skips verify and pgTAP; PR-to-main integration-lanes keeps pgTAP', () => {
+test('a dispatched e2e run skips verify and pgTAP unless full_main_set; PR-to-main integration-lanes keeps pgTAP', () => {
   const verifyJob = workflow.slice(workflow.indexOf('\n  verify:'), workflow.indexOf('\n  pgtap:'));
-  assert.match(verifyJob, /\n {4}if: \$\{\{ !cancelled\(\) && github\.event_name != 'workflow_dispatch' \}\}\n/);
+  assert.match(verifyJob, /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set \|\| github\.ref == 'refs\/heads\/dev' \|\| github\.ref == 'refs\/heads\/main'\) \}\}\n/);
   const unitJob = workflow.slice(workflow.indexOf('\n  unit:'), workflow.indexOf('\n  script-proofs:'));
-  assert.match(unitJob, /\n {4}if: \$\{\{ github\.event_name != 'workflow_dispatch' && needs\.scope\.outputs\.release_light != 'true' \}\}\n/);
+  assert.match(unitJob, /\n {4}if: \$\{\{ \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set\) && needs\.scope\.outputs\.release_light != 'true' && needs\.scope\.outputs\.reuse_unit != 'true' \}\}\n/);
   const integrationLanes = workflow.slice(workflow.indexOf('\n  integration-lanes:'), workflow.indexOf('\n  integration-full:'));
+  // Skipped only on a dispatch (whose PR ran pgTAP, or a full dispatch running the sharded job), or
+  // when this exact tree already passed the full sharded pgtap job (#3252 tree proof).
   assert.match(
     integrationLanes,
-    /if: github\.event_name != 'workflow_dispatch' \|\| inputs\.run_pgtap\n\s+run: supabase test db/,
-    'pgTAP in integration-lanes must be skipped only on a dispatch, never on the PR-to-main gate',
+    /if: \$\{\{ needs\.scope\.outputs\.reuse_pgtap != 'true' && \(github\.event_name != 'workflow_dispatch' \|\| \(inputs\.run_pgtap && !inputs\.full_main_set\)\) \}\}\n\s+run: supabase test db/,
+    'pgTAP in integration-lanes must be skipped only on a dispatch or a proven tree, never otherwise on the PR-to-main gate',
   );
+  const pgtapJob = workflow.slice(workflow.indexOf('\n  pgtap:'), workflow.indexOf('\n  browser-chromium:'));
+  assert.match(pgtapJob, /github\.event_name == 'workflow_dispatch' && inputs\.full_main_set/, 'a full dispatch runs the sharded pgtap job');
   const dispatcher = readFileSync(new URL('./ci-e2e.sh', import.meta.url), 'utf8');
   assert.match(
     dispatcher,
@@ -515,7 +534,7 @@ test('a dispatched e2e run skips verify and pgTAP; PR-to-main integration-lanes 
   const coordinator = readFileSync(new URL('./lib/ci-dispatch-reservations.mjs', import.meta.url), 'utf8');
   assert.match(
     coordinator,
-    /function dispatchArgs\(repo, workflow, branch, pr\) \{\s*const runPgtap = pr === null \? 'true' : 'false';\s*return \['workflow', 'run', workflow, '-R', repo, '--ref', branch, '-f', `run_pgtap=\$\{runPgtap\}`\];\s*\}/,
+    /function dispatchArgs\(repo, workflow, branch, pr, full = false\) \{\s*const runPgtap = pr === null \? 'true' : 'false';[\s\S]*?return \['workflow', 'run', workflow, '-R', repo, '--ref', branch, '-f', `run_pgtap=\$\{runPgtap\}`, \.\.\.\(full \? \['-f', 'full_main_set=true'\] : \[\]\)\];\s*\}/,
     'the coordinator must pass branch as one argv value and preserve run_pgtap for absent/present PRs',
   );
 });
@@ -589,7 +608,7 @@ test('AC-TH-006 timing audit reuses every JSON lane after both release jobs and 
   const checksJob = workflow.slice(checksStart, coverageStart);
   assert.match(checksJob, /node scripts\/check-e2e-time-budget\.mjs --self-test/);
 
-  const ordinaryStart = workflow.indexOf('- name: E2E tests (Playwright / serial)');
+  const ordinaryStart = workflow.indexOf('- name: E2E tests (Playwright / serial');
   const consentStart = workflow.indexOf('- name: E2E tests (Playwright / consent)');
   const skipStart = workflow.indexOf('- name: E2E skip audit — every skip is explained');
   const auditStart = workflow.indexOf('- name: E2E timing budget audit');
@@ -615,14 +634,14 @@ test('AC-TH-006 timing audit reuses every JSON lane after both release jobs and 
   assert.match(ordinary, /continue-on-error: true/);
   assert.equal((ordinary.match(/npx playwright test/g) ?? []).length, 1, 'serial remains a single-worker invocation; Chromium runs only in the matrix');
   assert.equal(workflow.split('PLAYWRIGHT_JSON_OUTPUT_NAME=/tmp/pw-consent.json npx playwright test --project=consent --reporter=list,json').length - 1, 1, 'consent remains exactly once');
-  assert.match(workflow, /E2E tests \(Playwright \/ consent\)[\s\S]*if: \$\{\{ always\(\) && !cancelled\(\) \}\}[\s\S]*continue-on-error: true/);
+  assert.match(workflow, /E2E tests \(Playwright \/ consent\)\n\s+id: consent_e2e\n\s+if: \$\{\{ always\(\) && !cancelled\(\) && matrix\.shard == 1 \}\}\n\s+continue-on-error: true/);
   assert.ok(servedStart < consentStart && consentStart < ordinaryStart, 'served smoke and consent must precede serial');
-  assert.match(skip, /node scripts\/check-e2e-skips\.mjs \/tmp\/browser-shards\/1\/pw-chromium-1\.json \/tmp\/browser-shards\/2\/pw-chromium-2\.json \/tmp\/browser-shards\/3\/pw-chromium-3\.json \/tmp\/integration-reports\/pw-serial\.json \/tmp\/integration-reports\/pw-consent\.json/);
+  assert.match(skip, /node scripts\/check-e2e-skips\.mjs \/tmp\/browser-shards\/1\/pw-chromium-1\.json \/tmp\/browser-shards\/2\/pw-chromium-2\.json \/tmp\/browser-shards\/3\/pw-chromium-3\.json \/tmp\/integration-reports\/pw-serial-1\.json \/tmp\/integration-reports\/pw-serial-2\.json \/tmp\/integration-reports\/pw-consent\.json/);
   assert.ok(skipStart > ordinaryStart && auditStart > skipStart, 'aggregate audits must follow the browser, consent, and serial reports');
 
   const condition = /if: \$\{\{\s*always\(\)\s*&&\s*!cancelled\(\)\s*\}\}/;
   assert.match(auditStep, condition, 'audit must still run after a failed or missing browser shard');
-  assert.match(auditStep, /node scripts\/check-e2e-time-budget\.mjs --summary \/tmp\/pw-time-budget-summary\.json \/tmp\/browser-shards\/1\/pw-chromium-1\.json \/tmp\/browser-shards\/2\/pw-chromium-2\.json \/tmp\/browser-shards\/3\/pw-chromium-3\.json \/tmp\/integration-reports\/pw-serial\.json \/tmp\/integration-reports\/pw-consent\.json/);
+  assert.match(auditStep, /node scripts\/check-e2e-time-budget\.mjs --summary \/tmp\/pw-time-budget-summary\.json \/tmp\/browser-shards\/1\/pw-chromium-1\.json \/tmp\/browser-shards\/2\/pw-chromium-2\.json \/tmp\/browser-shards\/3\/pw-chromium-3\.json \/tmp\/integration-reports\/pw-serial-1\.json \/tmp\/integration-reports\/pw-serial-2\.json \/tmp\/integration-reports\/pw-consent\.json/);
   assert.doesNotMatch(auditStep, /npx playwright test/);
   assert.match(uploadStep, condition, 'summary upload must run when the audit or a browser lane failed');
   assert.match(uploadStep, /uses: actions\/upload-artifact@[a-f0-9]{40}/);
@@ -701,3 +720,167 @@ test('each integration runner starts once and browser outcomes determine its job
     }
   }
 });
+
+// ── #3252 tree proofs, pgTAP shards ─────────────────────────────────────────────────────────────
+const stepRun = (job, name) => {
+  const at = job.indexOf(`- name: ${name}`);
+  assert.notEqual(at, -1, `${name} step is missing`);
+  const next = job.indexOf('\n      - ', at + 1);
+  const step = job.slice(at, next === -1 ? job.length : next);
+  return step.slice(step.indexOf('run: |') + 6).replace(/^ {10}/gm, '');
+};
+
+test('#3252 verify passes a skipped lane only when this tree already passed it', () => {
+  const verify = workflow.slice(workflow.indexOf('\n  verify:'), workflow.indexOf('\n  pgtap:'));
+  const body = stepRun(verify, 'Every verify-stage job passed');
+  const green = {
+    'needs.scope.result': 'success', 'needs.checks.result': 'success', 'needs.script-proofs.result': 'success',
+    'needs.unit.result': 'success', 'needs.coverage.result': 'success', 'github.event_name': 'pull_request',
+    'needs.scope.outputs.reuse_checks': 'false', 'needs.scope.outputs.reuse_script_proofs': 'false',
+    'needs.scope.outputs.reuse_unit': 'false', 'needs.scope.outputs.reuse_deno': 'false',
+  };
+  const run = (over) => {
+    const values = { ...green, ...over };
+    const script = body.replace(/\$\{\{ ([^}]+) \}\}/g, (_, e) => {
+      assert.ok(e.trim() in values, `unmapped expression ${e}`);
+      return values[e.trim()];
+    });
+    return spawnSync('bash', ['-e', '-c', script], { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '/dev/null' } }).status;
+  };
+  assert.equal(run({}), 0);
+  for (const lane of ['checks', 'script-proofs', 'unit']) {
+    const reuse = `needs.scope.outputs.reuse_${lane.replace('-', '_')}`;
+    assert.equal(run({ [`needs.${lane}.result`]: 'skipped', [reuse]: 'true' }), 0, `${lane} skipped with a proof passes`);
+    assert.notEqual(run({ [`needs.${lane}.result`]: 'skipped' }), 0, `${lane} skipped without a proof fails`);
+    assert.notEqual(run({ [`needs.${lane}.result`]: 'failure', [reuse]: 'true' }), 0, `${lane} failed fails even with a proof`);
+    assert.notEqual(run({ [`needs.${lane}.result`]: 'cancelled' }), 0);
+  }
+  assert.notEqual(run({ 'needs.coverage.result': 'skipped' }), 0, 'a PR must run the coverage gate');
+  assert.equal(run({ 'needs.coverage.result': 'skipped', 'github.event_name': 'push' }), 0, 'a push measures no coverage');
+  assert.notEqual(run({ 'needs.coverage.result': 'failure', 'github.event_name': 'push' }), 0);
+  assert.notEqual(run({ 'needs.scope.result': 'failure' }), 0);
+});
+
+test('#3252 scope looks up only the lanes each event may reuse, and names every skip', () => {
+  const scope = workflow.slice(workflow.indexOf('\n  scope:'), workflow.indexOf('\n  unit:'));
+  assert.match(scope, /permissions:\n {6}contents: read\n {6}actions: read\n/);
+  const at = scope.indexOf('- id: reuse');
+  const body = scope.slice(scope.indexOf('run: |', at) + 6).replace(/^ {10}/gm, '');
+  const outFile = path.join(mkdtempSync(path.join(tmpdir(), 'reuse-')), 'out');
+  const run = (env, found) => {
+    writeFileSync(outFile, '');
+    assert.match(body, /lookup --tree "\$tree" --lanes "\$lanes" --exclude-run "\$GITHUB_RUN_ID"/, 'a re-run must not trust its own earlier attempt');
+    const script = body.replace(/found=\$\(node scripts\/ci-tree-proof\.mjs lookup [^\n]*\)/, `found='${found}'; echo "LANES=$lanes" >&2`);
+    assert.notEqual(script, body, 'the lookup call moved: update this test');
+    const r = spawnSync('bash', ['-e', '-c', script], {
+      encoding: 'utf8', cwd: path.join(fileURLToPath(new URL('.', import.meta.url)), '..'),
+      env: { ...process.env, GITHUB_OUTPUT: outFile, GITHUB_STEP_SUMMARY: '/dev/null', RELEASE_LIGHT: 'false', BASE_REF: '', REF: '', ...env },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    return { lookedUp: (r.stderr.match(/LANES=(\S*)/) ?? []).slice(1), out: readFileSync(outFile, 'utf8') };
+  };
+  assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/dev' }, '{}').lookedUp, ['unit,checks,script-proofs,deno,pgtap']);
+  // The push to main trusts the dev push of the identical tree (a pull_request run never vouches).
+  assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/main' }, '{}').lookedUp, ['unit,checks,script-proofs,deno']);
+  assert.deepEqual(run({ EVENT: 'pull_request', BASE_REF: 'main' }, '{}').lookedUp, ['script-proofs,deno,pgtap']);
+  assert.deepEqual(run({ EVENT: 'pull_request', BASE_REF: 'dev' }, '{}').lookedUp, [], 'a PR to dev never reuses');
+  assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/dev', RELEASE_LIGHT: 'true' }, '{}').lookedUp, []);
+  const hit = run({ EVENT: 'push', REF: 'refs/heads/dev' }, '{"unit":{"runId":5,"url":"u/5","event":"pull_request"}}').out;
+  assert.match(hit, /^reuse_unit=true$/m);
+  for (const k of ['checks', 'script_proofs', 'deno', 'pgtap']) assert.match(hit, new RegExp(`^reuse_${k}=false$`, 'm'));
+  assert.match(hit, /^tree=[0-9a-f]{40}$/m);
+});
+
+test('#3252 pgTAP shards: one plan, extra proofs on shard 1 only, a proof per shard that the lookup expects', async () => {
+  const { PGTAP_SHARDS, artifactNames } = await import('./ci-tree-proof.mjs');
+  const pgtap = workflow.slice(workflow.indexOf('\n  pgtap:'), workflow.indexOf('\n  browser-chromium:'));
+  const shards = pgtap.match(/\n {8}shard: \[([\d, ]+)\]/);
+  assert.ok(shards, 'pgtap must be a shard matrix');
+  assert.equal(shards[1].split(',').length, PGTAP_SHARDS, 'matrix size and PGTAP_SHARDS must agree');
+  assert.match(pgtap, /node scripts\/shard-plan\.mjs --durations scripts\/pgtap-shard-durations\.json --files \/tmp\/pgtap-all\.txt/);
+  // The plan is the first step after checkout, and checks that all plans hold every file exactly once.
+  const firstSteps = pgtap.split('\n      - ').slice(1, 3).map((st) => st.split('\n')[0]);
+  assert.match(firstSteps[0], /^uses: actions\/checkout/);
+  assert.match(firstSteps[1], /^name: Plan pgTAP shard/);
+  assert.match(pgtap, /cmp \/tmp\/pgtap-all\.txt \/tmp\/pgtap-planned\.txt/);
+  assert.match(pgtap, /supabase test db "\$\{files\[@\]\}"/);
+  assert.match(pgtap, /name: tree-proof-\$\{\{ needs\.scope\.outputs\.tree \}\}-pgtap-\$\{\{ matrix\.shard \}\}of\$\{\{ strategy\.job-total \}\}/);
+  assert.equal(artifactNames('a'.repeat(40), 'pgtap')[0], `tree-proof-${'a'.repeat(40)}-pgtap-1of${PGTAP_SHARDS}`);
+  const everyShard = /^(uses: |name: (Plan pgTAP shard|Attest this run for its tree proofs|Migration prefix collision check|Use Docker Hub|Start local Supabase stack|Reset DB|Diagnose reset failure|Upload reset diagnostics|Anon-definer inventory include|pgTAP integration tests|Record tree proof|Upload tree proof|Name the merged change))/;
+  const steps = pgtap.split('\n      - ').slice(1);
+  assert.ok(steps.length > 20);
+  for (const st of steps) {
+    if (everyShard.test(st)) continue;
+    assert.match(st, /\n {8}if: matrix\.shard == 1\n/, `${st.split('\n')[0]} must run once, on shard 1`);
+  }
+});
+
+test('#3252 M1/M2: a full dispatch reports pgTAP and the read budget; ci-e2e.sh never dispatches dev or main', () => {
+  const integration = workflow.slice(workflow.indexOf('\n  integration:'), workflow.indexOf('\n  read-budget:'));
+  assert.match(integration, /needs: \[scope, browser-chromium, integration-lanes, integration-serial, integration-smoke, integration-full, pgtap, read-budget\]/);
+  assert.match(integration, /- name: Full-set pgTAP and read budget passed\n {8}if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.full_main_set \}\}\n {8}run: \|\n {10}test "\$\{\{ needs\.pgtap\.result \}\}" = success\n {10}test "\$\{\{ needs\.read-budget\.result \}\}" = success/);
+  const readBudget = workflow.slice(workflow.indexOf('\n  read-budget:'));
+  assert.match(readBudget, /inputs\.read_budget_full \|\| inputs\.full_main_set/);
+  for (const branch of ['dev', 'main', 'production']) {
+    const r = spawnSync('bash', [new URL('./ci-e2e.sh', import.meta.url).pathname, branch, '--full', '--dry-run'], { encoding: 'utf8', env: { ...process.env, CI_E2E_LOCK_HELD: '1' } });
+    assert.equal(r.status, 2, `ci-e2e.sh must refuse ${branch}`);
+    assert.match(r.stderr, /never dispatch on/);
+  }
+});
+
+test('#3252 L3: only a lane that ran records a tree proof', () => {
+  const verify = workflow.slice(workflow.indexOf('\n  verify:'), workflow.indexOf('\n  pgtap:'));
+  const conds = [...verify.matchAll(/- name: (?:Record|Upload) tree proof \([\w-]+\)\n {8}if: (.*)\n/g)].map((m) => m[1]);
+  assert.equal(conds.length, 8);
+  for (const c of conds) {
+    assert.doesNotMatch(c, /reuse_/, 'a reused lane must not re-record a proof');
+    assert.match(c, /result == 'success'/);
+  }
+});
+
+// Evaluates a GitHub Actions `if:` expression against a context (enough of the grammar for ci.yml's
+// conditions: ==, !=, &&, ||, !, parentheses, quoted strings, always()/cancelled()).
+function evalIf(expr, ctx) {
+  const body = expr.trim().replace(/^\$\{\{\s*/, '').replace(/\s*\}\}$/, '');
+  const js = body
+    .replace(/always\(\)/g, 'true').replace(/cancelled\(\)/g, 'false')
+    .replace(/[a-z_][\w-]*(?:\.[\w-]+)+/gi, (id) => JSON.stringify(ctx[id] ?? ''));
+  assert.doesNotMatch(js, /[a-z]\(/i, `unhandled function in ${body}`);
+  return Boolean(Function(`return (${js});`)());
+}
+
+test('#3252 M3: a dispatch of dev or main runs verify and integration and fails them; elsewhere they run normally', () => {
+  for (const name of ['verify', 'integration']) {
+    const start = workflow.indexOf(`\n  ${name}:`);
+    const job = workflow.slice(start + 1).split(/\n {2}[a-z][\w-]+:\n/)[0];
+    const jobIf = job.match(/\n {4}if: (.*)\n/)[1];
+    const steps = job.split('\n      - ').slice(1);
+    assert.match(steps[0], /^name: Refuse a dispatch on dev or main\n {8}if: (.*)\n {8}run: \|\n[\s\S]*exit 1/, `${name}'s first step must refuse the dispatch`);
+    const stepIf = steps[0].match(/\n {8}if: (.*)\n/)[1];
+    for (const ref of ['refs/heads/dev', 'refs/heads/main']) {
+      for (const full of [true, false]) {
+        const ctx = { 'github.event_name': 'workflow_dispatch', 'github.ref': ref, 'inputs.full_main_set': full };
+        assert.equal(evalIf(jobIf, ctx), true, `${name} must run (not skip) on a dispatch of ${ref}`);
+        assert.equal(evalIf(stepIf, ctx), true, `${name} must fail on a dispatch of ${ref}`);
+      }
+    }
+    const branchDispatch = { 'github.event_name': 'workflow_dispatch', 'github.ref': 'refs/heads/batch/x', 'inputs.full_main_set': true };
+    assert.equal(evalIf(jobIf, branchDispatch), true);
+    assert.equal(evalIf(stepIf, branchDispatch), false, 'a branch dispatch is not refused');
+    const pr = { 'github.event_name': 'pull_request', 'github.ref': 'refs/pull/1/merge', 'github.base_ref': 'main' };
+    assert.equal(evalIf(stepIf, pr), false);
+    assert.equal(evalIf(jobIf, pr), true);
+  }
+});
+
+test('#3252 H1b: only push and dispatch runs record or vouch; no OIDC path remains', () => {
+  assert.doesNotMatch(workflow, /id-token: write|oidc|pr-base|source-event/i);
+  const verify = workflow.slice(workflow.indexOf('\n  verify:'), workflow.indexOf('\n  pgtap:'));
+  const pgtap = workflow.slice(workflow.indexOf('\n  pgtap:'), workflow.indexOf('\n  browser-chromium:'));
+  const conds = [...`${verify}${pgtap}`.matchAll(/- name: (?:Record|Upload) tree proof [^\n]*\n {8}if: (.*)\n/g)].map((m) => m[1]);
+  assert.equal(conds.length, 10);
+  for (const c of conds) assert.match(c, /github\.event_name != 'pull_request'/, 'a pull_request run must not record a proof');
+  const tool = readFileSync(new URL('./ci-tree-proof.mjs', import.meta.url), 'utf8');
+  assert.match(tool, /if \(run\.event !== 'push' && run\.event !== 'workflow_dispatch'\) return false;/);
+});
+
