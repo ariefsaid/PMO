@@ -25,7 +25,7 @@ test.afterEach(async () => {
 
 test('JOB-3281 engineer opens task from filtered My Tasks, opens full page with trail, and goes Back with filters kept', async ({ page }) => {
   const sfx = uniq();
-  const must = need('JOB-3281');
+  const must: typeof need = need;
   engineer = await roleJobUser(db, 'site_supervisor', runId('3281'));
   const wo = await seedWorkOrder(db, 'JOB-3281', `E2E-3281-${sfx}`, 'Harbour');
   projectId = wo.projectId;
