@@ -118,7 +118,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
   const orderStepAction = !customerOrderRecorded
     ? draftOrder
       ? may('transition', 'workOrder')
-        ? { label: t('projectDetail.cascade.openDraftOrder', 'Open draft order'), to: `/projects/${encodeURIComponent(project.id)}/contract?wo=${encodeURIComponent(draftOrder.id)}` }
+        ? { label: t('projectDetail.cascade.openDraftOrder', 'Open draft order'), to: `/projects/${encodeURIComponent(project.id)}/contract?wo=${encodeURIComponent(draftOrder.id)}&action=po` }
         : undefined
       : may('create', 'workOrder')
         ? { label: t('projectDetail.workOrderForm.newTitle', 'New work order'), to: `/projects/${encodeURIComponent(project.id)}/orders` }
@@ -162,7 +162,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       state: !hasContractLines ? 'not-needed' as const : hasAllocatedLines ? 'done' as const : 'needed' as const,
       action: allocationOrder ? {
         label: t('projectTabs:contractQuantities.workOrders.contractLines.edit', 'Allocate contract lines'),
-        to: `/projects/${encodeURIComponent(project.id)}/contract?wo=${encodeURIComponent(allocationOrder.id)}`,
+        to: `/projects/${encodeURIComponent(project.id)}/contract?wo=${encodeURIComponent(allocationOrder.id)}&action=allocate`,
       } : undefined,
     },
     {
@@ -171,7 +171,7 @@ export const ContractCascade: React.FC<{ project: ProjectWithRefs; children?: Re
       state: !hasContractLines ? 'not-needed' as const : hasAcceptedQuantity ? 'done' as const : 'needed' as const,
       action: acceptanceOrder ? {
         label: t('projectDetail.cascade.recordAcceptedQuantity', 'Record accepted quantity'),
-        to: `/projects/${encodeURIComponent(project.id)}/contract?wo=${encodeURIComponent(acceptanceOrder.id)}`,
+        to: `/projects/${encodeURIComponent(project.id)}/contract?wo=${encodeURIComponent(acceptanceOrder.id)}&action=delivery`,
       } : undefined,
     },
     {

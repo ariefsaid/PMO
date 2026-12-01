@@ -13,7 +13,7 @@ import {
   ViewToggle,
 } from '@/src/components/ui';
 import type { TaskStatus } from '@/src/lib/db/tasks';
-import { STATUSES, STATUS_OPTIONS, type GroupMode, type ViewMode, type TaskScope, type BulkAction } from './taskViewModel';
+import { STATUSES, STATUS_OPTIONS, type GroupMode, type ViewMode, type TaskScope, type BulkAction, type TaskStatusFilter } from './taskViewModel';
 import type { ProfileRow } from '@/src/lib/db/profiles';
 import { DateField } from '@/src/components/ui/DateField';
 
@@ -49,8 +49,8 @@ const TasksToolbar: React.FC<{
   /** #3192: how the list is grouped; the control shows only on the list view. */
   groupMode: GroupMode;
   onGroupMode: (mode: GroupMode) => void;
-  statusFilter: TaskStatus | 'all';
-  onStatusFilter: (value: TaskStatus | 'all') => void;
+  statusFilter: TaskStatusFilter;
+  onStatusFilter: (value: TaskStatusFilter) => void;
   assigneeFilter: string;
   onAssigneeFilter: (value: string) => void;
   searchText: string;
@@ -135,7 +135,8 @@ const TasksToolbar: React.FC<{
   const allAssignees = t('projectDetail.tasks.filter.allAssignees', 'All assignees');
   const unassignedLabel = t('projectDetail.tasks.filter.unassigned', 'Unassigned');
   const groupLabels = [t('projectDetail.tasks.groupBy.phase', 'By phase'), t('projectDetail.tasks.groupBy.workOrder', 'By work order')];
-  const statusWidth = fitTo([allStatuses, ...STATUSES]);
+  const openTasks = t('projectDetail.tasks.filter.openTasks', 'Open tasks');
+  const statusWidth = fitTo([allStatuses, openTasks, ...STATUSES]);
   const workOrderWidth = fitTo([allWorkOrders, noWorkOrder, ...workOrderOptions.map((o) => o.label)]);
   const assigneeWidth = fitTo([allAssignees, unassignedLabel, ...assignableProfiles.map((p) => p.full_name)]);
   const groupWidth = fitTo(groupLabels);
@@ -222,9 +223,10 @@ const TasksToolbar: React.FC<{
               hideLabel
               label={t('projectDetail.tasks.filter.status', 'Filter by status')}
               value={statusFilter}
-              onChange={(value) => onStatusFilter(value as TaskStatus | 'all')}
+              onChange={(value) => onStatusFilter(value as TaskStatusFilter)}
               options={[
                 { value: 'all', label: allStatuses },
+                { value: 'open', label: openTasks },
                 ...STATUSES.map((status) => ({ value: status, label: status })),
               ]}
             />

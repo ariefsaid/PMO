@@ -40,7 +40,7 @@
   "groupBy": {
     "label": "Group by",
     "none": "None",
-    "workOrder": "SPK",
+    "workOrder": "Work order",
     "noWorkOrder": "No SPK",
     "unavailable": "SPK unavailable"
   },

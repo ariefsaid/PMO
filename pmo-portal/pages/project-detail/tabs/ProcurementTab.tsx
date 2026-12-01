@@ -1,19 +1,20 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ProcurementBlock } from '@/src/components/procurement/ProcurementBlock';
 import { Tooltip } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { ErpPurchasesSection } from '../ErpPurchasesSection';
 import { ErpJournalLinesSection } from '../ErpJournalLinesSection';
+import { ProcurementPage } from '../../Procurement';
 
 export interface ProcurementTabProps {
   projectId: string;
+  projectName?: string;
   onCountChange?: (count: number | null) => void;
 }
 
 /** Project-detail composition: shared PMO list/drawer plus its existing unlinked ERP section. */
-const ProcurementTab: React.FC<ProcurementTabProps> = ({ projectId, onCountChange }) => {
+const ProcurementTab: React.FC<ProcurementTabProps> = ({ projectId, projectName, onCountChange }) => {
   const { t } = useTranslation('project');
   const may = usePermission();
   const canSeeMoney = may('view', 'procurement');
@@ -24,7 +25,7 @@ const ProcurementTab: React.FC<ProcurementTabProps> = ({ projectId, onCountChang
 
   return (
     <div className="space-y-[var(--space-panel-gap)]">
-      <ProcurementBlock projectId={projectId} onCountChange={onCountChange} />
+      <ProcurementPage projectId={projectId} projectName={projectName} embedded onCountChange={onCountChange} />
       {showErp && (
         <div>
           <ErpPurchasesSection

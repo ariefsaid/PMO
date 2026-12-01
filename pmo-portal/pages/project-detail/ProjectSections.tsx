@@ -171,9 +171,9 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
 /** One area's working surface, identical in every layout. */
 const AreaContent: React.FC<{ project: ProjectWithRefs; area: Exclude<Area, 'overview'>; onCountChange?: (count: number | null) => void }> = ({ project, area, onCountChange }) => {
   switch (area) {
-    case 'orders': return <OrdersTab projectId={project.id} />;
+    case 'orders': return <OrdersTab projectId={project.id} projectCurrency={project.currency} projectManagerId={project.project_manager_id} />;
     case 'budget': return <BudgetTab projectId={project.id} />;
-    case 'procurement': return <ProcurementTab projectId={project.id} onCountChange={onCountChange} />;
+    case 'procurement': return <ProcurementTab projectId={project.id} projectName={project.name} onCountChange={onCountChange} />;
     case 'tasks': return <TasksTab projectId={project.id} projectName={project.name} onCountChange={onCountChange} />;
     case 'issues': return <IssuesTab projectId={project.id} onCountChange={onCountChange} />;
     case 'materials': return <MaterialsTab projectId={project.id} />;
@@ -185,7 +185,7 @@ const AreaContent: React.FC<{ project: ProjectWithRefs; area: Exclude<Area, 'ove
           focusWorkOrderId={new URLSearchParams(window.location.search).get('wo')}
           autoInvoiceWorkOrderId={new URLSearchParams(window.location.search).get('invoice') === '1' ? new URLSearchParams(window.location.search).get('wo') : null}
           projectManagerId={project.project_manager_id ?? null} showSettlementNote={false}
-          projectName={project.name} projectStatus={project.status} />
+          projectName={project.name} projectStatus={project.status} showOrderList={false} />
       </div>;
       const timeAndMaterials = <BillingTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
         projectManagerId={project.project_manager_id ?? null} mode="contract-time-materials" />;

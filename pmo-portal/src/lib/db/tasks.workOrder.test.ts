@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Chainable supabase builder that records every call (the tasks.test.ts idiom, plus `neq`).
 const h = vi.hoisted(() => {
   const calls: Array<[string, unknown[]]> = [];
-  const result = { value: { data: [] as unknown, error: null as unknown } };
+  // A head count answers with `count`, so the stub's shape carries it (the list reads leave it unset).
+  const result: { value: { data: unknown; error: unknown; count?: number | null } } = { value: { data: [], error: null } };
   const builder: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'neq', 'is', 'in', 'order', 'insert', 'update', 'single']) {
     builder[m] = (...args: unknown[]) => { calls.push([m, args]); return builder; };

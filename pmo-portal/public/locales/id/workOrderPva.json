@@ -201,6 +201,7 @@
     },
     "unknown": "Tidak diketahui",
     "counted": "{{included}} $t(common:terms.clientWorkOrder) dihitung, {{excluded}} tidak disertakan karena angkanya belum lengkap atau belum diterbitkan atau ditutup",
+    "workOrdersCount": "{{count}} SPK dalam kinerja",
     "truncated": "500 $t(common:terms.clientWorkOrder) pertama ditampilkan; {{count}} lainnya tidak disertakan.",
     "nothing": "Belum ada yang tercatat untuk $t(common:terms.clientWorkOrder) ini.",
     "loadError": "Tidak dapat memuat kinerja biaya dan jadwal",
