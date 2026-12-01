@@ -44,10 +44,10 @@ const h = vi.hoisted(() => {
     calls.from.push(table);
     return builder;
   });
-  return { from, calls, result };
+  return { from, calls, result, upload: vi.fn(async () => ({ data: null, error: null })), remove: vi.fn(async () => ({ data: null, error: null })) };
 });
 
-vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, storage: { from: () => ({ upload: h.upload, remove: h.remove }) } } }));
 
 import {
   listIncidents,
@@ -58,6 +58,8 @@ import {
   updateIncident,
   transitionIncident,
   deleteIncident,
+  uploadIncidentFile,
+  INCIDENT_FILE_ACCEPT,
 } from './incidents';
 import { AppError } from '@/src/lib/appError';
 
@@ -370,5 +372,42 @@ describe('#2677 issue tasks and root cause', () => {
     h.result.value = { data: { id: 'i1', incident_tasks: [] }, error: null };
     await getIncident('i1');
     expect(String(h.calls.select.at(-1))).toContain('incident_tasks(');
+  });
+});
+
+describe('#3235 uploadIncidentFile — video proof and the size rules', () => {
+  const file = (name: string, type: string, size: number) => ({ name, type, size }) as File;
+  const incident = { id: 'inc-1', org_id: 'org-1' } as never;
+
+  it('refuses an oversize photo before anything is uploaded', async () => {
+    await expect(uploadIncidentFile({ incident, kind: 'at_raise', file: file('shot.png', 'image/png', 15 * 1024 * 1024 + 1) })).rejects.toThrow('A file can be at most 15 MB.');
+    expect(h.upload).not.toHaveBeenCalled();
+  });
+
+  it('refuses an oversize video and names the video cap', async () => {
+    await expect(uploadIncidentFile({ incident, kind: 'at_raise', file: file('clip.mp4', 'video/mp4', 50 * 1024 * 1024 + 1) })).rejects.toThrow(/video can be at most 50 MB/);
+    expect(h.upload).not.toHaveBeenCalled();
+  });
+
+  it('uploads a video clip within the video cap as proof', async () => {
+    h.result.value = { data: { id: 'f1' }, error: null };
+    await uploadIncidentFile({ incident, kind: 'at_raise', file: file('clip.mp4', 'video/mp4', 45 * 1024 * 1024) });
+    expect(h.upload).toHaveBeenCalledTimes(1);
+    const uploadCall = h.upload.mock.calls[0] as unknown as [string, File, { contentType: string }];
+    expect(uploadCall[2].contentType).toBe('video/mp4');
+    expect(uploadCall[0]).toContain('org-1/inc-1');
+  });
+
+  it('still uploads a photo within the photo cap', async () => {
+    h.result.value = { data: { id: 'f2' }, error: null };
+    await uploadIncidentFile({ incident, kind: 'at_raise', file: file('shot.png', 'image/png', 14 * 1024 * 1024) });
+    expect(h.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('the picker accepts video alongside photos', () => {
+    expect(INCIDENT_FILE_ACCEPT).toContain('video/mp4');
+    expect(INCIDENT_FILE_ACCEPT).toContain('video/quicktime');
+    expect(INCIDENT_FILE_ACCEPT).toContain('video/webm');
+    expect(INCIDENT_FILE_ACCEPT).toContain('image/*');
   });
 });

@@ -50,6 +50,7 @@ vi.mock('@/src/hooks/useClaimOverCap', () => ({ useClaimOverCap: () => ({ data: 
 vi.mock('../tabs/BillingReconciliation', () => ({ BillingReconciliation: () => null }));
 import BillingTab from '../tabs/BillingTab';
 import { FinanceI18nTestProvider } from '@/test/financeI18nTestProvider';
+import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import { financeTestI18n } from '@/test/financeI18nTestInstance';
 
 beforeEach(() => {
@@ -73,10 +74,10 @@ const renderTab = (role: string = 'Finance', clientId: string | null = 'client-s
   h.role = role;
   return render(
     <MemoryRouter initialEntries={['/projects/project-synthetic/billing']}>
-      <ToastProvider>
+      <QueryClientTestProvider><ToastProvider>
         <BillingTab projectId="project-synthetic" currency="IDR" clientId={clientId} projectManagerId="pm-synthetic" mode={mode} />
         <RouteProbe />
-      </ToastProvider>
+      </ToastProvider></QueryClientTestProvider>
     </MemoryRouter>,
   );
 };
@@ -211,9 +212,9 @@ describe('AC-S15-001 / M18 project billing start', () => {
       render(
         <FinanceI18nTestProvider>
           <MemoryRouter initialEntries={['/projects/project-synthetic/billing']}>
-            <ToastProvider>
+            <QueryClientTestProvider><ToastProvider>
               <BillingTab projectId="project-synthetic" currency="IDR" clientId="client-synthetic" projectManagerId="pm-synthetic" />
-            </ToastProvider>
+            </ToastProvider></QueryClientTestProvider>
           </MemoryRouter>
         </FinanceI18nTestProvider>,
       );

@@ -30,7 +30,7 @@ export function useInvoicesAwaitingViewer(): InvoicesAwaitingViewer {
   const mode = useRevenueMode();
   const ownership = useExternalDomainOwnership();
   const revenueTier = ownership.data?.find((row) => row.domain === 'revenue')?.externalTier;
-  const canApprove = may('transition', 'salesInvoice');
+  const canApprove = may('approve', 'salesInvoice');
   const nativeActive = canApprove && mode === 'native';
   const odooActive = canApprove && odooOwnsRevenueTier(revenueTier);
   const native = useNativeDraftInvoices(nativeActive);

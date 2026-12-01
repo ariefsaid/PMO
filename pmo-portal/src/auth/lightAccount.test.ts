@@ -1,13 +1,13 @@
-/** AC-LA-009 (#2710) — the frontend seat-type mirror equals the database rule over all 29 keys. */
+/** AC-LA-009 (#2710) — the frontend seat-type mirror equals the database rule over all 30 keys. */
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_ROLES } from './builtInRoles';
 import { isLightAccount, LIGHT_ROLE_KEYS, seatTypeOf } from './lightAccount';
 
 describe('AC-LA-009 seat type', () => {
-  it('is light for exactly foreman and field_user, full for the other 27', () => {
+  it('is light for exactly foreman and field_user, full for the other 28', () => {
     const light = BUILT_IN_ROLES.filter((r) => seatTypeOf(r.key) === 'light').map((r) => r.key).sort();
     expect(light).toEqual(['field_user', 'foreman']);
-    expect(BUILT_IN_ROLES.filter((r) => seatTypeOf(r.key) === 'full')).toHaveLength(27);
+    expect(BUILT_IN_ROLES.filter((r) => seatTypeOf(r.key) === 'full')).toHaveLength(28);
   });
   it('the light roles are exactly the field tier', () => {
     expect(BUILT_IN_ROLES.filter((r) => r.tier === 'field').map((r) => r.key).sort()).toEqual([...LIGHT_ROLE_KEYS].sort());

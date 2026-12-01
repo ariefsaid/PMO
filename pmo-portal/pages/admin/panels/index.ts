@@ -18,6 +18,7 @@ export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<Compo
   modules: lazyWithPreload(() => import('./Modules')),
   accounting: lazyWithPreload(() => import('./Accounting')),
   projects: lazyWithPreload(() => import('./Projects')),
+  'task-templates': lazyWithPreload(() => import('./TaskTemplates')),
   plan: lazyWithPreload(() => import('./Plan')),
   credits: lazyWithPreload(() => import('./Credits')),
   'exchange-rates': lazyWithPreload(() => import('./ExchangeRates')),

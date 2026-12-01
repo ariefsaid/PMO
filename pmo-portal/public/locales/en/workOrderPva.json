@@ -104,6 +104,7 @@
     "outsideBasis": "Not part of project actuals",
     "unresolvedDirect": "Work-order cost cannot be determined",
     "otherRevenue": "Other billed work",
+    "hoursOnly": "Crew hours, cost in the labour total",
     "stocked": "Bought into stock, counted when issued",
     "transfer": "Moved to site, still on hand"
   },

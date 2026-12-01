@@ -24,7 +24,7 @@ The script never hard-codes secrets — it reads a **PostHog personal API key** 
 so it never touches disk:
 
 ```sh
-export POSTHOG_API_KEY=$(op-get.sh posthog-personal-api AS credential)
+export POSTHOG_API_KEY=$(op-get.sh "<management-item>" "<vault>" "<field>")
 export POSTHOG_PROJECT_ID=465502              # the target project/team id
 export POSTHOG_HOST=https://us.i.posthog.com  # default; override for EU
 node scripts/posthog/provision-dashboards.mjs
@@ -35,9 +35,10 @@ unset POSTHOG_API_KEY
 (a second run reports `+0 / =all`). To force a rebuild of one tile, delete that insight in the
 PostHog UI and re-run.
 
-> The `posthog-personal-api` item in 1Password vault `AS` is the write-scoped management key
-> (`phx_…`). `pmo-posthog-token` is the app's `phc_…` *ingestion* key (client-side, write-only) and
-> **cannot** drive this API.
+> Resolve the placeholder arguments from the private operator access note. Management API
+> permissions are operation-specific; verify the required scopes rather than inferring them
+> from the item name. The app ingestion token cannot drive this API. See the
+> [access and live verification procedure](runbooks/posthog-operations.md#access-and-live-verification).
 
 ## Ceiling (ponytail)
 

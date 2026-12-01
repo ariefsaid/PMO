@@ -25,7 +25,7 @@ import type { BillingStagesRepository } from './contracts/billingStages';
 export const billingStagesRepository: BillingStagesRepository = {
   readBoard: (projectId) => wrap(() => getBillingBoard(projectId)),
   readEntryLinks: () => wrap(() => getBillingEntryLinks()),
-  readPlanCandidates: (projectId) => wrap(() => getPlanCandidates(projectId)),
+  readPlanCandidates: (projectId, workOrderId) => wrap(() => getPlanCandidates(projectId, workOrderId)),
   readUnacceptedProgress: (projectId) => wrap(() => getUnacceptedProgressCandidates(projectId)),
   getPlanSettings: () => wrap(() => getPlanSettings()),
   savePlanSettings: (input) => wrap(() => savePlanSettings(input)),

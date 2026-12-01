@@ -67,7 +67,7 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
     },
   });
 
-  const { fileInputRef, handleFileSelected, fileCell } = useDocumentFiles(
+  const { fileInputRef, handleFileSelected, uploadNewFile, fileCell } = useDocumentFiles(
     projectId,
     documents,
     canEditDoc,
@@ -101,8 +101,9 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
   const renderRowAction = (doc: ProjectDocumentRow) =>
     doc.work_order_id === workOrderId && doc.source !== 'onedrive' ? fileCell(doc) : null;
 
-  const handleCreate = async (input: ProjectDocumentInput) => {
-    await createDoc.mutateAsync(input);
+  const handleCreate = async (input: ProjectDocumentInput, file?: File) => {
+    const created = await createDoc.mutateAsync(input);
+    if (file) uploadNewFile(created.id, file);
     setShowAdd(false);
   };
 

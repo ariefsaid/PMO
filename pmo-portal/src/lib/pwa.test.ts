@@ -156,6 +156,45 @@ describe('app update path (#3027)', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  describe('#3274: the waiting build is the build already running', () => {
+    const ENTRY = '/assets/index-AbCd1234.js';
+    const answering = (files: string[]) => ({
+      postMessage: (_m: unknown, ports?: MessagePort[]) => { ports?.[0].postMessage({ build: 'x', files }); },
+    });
+    beforeEach(() => {
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.setAttribute('src', ENTRY);
+      document.head.appendChild(script);
+    });
+    afterEach(() => { document.head.querySelectorAll('script[type="module"]').forEach((n) => n.remove()); });
+
+    it('no notice when the waiting worker lists the page\'s own entry file (page shell already refreshed to that build)', async () => {
+      const { reg } = installFakeWorker({ waiting: true });
+      (reg as unknown as { waiting: unknown }).waiting = answering([ENTRY, '/assets/x-11111111.css']);
+      const pwa = await import('./pwa');
+      pwa.registerServiceWorker();
+      await vi.waitFor(() => expect(reg.update).not.toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r, 50));
+      expect(pwa.getAppUpdateState().status).toBe('none');
+    });
+
+    it('notice when the waiting worker is a different build', async () => {
+      const { reg } = installFakeWorker({ waiting: true });
+      (reg as unknown as { waiting: unknown }).waiting = answering(['/assets/index-ZZZZ9999.js']);
+      const pwa = await import('./pwa');
+      pwa.registerServiceWorker();
+      await vi.waitFor(() => expect(pwa.getAppUpdateState().status).toBe('ready'));
+    });
+
+    it('a worker that never replies is treated as newer', async () => {
+      const { reg } = installFakeWorker({ waiting: true });
+      (reg as unknown as { waiting: unknown }).waiting = { postMessage: () => undefined };
+      const pwa = await import('./pwa');
+      await expect(pwa.waitingIsNewer((reg as unknown as { waiting: ServiceWorker }).waiting, 20)).resolves.toBe(true);
+    });
+  });
+
   it('AC-PWA-014: another open tab is not reloaded when this one is not the tab that tapped', async () => {
     const { swListeners } = installFakeWorker({ waiting: true });
     const pwa = await import('./pwa');

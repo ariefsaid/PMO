@@ -1,7 +1,7 @@
 -- dsr_report.test.sql — #1522 daily site report. AC-DSR-001/002/005..012/014/015, see docs/specs/daily-site-report.spec.md.
 begin;
 create extension if not exists pgtap;
-select plan(57);
+select plan(59);
 
 -- ── fixtures (as the table owner) ────────────────────────────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone) values
@@ -136,8 +136,8 @@ set local request.jwt.claims = '{"sub":"15220000-0000-0000-0000-0000000000b1","r
 select lives_ok($$select public.dsr_submit((select v from ids where k = 'r1'))$$, 'the author submits');
 select throws_ok($$select public.dsr_validate((select v from ids where k = 'r1'))$$, '42501', 'the author of a report cannot validate it',
   'AC-DSR-005 the author cannot validate their own report');
-select throws_ok($$insert into dsr_photos (report_id, file_path) select v, 'x/y/z/w.jpg' from ids where k = 'r1'$$, '42501', null,
-  'a submitted report takes no more photos');
+select throws_ok($$insert into dsr_photos (report_id, kind, file_path) select v, 'other', 'x/y/z/w.jpg' from ids where k = 'r1'$$, '42501', null,
+  'a submitted report takes no more site photos');
 insert into ids select 'missing_photo', public.dsr_save_draft(jsonb_build_object('work_order_id', '15220000-0000-0000-0000-0000000000e2', 'work_date', '2026-03-09'));
 select throws_ok($$insert into dsr_photos (report_id, kind, file_path)
   select (select v from ids where k = 'missing_photo'), 'paper_form', file_path from dsr_photos where report_id = (select v from ids where k = 'r1')$$,
@@ -151,6 +151,19 @@ select public.dsr_submit((select v from ids where k = 'missing_photo'));
 set local request.jwt.claims = '{"sub":"15220000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 select throws_ok($$select public.dsr_validate((select v from ids where k = 'missing_photo'))$$, '23514',
   'a photo of the paper form is required to validate', 'AC-DSR-005 metadata without a stored paper form cannot validate');
+-- #3162: a submitted report takes its paper-form photo without withdrawing; other photos stay closed.
+set local request.jwt.claims = '{"sub":"15220000-0000-0000-0000-0000000000b1","role":"authenticated"}';
+select throws_ok($$insert into dsr_photos (report_id, kind, file_path) select v, 'other', 'x/y/z/w.jpg' from ids where k = 'missing_photo'$$, '42501', null,
+  '#3162 a submitted report still refuses a site photo');
+reset role;
+insert into storage.objects (bucket_id, name, owner)
+  select 'site-report-photos', '15220000-0000-0000-0000-0000000000a1/' || v || '/15220000-0000-0000-0000-000000000032/form.jpg',
+    '15220000-0000-0000-0000-0000000000b1' from ids where k = 'missing_photo';
+set local role authenticated;
+select lives_ok($$insert into dsr_photos (report_id, kind, file_path)
+  select v, 'paper_form', '15220000-0000-0000-0000-0000000000a1/' || v || '/15220000-0000-0000-0000-000000000032/form.jpg' from ids where k = 'missing_photo'$$,
+  '#3162 the author adds the paper-form photo to a submitted report');
+set local request.jwt.claims = '{"sub":"15220000-0000-0000-0000-0000000000b3","role":"authenticated"}';
 select lives_ok($$select id, org_id, report_id, position, work_order_line_id, sub_stage, quantity, unit, frozen_at from public.dsr_progress_lines$$,
   'the isolation probe reads only granted progress columns');
 set local request.jwt.claims = '{"sub":"15220000-0000-0000-0000-0000000000b4","role":"authenticated"}';

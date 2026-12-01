@@ -4,6 +4,58 @@ Operating the service through PostHog: AI traces, error alerts, job health, ERP 
 
 This repo is public. Evidence lives in `docs/private/` or the Director's memory; write the location here, never a screenshot of customer-identifying data, a key, a hostname or an organisation id.
 
+## Access and live verification
+
+Use the current private operator access note for the management credential and target project.
+Keep credential item names, vault names and account coordinates out of this public runbook.
+Retrieve secrets into the command environment or process memory; never print them or save them
+in evidence. The app's ingestion token cannot query analytics or inspect alert configuration.
+
+If a documented lookup fails, list matching 1Password **item metadata** in accessible vaults,
+then inspect field labels before retrieving the appropriate management credential. A failed
+lookup does not establish that access is unavailable. Do not print item values while discovering it.
+
+Verify permissions per operation: a key that can query events or list dashboards may be unable
+to list alerts. Preserve the HTTP status and a sanitized error classification privately. A 403
+is not an empty alert list; distinguish a scope denial from a feature-unavailable response.
+
+For a read-only inspection:
+
+1. Query event counts and latest timestamps over an explicit window. Separate browser analytics
+   from server operational events, and identify the environment and traffic cohort privately.
+2. List every dashboard, following pagination. Treat the dashboard recipes in this runbook as
+   provisioning instructions; verify the corresponding objects exist in the live project.
+3. List metric alerts, error-tracking alerts and notification functions, following pagination.
+   Inspect enabled state, conditions, evaluation windows and destination configuration. Record
+   successful empty responses separately from denied or unavailable endpoints.
+4. Check quota response shape before calculating headroom. Only explicit usage and allowance
+   values support a percentage; a successful response or billing flag alone does not.
+5. Verify delivery separately with a controlled non-production drill. Record the trigger,
+   evaluation time, delivery result and recipient acknowledgement privately. Configuration
+   inspection alone does not prove delivery; a read-only inspection sends no test messages.
+
+Live inspection on **2026-12-01** confirmed analytics ingestion. Operational acceptance and
+account-specific findings are retained privately; this entry does not certify notification delivery.
+The follow-up is indexed by [Performance and reliability observability — verified signals and alarms](https://github.com/ariefsaid/PMO/issues/3298).
+
+### Interpreting performance and availability
+
+`route_first_data` measures query settling after navigation, not paint or guaranteed usable
+content. `cold` means the first navigation in a page load, not an empty browser cache. The
+measurement has a 15-second timeout and records abandoned navigations. Report completed timings,
+timeouts and abandonments separately; never treat a capped or abandoned open as a successful load.
+
+Compare releases by route, device/network cohort and cold/warm navigation, with sample counts
+and p50/p95. Check route identity and release coverage first, including null properties; mixed
+or unattributed observations cannot establish that a particular release improved performance.
+Job failure rates need all observed runs as the denominator and stable error-code breakdowns.
+A missing job event needs comparison with the active integration and live schedule before it
+is classified as an incident.
+
+The edge health endpoint establishes runtime liveness. Database readiness, sign-in and critical
+journey availability need their own checks. Infrastructure saturation requires provider metrics
+or explicit instrumentation; browser event counts alone do not establish capacity or uptime.
+
 ## Evidence table
 
 | AC | What was run | Date | Evidence location |
@@ -89,7 +141,7 @@ No non-production deploy has source maps (Cloudflare previews are off). In a scr
 
 ## S3 Jobs
 
-What exists: every scheduled job emits one `job_run` per run (see `docs/analytics-events.md` S3); the `[PMO] Jobs` dashboard shows them; a CI check fails a registered job that lacks the wrapper (`scripts/check-edge-fn-error-reporting.mjs`, `JOB_FUNCTIONS`).
+What exists: every scheduled job emits one `job_run` per run (see `docs/analytics-events.md` S3); the `[PMO] Jobs` dashboard recipe charts them once provisioned; a CI check fails a registered job that lacks the wrapper (`scripts/check-edge-fn-error-reporting.mjs`, `JOB_FUNCTIONS`).
 
 **Cadences** (from the cron migrations at build time; confirm against the live schedule before setting alert windows): `erpnext-sweep` every minute, `clickup-webhook-worker` every minute, `clickup-sweep` every 5 minutes, `agent-dispatch` hourly, `telegram-notify` hourly.
 
@@ -105,7 +157,7 @@ What exists: every scheduled job emits one `job_run` per run (see `docs/analytic
 
 ## S4 Push outcomes
 
-What exists: every fenced outbox transition (confirmed, failed, held, quarantined) emits one `erp_push_outcome` (see `docs/analytics-events.md` S4), from both the user's push and the sweep's recovery; the `[PMO] Money pushes` dashboard shows them.
+What exists: every fenced outbox transition (confirmed, failed, held, quarantined) emits one `erp_push_outcome` (see `docs/analytics-events.md` S4), from both the user's push and the sweep's recovery; the `[PMO] Money pushes` dashboard recipe charts them once provisioned.
 
 **Alerts** (click-path in `docs/posthog-dashboards.md` S4): A = any `failed` outcome in `budget`, `revenue`, `procurement`, `expenses` within 15 minutes; B = any `needs_human = true` (a held command), whatever its attempt count; C = any `quarantined` outcome in those four domains (an ERP outage: unreachable pushes are quarantined by the sweep, never `failed`). Other domains are charted, not alerted. Only on environments with an ERP binding.
 
@@ -188,7 +240,7 @@ earlier invented fixture passed against a shape the API never returned). Slice Q
 
 1. Run the check exactly as in `docs/analytics-events.md` § Quota safety (same key fetch, same project id), adding `--dump`:
    `node scripts/posthog/check-quota.mjs --dump > /tmp/quota.live.json`
-2. The output holds only `{ resource: { limited, usage, limit } }` (booleans and numbers). Read it once: no key, host or id belongs in it.
+2. Verify the live response supplies per-resource usage and allowance numbers before preparing a fixture. Do not invent missing values or interpret a billing flag as headroom. Keep the raw response private; any fixture must contain only reviewed resource names, booleans and numbers, with no account coordinates.
 3. Save it as `pmo-portal/src/lib/analytics/quota.live.fixture.json` and tell the builder. Then: tests first in `quota.test.ts`
    (fixture exits 0; `events`, `exceptions`, `recordings` at 85% exit 1 naming the resource; an extra unknown resource exits 2 naming it),
    then `KNOWN_RESOURCES` in `quota.mjs` as a literal list with a "captured from a live response <date>" comment.

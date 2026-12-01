@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentStageIndex, nextInvoiceDeadline, stageAgeDays, stageOverdue } from './billingStages';
+import { currentStageIndex, nextInvoiceDeadline, stageAgeDays, stageOverdue, stagesBlockingInvoice } from './billingStages';
 
 describe('stageAgeDays (FR-BST-030)', () => {
   it('AC-BST-010 an open stage started on 1 March is 10 days old on 11 March', () => {
@@ -73,5 +73,18 @@ describe('stageOverdue (FR-BSX-010)', () => {
   it('FR-BSX-023 a skipped stage counts as done when finding the current stage', () => {
     expect(currentStageIndex([{ completedOn: '2026-03-02' }, { completedOn: null, skippedOn: '2026-03-03' }, { completedOn: null }])).toBe(2);
     expect(currentStageIndex([{ completedOn: null, skippedOn: '2026-03-03' }])).toBeNull();
+  });
+});
+
+describe('stagesBlockingInvoice (#3151)', () => {
+  const stage = (name: string, over: { completedOn?: string; skippedOn?: string; invoiceStep?: boolean } = {}) =>
+    ({ name, completedOn: over.completedOn ?? null, skippedOn: over.skippedOn ?? null, invoiceStep: over.invoiceStep ?? false });
+  it('with an invoice step, only the open stages before it block the invoice', () => {
+    expect(stagesBlockingInvoice([stage('Survey', { completedOn: '2026-11-01' }), stage('Job sheet'), stage('Invoice', { invoiceStep: true }), stage('Client payment')])
+      .map((s) => s.name)).toEqual(['Job sheet']);
+  });
+  it('without an invoice step, every open stage blocks it; a stage marked not needed does not', () => {
+    expect(stagesBlockingInvoice([stage('Survey', { skippedOn: '2026-11-01' }), stage('Job sheet'), stage('Client payment')])
+      .map((s) => s.name)).toEqual(['Job sheet', 'Client payment']);
   });
 });

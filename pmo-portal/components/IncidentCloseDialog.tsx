@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { EntityFormModal, TextArea, Button, Icon } from '@/src/components/ui';
 import { FileInput } from '@/src/components/ui/FormFields';
 import { needsCloseProof } from '@/src/lib/incidents/overdue';
-import type { IncidentRow } from '@/src/lib/db/incidents';
+import { INCIDENT_FILE_ACCEPT, type IncidentRow } from '@/src/lib/db/incidents';
 import { useIncidentEvidenceMutations } from '@/src/hooks/useIncidents';
 
 /**
@@ -72,12 +72,12 @@ export const IncidentCloseDialog: React.FC<{
       <div className="mt-3">
         <FileInput
           ref={input}
-          accept="image/*"
+          accept={INCIDENT_FILE_ACCEPT}
           capture="environment"
           multiple
           hidden
           data-testid="incident-close-photo-input"
-          aria-label={t('close.addPhoto', 'Add close photo')}
+          aria-label={t('close.addPhoto', 'Add close photo or video')}
           onChange={(e) => {
             const picked = Array.from(e.target.files ?? []);
             e.target.value = '';
@@ -86,7 +86,7 @@ export const IncidentCloseDialog: React.FC<{
         />
         <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
           <Icon name="plus" />
-          {t('close.addPhoto', 'Add close photo')}
+          {t('close.addPhoto', 'Add close photo or video')}
         </Button>
         <span className="ml-2 text-control text-muted-foreground">
           {proofRequired ? t('close.proofRequired', 'A close photo is required for a High or Critical issue.') : t('close.proofOptional', 'Optional for this severity.')}

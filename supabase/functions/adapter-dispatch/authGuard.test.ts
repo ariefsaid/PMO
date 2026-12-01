@@ -479,6 +479,7 @@ Deno.test('AC-BUD-003 a budget push authorizes on the ACTIVE ERPNext BINDING, wi
         return { data: false, error: null };
       }
       if (fn === 'org_has_active_erpnext_binding') return { data: true, error: null };
+      if (fn === 'billing_officer_key_held') return { data: false, error: null }; // 2895: no key
       if (fn === 'actor_authorization_state') return { data: { role: 'Finance', active: true }, error: null };
       return { data: null, error: { code: 'P0001', message: `unknown rpc: ${fn}` } };
     },

@@ -17,7 +17,6 @@ import NonWorkingDatesCard from '../NonWorkingDatesCard';
 import OrgAttendanceTarget from '../OrgAttendanceTarget';
 import OrgPerformanceIndices from '../OrgPerformanceIndices';
 import WorkOrderLists from '../WorkOrderLists';
-import WorkOrderCheckTemplate from '../WorkOrderCheckTemplate';
 import WorkOrderCloseoutTemplate from '../WorkOrderCloseoutTemplate';
 import RevenuePlanSettings from '../RevenuePlanSettings';
 import OrgWorkInHandCapacity from '../OrgWorkInHandCapacity';
@@ -52,7 +51,6 @@ export default function ProjectsPanel({ label }: PanelProps) {
         </SettingsGroup>
         <SettingsGroup id="projects-work-orders" title={settingsGroupLabel(t, 'projects-work-orders')}>
           <WorkOrderLists />
-          <WorkOrderCheckTemplate />
           <WorkOrderCloseoutTemplate />
           <ModuleGate module="moduleBillingExtras"><RevenuePlanSettings /></ModuleGate>
           <OrgWorkInHandCapacity />

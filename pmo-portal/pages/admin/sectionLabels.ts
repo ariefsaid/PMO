@@ -13,6 +13,7 @@ export type AdministrationSection =
   | 'modules'
   | 'accounting'
   | 'projects'
+  | 'task-templates'
   | 'plan'
   | 'credits'
   | 'exchange-rates'
@@ -33,6 +34,7 @@ export const SECTION_LABEL_DEFAULTS: Record<AdministrationSection, string> = {
   modules: 'Modules',
   accounting: 'Accounting setup',
   projects: 'Project setup',
+  'task-templates': 'Task templates',
   plan: 'Your plan',
   credits: 'Credits',
   'exchange-rates': 'Exchange rates',
@@ -58,6 +60,7 @@ export const buildSectionLabels = (t: TFunction): Record<AdministrationSection, 
   modules: t('administration:admin.modulesNav', SECTION_LABEL_DEFAULTS.modules),
   accounting: t('admin.nav.accounting', SECTION_LABEL_DEFAULTS.accounting),
   projects: t('admin.nav.projects', SECTION_LABEL_DEFAULTS.projects),
+  'task-templates': t('administration:taskTemplatesNav', SECTION_LABEL_DEFAULTS['task-templates']),
   plan: t('plans:yourPlan.navLabel', SECTION_LABEL_DEFAULTS.plan),
   credits: t('admin.nav.credits', SECTION_LABEL_DEFAULTS.credits),
   'exchange-rates': t('admin.nav.exchangeRates', SECTION_LABEL_DEFAULTS['exchange-rates']),

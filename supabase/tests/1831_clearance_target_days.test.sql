@@ -19,7 +19,7 @@
 --        reddens the role-parity assertions ('AC-CTD-007 an Engineer reads no notice, exactly as no clearance row')
 --   1935 read person_clearance_due's document-tied items from expiry_documents again (invoker)
 --        reddens 'AC-CTD-008 a manager sees a done medical item as done'
---   1935 drop the reader test in clearance_document_done (mut:reader)
+--   2900 drop the reader test in clearance_documents_done (mut:reader)
 --        reddens 'AC-CTD-008 the helper answers no about a person the caller cannot read'
 begin;
 create extension if not exists pgtap;
@@ -294,8 +294,8 @@ select is((select count(*)::int from expiry_documents where id = '28310000-0000-
 reset role;
 -- b04: an Engineer of the same organisation who neither manages nor is this person, so cannot read them.
 select pg_temp.as_user('b04');
-select is(public.clearance_document_done('28310000-0000-0000-0000-000000000e07', '28310000-0000-0000-0000-000000000d02'), false,
-  'AC-CTD-008 the helper answers no about a person the caller cannot read');
+select is((select count(*)::int from public.clearance_documents_done() where person_id = '28310000-0000-0000-0000-000000000e07' and type_id = '28310000-0000-0000-0000-000000000d02'), 0,
+  'AC-CTD-008 the helper answers nothing about a person the caller cannot read');
 reset role;
 
 select * from finish();

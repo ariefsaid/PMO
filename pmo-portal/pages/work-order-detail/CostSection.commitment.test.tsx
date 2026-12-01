@@ -23,3 +23,20 @@ describe('JOB-PU22 the work order cost page says what a receipt is still missing
     expect(screen.getByText('Amount unavailable')).toBeInTheDocument();
   });
 });
+
+describe('#3163 equipment usage totals per machine', () => {
+  const line = (recordId: string, reference: string, quantity: number, unit = 'days') => ({ source: 'equipment_usage', recordId, reference, occurredOn: '2026-12-01', quantity, quantityUnit: unit });
+  it('adds each machine\'s day lines into one total, apart from other machines and units', () => {
+    const lines = [line('a', 'EQ-1 · Loader', 1), line('b', 'EQ-1 · Loader', 1), line('c', 'EQ-2 · Crane', 1), line('d', 'EQ-2 · Crane', 4, 'hours')];
+    const g = { source: 'equipment_usage', totals: [], restricted: false, moneyByRecord: {}, lines, disciplines: [{ disciplineId: 'none', totals: [], lines }] } as never;
+    render(<MemoryRouter><CostSection links={{}} labels={{}} groups={[g]} disciplines={[]} isPending={false} isError={false} onRetry={vi.fn()} moneyPending={false} /></MemoryRouter>);
+    expect(screen.getByTestId('cost-machine-total-EQ-1 · Loader-days')).toHaveTextContent('EQ-1 · Loader: total');
+    expect(screen.getByTestId('cost-machine-total-EQ-1 · Loader-days')).toHaveTextContent(/2\s*days/);
+    expect(screen.getByTestId('cost-machine-total-EQ-2 · Crane-days')).toHaveTextContent(/1\s*day/);
+    expect(screen.getByTestId('cost-machine-total-EQ-2 · Crane-hours')).toHaveTextContent(/4\s*hours/);
+  });
+  it('a source other than equipment usage gets no machine totals', () => {
+    renderIt('goods_receipt');
+    expect(screen.queryByTestId(/cost-machine-total/)).toBeNull();
+  });
+});

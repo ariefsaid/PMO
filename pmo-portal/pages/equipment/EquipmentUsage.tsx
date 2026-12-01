@@ -118,7 +118,15 @@ const EquipmentUsagePage: React.FC = () => {
   const setTab = (next: Tab) => setFilter('tab', next === 'log' ? '' : next);
   const assetFilter = values.asset || null;
   const setAssetFilter = (next: string | null) => setFilter('asset', next ?? '');
-  const [added, setAdded] = useState<Array<{ assetId: string; projectId: string; kind: Kind; attribution: CostAttribution }>>([]);
+  // #3160: a row added by hand has no entry yet, so it survives a reload only if kept here (this tab, this person).
+  const addedKey = `equipment-usage-added:${userId ?? ''}`;
+  const [added, setAdded] = useState<Array<{ assetId: string; projectId: string; kind: Kind; attribution: CostAttribution }>>(() => {
+    try { const raw = sessionStorage.getItem(addedKey); const parsed: unknown = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+  });
+  useEffect(() => {
+    if (!userId) return; // ponytail: an unsigned-in first render keeps what is stored; stale rows with entries are deduped in gridRows
+    try { sessionStorage.setItem(addedKey, JSON.stringify(added)); } catch { /* storage full or blocked: the row just won't survive a reload */ }
+  }, [added, addedKey, userId]);
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
   const [draftRow, setDraftRow] = useState<{ assetId: string | null; projectId: string | null; kind: Kind; attribution: CostAttribution }>({ assetId: null, projectId: null, kind: 'work', attribution: NO_ATTRIBUTION });
@@ -300,9 +308,9 @@ const EquipmentUsagePage: React.FC = () => {
       cell: (r) => r.field === 'quantity'
         ? <span className="font-medium">{assetName(r.assetId)}{r.kind === 'standby' && <span className="ml-1 text-sm font-normal text-muted-foreground">{t('equipment:usage.standby', 'standby')}</span>}<RowAttribution projectId={r.projectId} attribution={r.attribution} /></span>
         : <span className="pl-3 text-sm text-muted-foreground">{r.field === 'fuel_litres' ? t('equipment:usage.fuel', 'Fuel (litres)') : t('equipment:usage.trips', 'Trips')}</span> },
-    { key: 'project', header: t('equipment:usage.columns.project', 'Project'), size: 150, minSize: 110, cell: (r) => r.field === 'quantity' ? <><span>{projectName(r.projectId)}</span></> : null },
+    { key: 'project', header: t('equipment:usage.columns.project', 'Project'), size: 120, minSize: 90, cell: (r) => r.field === 'quantity' ? <><span>{projectName(r.projectId)}</span></> : null },
     ...days.map<Column<GridRow>>((d) => ({
-      key: d, header: <span className={d === today ? 'whitespace-nowrap font-semibold text-foreground' : 'whitespace-nowrap'}>{dayHead(d)}</span>, align: 'num', colClassName: 'px-1', size: 80, minSize: 76,
+      key: d, header: <span className={d === today ? 'whitespace-nowrap font-semibold text-foreground' : 'whitespace-nowrap'}>{dayHead(d)}</span>, align: 'num', colClassName: 'px-1', size: 72, minSize: 68,
       cell: (r) => {
         const entry = byCell.get(cellKey(r.assetId, r.projectId, r.kind, d, r.attribution));
         const unit = entry?.unit ?? assetById.get(r.assetId)?.default_unit ?? 'hours';
@@ -320,7 +328,7 @@ const EquipmentUsagePage: React.FC = () => {
         const unit = rowEntries[0]?.unit ?? assetById.get(r.assetId)?.default_unit ?? 'hours';
         return <span className="whitespace-nowrap tabular-nums">{formatNumberMax2(rowEntries.reduce((s, e) => s + Number(e.quantity), 0))} {unit}</span>;
       } },
-    { key: 'status', header: t('equipment:usage.columns.status', 'Status'), size: 112,
+    { key: 'status', header: t('equipment:usage.columns.status', 'Status'), size: 100,
       cell: (r) => {
         if (r.field !== 'quantity') return null;
         const states = [...new Set(mine.filter((e) => rowKey(e.asset_id, e.project_id, e.kind, entryAttribution(e)) === r.key).map((e) => e.status))];

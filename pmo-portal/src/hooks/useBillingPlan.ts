@@ -3,8 +3,8 @@ import { repositories } from '@/src/lib/repositories';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
 /** #2682 — the billing plan's candidates. Key carries org_id; `projectId` null = every project the viewer can see. */
-export function useBillingPlanCandidates(projectId: string | null, enabled = true) {
-  return useOrgQuery(['billing-plan-candidates', projectId], () => repositories.billingStages.readPlanCandidates(projectId), { enabled });
+export function useBillingPlanCandidates(projectId: string | null, enabled = true, workOrderId?: string) {
+  return useOrgQuery(['billing-plan-candidates', projectId, workOrderId ?? null], () => repositories.billingStages.readPlanCandidates(projectId, workOrderId), { enabled });
 }
 
 /** Assessed but not yet client-accepted quantities, shown in a separate billing-plan group. */

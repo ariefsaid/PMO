@@ -52,6 +52,9 @@ async function dispatch(kind: keyof typeof RECORDS, answer: () => Response) {
     supabaseSelect('profiles', () => jsonResponse({ org_id: ORG_ID })),
     supabaseRpc('domain_owned_by_tier', () => jsonResponse(true)),
     supabaseRpc('actor_authorization_state', () => jsonResponse({ role: 'Admin', active: true })),
+    // 2895: the caller holds no billing_officer key (the dispatch asks before a payment, receipt, invoice cancel or journal).
+    supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
+    supabaseRpc('billing_officer_key_held', () => jsonResponse(false)),
     supabaseRpc('pre_cutover_procurement', (call) => { checks.push(call.bodyJson); return answer(); }),
   ];
   return await withFetchMock(routes, async ({ calls }) => {

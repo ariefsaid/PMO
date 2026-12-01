@@ -35,6 +35,7 @@ async function dispatch(record: Record<string, unknown>, corruptDigest = false, 
     const table = path.split('/').at(-1);
     if (path.startsWith('/rest/v1/rpc/')) {
       if (table === 'actor_authorization_state') return jsonResponse({ role: 'Project Manager', active: true });
+      if (table === 'actor_holds_job_role' || table === 'billing_officer_key_held') return jsonResponse(false); // 2895: no billing_officer key
       if (table === 'domain_owned_by_tier' || table === 'org_has_active_erpnext_binding') return jsonResponse(true);
       if (table === 'pre_cutover_procurement') return jsonResponse(false); // ECA-4: a purchase ordered after the connection
       if (table === 'linked_step_state') return jsonResponse('not_applicable');

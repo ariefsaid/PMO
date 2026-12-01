@@ -385,7 +385,7 @@ const PRELOAD_RULES: PreloadRule[] = [
   // #3243: the section's panel is its own chunk, so the URL starts BOTH downloads here rather than the
   // panel's one render after the shell — a cold open fetches shell and panel together.
   { path: '/administration/scheduled-reports', preload: () => { preloadAdministrationSection('scheduled-reports'); }, chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
-  { path: '/administration/:section', preload: ({ section }) => { preloadAdministrationSection(section); }, chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
+  { path: '/administration/:section', preload: ({ section }) => { preloadAdministrationSection(section); }, chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks'] },
   { path: '/administration', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
   { path: '/finance', chunks: [FinanceHubPage], namespaces: ['finance', 'financeHub'] },
   { path: '/finance/receivables', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'commonPages'] },
@@ -536,11 +536,22 @@ const AdministrationEntryRedirect: React.FC = () => {
   return <Navigate to={target} replace />;
 };
 
-export const FinanceAccessRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+// 2895: the billing board and billing plan gate on billingWork, so the Billing Officer job role reaches them without the rest of Finance.
+export const FinanceAccessRoute: React.FC<{ children: React.ReactNode; entity?: 'finance' | 'billingWork' }> = ({ children, entity = 'finance' }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const may = usePermission();
-  if (!may('view', 'finance')) {
+  if (!may('view', entity)) {
+    return <AccessDenied title={t('financeHub:hub.noAccessTitle', 'Finance')} sub={t('financeHub:hub.noAccessDescription', 'Finance is available to Finance, Executive and Admin roles.')} onBack={() => navigate('/')} />;
+  }
+  return <>{children}</>;
+};
+
+export const BillingPlanAccessRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const may = usePermission();
+  if (!may('view', 'billingPlan')) {
     return <AccessDenied title={t('financeHub:hub.noAccessTitle', 'Finance')} sub={t('financeHub:hub.noAccessDescription', 'Finance is available to Finance, Executive and Admin roles.')} onBack={() => navigate('/')} />;
   }
   return <>{children}</>;
@@ -700,8 +711,8 @@ export const appRouteConfig: RouteObject[] = [
   // Finance section. Each area has one canonical URL; Statements keeps its existing page.
   { path: '/finance', element: <FinanceAccessRoute><FinanceHubPage /></FinanceAccessRoute> },
   { path: '/finance/receivables', element: <FinanceAccessRoute><FeatureRoute feature="revenue" element={<ReceivablesPage />} /></FinanceAccessRoute> },
-  { path: '/finance/billing-board', element: <FinanceAccessRoute><FeatureRoute feature="revenue" element={<BillingBoardPage />} /></FinanceAccessRoute> },
-  { path: '/finance/billing-plan', element: <FinanceAccessRoute><FeatureRoute feature="revenue" element={<BillingPlanPage />} /></FinanceAccessRoute> },
+  { path: '/finance/billing-board', element: <FinanceAccessRoute entity="billingWork"><FeatureRoute feature="revenue" element={<BillingBoardPage />} /></FinanceAccessRoute> },
+  { path: '/finance/billing-plan', element: <BillingPlanAccessRoute><FeatureRoute feature="revenue" element={<BillingPlanPage />} /></BillingPlanAccessRoute> },
   { path: '/finance/payables', element: <FinanceAccessRoute><FeatureRoute feature="procurement" element={<PayablesPage />} /></FinanceAccessRoute> },
   { path: '/finance/reports', element: <FinanceAccessRoute><FeatureRoute feature="management_pack" element={<ManagementPackPage />} /></FinanceAccessRoute> },
   { path: '/finance/work-in-hand', element: <WorkInHandAccessRoute><FeatureRoute feature="revenue" element={<WorkInHandPage />} /></WorkInHandAccessRoute> },

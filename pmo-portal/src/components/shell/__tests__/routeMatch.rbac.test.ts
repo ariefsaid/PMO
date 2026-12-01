@@ -16,13 +16,13 @@ import { UserRole } from '../../../../types';
 describe('modulesForRole (AC-W3-N3 + AC-W3-N4)', () => {
   // ── AC-W3-N3 ─────────────────────────────────────────────────────────────
 
-  it('Finance area is navigable only to Executive, Finance and Admin roles', () => {
+  it('Finance area is navigable to Executive, Finance and Admin; PM and Engineer only the gated billing plan', () => {
     const destinations = ['/finance', '/finance/billing-board', '/finance/receivables', '/finance/payables', '/finance/reports', '/finance/statements'];
     for (const role of [UserRole.Admin, UserRole.Executive, UserRole.Finance]) {
       expect(modulesForRole(role).filter((module) => module.module.startsWith('finance')).map((module) => module.path)).toEqual(destinations);
     }
-    expect(modulesForRole(UserRole.ProjectManager).some((module) => module.module.startsWith('finance'))).toBe(false);
-    expect(modulesForRole(UserRole.Engineer).some((module) => module.module.startsWith('finance'))).toBe(false);
+    expect(modulesForRole(UserRole.ProjectManager).filter((module) => module.module.startsWith('finance')).map((module) => [module.path, module.permission])).toEqual([['/finance/billing-plan', ['view', 'billingPlan']]]);
+    expect(modulesForRole(UserRole.Engineer).filter((module) => module.module.startsWith('finance')).map((module) => [module.path, module.permission])).toEqual([['/finance/billing-plan', ['view', 'billingPlan']]]);
   });
 
   it('AC-W3-N3: Engineer does NOT see Sales Pipeline in Navigate', () => {

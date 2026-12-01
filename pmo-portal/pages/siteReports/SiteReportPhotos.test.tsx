@@ -63,8 +63,17 @@ beforeEach(() => {
 });
 
 describe('#2897 photos on a submitted site report', () => {
-  it('a submitted report offers no upload control on any path, even if the caller passes canWrite', () => {
+  it('#3162 a submitted report offers the paper-form photo only, so the validator is not blocked', async () => {
+    h.m.uploadPhoto.mutateAsync.mockResolvedValue(undefined);
     renderPhotos(report('submitted'));
+    expect(screen.getByRole('button', { name: 'Photo of paper form' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Other photo' })).not.toBeInTheDocument();
+    await userEvent.upload(screen.getByTestId('dsr-photo-input'), new File(['x'], 'form.png', { type: 'image/png' }));
+    expect(h.m.uploadPhoto.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ kind: 'paper_form' }));
+  });
+
+  it('a validated report offers no upload control on any path, even if the caller passes canWrite', () => {
+    renderPhotos(report('validated'));
     expect(screen.queryByRole('button', { name: 'Photo of paper form' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Other photo' })).not.toBeInTheDocument();
     // The hidden file input carries an aria-label, so it stays reachable while the buttons are
@@ -75,6 +84,7 @@ describe('#2897 photos on a submitted site report', () => {
   it('closes the retry path when the report is submitted after an upload failed', async () => {
     h.m.uploadPhoto.mutateAsync.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const { updateReport } = renderPhotos(report('draft'));
+    await userEvent.click(screen.getByRole('button', { name: 'Other photo' }));
     await userEvent.upload(screen.getByTestId('dsr-photo-input'), new File(['x'], 'photo.png', { type: 'image/png' }));
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
 

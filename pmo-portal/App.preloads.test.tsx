@@ -76,7 +76,7 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     ['/', ['dashboard', 'home']],
     ['/procurement', ['procurement', 'procurementList']],
     ['/finance/receivables', ['finance', 'financeHub', 'commonPages']],
-    ['/administration/users', ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages']],
+    ['/administration/users', ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks']],  // #3194: the Task templates section
     ['/settings/profile', ['profilePreferences']],
     ['/stock/ledger', ['stock']],
   ])('%s preloads %j', (route, expected) => {

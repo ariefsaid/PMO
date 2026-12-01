@@ -63,7 +63,7 @@ function recoveryWorld(args: { account?: string; mapAccount?: string; activatedA
       };
       return q;
     },
-    rpc: (fn: string) => Promise.resolve({ data: fn === 'actor_authorization_state' ? { role: 'Admin', active: true } : true, error: null }),
+    rpc: (fn: string) => Promise.resolve({ data: fn === 'actor_authorization_state' ? { role: 'Admin', active: true } : fn !== 'billing_officer_key_held', error: null }),
   } as unknown as SupabaseClient;
   return { client, payload, outbox };
 }

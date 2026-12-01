@@ -20,7 +20,7 @@ import { SECTION_PANELS } from './admin/panels';
 export type { AdministrationSection } from './admin/sectionLabels';
 
 /** Canonical section order (Task 4/6): the four organization destinations, then the Operator-only pair. */
-const ORGANIZATION_SECTIONS: AdministrationSection[] = ['users', 'people', 'document-types', 'integrations', 'modules', 'accounting', 'projects', 'plan', 'credits', 'terminology', 'document-categories', 'exchange-rates'];
+const ORGANIZATION_SECTIONS: AdministrationSection[] = ['users', 'people', 'document-types', 'integrations', 'modules', 'accounting', 'projects', 'task-templates', 'plan', 'credits', 'terminology', 'document-categories', 'exchange-rates'];
 const OPERATOR_SECTIONS: AdministrationSection[] = ['usage', 'features'];
 /** #1271: Finance's second destination, beside Exchange rates. Admin/Executive reach cost attribution inside Accounting setup, so it is not in their nav. */
 const FINANCE_SECTIONS: AdministrationSection[] = ['people', 'document-types', 'exchange-rates', 'cost-attribution'];
@@ -30,7 +30,7 @@ const ALL_SECTIONS: AdministrationSection[] = [...ORGANIZATION_SECTIONS, 'cleara
 type NavGroup = 'access' | 'setup' | 'connections' | 'plan';
 const NAV_GROUPS: ReadonlyArray<{ id: NavGroup; sections: ReadonlyArray<AdministrationSection> }> = [
   { id: 'access', sections: ['users', 'people', 'document-types', 'clearance'] },
-  { id: 'setup', sections: ['modules', 'accounting', 'projects', 'terminology', 'document-categories', 'exchange-rates', 'cost-attribution'] },
+  { id: 'setup', sections: ['modules', 'accounting', 'projects', 'task-templates', 'terminology', 'document-categories', 'exchange-rates', 'cost-attribution'] },
   { id: 'connections', sections: ['integrations', 'scheduled-reports'] },
   { id: 'plan', sections: ['plan', 'credits'] },
 ];
@@ -238,6 +238,7 @@ const Administration: React.FC = () => {
   const canFx = may('view', 'fxRate');
   const canManageCostAttribution = may('manage', 'costAttribution');
   const canManageDocumentCategories = may('manage', 'documentCategory');
+  const canManageTaskTemplates = may('manage', 'taskTemplate');
   const canViewCostAttribution = isAdminViewer || canManageCostAttribution;
   const isFinance = realRole === 'Finance';
   const isOperator = operatorMembership.isOperator;
@@ -275,7 +276,9 @@ const Administration: React.FC = () => {
         // "Your plan" is the org Admin's read-only page (FR-PLN-014); an Operator reaches it too.
         .filter((id) => id !== 'plan' || isAdminViewer || isOperator)
         // #2579: document categories are an Admin-only page; the nav entry is not rendered for anyone else.
-        .filter((id) => id !== 'document-categories' || canManageDocumentCategories),
+        .filter((id) => id !== 'document-categories' || canManageDocumentCategories)
+        // #3194: task templates are an Admin-only page.
+        .filter((id) => id !== 'task-templates' || canManageTaskTemplates),
       ...(showClearance ? ['clearance' as const] : []),
       ...(canViewCostAttribution ? ['cost-attribution' as const] : []),
       ...(canManageScheduledReports ? ['scheduled-reports' as const] : []),

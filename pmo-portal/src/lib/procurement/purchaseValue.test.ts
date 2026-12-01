@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { purchaseHasValue } from './purchaseValue';
+import { hasPayableBill, invoicedById, purchaseHasValue } from './purchaseValue';
 
 const EMPTY = { items: [], purchase_requests: [], purchase_orders: [], invoices: [], payments: [], quotations: [] };
 
@@ -23,5 +23,25 @@ describe('purchaseHasValue', () => {
   });
   it('records with a zero or missing amount do not', () => {
     expect(purchaseHasValue({ ...EMPTY, invoices: [{ amount: 0 }, { amount: null }, {}] })).toBe(false);
+  });
+});
+
+describe('hasPayableBill', () => {
+  it('AC-PAR-016 a payable bill is a live one with an amount, as the payment step requires', () => {
+    expect(hasPayableBill([{ amount: 450000 }])).toBe(true);
+    expect(hasPayableBill([{ amount: null }])).toBe(false);
+    expect(hasPayableBill([{ amount: 450000, voided_at: '2026-11-30' }])).toBe(false);
+    expect(hasPayableBill([{ amount: 450000, erp_docstatus: 2 }])).toBe(false);
+    expect(hasPayableBill([{ amount: 450000, erp_cancelled_at: '2026-11-30' }])).toBe(false);
+    expect(hasPayableBill([{ amount: null }, { amount: 0 }])).toBe(true);
+    expect(hasPayableBill(undefined)).toBe(false);
+  });
+});
+
+describe('invoicedById', () => {
+  it('AC-PAR-013 the person who marked the purchase invoiced (recording its bill does it too) is the bill recorder the payment refuses', () => {
+    expect(invoicedById([{ to_status: 'Received', actor_id: 'a' }, { to_status: 'Vendor Invoiced', actor_id: 'pa' }])).toBe('pa');
+    expect(invoicedById([{ to_status: 'Received', actor_id: 'a' }])).toBeNull();
+    expect(invoicedById(undefined)).toBeNull();
   });
 });

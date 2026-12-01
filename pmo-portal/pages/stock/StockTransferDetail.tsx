@@ -11,7 +11,8 @@ import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
-import { useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
+import { useMyStockLocations, useMySupervisedSites, useStockItems, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
+import { usePermission } from '@/src/auth/usePermission';
 import { useDeliveryNoteSettings } from '@/src/hooks/useMaterialRequests';
 import { useStockTags } from '@/src/hooks/useStockSiteWork';
 import { useProofStatus, useStockTransfer, useTransferConfirmations, useTransferRefresh, useTransferSettings } from '@/src/hooks/useStockTransfers';
@@ -57,6 +58,9 @@ const StockTransferDetail: React.FC = () => {
   const warehouses = useStockWarehouses(true);
   const units = useStockUnits(true);
   const profiles = useAssignableProfiles();
+  const mineLocations = useMyStockLocations();
+  const supervisedSites = useMySupervisedSites();
+  const may = usePermission();
   const [counts, setCounts] = useState<Record<string, Count>>({});
   const [handover, setHandover] = useState<HandoverValue>(emptyHandover());
   const [withHandover, setWithHandover] = useState(false);
@@ -79,13 +83,26 @@ const StockTransferDetail: React.FC = () => {
   const item = (l: StockTransferLine) => { const i = itemById.get(l.itemId); return l.itemName ?? (i ? `${i.code} - ${i.name}` : ''); };
   const viewOnly = realRole !== effectiveRole;
   const isAdmin = realRole === 'Admin';
-  const countOf = (l: StockTransferLine): Count => counts[l.id] ?? { counted: l.qtySent, accepted: l.qtySent, reason: '', quality: '' };
+  // 2886: the supervisor files, the keeper posts. A site supervisor who is not the destination's keeper, the addressed receiver or an
+  // Admin records a count of a delivery to their site; the keeper (or the named receiver) receives it, starting from that count.
+  const isReceiver = isAdmin || (!!me?.id && me.id === transfer.toUserId) || mineLocations.keeps(transfer.toWarehouseId);
+  const countOnly = !isReceiver && (supervisedSites.data ?? []).includes(transfer.toWarehouseId);
+  const siteCounts = transfer.siteCounts ?? [];
+  const myCount = siteCounts.find((c) => c.countedBy === me?.id);
+  const siteLine = (l: StockTransferLine) => siteCounts.at(-1)?.lines.find((x) => x.lineId === l.id);
+  const countOf = (l: StockTransferLine): Count => counts[l.id]
+    ?? { counted: siteLine(l)?.counted ?? l.qtySent, accepted: siteLine(l)?.accepted ?? l.qtySent, reason: '', quality: '' };
   const setCount = (l: StockTransferLine, patch: Partial<Count>) => setCounts((c) => ({ ...c, [l.id]: { ...countOf(l), ...patch } }));
   const rules = new Set<ProofRule>(transfer.lines.map((l) => { const tag = tagById.get(itemById.get(l.itemId)?.tag_id ?? ''); return l.proofRule ?? (tag ? ruleOf(tag as never) : 'none'); }).filter((r) => r !== 'none'));
   const needsProof = rules.size > 0;
   const blocking = needsProof && settings.data?.proofTiming !== 'may_follow';
   const proofRow = (proof.data ?? []).find((p) => p.movementId === transfer.id);
   const openShort = openShortfalls(transfer);
+  // A shortfall is settled by a party to the transfer (stock_transfer_actor_ok 'any'): a named keeper of the source, a keeper of the
+  // destination, the sender or the addressed receiver. A site supervisor who only counted the delivery leaves it to them (2886).
+  const isParty = me?.id === transfer.sentBy || (!!me?.id && me.id === transfer.toUserId)
+    || mineLocations.ids.has(transfer.fromWarehouseId) || mineLocations.keeps(transfer.toWarehouseId);
+  const canResolve = may('resolve', 'stockTransfer', { record: { viewOnly, isParty } });
   const mine = me?.id === transfer.sentBy;
   // The sender never counts their own shipment (a second person recounts); only an Admin may, and the database audits it (STK_SELF_RECEIVE).
   const canCount = !mine || isAdmin;
@@ -108,19 +125,19 @@ const StockTransferDetail: React.FC = () => {
   const receive = () => run(async () => {
     const confirmation = withHandover ? await buildConfirmation(me!.org_id, transfer.id, handover, 'receive') : null;
     await repo.receive(transfer.id, transfer.lines.map((l) => { const c = countOf(l); return { lineId: l.id, counted: normalizeDecimal(c.counted), accepted: normalizeDecimal(c.accepted), rejectReason: c.reason, qualityResult: c.quality === '' ? null : c.quality }; }), confirmation);
-  }, t('transfers.receivedToast'));
+  }, countOnly ? t('transfers.countRecordedToast') : t('transfers.receivedToast'));
   const addProof = () => run(async () => {
     const stage = transfer.status === 'Sent' ? 'send' : 'receive';
     await repo.recordHandover(transfer.id, { ...(await buildConfirmation(me!.org_id, transfer.id, late, stage)), stage });
   }, t('transfers.proofAddedToast'));
   const valid = transfer.lines.every((l) => { const c = countOf(l); return c.counted !== '' && c.accepted !== '' && (!(l.needsQualityCheck ?? flagged(itemById.get(l.itemId))) || c.quality !== ''); });
-  const canSubmit = valid && !busy && (!withHandover || isHandoverComplete(handover)) && (!blocking || (withHandover && isHandoverComplete(handover)));
+  const canSubmit = valid && !busy && (countOnly || ((!withHandover || isHandoverComplete(handover)) && (!blocking || (withHandover && isHandoverComplete(handover)))));
 
   const unitOf = (l: StockTransferLine) => unitCode.get(itemById.get(l.itemId)?.unit_id ?? '') ?? '';
   const qty = (v: string | null | undefined, l: StockTransferLine) => v === null || v === undefined
     ? <span className="text-muted-foreground">—</span>
     : <span className="whitespace-nowrap tabular-nums">{formatQuantity(v, loc)}{unitOf(l) && <span className="text-muted-foreground"> {unitOf(l)}</span>}</span>;
-  const receiving = transfer.status === 'Sent' && !viewOnly && canCount;
+  const receiving = transfer.status === 'Sent' && !viewOnly && canCount && !(countOnly && myCount);
   const rejectedOf = (c: Count) => Number(normalizeDecimal(c.counted) || 0) - Number(normalizeDecimal(c.accepted) || 0);
   const shortOf = (l: StockTransferLine, c: Count) => Number(l.qtySent) - Number(normalizeDecimal(c.counted) || 0);
   const flaggedLine = (l: StockTransferLine) => l.needsQualityCheck ?? flagged(itemById.get(l.itemId));
@@ -185,6 +202,15 @@ const StockTransferDetail: React.FC = () => {
       <RecordStack>
         <FormErrorStrip>{error || undefined}</FormErrorStrip>
         {transfer.status === 'Sent' && !viewOnly && !canCount && <p className="panel-card p-[var(--panel-inset)] text-control" role="status">{t('transfers.senderWaits')}</p>}
+        {transfer.status === 'Sent' && siteCounts.length > 0 && (
+          <div className="panel-card space-y-1 p-[var(--panel-inset)] text-control" role="status" data-testid="transfer-site-counts">
+            {countOnly && myCount && <p className="font-medium text-foreground">{t('transfers.siteCountWaits')}</p>}
+            {siteCounts.map((c) => (
+              <p key={c.countedBy}>{t('transfers.siteCounted', { name: person(c.countedBy), at: formatDecisionDateTime(new Date(c.countedAt)),
+                lines: c.lines.map((x) => { const l = transfer.lines.find((y) => y.id === x.lineId); return l ? `${item(l)} ${formatQuantity(x.counted, loc)} / ${formatQuantity(l.qtySent, loc)}` : ''; }).filter(Boolean).join(', ') })}</p>
+            ))}
+          </div>
+        )}
 
         {receiving ? (
           <form onSubmit={(e) => { e.preventDefault(); if (canSubmit) void receive(); }} noValidate>
@@ -200,11 +226,13 @@ const StockTransferDetail: React.FC = () => {
                   {short > 0 && <p className="text-control">{t('transfers.shortNote', { qty: [formatQuantity(String(short), loc), unitOf(l)].filter(Boolean).join(' ') })}</p>}
                 </div>); })}</div>}
               <div className="space-y-4 border-t border-border p-[var(--panel-inset)]">
+                {countOnly ? <p className="text-control">{t('transfers.countOnlyNote')}</p> : <>
                 {needsProof && <p className="text-control">{blocking ? t('proof.requiredNow', { rules: [...rules].map((r) => t(`proof.rule.${r}`)).join(', ') }) : t('proof.mayFollow')}</p>}
                 <Checkbox label={t('handover.confirmNow')} checked={withHandover || blocking} disabled={blocking} onChange={(c) => setWithHandover(c === true)}>{t('handover.confirmNow')}</Checkbox>
                 {(withHandover || blocking) && <HandoverCapture idPrefix="receive" value={handover} onChange={(v) => { setHandover(v); setWithHandover(true); }} signerName={me?.full_name ?? ''} proofs={['in_app', 'paper']} />}
+                </>}
                 <div className="fixed inset-x-0 bottom-[var(--phone-nav-height)] z-20 border-t border-border bg-card p-3 md:static md:border-0 md:bg-transparent md:p-0">
-                  <Button variant="primary" type="submit" disabled={!canSubmit} loading={busy} className="max-md:w-full">{t('transfers.receiveAction')}</Button>
+                  <Button variant="primary" type="submit" disabled={!canSubmit} loading={busy} className="max-md:w-full">{countOnly ? t('transfers.recordCountAction') : t('transfers.receiveAction')}</Button>
                 </div>
               </div>
             </RecordSection>
@@ -215,7 +243,7 @@ const StockTransferDetail: React.FC = () => {
           </RecordSection>
         )}
 
-        {transfer.status === 'Received' && openShort.length > 0 && !viewOnly && (
+        {transfer.status === 'Received' && openShort.length > 0 && canResolve && (
           <RecordSection title={t('transfers.shortfalls')} className="bg-waiting-surface">
             <div className="space-y-4">
               <div className="max-w-md"><TextField id="short-reason" label={t('transfers.shortReason')} value={reason} onChange={setReason} /></div>
