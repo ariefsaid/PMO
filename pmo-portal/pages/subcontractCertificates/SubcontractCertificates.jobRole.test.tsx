@@ -14,7 +14,7 @@ import { ToastProvider } from '@/src/components/ui';
 const h = vi.hoisted(() => ({
   rows: [] as unknown[], hasMore: false, realRole: 'Finance',
   prepare: { mutate: vi.fn(), isPending: false }, setRate: { mutate: vi.fn(), isPending: false },
-  currentUser: { id: 'u-finance', org_id: 'o1', built_in_role: 'finance_officer' } as { id: string; org_id?: string } | null,
+  currentUser: { id: 'u-finance', org_id: 'o1', built_in_role: 'finance_officer' } as { id: string; org_id?: string; built_in_role?: string } | null,
   exportXlsx: vi.fn(),
   certificateArgs: {} as Record<string, unknown>,
 }));
