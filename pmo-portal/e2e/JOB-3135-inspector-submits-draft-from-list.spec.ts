@@ -32,7 +32,7 @@ test('JOB-3135 the inspector submits their Draft purchase for approval from the 
   const row = page.getByRole('row', { name: new RegExp(run) });
   await row.getByRole('button', { name: 'Row actions' }).click();
   await page.getByRole('menuitem', { name: 'Submit for approval' }).click();
-  await expect(page.getByText('Submitted for approval')).toBeVisible();
+  await expect(page.getByText('Submitted for approval', { exact: true })).toBeVisible();
   await page.goto(purchase.url);
   await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested');
 });

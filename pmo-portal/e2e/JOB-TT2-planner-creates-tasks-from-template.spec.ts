@@ -60,9 +60,10 @@ test('AC-TTPL-004 a planner creates a work order\'s tasks from a template', asyn
     }
     const first = page.locator('table tbody tr').filter({ has: page.getByRole('button', { name: `Open task ${run} mobilise crew` }) });
     await expect(first).toContainText(`${run}-responsible`);
-    await expect(first).toContainText('3 Dec');
+    // A parent's date column rolls up its subtasks (the permit subtask has no timing), so the date is read on the leaf: start 1 Dec + 3, takes 1 day.
     const coat = page.locator('table tbody tr').filter({ has: page.getByRole('button', { name: `Open task ${run} first coat` }) });
     await expect(coat).toContainText(`${run}-pm`);
+    await expect(coat).toContainText('5 Dec');
     // The order between the copies: the coat starts after the crew is mobilised.
     await page.getByRole('button', { name: `Open task ${run} first coat` }).click();
     await expect(page.getByText('Depends on').locator('..')).toContainText(`${run} mobilise crew`);

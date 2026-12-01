@@ -54,7 +54,14 @@ export async function jobRoleUser({
       // Approvals and other journey steps notify the user; the notification would block the profile delete.
       ok('notification cleanup', await service.from('notifications').delete().eq('owner_id', id));
       releaseProfileReferences(id);
-      ok('profile cleanup', await service.from('profiles').delete().eq('id', id));
+      // Another journey in the same organisation can notify this holder between the two steps (a purchase submitted for approval
+      // reaches every holder of the role): delete the notices again and retry the profile once.
+      let gone = await service.from('profiles').delete().eq('id', id);
+      if (gone.error) {
+        await service.from('notifications').delete().eq('owner_id', id);
+        gone = await service.from('profiles').delete().eq('id', id);
+      }
+      ok('profile cleanup', gone);
       ok('login cleanup', await service.auth.admin.deleteUser(id));
     },
   };

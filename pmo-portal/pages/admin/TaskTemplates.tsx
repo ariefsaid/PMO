@@ -220,7 +220,7 @@ const TemplateEditor: React.FC<{ id: string | null; onClose: () => void }> = ({ 
                           <Icon name="chev" className="rotate-90" />
                         </Menu.Trigger>
                         <Menu.Portal>
-                          <Menu.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={12} className="z-[60]">
+                          <Menu.Positioner side="bottom" align="start" sideOffset={4} collisionPadding={12} className="z-[820]">
                             <Menu.Popup className={cn(menuPopupClass, 'max-h-72 min-w-[220px] overflow-y-auto')} style={menuPopupOrigin}>
                               {others.map((o) => (
                                 <Menu.CheckboxItem key={o.key} closeOnClick={false} className={menuItemClass}

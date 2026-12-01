@@ -17,7 +17,7 @@ test('JOB-3160 an added equipment row with no hours typed is still there after a
     projectId = need('project', await admin.from('projects').insert({ org_id: ORG_ID, name: `${run} P`, status: 'Ongoing Project', project_manager_id: PM_ID }).select('id').single()).id;
     assetId = need('asset', await admin.from('equipment_assets').insert({ org_id: ORG_ID, code: run, name: run, default_unit: 'hours' }).select('id').single()).id;
     await signIn(page, 'engineer@acme.test');
-    await page.goto('/equipment/usage');
+    await page.goto('/equipment?view=hours');
     await page.getByRole('button', { name: 'Add row' }).click();
     await pickComboboxOption(page, page, /^Equipment/, new RegExp(run));
     await pickComboboxOption(page, page, /^Project/, new RegExp(`${run} P$`));
