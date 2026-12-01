@@ -45,9 +45,13 @@ export function projectWorkOrderPanelsQuery(
         qc.setQueryData(['discipline-revenue', orgId, projectId], read.disciplineRevenue);
         qc.setQueryData(['earned-billed', orgId, projectId], read.earnedBilled);
       }
-      if (flags.revenue && read.revenueSettings) qc.setQueryData(['revenue-plan-settings', orgId], read.revenueSettings);
-      if (flags.revenue && read.revenuePlan) qc.setQueryData(['revenue-plan', orgId, 'project', projectId], read.revenuePlan);
-      if (flags.revenue && read.dailyTarget) qc.setQueryData(['revenue-plan', orgId, 'daily-target', 'project', projectId], read.dailyTarget);
+      if (flags.revenue) {
+        // A null here is the read's own answer (no settings row means off with Monday to Friday; a project with no plan
+        // has no figures), so the panels find it cached instead of asking the same two questions again.
+        qc.setQueryData(['revenue-plan-settings', orgId], read.revenueSettings ?? { enabled: false, workingWeekdays: [1, 2, 3, 4, 5] });
+        qc.setQueryData(['revenue-plan', orgId, 'project', projectId], read.revenuePlan);
+        qc.setQueryData(['revenue-plan', orgId, 'daily-target', 'project', projectId], read.dailyTarget);
+      }
       return read;
     },
     enabled: Boolean(orgId && projectId) && (flags.cost || flags.discipline || flags.revenue),

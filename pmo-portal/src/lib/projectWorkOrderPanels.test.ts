@@ -49,4 +49,6 @@ it('seeds nothing for a section the caller may not read', async () => {
   expect(qc.getQueryData(['work-order-plan-vs-actual', ORG, PROJECT])).toBeUndefined();
   expect(qc.getQueryData(['cost-disciplines', ORG])).toBeUndefined();
   expect(qc.getQueryData(['org-setting', ORG, 'disciplineProfit'])).toBeUndefined();
+  expect(qc.getQueryData(['revenue-plan-settings', ORG])).toBeUndefined();
+  expect(qc.getQueryData(['revenue-plan', ORG, 'daily-target', 'project', PROJECT])).toBeUndefined();
 });

@@ -89,8 +89,11 @@ set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000a3","rol
 select is(project_work_order_panels('29550000-0000-0000-0000-0000000000c1', true, true, true),
   pg_temp.legacy_panels('29550000-0000-0000-0000-0000000000c1', true, true, true), 'Finance: parity');
 set local request.jwt.claims='{"sub":"29550000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-select is(jsonb_array_length(project_work_order_panels('29550000-0000-0000-0000-0000000000c1', true, true, true)->'workOrders'), 0,
-  'other organisation: no foreign work orders');
+-- A project id outside the caller's organisation is refused by the money functions the sections call (they answer
+-- "project not found"), which fails the whole call: the client then renders the panels' own reads, so no row is
+-- exposed and nothing is silently empty.
+select throws_ok($$select project_work_order_panels('29550000-0000-0000-0000-0000000000c1', true, true, true)$$,
+  'P0002', null, 'other organisation: a foreign project is refused, never emptied');
 select is(project_work_order_panels('29550000-0000-0000-0000-0000000000c2', true, true, true),
   pg_temp.legacy_panels('29550000-0000-0000-0000-0000000000c2', true, true, true), 'other organisation: own project parity');
 reset role;
