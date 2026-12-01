@@ -81,6 +81,7 @@ vi.mock('@/src/hooks/useDocuments', () => ({
 
 vi.mock('../tabs/BudgetTab', () => ({ default: () => <div>Budget surface</div> }));
 vi.mock('../tabs/ProcurementTab', () => ({ default: () => <div>Procurement surface</div> }));
+vi.mock('../tabs/IssuesTab', () => ({ default: () => <div>Issues surface</div> }));
 vi.mock('../tabs/TasksTab', () => ({ default: () => <div>Tasks surface</div> }));
 vi.mock('../tabs/DocumentsTab', () => ({ default: () => <div>Documents surface</div> }));
 vi.mock('../tabs/WorkOrdersTab', () => ({
