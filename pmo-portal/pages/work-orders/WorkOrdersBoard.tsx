@@ -5,7 +5,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, buttonClasses, cn, DataTable, GateNotice, Icon, FilterBar, ListPage, ProgressBar, SelectField, StatTiles, StatusPill, useUrlFilters,
+  Button, buttonClasses, cn, DataTable, GateNotice, Icon, FilterBar, ListPage, ProgressBar, StatTiles, StatusPill, useUrlFilters,
   type Column, type FilterBarFilter, type RowMenuItem, type StatTile,
 } from '@/src/components/ui';
 import { ExportButton } from '@/src/components/export/ExportButton';
@@ -29,6 +29,7 @@ import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoic
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { dropBlankColumns } from '@/src/components/ui/dataTableColumns';
 import { WorkOrderImport } from '../project-detail/WorkOrderImport';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 const STATUSES: WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
 const FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo', 'groupBy'] as const;
@@ -126,6 +127,20 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     const used = new Set(rows.flatMap((r) => r.disciplineIds));
     return disciplines.filter((d) => used.has(d.id));
   }, [rows, disciplines]);
+  const projectFilterDefs = useMemo<ListFilterDef[]>(() => [
+    ...(usedDisciplines.length > 0 ? [{
+      key: 'discipline',
+      label: t('all.filter.discipline', 'Discipline'),
+      kind: 'select' as const,
+      options: usedDisciplines.map((discipline) => ({ value: discipline.id, label: discipline.name })),
+    }] : []),
+    ...(projectId && rows.length > 0 ? [{
+      key: 'wo',
+      label: t('projectBoard.orderFilter', 'Order'),
+      kind: 'select' as const,
+      options: rows.map((row) => ({ value: row.id, label: row.wo_number ?? row.title })),
+    }] : []),
+  ], [projectId, rows, t, usedDisciplines]);
 
   const filters: FilterBarFilter[] = [
     { key: 'status', label: t('all.filter.status', 'Filter by status'), kind: 'segment', semantics: 'tabs',
@@ -301,6 +316,18 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ? bucketWorkOrders(filtered, groupBy === 'area' ? lists.liveAreas : lists.liveGroups,
       (row) => projectOrderMetadata.get(row.id)?.[groupBy === 'area' ? 'area_id' : 'group_id'])
     : null, [filtered, groupBy, lists.liveAreas, lists.liveGroups, projectOrderMetadata]);
+  const groupEntries = groupBy === 'area' ? lists.liveAreas : lists.liveGroups;
+  const groupEntryIds = useMemo(() => new Set(groupEntries.map((entry) => entry.id)), [groupEntries]);
+  const nativeGroupBy = groupBy ? (row: DashboardRow) => {
+    const id = projectOrderMetadata.get(row.id)?.[groupBy === 'area' ? 'area_id' : 'group_id'];
+    return id && groupEntryIds.has(id) ? id : '';
+  } : undefined;
+  const nativeGroupOrder = groupedRows?.map((bucket) => bucket.key ?? '') ?? [];
+  const nativeGroupLabels = useMemo(() => new Map((groupedRows ?? []).map((bucket) => [
+    bucket.key ?? '',
+    bucket.entry?.name ?? (groupBy === 'area' ? t('projectBoard.groupBy.noArea', 'No area') : t('projectBoard.groupBy.noGroup', 'No group')),
+  ])), [groupBy, groupedRows, t]);
+  const nativeGroupCounts = useMemo(() => new Map((groupedRows ?? []).map((bucket) => [bucket.key ?? '', bucket.rows.length])), [groupedRows]);
   const renderTable = (tableRows: DashboardRow[], tableId: string) => (
     <DataTable<DashboardRow>
       rows={tableRows}
@@ -375,6 +402,12 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       } : undefined}
       accessibleName={terms.clientWorkOrder}
       tableId={tableId}
+      groupBy={nativeGroupBy}
+      groupOrder={groupBy ? nativeGroupOrder : undefined}
+      groupLabel={groupBy ? (key) => <>
+        {nativeGroupLabels.get(key) ?? (groupBy === 'area' ? t('projectBoard.groupBy.noArea', 'No area') : t('projectBoard.groupBy.noGroup', 'No group'))}
+        <span className="ml-2 font-normal text-muted-foreground">{nativeGroupCounts.get(key) ?? 0}</span>
+      </> : undefined}
       compactRows
       cardBelow={640}
       state={state}
@@ -390,18 +423,57 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     <ListPage
       title={terms.clientWorkOrder}
       desktopToolbarClassName="max-sm:!grid-cols-[minmax(0,1fr)_auto] max-sm:[&_[data-testid=list-page-action-group]]:col-start-2"
-      hideHeader={Boolean(projectId)}
-      primaryAction={newButton || workInHand ? <div className="flex flex-wrap items-center gap-2">{workInHand}{newButton}</div> : undefined}
+      embedded={Boolean(projectId)}
+      primaryAction={projectId
+        ? (all.isPending || rows.length > 0 ? newButton : undefined)
+        : newButton || workInHand ? <div className="flex flex-wrap items-center gap-2">{workInHand}{newButton}</div> : undefined}
       headingLevel={projectId ? 2 : 1}
       count={all.isPending ? undefined : rows.length}
-      exportAction={<>{projectId && <>
-        {projectCurrency && <WorkOrderImport projectId={projectId} currency={projectCurrency} projectManagerId={projectManagerId} />}
-        {(all.isPending || rows.length > 0) && newButton}
-      </>}<ExportButton rows={filtered} columns={exportColumns} entity="WorkOrders" /></>}
+      exportAction={!projectId && <ExportButton rows={filtered} columns={exportColumns} entity="WorkOrders" />}
+      exportImport={projectId ? {
+        content: <>
+          {projectCurrency && <WorkOrderImport projectId={projectId} currency={projectCurrency} projectManagerId={projectManagerId} />}
+          <ExportButton rows={filtered} columns={exportColumns} entity="WorkOrders" />
+        </>,
+      } : undefined}
+      searchConfig={projectId ? {
+        value: values.q,
+        onChange: (q) => setFilters({ q }),
+        placeholder: t('all.searchShort', 'Search'),
+        ariaLabel: t('all.search', 'Search by number, title or project'),
+        module: 'work-orders',
+        resultCount: filtered.length,
+      } : undefined}
+      viewsConfig={projectId ? {
+        options: [
+          { value: 'all', label: t('all.filter.all', 'All') },
+          ...(filters.find((filter) => filter.key === 'status')?.options ?? []).map((option) => ({ value: option.value, label: option.label })),
+        ],
+        value: values.status || 'all',
+        onChange: (status) => setFilters({ status: status === 'all' ? '' : status }),
+        ariaLabel: t('all.filter.status', 'Filter by status'),
+        semantics: 'tabs',
+      } : undefined}
+      filterBuilder={projectId && projectFilterDefs.length > 0 ? <ListFilterChips
+        defs={projectFilterDefs}
+        values={{ discipline: values.discipline, wo: values.wo }}
+        onChange={(next) => setFilters({ discipline: next.discipline ?? '', wo: next.wo ?? '' })}
+      /> : undefined}
+      groupConfig={projectId && lists.hasLists ? {
+        label: t('projectBoard.groupBy.label', 'Group by'),
+        value: groupBy ?? 'none',
+        onChange: (value) => setFilters({ groupBy: value === 'none' ? '' : value }),
+        options: [
+          { value: 'none', label: t('projectBoard.groupBy.none', 'None') },
+          ...(lists.liveAreas.length > 0 ? [{ value: 'area', label: t('projectBoard.groupBy.area', 'Area') }] : []),
+          ...(lists.liveGroups.length > 0 ? [{ value: 'group', label: t('projectBoard.groupBy.group', 'Group') }] : []),
+        ],
+      } : undefined}
+      showing={projectId && !all.isPending ? { shown: filtered.length, total: projectRows.length } : undefined}
       banner={rows.length > 0 && hasSummary ? (isDesktop
         ? <div className={cn('mb-4', projectId && '[--space-content-inset:var(--panel-inset)]')}>{summary}</div>
         : <details className="mb-4 rounded-md border border-border bg-card"><summary className="cursor-pointer px-4 py-3 text-control font-medium">{t('all.summary', 'Summary')}</summary><div className="px-4 pb-4">{summary}</div></details>) : undefined}
-      filters={(
+      filters={!projectId && (
         <FilterBar
           searchKey="q"
           searchLabel={t('all.search', 'Search by number, title or project')}
@@ -417,39 +489,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         />
       )}
     >
-      {projectId && <div className="flex flex-wrap items-end gap-2">
-        <SelectField
-          label={t('projectBoard.orderFilter', 'Order')}
-          value={values.wo || 'all'}
-          onChange={(value) => setFilters({ wo: value === 'all' ? '' : value })}
-          options={[{ value: 'all', label: t('projectBoard.allOrders', 'All orders') }, ...rows.map((row) => ({ value: row.id, label: row.wo_number ?? row.title }))]}
-          wrapperClassName="min-w-[190px] flex-1 gap-1 sm:flex-none"
-          aria-label={t('projectBoard.orderFilter', 'Order')}
-        />
-        {lists.hasLists && <SelectField
-          label={t('projectBoard.groupBy.label', 'Group by')}
-          value={groupBy ?? 'none'}
-          onChange={(value) => setFilters({ groupBy: value === 'none' ? '' : value })}
-          options={[
-            { value: 'none', label: t('projectBoard.groupBy.none', 'None') },
-            ...(lists.liveAreas.length > 0 ? [{ value: 'area', label: t('projectBoard.groupBy.area', 'Area') }] : []),
-            ...(lists.liveGroups.length > 0 ? [{ value: 'group', label: t('projectBoard.groupBy.group', 'Group') }] : []),
-          ]}
-          wrapperClassName="min-w-[160px] gap-1"
-          aria-label={t('projectBoard.groupBy.label', 'Group by')}
-        />}
-      </div>}
-      {groupedRows
-        ? groupedRows.length === 0 ? renderTable(filtered, 'project-work-orders-empty') : groupedRows.map((bucket) => (
-          <section key={bucket.key ?? 'none'} data-testid={`wo-group-${bucket.key ?? 'none'}`} aria-labelledby={`wo-group-h-${bucket.key ?? 'none'}`} className="space-y-2">
-            <h2 id={`wo-group-h-${bucket.key ?? 'none'}`} className="text-sm font-semibold">
-              {bucket.entry?.name ?? (groupBy === 'area' ? t('projectBoard.groupBy.noArea', 'No area') : t('projectBoard.groupBy.noGroup', 'No group'))}
-              <span className="ml-2 font-normal text-muted-foreground">{bucket.rows.length}</span>
-            </h2>
-            {renderTable(bucket.rows, `project-work-orders-${bucket.key ?? 'none'}`)}
-          </section>
-        ))
-        : renderTable(filtered, projectId ? 'project-work-orders' : 'work-orders')}
+      {renderTable(filtered, projectId ? 'project-work-orders' : 'work-orders')}
       {all.figuresError && (
         <p className="mt-2 text-control text-muted-foreground" role="status">
           {t('all.figuresError', "Some figures couldn't load.")}{' '}

@@ -1,6 +1,6 @@
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   ListPage,
@@ -12,11 +12,11 @@ import {
   useToast,
   Button,
   Icon,
-  SelectField,
   type Column,
   type RowMenuItem,
   type FilterBarFilter,
 } from '@/src/components/ui';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { ExportAllButton } from '@/src/components/export';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -67,7 +67,6 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const may = usePermission();
   const { realRole } = useEffectiveRole();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   const { create, update, transition, remove } = useIncidentMutations();
   const exportAll = useIncidentsExportAll();
@@ -77,7 +76,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   // R2: page joins q/status in the URL so Back/refresh return to the same page; page 1 (the
   // default) stays out of the URL. Filter resets ride the filter's own history entry (replace)
   // and batch with the filter write — react-router 8 does not queue same-tick param writes.
-  const { values, setFilter, setFilters, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'status', 'due', 'page', 'project'], { page: '' });
+  const { values, setFilter, setFilters, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'status', 'due', 'page', 'project', 'groupBy'], { page: '' });
   const statusFilter = values.status as IncidentStatus | '';
   const search = values.q;
   const overdueOnly = values.due === 'overdue';
@@ -87,6 +86,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
 
   const projectId = scope?.projectId || values.project || undefined;
   const workOrderId = scope?.workOrderId;
+  const isScoped = Boolean(scope?.projectId || scope?.workOrderId);
   const { list, allTotal } = useIncidentsPage({
     page,
     pageSize: INCIDENTS_PAGE_SIZE,
@@ -101,15 +101,10 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
     workOrder.id,
     workOrder.wo_number ? `${workOrder.wo_number} · ${workOrder.title}` : workOrder.title,
   ])), [workOrders.data]);
-  const groupBy: IncidentGroupBy = scope?.projectId && searchParams.get('group') === 'workOrder' ? 'workOrder' : 'none';
+  const groupBy: IncidentGroupBy = scope?.projectId && values.groupBy === 'workOrder' ? 'workOrder' : 'none';
   const setGroupBy = useCallback((nextGroup: IncidentGroupBy) => {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      if (nextGroup === 'workOrder') next.set('group', 'workOrder');
-      else next.delete('group');
-      return next;
-    }, { replace: true });
-  }, [setSearchParams]);
+    setFilters({ groupBy: nextGroup === 'workOrder' ? nextGroup : '', page: '' });
+  }, [setFilters]);
   const { data, isPending, isError, refetch } = list;
   const rows = data?.rows;
   const total = data?.total ?? 0;
@@ -287,9 +282,38 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
     }
   };
 
+  const groupLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const incident of rows ?? []) {
+      const key = incident.work_order_id ?? '';
+      labels.set(key, key
+        ? workOrderLabels.get(key) ?? t('groupBy.unavailable', 'SPK unavailable')
+        : t('groupBy.noWorkOrder', 'No SPK'));
+    }
+    return labels;
+  }, [rows, t, workOrderLabels]);
+  const groupCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const incident of rows ?? []) {
+      const key = incident.work_order_id ?? '';
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [rows]);
+  const groupOrder = useMemo(() => [...groupLabels.keys()]
+    .sort((a, b) => (groupLabels.get(a) ?? '').localeCompare(groupLabels.get(b) ?? '')),
+  [groupLabels]);
+  const dueFilterDefs = useMemo<ListFilterDef[]>(() => [{
+    key: 'due',
+    label: t('filterByDue', 'Due time'),
+    kind: 'select',
+    options: [{ value: 'overdue', label: t('overdue', 'Overdue') }],
+  }], [t]);
+
   return (
     <ListPage
       title={t('title', 'Incidents')}
+      embedded={embedded}
       primaryAction={
         closingReportSettings?.enabled ? (
           <div className="flex items-center gap-2">
@@ -315,7 +339,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           </Button>
         ) : null
       }
-      filters={
+      filters={!isScoped &&
         state !== 'loading' && (
           <FilterBar
             searchKey="q"
@@ -336,7 +360,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           />
         )
       }
-      exportAction={
+      exportAction={!isScoped &&
         state !== 'loading' && (
           // #1991: the page holds ONE server page; Export still delivers EVERY incident matching
           // the current status/search, read at click time.
@@ -348,19 +372,52 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           />
         )
       }
-      secondaryFilter={scope?.projectId ? (
-        <SelectField
-          label={t('groupBy.label', 'Group by')}
-          value={groupBy}
-          onChange={(value) => setGroupBy(value as IncidentGroupBy)}
-          options={[
-            { value: 'none', label: t('groupBy.none', 'None') },
-            { value: 'workOrder', label: t('groupBy.workOrder', 'SPK') },
-          ]}
-          wrapperClassName="min-w-[150px] gap-1"
-          aria-label={t('groupBy.label', 'Group by')}
-        />
-      ) : null}
+      searchConfig={isScoped ? {
+        value: searchInput,
+        onChange: setSearch,
+        placeholder: t('search', 'Search incidents'),
+        ariaLabel: t('search', 'Search incidents'),
+        searchSurface: 'incidents-list',
+        module: 'incidents',
+        resultCount: total,
+      } : undefined}
+      viewsConfig={isScoped ? {
+        options: STATUS_FILTERS.map((status) => ({
+          value: status,
+          label: status === 'All' ? t('allIncidents', 'All incidents') : statusLabel('incident', status, tStatus),
+        })),
+        value: statusFilter || 'All',
+        onChange: (status) => handleFilterChange('status', status === 'All' ? '' : status),
+        ariaLabel: t('filterByStatus', 'Filter by status'),
+        semantics: 'tabs',
+      } : undefined}
+      filterBuilder={isScoped ? <ListFilterChips
+        defs={dueFilterDefs}
+        values={{ due: overdueOnly ? 'overdue' : '' }}
+        onChange={(next) => setFilters({ due: next.due ?? '', page: '' })}
+      /> : undefined}
+      groupConfig={scope?.projectId ? {
+        label: t('groupBy.label', 'Group by'),
+        value: groupBy,
+        onChange: (value) => setGroupBy(value as IncidentGroupBy),
+        options: [
+          { value: 'none', label: t('groupBy.none', 'None') },
+          { value: 'workOrder', label: t('groupBy.workOrder', 'SPK') },
+        ],
+      } : undefined}
+      showing={isScoped && data ? { shown: total, total: allTotal ?? total } : undefined}
+      exportImport={isScoped && state !== 'loading' ? {
+        content: (
+          // #1991: the page holds ONE server page; Export still delivers EVERY incident matching
+          // the current status/search, read at click time.
+          <ExportAllButton
+            entity="Incidents"
+            columns={columns}
+            hasRows={total > 0}
+            fetchRows={() => exportAll.mutateAsync({ status: statusFilter || undefined, search: searchInput.trim() || undefined, overdue: overdueOnly || undefined, projectId, workOrderId })}
+          />
+        ),
+      } : undefined}
       headingLevel={embedded ? 2 : 1}
     >
       {values.project && !scope?.projectId && (
@@ -406,6 +463,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
 
       {state === undefined && (() => {
         const activate = (incident: IncidentRow) => navigate(`/incidents/${incident.id}`);
+        const projectGrouping = scope?.projectId && groupBy === 'workOrder';
         const table = (tableRows: IncidentRow[], tableId: string) => (
           <DataTable<IncidentRow>
             rows={tableRows}
@@ -421,35 +479,15 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
             emptySub={t('empty.noMatchSub', 'Try a different status or clear the search.')}
             emptyAction={{ label: t('action.clearFilters', 'Clear filters'), onClick: () => clear() }}
             tableId={tableId}
+            groupBy={projectGrouping ? (incident) => incident.work_order_id ?? '' : undefined}
+            groupOrder={projectGrouping ? groupOrder : undefined}
+            groupLabel={projectGrouping ? (key) => <>
+              {groupLabels.get(key) ?? (key ? t('groupBy.unavailable', 'SPK unavailable') : t('groupBy.noWorkOrder', 'No SPK'))}
+              <span className="ml-2 font-normal text-muted-foreground">{groupCounts.get(key) ?? 0}</span>
+            </> : undefined}
           />
         );
-        if (groupBy !== 'workOrder') return table(rows ?? [], 'incidents-table');
-
-        const buckets = new Map<string, IncidentRow[]>();
-        for (const incident of rows ?? []) {
-          const key = incident.work_order_id ?? '';
-          buckets.set(key, [...(buckets.get(key) ?? []), incident]);
-        }
-        if (buckets.size === 0) return table([], 'incidents-table');
-
-        const noWorkOrder = t('groupBy.noWorkOrder', 'No SPK');
-        return [...buckets.entries()]
-          .sort(([a], [b]) => (workOrderLabels.get(a) ?? (a ? t('groupBy.unavailable', 'SPK unavailable') : noWorkOrder))
-            .localeCompare(workOrderLabels.get(b) ?? (b ? t('groupBy.unavailable', 'SPK unavailable') : noWorkOrder)))
-          .map(([workOrderKey, groupRows]) => {
-            const groupLabel = workOrderKey
-              ? workOrderLabels.get(workOrderKey) ?? t('groupBy.unavailable', 'SPK unavailable')
-              : noWorkOrder;
-            const safeId = workOrderKey.replace(/[^a-zA-Z0-9_-]/g, '') || 'none';
-            return (
-              <section key={workOrderKey || 'none'} className="mt-4" aria-labelledby={`incident-group-${safeId}`}>
-                <h2 id={`incident-group-${safeId}`} className="mb-2 text-base font-semibold">
-                  {groupLabel}<span className="ml-2 text-sm font-normal text-muted-foreground">{groupRows.length}</span>
-                </h2>
-                {table(groupRows, `incidents-table-${safeId}`)}
-              </section>
-            );
-          });
+        return table(rows ?? [], 'incidents-table');
       })()}
 
       {state === undefined && total > INCIDENTS_PAGE_SIZE && (
