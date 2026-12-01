@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertThrows } from 'jsr:@std/assert@1.0.0';
-import { emitAiGeneration } from './posthogAi.ts';
+import { emitAiAttemptFailures, emitAiGeneration } from './posthogAi.ts';
 import { sanitizeServerProps, SERVER_EVENT_ALLOWLIST } from './posthogServer.ts';
 
 /**
@@ -79,6 +79,40 @@ Deno.test('AC-AIO-006 the new keys are NOT allowlisted on the other AI events', 
     const allow = SERVER_EVENT_ALLOWLIST[event];
     for (const key of ['attempt', 'repair_attempts', '$ai_cost_passthrough']) {
       assertEquals(allow.has(key), false, `${event} should not carry ${key}`);
+    }
+  }
+});
+
+Deno.test('AC-AIO-001/002 per-attempt error generations share the run trace, ordinals 1..N, textless, status omitted when none', async () => {
+  const captured: Record<string, unknown>[] = [];
+  const originalFetch = globalThis.fetch;
+  Deno.env.set('POSTHOG_PROJECT_KEY', 'phc_test');
+  globalThis.fetch = (async (_url: unknown, init: RequestInit) => {
+    captured.push(JSON.parse(String(init.body)).properties as Record<string, unknown>);
+    return { ok: true } as Response;
+  }) as never;
+  try {
+    await emitAiAttemptFailures('agent-chat', {
+      traceId: 'run-1', model: 'deepseek/deepseek-v4.1-flash-1017', action: 'chat', orgId: 'org-1',
+    }, [
+      { ok: false, errorCode: 'NETWORK', latencyMs: 100 },
+      { ok: false, errorCode: 'RATE_LIMITED', httpStatus: 429, latencyMs: 200 },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    Deno.env.delete('POSTHOG_PROJECT_KEY');
+  }
+  assertEquals(captured.length, 2);
+  assertEquals(captured.map((p) => p.attempt), [1, 2]);
+  assertEquals(captured.map((p) => p.error_code), ['NETWORK', 'RATE_LIMITED']);
+  assertEquals('$ai_http_status' in captured[0], false);
+  assertEquals(captured[1].$ai_http_status, 429);
+  for (const p of captured) {
+    assertEquals(p.$ai_trace_id, 'run-1');
+    assertEquals(p.$ai_is_error, true);
+    assertEquals(p.$ai_latency, p.attempt === 1 ? 0.1 : 0.2);
+    for (const absent of ['$ai_input', '$ai_output_choices', '$ai_input_tokens', '$ai_output_tokens', '$ai_total_cost_usd']) {
+      assertEquals(absent in p, false, absent);
     }
   }
 });

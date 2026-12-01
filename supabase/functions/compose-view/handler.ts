@@ -24,7 +24,7 @@
 // No .ts extension: Vite/Node resolves TypeScript modules without extensions.
 import { composeSpec, ComposeSpecError } from './composeSpec.ts';
 import { insertUsageRow } from '../_shared/usage.ts';
-import { emitAiGeneration } from '../_shared/posthogAi.ts';
+import { emitAiAttemptFailures, emitAiGeneration } from '../_shared/posthogAi.ts';
 import type { ModelAttempt } from '../_shared/modelClient.ts';
 import type { ComposeViewRequest, ComposeViewResponse, ComposeViewError } from '../../../pmo-portal/src/lib/agent/types.ts';
 
@@ -263,27 +263,26 @@ async function composeViewHandlerInner(
     isError: boolean,
     outputTokens: number,
     costUsd: number | undefined,
-    opts: { attempts?: ModelAttempt[]; repairAttempts?: number } = {},
+    opts: { attempts?: ModelAttempt[]; repairAttempts?: number; transportExhausted?: boolean } = {},
   ) => {
     try {
       const failed = opts.attempts ?? [];
-      for (let i = 0; i < failed.length; i++) {
-        const a = failed[i];
-        void emitAiGeneration('compose-view', {
-          traceId: composeTraceId, spanId: crypto.randomUUID(), model,
-          inputTokens: undefined, outputTokens: undefined, costUsd: undefined,
-          latencySeconds: a.latencyMs / 1000, isError: true,
-          httpStatus: a.httpStatus ?? 0, action: 'compose', orgId: profileOrgId as string,
-          errorCode: a.errorCode, attempt: i + 1,
-        }).catch(() => undefined);
-      }
+      const base = {
+        traceId: composeTraceId, model, action: 'compose' as const, orgId: profileOrgId as string,
+      };
+      // FR-AIO-002: when the terminal failure burned its own retry budget, the per-attempt events
+      // ARE the terminal record — emitting one more would report an impossible (N+1)th ordinal as
+      // an instant zero-latency failure.
+      const burned = isError && opts.transportExhausted === true;
+      void emitAiAttemptFailures('compose-view', base, failed).catch(() => undefined);
+      if (burned) return;
       void emitAiGeneration('compose-view', {
-        traceId: composeTraceId, spanId: crypto.randomUUID(), model,
+        ...base, spanId: crypto.randomUUID(),
         // The compose usage row records one total; the split is unknown (FR-AUC-002 note) —
         // input is omitted rather than zero-claimed, output carries the real total.
         inputTokens: undefined, outputTokens: isError ? undefined : outputTokens,
         costUsd, latencySeconds: (Date.now() - composeStartedAt) / 1000, isError,
-        httpStatus: isError ? 502 : 200, action: 'compose', orgId: profileOrgId as string,
+        httpStatus: isError ? 502 : 200,
         errorCode: isError ? 'UPSTREAM_ERROR' : undefined,
         attempt: failed.length + 1,
         ...(opts.repairAttempts !== undefined && opts.repairAttempts > 0 ? { repairAttempts: opts.repairAttempts } : {}),
@@ -352,6 +351,7 @@ async function composeViewHandlerInner(
     aiGeneration(true, 0, err instanceof ComposeSpecError && err.providerCostReported ? err.providerCost : undefined, {
       attempts: err instanceof ComposeSpecError ? err.attempts : undefined,
       repairAttempts: err instanceof ComposeSpecError ? err.repairAttempts : undefined,
+      transportExhausted: err instanceof ComposeSpecError ? err.transportExhausted : undefined,
     });
     return {
       status: 502,

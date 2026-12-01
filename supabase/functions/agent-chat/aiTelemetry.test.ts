@@ -93,6 +93,7 @@ Deno.test('AC-AIO-001 a clean run: generations + span + trace share the run trac
     ai.observe({ type: 'user', text: 'cement gudang secret question' });
     ai.observe({ type: 'tool', payload: { name: 'find', result: { results: [{ kind: 'record' }], matched: 1 } } });
     ai.generation({ model: 'm', usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, total_cost: 0.01 } }, 100);
+    ai.span('find', 30, false);
     ai.generation({ model: 'm', usage: { prompt_tokens: 8, completion_tokens: 4, total_tokens: 12 } }, 90);
     ai.trace('completed');
   });
@@ -100,11 +101,13 @@ Deno.test('AC-AIO-001 a clean run: generations + span + trace share the run trac
   const spans = sent.filter((s) => s.event === '$ai_span');
   const traces = sent.filter((s) => s.event === '$ai_trace');
   assertEquals(gens.length, 2);
-  assertEquals(spans.length, 0); // spans are emitted by the presentation layer; none scripted here
+  assertEquals(spans.length, 1);
   assertEquals(traces.length, 1);
   const traceId = traces[0].properties.$ai_trace_id;
   assertEquals(traceId, 'run-1');
-  for (const g of [...gens, ...traces]) assertEquals(g.properties.$ai_trace_id, traceId);
+  for (const g of [...gens, ...spans, ...traces]) assertEquals(g.properties.$ai_trace_id, traceId);
+  assertEquals(spans[0].properties.$ai_span_name, 'find');
+  assertEquals(spans[0].properties.$ai_is_error, false);
   assertEquals(gens.map((g) => g.properties.attempt), [1, 1]);
   assertEquals(gens[0].properties.$ai_input_tokens, 10);
   assertEquals(gens[0].properties.$ai_total_cost_usd, 0.01);
@@ -165,7 +168,7 @@ Deno.test('AC-AIO-003 retries land in the same trace: one error generation per f
   assertEquals(JSON.stringify(sent).includes('retry question text'), false);
 });
 
-Deno.test('AC-AIO-003 a burned retry budget: the terminal error generation carries one event per attempt', async () => {
+Deno.test('AC-AIO-003 a burned retry budget: one error generation per attempt, with no phantom N+1', async () => {
   const sent = await sentOf((ai) => {
     ai.generation({
       model: 'm',
@@ -178,23 +181,51 @@ Deno.test('AC-AIO-003 a burned retry budget: the terminal error generation carri
     ai.trace('errored', 'UPSTREAM_ERROR');
   });
   const gens = sent.filter((s) => s.event === '$ai_generation');
-  // 3 failed attempts + 1 terminal error generation.
-  assertEquals(gens.length, 4);
-  assertEquals(gens.filter((g) => g.properties.$ai_is_error === true).length, 4);
-  assertEquals(gens.map((g) => g.properties.attempt), [1, 2, 3, 4]);
-  assertEquals(gens[3].properties.error_code, 'UPSTREAM_ERROR');
+  // Exactly one event per failed attempt: a terminal (N+1)th zero-latency event would report an
+  // impossible ordinal and re-create the instant-failure reading FR-AIO-002 forbids.
+  assertEquals(gens.length, 3);
+  assertEquals(gens.map((g) => g.properties.attempt), [1, 2, 3]);
+  assertEquals(gens.map((g) => g.properties.error_code), ['NETWORK', 'RATE_LIMITED', 'UPSTREAM_ERROR']);
+  assertEquals(gens.map((g) => g.properties.$ai_latency), [0.3, 0.4, 0.5]);
+  assertEquals(gens.every((g) => g.properties.$ai_is_error === true), true);
   assertEquals(gens.every((g) => g.properties.$ai_trace_id === 'run-1'), true);
   const trace = sent.find((s) => s.event === '$ai_trace')!;
   assertEquals(trace.properties.$ai_is_error, true);
 });
 
-Deno.test('AC-AIO-003 a NETWORK attempt has no http status; the property is absent, not 0-posed as a provider status', async () => {
+Deno.test('AC-AIO-003 a NETWORK attempt omits http status; the property is absent, not 0-posed as a provider status', async () => {
   const sent = await sentOf((ai) => {
     ai.generation({ model: 'm', attempts: [{ ok: false, errorCode: 'NETWORK', latencyMs: 250 }] }, 30);
   });
   const err = sent.find((s) => s.event === '$ai_generation')!;
   assertEquals(err.properties.error_code, 'NETWORK');
-  assertEquals(err.properties.$ai_http_status, 0); // no provider answer: coarse 0, never a fake status
+  assertEquals('$ai_http_status' in err.properties, false);
+});
+
+Deno.test('AC-AIO-003 an error generation reports no cached/reasoning tokens, never a zero claim', async () => {
+  const sent = await sentOf((ai) => {
+    ai.generation(
+      { model: 'm', usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6, cached_tokens: 3, reasoning_tokens: 1 } },
+      20, { code: 'UPSTREAM_ERROR', status: 502 },
+    );
+  });
+  const err = sent.find((s) => s.event === '$ai_generation')!;
+  assertEquals(err.properties.$ai_is_error, true);
+  assertEquals('cached_tokens' in err.properties, false);
+  assertEquals('reasoning_tokens' in err.properties, false);
+  assertEquals('$ai_input_tokens' in err.properties, false);
+});
+
+Deno.test('AC-AIO-005 a JSON null provider cost is not a reported price: the cost property is omitted', async () => {
+  const sent = await sentOf((ai) => {
+    ai.generation(
+      { model: 'm', usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3, total_cost: null as unknown as number } },
+      40,
+    );
+  });
+  const props = sent.find((s) => s.event === '$ai_generation')!.properties;
+  assertEquals('$ai_total_cost_usd' in props, false);
+  assertEquals('$ai_cost_passthrough' in props, false);
 });
 
 Deno.test('AC-AIO-005 a generation without a provider cost omits $ai_total_cost_usd and the passthrough flag', async () => {

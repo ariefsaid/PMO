@@ -38,10 +38,12 @@ export default [
         query: trend([{ event: '$ai_span', label: 'p95 latency', math: 'p95', mathProperty: '$ai_latency' }], { breakdown: '$ai_span_name', display: 'ActionsBarValue' }),
       },
       { name: `${NS} AI runs per day`, query: trend([{ event: '$ai_trace', label: 'runs' }]) },
-      // FR-AIO-006: generations with attempt > 1 are exactly the model calls that needed more
-      // than one transport attempt (the retried call's final generation); the failed attempts
+      // FR-AIO-006: attempt = 2 is exactly ONE event per model call that entered at least one
+      // transport retry — the retried call's final generation, or its second failed attempt when
+      // the whole budget burned. Counting `attempt > 1` would double-count a recovered retry
+      // (error event at 2 + final at 3) and triple-count a burned one (2, 3). The failed attempts
       // themselves are the error tiles' denominator.
-      { name: `${NS} AI model-call retries per day`, query: trend([{ event: '$ai_generation', label: 'retried calls' }], { properties: [{ key: 'attempt', value: [1], operator: 'gt', type: 'event' }] }) },
+      { name: `${NS} AI model-call retries per day`, query: trend([{ event: '$ai_generation', label: 'retried calls' }], { properties: [{ key: 'attempt', value: [2], operator: 'exact', type: 'event' }] }) },
       { name: `${NS} AI run errors per day (alert source)`, query: trend([{ event: '$ai_trace', label: 'errored runs' }], { properties: isError }) },
       { name: `${NS} AI run errors by code`, query: trend([{ event: '$ai_trace', label: 'errored runs' }], { breakdown: 'error_code', display: 'ActionsBarValue', properties: isError }) },
       // Thumbs-down rate by model: a cross-event join is not expressible in TrendsQuery, so it is a SQL insight.

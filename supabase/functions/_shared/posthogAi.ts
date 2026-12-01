@@ -1,5 +1,6 @@
 import { emitServerEvent } from './posthogServer.ts';
 import type { EdgeFunctionName } from './errorLog.ts';
+import type { ModelAttempt } from './modelClient.ts';
 
 /**
  * Typed AI-trace emitters (#1532 S1). Every property is a number, a boolean or a short code; the
@@ -20,7 +21,11 @@ export interface AiGenerationProps {
   traceId: string; spanId: string; sessionId?: string; model: string;
   /** Undefined on a failed attempt (FR-AIO-001): an unknown token count is omitted, never zero-claimed. */
   inputTokens: number | undefined; outputTokens: number | undefined; costUsd: number | undefined; latencySeconds: number;
-  isError: boolean; httpStatus: number; action: AiAction; orgId: string;
+  isError: boolean;
+  /** The provider's HTTP status. OPTIONAL (FR-AIO-001): a network failure / timeout has no
+   *  provider answer, so the property is omitted — never posed as a synthetic 0. */
+  httpStatus?: number;
+  action: AiAction; orgId: string;
   cachedTokens?: number; reasoningTokens?: number; errorCode?: string;
   /** Assistant catalog content hash and tool-set mode (FR-ACG-009): codes only, never text. */
   catalogVersion?: string; toolMode?: string;
@@ -46,6 +51,32 @@ export function emitAiGeneration(fn: EdgeFunctionName, p: AiGenerationProps): Pr
     ...(p.costPassthrough ? { $ai_cost_passthrough: true } : {}),
     $ai_input: p.text?.input, $ai_output_choices: p.text?.output, ...linkProps(p.link),
   }, { allowText: p.text !== undefined });
+}
+
+/** The per-run fields every failed-attempt event of a trace shares. */
+export interface AiAttemptBase {
+  traceId: string; sessionId?: string; model: string; action: AiAction; orgId: string;
+  catalogVersion?: string; toolMode?: string; link?: AiLink;
+}
+
+/**
+ * FR-AIO-001/002: one textless, tokenless, costless error `$ai_generation` per FAILED transport
+ * attempt, ordinals 1..N, under the run's trace id. Both call sites (agent-chat's telemetry and
+ * the compose handler) go through here so the two cannot drift (and neither can re-introduce a
+ * synthetic status or a phantom ordinal).
+ */
+export function emitAiAttemptFailures(
+  fn: EdgeFunctionName,
+  base: AiAttemptBase,
+  attempts: readonly ModelAttempt[] | undefined,
+): Promise<void> {
+  return Promise.all((attempts ?? []).map((a, i) => emitAiGeneration(fn, {
+    traceId: base.traceId, spanId: crypto.randomUUID(), sessionId: base.sessionId, model: base.model,
+    inputTokens: undefined, outputTokens: undefined, costUsd: undefined,
+    latencySeconds: a.latencyMs / 1000, isError: true, httpStatus: a.httpStatus,
+    action: base.action, orgId: base.orgId, errorCode: a.errorCode, attempt: i + 1,
+    catalogVersion: base.catalogVersion, toolMode: base.toolMode, link: base.link,
+  }))).then(() => undefined);
 }
 
 export interface AiSpanProps {

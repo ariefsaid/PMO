@@ -64,7 +64,7 @@ _Owned by slice S1 (#1532)._ Dashboard **[PMO] AI · Cost & Quality** (`scripts/
 | AI tool calls / tool errors by tool | `$ai_span` by `$ai_span_name`; errors filter `$ai_is_error = true` |
 | AI slowest tools (p95 seconds) | `$ai_span` p95 of `$ai_latency` |
 | AI runs per day, run errors per day (alert source), errors by code | `$ai_trace` |
-| AI model-call retries per day (calls that needed more than one transport attempt) | `$ai_generation` filter `attempt` greater than 1 |
+| AI model-call retries per day (calls that needed more than one transport attempt) | `$ai_generation` filter `attempt` equals 2 |
 | AI feedback by rating | `agent_feedback_rated` by `rating` |
 | AI thumbs-down rate by model | SQL insight: `agent_feedback_rated` joined to the run's latest non-judge `$ai_generation` on `$ai_trace_id` |
 | AI judge (eval) cost per day | `$ai_generation` sum `$ai_total_cost_usd`, filter `action = eval` (the online-eval judge's own calls; also included in every cost tile above, so tiles match the provider bill) |

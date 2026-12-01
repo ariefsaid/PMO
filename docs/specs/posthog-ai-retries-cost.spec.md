@@ -63,9 +63,11 @@ are not surfaced** (single `noFallback` call; only its spend is reported).
 - **FR-AIO-002** — When every transport attempt of a model call fails, the terminal error
   `$ai_generation` shall carry the same per-attempt records (one error generation per failed
   attempt, ordinals 1..N) so a burned retry budget is visible as wasted calls with their wasted
-  latency, never as one instant zero-latency failure.
-- **FR-AIO-003** — When the provider does not report a cost, the system shall omit
-  `$ai_total_cost_usd` (never emit `0`) so PostHog computes cost from tokens and model pricing;
+  latency, never as one instant zero-latency failure. Those per-attempt events ARE the terminal
+  record: no additional (N+1)th event is emitted.
+- **FR-AIO-003** — When the provider does not report a cost (including a JSON `null` cost), the
+  system shall omit `$ai_total_cost_usd` (never emit `0`) so PostHog computes cost from tokens and
+  model pricing;
   when the provider does report a cost, the event shall carry `$ai_total_cost_usd` and
   `$ai_cost_passthrough: true`. The database record (`agent_usage.cost`) keeps the FR-AUC-001
   sanctioned default — PostHog is the analysis view, the DB stays the record.
@@ -77,8 +79,10 @@ are not surfaced** (single `noFallback` call; only its spend is reported).
   accepted ONLY on `$ai_generation` through the server-event allowlist; every other key stays
   dropped on the edge and thrown in tests (FR-PHO-004's enforcement unchanged).
 - **FR-AIO-006** — The provisioning script shall add one tile to `[PMO] AI · Cost & Quality`:
-  model-call retries per day (`$ai_generation` where `attempt` > 1 — exactly the model calls
-  that needed more than one transport attempt), chartable next to the run-error tiles.
+  model-call retries per day (`$ai_generation` where `attempt` = 2 — exactly one event per model
+  call that entered at least one transport retry, whether it recovered or burned the budget). A
+  `attempt > 1` filter would count one call several times, because every failed attempt is its own
+  event: a recovered retry matches at 2 (error) and 3 (final), a burned one at 2 and 3.
 - **FR-AIO-007** — The changes shall be additive and observational: no migration, no change to
   `agent_usage`/`agent_runs`/RLS, no change to tool behavior, prompt, judge selection or any
   response the client emits; a run with PostHog disabled behaves byte-for-byte as today

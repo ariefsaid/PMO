@@ -414,7 +414,11 @@ export class OpenRouterModelClient implements ModelClient {
             prompt_tokens: body.usage.prompt_tokens ?? 0,
             completion_tokens: body.usage.completion_tokens ?? 0,
             total_tokens: body.usage.total_tokens ?? 0,
-            ...(body.usage.cost !== undefined ? { total_cost: body.usage.cost } : {}),
+            // FR-AIO-003: only a real reported price. A JSON `null` (or any non-finite/negative
+            // value) is "not reported" — emitting 0 would suppress PostHog's own costing.
+            ...(typeof body.usage.cost === 'number' && Number.isFinite(body.usage.cost) && body.usage.cost >= 0
+              ? { total_cost: body.usage.cost }
+              : {}),
             ...(body.usage.prompt_tokens_details?.cached_tokens !== undefined
               ? { cached_tokens: body.usage.prompt_tokens_details.cached_tokens }
               : {}),

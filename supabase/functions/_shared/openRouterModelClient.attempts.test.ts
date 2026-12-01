@@ -98,3 +98,15 @@ Deno.test('AC-AIO-004 repeated network failures burn the retry budget as NETWORK
   assertEquals(error.attempts.every((a) => a.errorCode === 'NETWORK' && a.httpStatus === undefined), true);
   assertEquals(calls.length, 3);
 });
+
+Deno.test('AC-AIO-005 a JSON null usage.cost is not a reported price: total_cost stays absent', async () => {
+  const body = {
+    model: 'test/model',
+    choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: 'ok' } }],
+    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2, cost: null },
+  };
+  const { result, error } = await run([{ status: 200, body }]);
+  assert(!error);
+  assertEquals(result!.usage!.total_cost, undefined);
+  assertEquals('total_cost' in result!.usage!, false);
+});

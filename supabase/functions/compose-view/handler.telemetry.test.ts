@@ -160,7 +160,7 @@ Deno.test('AC-AIO-007 a retried, repaired compose: error attempt generation + fi
   assertEq('$ai_input_tokens' in final.properties, false); // the compose split is unknown: omitted, not zero
 
   const wire = JSON.stringify(aiEvents);
-  for (const leak of ['SECRET', 'prompt words', 'salaries', 'KPITile']) {
+  for (const leak of ['SECRET', 'prompt words', 'salaries', 'KPITile', 'rate limited']) {
     assertEquals(wire.includes(leak), false, `leaked: ${leak}`);
   }
 });
@@ -170,13 +170,26 @@ Deno.test('AC-AIO-007 a fully failed compose: one error generation per burned at
   const { status, aiEvents } = await runCompose([fail, fail, fail]);
   assertEq(status, 502);
   const gens = aiEvents.filter((e) => e.event === '$ai_generation');
-  // 3 failed transport attempts + 1 terminal error generation, all one trace.
-  assertEquals(gens.length, 4);
-  assertEquals(gens.map((g) => g.properties.attempt), [1, 2, 3, 4]);
+  // Exactly one generation per burned transport attempt: no phantom (N+1)th zero-latency event.
+  assertEquals(gens.length, 3);
+  assertEquals(gens.map((g) => g.properties.attempt), [1, 2, 3]);
+  assertEquals(gens.every((g) => g.properties.$ai_is_error === true), true);
+  assertEquals(gens.map((g) => g.properties.$ai_http_status), [503, 503, 503]);
   assertEquals(new Set(gens.map((g) => g.properties.$ai_trace_id)).size, 1);
-  const terminal = gens[3];
-  assertEq(terminal.properties.error_code, 'UPSTREAM_ERROR');
-  assertEq('$ai_total_cost_usd' in terminal.properties, false);
   const wire = JSON.stringify(aiEvents);
-  for (const leak of ['SECRET', 'prompt words']) assertEquals(wire.includes(leak), false, `leaked: ${leak}`);
+  for (const leak of ['SECRET', 'prompt words', 'upstream down', 'synthetic-openrouter-key']) {
+    assertEquals(wire.includes(leak), false, `leaked: ${leak}`);
+  }
+});
+
+Deno.test('AC-AIO-007 a non-transport failure still emits its terminal error generation', async () => {
+  // A 200 whose body is not a usable completion: no transport attempt failed, so the terminal
+  // event is the only error signal of the compose and must be emitted.
+  const { status, aiEvents } = await runCompose([{ status: 200, body: JSON.stringify({ choices: [] }) }]);
+  assertEq(status, 502);
+  const gens = aiEvents.filter((e) => e.event === '$ai_generation');
+  assertEquals(gens.length, 1);
+  assertEquals(gens[0].properties.$ai_is_error, true);
+  assertEquals(gens[0].properties.attempt, 1);
+  assertEquals(gens[0].properties.error_code, 'UPSTREAM_ERROR');
 });

@@ -95,4 +95,55 @@ it('AC-AIO-007 an upstream model failure surfaces the thrown attempts on the Com
   expect(err).toBeInstanceOf(ComposeSpecError);
   expect(err.code).toBe('UPSTREAM_ERROR');
   expect(err.attempts).toEqual(attempts);
+  expect(err.transportExhausted).toBe(true); // the failing call burned its own retry budget
+});
+
+it('AC-AIO-007 a later non-transport failure keeps the earlier call\'s failed attempts (FR-AIO-004)', async () => {
+  // Call #1 retried on 429 and returned an invalid spec; the repair call then failed without any
+  // transport attempt (malformed payload). Call #1's wasted attempt must still be surfaced.
+  const create = vi.fn()
+    .mockResolvedValueOnce(toolCallResponse(INVALID_SPEC, {
+      attempts: [{ ok: false, errorCode: 'RATE_LIMITED', httpStatus: 429, latencyMs: 350 }],
+    }))
+    .mockRejectedValueOnce(new Error('Model did not return a compose_view tool call'));
+  let err: ComposeSpecError;
+  try {
+    await composeSpec('show projects', 'org-1', DEPS({ create }));
+    throw new Error('composeSpec should have rejected');
+  } catch (e) {
+    err = e as ComposeSpecError;
+  }
+  expect(err.code).toBe('UPSTREAM_ERROR');
+  expect(err.attempts).toEqual([{ ok: false, errorCode: 'RATE_LIMITED', httpStatus: 429, latencyMs: 350 }]);
+  // The terminal failure was NOT a transport failure: the handler still owes a terminal event.
+  expect(err.transportExhausted).toBe(false);
+});
+
+it('AC-AIO-007 a repair call that burns its retry budget carries both calls\' attempts', async () => {
+  const first: ModelAttempt[] = [{ ok: false, errorCode: 'RATE_LIMITED', httpStatus: 429, latencyMs: 100 }];
+  const second: ModelAttempt[] = [
+    { ok: false, errorCode: 'UPSTREAM_ERROR', httpStatus: 503, latencyMs: 200 },
+    { ok: false, errorCode: 'UPSTREAM_ERROR', httpStatus: 503, latencyMs: 210 },
+    { ok: false, errorCode: 'UPSTREAM_ERROR', httpStatus: 503, latencyMs: 220 },
+  ];
+  const create = vi.fn()
+    .mockResolvedValueOnce(toolCallResponse(INVALID_SPEC, { attempts: first }))
+    .mockRejectedValueOnce(Object.assign(new Error('OpenRouter request failed: 503'), { attempts: second }));
+  let err: ComposeSpecError;
+  try {
+    await composeSpec('show projects', 'org-1', DEPS({ create }));
+    throw new Error('composeSpec should have rejected');
+  } catch (e) {
+    err = e as ComposeSpecError;
+  }
+  expect(err.attempts).toEqual([...first, ...second]);
+  expect(err.transportExhausted).toBe(true);
+});
+
+it('AC-AIO-005 a null total_cost from the provider is not a reported price', async () => {
+  const create = vi.fn().mockResolvedValue(toolCallResponse(VALID_SPEC, {
+    usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, total_cost: null as unknown as number },
+  }));
+  const result = await composeSpec('show projects', 'org-1', DEPS({ create }));
+  expect(result.providerCost).toBeUndefined();
 });

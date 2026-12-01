@@ -24,6 +24,7 @@ import { ValidationError, ENTITY_WHITELIST, MAX_PANELS_PER_VIEW } from '../../..
 import { registry } from '../../../pmo-portal/src/lib/viewspec/registry.ts';
 import { COMPOSITION_SPEC_SCHEMA } from './schema.ts';
 import { buildSystemPrompt } from './prompt.ts';
+import { reportedCost } from '../_shared/usage.ts';
 import type { ModelAttempt, ModelClient, ModelMessage, ModelToolCall } from '../_shared/modelClient.ts';
 import type { CompositionSpec } from '../../../pmo-portal/src/lib/viewspec/types.ts';
 
@@ -63,6 +64,9 @@ export class ComposeSpecError extends Error {
   validationError?: { code: string; detail?: string };
   /** Failed transport attempts across the compose (FR-AIO-004 retry observability); absent when none. */
   attempts?: ModelAttempt[];
+  /** True when the TERMINAL failure burned its own transport retries (`attempts` therefore already
+   *  carries one event's worth per attempt): the handler emits no extra terminal generation. */
+  transportExhausted: boolean;
 
   constructor(
     code: 'REPAIR_EXHAUSTED' | 'UPSTREAM_ERROR',
@@ -72,6 +76,7 @@ export class ComposeSpecError extends Error {
     validationError?: { code: string; detail?: string },
     attempts?: ModelAttempt[],
     providerCostReported = false,
+    transportExhausted = false,
   ) {
     super(`composeSpec failed: ${code}`);
     this.code = code;
@@ -81,6 +86,7 @@ export class ComposeSpecError extends Error {
     this.providerCostReported = providerCostReported;
     this.validationError = validationError;
     this.attempts = attempts;
+    this.transportExhausted = transportExhausted;
   }
 }
 
@@ -126,8 +132,9 @@ async function callModel(
   // usage row written at all (single call) or drops the last call's usage (multi-call).
   recordUsage(
     (response.usage?.prompt_tokens ?? 0) + (response.usage?.completion_tokens ?? 0),
-    // undefined = the provider did not report a price this call (never conflated with a real 0).
-    typeof response.usage?.total_cost === 'number' ? response.usage.total_cost : undefined,
+    // undefined = the provider did not report a price this call (never conflated with a real 0,
+    // and a JSON null cost counts as "not reported").
+    reportedCost(response.usage?.total_cost),
   );
 
   const toolCall = response.message.tool_calls?.[0];
@@ -254,8 +261,12 @@ export async function composeSpec(
       repairAttempts,
       tokensUsed: totalTokensUsed,
     });
-    const transportAttempts = (err as { attempts?: ModelAttempt[] } | undefined)?.attempts;
+    // FR-AIO-004: surface EVERY failed transport attempt of the compose, including one consumed by
+    // an earlier call that then needed a repair (allAttempts is the accumulator; the throwing
+    // error's own attempts are already in it).
+    const ownAttempts = (err as { attempts?: ModelAttempt[] } | undefined)?.attempts ?? [];
     throw new ComposeSpecError('UPSTREAM_ERROR', repairAttempts, totalTokensUsed, totalProviderCost,
-      undefined, transportAttempts, providerCostReported);
+      undefined, allAttempts.length > 0 ? allAttempts : undefined, providerCostReported,
+      ownAttempts.length > 0);
   }
 }
