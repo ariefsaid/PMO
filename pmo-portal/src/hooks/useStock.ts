@@ -4,7 +4,7 @@ import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import { LIST_STALE_TIME } from '@/src/lib/queryPolicies';
 import { can } from '@/src/auth/policy';
-import type { StockItemFilters, StockItemInput, StockUnitInput, StockWarehouseInput } from '@/src/lib/db/stockMaster';
+import type { StockItemFilters, StockItemInput, StockItemPageFilter, StockUnitInput, StockWarehouseInput } from '@/src/lib/db/stockMaster';
 import type { StockDocumentFilters, StockDocumentInput } from '@/src/lib/db/stockDocuments';
 import type { StockLedgerFilters, StockOnHandPageFilter } from '@/src/lib/db/stockReports';
 import type { MaterialAllowanceInput } from '@/src/lib/db/stockAllowances';
@@ -31,8 +31,32 @@ export function useStockItems(filters: boolean | StockItemFilters = false, optio
     enabled: Boolean(orgId) && (options?.enabled ?? true),
   });
 }
-export function useStockWarehouses(includeArchived = false, options?: { enabled?: boolean }) {
+/** #3275: one server page of the material master list, with search, category, quality-check and archived
+ *  filters applied server-side, plus the exact matching total. */
+export function useStockItemsPage(filters: StockItemPageFilter, options?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
+  const page = Math.max(1, Math.trunc(filters.page ?? 1));
+  const pageSize = Math.min(200, Math.max(1, Math.trunc(filters.pageSize ?? 50)));
+  const search = (filters.search ?? '').trim();
+  return useQuery({
+    queryKey: ['stock-items', orgId, 'page', filters.includeArchived === true, search, filters.categoryId ?? '', filters.needsQualityCheck === true, filters.sortKey ?? 'code', filters.sortDir ?? 'asc', page, pageSize],
+    queryFn: () => repositories.stock.master.listItemsPage({ ...filters, search, page, pageSize }),
+    placeholderData: keepPreviousData,
+    enabled: Boolean(orgId) && (options?.enabled ?? true),
+  });
+}
+
+/** #3275: the material categories the list can filter by. */
+export function useStockMaterialCategories(enabled = true) {
+  const orgId = useAuth().currentUser?.org_id;
+  return useQuery({
+    queryKey: ['stock-material-categories', orgId],
+    queryFn: () => repositories.stock.master.listMaterialCategories(),
+    enabled: Boolean(orgId) && enabled,
+  });
+}
+
+export function useStockWarehouses(includeArchived = false, options?: { enabled?: boolean }) {  const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: ['stock-warehouses', orgId, 'all'], queryFn: () => repositories.stock.master.listWarehouses(true),
     select: includeArchived ? undefined : activeOnly, enabled: Boolean(orgId) && (options?.enabled ?? true),

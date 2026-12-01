@@ -195,7 +195,7 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
           {setupGap(u) === 'unlinked' && (
             <span className="mt-1 block text-control text-warning-foreground" data-testid={`setup-gap-${u.id}`}>
               {t('administration:admin.users.setup.unlinked', 'Login not linked to a person, so they cannot be placed in a crew.')}{' '}
-              <Link to="/administration/people" className="underline underline-offset-2">{t('administration:admin.users.setup.linkAction', 'Link them to a person')}</Link>
+              <Link to="/people" className="underline underline-offset-2">{t('administration:admin.users.setup.linkAction', 'Link them to a person')}</Link>
             </span>
           )}
           {setupGap(u) === 'noCrew' && (
