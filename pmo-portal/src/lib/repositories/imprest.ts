@@ -4,9 +4,9 @@ import { wrap } from './repositoryErrors';
 import type { ImprestRepository } from './contracts/imprest';
 
 export const imprestRepository: ImprestRepository = {
-  listFloats: (page, filters) => wrap(() => dal.listFloats(page, filters)),
+  listFloats: (page, filters) => wrap(() => filters ? dal.listFloats(page, filters) : dal.listFloats(page)),
   listAllFloats: (filters) => wrap(() => dal.listAllFloats(filters)),
-  countFloats: (filters) => wrap(() => dal.countFloats(filters)),
+  countFloats: (filters) => wrap(() => filters ? dal.countFloats(filters) : dal.countFloats()),
   getFloat: (floatId) => wrap(() => dal.getFloat(floatId)),
   getPosition: (floatId) => wrap(() => dal.getPosition(floatId)),
   getPlanUsage: (floatId, month) => wrap(() => dal.getPlanUsage(floatId, month)),

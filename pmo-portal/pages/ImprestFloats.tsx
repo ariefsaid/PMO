@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   Button, Card, Combobox, DataTable, Icon, EntityFormModal, FormGrid, ListPage, ListState, TextField, parsePageParam, useClampPage, useColumnVisibility, useEntityForm, useToast, useUrlFilters,
@@ -156,7 +156,7 @@ const ImprestFloatsPage: React.FC = () => {
   const rows = data?.rows ?? [];
   const columns = useMemo<Column<FloatListRow>[]>(() => [
     { key: 'project', header: t('imprest:list.columns.project', 'Project'), kind: 'primary', rowHeader: true,
-      cell: (r) => <Link className="font-semibold text-primary-text hover:underline" to={`/imprest/${r.id}`}>{r.project?.name ?? '—'}</Link>,
+      cell: (r) => <span className="font-semibold text-primary-text">{r.project?.name ?? '—'}</span>,
       exportValue: (r) => r.project?.name ?? '', sortValue: (r) => r.project?.name },
     { key: 'custodian', header: t('imprest:list.columns.custodian', 'Custodian'), cell: (r) => r.custodian?.full_name ?? '—',
       exportValue: (r) => r.custodian?.full_name ?? '', sortValue: (r) => r.custodian?.full_name },
@@ -241,7 +241,7 @@ const ImprestFloatsPage: React.FC = () => {
         </>
       }
       groupConfig={{
-        label: t('ui.listPage.groupBy', 'Group by'),
+        label: t('ui:listPage.groupBy', 'Group by'),
         value: groupBy,
         onChange: (value) => setGroupBy(value as typeof groupBy),
         options: groupOptions,

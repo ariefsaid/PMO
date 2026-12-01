@@ -434,7 +434,8 @@ const MyTasks: React.FC = () => {
     const task = groupTasks[0];
     const projectId = task?.project_id;
     return projectId
-      ? <Link to={`/projects/${projectId}/tasks`} className="text-control font-medium text-primary-text hover:underline">{task.project_name ?? key}</Link>
+      ? <Link to={`/projects/${projectId}/tasks`} title={task.project_contractual_name ?? undefined}
+          className="text-control font-medium text-primary-text hover:underline">{task.project_name ?? key}</Link>
       : <span data-testid="my-tasks-no-project-heading">{t('myTasks.noProjectGroup', 'No project')}</span>;
   } : undefined;
   const groupLabel = groupBy === 'project' ? (key: string) => key === noProjectGroupKey

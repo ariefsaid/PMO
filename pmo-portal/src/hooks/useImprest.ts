@@ -20,9 +20,10 @@ export function useImprestFloats() {
 /** One numbered page of the Site cash list (#843), plus the server count for "Showing 1–50 of 205". The previous page stays on screen while the next loads. */
 export function useImprestFloatPages(page = 1, filters: ImprestFloatFilters = {}) {
   const orgId = useOrgId();
+  const hasFilters = Object.keys(filters).length > 0;
   const pages = useQuery({
     queryKey: ['imprest-floats', orgId, 'pages', filters, page],
-    queryFn: () => repositories.imprest.listFloats(page, filters),
+    queryFn: () => hasFilters ? repositories.imprest.listFloats(page, filters) : repositories.imprest.listFloats(page),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId),
   });
@@ -30,7 +31,7 @@ export function useImprestFloatPages(page = 1, filters: ImprestFloatFilters = {}
     queryKey: ['imprest-floats', orgId, 'count', filters],
     queryFn: async () => {
       try {
-        return await repositories.imprest.countFloats(filters);
+        return await (hasFilters ? repositories.imprest.countFloats(filters) : repositories.imprest.countFloats());
       } catch {
         return undefined;
       }

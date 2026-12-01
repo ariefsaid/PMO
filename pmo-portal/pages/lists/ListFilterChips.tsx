@@ -85,6 +85,13 @@ function valuesFromFilterQuery(defs: readonly ListFilterDef[], query: FilterQuer
   return next;
 }
 
+function sameFilterValues(left: ListFilterValues, right: ListFilterValues): boolean {
+  const normalize = (values: ListFilterValues) => Object.entries(values)
+    .filter(([, value]) => Boolean(value))
+    .sort(([leftKey], [rightKey]) => leftKey.localeCompare(rightKey));
+  return JSON.stringify(normalize(left)) === JSON.stringify(normalize(right));
+}
+
 function builderLabels(t: TFunction): Partial<FilterLabels> {
   return {
     addFilter: t('projects:filterBuilder.addFilter', 'Add filter'),
@@ -125,7 +132,13 @@ export const ListFilterChips: React.FC<{
 }> = ({ defs, values, onChange, testId }) => {
   const { t } = useTranslation();
   const fields = useMemo(() => listFilterFields(defs, t), [defs, t]);
-  const query = useMemo(() => filterQueryFromValues(defs, values), [defs, values]);
+  const derivedQuery = useMemo(() => filterQueryFromValues(defs, values), [defs, values]);
+  const [localQuery, setLocalQuery] = React.useState<FilterQuery<string> | null>(null);
+  // An incomplete rule has no URL value yet. Keep the builder's draft while its values still
+  // describe this URL; a Back/shared-link/Clear action that changes the working set wins.
+  const query = localQuery && sameFilterValues(valuesFromFilterQuery(defs, localQuery), values)
+    ? localQuery
+    : derivedQuery;
   return (
     <div data-testid={testId ?? 'list-filter-chips'} className="min-w-0 max-w-full">
       <Filters<string>
@@ -138,7 +151,10 @@ export const ListFilterChips: React.FC<{
           const ids = next.rules.map((rule) => (rule.type === 'rule' ? rule.path[0] : ''));
           return new Set(ids).size === ids.length;
         }}
-        onQueryChange={(next) => onChange(valuesFromFilterQuery(defs, next))}
+        onQueryChange={(next) => {
+          setLocalQuery(next);
+          onChange(valuesFromFilterQuery(defs, next));
+        }}
       />
     </div>
   );
