@@ -58,7 +58,8 @@ describe('AC-CLR-009 the person checklist', () => {
     await screen.findByText('Item A');
     const trail = screen.getByRole('navigation', { name: 'Record trail' });
     expect(within(trail).getByRole('link', { name: 'Clearance' })).toHaveAttribute('href', '/clearance');
-    expect(within(trail).getByText('Test Person')).toBeInTheDocument();
+    // The trail names the record by its code so the header's name is not repeated beside it.
+    expect(within(trail).getByText('P-0001')).toHaveAttribute('aria-current', 'page');
     // Rule 10: tabs only where a record has two or more things people work in.
     expect(screen.queryByRole('tablist')).toBeNull();
   });

@@ -185,7 +185,7 @@ describe('StockSetup permissions (AC-STK-033)', () => {
   it('AC-STK-033 a Project Manager can add a location but sees no keepers control', async () => {
     renderPage('Project Manager');
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
-    expect(await screen.findByRole('button', { name: 'New location' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'New warehouse' })).toBeInTheDocument();
     await screen.findByText('Central store');
     expect(screen.queryByRole('button', { name: /^Keepers/ })).not.toBeInTheDocument();
   });

@@ -145,7 +145,7 @@ describe('the check has edges (AC-NDI-004, 006, 008)', () => {
 
   it('AC-NDI-008 stays silent while an existing item is renamed', async () => {
     renderPage();
-    await screen.findByRole('table', { name: 'Items' });
+    await screen.findByRole('table', { name: 'Materials' });
     const row = screen.getByRole('row', { name: /MOR-10/ });
     await userEvent.click(within(row).getByRole('button', { name: /row actions/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
