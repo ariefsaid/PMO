@@ -517,6 +517,14 @@ describe('authorization (UX gate; the RPCs are the authority)', () => {
     expect(await screen.findByRole('heading', { name: 'Edit work order' })).toBeInTheDocument();
   });
 
+  it('opens the existing Issue confirmation from the project SPK action link', async () => {
+    listState.data = [row({ status: 'Draft', issue_eligibility: 'allowed' })];
+    renderTab('Project Manager', '/?wo=wo-1&action=issue');
+
+    expect(await screen.findByText('Issue this work order?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Issue work order' })).toBeInTheDocument();
+  });
+
   it('#953 shows a rejected Set value save in the modal without an unreachable warning toast', async () => {
     listState.data = [row()];
     mutations.setValue.mutateAsync.mockRejectedValueOnce(new Error('Could not save'));

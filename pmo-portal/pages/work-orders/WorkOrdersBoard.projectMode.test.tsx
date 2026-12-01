@@ -103,4 +103,15 @@ describe('project WorkOrdersBoard', () => {
 
     expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/contract?wo=wo-1&action=edit');
   });
+
+  it('keeps issuing an eligible draft reachable from the project SPK list', async () => {
+    h.rows = [{ ...row('wo-1', 'Bridge work'), status: 'Draft' }];
+    h.orders = [{ ...h.orders[0], status: 'Draft', issue_eligibility: 'allowed' }];
+    renderBoard();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Row actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Issue work order' }));
+
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/contract?wo=wo-1&action=issue');
+  });
 });
