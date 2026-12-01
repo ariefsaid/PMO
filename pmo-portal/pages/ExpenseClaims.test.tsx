@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/ui';
 import { formatCurrency } from '@/src/lib/format';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 // The DOM matchers collapse NBSP to a space; Intl emits NBSP between code and digits.
 const money = (v: number, c: string) => formatCurrency(v, c).replace(/\u00a0/g, ' ');
 
@@ -203,8 +204,9 @@ describe('ExpenseClaims page', () => {
   });
 
   it('AC-EXP-060 the Special expenses filter queries by that category', async () => {
+    const user = userEvent.setup();
     renderPage();
-    await userEvent.selectOptions(screen.getByLabelText('Budget category', { selector: 'input, select, textarea' }), 'Special expenses');
+    await addBuilderFilter(user, 'Budget category', { value: 'Special expenses' });
     expect(h.listSpy).toHaveBeenLastCalledWith({ budgetCategory: 'Special expenses' });
   });
 
@@ -276,7 +278,7 @@ describe('ExpenseClaims page', () => {
     dataTableCells.cells.length = 0;
     // The status filter is page state (it re-renders the page and the URL); the rows the mocked
     // hook returns do not change, so not one cell may run again.
-    await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'Status' })[0]!, 'Approved');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Approved' });
     expect(dataTableCells.cells).toEqual([]);
   });
 });

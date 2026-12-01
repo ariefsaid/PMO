@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 // Same mock set as MyViewsPage.test.tsx — the real list page; its reads/writes are faked.
 const {
@@ -98,6 +99,22 @@ beforeEach(async () => {
 });
 
 describe('MyViewsPage floor', () => {
+  it('a user narrows My Views to views shared with the organisation', async () => {
+    mockUseUserViews.mockReturnValue({
+      data: [row(), row({ id: 'v2', user_id: 'u2', name: 'Team pipeline', scope: 'shared_org' })],
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const user = userEvent.setup();
+    renderMyViews();
+
+    await addBuilderFilter(user, 'Sharing', { value: /shared with the organisation/i });
+
+    expect(screen.getByText('Team pipeline')).toBeInTheDocument();
+    expect(screen.queryByText('My pipeline')).not.toBeInTheDocument();
+  });
+
   it('floor: New View opens the builder route', async () => {
     const user = userEvent.setup();
     renderMyViews();

@@ -9,6 +9,7 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { BahasaProvider } from '@/test/bahasa';
 import type { TimesheetForReview } from '@/src/lib/db/timesheets';
+import { addBuilderFilter, removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const h = vi.hoisted(() => ({
   role: 'Engineer' as Role,
@@ -149,7 +150,7 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
   it('lets an HR officer retry failed project filter options', async () => {
     h.projectsError = true;
     mountReview();
-    expect(screen.getByRole('combobox', { name: 'Project' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /retry|try again/i })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(h.retryProjects).toHaveBeenCalled();
   });
@@ -251,22 +252,27 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
 
     // Filter by person
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Person' }), 'u-sari');
+    await addBuilderFilter(user, 'Person', { value: 'Sari Putri' });
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
     expect(list.queryByText('Budi Santoso')).toBeNull();
     expect(screen.getByTestId('url-search').textContent).toContain('person=u-sari');
 
     // Clear person, filter by project
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Person' }), '');
-    await user.selectOptions(screen.getByLabelText('Project'), 'p-beta');
+    await removeBuilderFilter(user, 'Person');
+    await addBuilderFilter(user, 'Project', { value: 'Beta Tank' });
     expect(list.getByText('Budi Santoso')).toBeInTheDocument();
     expect(list.queryByText('Sari Putri')).toBeNull();
     expect(screen.getByTestId('url-search').textContent).toContain('project=p-beta');
 
     // Clear project, filter by period (From / To)
-    await user.selectOptions(screen.getByLabelText('Project'), '');
-    const fromInput = screen.getByLabelText('From');
+    await removeBuilderFilter(user, 'Project');
+    await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
+    await user.click(await screen.findByRole('option', { name: 'From' }));
+    await user.click(await screen.findByRole('option', { name: 'is on or after' }));
+    const fromInput = await screen.findByLabelText('From');
+    expect(fromInput).toHaveAttribute('type', 'date');
     await user.type(fromInput, '2026-11-15');
+    await user.keyboard('{Enter}');
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
     expect(list.queryByText('Budi Santoso')).toBeNull();
     expect(screen.getByTestId('url-search').textContent).toContain('from=2026-11-15');

@@ -91,7 +91,7 @@ beforeEach(() => {
 describe('My tasks — worst first (judging move 2)', () => {
   it('move 2: the group holding the most overdue task comes first', () => {
     renderMyTasks();
-    const groupNames = screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-expanded')).map((button) => button.textContent);
+    const groupNames = screen.getAllByRole('button').filter((button) => button.getAttribute('aria-expanded') === 'true').map((button) => button.textContent);
     // Beta holds the most overdue task (2024-01-01), Alpha the next (2025-06-01); neither Gamma nor
     // Delta is overdue, so they follow by soonest due date (2099-01-01 before 2099-06-01).
     expect(groupNames).toEqual(['Beta Works', 'Alpha Works', 'Gamma Works', 'Delta Works']);
@@ -106,7 +106,7 @@ describe('My tasks — worst first (judging move 2)', () => {
       task('alpha-late', 'Alpha late', 'p-alpha', 'Alpha Works', '2024-06-01'),
     ];
     renderMyTasks();
-    const groupNames = screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-expanded')).map((button) => button.textContent);
+    const groupNames = screen.getAllByRole('button').filter((button) => button.getAttribute('aria-expanded') === 'true').map((button) => button.textContent);
     // Beta before Yankee: equal keys keep the order the read handed over, so the order is never arbitrary.
     expect(groupNames).toEqual(['Beta Works', 'Yankee Works', 'Zulu Works', 'Alpha Works']);
   });
@@ -119,7 +119,7 @@ describe('My tasks — worst first (judging move 2)', () => {
       task('bravo-soon', 'Bravo soon', 'p-bravo', 'Bravo Works', '2099-01-01'),
     ];
     renderMyTasks();
-    const groupNames = screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-expanded')).map((button) => button.textContent);
+    const groupNames = screen.getAllByRole('button').filter((button) => button.getAttribute('aria-expanded') === 'true').map((button) => button.textContent);
     // Alpha and Bravo share the soonest date, so the read decides between them (Alpha was read first).
     expect(groupNames).toEqual(['Alpha Works', 'Bravo Works', 'Charlie Works', 'Undated Works']);
   });

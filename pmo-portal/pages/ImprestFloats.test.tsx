@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/ui';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const h = vi.hoisted(() => ({
   floats: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
@@ -14,13 +15,17 @@ const h = vi.hoisted(() => ({
     { id: 'u-eng', full_name: 'Eli Engineer', role: 'Engineer' },
   ] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   positions: {} as Record<string, unknown>,
+  filtersSeen: [] as unknown[],
   establish: { mutateAsync: vi.fn(), isPending: false },
 }));
 
 vi.mock('@/src/hooks/useImprest', async () => {
   const { asPagedQuery } = await import('@/src/test/pagedQueryMock');
   return {
-    useImprestFloatPages: () => asPagedQuery(h.floats),
+    useImprestFloatPages: (_page?: number, filters?: unknown) => {
+      h.filtersSeen.push(filters);
+      return asPagedQuery(h.floats);
+    },
     useImprestPosition: (id: string) => ({ data: h.positions[id], isPending: !(id in h.positions), isError: false }),
     useEstablishFloat: () => h.establish,
   };
@@ -42,7 +47,7 @@ const float = (id: string, project: string, custodian: string) => ({
 });
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="location">{location.pathname}</output>;
+  return <output data-testid="location">{location.pathname}{location.search}</output>;
 }
 const renderPage = () => render(<MemoryRouter initialEntries={['/imprest']}><LocationProbe /><ToastProvider><ImprestFloatsPage /></ToastProvider></MemoryRouter>);
 
@@ -57,6 +62,17 @@ describe('/imprest list (AC-IMP-082)', () => {
       { id: 'u-eng', full_name: 'Eli Engineer', role: 'Engineer' },
     ], isPending: false, isError: false, refetch: vi.fn() };
     h.positions = { f1: pos(), f2: pos({ float_id: 'f2', cash_book: 950000, gap: 250000 }) };
+    h.filtersSeen = [];
+  });
+
+  it('AC-IMP-082 a Finance member filters site cash by project through the shared list filter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await addBuilderFilter(user, 'Project', { value: 'Site Alpha' });
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/imprest?project=p1');
+    expect(h.filtersSeen.at(-1)).toMatchObject({ projectId: 'p1' });
   });
 
   it('AC-IMP-082 the list shows each float\'s position', () => {
