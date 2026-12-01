@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataTable, ExportButton, ListPage, ListState, useColumnVisibility, type Column } from '@/src/components/ui';
+import { DataTable, ListPage, ListState, useColumnVisibility, type Column } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
 import { ListFilterChips, type ListFilterDef } from './ListFilterChips';
 
 /**
@@ -63,6 +64,7 @@ export interface RecordCollectionProps<Row> {
   selectedKey?: string;
   loading?: boolean;
   isError?: boolean;
+  /** Required with the error state: every failed read says how to try again. */
   onRetry?: () => void;
   errorTitle: string;
   emptyTitle: string;
@@ -166,7 +168,7 @@ export function RecordCollection<Row>({
       mobileCountTestId={`${id}-mobile-count`}
     >
       {loading ? <ListState variant="loading" shape="table" rows={4} loadingLabel={loadingLabel} loadingAriaLabel={loadingAriaLabel} loadingRole="status" />
-        : isError ? <ListState variant="error" title={errorTitle} onRetry={onRetry} />
+        : isError ? <ListState variant="error" title={errorTitle} onRetry={onRetry ?? (() => undefined)} />
           : (
             <DataTable<Row>
               rows={narrowed}

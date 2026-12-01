@@ -54,7 +54,7 @@ export function floatReceiptsCollection(t: T, rows: readonly FloatReceiptRow[], 
       key: 'status', header: t('imprest:receipts.col.status', 'Status'), kind: 'status',
       // One status per receipt: a paid claim says where its cash stands; anything else shows its claim status.
       cell: (c) => (c.statusLabel
-        ? <StatusPill variant={c.statusVariant}>{c.statusLabel}</StatusPill>
+        ? <StatusPill variant={c.statusVariant ?? 'progress'}>{c.statusLabel}</StatusPill>
         : <StatusPill record="expense" state={c.status} />),
       exportValue: (c) => c.statusLabel ?? c.status,
     },

@@ -113,6 +113,8 @@ export const IncidentTasks: React.FC<{
           </Button>
         ) : undefined}
         rowKey={(line) => line.tasks?.id ?? `hidden-${lines.indexOf(line)}`}
+        errorTitle={t('tasks.error', "Couldn't load these tasks")}
+        onRetry={() => undefined}
         emptyTitle={t('tasks.none', 'No task yet.')}
         emptySub={canAdd ? t('tasks.noneSub', 'Add the first task for this issue.') : undefined}
       />
