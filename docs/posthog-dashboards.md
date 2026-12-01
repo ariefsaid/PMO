@@ -159,3 +159,29 @@ _Owned by slice S9 (#1532)._ Dashboard **[PMO] Feedback & Surveys** (`scripts/po
 Then press **Launch** on each. Until a survey is launched the app simply shows nothing for it (the Feedback button stays hidden). The names are matched exactly; renaming one hides it.
 
 Checks after launching: in a normal session the Feedback button appears in the header; clicking it opens the survey beside the button; submitting adds a `survey sent` event with `module` and `route`. Opt out on /privacy and reload: the button disappears and no survey loads. Administration > Organization integrations > Feedback and surveys off: the same.
+
+## Capacity (database & provider metrics, #3304)
+
+Dashboard `[PMO] Capacity` (`scripts/posthog/spec/capacity.mjs`, provisioned by `provision-dashboards.mjs`, idempotent). Source: **not an event** — the ops-metrics edge function (migration 2955, every minute) relays an allowlist of ~12 Supabase provider series into PostHog Application Metrics; tiles read `posthog.metrics` in the SQL tab. Spec: `docs/specs/ops-metrics-relay.spec.md`; runbook: `docs/runbooks/posthog-operations.md` § Capacity.
+
+| Tile | Source |
+|---|---|
+| breached thresholds (**alert source**) | SQL: one row per breached concern (`freshness`, `cpu`, `memory`, `connections`, `storage`, `io`, `query`, `size`), each with a normalized `breach_margin` > 0 |
+| relay freshness (sample age per series) | SQL: `max(timestamp)` age per series |
+| load average (30 days) | `node_load1` |
+| database connections (30 days) | `pg_stat_database_num_backends` |
+| database size MB (30 days) | `pg_database_size_mb` |
+
+**Sustained and recovery are inside the query, not the alert settings.** Insight alerts on the Free plan check hourly (15-minute checks need Boost, real-time needs Scale — https://posthog.com/docs/alerts) and never send a resolve payload. So the SQL itself computes 30-minute averages/rates ("sustained"), and the receiving webhook must auto-resolve after ~2 quiet hours ("recovery"). Thresholds are named constants at the top of the SQL (`bounds` CTE), conservative defaults tuned after 7 days of data.
+
+**Freshness** is a query row: the relay quiet for > 10 minutes, or `pg_up < 1`, yields a `freshness` row and fires the same alert. Queue age is deliberately not a provider metric; queue health rides `job_run` / `erp_push_outcome` (S3/S4).
+
+**Owner click-path — one alert (needs the owner's PostHog login; not done by the build; consumes 1 of the 5 free alert slots):**
+
+1. Enable Metrics for the project: Metrics > **Enable metrics** (open alpha; data kept 30 days; no published price — acknowledge before enabling).
+2. Run `node scripts/posthog/provision-dashboards.mjs` to create `[PMO] Capacity`.
+3. Open insight `[PMO] Capacity — breached thresholds (alert source)` > Actions > **Alerts** > New alert. Condition: `breach_margin` **more than** `0`, evaluation on **any row**, check **every hour**. Name it `[PMO] Capacity thresholds breached`.
+4. Destination: the operator webhook used by S2/S3 (Alertmanager v2 JSON, https only). On the receiver, set the auto-resolve timeout to ~2 hours — insight alerts never send a resolved payload.
+5. Verify column names first: open the Metrics SQL tab and run `SELECT * FROM posthog.metrics LIMIT 10`; the alpha's column names (`timestamp`, `metric_name`, `value`) and HogQL spellings must match the insight SQL — adjust the fragment if the alpha moved them, then re-provision.
+6. **Delivery acceptance is a stored-sample check, never a 200** (an unknown project token also returns 200): run `node scripts/posthog/check-stored-metrics.mjs` (operator key, `query:read`) and require `✓ stored samples fresh for all 12/12`.
+7. **Drill (positive control):** an alert never proven to fire is a silent false signal. Temporarily lower one `bounds` constant (e.g. `cpu_load1_max` to 0), re-provision that insight (delete + re-run), wait for the hourly check, confirm the alert arrives on the destination, then restore the constant and re-provision. Record the date + evidence location under `docs/private/` and in the runbook evidence table.

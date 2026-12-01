@@ -1,0 +1,3 @@
+{
+  "definer_functions": ["ops_metrics_tick()"]
+}

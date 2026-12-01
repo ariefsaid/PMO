@@ -32,7 +32,7 @@ const FUNCTIONS = process.env.EDGE_FN_ERROR_REPORTING_FUNCTIONS_DIR
   : resolve(REPO, 'supabase/functions');
 
 /** Background jobs (#1532 S3): each must wrap its handler in withJobRun('<own name>', …). Must equal JOB_NAMES in _shared/jobRun.ts (unit-tested). */
-export const JOB_FUNCTIONS = ['erpnext-sweep', 'clickup-sweep', 'clickup-webhook-worker', 'agent-dispatch', 'telegram-notify'];
+export const JOB_FUNCTIONS = ['erpnext-sweep', 'clickup-sweep', 'clickup-webhook-worker', 'agent-dispatch', 'telegram-notify', 'ops-metrics'];
 
 /** Every deployed edge-function directory (has an index.ts, name does not start with `_`). */
 export function deployedFunctionDirs(functionsDir) {
