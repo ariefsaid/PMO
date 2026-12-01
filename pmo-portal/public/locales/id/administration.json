@@ -1028,7 +1028,11 @@
     "leftOn": "Hari pertama keluar dari susunan kru",
     "leftOnHelp": "Mulai tanggal ini, orang ini tidak lagi tercantum dalam susunan kru.",
     "markedLeft": "{{name}} sekarang menjadi mantan personel",
-    "expiring": "Dokumen akan kedaluwarsa"
+    "expiring": "Dokumen akan kedaluwarsa",
+    "searchPlaceholder": "Cari berdasarkan nama atau kode…",
+    "searchLabel": "Cari personel",
+    "noMatch": "Tidak ada personel yang cocok dengan pencarian",
+    "noMatchSub": "Coba nama atau kode personel lain."
   },
   "roleNames": {
     "title": "Nama peran",

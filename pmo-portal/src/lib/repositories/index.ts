@@ -152,7 +152,7 @@ export const repositories: Repositories = {
   equipmentAvailability: lazyRepository(() => import('./equipmentAvailability').then((module) => module.equipmentAvailabilityRepository),
     { endRentalTerm: true, savedRentalChecks: true, rentalInvoiceChoices: true, hourlyRentalCheck: true, rentalCheck: true, proofUrl: true, createRentedAsset: true, listLatestStatusDays: true, listEquipmentProofs: true, setStatusBulk: true, setStatus: true, addProof: true, uploadProof: true, getMetrics: true, listDowntimeFlags: true, setOwnership: true, setWorkingHours: true, getTargets: true, setTargets: true, listRentalTerms: true, saveRentalTerm: true, changeRentalRate: true }),
   people: lazyRepository(() => import('./people').then((module) => module.peopleRepository),
-    { list: true, create: true, update: true, updateFields: true, markLeft: true }),
+    { list: true, listPage: true, pageOf: true, create: true, update: true, updateFields: true, markLeft: true }),
   timeAndMaterials: lazyRepository(() => import('./timeAndMaterials').then((module) => module.timeAndMaterialsRepository),
     { listRateLines: true, listRateAssignees: true, saveContractRateLine: true, endContractRateLine: true, setContractRateAssignee: true, endContractRateAssignee: true, assembleTmClaim: true, deselectTmSource: true, prepareTmSignoff: true, withdrawTmSignoff: true, confirmTmSignoff: true, invoiceNativeTmClaim: true, listTmClaims: true, previewTmClaim: true, listTmClaimSources: true }),
   expenseReceipts: lazyRepository(() => import('./expenses').then((module) => module.expenseReceiptsRepository),

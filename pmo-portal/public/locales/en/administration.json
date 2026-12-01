@@ -1028,7 +1028,11 @@
     "leftOn": "First day off crew roster",
     "leftOnHelp": "From this date onward, this person will no longer appear on crew rosters.",
     "markedLeft": "{{name}} is now former staff",
-    "expiring": "Expiring documents"
+    "expiring": "Expiring documents",
+    "searchPlaceholder": "Search by name or code…",
+    "searchLabel": "Search people",
+    "noMatch": "No people match your search",
+    "noMatchSub": "Try a different name or person code."
   },
   "roleNames": {
     "title": "Role names",
