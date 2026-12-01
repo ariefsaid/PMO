@@ -75,6 +75,9 @@ describe('DataTable built-in sorting (on by default)', () => {
     await user.click(within(nameHeader).getByRole('button'));
     expect(nameHeader).toHaveAttribute('aria-sort', 'none');
     expect(getOrder()).toEqual(['Charlie', 'Alpha', 'Bravo']);
+
+    // Nothing renders above the column headers (no top scroll/pager arrow buttons)
+    expect(screen.queryByRole('button', { name: /scroll table/i })).not.toBeInTheDocument();
   });
 
   it('sorts numeric columns numerically and keeps blank/null values at the bottom in both directions', async () => {

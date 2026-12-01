@@ -119,6 +119,14 @@ describe('Projects on assembled ListPage block (#3278)', () => {
     await user.click(within(contractHeader).getByRole('button'));
     expect(getProjectOrder()).toEqual(['Zulu Pipeline', 'Alpha Terminal']);
 
+    // Group by PM via the toolbar Group control (between + Add filter and Columns)
+    const groupSelect = screen.getByLabelText(/group by/i);
+    expect(groupSelect).toBeInTheDocument();
+    await user.selectOptions(groupSelect, 'pm');
+    expect(screen.getByRole('button', { name: /Zara/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ben/i })).toBeInTheDocument();
+    await user.selectOptions(groupSelect, 'none');
+
     // Hide PM column via toolbar Columns chooser
     expect(screen.getByRole('columnheader', { name: 'PM' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /columns/i }));
