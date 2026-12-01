@@ -73,7 +73,7 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
     await addBuilderFilter(user, 'Filter by work order', { value: 'WO-1' });
     expect(screen.getByText('Linked task')).toBeInTheDocument();
     expect(screen.queryByText('Unlinked task')).not.toBeInTheDocument();
-    await removeBuilderFilter(user, 'Work order');
+    await removeBuilderFilter(user, 'Filter by work order');
     await addBuilderFilter(user, 'Filter by work order', { value: 'No work order' });
     expect(screen.getByText('Unlinked task')).toBeInTheDocument();
     expect(screen.queryByText('Linked task')).not.toBeInTheDocument();
@@ -118,7 +118,7 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
     ];
     renderMyTasks();
     expect(screen.getByText('Review design specs')).toBeInTheDocument();
-    expect(screen.getByText('Northwind ERP')).toBeInTheDocument();
+    expect(screen.getAllByText('Northwind ERP').length).toBeGreaterThan(0);
     // The status select should have the task's current status selected.
     const statusSelect = screen.getByRole('combobox', { name: /change status of review design specs/i });
     expect(statusSelect).toHaveValue('In Progress');
@@ -192,7 +192,7 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
     expect(screen.getByText('Prepare the agenda')).toBeInTheDocument();
     expect(screen.queryByText('Send last week notes')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Completed' }));
+    await user.click(screen.getByRole('button', { name: /^Completed/ }));
     expect(screen.getByText('Send last week notes')).toBeInTheDocument();
     expect(screen.queryByText('Prepare the agenda')).not.toBeInTheDocument();
   });

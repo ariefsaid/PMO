@@ -126,6 +126,6 @@ describe('material requests list', () => {
     await user.click(screen.getByRole('combobox', { name: 'Group by' }));
     await user.click(await screen.findByRole('option', { name: 'Project' }));
 
-    expect(screen.getByRole('button', { name: 'Harbour Road' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /^Harbour Road/ })).toHaveAttribute('aria-expanded', 'true');
   });
 });

@@ -7,14 +7,20 @@ import type { UserEvent } from '@testing-library/user-event';
  * condition, pick the value(s), Apply when the value editor asks for it. `value` omitted = the condition
  * step only (a range field that then needs its own inputs).
  */
+// A page's native Group-by <select> also exposes role=option; the builder's own options are not inside a <select>.
+async function builderOption(name: string | RegExp) {
+  const all = await screen.findAllByRole('option', { name });
+  return all.find((el) => !el.closest('select')) ?? all[0];
+}
+
 export async function addBuilderFilter(
   user: UserEvent, field: string | RegExp, opts: { operator?: string | RegExp; value?: string | RegExp | (string | RegExp)[] } = {},
 ) {
   await user.click(screen.getByRole('button', { name: /^add filter$/i }));
-  await user.click(await screen.findByRole('option', { name: field }));
-  await user.click(await screen.findByRole('option', { name: opts.operator ?? 'is' }));
+  await user.click(await builderOption(field));
+  await user.click(await builderOption(opts.operator ?? 'is'));
   for (const v of [opts.value ?? []].flat()) {
-    await user.click(await screen.findByRole('option', { name: v }));
+    await user.click(await builderOption(v));
   }
   const apply = screen.queryByRole('button', { name: /^apply$/i });
   if (apply) await user.click(apply);
