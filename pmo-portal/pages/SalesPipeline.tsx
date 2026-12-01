@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
-import { AccessDenied, FigureHiddenLine, FigureScope, ListPage, ListState, useFigureReport, type HiddenFigure } from '@/src/components/ui';
+import React, { useMemo, useState } from 'react';
+import { AccessDenied, FigureHiddenLine, FigureScope, ListPage, ListState, cycleSort, useColumnVisibility, useFigureReport, type HiddenFigure, type SortState } from '@/src/components/ui';
+import { useAuth } from '@/src/auth/useAuth';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
+import { AWARD_TYPES, BIDDING_ENTITIES, classificationValueOptions } from '@/src/lib/projectClassification';
 import { FigureContent } from '@/src/components/ui/FigureContent';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
 import { SalesKanbanBoardTaxBasisContext } from '../components/salesKanbanBoardTaxBasis';
@@ -55,6 +58,28 @@ const SalesPipeline: React.FC = () => {
   const m = useSalesModel();
   const { t } = m;
   const [preview, setPreview] = useState<PipelineProject | null>(null);
+  const currentUserId = useAuth().currentUser?.id;
+  const columnVisibility = useColumnVisibility('sales-pipeline', m.tableColumns, currentUserId);
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const [groupMode, setGroupMode] = useState<'none' | 'stage' | 'client' | 'sector'>('none');
+  const filterDefs = useMemo<ListFilterDef[]>(() => {
+    const distinct = (pick: (p: PipelineProject) => string | null | undefined) =>
+      [...new Set(m.allDeals.map(pick).filter((v): v is string => Boolean(v)))].sort().map((value) => ({ value, label: value }));
+    return [
+      { key: 'serviceLine', label: m.t('projects:classification.serviceLine', 'Service line'), kind: 'select', options: distinct((p) => p.service_line) },
+      { key: 'sector', label: m.t('projects:classification.sector', 'Sector'), kind: 'select', options: distinct((p) => p.sector) },
+      { key: 'location', label: m.t('projects:classification.location', 'Location'), kind: 'text' },
+      { key: 'awardType', label: m.t('projects:classification.awardType', 'Award type'), kind: 'select', options: classificationValueOptions(m.t, AWARD_TYPES) },
+      { key: 'biddingEntity', label: m.t('projects:classification.biddingEntity', 'Bidding entity'), kind: 'select', options: classificationValueOptions(m.t, BIDDING_ENTITIES) },
+    ];
+  }, [m.allDeals, m.t]);
+  const groupBy = useMemo(() => {
+    if (groupMode === 'none') return undefined;
+    const none = m.t('sales:group.none', 'Not set');
+    return (p: PipelineProject) => groupMode === 'stage' ? m.stageName(p.status)
+      : groupMode === 'client' ? p.client_name ?? none
+      : p.sector ?? none;
+  }, [groupMode, m]);
   if (!m.canViewSales) {
     return (
       <AccessDenied
@@ -121,14 +146,42 @@ const SalesPipeline: React.FC = () => {
       } : undefined}
       filterBuilder={m.state !== 'loading' ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {m.view === 'table' && <SalesClassification m={m} />}
+          {m.hasClassification && <ListFilterChips
+            defs={filterDefs}
+            values={m.workingSet as Record<string, string>}
+            onChange={(next) => m.setWorkingSet((ws) => ({
+              ...ws,
+              serviceLine: next.serviceLine ?? '', sector: next.sector ?? '', location: next.location ?? '',
+              awardType: (next.awardType ?? '') as typeof ws.awardType, biddingEntity: (next.biddingEntity ?? '') as typeof ws.biddingEntity,
+            }))}
+            testId="sales-filters"
+          />}
           <PhoneStageSelect m={m} />
         </div>
       ) : undefined}
+      groupConfig={m.state !== 'loading' && m.view === 'table' ? {
+        label: t('sales:group.label', 'Group by'),
+        value: groupMode,
+        onChange: (next) => setGroupMode(next as typeof groupMode),
+        options: [
+          { value: 'none', label: t('sales:group.noneOption', 'Group: None') },
+          { value: 'stage', label: t('sales:group.stage', 'Group: Stage') },
+          { value: 'client', label: t('sales:group.client', 'Group: Client') },
+          { value: 'sector', label: t('sales:group.sector', 'Group: Sector') },
+        ],
+      } : undefined}
+      columnsConfig={m.state !== 'loading' && m.view === 'table' ? columnVisibility.columnsConfig : undefined}
       showing={m.state !== 'loading' ? { shown: m.filtered.length, total: m.allDeals.length } : undefined}
     >
       <SalesKanbanBoardTaxBasisContext.Provider value={summarizesOpenExclusiveTaxBasis}>
-        <DealResults m={m} onOpen={m.isDesktop ? setPreview : m.onOpen} />
+        <DealResults
+          m={m}
+          onOpen={m.isDesktop ? setPreview : m.onOpen}
+          hiddenColumns={columnVisibility.hiddenColumns}
+          sort={sort}
+          onSort={(key) => setSort((current) => cycleSort(current, key))}
+          groupBy={groupBy}
+        />
       </SalesKanbanBoardTaxBasisContext.Provider>
       {!m.isDesktop && ready && (
         <details data-testid="sales-phone-summary-details" className="mt-4 rounded-lg border border-border bg-card px-4 py-3">

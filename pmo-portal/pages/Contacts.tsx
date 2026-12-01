@@ -31,6 +31,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import type { ContactRow } from '@/src/lib/db/contacts';
 import { ContactFormModal } from './contact/ContactFormModal';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 /** The server page size (#1989): 50, the established Odoo-directory/AdminUsers page size. */
 const PAGE_SIZE = 50;
@@ -59,9 +60,13 @@ const Contacts: React.FC = () => {
   // CRM directory view = the master-data roles (Engineer = ○, no nav/page) — mirrors Companies §D.
   const canView = may('view', 'contact');
 
-  const { values, setFilter, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'company']);
+  const { values, setFilter, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'company', 'title', 'hasEmail', 'group']);
   const companyFilter = values.company;
   const search = values.q;
+  const titleFilter = values.title;
+  const hasEmailFilter = values.hasEmail;
+  type ContactGroupMode = 'none' | 'company' | 'title';
+  const groupMode: ContactGroupMode = values.group === 'company' || values.group === 'title' ? values.group : 'none';
 
   // #1989 (the Master-data pattern): the directory reads ONE server page with the company filter
   // and search applied SERVER-side, plus the exact matching total. The whole contact directory is
@@ -74,11 +79,21 @@ const Contacts: React.FC = () => {
     pageSize: PAGE_SIZE,
   });
   const { openRecord } = useListReturn({ list: 'contacts', contentReady: !directory.isPending && !directory.isError });
-  const unfiltered = (!companyFilter || companyFilter === 'All') && !search.trim();
+  const unfiltered = (!companyFilter || companyFilter === 'All') && !search.trim() && !titleFilter.trim() && !hasEmailFilter;
   // Keep the existing whole-directory count read in the filtered state; this repair changes only
   // which count is displayed, not what the directory reads or counts.
   const totalCount = useContactsTotal({ enabled: !unfiltered });
-  const pageRows = useMemo(() => directory.data?.rows ?? [], [directory.data]);
+  const rawPageRows = useMemo(() => directory.data?.rows ?? [], [directory.data]);
+  const pageRows = useMemo(() => {
+    const titleNeedle = titleFilter.trim().toLocaleLowerCase();
+    if (!titleNeedle && !hasEmailFilter) return rawPageRows;
+    return rawPageRows.filter((c) => {
+      if (titleNeedle && !(c.title ?? '').toLocaleLowerCase().includes(titleNeedle)) return false;
+      if (hasEmailFilter === 'yes' && !c.email?.trim()) return false;
+      if (hasEmailFilter === 'no' && Boolean(c.email?.trim())) return false;
+      return true;
+    });
+  }, [rawPageRows, titleFilter, hasEmailFilter]);
   const total = directory.data?.total ?? 0;
   const directoryTotal = unfiltered ? total : (totalCount.data ?? total);
   // C5 (DS contacts #5): `keepPreviousData` keeps the PREVIOUS page painted while a new query
@@ -216,6 +231,23 @@ const Contacts: React.FC = () => {
 
   const currentUser = useAuth().currentUser;
   const columnVisibility = useColumnVisibility('contacts-list', columns, currentUser?.id);
+  const filterDefs = useMemo<ListFilterDef[]>(() => [
+    { key: 'title', label: t('contacts.filters.title', 'Job title'), kind: 'text' },
+    {
+      key: 'hasEmail',
+      label: t('contacts.columns.email', 'Email'),
+      kind: 'select',
+      options: [
+        { value: 'yes', label: t('contacts.filters.hasEmail', 'Has email') },
+        { value: 'no', label: t('contacts.filters.noEmail', 'Missing email') },
+      ],
+    },
+  ], [t]);
+  const groupByFn = useMemo<((c: ContactRow) => string) | undefined>(() => {
+    if (groupMode === 'company') return (c) => companyById.get(c.company_id) ?? t('contacts.group.noCompany', 'No company');
+    if (groupMode === 'title') return (c) => c.title?.trim() || t('contacts.group.noTitle', 'No title');
+    return undefined;
+  }, [groupMode, companyById, t]);
 
   if (!canView) {
     return (
@@ -320,9 +352,29 @@ const Contacts: React.FC = () => {
                 {t('contacts.filters.clear', 'Clear all')}
               </button>
             )}
+            <ListFilterChips
+              defs={filterDefs}
+              values={{ title: titleFilter, hasEmail: hasEmailFilter }}
+              onChange={(next) => {
+                setFilter('title', next.title ?? '');
+                setFilter('hasEmail', next.hasEmail ?? '');
+              }}
+              testId="contacts-filters"
+            />
           </>
         )
       }
+      groupConfig={state !== 'loading' ? {
+        label: t('contacts.group.label', 'Group by'),
+        value: groupMode,
+        onChange: (next) => setFilter('group', next === 'none' ? '' : next),
+        options: [
+          { value: 'none', label: t('contacts.group.none', 'Group: None') },
+          { value: 'company', label: t('contacts.group.company', 'Group: Company') },
+          { value: 'title', label: t('contacts.group.title', 'Group: Title') },
+        ],
+      } : undefined}
+      columnsConfig={state !== 'loading' ? columnVisibility.columnsConfig : undefined}
       searchConfig={state !== 'loading' ? {
         value: searchInput,
         onChange: setSearch,
@@ -435,6 +487,7 @@ const Contacts: React.FC = () => {
             columns={columns}
             rowKey={(c) => c.id}
             hiddenColumns={columnVisibility.hiddenColumns}
+            groupBy={groupByFn}
             // One server page (25 of the directory): the read's own stable order stands until the
             // directory gains a server sort; sorting 25 of 312 rows would misstate the list.
             sortable={false}

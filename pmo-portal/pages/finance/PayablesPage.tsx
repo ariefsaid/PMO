@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, DataTable, ListPage, ListState, StatusPill, useUrlFilters, isMostUrgentLateRow, cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState } from '@/src/components/ui';
@@ -65,7 +66,7 @@ const PayablesPage: React.FC = () => {
   const home = orgCurrency ?? 'IDR';
   const { exportXlsx, busy } = useExport();
   // R2: the search box is URL-owned (`?q=`) so Back/refresh (and a shared link) keep it.
-  const { values, setFilter } = useUrlFilters(['q', 'overdue']);
+  const { values, setFilter, setFilters } = useUrlFilters(['q', 'overdue', 'supplier', 'project', 'group']);
   const search = values.q;
   const setSearch = (value: string) => setFilter('q', value);
   const overdueFilter = values.overdue === 'true';
@@ -76,12 +77,17 @@ const PayablesPage: React.FC = () => {
 
   const projectManagers = useMemo(() => new Map((projects.data ?? []).map((project) => [project.id, project.pm?.full_name ?? ''])), [projects.data]);
   const query = search.trim().toLocaleLowerCase();
+  const supplierFilter = values.supplier;
+  const projectFilter = values.project;
+  const groupMode = values.group === 'supplier' || values.group === 'project' ? values.group : 'none';
   const searchRows = useMemo(() => payablesPosition.payables.filter(({ procurement }) => {
+    if (supplierFilter && (procurement.vendor_id ?? '') !== supplierFilter) return false;
+    if (projectFilter && (procurement.project_id ?? '') !== projectFilter) return false;
     if (!query) return true;
     const manager = projectManagers.get(procurement.project_id ?? '') ?? '';
     return [procurement.vendor?.name, procurement.title, procurement.code, procurement.project?.name, procurement.project?.short_name, manager]
       .some((value) => value?.toLocaleLowerCase().includes(query));
-  }), [payablesPosition.payables, projectManagers, query]);
+  }), [payablesPosition.payables, projectFilter, projectManagers, query, supplierFilter]);
   const lateRows = useMemo(
     () => searchRows
       .filter((row) => row.ageDays !== null && row.ageDays > 90)
@@ -169,6 +175,22 @@ const PayablesPage: React.FC = () => {
   const columnVisibility = useColumnVisibility('finance-payables', columns, currentUserId);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
   const sortedRows = useMemo(() => (sort ? sortTableRows(visibleRows, columns, sort) : visibleRows), [visibleRows, columns, sort]);
+  const filterDefs = useMemo<ListFilterDef[]>(() => {
+    const suppliers = new Map<string, string>();
+    const projectsById = new Map<string, string>();
+    for (const { procurement } of payablesPosition.payables) {
+      if (procurement.vendor_id) suppliers.set(procurement.vendor_id, procurement.vendor?.name ?? procurement.vendor_id);
+      if (procurement.project_id && procurement.project) projectsById.set(procurement.project_id, projectDisplayName(procurement.project));
+    }
+    const toOptions = (m: Map<string, string>) => [...m].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }));
+    return [
+      { key: 'supplier', label: t('financeHub:hub.supplier', 'Supplier'), kind: 'select', options: toOptions(suppliers) },
+      { key: 'project', label: t('financeHub:hub.project', 'Project'), kind: 'select', options: toOptions(projectsById) },
+    ];
+  }, [payablesPosition.payables, t]);
+  const groupBy = useMemo(() => groupMode === 'none' ? undefined : (row: PayableRow) => groupMode === 'supplier'
+    ? row.procurement.vendor?.name ?? t('financeHub:hub.unknownSupplier', 'Supplier not recorded')
+    : row.procurement.project ? projectDisplayName(row.procurement.project) : '—', [groupMode, t]);
   const overdueFilterControl = (overdueFilter || (overdueCountAvailable && lateRows.length > 0)) ? <Button
     variant="outline"
     size="sm"
@@ -216,7 +238,25 @@ const PayablesPage: React.FC = () => {
         module: 'finance',
         resultCount: sortedRows.length,
       }}
-      filterBuilder={overdueFilterControl}
+      filterBuilder={<div className="flex min-w-0 flex-wrap items-center gap-2">
+        <ListFilterChips
+          defs={filterDefs}
+          values={{ supplier: supplierFilter, project: projectFilter }}
+          onChange={(next) => setFilters({ supplier: next.supplier ?? '', project: next.project ?? '' })}
+          testId="payables-filters"
+        />
+        {overdueFilterControl}
+      </div>}
+      groupConfig={{
+        label: t('financeHub:hub.group.label', 'Group by'),
+        value: groupMode,
+        onChange: (next) => setFilter('group', next === 'none' ? '' : next),
+        options: [
+          { value: 'none', label: t('financeHub:hub.group.none', 'Group: None') },
+          { value: 'supplier', label: t('financeHub:hub.group.supplier', 'Group: Supplier') },
+          { value: 'project', label: t('financeHub:hub.group.project', 'Group: Project') },
+        ],
+      }}
       columnsConfig={columnVisibility.columnsConfig}
       showing={{ shown: sortedRows.length, total: payablesPosition.payables.length }}
       primaryAction={canRecordBill ? <Button variant="primary" data-testid="new-vendor-bill" onClick={() => setNewBillOpen(true)}>{t('financeHub:hub.newVendorBill.button', 'New vendor bill')}</Button> : undefined}
@@ -268,6 +308,7 @@ const PayablesPage: React.FC = () => {
         rows={sortedRows}
         columns={columns}
         hiddenColumns={columnVisibility.hiddenColumns}
+        groupBy={groupBy}
         sort={sort}
         onSort={(key) => setSort((current) => cycleSort(current, key))}
         rowKey={(row) => row.procurement.id}

@@ -3,14 +3,15 @@ import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListPage, ListState } from '@/src/components/ui';
 import { BillingPlanLink } from '@/src/components/finance/BillingPlanLink';
-import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
 import { StatusPill } from '@/src/components/ui/StatusPill';
 import { useBillingBoard } from '@/src/hooks/useBillingBoard';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
-import { groupBoard, type BoardCard, type BoardColumn } from '@/src/lib/billingBoard';
+import { groupBoard, type BoardCard, type BoardColumn, type BoardRow } from '@/src/lib/billingBoard';
+import { stageDaysPastTargetDate } from '@/src/lib/billingStages';
 import { BOARD_LIMIT } from '@/src/lib/db/billingBoard';
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { BillingBoardWorkOrderSteps } from './BillingBoardWorkOrderSteps';
 
 /**
@@ -75,16 +76,59 @@ const Column: React.FC<{ column: BoardColumn }> = ({ column }) => {
   );
 };
 
+type BillingBoardGroup = 'step' | 'project' | 'owner';
+
+function groupBoardByKey(
+  rows: ReadonlyArray<BoardRow>,
+  keyOf: (row: BoardRow) => { key: string; name: string },
+): BoardColumn[] {
+  const byKey = new Map<string, { name: string; rows: BoardRow[] }>();
+  for (const row of rows) {
+    const { key, name } = keyOf(row);
+    const entry = byKey.get(key) ?? { name, rows: [] };
+    entry.rows.push(row);
+    byKey.set(key, entry);
+  }
+  return [...byKey.entries()]
+    .sort(([, a], [, b]) => a.name.localeCompare(b.name))
+    .map(([key, entry]) => {
+      const grouped = groupBoard(entry.rows);
+      const cards = grouped.flatMap((c) => c.cards);
+      const totals = grouped.length === 1 ? grouped[0].totals : [];
+      return {
+        key,
+        name: entry.name,
+        allDone: false,
+        claimCount: cards.length,
+        totals,
+        cards,
+      };
+    });
+}
+
 const BillingBoard: React.FC = () => {
   const { t } = useTranslation('finance');
+  const roles = useRoleOptions();
   const [params, setParams] = useSearchParams();
   const all = useBillingBoard(null);
   const wantedProject = params.get('project');
-  const projectOptions: ComboboxOption[] = useMemo(() => {
+  const ownerFilter = params.get('owner') ?? '';
+  const overdueFilter = params.get('overdue') === 'true';
+  const rawGroup = params.get('group');
+  const groupMode: BillingBoardGroup = rawGroup === 'project' || rawGroup === 'owner' ? rawGroup : 'step';
+
+  const projectOptions = useMemo(() => {
     const seen = new Map<string, string>();
     for (const r of all.data?.rows ?? []) seen.set(r.projectId, r.projectName);
     return [...seen.entries()].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
   }, [all.data]);
+  const ownerOptions = useMemo(() => {
+    const seen = new Set<string>();
+    for (const r of all.data?.rows ?? []) {
+      if (r.ownerRole) seen.add(r.ownerRole);
+    }
+    return [...seen].map((value) => ({ value, label: roles.label(value) })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [all.data, roles]);
   // An unknown ?project= is ignored (the filter simply shows everything).
   const projectId = wantedProject && projectOptions.some((o) => o.value === wantedProject) ? wantedProject : null;
   const filtered = useBillingBoard(projectId, projectId !== null);
@@ -93,13 +137,38 @@ const BillingBoard: React.FC = () => {
   const rows = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase();
     const loaded = query.data?.rows ?? [];
-    if (!needle) return loaded;
-    return loaded.filter((row) =>
-      row.projectName.toLocaleLowerCase().includes(needle)
-      || (row.woNumber ?? '').toLocaleLowerCase().includes(needle));
-  }, [query.data, search]);
-  const columns = useMemo(() => groupBoard(rows), [rows]);
+    return loaded.filter((row) => {
+      if (ownerFilter && row.ownerRole !== ownerFilter) return false;
+      if (overdueFilter && (row.allDone || stageDaysPastTargetDate({ completedOn: null, targetOn: row.dueOn }, row.today) === null)) return false;
+      if (!needle) return true;
+      return row.projectName.toLocaleLowerCase().includes(needle)
+        || (row.woNumber ?? '').toLocaleLowerCase().includes(needle);
+    });
+  }, [query.data, search, ownerFilter, overdueFilter]);
+  const columns = useMemo(() => {
+    if (groupMode === 'project') {
+      return groupBoardByKey(rows, (row) => ({ key: row.projectId, name: row.projectName }));
+    }
+    if (groupMode === 'owner') {
+      return groupBoardByKey(rows, (row) => ({
+        key: row.ownerRole ?? '__none__',
+        name: row.ownerRole ? roles.label(row.ownerRole) : t('billingBoard.noOwner', 'No owner'),
+      }));
+    }
+    return groupBoard(rows);
+  }, [groupMode, rows, roles, t]);
   const total = columns.reduce((n, c) => n + c.cards.length, 0);
+
+  const filterDefs = useMemo<ListFilterDef[]>(() => [
+    { key: 'project', label: t('billingBoard.filterProject', 'Project'), kind: 'select', options: projectOptions },
+    { key: 'owner', label: t('billingBoard.filterOwner', 'Waiting on'), kind: 'select', options: ownerOptions },
+    {
+      key: 'overdue',
+      label: t('billingBoard.filterOverdue', 'Past target'),
+      kind: 'select',
+      options: [{ value: 'true', label: t('billingBoard.filterOverdueOnly', 'Past target only') }],
+    },
+  ], [ownerOptions, projectOptions, t]);
 
   const setSearch = (value: string) => {
     const next = new URLSearchParams(params);
@@ -107,9 +176,9 @@ const BillingBoard: React.FC = () => {
     setParams(next, { replace: true });
   };
 
-  const setProject = (value: string | null) => {
+  const setGroup = (value: BillingBoardGroup) => {
     const next = new URLSearchParams(params);
-    if (value) next.set('project', value); else next.delete('project');
+    if (value === 'step') next.delete('group'); else next.set('group', value);
     setParams(next, { replace: true });
   };
 
@@ -133,21 +202,34 @@ const BillingBoard: React.FC = () => {
         resultCount: total,
       }}
       filterBuilder={(
-        <div className="min-w-0 sm:max-w-xs">
-          <Combobox
-            compact
-            label={t('billingBoard.filterProject', 'Project')}
-            value={projectId}
-            selectedOption={projectOptions.find((o) => o.value === projectId) ?? null}
-            onChange={(v) => setProject(v)}
-            loadOptions={() => Promise.resolve(projectOptions)}
-            placeholder={t('billingBoard.allProjects', 'All projects')}
-            noun={t('billingBoard.projectNoun', 'project')}
-            clearable
-            onClear={() => setProject(null)}
-          />
-        </div>
+        <ListFilterChips
+          defs={filterDefs}
+          values={{
+            project: projectId ?? '',
+            owner: ownerFilter,
+            overdue: overdueFilter ? 'true' : '',
+          }}
+          onChange={(next) => {
+            const updated = new URLSearchParams(params);
+            for (const key of ['project', 'owner', 'overdue'] as const) {
+              if (next[key]) updated.set(key, next[key]);
+              else updated.delete(key);
+            }
+            setParams(updated, { replace: true });
+          }}
+          testId="billing-board-filters"
+        />
       )}
+      groupConfig={{
+        label: t('billingBoard.groupBy', 'Group by'),
+        value: groupMode,
+        onChange: (value) => setGroup(value as BillingBoardGroup),
+        options: [
+          { value: 'step', label: t('billingBoard.groupStep', 'Group: Step') },
+          { value: 'project', label: t('billingBoard.groupProject', 'Group: Project') },
+          { value: 'owner', label: t('billingBoard.groupOwner', 'Group: Waiting on') },
+        ],
+      }}
       showing={{ shown: total, total }}
     >
       {query.isPending && <ListState variant="loading" shape="cards" rows={3} />}

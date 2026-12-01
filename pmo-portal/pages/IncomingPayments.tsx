@@ -49,6 +49,7 @@ import { IncomingPaymentFormModal } from './incoming-payments/IncomingPaymentFor
 import { ApplyReceiptForm } from './incoming-payments/ApplyReceiptForm';
 import { ReceiptRecord } from './incoming-payments/ReceiptRecord';
 import { BulkBar } from '@/src/components/finance/receivables/BulkBar';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 interface IncomingPaymentsProps {
   embedded?: boolean;
@@ -169,24 +170,62 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
   // terminal success (never on error — reusing the key on retry IS the fix).
   const verbIntents = useCommandIntentMap();
 
+  const customerFilter = searchParams.get('customer') ?? '';
+  const todoFilter = searchParams.get('todo') ?? '';
+  const fromFilter = searchParams.get('from') ?? '';
+  const toFilter = searchParams.get('to') ?? '';
+  type ReceiptGroupMode = 'none' | 'customer' | 'status';
+  const rawGroup = searchParams.get('group');
+  const groupMode: ReceiptGroupMode = rawGroup === 'customer' || rawGroup === 'status' ? rawGroup : 'none';
+
+  const customerOptions = useMemo(() => {
+    const seen = new Set<string>();
+    for (const p of all) {
+      if (p.customer_name?.trim()) seen.add(p.customer_name.trim());
+    }
+    return [...seen].sort((a, b) => a.localeCompare(b)).map((name) => ({ value: name, label: name }));
+  }, [all]);
+
+  const filterDefs = useMemo<ListFilterDef[]>(() => [
+    { key: 'customer', label: t('financeCopy.customer', 'Customer'), kind: 'select', options: customerOptions },
+    {
+      key: 'todo',
+      label: t('finance:receivables.allocation', 'Allocation'),
+      kind: 'select',
+      options: [{ value: 'unapplied', label: t('finance:receivables.unappliedOnly', 'Has unapplied cash') }],
+    },
+    { key: 'from', label: t('journals:list.from', 'From'), kind: 'date' },
+    { key: 'to', label: t('journals:list.to', 'To'), kind: 'date' },
+  ], [customerOptions, t]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     // #1461: a dashboard 'Collected' drill carries its window (`from`/`to` month tokens); the
     // list then shows exactly the Paid receipts dated in that window — the records it sums.
     const periodWindow = monthWindowFromParams(searchParams.get('from'), searchParams.get('to'));
+    const fullFrom = !periodWindow && fromFilter.length === 10 ? fromFilter : null;
+    const fullTo = !periodWindow && toFilter.length === 10 ? toFilter : null;
     return all
       .filter((p) => matchesStatus(p, statusFilter))
       .filter((p) => (periodWindow
         ? p.status === 'Paid' && p.date !== null && p.date >= `${periodWindow.from}-01` && p.date < monthWindowExclusiveEnd(periodWindow.to)
         : true))
-      .filter((p) => searchParams.get('todo') !== 'unapplied' || (knownUnappliedCash(p) ?? 0) > 0)
+      .filter((p) => (!fullFrom || (p.date !== null && p.date >= fullFrom)))
+      .filter((p) => (!fullTo || (p.date !== null && p.date <= fullTo)))
+      .filter((p) => !customerFilter || p.customer_name === customerFilter)
+      .filter((p) => todoFilter !== 'unapplied' || (knownUnappliedCash(p) ?? 0) > 0)
       .filter((p) => !q
         || receiptNumber(p)?.toLowerCase().includes(q)
         // #781 (AC-FIN-001): the list search also indexes the resolved customer company name.
         || p.customer_name?.toLowerCase().includes(q));
-  }, [all, search, searchParams, statusFilter]);
+  }, [all, customerFilter, fromFilter, search, searchParams, statusFilter, toFilter, todoFilter]);
 
   const displayed = useMemo(() => (sort ? sortTableRows(filtered, columns, sort) : filtered), [filtered, columns, sort]);
+  const groupByFn = useMemo<((p: IncomingPaymentRow) => string) | undefined>(() => {
+    if (groupMode === 'customer') return (p) => p.customer_name ?? t('finance:receivables.clientUnavailable', 'Client not recorded');
+    if (groupMode === 'status') return (p) => incomingPaymentStatusLabel(displayStatus(p), t);
+    return undefined;
+  }, [groupMode, t]);
 
 
   // #2197 A3: rows gate on the receipt read alone; the revenue mode only holds the action cells.
@@ -327,7 +366,39 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
         ariaLabel: t('financeCopy.filterByStatus', 'Filter by status'),
         semantics: 'tabs',
       } : undefined}
-      filterBuilder={filtersPendingNode}
+      filterBuilder={state !== 'loading' ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {filtersPendingNode}
+          <ListFilterChips
+            defs={filterDefs}
+            values={{
+              customer: customerFilter,
+              todo: todoFilter,
+              from: fromFilter,
+              to: toFilter,
+            }}
+            onChange={(next) => setSearchParams((current) => {
+              const updated = new URLSearchParams(current);
+              for (const key of ['customer', 'todo', 'from', 'to'] as const) {
+                if (next[key]) updated.set(key, next[key]);
+                else updated.delete(key);
+              }
+              return updated;
+            }, { replace: true })}
+            testId="incoming-payments-filters"
+          />
+        </div>
+      ) : undefined}
+      groupConfig={state !== 'loading' ? {
+        label: t('finance:receivables.groupBy', 'Group by'),
+        value: groupMode,
+        onChange: (next) => setQueryValue('group', next === 'none' ? '' : next),
+        options: [
+          { value: 'none', label: t('finance:receivables.groupNone', 'Group: None') },
+          { value: 'customer', label: t('finance:receivables.groupClient', 'Group: Client') },
+          { value: 'status', label: t('finance:receivables.groupStatus', 'Group: Status') },
+        ],
+      } : undefined}
       columnsConfig={state !== 'loading' ? columnVisibility.columnsConfig : undefined}
       showing={{ shown: displayed.length, total: all.length }}
       bulkBar={bulkExportNode}
@@ -382,6 +453,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
           hiddenColumns={columnVisibility.hiddenColumns}
           sort={sort}
           onSort={(key) => setSort((current) => cycleSort(current, key))}
+          groupBy={groupByFn}
           rowKey={(p) => p.id}
           rowMenu={rowMenu}
           onActivate={embedded ? openPaymentPanel : undefined}

@@ -56,6 +56,7 @@ import { useOdooRevenueCommandsForInvoices } from '@/src/hooks/useOdooRevenue';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
 
 import { ERP_STATUS_FILTERS, NATIVE_STATUS_FILTERS, matchesStatus, salesInvoiceStatusLabel, type StatusFilter } from './sales-invoices/salesInvoiceListModel';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 
 type InvoiceGroupMode = 'none' | 'client' | 'project';
 
@@ -433,6 +434,36 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     [sortedInvoicesBase, displayColumns, sort],
   );
 
+  const invoiceFilterDefs = useMemo<ListFilterDef[]>(() => {
+    const customerMap = new Map<string, string>();
+    for (const opt of customerOptionsQuery.data ?? []) customerMap.set(opt.value, opt.label);
+    for (const inv of all) {
+      if (inv.customer_id && inv.customer_name && !customerMap.has(inv.customer_id)) {
+        customerMap.set(inv.customer_id, inv.customer_name);
+      }
+    }
+    const customerOpts = [...customerMap.entries()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    const projectOpts = (projectOptions ?? []).map((o) => ({ value: o.value, label: o.label }));
+    return [
+      { key: 'customer', label: t('financeCopy.customer', 'Customer'), kind: 'select', options: customerOpts },
+      { key: 'project', label: t('financeCopy.project', 'Project'), kind: 'select', options: projectOpts },
+      {
+        key: 'overdue',
+        label: t('uxs05.overdueOnly', 'Overdue only'),
+        kind: 'select',
+        options: [{ value: 'true', label: t('uxs05.overdueOnly', 'Overdue only') }],
+      },
+      {
+        key: 'attribution',
+        label: t('invoiceProject.attribution', 'Project attribution'),
+        kind: 'select',
+        options: [{ value: 'unassigned', label: t('invoiceProject.unassignedFilter', 'Unassigned invoices') }],
+      },
+    ];
+  }, [all, customerOptionsQuery.data, projectOptions, t]);
+
   // #2197 A3: the rows gate on the invoice read alone; the revenue mode only holds the action cells (`actionsPending`).
   const state: 'loading' | 'empty' | 'error' | undefined = isPending
     ? 'loading'
@@ -516,6 +547,25 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   };
 
   const filtersNode = state !== 'loading' && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <ListFilterChips
+            defs={invoiceFilterDefs}
+            values={{
+              customer: requestedCustomerId ?? '',
+              project: contextualProjectId ?? '',
+              overdue: searchParams.get('overdue') === 'true' ? 'true' : '',
+              attribution: searchParams.get('attribution') === 'unassigned' ? 'unassigned' : '',
+            }}
+            onChange={(next) => setSearchParams((current) => {
+              const updated = new URLSearchParams(current);
+              for (const key of ['customer', 'project', 'overdue', 'attribution'] as const) {
+                if (next[key]) updated.set(key, next[key]);
+                else updated.delete(key);
+              }
+              return updated;
+            }, { replace: true })}
+            testId="sales-invoices-filters"
+          />
           <SalesInvoicesFilters
             embedded={embedded}
             hideSearchStatus
@@ -545,6 +595,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
             groupMode={groupMode}
             onGroupChange={(value) => setQueryValue('group', value === 'none' ? '' : value)}
           />
+          </div>
         );
   const canExport = state !== 'loading' && !(searchParams.get('overdue') === 'true' && !organizationToday);
   const bulkExportNode = embedded && localSelectedKeys.size > 0 ? (
@@ -591,7 +642,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         semantics: 'tabs',
       } : undefined}
       filterBuilder={filtersNode}
-      groupConfig={embedded ? {
+      groupConfig={state !== 'loading' ? {
         label: t('finance:receivables.groupBy', 'Group by'),
         options: [
           { value: 'none', label: t('finance:receivables.groupNone', 'None') },
