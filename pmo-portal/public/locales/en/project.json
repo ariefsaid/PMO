@@ -658,6 +658,8 @@
       "error": "Couldn't load your tasks",
       "title": "My open tasks",
       "countTooltip": "Open tasks assigned to you on this project.",
+      "openCount_one": "{{count}} open task",
+      "openCount_other": "{{count}} open tasks",
       "overdueTooltip": "Open tasks assigned to you with a due date before today.",
       "overdueCount": "{{count}} overdue",
       "all": "All tasks",
@@ -832,6 +834,8 @@
     },
     "billingMilestones": {
       "title": "Billing milestones",
+      "count": "{{count}} billing milestones",
+      "openSpks": "Open SPKs",
       "error": "Couldn't load the billing milestones",
       "empty": "No work orders yet.",
       "openContract": "Open contract & billing",
@@ -1233,6 +1237,7 @@
       "filter": {
         "status": "Filter by status",
         "allStatuses": "All statuses",
+        "openTasks": "Open tasks",
         "assignee": "Filter by assignee",
         "allAssignees": "All assignees",
         "unassigned": "Unassigned"
@@ -1360,6 +1365,7 @@
       "acceptanceAge": "Days since acceptance, not invoiced: {{days}}",
       "acceptanceAgeSource": "Counted from the earliest confirmed BAST not yet followed by a submitted invoice.",
       "cannotInvoiceHere": "This work order can't be invoiced from here right now.",
+      "actionUnavailable": "This work order action is unavailable here.",
       "export": {
         "number": "Work order",
         "title": "Title",

@@ -60,6 +60,8 @@ import { ResponsiblePersonSection } from './work-order-detail/ResponsiblePersonS
 import { WorkOrderAheadBadge } from './project-detail/tabs/WorkOrderAheadBadge';
 import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
 import { WorkOrderStockBalance } from './stock/WorkOrderStockBalance';
+import { WorkOrderCostVariations } from './project-detail/WorkOrderCostVariations';
+import { WorkOrderUsageWarningBanner } from './materialRequests/WorkOrderUsageWarningBanner';
 import { WorkOrderCrewLink } from './work-order-detail/WorkOrderCrewLink';
 import { WorkOrderChecksSection } from './work-order-detail/WorkOrderChecksSection';
 import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail/AreaHelp';
@@ -164,7 +166,7 @@ const WorkOrderDetail: React.FC = () => {
     issues: t('pageIndex.issues', 'Issues and tasks'),
   };
   const backLabel = t('back', 'Work orders');
-  const goBack = () => navigate(projectId ? `/projects/${projectId}/work-orders` : '/work-orders');
+  const goBack = () => navigate(projectId ? `/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(id ?? '')}` : '/work-orders');
 
   const acceptances = useMemo(() => (bastList.data ?? []).filter((a) => a.work_order_id === id), [bastList.data, id]);
   // The register slice waits for the two reads that name its linked documents (settled, success or error), then reads only
@@ -233,7 +235,7 @@ const WorkOrderDetail: React.FC = () => {
         status={<StatusPill record="workOrder" state={row.status} />}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>{row.title}</span>
-          <WorkOrderAheadBadge workOrderId={row.id} href={`/projects/${row.project_id}/work-orders`} />
+            <WorkOrderAheadBadge workOrderId={row.id} href={`/projects/${encodeURIComponent(row.project_id)}/orders?wo=${encodeURIComponent(row.id)}`} />
           {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
         </span>}
         primaryAction={decision.primaryAction}
@@ -289,7 +291,7 @@ const WorkOrderDetail: React.FC = () => {
             <SiteCheckpointFlag workOrderId={row.id} />
             <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project.data?.project_manager_id ?? null} status={row.status} />
             <SiteLocationSection workOrderId={row.id} projectId={row.project_id} />
-            <ScopeSection projectId={row.project_id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
+            <ScopeSection projectId={row.project_id} workOrderId={row.id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
               onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
             <WhenNearViewport rootMargin="0px">
               <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
@@ -302,6 +304,7 @@ const WorkOrderDetail: React.FC = () => {
             {canPlanView && <PlanVsActualSection workOrderId={row.id} projectId={projectId} query={pva} disciplines={disciplines.data ?? []} canPlan={may('manage', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } })} />}
             <CostSection reasons={costReasons} labels={labels.data ?? {}} links={links.data ?? {}} groups={groups} disciplines={disciplines.data ?? []} isPending={costLines.isPending} isError={costLines.isError || money.isError || disciplines.isError || links.isError || labels.isError}
               onRetry={() => { void costLines.refetch(); void money.refetch(); void disciplines.refetch(); void links.refetch(); void labels.refetch(); }} moneyPending={money.isPending && flatLines.length > 0} />
+            <WorkOrderCostVariations workOrderId={row.id} currency={row.currency ?? ''} />
             {/* #2671: the dated revenue plan; renders nothing unless the organisation switched it on. */}
             <RevenuePlanGate workOrderId={row.id} woLabel={row.wo_number ?? row.title} frozen={row.status === 'Cancelled' || row.status === 'Closed'} />
             <PerformanceIndices projectId={row.project_id} workOrderId={row.id} recordedProgress={progress?.overallPercent} />
@@ -346,6 +349,7 @@ const WorkOrderDetail: React.FC = () => {
             {may('view', 'quantityChange') && <QuantityChangesSection workOrderId={row.id} projectId={row.project_id} status={row.status} />}
           </>}
           {area === 'material' && <>
+            <WorkOrderUsageWarningBanner workOrderId={row.id} />
             {/* #2885: quantities for the stock roles, who have no Contract area; value shows only where the server sends it. */}
             {/* What is on site for it, framed like its siblings: the table flush to the panel, a message or link on the inset. */}
             {stockOn && (

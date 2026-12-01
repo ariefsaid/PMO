@@ -201,6 +201,7 @@
     },
     "unknown": "Unknown",
     "counted": "{{included}} work orders counted, {{excluded}} left out because their figures are incomplete or they are not issued or closed",
+    "workOrdersCount": "{{count}} SPKs in performance",
     "truncated": "The first 500 work orders are shown; {{count}} more are left out.",
     "nothing": "Nothing is recorded yet for this work order.",
     "loadError": "Couldn't load cost and schedule performance",

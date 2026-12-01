@@ -44,6 +44,7 @@
   },
   "workOrderTasks": {
     "title": "Tugas terbuka",
+    "count": "Tugas terbuka · {{count}}",
     "empty": "Tidak ada tugas terbuka pada $t(common:terms.clientWorkOrder) ini.",
     "loading": "Memuat tugas…",
     "loadFailed": "Tugas tidak dapat dimuat.",

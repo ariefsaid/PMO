@@ -23,7 +23,7 @@ import { useTaskGroups } from '@/src/hooks/useTaskGroups';
 import { buildRollups, collectDescendants, countedTasks } from '@/src/lib/tasks/taskTree';
 import type { SubtaskDraft, TaskInput } from '@/src/lib/db/tasks';
 import { MoveTaskDialog, NewGroupingDialog } from './TaskOutlineDialogs';
-import { placePatch } from './taskViewModel';
+import { placePatch, STATUSES, type TaskStatusFilter } from './taskViewModel';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { classifyExternalError } from '@/src/lib/adapterSeam/pendingPush';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
@@ -138,6 +138,15 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     setSelectedTaskIds((current) => (current.size === 0 ? current : new Set()));
     setBulkAction(null);
   }, []);
+  const setStatusFilter = useCallback((value: TaskStatusFilter) => {
+    clearSelection();
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === 'all') next.delete('status');
+      else next.set('status', value);
+      return next;
+    }, { replace: true });
+  }, [clearSelection, setSearchParams]);
   const setWorkOrderFilter = useCallback((value: string) => {
     clearSelection();
     setSearchParams((current) => {
@@ -201,7 +210,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const [bulkPending, setBulkPending] = useState(false);
   const [toolbarMenuOpen, setToolbarMenuOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all');
+  const requestedStatusFilter = searchParams.get('status');
+  const statusFilter: TaskStatusFilter = requestedStatusFilter === 'open'
+    ? 'open'
+    : STATUSES.includes(requestedStatusFilter as TaskStatus) ? requestedStatusFilter as TaskStatus : 'all';
   const [assigneeFilter, setAssigneeFilter] = useState('all');
   const workOrderFilter = searchParams.get('wo') ?? 'all';
   const [searchText, setSearchText] = useState('');
@@ -302,7 +314,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     const query = deferredSearchText.trim().toLocaleLowerCase();
     return scopedTasks.filter((task) => {
       if (workOrderFilter === 'none' ? task.work_order_id != null : workOrderFilter !== 'all' && task.work_order_id !== workOrderFilter) return false;
-      if (statusFilter !== 'all' && task.status !== statusFilter) return false;
+      if (statusFilter === 'open' ? task.status === 'Done' : statusFilter !== 'all' && task.status !== statusFilter) return false;
       if (assigneeFilter === 'unassigned' ? task.assignee_id != null : assigneeFilter !== 'all' && task.assignee_id !== assigneeFilter) return false;
       if (!query) return true;
       return task.name.toLocaleLowerCase().includes(query) || task.id.toLocaleLowerCase().includes(query);

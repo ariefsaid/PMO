@@ -484,7 +484,7 @@ const WorkOrderCustomerOrderCard: React.FC<WorkOrderCustomerOrderCardProps> = ({
           </details>
         )}
       </div>
-      <WorkOrderOpenTasks workOrderId={row.id} />
+      <WorkOrderOpenTasks projectId={row.project_id} workOrderId={row.id} />
     </article>
   );
 };

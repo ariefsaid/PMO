@@ -5,10 +5,10 @@ import { ListState, RecordSection } from '@/src/components/ui';
 import { formatNumberExact } from '@/src/lib/format';
 import type { ScopeProgress } from '@/src/lib/workOrderProgress';
 
-interface Props { projectId: string; progress: ScopeProgress | null; isPending: boolean; isError: boolean; onRetry: () => void }
+interface Props { projectId: string; workOrderId: string; progress: ScopeProgress | null; isPending: boolean; isError: boolean; onRetry: () => void }
 
 /** Scope and progress (FR-WORP-020): BoQ lines on this work order with accepted-to-date quantity and percent. */
-export const ScopeSection: React.FC<Props> = ({ projectId, progress, isPending, isError, onRetry }) => {
+export const ScopeSection: React.FC<Props> = ({ projectId, workOrderId, progress, isPending, isError, onRetry }) => {
   const { t } = useTranslation('workOrders');
   const title = t('scope.title', 'Scope and progress');
   if (isPending) return <RecordSection title={title}><ListState variant="loading" rows={2} /></RecordSection>;
@@ -20,7 +20,7 @@ export const ScopeSection: React.FC<Props> = ({ projectId, progress, isPending, 
       <RecordSection title={title}>
         <p className="text-control text-muted-foreground">
           {t('scope.empty', 'No contract lines are allocated to this work order yet.')}{' '}
-          <Link className="underline" to={`/projects/${projectId}/work-orders`}>{t('scope.allocate', 'Allocate lines on the project')}</Link>
+          <Link className="underline" to={`/projects/${encodeURIComponent(projectId)}/orders?wo=${encodeURIComponent(workOrderId)}`}>{t('scope.allocate', 'Allocate lines on the project')}</Link>
         </p>
       </RecordSection>
     );

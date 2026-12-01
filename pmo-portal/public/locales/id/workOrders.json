@@ -360,6 +360,45 @@
     },
     "noProgress": "Belum ada kuantitas pekerjaan yang dilaporkan."
   },
+  "projectBoard": {
+    "title": "Judul",
+    "orderFilter": "SPK",
+    "allOrders": "Semua SPK",
+    "openTasks": "Tugas terbuka",
+    "openTasksCount": "Tugas terbuka · {{count}}",
+    "customerPo": "PO klien",
+    "closingValue": "Nilai penutupan",
+    "area": "Wilayah",
+    "group": "Grup",
+    "orderDate": "Tanggal pesanan",
+    "actions": {
+      "viewPo": "Lihat PO klien",
+      "edit": "Edit SPK",
+      "setValue": "Tetapkan nilai",
+      "allocateLines": "Alokasikan baris kontrak",
+      "recordDelivery": "Catat serah terima",
+      "closeOrder": "Tutup SPK",
+      "cancelOrder": "Batalkan SPK",
+      "issueOrder": "Terbitkan SPK",
+      "confirmBast": "Konfirmasi draf BAST",
+      "editBast": "Edit draf BAST",
+      "withdrawBast": "Tarik draf BAST",
+      "startClaim": "Mulai klaim dari BAST ini",
+      "raiseInvoice": "Buat invoice"
+    },
+    "filter": {
+      "active": "Aktif",
+      "performance": "Kinerja"
+    },
+    "groupBy": {
+      "label": "Kelompokkan berdasarkan",
+      "none": "Tidak ada",
+      "area": "Wilayah",
+      "group": "Grup",
+      "noArea": "Tanpa area",
+      "noGroup": "Tanpa grup"
+    }
+  },
   "all": {
     "summary": "Ringkasan",
     "empty": "Anda belum punya $t(common:terms.clientWorkOrder)",

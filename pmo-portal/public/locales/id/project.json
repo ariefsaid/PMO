@@ -658,6 +658,8 @@
       "error": "Gagal memuat tugas Anda",
       "title": "Tugas terbuka saya",
       "countTooltip": "Tugas terbuka yang ditugaskan kepada Anda di proyek ini.",
+      "openCount_one": "{{count}} tugas terbuka",
+      "openCount_other": "{{count}} tugas terbuka",
       "overdueTooltip": "Tugas terbuka yang ditugaskan kepada Anda dengan tenggat sebelum hari ini.",
       "overdueCount": "{{count}} terlambat",
       "all": "Semua tugas",
@@ -832,6 +834,8 @@
     },
     "billingMilestones": {
       "title": "Milestone penagihan",
+      "count": "{{count}} milestone penagihan",
+      "openSpks": "Buka SPK",
       "error": "Gagal memuat milestone penagihan",
       "empty": "Belum ada $t(common:terms.clientWorkOrder).",
       "openContract": "Buka kontrak & penagihan",
@@ -1233,6 +1237,7 @@
       "filter": {
         "status": "Filter berdasarkan status",
         "allStatuses": "Semua status",
+        "openTasks": "Tugas terbuka",
         "assignee": "Filter berdasarkan penanggung jawab",
         "allAssignees": "Semua penanggung jawab",
         "unassigned": "Belum ditugaskan"
@@ -1360,6 +1365,7 @@
       "acceptanceAge": "Hari sejak BAST, belum ditagih: {{days}}",
       "acceptanceAgeSource": "Dihitung dari BAST terkonfirmasi paling awal yang belum diikuti invoice terkirim.",
       "cannotInvoiceHere": "$t(common:terms.clientWorkOrder) ini belum bisa ditagih dari sini.",
+      "actionUnavailable": "Tindakan SPK ini tidak tersedia di sini.",
       "export": {
         "number": "$t(common:terms.clientWorkOrder)",
         "title": "Judul",

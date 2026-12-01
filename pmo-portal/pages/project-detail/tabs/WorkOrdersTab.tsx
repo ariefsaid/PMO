@@ -89,6 +89,8 @@ import { bucketWorkOrders, type WorkOrderGroupBy } from '@/src/lib/workOrderGrou
 
 export interface WorkOrdersTabProps {
   projectId: string;
+  /** The project Contract area keeps billing content; the collection lives on the Orders area. */
+  showOrderList?: boolean;
   /** The project's currency. Work orders are pinned to it by a trigger, so they never disagree. */
   currency: string;
   /** The project's client — the invoice customer (OD-BILL-1). No client, no "Invoice" button. */
@@ -107,7 +109,7 @@ export interface WorkOrdersTabProps {
   projectStatus?: string | null;
 }
 
-const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency, clientId = null, focusWorkOrderId = null, autoInvoiceWorkOrderId = null, projectManagerId = null, projectName = '', projectStatus = null }) => {
+const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency, clientId = null, focusWorkOrderId = null, autoInvoiceWorkOrderId = null, projectManagerId = null, projectName = '', projectStatus = null, showOrderList = true }) => {
   const { t } = useTranslation('project');
   const [searchParams, setSearchParams] = useSearchParams();
   const may = usePermission();
@@ -340,6 +342,79 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot on arrival; orderInvoiceAction reads current state.
   }, [autoInvoiceWorkOrderId, gateReady, rows]);
 
+  // SPK-row actions now live in the Orders area; contract-owned forms still open here so the
+  // list stays in one place while existing project-scoped write flows keep their original gates.
+  const requestedOrderAction = searchParams.get('action');
+  const requestedActionOrderId = searchParams.get('wo');
+  const requestedActionAcceptanceId = searchParams.get('acceptance');
+  const actionHandled = useRef(false);
+  useEffect(() => {
+    if (!requestedOrderAction || !requestedActionOrderId || actionHandled.current || isPending) return;
+    if (requestedOrderAction === 'issue' && isFetching) return;
+    if (['allocate', 'delivery', 'close'].includes(requestedOrderAction)
+      && (lines.isPending || boq.isPending || projectBilling.isPending)) return;
+    if (['editAcceptance', 'withdrawAcceptance', 'confirmAcceptance'].includes(requestedOrderAction) && acceptancesQuery.isPending) return;
+    if (requestedOrderAction === 'claim' && (lines.isPending || boq.isPending || projectBilling.isPending || claimsQuery.isPending)) return;
+    const row = rows.find((candidate) => candidate.id === requestedActionOrderId);
+    actionHandled.current = true;
+    const next = new URLSearchParams(searchParams);
+    next.delete('action');
+    setSearchParams(next, { replace: true });
+    if (!row || isError) {
+      setAutoInvoiceNote(t('projectDetail.workOrders.actionUnavailable', 'This work order action is unavailable here.'));
+      return;
+    }
+
+    let opened = false;
+    const acceptance = (acceptancesByWo.get(row.id) ?? []).find((candidate) => candidate.id === requestedActionAcceptanceId);
+    if (requestedOrderAction === 'edit' && may('edit', 'workOrder', { record: { status: row.status } })) {
+      setFormFor(row);
+      opened = true;
+    } else if (requestedOrderAction === 'value' && may('setValue', 'workOrder', { record: { status: row.status } })) {
+      setValueFor(row);
+      opened = true;
+    } else if (requestedOrderAction === 'issue' && may('transition', 'workOrder') && canIssue(row.id)) {
+      requestIssue(row);
+      opened = true;
+    } else if (requestedOrderAction === 'allocate' && !lines.isError && !boq.isError && !projectBilling.isError
+      && may('create', 'workOrderLine', { record: { status: row.status } })) {
+      setLinesFor(row);
+      opened = true;
+    } else if (requestedOrderAction === 'delivery' && !lines.isError && canPrepareForOrder(row)) {
+      setBastFor({ row, draft: null });
+      opened = true;
+    } else if (requestedOrderAction === 'close' && !lines.isError && !closeByBast(row.id) && may('transition', 'workOrder')) {
+      setPending({ row, to: 'Closed' });
+      opened = true;
+    } else if (requestedOrderAction === 'cancel' && may('transition', 'workOrder') && (row.status === 'Draft' || row.status === 'Issued')) {
+      setPending({ row, to: 'Cancelled' });
+      opened = true;
+    } else if (requestedOrderAction === 'editAcceptance' && acceptance?.status === 'Draft' && row.status === 'Issued'
+      && may('create', 'workOrderAcceptance', { currentUserId: currentUser?.id, record: { status: row.status, project_manager_id: projectManagerId } })) {
+      setBastFor({ row, draft: acceptance });
+      opened = true;
+    } else if (requestedOrderAction === 'withdrawAcceptance' && acceptance?.status === 'Draft'
+      && may('withdraw', 'workOrderAcceptance', { currentUserId: currentUser?.id, record: { status: acceptance.status, prepared_by: acceptance.prepared_by } })) {
+      setWithdrawFor(acceptance);
+      opened = true;
+    } else if (requestedOrderAction === 'confirmAcceptance' && acceptance?.status === 'Draft' && row.status === 'Issued'
+      && may('confirm', 'workOrderAcceptance', { currentUserId: currentUser?.id, record: { status: acceptance.status, prepared_by: acceptance.prepared_by } })) {
+      setConfirmFor({ acceptance, error: null });
+      opened = true;
+    } else if (requestedOrderAction === 'claim' && canBill
+      && (acceptancesByWo.get(row.id) ?? []).some((candidate) => candidate.status === 'Confirmed')) {
+      setNewClaimOpen(false);
+      setClaimFor(row);
+      opened = true;
+    } else if (requestedOrderAction === 'po') {
+      openPoDrawer(row);
+      opened = true;
+    }
+
+    if (!opened) setAutoInvoiceNote(t('projectDetail.workOrders.actionUnavailable', 'This work order action is unavailable here.'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot entry point; the selected row and gates are read together.
+  }, [requestedOrderAction, requestedActionOrderId, requestedActionAcceptanceId, isPending, isFetching, isError, rows, lines.isPending, lines.isError, boq.isPending, boq.isError, projectBilling.isPending, projectBilling.isError, claimsQuery.isPending, acceptancesQuery.isPending]);
+
   const valueWithBasis = (row: WorkOrderRow): string => `${formatCurrency(row.order_value, row.currency)} ${basisNote(row, t)}`;
 
   const fail = (err: unknown) => {
@@ -531,6 +606,20 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
     ...(canViewBilling ? [{ key: 'value', header: t('projectDetail.workOrders.export.value', 'Order value'), cell: (row: WorkOrderRow) => row.order_value ?? '', align: 'num' as const, exportValue: (row: WorkOrderRow) => row.order_value ?? '' }] : []),
   ];
   const orderlessInvoices = invoiceRows.filter((invoice) => !invoice.work_order_id);
+  const billingSummary = canViewBilling && rows.length > 0 && billing.data && billing.data.length > 0 && billingTotals.complete ? (
+    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 px-[var(--panel-inset)] text-sm" role="status">
+      <span data-testid="wo-billing-summary" aria-label={t('common:projectDetail.workOrders.billing.summaryTitle', 'Billing against work orders')} className="flex flex-wrap gap-x-4 gap-y-1">
+        {billing.data.length > 1 && <span>
+          <span className="text-muted-foreground">{t('common:projectDetail.workOrders.billing.stillToInvoice', 'Still to invoice')}</span>
+          <strong data-testid="wo-billing-total-still" className="ml-2 tabular-nums">{formatNumberWhole(billingTotals.stillToInvoice)}</strong>
+        </span>}
+        {billingTotals.inDraft > 0 && <span>
+          <span className="text-muted-foreground">{t('common:projectDetail.workOrders.billing.notSubmitted', 'Not yet submitted')}</span>{' '}
+          <strong data-testid="wo-billing-total-draft" className="ml-1 tabular-nums">{formatNumberWhole(billingTotals.inDraft)}</strong>
+        </span>}
+      </span>
+    </div>
+  ) : null;
   const lineReadsPending = boq.isPending || projectBilling.isPending || lines.isPending;
   const lineReadsFailed = boq.isError || projectBilling.isError || lines.isError;
   const invoiceReadReady = !canViewBilling || (!invoicesQuery.isPending && !invoicesQuery.isError);
@@ -656,7 +745,10 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
         onWithdrawClaim={setWithdrawClaimFor}
       />
 
-      <section aria-labelledby="pd-customer-orders" className="panel-card min-w-0">
+      {autoInvoiceNote && <p role="status" className="text-sm text-muted-foreground">{autoInvoiceNote}</p>}
+      {!showOrderList && billingSummary}
+
+      {showOrderList && <section aria-labelledby="pd-customer-orders" className="panel-card min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3 px-[var(--panel-inset)] py-4 [&+*]:pt-0">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <h2 id="pd-customer-orders" className="text-group font-semibold text-foreground">
@@ -722,26 +814,10 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
             aria-label={t('projectDetail.workOrders.groupBy.label', 'Group by')}
           />}
         </div>}
-        {autoInvoiceNote && <p role="status" className="px-[var(--panel-inset)] pt-4 text-sm text-muted-foreground">{autoInvoiceNote}</p>}
         {/* L6/C4: the "Still to invoice" total only adds information across several orders (one order's own line
             already says it); "Not yet submitted" is said only here. An incomplete total is left out — each order
             states why its figures are incomplete. */}
-        {canViewBilling && rows.length > 0 && billing.data && billing.data.length > 0 && billingTotals.complete && <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 px-[var(--panel-inset)] text-sm" role="status">
-          {rows.length > 0 && billing.data && billing.data.length > 0 && billingTotals.complete && <span data-testid="wo-billing-summary" aria-label={t('common:projectDetail.workOrders.billing.summaryTitle', 'Billing against work orders')} className="flex flex-wrap gap-x-4 gap-y-1">
-            {billing.data.length > 1 && <span>
-              <span className="text-muted-foreground">{t('common:projectDetail.workOrders.billing.stillToInvoice', 'Still to invoice')}</span>
-              <strong data-testid="wo-billing-total-still" className="ml-2 tabular-nums">
-                {formatNumberWhole(billingTotals.stillToInvoice)}
-              </strong>
-            </span>}
-            {billingTotals.inDraft > 0 && <span>
-              <span className="text-muted-foreground">{t('common:projectDetail.workOrders.billing.notSubmitted', 'Not yet submitted')}</span>{' '}
-              <strong data-testid="wo-billing-total-draft" className="ml-1 tabular-nums">
-                {formatNumberWhole(billingTotals.inDraft)}
-              </strong>
-            </span>}
-          </span>}
-        </div>}
+        {billingSummary}
 
         {isPending ? (
           <ListState variant="loading" rows={4} />
@@ -784,7 +860,7 @@ const WorkOrdersTabInner: React.FC<WorkOrdersTabProps> = ({ projectId, currency,
             </>}
           </>
         )}
-      </section>
+      </section>}
 
 
       {canViewBilling && (orderlessInvoices.length > 0 || ((!customerOrders.length && !draftOrders.length) && !invoiceReadReady)) && <WorkOrdersOrderlessInvoices

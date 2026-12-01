@@ -780,7 +780,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
                 clientId={clientId}
                 buttonLabel={t('projectDetail.billing.summary.raiseInvoice', 'Raise invoice')}
                 onWorkOrder={() => {
-                  navigate(`/projects/${encodeURIComponent(projectId)}/work-orders`);
+                  navigate(`/projects/${encodeURIComponent(projectId)}/orders`);
                 }}
                 onQuantity={canBill ? () => setClaimFormOpen(true) : undefined}
               />
