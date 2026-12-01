@@ -43,7 +43,7 @@ describe('companies list config (floor)', () => {
 
   it('exports the whole matching directory, not the one server page on screen', async () => {
     const fetchRows = vi.fn(async () => companies as never);
-    const exported = config({ fetchRows }).export;
+    const exported = config({ fetchAllRows: fetchRows }).export;
     expect(exported?.entity).toBe('Companies');
     expect(exported?.fetchRows).toBe(fetchRows);
     await exported?.fetchRows?.();

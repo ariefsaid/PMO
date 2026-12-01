@@ -37,7 +37,7 @@ export interface SalesInvoicesListBlockInput {
  * and payments received — as a dataset switch above the block; this config is the invoice dataset's floor.
  */
 export function salesInvoicesListBlockConfig(input: SalesInvoicesListBlockInput): ListBlockConfig<SalesInvoiceRow> {
-  const { t, statusFilter, projectLabelOf, groupSummary } = input;
+  const { t, statusFilter, groupMode, projectLabelOf, groupSummary } = input;
   const groups: ListBlockGroupDefinition<SalesInvoiceRow>[] = [
     { value: 'none', label: t('finance:receivables.groupNone', 'None'), active: groupMode === 'none' },
     {

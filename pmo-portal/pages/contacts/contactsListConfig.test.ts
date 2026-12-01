@@ -61,7 +61,7 @@ describe('contacts list config (floor)', () => {
 
   it('exports every matching contact through the whole-set read, without the phone column', async () => {
     const fetchRows = vi.fn(async () => contacts);
-    const exported = config({ fetchRows }).export;
+    const exported = config({ fetchAllRows: fetchRows }).export;
     expect(exported?.entity).toBe('Contacts');
     expect(exported?.fetchRows).toBe(fetchRows);
     await exported?.fetchRows?.();
