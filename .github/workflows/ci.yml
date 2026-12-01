@@ -46,6 +46,14 @@ on:
         description: Also run pgTAP (set when no PR's pgtap job covers this branch)
         type: boolean
         default: false
+      # #3252: `scripts/ci-e2e.sh <branch> --full`. The ONE proof of an integration branch: everything
+      # a PR to main runs (scope, unit, checks, script-proofs, Deno, coverage, verify, browser, serial,
+      # smoke, integration) plus the sharded pgtap job. Its green lanes record tree proofs, so the push
+      # to dev of the identical tree reuses them.
+      full_main_set:
+        description: Run the whole PR-to-main job set (integration-branch proof)
+        type: boolean
+        default: false
 
 # Least privilege: the workflow only reads the repo (checkout + diff); it never writes
 # contents, issues, PRs, or packages.
@@ -100,7 +108,18 @@ defaults:
 #               + served smoke + consent + serial e2e), then `integration` checks all evidence.
 # push main   → `verify` smoke only (pgtap/integration skipped — see their `if`); unit is full.
 # dispatch    → browser shards + `integration-lanes` + `integration` aggregate, pgTAP skipped
-#               (scripts/ci-e2e.sh; the PR already ran `verify` + `pgtap`).
+#               (scripts/ci-e2e.sh; the PR already ran `verify` + `pgtap`). With `full_main_set`
+#               (ci-e2e.sh --full): every job a PR to main runs, plus the sharded `pgtap` job.
+#
+# ─── TREE PROOFS (#3252) ────────────────────────────────────────────────────────
+# A green lane run in FULL records `tree-proof-<git tree>-<lane>` (scripts/ci-tree-proof.mjs). A later
+# run of the IDENTICAL tree skips that lane and names the run it trusts in the `scope` summary:
+#   push dev     → unit · checks · script-proofs · deno · pgtap, from any green run of this tree;
+#   push main    → unit · checks · script-proofs · deno, only from the release PR's green run;
+#   PR → main    → script-proofs · deno · pgTAP (the dev push proved them); unit and checks still
+#                  run there (the changed-lines coverage gate and the release-only pin check need them).
+# A narrowed lane (affected unit tests; pgTAP or Deno scoped out) never records a proof, so the push
+# to dev still runs it: that push stays the backstop for every narrowed PR.
 # Feature branches have no push CI (PR-gated) → no duplicate `verify` runs.
 # Integration trims: Playwright browsers cached + Supabase starts without the
 # CI-unused containers (studio/realtime/vector). `pgtap` uses the same trim.
@@ -115,9 +134,13 @@ jobs:
   # edge functions (and the pmo-portal files they import). On the full path, lint, typecheck, guards
   # and build always run. The release-please path skips those jobs after version validation.
   scope:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch' || inputs.full_main_set
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions: read lets the tree-proof lookup list this repository's artifacts.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       unit_matrix: ${{ steps.scope.outputs.unit_matrix }}
       unit: ${{ steps.scope.outputs.unit }}
@@ -125,6 +148,12 @@ jobs:
       deno: ${{ steps.scope.outputs.deno }}
       release_light: ${{ steps.scope.outputs.release_light }}
       base_sha: ${{ steps.scope.outputs.base_sha }}
+      tree: ${{ steps.reuse.outputs.tree }}
+      reuse_unit: ${{ steps.reuse.outputs.reuse_unit }}
+      reuse_checks: ${{ steps.reuse.outputs.reuse_checks }}
+      reuse_script_proofs: ${{ steps.reuse.outputs.reuse_script_proofs }}
+      reuse_deno: ${{ steps.reuse.outputs.reuse_deno }}
+      reuse_pgtap: ${{ steps.reuse.outputs.reuse_pgtap }}
     defaults:
       run:
         working-directory: .
@@ -154,7 +183,7 @@ jobs:
             json=$(node scripts/ci-test-scope.mjs --base "origin/$BASE_REF")
             base_sha=$(git merge-base "origin/$BASE_REF" HEAD)
             # Measure the same union the affected unit job runs before choosing its lane.
-            # Small selections keep their existing route; broad fan-out uses full x8.
+            # Small selections run on one runner; above 400 the affected set is split x8 (#3252).
             if [ "$(echo "$json" | jq -r .unit)" = affected ]; then
               (cd pmo-portal && npm ci)
               (cd pmo-portal && npx vitest list --filesOnly --changed "$base_sha") | sed -E 's/^\[[a-z]+\] //' > /tmp/changed-tests.txt
@@ -184,6 +213,43 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "### Test scope" >> "$GITHUB_STEP_SUMMARY"
           echo "\`$json\`" >> "$GITHUB_STEP_SUMMARY"
+      # Tree proofs (#3252, header): which lanes has this exact tree already passed? Every skip is
+      # named here with the run it trusts; a lane with no proof runs. A dispatch never reuses.
+      - id: reuse
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          REF: ${{ github.ref }}
+          RELEASE_LIGHT: ${{ steps.scope.outputs.release_light }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          lanes='' source_event=''
+          if [ "$RELEASE_LIGHT" = true ]; then :
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/dev ]; then lanes=unit,checks,script-proofs,deno,pgtap
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then lanes=unit,checks,script-proofs,deno; source_event=pull_request
+          elif [ "$EVENT" = pull_request ] && [ "$BASE_REF" = main ]; then lanes=script-proofs,deno,pgtap
+          fi
+          found='{}'
+          if [ -n "$lanes" ]; then
+            found=$(node scripts/ci-tree-proof.mjs lookup --tree "$tree" --lanes "$lanes" ${source_event:+--source-event "$source_event"})
+          fi
+          {
+            echo "### Tree proofs"
+            echo "Tree \`$tree\`; lanes looked up: ${lanes:-none (this event never reuses)}."
+          } >> "$GITHUB_STEP_SUMMARY"
+          for lane in unit checks script-proofs deno pgtap; do
+            hit=$(jq -r --arg l "$lane" '.[$l] // empty | "\(.url) (\(.event))"' <<<"$found")
+            key=reuse_${lane//-/_}
+            if [ -n "$hit" ]; then
+              echo "$key=true" >> "$GITHUB_OUTPUT"
+              echo "- **$lane: skipped** — this tree already passed it in $hit" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "$key=false" >> "$GITHUB_OUTPUT"
+              case ",$lanes," in *",$lane,"*) echo "- $lane: runs — no green full run of this tree" >> "$GITHUB_STEP_SUMMARY" ;; esac
+            fi
+          done
 
   # The Vitest suite. Full mode: split across 4 parallel runners (#2161 — 2 shards measured ~10 and
   # ~16 min, which is the whole critical path once `checks` runs alongside; 4 shards land ~7 min.
@@ -196,7 +262,7 @@ jobs:
   # check still owns every selected test and the changed-lines coverage gate.
   unit:
     needs: scope
-    if: ${{ github.event_name != 'workflow_dispatch' && needs.scope.outputs.release_light != 'true' }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.reuse_unit != 'true' }}
     runs-on: ubuntu-latest
     # A hung test must not hold a runner for the 6h default (absorbs #1528). 4-way shards run ~7 min.
     timeout-minutes: 40
@@ -216,9 +282,10 @@ jobs:
       - name: Record unit runner capacity
         run: node -e 'const os=require("node:os"); console.log(JSON.stringify({cpus:os.cpus().length,availableParallelism:os.availableParallelism(),node:process.version,memory:os.totalmem()}))'
       - run: npm ci
+      # Coverage is measured only where it gates: the changed-lines gate runs on pull requests (#3252).
       - name: Unit tests (shard ${{ matrix.shard }}/${{ strategy.job-total }}, + coverage)
         if: matrix.mode == 'full'
-        run: npx vitest run --coverage --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=blob --reporter=json --outputFile.json=/tmp/unit-durations.json
+        run: npx vitest run ${{ github.event_name == 'pull_request' && '--coverage' || '' }} --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=blob --reporter=json --outputFile.json=/tmp/unit-durations.json
       - name: Select the affected unit tests
         if: matrix.mode == 'affected'
         env:
@@ -233,7 +300,7 @@ jobs:
         if: matrix.mode == 'affected'
         run: |
           mapfile -t files < /tmp/affected-tests.txt
-          npx vitest run --coverage --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=blob --reporter=json --outputFile.json=/tmp/unit-durations.json "${files[@]}"
+          npx vitest run ${{ github.event_name == 'pull_request' && '--coverage' || '' }} --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=blob --reporter=json --outputFile.json=/tmp/unit-durations.json "${files[@]}"
       - name: Record unit per-file durations
         if: ${{ always() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -261,7 +328,7 @@ jobs:
     # PR-only: a workflow_dispatch (scripts/ci-e2e.sh) is for e2e; its PR already ran this.
     # `!cancelled()`: keep reporting when a sibling job failed (see `verify`).
     needs: [scope]
-    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && needs.scope.outputs.release_light != 'true' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.reuse_script_proofs != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -295,6 +362,8 @@ jobs:
           node scripts/check-e2e-time-budget.mjs --self-test
           node scripts/check-redirect-targets.mjs --self-test
           node scripts/ci-test-scope.mjs --self-test
+          node scripts/ci-tree-proof.mjs --self-test
+          node scripts/shard-plan.mjs --self-test
           bash scripts/check-e2e-isolation.sh --self-test
           bash scripts/check-e2e-org-day.sh --self-test
           bash scripts/check-nul-bytes.sh --self-test
@@ -307,7 +376,7 @@ jobs:
     # PR-only: a workflow_dispatch (scripts/ci-e2e.sh) is for e2e; its PR already ran this.
     # `!cancelled()`: keep reporting when a sibling job failed (see `verify`).
     needs: [scope]
-    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && needs.scope.outputs.release_light != 'true' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.reuse_checks != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -397,7 +466,7 @@ jobs:
   # The release-please light path also skips this job after scope validates the version sources.
   deno:
     needs: [scope]
-    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.deno == 'true' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set) && needs.scope.outputs.release_light != 'true' && needs.scope.outputs.deno == 'true' && needs.scope.outputs.reuse_deno != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -490,7 +559,9 @@ jobs:
     # Deliberately no `!cancelled()`: a failed shard leaves no reports to merge, and `verify` fails
     # closed on `needs.unit.result` anyway. Skipping keeps the log honest instead of adding a second,
     # confusing red for the same cause.
-    if: ${{ github.event_name != 'workflow_dispatch' && needs.scope.outputs.release_light != 'true' }}
+    # Pull requests only (#3252): the changed-lines gate is the only consumer of the merged coverage,
+    # and it runs only on a PR. A push or dispatch measured no coverage (see `unit`).
+    if: ${{ github.event_name == 'pull_request' && needs.scope.outputs.release_light != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -513,7 +584,6 @@ jobs:
       - name: Unit tests (+ coverage) — merge the shard report(s)
         run: npx vitest run --merge-reports --coverage
       - name: Changed-lines coverage gate (≥80%)
-        if: github.event_name == 'pull_request'
         working-directory: .
         # BASE_REF is passed via env (not interpolated into the shell) so the
         # untrusted github.base_ref can't be shell-injected. fetch-depth: 0 above
@@ -537,7 +607,7 @@ jobs:
   # required check counts as passing, which would let a red unit test merge.
   verify:
     needs: [scope, checks, script-proofs, deno, unit, coverage]
-    if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -553,21 +623,75 @@ jobs:
           test "${{ needs.deno.result }}" = skipped
           test "${{ needs.unit.result }}" = skipped
           test "${{ needs.coverage.result }}" = skipped
+      # A lane passes when it ran green, or when `scope` found a tree proof for it (#3252: the job is
+      # then skipped, and the scope summary names the run that proved this tree). Coverage is required
+      # exactly when it is scheduled: on a pull request.
       - name: Every verify-stage job passed
         if: needs.scope.outputs.release_light != 'true'
         run: |
           test "${{ needs.scope.result }}" = success
-          test "${{ needs.checks.result }}" = success
-          test "${{ needs.script-proofs.result }}" = success
-          test "${{ needs.unit.result }}" = success
-          test "${{ needs.coverage.result }}" = success
+          test "${{ needs.checks.result }}" = success || { test "${{ needs.checks.result }}" = skipped && test "${{ needs.scope.outputs.reuse_checks }}" = true; } || exit 1
+          test "${{ needs.script-proofs.result }}" = success || { test "${{ needs.script-proofs.result }}" = skipped && test "${{ needs.scope.outputs.reuse_script_proofs }}" = true; } || exit 1
+          test "${{ needs.unit.result }}" = success || { test "${{ needs.unit.result }}" = skipped && test "${{ needs.scope.outputs.reuse_unit }}" = true; } || exit 1
+          test "${{ needs.coverage.result }}" = success || { test "${{ needs.coverage.result }}" = skipped && test "${{ github.event_name }}" != pull_request; } || exit 1
+          for lane in checks:${{ needs.scope.outputs.reuse_checks }} script-proofs:${{ needs.scope.outputs.reuse_script_proofs }} unit:${{ needs.scope.outputs.reuse_unit }} deno:${{ needs.scope.outputs.reuse_deno }}; do
+            [ "${lane#*:}" = true ] && echo "- ${lane%%:*}: not run, this tree already passed it (the scope job's summary names the run)" >> "$GITHUB_STEP_SUMMARY"
+          done
+          true
       # The edge-function lane is only scheduled when `scope.deno` says the diff can affect it
       # (#1584), so its result is asserted under the SAME condition — a skipped-but-required lane
       # would otherwise count as a pass, and an unconditional assertion would fail every PR that
       # legitimately skips it.
       - name: Edge-function lane passed (when it ran)
         if: ${{ needs.scope.outputs.release_light != 'true' && needs.scope.outputs.deno == 'true' }}
-        run: test "${{ needs.deno.result }}" = success
+        run: test "${{ needs.deno.result }}" = success || { test "${{ needs.deno.result }}" = skipped && test "${{ needs.scope.outputs.reuse_deno }}" = true; }
+      # Tree proofs (#3252): every lane that passed IN FULL on this tree, or that this run accepted from
+      # an earlier proof of the same tree, is recorded so a later run of the identical tree can skip it
+      # (scripts/ci-tree-proof.mjs). An affected-only unit run records nothing: the dev push runs it.
+      - name: Record tree proof (unit)
+        if: ${{ needs.scope.outputs.tree != '' && ((needs.unit.result == 'success' && needs.scope.outputs.unit == 'full') || needs.scope.outputs.reuse_unit == 'true') }}
+        run: printf '{"tree":"%s","lane":"unit","run":"%s","reused":%s}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" "${{ needs.scope.outputs.reuse_unit == 'true' }}" > /tmp/tree-proof-unit.json
+      - name: Upload tree proof (unit)
+        if: ${{ needs.scope.outputs.tree != '' && ((needs.unit.result == 'success' && needs.scope.outputs.unit == 'full') || needs.scope.outputs.reuse_unit == 'true') }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tree-proof-${{ needs.scope.outputs.tree }}-unit
+          path: /tmp/tree-proof-unit.json
+          retention-days: 14
+          overwrite: true
+      - name: Record tree proof (checks)
+        if: ${{ needs.scope.outputs.tree != '' && (needs.checks.result == 'success' || needs.scope.outputs.reuse_checks == 'true') }}
+        run: printf '{"tree":"%s","lane":"checks","run":"%s","reused":%s}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" "${{ needs.scope.outputs.reuse_checks == 'true' }}" > /tmp/tree-proof-checks.json
+      - name: Upload tree proof (checks)
+        if: ${{ needs.scope.outputs.tree != '' && (needs.checks.result == 'success' || needs.scope.outputs.reuse_checks == 'true') }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tree-proof-${{ needs.scope.outputs.tree }}-checks
+          path: /tmp/tree-proof-checks.json
+          retention-days: 14
+          overwrite: true
+      - name: Record tree proof (script-proofs)
+        if: ${{ needs.scope.outputs.tree != '' && (needs.script-proofs.result == 'success' || needs.scope.outputs.reuse_script_proofs == 'true') }}
+        run: printf '{"tree":"%s","lane":"script-proofs","run":"%s","reused":%s}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" "${{ needs.scope.outputs.reuse_script_proofs == 'true' }}" > /tmp/tree-proof-script-proofs.json
+      - name: Upload tree proof (script-proofs)
+        if: ${{ needs.scope.outputs.tree != '' && (needs.script-proofs.result == 'success' || needs.scope.outputs.reuse_script_proofs == 'true') }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tree-proof-${{ needs.scope.outputs.tree }}-script-proofs
+          path: /tmp/tree-proof-script-proofs.json
+          retention-days: 14
+          overwrite: true
+      - name: Record tree proof (deno)
+        if: ${{ needs.scope.outputs.tree != '' && (needs.deno.result == 'success' || needs.scope.outputs.reuse_deno == 'true') }}
+        run: printf '{"tree":"%s","lane":"deno","run":"%s","reused":%s}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" "${{ needs.scope.outputs.reuse_deno == 'true' }}" > /tmp/tree-proof-deno.json
+      - name: Upload tree proof (deno)
+        if: ${{ needs.scope.outputs.tree != '' && (needs.deno.result == 'success' || needs.scope.outputs.reuse_deno == 'true') }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tree-proof-${{ needs.scope.outputs.tree }}-deno
+          path: /tmp/tree-proof-deno.json
+          retention-days: 14
+          overwrite: true
       # The checkout exists only for the failure annotation below (`git log` needs a repository);
       # depth 1 is enough for the subject line.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -590,10 +714,22 @@ jobs:
     # #1584: on a PR to dev it runs only when `scope.pgtap` (supabase/** or a script this job runs
     # changed); a skipped job counts as passing and `dev` has no required checks. A push to `dev`
     # always runs it (the full-suite backstop). PR→main / push main are unchanged (`integration`).
+    #
+    # #3252: three shards, each on its own runner and database. `scripts/shard-plan.mjs` splits the
+    # pgTAP files by their recorded durations (scripts/pgtap-shard-durations.json; a new file gets
+    # the median); shard 1 also runs every other proof in this job, so it gets fewer pgTAP files
+    # (--head-start). A green shard records `tree-proof-<tree>-pgtap-<k>of3`; a later run of the
+    # identical tree skips the job only when all three come from one run. `full_main_set` dispatches
+    # run it too (the integration-branch proof).
     needs: scope
-    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && github.base_ref == 'dev' && needs.scope.outputs.pgtap == 'true') || (github.event_name == 'push' && github.ref == 'refs/heads/dev')) }}
+    if: ${{ !cancelled() && needs.scope.outputs.reuse_pgtap != 'true' && ((github.event_name == 'pull_request' && github.base_ref == 'dev' && needs.scope.outputs.pgtap == 'true') || (github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'workflow_dispatch' && inputs.full_main_set)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in step with PGTAP_SHARDS in scripts/ci-tree-proof.mjs.
+        shard: [1, 2, 3]
     defaults:
       run:
         # supabase CLI must be run from repo root (where supabase/config.toml lives)
@@ -631,6 +767,7 @@ jobs:
           supabase start -x studio,realtime,vector,mailpit,imgproxy,logflare,supavisor
 
       - name: Financial statement script tests (local Supabase required)
+        if: matrix.shard == 1
         env:
           SUPABASE_DB_CONTAINER: supabase_db_pmo-portal
         # Every file here mutates the one local database (owned fixture org + migration down/up or
@@ -657,7 +794,7 @@ jobs:
         if: failure() && steps.reset_db.outcome == 'failure'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ci-reset-diagnostics-pgtap
+          name: ci-reset-diagnostics-pgtap-${{ matrix.shard }}
           path: /tmp/ci-reset-diagnostics.md
           retention-days: 7
           if-no-files-found: ignore
@@ -666,6 +803,7 @@ jobs:
       # database, so every merged migration that adds a column or a client-callable function drifts them.
       # Nothing else compared them to the schema; the diff surfaced one unrelated branch later.
       - name: Assistant catalog database facts match the schema
+        if: matrix.shard == 1
         run: |
           node scripts/gen-assistant-catalog.mjs --check-db || {
             echo "::error title=Assistant catalog database facts drifted::db-facts.generated.json no longer matches the migrated schema. Fix: on a freshly reset local DB run 'node scripts/gen-assistant-catalog.mjs --write-db && node scripts/gen-assistant-catalog.mjs', then commit supabase/functions/agent-chat/catalog/"
@@ -673,18 +811,23 @@ jobs:
           }
 
       - name: Project short-name migration round trip
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh node scripts/check-project-short-name-reversal.mjs
 
       # Isolation-probe denominator guard (#612 item 1): the checked-in surface manifest must name
       # every public table / SECURITY DEFINER function / edge function / storage bucket, and must not
       # carry stale entries. Fails the DB lane when a new surface appears without a manifest entry.
       - name: Isolation denominator guard self-test
+        if: matrix.shard == 1
         run: node scripts/check-isolation-denominator.mjs --self-test
       - name: Isolation denominator guard
+        if: matrix.shard == 1
         run: node scripts/check-isolation-denominator.mjs
       - name: Schema registration scratch proof
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh node --test scripts/check-schema-registrations.test.mjs
       - name: Isolation proof self-test
+        if: matrix.shard == 1
         run: scripts/isolation-proof.sh --self-test
 
       # pgTAP gate (0001..0060) — RLS, tenancy, SoD proofs.
@@ -693,10 +836,17 @@ jobs:
         run: |
           node scripts/anon-definer-inventory.mjs --self-test
           node scripts/anon-definer-inventory.mjs
-      - name: pgTAP integration tests
-        run: supabase test db
+      - name: pgTAP integration tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        run: |
+          find supabase/tests -name '*.sql' | sort > /tmp/pgtap-all.txt
+          # 250 s: what shard 1's other proofs took on the 30 Nov dev push.
+          node scripts/shard-plan.mjs --durations scripts/pgtap-shard-durations.json --files /tmp/pgtap-all.txt \
+            --shard ${{ matrix.shard }} --total ${{ strategy.job-total }} --head-start 250 > /tmp/pgtap-shard.txt
+          mapfile -t files < /tmp/pgtap-shard.txt
+          supabase test db "${files[@]}"
 
       - name: Receiving rollback proof
+        if: matrix.shard == 1
         run: scripts/test-2450-receiving-rollback.sh
 
       # Standing cross-org isolation proof (#612): two throwaway organisations on this stack (A disposable,
@@ -704,21 +854,26 @@ jobs:
       # probe skipped for lack of a disposable A, or a check or skip count off its expected number fails the job; the counts print in the log and the job summary.
       # It removes both organisations on exit, so the steps after it see the database as pgTAP left it.
       - name: Isolation proof (read and write, local stack)
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh scripts/isolation-proof.sh
 
       - name: Capture rollback harness
+        if: matrix.shard == 1
         run: scripts/test-2195-capture-rollback.sh
 
       # Resets to the migration before 0882 to record the replaced function bodies, then back to head.
       - name: Assignment rollback harness
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh scripts/test-2195-b1-rollback.sh
 
       # Resets to the migration before 0903 to record the replaced function bodies and the request guard, then back to head.
       - name: 2277 order-family rollback proof
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh scripts/test-2195-order-family-rollback.sh
 
       # #2259: the undo kind-order migration's down restores the 0882 body verbatim (runs against head, rolled back).
       - name: Undo kind-order rollback harness
+        if: matrix.shard == 1
         run: scripts/test-2259-undo-rollback.sh
 
       # AC-CQ-003 (issue #1281): contract-quantities upgrade/reversal round trip. The harness
@@ -726,17 +881,20 @@ jobs:
       # and runs it against the DB reset above — the suite is transactional, so migrations are
       # still at HEAD here.
       - name: Contract quantities rollback harness
+        if: matrix.shard == 1
         run: scripts/test-contract-quantities-rollback.sh
 
       # AC-PLN-005 (issue #1720 S2): the feature-enforcement rollback must actually strip the
       # entitlement conjunct it appended to live policies, and re-applying must restore it. The
       # harness inlines migration 0534 and its rollback into a generated pgTAP file (deleted on exit).
       - name: Plans feature-enforcement rollback harness
+        if: matrix.shard == 1
         run: scripts/test-plans-feature-enforcement-rollback.sh
 
       # AC-PLN-012: reversing the allowance ledger removes only credits linked by the ledger, then
       # reapplying the migration restores the scheduled-grant objects.
       - name: Plans limit rollback harness
+        if: matrix.shard == 1
         run: scripts/test-plan-limits-rollback.sh
 
       # AC-2255 (issue #2255): reversing 0867 must actually run — the down script collapses the
@@ -745,23 +903,42 @@ jobs:
       # its rollback into a generated pgTAP file (deleted on exit) that rolls back, so the database
       # is left exactly as it found it.
       - name: Watermarks per-org rollback harness
+        if: matrix.shard == 1
         run: scripts/test-watermarks-per-org-rollback.sh
 
       # AC-OSP-005/006: reversing 0879 removes the stock-command guard objects and re-applying restores
       # them (generated pgTAP file, deleted on exit); the race script then proves the two-session
       # interleavings of a stock command against a document edit on the reset database.
       - name: Stock posting rollback harness
+        if: matrix.shard == 1
         run: scripts/test-odoo-stock-posting-rollback.sh
       - name: Stock posting two-session race
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh node scripts/odoo-stock-posting-race.mjs
       - name: Stock connect rollback harness
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh node scripts/test-stock-connect-rollback.mjs
       - name: Stock connect two-session race
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh node --test scripts/stock-connect-race.test.mjs
       - name: AI credit allocation two-session race
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh node --test scripts/credit-allocation-race.test.mjs
       - name: Fiscal year ensure script tests
+        if: matrix.shard == 1
         run: scripts/with-db-lock.sh node --test --test-concurrency=1 scripts/fiscal-year-ensure-mutation.test.mjs scripts/fiscal-year-ensure-race.test.mjs
+
+      # Tree proof (#3252): this shard passed on this tree.
+      - name: Record tree proof (pgTAP shard ${{ matrix.shard }})
+        run: printf '{"tree":"%s","lane":"pgtap","shard":%s,"run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "${{ matrix.shard }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-pgtap.json
+      - name: Upload tree proof (pgTAP shard ${{ matrix.shard }})
+        if: ${{ needs.scope.outputs.tree != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tree-proof-${{ needs.scope.outputs.tree }}-pgtap-${{ matrix.shard }}of${{ strategy.job-total }}
+          path: /tmp/tree-proof-pgtap.json
+          retention-days: 14
+          overwrite: true
 
       # A push to `dev` is the full suite that backstops every PR's narrowed run; when it fails, say
       # which merge it ran on (a squash merge's subject ends in the PR number).
@@ -869,21 +1046,26 @@ jobs:
         run: |
           npm run check:ux-proof
           cd .. && node --test scripts/ux-proof.test.mjs scripts/ux-proof-settings.test.mjs
+      # #3252: shards split by recorded duration, not test count (Playwright's --shard put every layout
+      # sweep in shard 3: 13.5 / 15.4 / 8.8 min). Each shard lists the whole project and computes the
+      # same plan from scripts/browser-shard-durations.json (a new spec gets the median), then runs its
+      # part as a --test-list. The partition audit in `integration-full` still proves every test ran once.
       - name: Capture full Chromium inventory
-        if: matrix.shard == 1
-        continue-on-error: true
         working-directory: pmo-portal
         run: npx playwright test --project=chromium --list --reporter=json > /tmp/pw-chromium-full-list.json
+      - name: Plan Chromium shard ${{ matrix.shard }}/${{ strategy.job-total }} by recorded duration
+        working-directory: pmo-portal
+        run: node ../scripts/shard-plan.mjs --durations ../scripts/browser-shard-durations.json --playwright-list /tmp/pw-chromium-full-list.json --project chromium --shard ${{ matrix.shard }} --total ${{ strategy.job-total }} > /tmp/pw-chromium-shard.txt
       - name: Capture Chromium shard inventory (${{ matrix.shard }}/${{ strategy.job-total }})
         continue-on-error: true
         working-directory: pmo-portal
-        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/${{ strategy.job-total }} --list --reporter=json > /tmp/pw-chromium-${{ matrix.shard }}-list.json
+        run: npx playwright test --project=chromium --test-list /tmp/pw-chromium-shard.txt --list --reporter=json > /tmp/pw-chromium-${{ matrix.shard }}-list.json
       - name: E2E tests (Playwright / Chromium shard ${{ matrix.shard }}/${{ strategy.job-total }})
         id: chromium
         working-directory: pmo-portal
         run: |
           set +e
-          PLAYWRIGHT_JSON_OUTPUT_NAME=/tmp/pw-chromium-${{ matrix.shard }}.json npx playwright test --project=chromium --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=list,json
+          PLAYWRIGHT_JSON_OUTPUT_NAME=/tmp/pw-chromium-${{ matrix.shard }}.json npx playwright test --project=chromium --test-list /tmp/pw-chromium-shard.txt --reporter=list,json
           outcome=$?
           printf '{"schemaVersion":1,"runId":"%s","attempt":"%s","revision":"%s","shard":%s,"processOutcome":"%s"}\n' \
             "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "${{ matrix.shard }}" \
@@ -1011,19 +1193,22 @@ jobs:
 
       # pgTAP gate (0001..0060) — RLS, tenancy, SoD proofs. Skipped on a dispatch: the PR's
       # `pgtap` job already ran it (ci-e2e.sh sets run_pgtap when there is no PR).
+      # pgTAP here is skipped when this tree's dev push already passed the full sharded `pgtap` job
+      # (#3252: scope's tree proof, named in its summary) or, on a `full_main_set` dispatch, because
+      # that dispatch runs the sharded job itself.
       - name: Anon-definer inventory include
-        if: github.event_name != 'workflow_dispatch' || inputs.run_pgtap
+        if: ${{ needs.scope.outputs.reuse_pgtap != 'true' && (github.event_name != 'workflow_dispatch' || (inputs.run_pgtap && !inputs.full_main_set)) }}
         run: node scripts/anon-definer-inventory.mjs
       - name: pgTAP integration tests
-        if: github.event_name != 'workflow_dispatch' || inputs.run_pgtap
+        if: ${{ needs.scope.outputs.reuse_pgtap != 'true' && (github.event_name != 'workflow_dispatch' || (inputs.run_pgtap && !inputs.full_main_set)) }}
         run: supabase test db
 
       - name: Receiving rollback proof
-        if: github.event_name != 'workflow_dispatch' || inputs.run_pgtap
+        if: ${{ needs.scope.outputs.reuse_pgtap != 'true' && (github.event_name != 'workflow_dispatch' || (inputs.run_pgtap && !inputs.full_main_set)) }}
         run: scripts/test-2450-receiving-rollback.sh
 
       - name: Capture rollback harness
-        if: github.event_name != 'workflow_dispatch' || inputs.run_pgtap
+        if: ${{ needs.scope.outputs.reuse_pgtap != 'true' && (github.event_name != 'workflow_dispatch' || (inputs.run_pgtap && !inputs.full_main_set)) }}
         run: scripts/test-2195-capture-rollback.sh
 
       # AC-NS-004/005: the two-session SQL interleaving proof must gate the RELEASE path too, not only
@@ -1032,7 +1217,7 @@ jobs:
       # that fixture is gone afterwards. Kept in the same skip condition as pgTAP so a re-dispatch
       # (whose PR already proved it) does not rerun it.
       - name: Financial statement nightly-intent race (local Supabase required)
-        if: github.event_name != 'workflow_dispatch' || inputs.run_pgtap
+        if: ${{ needs.scope.outputs.reuse_pgtap != 'true' && (github.event_name != 'workflow_dispatch' || (inputs.run_pgtap && !inputs.full_main_set)) }}
         env:
           SUPABASE_DB_CONTAINER: supabase_db_pmo-portal
         run: node --test --test-concurrency=1 scripts/financial-statements-nightly-intent-race.test.mjs scripts/2195-journal-safety-rollback.test.mjs
@@ -1226,9 +1411,13 @@ jobs:
   integration-serial:
     needs: [scope]
     if: ${{ always() && !cancelled() && ((github.event_name == 'pull_request' && github.base_ref == 'main' && needs.scope.result == 'success' && needs.scope.outputs.release_light != 'true') || github.event_name == 'workflow_dispatch') }}
-    outputs:
-      serial_e2e: ${{ steps.serial_e2e.outcome }}
-      consent_e2e: ${{ steps.consent_e2e.outcome }}
+    # #3252: the serial lane (193 files, ~14 min at one worker) runs as two shards, each on its own
+    # runner and freshly reset database; shard 1 also runs the consent lane. Each shard's last step
+    # fails the job unless its lanes passed, so this job's result is the lanes' outcome.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     # The expensive job (Supabase stack + pgTAP + full Playwright e2e incl. visual-invariant
     # gate AC-VISUAL-ICON-001, ~6 min). Run it on PRs that TARGET main only — the authoritative
     # pre-merge gate. A squash-merge carries the PR-tested content; re-running on the main push
@@ -1318,7 +1507,7 @@ jobs:
         if: failure() && steps.reset_db.outcome == 'failure'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ci-reset-diagnostics-serial
+          name: ci-reset-diagnostics-serial-${{ matrix.shard }}
           path: /tmp/ci-reset-diagnostics.md
           retention-days: 7
           if-no-files-found: ignore
@@ -1420,14 +1609,14 @@ jobs:
       # the latter in $GITHUB_ENV) — served-fn-smoke.spec.ts now REQUIRES the latter (finding 7).
       - name: E2E tests (Playwright / consent)
         id: consent_e2e
-        if: ${{ always() && !cancelled() }}
+        if: ${{ always() && !cancelled() && matrix.shard == 1 }}
         continue-on-error: true
         working-directory: pmo-portal
         run: PLAYWRIGHT_JSON_OUTPUT_NAME=/tmp/pw-consent.json npx playwright test --project=consent --reporter=list,json
 
       # Preserve consent traces before the serial project clears /tmp/pmo-portal-test-results.
       - name: Upload consent Playwright diagnostics
-        if: ${{ always() && !cancelled() }}
+        if: ${{ always() && !cancelled() && matrix.shard == 1 }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: playwright-consent-test-results
@@ -1435,18 +1624,18 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      - name: E2E tests (Playwright / serial)
+      - name: E2E tests (Playwright / serial shard ${{ matrix.shard }}/${{ strategy.job-total }})
         id: serial_e2e
         if: ${{ always() && !cancelled() }}
         continue-on-error: true
         working-directory: pmo-portal
-        run: PLAYWRIGHT_JSON_OUTPUT_NAME=/tmp/pw-serial.json npx playwright test --project=serial --workers=1 --reporter=list,json
+        run: PLAYWRIGHT_JSON_OUTPUT_NAME=/tmp/pw-serial-${{ matrix.shard }}.json npx playwright test --project=serial --workers=1 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=list,json
 
       - name: Upload serial Playwright diagnostics
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: playwright-serial-test-results
+          name: playwright-serial-test-results-${{ matrix.shard }}
           path: /tmp/pmo-portal-test-results/
           retention-days: 7
           if-no-files-found: ignore
@@ -1455,9 +1644,9 @@ jobs:
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: integration-e2e-reports
+          name: integration-e2e-reports-${{ matrix.shard }}
           path: |
-            /tmp/pw-serial.json
+            /tmp/pw-serial-${{ matrix.shard }}.json
             /tmp/pw-consent.json
           retention-days: 1
           if-no-files-found: warn
@@ -1466,7 +1655,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: playwright-report
+          name: playwright-report-serial-${{ matrix.shard }}
           path: pmo-portal/playwright-report/
           retention-days: 7
 
@@ -1480,7 +1669,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: playwright-test-results
+          name: playwright-test-results-serial-${{ matrix.shard }}
           path: /tmp/pmo-portal-test-results/
           retention-days: 7
 
@@ -1488,7 +1677,7 @@ jobs:
         if: ${{ always() }}
         run: |
           test "${{ steps.serial_e2e.outcome }}" = success
-          test "${{ steps.consent_e2e.outcome }}" = success
+          if [ "${{ matrix.shard }}" = 1 ]; then test "${{ steps.consent_e2e.outcome }}" = success; fi
 
   # Heavy integration evidence is deliberately separate from the required check name: the required
   # `integration` aggregate below must run on light release PRs rather than being skipped.
@@ -1536,8 +1725,15 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: integration-e2e-reports
+          pattern: integration-e2e-reports-*
+          merge-multiple: true
           path: /tmp/integration-reports
+      # Both serial shards and the consent lane must have reported (a missing file is not a pass).
+      - name: Integration reports are complete
+        id: integration_reports_complete
+        if: ${{ always() }}
+        continue-on-error: true
+        run: for f in pw-serial-1 pw-serial-2 pw-consent; do test -s "/tmp/integration-reports/$f.json" || { echo "::error::missing $f.json"; exit 1; }; done
 
       - name: Verify Chromium shard provenance and completeness
         id: chromium_evidence
@@ -1588,13 +1784,13 @@ jobs:
         id: e2e_skip_audit
         if: ${{ always() && !cancelled() }}
         continue-on-error: true
-        run: node scripts/check-e2e-skips.mjs /tmp/browser-shards/1/pw-chromium-1.json /tmp/browser-shards/2/pw-chromium-2.json /tmp/browser-shards/3/pw-chromium-3.json /tmp/integration-reports/pw-serial.json /tmp/integration-reports/pw-consent.json
+        run: node scripts/check-e2e-skips.mjs /tmp/browser-shards/1/pw-chromium-1.json /tmp/browser-shards/2/pw-chromium-2.json /tmp/browser-shards/3/pw-chromium-3.json /tmp/integration-reports/pw-serial-1.json /tmp/integration-reports/pw-serial-2.json /tmp/integration-reports/pw-consent.json
 
       - name: E2E timing budget audit
         id: e2e_timing_audit
         if: ${{ always() && !cancelled() }}
         continue-on-error: true
-        run: node scripts/check-e2e-time-budget.mjs --summary /tmp/pw-time-budget-summary.json /tmp/browser-shards/1/pw-chromium-1.json /tmp/browser-shards/2/pw-chromium-2.json /tmp/browser-shards/3/pw-chromium-3.json /tmp/integration-reports/pw-serial.json /tmp/integration-reports/pw-consent.json
+        run: node scripts/check-e2e-time-budget.mjs --summary /tmp/pw-time-budget-summary.json /tmp/browser-shards/1/pw-chromium-1.json /tmp/browser-shards/2/pw-chromium-2.json /tmp/browser-shards/3/pw-chromium-3.json /tmp/integration-reports/pw-serial-1.json /tmp/integration-reports/pw-serial-2.json /tmp/integration-reports/pw-consent.json
 
       - name: Upload E2E timing summary
         if: ${{ always() && !cancelled() }}
@@ -1612,14 +1808,13 @@ jobs:
           test "${{ needs.integration-lanes.result }}" = success
           test "${{ needs.integration-serial.result }}" = success
           test "${{ needs.integration-smoke.result }}" = success
-          test "${{ needs.integration-serial.outputs.serial_e2e }}" = success
-          test "${{ needs.integration-serial.outputs.consent_e2e }}" = success
           test "${{ needs.integration-smoke.result }}" = success
           test "${{ needs.integration-serial.result }}" = success
           test "${{ steps.chromium_artifact_1.outcome }}" = success
           test "${{ steps.chromium_artifact_2.outcome }}" = success
           test "${{ steps.chromium_artifact_3.outcome }}" = success
           test "${{ steps.integration_reports.outcome }}" = success
+          test "${{ steps.integration_reports_complete.outcome }}" = success
           test "${{ steps.chromium_evidence.outcome }}" = success
           test "${{ steps.chromium_inventory.outcome }}" = success
           test "${{ steps.e2e_skip_audit.outcome }}" = success
@@ -1656,7 +1851,7 @@ jobs:
           test "${{ needs.integration-full.result }}" = success
 
   read-budget:
-    if: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'workflow_dispatch' && inputs.read_budget_full) }}
+    if: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'workflow_dispatch' && (inputs.read_budget_full || inputs.full_main_set)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

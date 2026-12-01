@@ -11,7 +11,9 @@
 # is appended to the shared log $HOME/.ci-e2e.log. The coordinator keeps its reservation ledger
 # beside that log. .claude/hooks/ci-e2e-gate.sh blocks raw `gh workflow run`.
 #
-# usage: scripts/ci-e2e.sh <branch> [--bugfix-proof "<why>" | --owner-ok "<quote>"] [--dry-run]
+# usage: scripts/ci-e2e.sh <branch> [--bugfix-proof "<why>" | --owner-ok "<quote>"] [--full] [--dry-run]
+#        --full: the whole PR-to-main job set (unit, checks, Deno, sharded pgTAP, browser, serial), the one
+#        proof of an integration branch before its PR to dev (#3252)
 #        scripts/ci-e2e.sh --self-test
 set -euo pipefail
 
@@ -54,14 +56,15 @@ if [ -z "${CI_E2E_LOCK_HELD:-}" ]; then
     CI_E2E_LOCK_HELD "another session's CI dispatch check" -- "$0" "$@"
 fi
 
-usage() { echo "usage: $0 <branch> [--bugfix-proof \"<why>\" | --owner-ok \"<quote>\"] [--dry-run]" >&2; exit 2; }
+usage() { echo "usage: $0 <branch> [--bugfix-proof \"<why>\" | --owner-ok \"<quote>\"] [--full] [--dry-run]" >&2; exit 2; }
 [ $# -ge 1 ] || usage
 branch=$1; shift
-kind=normal; quote=""; dry=0
+kind=normal; quote=""; dry=0; full=0
 while [ $# -gt 0 ]; do
   case $1 in
     --bugfix-proof|--owner-ok) [ $# -ge 2 ] && [ -n "$2" ] || usage; kind=${1#--}; quote=$2; shift 2 ;;
     --dry-run) dry=1; shift ;;
+    --full) full=1; shift ;;
     *) usage ;;
   esac
 done
@@ -74,5 +77,6 @@ for rw in "${HEAVY[@]}"; do
   coordinator+=(--observe "$r:$w")
 done
 [ "$dry" -eq 1 ] && coordinator+=(--dry-run)
+[ "$full" -eq 1 ] && coordinator+=(--full)
 exec "${coordinator[@]}"
 # After the run: `node scripts/ci-failed-journeys.mjs <run-id>` prints the failed journeys per lane.

@@ -46,7 +46,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (a !== '--dir') {
     if (!/^\d+$/.test(a ?? '')) { console.error('usage: ci-failed-journeys.mjs <run-id> | --dir <dir>'); process.exit(2); }
     dir = mkdtempSync(join(tmpdir(), 'ci-journeys-'));
-    for (const name of ['integration-e2e-reports', 'browser-chromium-1', 'browser-chromium-2', 'browser-chromium-3']) {
+    for (const name of ['integration-e2e-reports', 'integration-e2e-reports-1', 'integration-e2e-reports-2', 'browser-chromium-1', 'browser-chromium-2', 'browser-chromium-3']) {
       try { execFileSync('gh', ['run', 'download', a, '-R', 'ariefsaid/PMO', '-n', name, '-D', join(dir, name)], { stdio: 'ignore' }); } catch { /* artifact absent */ }
     }
   }
