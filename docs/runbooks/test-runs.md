@@ -21,7 +21,7 @@ Push your branch first; the box fetches it from GitHub. Then from any worktree:
 ```
 scripts/test-box.sh <branch> unit [vitest files...]   # whole suite if no files
 scripts/test-box.sh <branch> db   [pgTAP files...]    # reset + test in one lock hold; all files if none
-scripts/test-box.sh <branch> e2e  [playwright args]   # scripts/e2e-local.sh --reset, 4 workers
+scripts/test-box.sh <branch> e2e  [playwright args]   # e2e-local.sh --reset, built app, 4 workers; your E2E_* vars pass through
 scripts/test-box.sh <branch> run  <command...>        # anything else, from the repo root
 ```
 

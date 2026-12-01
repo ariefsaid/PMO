@@ -9,4 +9,7 @@ set -euo pipefail
 [ $# -ge 2 ] || { sed -n '2,7p' "$0" >&2; exit 2; }
 # Keep-alive: a silent run (npm ci, a quiet suite) otherwise loses the connection on idle NAT and the Mac
 # waits forever for a run that already ended (1 Dec).
-exec ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "${PMO_TEST_BOX:-contabo-test}" bash -s -- "$(printf '%q ' "$@")" < "$(dirname "$0")/test-box-remote.sh"
+# The caller's E2E_* settings (E2E_SERVER, E2E_WORKERS, ...) travel with the run.
+envs=""; while IFS= read -r v; do envs+="$(printf '%q ' "$v")"; done < <(env | grep -E '^E2E_[A-Z0-9_]+=' || true)
+exec ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "${PMO_TEST_BOX:-contabo-test}" \
+  "env $envs bash -s -- $(printf '%q ' "$@")" < "$(dirname "$0")/test-box-remote.sh"
