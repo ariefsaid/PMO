@@ -12,4 +12,23 @@ MSG
   exit 1
 fi
 
-exec /usr/bin/killall "$@"
+# Pass through to the first real killall on PATH that is not this shim's own directory — never
+# recurse into ourselves.
+self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+real=
+oldIFS=$IFS
+IFS=:
+for dir in ${PATH:-}; do
+  [ -n "$dir" ] || continue
+  [ -x "$dir/killall" ] || continue
+  # Canonicalize before comparing: a PATH entry spelling the same directory differently
+  # (//, a trailing slash, a symlink) must not hit this shim itself — that would re-exec us
+  # forever. pwd -P compares physical directories, not spellings.
+  cand=$(CDPATH= cd -- "$dir" 2>/dev/null && pwd -P) || continue
+  [ "$cand" = "$self_dir" ] && continue
+  real="$dir/killall"
+  break
+done
+IFS=$oldIFS
+[ -n "$real" ] || real=/usr/bin/killall
+exec "$real" "$@"

@@ -14,11 +14,35 @@
 #
 # Enforcement scope: shells carrying ORCA_AGENT_SESSION_ID (every Orca worker, sub-worker and the
 # Director) are held; shells without it — the owner's own terminal — pass straight through, so the
-# folder can sit on PATH globally (agent-shims setup) without taking the owner's escape hatch.
+# folder can sit on PATH globally (scripts/setup-agent-shims.sh) without taking the owner's hatch.
 set -uo pipefail
 
+# Exec the first real git on PATH that is not this shim's own directory — never recurse into
+# ourselves. Falls back to /usr/bin/git when PATH holds nothing else.
+exec_real_git() {
+  local self_dir real oldIFS dir
+  self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+  real=
+  oldIFS=$IFS
+  IFS=:
+  for dir in ${PATH:-}; do
+    [ -n "$dir" ] || continue
+    [ -x "$dir/git" ] || continue
+    # Canonicalize before comparing: a PATH entry spelling the same directory differently
+    # (//, a trailing slash, a symlink) must not hit this shim itself — that would re-exec us
+    # forever. pwd -P compares physical directories, not spellings.
+    cand=$(CDPATH= cd -- "$dir" 2>/dev/null && pwd -P) || continue
+    [ "$cand" = "$self_dir" ] && continue
+    real="$dir/git"
+    break
+  done
+  IFS=$oldIFS
+  [ -n "$real" ] || real=/usr/bin/git
+  exec "$real" "$@"
+}
+
 if [ -z "${ORCA_AGENT_SESSION_ID:-}" ]; then
-  exec /usr/bin/git "$@"
+  exec_real_git "$@"
 fi
 
 for arg in "$@"; do
@@ -36,4 +60,4 @@ MSG
   esac
 done
 
-exec /usr/bin/git "$@"
+exec_real_git "$@"

@@ -7,7 +7,7 @@
 #
 # Enforcement scope: only shells carrying ORCA_AGENT_SESSION_ID (every Orca worker, sub-worker
 # and the Director). Shells without it — the owner's own terminal — keep the real pkill.
-# Wired onto PATH ahead of /usr/bin by the agent-shims setup; the per-dispatch form is
+# Wired onto PATH by scripts/setup-agent-shims.sh; the per-dispatch form is
 #   PATH="$PWD/scripts/agent-git-shim:$PATH"
 set -uo pipefail
 
@@ -19,4 +19,23 @@ MSG
   exit 1
 fi
 
-exec /usr/bin/pkill "$@"
+# Pass through to the first real pkill on PATH that is not this shim's own directory — never
+# recurse into ourselves.
+self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+real=
+oldIFS=$IFS
+IFS=:
+for dir in ${PATH:-}; do
+  [ -n "$dir" ] || continue
+  [ -x "$dir/pkill" ] || continue
+  # Canonicalize before comparing: a PATH entry spelling the same directory differently
+  # (//, a trailing slash, a symlink) must not hit this shim itself — that would re-exec us
+  # forever. pwd -P compares physical directories, not spellings.
+  cand=$(CDPATH= cd -- "$dir" 2>/dev/null && pwd -P) || continue
+  [ "$cand" = "$self_dir" ] && continue
+  real="$dir/pkill"
+  break
+done
+IFS=$oldIFS
+[ -n "$real" ] || real=/usr/bin/pkill
+exec "$real" "$@"

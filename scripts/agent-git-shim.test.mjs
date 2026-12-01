@@ -16,7 +16,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -233,6 +233,32 @@ test('AC-SHIM-PKILL-004: mutation proof — a neutered pkill shim lets the name 
     assert.ok(died(sleeper.name), `mutated shim still blocked the kill (status ${result.status})`);
   } finally {
     killExactPid(sleeper.pid);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-PKILL-005: pass-through resolves the real binary by skipping the shim dir on PATH', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-shim-pkill-'));
+  const fakeBin = join(dir, 'fakebin');
+  try {
+    mkdirSync(fakeBin);
+    const fake = join(fakeBin, 'pkill');
+    writeFileSync(fake, '#!/bin/sh\necho FAKE-PKILL-RAN\n');
+    chmodSync(fake, 0o755);
+    // Adversarial spellings of the shim dir ahead of the fake: //, a trailing slash, a duplicate.
+    // Each is the same directory as the shim's own — none may hit the shim itself (a self-exec
+    // would spin forever; the spawnSync timeout below turns that into a red, not a hang).
+    const env = {
+      ...humanEnv,
+      PATH: `${shimDir}//:${shimDir}/:${shimDir}:${fakeBin}:${humanEnv.PATH}`,
+    };
+    const result = spawnSync(join(shimDir, 'pkill'), ['-x', 'anything'], {
+      env, cwd: dir, encoding: 'utf8', timeout: 10000,
+    });
+    assert.ok(!result.error, `shim did not terminate cleanly: ${result.error}`);
+    assert.equal(result.status, 0, `shim did not reach the next pkill on PATH: ${result.stderr}`);
+    assert.match(result.stdout, /FAKE-PKILL-RAN/, 'shim must skip its own directory and exec the next real pkill');
+  } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
