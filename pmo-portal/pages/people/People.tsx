@@ -19,6 +19,7 @@ import { repositories } from '@/src/lib/repositories';
 import { PersonForm, type ManagerMode } from '@/pages/admin/People';
 import { PersonDocumentImport } from '@/pages/admin/PersonDocumentImport';
 import { MarkLeftDialog } from '@/pages/admin/MarkLeftDialog';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import type { PersonListRow, PeopleListStatus } from '@/src/lib/db/people';
 
 const PAGE_SIZE = 50;
@@ -39,9 +40,11 @@ const PeoplePage: React.FC = () => {
   const { currentUser } = useAuth();
   const may = usePermission();
   const ctx = useMemo(() => ({ record: { viewOnly: realRole !== effectiveRole } }), [realRole, effectiveRole]);
-  const { values: filters, setFilters } = useUrlFilters(['staff', 'q']);
+  const { values: filters, setFilters } = useUrlFilters(['staff', 'q', 'job', 'linked', 'group']);
   const staffView: PeopleListStatus = filters.staff === 'former' ? 'former' : filters.staff === 'all' ? 'all' : 'active';
   const [search, setSearch] = useUrlSearchInput(filters.q, (q) => setFilters({ q }, { replace: true }));
+  type GroupMode = 'none' | 'staff' | 'job';
+  const groupMode: GroupMode = filters.group === 'staff' || filters.group === 'job' ? filters.group : 'none';
   const q = usePeople(staffView);
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
@@ -71,11 +74,25 @@ const PeoplePage: React.FC = () => {
 
   const rows = q.data ?? [];
   const needle = search.trim().toLowerCase();
-  const filtered = needle
-    ? rows.filter((p) => [p.name, p.code, p.job_title].some((value) => (value ?? '').toLowerCase().includes(needle)))
-    : rows;
+  const jobNeedle = (filters.job ?? '').trim().toLowerCase();
+  const linked = filters.linked;
+  const filtered = rows.filter((p) => {
+    if (needle && ![p.name, p.code, p.job_title].some((value) => (value ?? '').toLowerCase().includes(needle))) return false;
+    if (jobNeedle && !(p.job_title ?? '').toLowerCase().includes(jobNeedle)) return false;
+    if (linked === 'yes' && !p.profile_id) return false;
+    if (linked === 'no' && p.profile_id) return false;
+    return true;
+  });
   // A narrowed search makes the old page meaningless.
-  useEffect(() => { setPage(1); }, [needle, staffView]);
+  useEffect(() => { setPage(1); }, [needle, jobNeedle, linked, staffView]);
+
+  const filterDefs = useMemo<ListFilterDef[]>(() => [
+    { key: 'job', label: t('administration:people.jobTitle', 'Job title'), kind: 'text' },
+    { key: 'linked', label: t('administration:people.user', 'App user (optional)'), kind: 'select', options: [
+      { value: 'yes', label: t('administration:people.linkedYes', 'Linked to a person') },
+      { value: 'no', label: t('administration:people.linkedNo', 'Not linked') },
+    ] },
+  ], [t]);
 
   const columns: Column<PersonListRow>[] = useMemo(() => [
     { key: 'name', header: t('administration:people.name', 'Name'), label: t('administration:people.name', 'Name'), kind: 'primary', rowHeader: true, sortKey: 'name',
@@ -93,6 +110,11 @@ const PeoplePage: React.FC = () => {
   ], [t, staffView, profileNames]);
 
   const columnVisibility = useColumnVisibility('people-register', columns, currentUser?.id);
+  const groupByFn = useMemo<((p: PersonListRow) => string) | undefined>(() => {
+    if (groupMode === 'staff') return (p) => (p.archived_at ? t('administration:people.former', 'Former staff') : t('administration:people.active', 'Active'));
+    if (groupMode === 'job') return (p) => p.job_title?.trim() || t('administration:people.noJobTitle', 'No job title');
+    return undefined;
+  }, [groupMode, t]);
   const sorted = useMemo(() => (sort ? sortTableRows(filtered, columns, sort) : filtered), [filtered, columns, sort]);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(sorted.length / PAGE_SIZE)));
   const pageRows = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -151,6 +173,24 @@ const PeoplePage: React.FC = () => {
         ariaLabel: t('administration:people.staffStatus', 'Staff status'),
         semantics: 'toggle',
       }}
+      filterBuilder={(
+        <ListFilterChips
+          defs={filterDefs}
+          values={{ job: filters.job ?? '', linked: filters.linked ?? '' }}
+          onChange={(next) => setFilters({ job: next.job ?? '', linked: next.linked ?? '' }, { replace: true })}
+          testId="people-filters"
+        />
+      )}
+      groupConfig={{
+        label: t('administration:people.groupBy', 'Group by'),
+        value: groupMode,
+        onChange: (next) => setFilters({ group: next === 'none' ? '' : next }, { replace: true }),
+        options: [
+          { value: 'none', label: t('administration:people.groupNone', 'Group: None') },
+          { value: 'staff', label: t('administration:people.groupStaff', 'Group: Staff status') },
+          { value: 'job', label: t('administration:people.groupJob', 'Group: Job title') },
+        ],
+      }}
       columnsConfig={columnVisibility.columnsConfig}
       showing={{ shown: pageRows.length, total: sorted.length }}
     >
@@ -161,9 +201,9 @@ const PeoplePage: React.FC = () => {
         ? <ListState variant="empty" quiet className="mt-3"
             title={staffView === 'former'
               ? t('administration:people.formerEmpty', 'No former staff. People you mark as left appear here.')
-              : needle ? t('administration:people.noMatch', 'No people match your search')
+              : (needle || jobNeedle || linked) ? t('administration:people.noMatch', 'No people match your search')
                 : t('administration:people.empty', 'No people yet. Add the first person to record their documents.')}
-            action={staffView === 'active' && !needle && canEdit ? { label: t('administration:people.add', 'Add person'), onClick: () => setEditing('new') } : undefined} />
+            action={staffView === 'active' && !needle && !jobNeedle && !linked && canEdit ? { label: t('administration:people.add', 'Add person'), onClick: () => setEditing('new') } : undefined} />
         : <DataTable<PersonListRow>
             rows={pageRows}
             columns={columns}
@@ -171,6 +211,7 @@ const PeoplePage: React.FC = () => {
             sort={sort}
             onSort={(key) => setSort((current) => cycleSort(current, key))}
             rowKey={(p) => p.id}
+            groupBy={groupByFn}
             rowMenu={canEdit || canLeave ? rowMenu : undefined}
             total={sorted.length}
             pagination={{ page: currentPage, pageSize: PAGE_SIZE, onPageChange: setPage }}

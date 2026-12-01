@@ -1204,7 +1204,8 @@
       "all": "All items",
       "qc": "Quality check",
       "category": "Category",
-      "allCategories": "All categories"
+      "allCategories": "All categories",
+      "archivedRows": "Show archived rows"
     },
     "search": {
       "placeholder": "Search by code or name…",
@@ -1223,6 +1224,14 @@
       "previous": "Previous",
       "next": "Next"
     },
-    "importItems": "Import items"
+    "importItems": "Import items",
+    "group": {
+      "label": "Group by",
+      "none": "Group: None",
+      "category": "Group: Category",
+      "unit": "Group: Unit",
+      "quality": "Group: Quality check",
+      "noCategory": "No category"
+    }
   }
 }

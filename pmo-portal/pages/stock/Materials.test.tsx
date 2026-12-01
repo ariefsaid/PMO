@@ -44,6 +44,7 @@ import Materials from './Materials';
 
 const unit = { id: 'u1', org_id: 'org-1', code: 'bag', name: 'Bag', whole_only: true, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
 const item = { id: 'i1', org_id: 'org-1', code: 'CEM-50', name: 'Cement 50kg', description: null, unit_id: 'u1', lead_time_days: 7, archived_at: null, created_at: '2026-01-01T00:00:00Z', consumable: false, needs_quality_check: false, tag_id: null, material_category_id: null };
+const mortar = { ...item, id: 'i2', code: 'MOR-10', name: 'Mortar 10kg', material_category_id: 'c1' };
 
 const LocationProbe = () => {
   const location = useLocation();
@@ -120,6 +121,16 @@ describe('the material list keeps what the Items tab showed', () => {
     renderPage();
     expect(await screen.findByText("Couldn't load the materials")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New item' })).toBeNull();
+  });
+
+  it('#3278 groups the materials by category from the toolbar Group control', async () => {
+    master.listItemsPage.mockResolvedValue({ rows: [item, mortar], total: 2 });
+    master.listMaterialCategories.mockResolvedValue([{ id: 'c1', code: 'CIVIL', name: 'Civil' }]);
+    renderPage();
+    await screen.findByRole('row', { name: /CEM-50/ });
+    expect(within(screen.getByTestId('stock-materials-filters')).getByRole('button', { name: /add filter/i })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText(/group by/i), 'category');
+    expect(await screen.findByRole('button', { name: /Civil/ })).toBeInTheDocument();
   });
 
   it('FR-STK-064 a view-as session is read-only: no new, no row actions', async () => {

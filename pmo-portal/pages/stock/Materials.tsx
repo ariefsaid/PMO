@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, Checkbox, ConfirmDialog, DataTable, Icon, ListPage, ListState, SelectField, StatusPill, cycleSort, useColumnVisibility,
+  Button, ConfirmDialog, DataTable, Icon, ListPage, ListState, StatusPill, cycleSort, useColumnVisibility,
   useToast, type Column, type RowMenuItem, type SortState,
 } from '@/src/components/ui';
 import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
@@ -19,6 +19,7 @@ import { formatQuantity, sumDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useRefusalText } from '@/src/lib/refusals';
 import { StockTabs } from '@/src/components/stock/StockTabs';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import MaterialForm from './MaterialForm';
 import type { StockItemPageRow } from '@/src/lib/db/stockMaster';
@@ -50,11 +51,13 @@ const Materials: React.FC = () => {
   const refusal = useRefusalText();
   const { toast } = useToast();
 
-  const { values: filters, setFilters } = useUrlFilters(['q', 'page', 'archived', 'category', 'qc']);
+  const { values: filters, setFilters } = useUrlFilters(['q', 'page', 'archived', 'category', 'qc', 'group']);
   const page = Math.max(1, Number(filters.page) || 1);
   const includeArchived = filters.archived === 'true';
   const categoryId = filters.category;
   const view: QualityView = filters.qc === 'qc' ? 'qc' : 'all';
+  type GroupMode = 'none' | 'category' | 'unit' | 'quality';
+  const groupMode: GroupMode = filters.group === 'category' || filters.group === 'unit' || filters.group === 'quality' ? filters.group : 'none';
   const [search, setSearch] = useUrlSearchInput(filters.q, (q) => setFilters({ q, page: '' }, { replace: true }));
   const [sort, setSort] = useState<SortState | undefined>(undefined);
   const sortKey = sort ? SERVER_SORT[sort.key] : undefined;
@@ -91,6 +94,11 @@ const Materials: React.FC = () => {
     }
     return new Map([...quantities].map(([itemId, values]) => [itemId, sumDecimal(values)]));
   }, [onHand.data]);
+
+  const filterDefs = useMemo<ListFilterDef[]>(() => [
+    { key: 'category', label: t('materialList.filters.category', 'Category'), kind: 'select', options: (categories.data ?? []).map((c) => ({ value: c.id, label: c.name })) },
+    { key: 'archived', label: t('setup.showArchived'), kind: 'select', options: [{ value: 'true', label: t('materialList.filters.archivedRows', 'Show archived rows') }] },
+  ], [categories.data, t]);
 
   const rows = items.data?.rows ?? [];
   const total = items.data?.total ?? 0;
@@ -141,6 +149,12 @@ const Materials: React.FC = () => {
   ], [t, unitName, categoryName, tagName, tagsEnabled, tags.data, onHandByItem]);
 
   const columnVisibility = useColumnVisibility('stock-materials', columns, currentUser?.id);
+  const groupByFn = useMemo<((r: StockItemPageRow) => string) | undefined>(() => {
+    if (groupMode === 'category') return (r) => (r.material_category_id ? categoryName.get(r.material_category_id) ?? t('materialList.group.noCategory', 'No category') : t('materialList.group.noCategory', 'No category'));
+    if (groupMode === 'unit') return (r) => unitName.get(r.unit_id) ?? '';
+    if (groupMode === 'quality') return (r) => (r.needs_quality_check ? t('materialList.qcRequired', 'On receipt') : t('materialList.qcNone', 'Not needed'));
+    return undefined;
+  }, [groupMode, categoryName, unitName, t]);
 
   const rowMenu = (r: StockItemPageRow): RowMenuItem[] => {
     const out: RowMenuItem[] = [];
@@ -195,23 +209,24 @@ const Materials: React.FC = () => {
         semantics: 'toggle',
       }}
       filterBuilder={(
-        <div className="flex flex-wrap items-end gap-2" data-testid="stock-materials-filters">
-          <SelectField
-            label={t('materialList.filters.category', 'Category')}
-            hideLabel
-            compact
-            value={categoryId}
-            onChange={(value) => setFilters({ category: value, page: '' }, { replace: true })}
-            placeholder={t('materialList.filters.allCategories', 'All categories')}
-            options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-          />
-          <Checkbox
-            checked={includeArchived}
-            onChange={(next) => setFilters({ archived: next ? 'true' : '', page: '' }, { replace: true })}
-            label={t('setup.showArchived')}
-          />
-        </div>
+        <ListFilterChips
+          defs={filterDefs}
+          values={{ category: categoryId, archived: includeArchived ? 'true' : '' }}
+          onChange={(next) => setFilters({ category: next.category ?? '', archived: next.archived ?? '', page: '' }, { replace: true })}
+          testId="stock-materials-filters"
+        />
       )}
+      groupConfig={{
+        label: t('materialList.group.label', 'Group by'),
+        value: groupMode,
+        onChange: (next) => setFilters({ group: next === 'none' ? '' : next }, { replace: true }),
+        options: [
+          { value: 'none', label: t('materialList.group.none', 'Group: None') },
+          { value: 'category', label: t('materialList.group.category', 'Group: Category') },
+          { value: 'unit', label: t('materialList.group.unit', 'Group: Unit') },
+          { value: 'quality', label: t('materialList.group.quality', 'Group: Quality check') },
+        ],
+      }}
       columnsConfig={columnVisibility.columnsConfig}
       showing={{ shown: rows.length, total }}
     >
@@ -238,6 +253,7 @@ const Materials: React.FC = () => {
             sort={sort}
             onSort={(key) => setSort((current) => cycleSort(current, key))}
             rowKey={(r) => r.id}
+            groupBy={groupByFn}
             rowMenu={canEdit || canArchive ? rowMenu : undefined}
             tableId="stock-materials"
             accessibleName={t('materialList.title', 'Materials')}

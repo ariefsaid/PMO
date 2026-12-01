@@ -41,8 +41,8 @@ import { ALL_ITEMS } from '@/src/components/shell/Rail';
 
 const person = { id: 'p1', code: 'P-0001', name: 'Budi Santoso', job_title: 'Welder', profile_id: null, archived_at: null };
 
-const renderPage = () => render(
-  <MemoryRouter initialEntries={['/people']}>
+const renderPage = (url = '/people') => render(
+  <MemoryRouter initialEntries={[url]}>
     <ToastProvider><PeoplePage /></ToastProvider>
   </MemoryRouter>,
 );
@@ -65,6 +65,16 @@ describe('JOB-HR-PEOPLE: the HR officer opens HR › People', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'People' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Staff status' })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Budi Santoso' })).toHaveAttribute('href', '/equipment/people/p1');
+  });
+
+  it('#3278 groups the register by staff status from the toolbar Group control', async () => {
+    h.rows = [person, { ...person, id: 'p2', code: 'P-0002', name: 'Ayu Lestari', archived_at: '2026-10-01T00:00:00Z' }];
+    renderPage('/people?staff=all');
+    await screen.findByRole('link', { name: 'Budi Santoso' });
+    expect(within(screen.getByTestId('people-filters')).getByRole('button', { name: /add filter/i })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText(/group by/i), 'staff');
+    expect(await screen.findByRole('button', { name: /Former staff/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Active/ })).toBeInTheDocument();
   });
 
   it('the HR officer who may not archive people gets no Mark as left in the row menu', async () => {

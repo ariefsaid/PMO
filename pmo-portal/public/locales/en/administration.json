@@ -1054,7 +1054,14 @@
     "navGroup": "HR",
     "searchPlaceholder": "Search people…",
     "searchLabel": "Search people",
-    "noMatch": "No people match your search"
+    "noMatch": "No people match your search",
+    "linkedYes": "Linked to a person",
+    "linkedNo": "Not linked",
+    "noJobTitle": "No job title",
+    "groupBy": "Group by",
+    "groupNone": "Group: None",
+    "groupStaff": "Group: Staff status",
+    "groupJob": "Group: Job title"
   },
   "roleNames": {
     "title": "Role names",

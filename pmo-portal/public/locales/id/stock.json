@@ -1204,7 +1204,8 @@
       "all": "Semua bahan",
       "qc": "Periksa mutu",
       "category": "Kategori",
-      "allCategories": "Semua kategori"
+      "allCategories": "Semua kategori",
+      "archivedRows": "Tampilkan baris arsip"
     },
     "search": {
       "placeholder": "Cari berdasarkan kode atau nama…",
@@ -1223,6 +1224,14 @@
       "previous": "Sebelumnya",
       "next": "Berikutnya"
     },
-    "importItems": "Impor item"
+    "importItems": "Impor item",
+    "group": {
+      "label": "Kelompokkan menurut",
+      "none": "Kelompok: Tidak ada",
+      "category": "Kelompok: Kategori",
+      "unit": "Kelompok: Satuan",
+      "quality": "Kelompok: Pemeriksaan mutu",
+      "noCategory": "Tanpa kategori"
+    }
   }
 }
