@@ -203,8 +203,8 @@ describe('FR-MRQ-019 list', () => {
     h.result.value = { data: [], error: null };
     await dal.listMaterialRequestPage({ search: 'pump 50%_off' }, 3);
     const select = String(h.calls.select[0]);
-    expect(select).toContain('wo_number_match:work_orders()');
-    expect(select).toContain('wo_title_match:work_orders()');
+    expect(select).toContain('wo_number_match:work_orders(wo_number)');
+    expect(select).toContain('wo_title_match:work_orders(title)');
     expect(h.calls.ilike).toEqual([
       ['wo_number_match.wo_number', '"%pump 50\\%\\_off%"'],
       ['wo_title_match.title', '"%pump 50\\%\\_off%"'],
@@ -219,8 +219,8 @@ describe('FR-MRQ-019 list', () => {
     h.result.value = { count: 9, error: null };
     await expect(dal.countMaterialRequests({ search: 'pump 50%_off' })).resolves.toBe(9);
     const countSelect = h.calls.select.at(-1) as [string, { count: string; head: boolean }];
-    expect(countSelect[0]).toContain('wo_number_match:work_orders()');
-    expect(countSelect[0]).toContain('wo_title_match:work_orders()');
+    expect(countSelect[0]).toContain('wo_number_match:work_orders(wo_number)');
+    expect(countSelect[0]).toContain('wo_title_match:work_orders(title)');
     expect(countSelect[1]).toEqual({ count: 'exact', head: true });
     expect(h.calls.ilike).toEqual([
       ['wo_number_match.wo_number', '"%pump 50\\%\\_off%"'],
