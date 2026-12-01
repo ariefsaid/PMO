@@ -21,10 +21,6 @@ export interface JobSummary {
 export interface JobRunOptions {
   /** null => not a scheduled run (e.g. a manual maintenance request): emit nothing. */
   summarize?: (body: unknown) => JobSummary | null;
-  /** Receives this run's telemetry trace (OTLP log chain + root span, correlated by `run_id`), both as
-   *  the handler's second argument and through this callback (for handlers that close over nothing).
-   *  Called before the handler runs; a throwing callback is swallowed — telemetry never gates a job. */
-  onTrace?: (trace: ServerRunTrace) => void;
 }
 
 const EMIT_DEADLINE_MS = 3_000; // ponytail: background ticks may wait this long; shorten if a tick ever runs near the 150 s cap
@@ -45,10 +41,9 @@ export function withJobRun(job: JobName, handler: (req: Request, trace: ServerRu
   const emit = (p: Record<string, unknown>) => emitServerEvent('job_run', job, { job, ...p }, { timeoutMs: EMIT_DEADLINE_MS });
   return async (req: Request): Promise<Response> => {
     // A JobName is always an EdgeFunctionName too (both lists are kept in lockstep).
+    // The trace reaches a handler through its SECOND ARGUMENT — the only seam (the dead `onTrace`
+    // callback option had no production caller and was deleted, review Q-5).
     const trace: ServerRunTrace = beginServerRun({ fn: job, job });
-    if (opts.onTrace) {
-      try { opts.onTrace(trace); } catch { /* telemetry must never gate the job */ }
-    }
     const t0 = Date.now();
     let res: Response;
     try {

@@ -41,11 +41,30 @@ export const EXCLUDED = [
   'check-schema-registrations.test.mjs',
 ];
 
+// Nested script tests (below scripts/ depth 1) that run in the SAME `node --test` batch. One line
+// of reason each; the self-test refuses a stale path exactly like a stale exclusion.
+export const NESTED = [
+  // server-telemetry.spec.md AC-SET-013: the alert definitions fragment's self-test. The review
+  // (REV-server-telemetry-findings.md S-4) found it named in no CI workflow — the 26 h-equals-constant
+  // assertion and the allowlist scan guarded nothing. Runs here, beside the fragment it tests.
+  'posthog/spec/alerts.test.mjs',
+];
+
+/** Pure: a stale-nested check over a set of paths present under scripts/. Empty array = healthy. */
+export function nestedProblems(present) {
+  return NESTED.filter((p) => !present.has(p)).map((p) => `stale nested: scripts/${p} no longer exists — drop it from NESTED`);
+}
+
+/** Pure: from the depth-1 listing, the ordered FILE list this runner executes (depth 1 + nested). */
+export function allTestFiles(entries) {
+  return [...listScriptTests(entries).map((name) => `scripts/${name}`), ...NESTED.map((p) => `scripts/${p}`)].sort();
+}
+
 // Pure: from a directory listing of scripts/ (file names), the ordered test list this runner
 // executes. depth 1 = the listing itself only ever holds scripts/ entries, no recursion.
 export function listScriptTests(entries) {
   return entries
-    .filter((name) => name.endsWith('.test.mjs'))
+    .filter((name) => !name.includes('/') && name.endsWith('.test.mjs'))
     .filter((name) => !EXCLUDED.includes(name))
     .sort();
 }
@@ -68,6 +87,9 @@ export function selfTestProblems(entries, listFn = listScriptTests) {
       problems.push(`stale exclusion: scripts/${name} no longer exists — drop it from EXCLUDED`);
     }
   }
+  for (const p of nestedProblems(present)) {
+    problems.push(p);
+  }
   for (const name of listed) {
     if (EXCLUDED.includes(name)) {
       problems.push(`excluded file leaked into the run list: scripts/${name}`);
@@ -76,20 +98,26 @@ export function selfTestProblems(entries, listFn = listScriptTests) {
   return problems;
 }
 
-// The real directory listing (files only, depth 1).
+// The real directory listing (files only, depth 1), PLUS the nested NESTED paths when they exist on
+// disk — the same listing shape `selfTestProblems` consumes, so one check covers both lists.
 export function readScriptsEntries() {
-  return fs
+  const entries = fs
     .readdirSync(scriptsDir, { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
+  const nestedPresent = [];
+  for (const p of NESTED) {
+    if (fs.existsSync(path.join(scriptsDir, p))) nestedPresent.push(p);
+  }
+  return [...entries, ...nestedPresent];
 }
 
 function main(argv) {
   const entries = readScriptsEntries();
-  const files = listScriptTests(entries);
+  const files = allTestFiles(entries);
 
   if (argv.includes('--list')) {
-    for (const name of files) console.log(`scripts/${name}`);
+    for (const name of files) console.log(name);
     return 0;
   }
 
@@ -114,7 +142,7 @@ function main(argv) {
 
   const result = spawnSync(
     process.execPath,
-    ['--test', ...files.map((name) => path.join(scriptsDir, name))],
+    ['--test', ...files.map((name) => path.join(repoRoot, name))],
     { stdio: 'inherit', cwd: repoRoot },
   );
   if (result.error) {

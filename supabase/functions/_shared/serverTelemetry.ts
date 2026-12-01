@@ -1,6 +1,7 @@
 import { fetchBounded } from './fetchWithDeadline.ts';
 import { DEPLOY_VERSION } from './version.ts';
 import type { EdgeFunctionName } from './errorLog.ts';
+import { SERVER_EVENT_ALLOWLIST } from './posthogServer.ts';
 
 /**
  * serverTelemetry — the ONE shared server trace wrapper: structured OTLP logs + spans for scheduled
@@ -12,7 +13,8 @@ import type { EdgeFunctionName } from './errorLog.ts';
  *   it as `run_id`, every log record and span carries it as `traceId`, so a run is findable from its
  *   event and vice versa with one string.
  * - No global "current trace": edge isolates serve concurrent requests, so the trace is created per
- *   invocation inside `withJobRun` and handed out explicitly via `onTrace`. No shared mutable state.
+ *   invocation inside `withJobRun` and handed to the handler as its second argument. No shared mutable
+ *   state.
  * - OTLP/JSON wire format (proto3-JSON mapping: int64 fields as strings, hex ids). The encoders are
  *   the two pure functions below — swap them for protobuf/the OTel SDK without touching any caller.
  *   ⚑ ASSUMED (not verifiable without the owner's live project): that PostHog accepts OTLP/JSON on
@@ -51,17 +53,15 @@ const SCOPE_NAME = 'pmo.serverTelemetry';
 const SERVICE_NAME = 'pmo-edge';
 
 /**
- * The ONLY attributes each log name / span name may carry. Root run spans use the `job.finish` set
- * (the same fields the `job_run` event carries — one vocabulary everywhere). Money spans/logs use the
- * `erp_push_outcome` field set. A key outside these sets is dropped (edge) / thrown (strict).
+ * The ONLY attributes each log name / span name may carry. The chain sets are DERIVED from the events
+ * pipeline's `SERVER_EVENT_ALLOWLIST` (review Q-6): `job.finish` carries the `job_run` field set minus
+ * `run_id` (the chain's own traceId), `money.push` carries the `erp_push_outcome` set — one vocabulary
+ * everywhere, and an allowlist edit can never fork the two copies again.
  */
 export const SERVER_TELEMETRY_ALLOWLIST: Record<string, ReadonlySet<string>> = {
   'job.start': new Set(['job']),
-  'job.finish': new Set(['job', 'status', 'items_processed', 'duration_ms', 'error_code', 'org_count',
-    'recovered', 'reconcile_errors', 'org_error_count',
-    'statement_status', 'statement_error_code', 'statement_hours_since_publish', 'org_error_codes']),
-  'money.push': new Set(['tier', 'domain', 'operation', 'outcome', 'error_code', 'attempt_count',
-    'duration_ms', 'outbox_id', 'org_id', 'needs_human']),
+  'job.finish': new Set([...SERVER_EVENT_ALLOWLIST.job_run].filter((k) => k !== 'run_id')),
+  'money.push': SERVER_EVENT_ALLOWLIST.erp_push_outcome,
 };
 
 type TelemetryAttr = string | number | boolean;
