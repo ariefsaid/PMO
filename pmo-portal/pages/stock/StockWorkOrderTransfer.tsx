@@ -110,11 +110,11 @@ const StockWorkOrderTransfer: React.FC = () => {
         <ul className="space-y-3">{lines.map((l, i) => {
           const h = l.itemId ? held.get(l.itemId) : undefined;
           return (
-            <li key={l.key} className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
-              <SelectField label={`${t('form.item')}${i + 1}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })}
+            <li key={l.key} className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:items-end">
+              <SelectField label={`${t('form.item')} ${i + 1}`} required value={l.itemId} onChange={(v) => setLine(l.key, { itemId: v })}
                 options={(returnable.data ?? []).map((r) => ({ value: r.itemId, label: `${r.itemCode} - ${r.itemName}` }))} placeholder={t('workOrderTransfer.itemPlaceholder')}
                 helper={h ? t('workOrderTransfer.available', { qty: formatQuantity(h.quantity, loc), unit: h.unitCode }) : undefined} error={errors[`item${l.key}`]} />
-              <TextField label={`${t('form.quantity')}${i + 1}`} required inputMode="decimal" value={l.quantity} onChange={(v) => setLine(l.key, { quantity: v })} error={errors[`qty${l.key}`]} />
+              <TextField label={`${t('form.quantity')} ${i + 1}`} required inputMode="decimal" value={l.quantity} onChange={(v) => setLine(l.key, { quantity: v })} error={errors[`qty${l.key}`]} />
               {lines.length > 1 && <Button variant="ghost" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{t('form.removeLine')}</Button>}
             </li>);
         })}</ul>

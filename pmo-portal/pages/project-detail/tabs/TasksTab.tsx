@@ -1,7 +1,5 @@
 import React, { useCallback, useDeferredValue, useMemo, useState, useEffect, useRef } from 'react';
 import {
-  Button,
-  Icon,
   ListPage,
   ListState,
   ConfirmDialog,
@@ -47,8 +45,9 @@ import TaskGroupsPanel from './TaskGroupsPanel';
 import { useProjectTaskColumns } from './TaskList';
 import TaskRecordDrawer from './TaskRecordDrawer';
 import type { TaskTreeView } from './TaskList';
-import { TasksBulkBar, TasksHeaderMenus } from './TasksToolbar';
+import { TasksBulkBar, TasksCreateAction, TasksHeaderMenus } from './TasksToolbar';
 import { tasksToolbar } from './tasksBlockConfig';
+import CreateFromTemplateDialog from './CreateFromTemplateDialog';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { ViewMode, TaskScope, BulkAction, GroupMode } from './taskViewModel';
 import {
@@ -195,6 +194,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [searchParams, setSearchParams]);
   // defaultMilestoneId / defaultTaskGroupId — pre-populated when clicking "Add task" within a section;
   // addSubtask opens the task's form with one subtask row ready (#2807).
+  const [fromTemplate, setFromTemplate] = useState(false);
   const [formTarget, setFormTarget] = useState<{ task: TaskWithRefs | null; defaultMilestoneId?: string | null; defaultTaskGroupId?: string | null; addSubtask?: boolean } | null>(null);
   const [moveTarget, setMoveTarget] = useState<TaskWithRefs | null>(null);
   const [newGrouping, setNewGrouping] = useState<'group' | 'phase' | null>(null);
@@ -629,11 +629,15 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     shown: filteredTasks.length,
     total: scopedTasks.length,
   });
-  const newTaskAction = canCreate ? (
-    <Button variant="primary" onClick={() => setFormTarget({ task: null })}>
-      <Icon name="plus" />
-      {t('projectDetail.tasks.newTask', 'New task')}
-    </Button>
+  // #3194: the primary action is the split Create — the main part opens the task form, the menu
+  // offers Create task and (with the apply right) Create from template; hidden when neither right.
+  const canApplyTemplate = routeKnown && may('apply', 'taskTemplate');
+  const newTaskAction = (canCreate || canApplyTemplate) ? (
+    <TasksCreateAction
+      canCreate={canCreate}
+      onNewTask={() => setFormTarget({ task: null })}
+      onCreateFromTemplate={canApplyTemplate ? () => setFromTemplate(true) : undefined}
+    />
   ) : undefined;
 
   return (
@@ -814,6 +818,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       />
 
       {/* Create / edit modal */}
+      {fromTemplate && <CreateFromTemplateDialog projectId={projectId} onClose={() => setFromTemplate(false)} />}
       {formTarget && (formTarget.task ? canEditTask(formTarget.task) : canCreate) && (
         <TaskFormModal
           key={formTarget.task?.id ?? 'new'}
@@ -828,6 +833,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           workOrders={workOrders ?? []}
           canStructure={canStructure && !externallyOwned}
           canLinkWorkOrder={may('linkWorkOrder', 'task') && !externallyOwned}
+          canRequireProof={may('requireProof', 'task') && !externallyOwned}
           pendingPushState={
             formTarget.task && externallyOwned
               ? (pendingPushByTask[formTarget.task.id] ?? IDLE_PENDING_PUSH)

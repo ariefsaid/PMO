@@ -6,7 +6,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useOpeningBalances } from '@/src/hooks/useOpeningBalances';
 import { useSetupWorkflows } from '@/src/hooks/useSetupWorkflows';
-import type { OpeningBalance, OpeningStock, OpeningWorkOrder } from '@/src/lib/db/openingBalances';
+import type { OpeningStock, OpeningWorkOrder, PastWorkOrder } from '@/src/lib/db/openingBalances';
 import { formatCurrency, formatDay, formatNumberExact } from '@/src/lib/format';
 
 /**
@@ -32,7 +32,7 @@ function sumBy<T>(rows: T[], currency: (r: T) => string, pick: (r: T) => number)
   return [...out.entries()];
 }
 
-const Who: React.FC<{ row: OpeningBalance }> = ({ row }) => {
+const Who: React.FC<{ row: OpeningStock | OpeningWorkOrder }> = ({ row }) => {
   const { t } = useTranslation('financeHub');
   return (
     <p className="text-control text-muted-foreground">
@@ -107,6 +107,55 @@ const WorkOrderCard: React.FC<{ row: OpeningWorkOrder }> = ({ row }) => {
   );
 };
 
+/** FR-OPB-014: finished work orders loaded as past records, each with its sales against its cost, totalled per currency. */
+const PastCard: React.FC<{ rows: PastWorkOrder[] }> = ({ rows }) => {
+  const { t } = useTranslation('financeHub');
+  const totals = [...new Set(rows.map((r) => r.currency))].map((cur) => {
+    const of = rows.filter((r) => r.currency === cur);
+    const sum = (pick: (r: PastWorkOrder) => number) => Math.round(of.reduce((a, r) => a + pick(r), 0) * 100) / 100;
+    return { cur, sales: sum((r) => r.sales), cost: sum((r) => r.cost), margin: sum((r) => r.margin) };
+  });
+  return (
+    <Card role="region" aria-labelledby="ob-past">
+      <CardHead id="ob-past">{t('openingBalances.pastTitle', 'Finished work orders: sales against cost')}</CardHead>
+      <CardPad>
+        <ScrollTable><table className="w-full min-w-[640px]">
+          <thead><tr>
+            <th className={TH}>{t('openingBalances.workOrder', 'Work order')}</th>
+            <th className={TH}>{t('openingBalances.finished', 'Finished')}</th>
+            <th className={`${TH} ${NUM}`}>{t('openingBalances.sales', 'Sales')}</th>
+            <th className={`${TH} ${NUM}`}>{t('openingBalances.cost', 'Cost')}</th>
+            <th className={`${TH} ${NUM}`}>{t('openingBalances.margin', 'Margin')}</th>
+          </tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className={TD}>
+                  <Link to={`/work-orders/${r.workOrderId}`} className="font-medium text-primary-text underline-offset-4 hover:underline">{r.label}</Link>
+                  {r.subLabel ? ` · ${r.subLabel}` : ''}
+                  {r.note ? <span className="block text-muted-foreground">{r.note}</span> : null}
+                </td>
+                <td className={TD}>{formatDay(r.closedOn)}</td>
+                <td className={`${TD} ${NUM}`}>{money(r.sales, r.currency)}</td>
+                <td className={`${TD} ${NUM}`}>{money(r.cost, r.currency)}</td>
+                <td className={`${TD} ${NUM}`}>{money(r.margin, r.currency)}</td>
+              </tr>
+            ))}
+            {totals.map((x) => (
+              <tr key={x.cur} className="border-t border-border font-medium" data-testid="past-total">
+                <td className={TD} colSpan={2}>{t('openingBalances.pastTotal', { count: rows.filter((r) => r.currency === x.cur).length, defaultValue_one: 'Total, {{count}} work order', defaultValue_other: 'Total, {{count}} work orders' })}</td>
+                <td className={`${TD} ${NUM}`}>{money(x.sales, x.cur)}</td>
+                <td className={`${TD} ${NUM}`}>{money(x.cost, x.cur)}</td>
+                <td className={`${TD} ${NUM}`}>{money(x.margin, x.cur)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table></ScrollTable>
+      </CardPad>
+    </Card>
+  );
+};
+
 const OpeningBalances: React.FC = () => {
   const { t } = useTranslation('financeHub');
   const may = usePermission();
@@ -120,7 +169,7 @@ const OpeningBalances: React.FC = () => {
     <PageHeader
       title={t('openingBalances.title', 'Opening balances')}
       help={<>
-        <p>{t('openingBalances.help.what', 'What was loaded when you went live: where each running work order stood and what each stock location held. Nothing here can be changed on this screen.')}</p>
+        <p>{t('openingBalances.help.what', 'What was loaded when you went live: where each running work order stood, what each stock location held, and each finished work order\'s sales against its cost. Nothing here can be changed on this screen.')}</p>
         <p>{t('openingBalances.help.how', 'Opening balances are loaded and reversed with the pmo command line tool. Check the totals below against your source file.')}</p>
       </>}
       helpSubject={t('openingBalances.title', 'Opening balances')}
@@ -146,7 +195,8 @@ const OpeningBalances: React.FC = () => {
 
   const stock = query.data.filter((r): r is OpeningStock => r.kind === 'stock');
   const orders = query.data.filter((r): r is OpeningWorkOrder => r.kind === 'work_order');
-  if (stock.length === 0 && orders.length === 0) {
+  const past = query.data.filter((r): r is PastWorkOrder => r.kind === 'past_work_order');
+  if (stock.length === 0 && orders.length === 0 && past.length === 0) {
     return <div className="min-w-0">{header}<ListState variant="empty" title={t('openingBalances.empty', 'No opening balances are loaded')} /></div>;
   }
 
@@ -193,6 +243,7 @@ const OpeningBalances: React.FC = () => {
         {stock.map((r) => <StockCard key={r.id} row={r} />)}
         {orders.length > 0 && <h2 className="text-group font-semibold text-foreground">{t('openingBalances.ordersHeading', 'Running work orders')}</h2>}
         {orders.map((r) => <WorkOrderCard key={r.id} row={r} />)}
+        {past.length > 0 && <PastCard rows={past} />}
         <p className="text-control text-muted-foreground"><Link to="/finance" className="font-medium text-primary-text underline-offset-4 hover:underline">{t('openingBalances.back', 'Back to Finance')}</Link></p>
       </div>
     </div>

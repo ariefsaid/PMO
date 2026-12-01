@@ -284,8 +284,8 @@ describe('SalesInvoiceApprovalSection (#784)', () => {
     renderSection();
     expect(within(region()).getByTitle(long)).toHaveClass('truncate');
   });
-  it('AC-NAR-002 the section gates on the approve (transition) permission, not on create', () => {
-    h.deny = ['transition'];
+  it('AC-NAR-002 the section gates on the approve permission (2895), not on create or transition', () => {
+    h.deny = ['approve'];
     renderSection();
     expect(screen.queryByRole('region', { name: 'Customer invoices awaiting you' })).toBeNull();
     expect(h.enabled.every((e) => e === false)).toBe(true);

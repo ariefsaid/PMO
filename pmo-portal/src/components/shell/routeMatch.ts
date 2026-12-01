@@ -1,6 +1,7 @@
 import { shippedTerm } from '@/src/lib/i18n/orgTerms';
 import { matchPath } from 'react-router';
 import type { IconName } from '@/src/components/ui/icons';
+import type { Action, Entity } from '@/src/auth/policy';
 import type { BreadcrumbPart } from './Breadcrumb';
 import { projectStatusGroup, type ProjectStatusGroup } from '@/src/lib/db/projectTransitions';
 import type { RunContext } from '@/src/lib/agent/runtime/port';
@@ -25,6 +26,8 @@ export interface ModuleDef {
    * matches the rail — a denied role never sees a Navigate item for a hidden module.
    */
   roles?: UserRole[];
+  /** The page's own `can()` gate (the rail's NAV_PERMISSION entry); the palette offers the module only when it admits the reader. */
+  permission?: [Action, Entity];
   /** Canonical shell copy key shared by rail, palette, and breadcrumbs. */
   labelKey?: string;
   /** Optional organization entitlement needed to expose this destination in navigation. */
@@ -245,6 +248,12 @@ export const MODULES: ModuleDef[] = [
     path: '/finance/billing-board', roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin],
   },
   {
+    // 2875: the Project Control Manager and Lead Engineer open the billing plan; `permission` admits only a holder.
+    module: 'finance-billing-plan', icon: 'cols', label: 'Billing plan', // i18n-exempt: translated at render via labelKey
+    labelKey: 'finance:billingPlan.title', feature: 'revenue', permission: ['view', 'billingPlan'],
+    path: '/finance/billing-plan', roles: [UserRole.ProjectManager, UserRole.Engineer],
+  },
+  {
     module: 'finance-receivables', icon: 'invoices', label: 'Receivables', // i18n-exempt: translated at render via labelKey
     labelKey: 'financeHub:hub.receivables', feature: 'revenue',
     path: '/finance/receivables', roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin],
@@ -458,6 +467,7 @@ export const ADMINISTRATION_SECTION_LABELS = {
   integrations: 'Organization integrations',
   accounting: 'Accounting setup',
   projects: 'Project setup',
+  'task-templates': 'Task templates',
   plan: 'Your plan',
   credits: 'Credits',
   usage: 'Usage',
@@ -488,6 +498,7 @@ export const ADMINISTRATION_SECTION_I18N_KEY: Record<
   integrations: 'admin.nav.integrations',
   accounting: 'admin.nav.accounting',
   projects: 'admin.nav.projects',
+  'task-templates': 'administration:taskTemplatesNav',
   plan: 'plans:yourPlan.navLabel',
   credits: 'admin.nav.credits',
   usage: 'admin.nav.usage',

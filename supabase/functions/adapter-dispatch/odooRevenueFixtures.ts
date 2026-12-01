@@ -146,6 +146,8 @@ export function revenueRoutes(unexpected: FetchCall[], caller: string, world: Wo
     supabaseRpc('domain_owned_by_tier', (call) => jsonResponse(owns.includes((call.bodyJson as { p_tier: Tier }).p_tier))),
     supabaseRpc('org_has_active_erpnext_binding', () => jsonResponse(ownsTier('erpnext'))),
     supabaseRpc('actor_authorization_state', () => jsonResponse({ role: world.role ?? 'Finance', active: true })),
+    // 2895: the caller holds no billing_officer key.
+    supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
     supabaseRpc('get_process_gates', () => world.gates === 'unreadable' ? jsonResponse({ message: 'boom' }, { status: 500 }) : jsonResponse({ require_project_on_si: true, ...world.gates })),
     supabaseRpc('claim_sales_invoice_author', () => jsonResponse(null)),
     supabaseRpc('grant_sales_invoice_submit_clearance', (call) => {

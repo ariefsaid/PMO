@@ -36,7 +36,8 @@ import { useRevenueMode } from '@/src/hooks/useRevenueMode';
 import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnership';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
 import { odooOwnsRevenueTier } from '@/src/lib/adapterSeam/odoo/ownership';
-import { invoiceNumber, receiptNumber } from '@/src/lib/revenue/nativeInvoice';
+import { invoiceNumber, isPartlyPaid, receiptNumber } from '@/src/lib/revenue/nativeInvoice';
+import { salesInvoiceStatusLabel } from './sales-invoices/salesInvoiceListModel';
 import { useRecordContext } from '@/src/hooks/useRecordContext';
 import { nativeRevenueHeadlines } from '@/src/lib/revenue/nativeRevenueErrors';
 import { useCommandIntentMap } from '@/src/hooks/useCommandIntent';
@@ -55,9 +56,11 @@ interface IncomingPaymentsProps {
   secondaryAction?: { label: string; onSelect: () => void };
   selectedKeys?: Set<string>;
   onSelectionChange?: (keys: Set<string>) => void;
+  /** Called after a payment started from an invoice row is saved, so the host can show that invoice's new status (#3139). */
+  onPaidFromInvoice?: () => void;
 }
 
-const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, secondaryAction, selectedKeys, onSelectionChange }) => {
+const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, secondaryAction, selectedKeys, onSelectionChange, onPaidFromInvoice }) => {
   const isDesktop = useIsDesktop();
   const { exportXlsx, busy: exporting } = useExport();
   const { t } = useTranslation();
@@ -442,8 +445,19 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
           onClose={() => setFormOpen(false)}
           onCreate={async (input, intent) => {
             await createPayment.mutateAsync({ ...input, intent });
-            toast(t('financeCopy.paymentCreated', 'Payment created'), undefined, 'success');
             setFormOpen(false);
+            // #3139: say what the payment did to its invoice, read back from the list the save refreshed.
+            // A PMO invoice's status moves with the save; an ERP invoice's only after the ERP syncs, so it is not named.
+            const paidInvoice = native && input.salesInvoiceId
+              ? (await Promise.resolve(refetchInvoiceList()).catch(() => null))?.data?.find((inv) => inv.id === input.salesInvoiceId && inv.pmo_native)
+              : undefined;
+            toast(paidInvoice
+              ? t('finance:receipts.createdOnInvoice', 'Payment received. {{invoice}} is now {{status}}.', {
+                invoice: invoiceNumber(paidInvoice) ?? '',
+                status: salesInvoiceStatusLabel(isPartlyPaid(paidInvoice) ? 'PartlyPaid' : paidInvoice.status, (key, fallback) => t(key, fallback)),
+              })
+              : t('financeCopy.paymentCreated', 'Payment created'), undefined, 'success');
+            if (paidInvoice && initialInvoiceId === paidInvoice.id) onPaidFromInvoice?.();
           }}
         />
       )}

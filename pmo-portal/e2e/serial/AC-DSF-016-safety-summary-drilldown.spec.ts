@@ -70,7 +70,7 @@ test('AC-DSF-016 a count on the monthly safety summary opens exactly the rows be
   await page.getByLabel('Project').selectOption({ label: `${tag} worked` });
   const without = page.getByTestId('safety-figure-daysWithoutRecord');
   await expect(without).toHaveText('2', { timeout: 20_000 });
-  await expect(page.getByTestId('safety-figure-workedMinutes')).toHaveText('18 h 0 min');
+  await expect(page.getByTestId('safety-figure-workedMinutes')).toHaveText('18 h'); // a3c69453a: whole hours print with no zero-minutes part
   await page.getByTestId('safety-drill-daysWithoutRecord').click();
   await expect(page.getByTestId('safety-detail-row')).toHaveCount(2);
 

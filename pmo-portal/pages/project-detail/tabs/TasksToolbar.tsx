@@ -154,3 +154,44 @@ export const TasksBulkBar: React.FC<{
   </div>
   );
 };
+
+/**
+ * The header's primary Create as a split button (#3194): the main part opens the new-task form, the
+ * chevron menu offers Create task and — where the role may apply templates — Create from template.
+ * Rendered by the tab in the list block's primaryAction slot; hidden when neither right is present.
+ */
+export const TasksCreateAction: React.FC<{
+  canCreate: boolean;
+  onNewTask: () => void;
+  /** Passed only where `can('apply', 'taskTemplate')` (#3194 FR-TTPL-050). */
+  onCreateFromTemplate?: () => void;
+}> = ({ canCreate, onNewTask, onCreateFromTemplate }) => {
+  const { t } = useTranslation('project');
+  if (!canCreate && !onCreateFromTemplate) return null;
+  return (
+    <div className="flex" role="group" aria-label={t('projectDetail.tasks.create', 'Create')}>
+      {/* The accessible name keeps the visible word (WCAG 2.5.3) and says what the main part does. */}
+      <Button variant="primary" className="rounded-r-none" onClick={canCreate ? onNewTask : onCreateFromTemplate}
+        aria-label={canCreate ? t('projectDetail.tasks.createNewTask', 'Create new task') : t('projectDetail.tasks.createFromTemplate', 'Create from template')}>
+        <Icon name="plus" />{t('projectDetail.tasks.create', 'Create')}
+      </Button>
+      <Menu.Root>
+        <Menu.Trigger render={<Button variant="primary" className="-ml-px rounded-l-none px-2" />} aria-label={t('projectDetail.tasks.createOptions', 'Create options')}>
+          <Icon name="chev" className="rotate-90" />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={12} className="z-50">
+            <Menu.Popup className={cn(menuPopupClass, 'min-w-[190px]')} style={menuPopupOrigin}>
+              {canCreate && <Menu.Item onClick={onNewTask} className={menuItemClass}>
+                {t('projectDetail.tasks.createTask', 'Create task')}
+              </Menu.Item>}
+              {onCreateFromTemplate && <Menu.Item onClick={onCreateFromTemplate} className={menuItemClass}>
+                {t('projectDetail.tasks.createFromTemplate', 'Create from template')}
+              </Menu.Item>}
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    </div>
+  );
+};

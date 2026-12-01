@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { UserDirectoryRow, UserManagerChoice, UserRole } from '@/src/lib/db/adminUsers';
 import { useRoleLabels } from '@/src/hooks/useRoleLabels';
+import { usePersonRoleLabel } from '@/src/hooks/usePersonRoleLabel';
 import { BUILT_IN_ROLES, baseLevelOf } from '@/src/auth/builtInRoles';
 import { useJobRoleOptions } from '@/src/hooks/useJobRoleOptions';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
@@ -294,7 +295,7 @@ export const ManagerFormModal: React.FC<{
   onSubmit: (user: UserDirectoryRow, managerId: string | null) => void;
 }> = ({ user, choices, choicesState, onRetryChoices, loading, onClose, onSubmit }) => {
   const { t } = useTranslation();
-  const roleNames = useRoleLabels();
+  const personRole = usePersonRoleLabel();
   const form = useEntityForm<ManagerFormValues>({
     initialValues: { managerId: user.manager_id ?? null },
     idPrefix: 'manager-form',
@@ -310,7 +311,7 @@ export const ManagerFormModal: React.FC<{
       .map((c) => ({
         value: c.id,
         label: c.full_name,
-        sub: roleNames.label(c.role),
+        sub: personRole(c),
         initials: initialsOf(c.full_name),
       }));
 
@@ -321,7 +322,7 @@ export const ManagerFormModal: React.FC<{
     ? (() => {
         const chosen = choices.find((c) => c.id === managerId);
         if (chosen) {
-          return { value: chosen.id, label: chosen.full_name, sub: roleNames.label(chosen.role), initials: initialsOf(chosen.full_name) };
+          return { value: chosen.id, label: chosen.full_name, sub: personRole(chosen), initials: initialsOf(chosen.full_name) };
         }
         const embeddedName = user.manager_id === managerId ? user.manager?.full_name : undefined;
         return {

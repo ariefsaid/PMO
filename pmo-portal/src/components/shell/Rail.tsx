@@ -121,6 +121,8 @@ export const ALL_ITEMS: NavItem[] = [
   { to: '/finance', text: 'Finance', icon: 'dollar', group: 'Finance', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
   // The claims board: every open claim by step and age (needs the revenue module).
   { to: '/finance/billing-board', text: 'Billing board', icon: 'cols', group: 'Finance', feature: 'revenue', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
+  // 2875: the Project Control Manager and Lead Engineer (Project Manager / Engineer accounts) open the billing plan; `can()` below admits only a holder.
+  { to: '/finance/billing-plan', text: 'Billing plan', icon: 'cols', group: 'Finance', feature: 'revenue', roles: [UserRole.ProjectManager, UserRole.Engineer] },
   { to: '/finance/receivables', text: 'Receivables', icon: 'invoices', group: 'Finance', feature: 'revenue', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
   { to: '/finance/payables', text: 'Payables', icon: 'payments', group: 'Finance', feature: 'procurement', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
   { to: '/finance/reports', text: 'Reports', icon: 'chart-column', group: 'Finance', feature: 'management_pack', realRoleOnly: true, roles: [UserRole.Executive, UserRole.Finance, UserRole.Admin] },
@@ -144,7 +146,8 @@ export const ALL_ITEMS: NavItem[] = [
  */
 const NAV_PERMISSION: Partial<Record<string, [Action, Entity]>> = {
   '/finance': ['view', 'finance'],
-  '/finance/billing-board': ['view', 'finance'],
+  '/finance/billing-board': ['view', 'billingWork'],
+  '/finance/billing-plan': ['view', 'billingPlan'],
   '/finance/receivables': ['view', 'finance'],
   '/finance/payables': ['view', 'finance'],
   '/finance/reports': ['view', 'finance'],
@@ -478,6 +481,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     '/work-orders': terms.clientWorkOrder,
     '/safety': t('safety:summary.title', 'Safety summary'),
     '/finance/billing-board': t('finance:billingBoard.title', 'Billing board'),
+    '/finance/billing-plan': t('finance:billingPlan.title', 'Billing plan'),
     '/site-reports': t('siteReport:nav', 'Site reports'),
     '/people': t('administration:people.navLabel', 'People'),
     '/crews': t('crews:nav.crews', 'Crews'),

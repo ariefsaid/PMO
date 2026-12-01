@@ -6,7 +6,7 @@ export const NAVIGATION_ORDER = [
   // #3275: the HR group — the people register, crews, leave, clearance and expiring documents.
   '/people', '/crews', '/leave', '/clearance', '/expiring-documents',
   '/companies?type=Vendor', '/incidents', '/meetings', '/calendar',
-  '/finance', '/finance/billing-board', '/finance/receivables', '/finance/payables', '/finance/reports', '/finance/statements', '/journals',
+  '/finance', '/finance/billing-board', '/finance/billing-plan', '/finance/receivables', '/finance/payables', '/finance/reports', '/finance/statements', '/journals',
   '/timesheets', '/expenses', '/imprest', '/material-requests', '/my-tasks', '/views',
   '/administration',
 ] as const;

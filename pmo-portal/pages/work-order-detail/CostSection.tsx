@@ -30,6 +30,20 @@ const COMMITMENT_SOURCES: readonly string[] = ['purchase_request', 'purchase_ord
 const HOURS_ONLY: readonly string[] = ['timesheet_entry', 'attendance_day', 'stock_document', 'equipment_usage'];
 
 /** A reference is "code · name"; a record whose name is its code reads once ("CR-1", not "CR-1 · CR-1"). */
+/** #3163: a machine's days or hours across the day-by-day lines, so nobody sums 83 rows by hand. Per machine and unit (days and hours stay apart). */
+const machineTotals = (g: SourceGroup): Array<{ key: string; machine: string | null; quantity: number; unit: string | null }> => {
+  if (g.source !== 'equipment_usage') return [];
+  const sums = new Map<string, { machine: string | null; quantity: number; unit: string | null }>();
+  for (const l of g.lines) {
+    if (l.quantity == null) continue;
+    const key = `${l.reference ?? ''}|${l.quantityUnit ?? ''}`;
+    const row = sums.get(key) ?? { machine: l.reference, quantity: 0, unit: l.quantityUnit };
+    row.quantity += Number(l.quantity);
+    sums.set(key, row);
+  }
+  return [...sums.entries()].map(([key, v]) => ({ key, ...v })).sort((a, b) => (a.machine ?? '').localeCompare(b.machine ?? ''));
+};
+
 const oneName = (reference: string | null): string | null => {
   if (!reference) return reference;
   const parts = reference.split(' · ');
@@ -87,6 +101,12 @@ export const CostSection: React.FC<Props> = ({ reasons = {}, labels, links, grou
                   <td className={`${num} font-medium`}>{g.totals.length > 0 && <span data-testid={`cost-total-${g.source}`}>{g.totals.map(money).join(' · ')}</span>}</td>
                 </tr>
                 {note && <tr className="max-sm:block"><td colSpan={4} className="pb-2.5 text-muted-foreground max-sm:block">{note}</td></tr>}
+                {machineTotals(g).map((m) => (
+                  <tr key={m.key} className="text-muted-foreground max-sm:flex" data-testid={`cost-machine-total-${m.machine ?? 'none'}-${m.unit ?? ''}`}>
+                    <th scope="row" colSpan={3} className={`${cell} pl-4 text-left font-normal max-sm:flex-1`}>{t('costs.machineTotal', '{{machine}}: total', { machine: m.machine ?? t('costs.machineUnnamed', 'Equipment') })}</th>
+                    <td className={`${num} whitespace-nowrap`}>{formatQuantityUnit(Math.round(m.quantity * 100) / 100, m.unit)}</td>
+                  </tr>
+                ))}
                 {g.disciplines.map((d) => (
                   <React.Fragment key={d.disciplineId}>
                     <tr className="text-muted-foreground max-sm:flex" data-testid={`cost-discipline-${g.source}-${d.disciplineId}`}>

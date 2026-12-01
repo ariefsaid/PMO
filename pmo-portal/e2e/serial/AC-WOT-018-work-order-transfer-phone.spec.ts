@@ -49,9 +49,9 @@ test('AC-WOT-018 a keeper moves 4 leftover from one work order to another on a p
   await page.getByRole('combobox', { name: /From work order/ }).selectOption({ label: a.label });
   await page.getByRole('combobox', { name: /To work order/ }).selectOption({ label: b.label });
   await page.getByRole('combobox', { name: /Where the material is/ }).selectOption({ label: `${site.data.code} - ${site.data.name}` });
-  await page.getByRole('combobox', { name: /Item1/ }).selectOption({ label: `${item.code} - ${item.name}` });
+  await page.getByRole('combobox', { name: /Item 1/ }).selectOption({ label: `${item.code} - ${item.name}` });
   await expect(page.getByText(/Held by the work order: 6/)).toBeVisible();
-  await page.getByRole('textbox', { name: /Quantity1/ }).fill('4');
+  await page.getByRole('textbox', { name: /Quantity 1/ }).fill('4');
   await page.getByRole('button', { name: 'Move to the other work order' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Move to the other work order' }).click();
 

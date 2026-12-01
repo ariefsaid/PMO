@@ -3,6 +3,8 @@
  * The database is the authority (it reports the same missing parts per day); these functions render the same rules
  * for the form and the summary without a round trip. Hours are integer minutes; nothing here uses floats.
  */
+import { formatNumber } from '@/src/lib/format';
+
 export type SafetyPart = 'toolbox_talk_photo' | 'checklist' | 'fitness_check';
 
 /** English names of the parts (the screens look the translation up by part). */
@@ -86,7 +88,8 @@ export function deriveSafetySummaryView(s: SafetySummary): SafetyFigure[] {
 
 export function formatSafetyMinutes(minutes: number): string {
   const m = Math.max(0, Math.trunc(minutes));
-  return `${Math.floor(m / 60)} h ${m % 60} min`;
+  const h = `${formatNumber(Math.floor(m / 60))} h`;
+  return m % 60 === 0 ? h : `${h} ${m % 60} min`;
 }
 
 export type SafetyClientExport = Omit<SafetySummary, 'timezone' | 'projectId' | 'hidden'>;

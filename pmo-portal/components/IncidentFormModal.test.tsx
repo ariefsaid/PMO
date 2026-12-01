@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { resetActiveLocale, setActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/ui';
@@ -170,8 +170,35 @@ describe('IncidentFormModal photos (#2521)', () => {
   it('AC-SIL-010: the photo input opens the phone camera', () => {
     renderModal(null);
     const input = screen.getByTestId('incident-photo-input');
-    expect(input).toHaveAttribute('accept', 'image/*');
     expect(input).toHaveAttribute('capture');
+  });
+
+  // #3235: proof can be a video clip — the picker offers the common camera video formats beside photos.
+  it('the raise picker accepts video beside photos', () => {
+    renderModal(null);
+    const input = screen.getByTestId('incident-photo-input');
+    const accept = input.getAttribute('accept') ?? '';
+    expect(accept).toContain('image/*');
+    expect(accept).toContain('video/mp4');
+    expect(accept).toContain('video/quicktime');
+    expect(accept).toContain('video/webm');
+  });
+
+  it('a video clip picked at raise uploads as evidence', async () => {
+    const created = { ...baseRow, id: 'new2' };
+    const onCreate = vi.fn().mockResolvedValue(created);
+    const onCreated = vi.fn();
+    uploadMock.mockResolvedValue({});
+    render(
+      <ToastProvider>
+        <IncidentFormModal incident={null} onClose={vi.fn()} onCreate={onCreate} onCreated={onCreated} onUpdate={vi.fn()} onError={vi.fn()} />
+      </ToastProvider>,
+    );
+    await userEvent.selectOptions(screen.getByLabelText(/^type/i), 'Spill');
+    const clip = new File(['clip'], 'crane.mp4', { type: 'video/mp4' });
+    await userEvent.upload(screen.getByTestId('incident-photo-input'), clip);
+    await userEvent.click(screen.getByRole('button', { name: /^file incident$/i }));
+    await waitFor(() => expect(uploadMock).toHaveBeenCalledWith(expect.objectContaining({ file: clip }))); 
   });
 });
 

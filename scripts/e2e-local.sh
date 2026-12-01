@@ -70,7 +70,7 @@ cd "$REPO"
 # One read answers "did the seed actually land?" — empty output means the container did not answer
 # (stack down), anything but 1 means the org is absent or was moved away.
 seed_org_id="00000000-0000-0000-0000-000000000001"
-seed_container="supabase_db_pmo-portal"
+seed_container="${PMO_E2E_DB_CONTAINER:-supabase_db_pmo-portal}"
 seed_where="$seed_container (local Supabase stack, postgres/public.organizations)"
 seed_query="select count(*) from public.organizations where id = '$seed_org_id'"
 seed_count() {
@@ -111,7 +111,7 @@ fi
 # test assumption, not an app bug.
 if [ "${E2E_SECOND_ORG:-}" = "1" ]; then
   export E2E_ORG_ID="b0000000-0000-0000-0000-00000000000b"
-  docker exec -i supabase_db_pmo-portal psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q -c "
+  docker exec -i "$seed_container" psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q -c "
     do \$\$ declare t record; b uuid := '${E2E_ORG_ID}'; a uuid := '00000000-0000-0000-0000-000000000001';
     begin
       set local session_replication_role = replica;   -- FK (system) triggers off for the move
@@ -194,6 +194,9 @@ if [ "$#" -gt 0 ]; then
   # No --project: playwright would run the chromium and serial projects AT THE SAME TIME, so a serial
   # spec's org-wide setting (a configured senior approver set) bleeds into a parallel journey (1 Dec: AC-IMP-090 +
   # JOB-PU10-senior went red together, green apart). Same order as the full run below: chromium, then serial.
+  # A pass-through whose arguments match nothing would exit 0 with no results (--pass-with-no-tests per lane).
+  _n="$(npx playwright test --project=chromium --project=serial --list "$@" 2>/dev/null | sed -n 's/^Total: \([0-9]*\) test.*/\1/p')"
+  [ "${_n:-0}" -gt 0 ] || { echo "[e2e-local] no tests match: $* (chromium + serial)" >&2; exit 1; }
   echo "[e2e-local] playwright $* — chromium (--workers=$workers), then serial (--workers=1)$([ "$E2E_CONSENT_LANE" = 1 ] && echo ', then consent') (consent lane: $E2E_CONSENT_LANE)"
   npx playwright test --project=chromium "--workers=$workers" --pass-with-no-tests --output="$results_root/chromium" "$@"
   npx playwright test --project=serial --workers=1 --pass-with-no-tests --output="$results_root/serial" "$@"

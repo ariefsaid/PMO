@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { CommandPalette, type PaletteItem } from './CommandPalette';
 import { modulesForRoleWithOperator } from './routeMatch';
 import { useRecordSearch } from '@/src/hooks/useRecordSearch';
+import { usePermission } from '@/src/auth/usePermission';
 import { buildViewsPaletteItems } from '@/src/lib/viewspec/paletteItems';
 import { buildSettingsPaletteItems } from '@/src/lib/orgSettingsPalette';
 import { FEATURE_ENV_DEFAULT, type EntitleableKey } from '@/src/lib/features';
@@ -36,6 +37,7 @@ export function CommandPaletteHost({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const recordSearch = useRecordSearch(navigate, { enabled: open });
+  const may = usePermission();
 
   const items = useMemo<PaletteItem[]>(
     () => (!open ? [] : [
@@ -44,6 +46,7 @@ export function CommandPaletteHost({
         .filter((module) => !module.feature || (orgFeatures?.[module.feature] ?? FEATURE_ENV_DEFAULT[module.feature]) === true)
         .filter((module) => !module.unlessFeature || (orgFeatures?.[module.unlessFeature] ?? FEATURE_ENV_DEFAULT[module.unlessFeature]) !== true)
         .filter((module) => module.module !== 'views' || userViewsEntitled)
+        .filter((module) => !module.permission || may(module.permission[0], module.permission[1]))
         .map((m) => ({
           id: `nav-${m.module}`,
           group: 'Navigate',
@@ -70,7 +73,7 @@ export function CommandPaletteHost({
         ? buildViewsPaletteItems(userViewsList, navigate)
         : []),
     ]),
-    [open, navigate, recordSearch.records, realRole, isOperator, needsOperatorRecovery, orgFeatures, t, userViewsList, userViewsEntitled],
+    [open, navigate, recordSearch.records, realRole, isOperator, needsOperatorRecovery, orgFeatures, t, userViewsList, userViewsEntitled, may],
   );
 
   return (

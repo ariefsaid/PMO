@@ -23,7 +23,7 @@ export function readDbFacts() {
     ) order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r','p','v','m')), '[]'::json),
     'functions', coalesce((select json_agg(json_build_object('schema', n.nspname, 'name', p.proname, 'arguments', pg_get_function_arguments(p.oid), 'argumentNames', p.proargnames, 'execute', has_function_privilege('authenticated', p.oid, 'EXECUTE')) order by p.proname, pg_get_function_arguments(p.oid)) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'), '[]'::json)
   );`;
-  const result = execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-XqAt', '-v', 'ON_ERROR_STOP=1'], { input: `begin read only;\n${sql}\nrollback;\n`, encoding: 'utf8' });
+  const result = execFileSync('docker', ['exec', '-i', process.env.SUPABASE_DB_CONTAINER || 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-XqAt', '-v', 'ON_ERROR_STOP=1'], { input: `begin read only;\n${sql}\nrollback;\n`, encoding: 'utf8' });
   return normaliseFacts(JSON.parse(result.trim()));
 }
 // ASSISTANT_CATALOG_ROOT lets the CLI test run --check against a tampered copy; unset in normal use.

@@ -4,7 +4,7 @@ const h = vi.hoisted(() => ({ calls: [] as Array<[string, unknown]>, result: { d
 vi.mock('@/src/lib/supabase/client', () => {
   const chain = (name: string): Record<string, unknown> => {
     const c: Record<string, unknown> = {};
-    for (const m of ['select', 'is', 'order', 'limit', 'range', 'eq']) c[m] = (...a: unknown[]) => { h.calls.push([`${name}.${m}`, a]); return c; };
+    for (const m of ['select', 'is', 'order', 'limit', 'range', 'eq', 'in']) c[m] = (...a: unknown[]) => { h.calls.push([`${name}.${m}`, a]); return c; };
     for (const m of ['insert', 'update']) c[m] = (v: unknown) => { h.calls.push([`${name}.${m}`, v]); return c; };
     c.delete = () => { h.calls.push([`${name}.delete`, null]); return c; };
     c.then = (res: (v: unknown) => unknown) => Promise.resolve(h.result).then(res);
@@ -25,7 +25,7 @@ vi.mock('@/src/lib/supabase/client', () => {
   };
 });
 
-import { createClearanceItem, listClearanceItems, listPersonChecklist, listPersonClearanceDue, saveClearanceState, updateClearanceItem } from './clearance';
+import { createClearanceItem, listClearanceItems, listPersonChecklist, listPersonClearanceDue, recordClearanceStates, saveClearanceState, updateClearanceItem } from './clearance';
 
 beforeEach(() => { h.calls.length = 0; h.result = { data: [], error: null }; });
 
@@ -101,5 +101,32 @@ describe('FR-CTD-004/009 each person’s due day comes from the database functio
   it('reports a failed due read as an error rather than an empty list', async () => {
     h.result = { data: null, error: { message: 'permission denied', code: '42501' } };
     await expect(listPersonClearanceDue()).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+describe('#3159/#3120/#3119 several items, waiting, reference and file', () => {
+  it('records several items with one update for the existing records and one insert for the rest', async () => {
+    h.result = { data: [{ item_id: 'i2' }], error: null };
+    await recordClearanceStates('p1', ['i1', 'i2', 'i3'], { done_on: '2026-11-02', expires_on: null, note: null });
+    expect(h.calls).toContainEqual(['person_clearances.in', ['item_id', ['i1', 'i2', 'i3']]]);
+    expect(h.calls.find(([k]) => k === 'person_clearances.update')?.[1]).toEqual({ done_on: '2026-11-02', expires_on: null, note: null });
+    expect(h.calls.find(([k]) => k === 'person_clearances.insert')?.[1]).toEqual([
+      { person_id: 'p1', item_id: 'i1', done_on: '2026-11-02', expires_on: null, note: null },
+      { person_id: 'p1', item_id: 'i3', done_on: '2026-11-02', expires_on: null, note: null },
+    ]);
+  });
+  it('sends nothing for an empty selection', async () => {
+    await recordClearanceStates('p1', [], { done_on: '2026-11-02', expires_on: null, note: null });
+    expect(h.calls).toEqual([]);
+  });
+  it('a waiting record sends no done date and the client reference as its own field', async () => {
+    await saveClearanceState('p1', 'i1', { done_on: null, expires_on: null, note: null, expected_on: '2026-12-10', reference: 'REF-1' });
+    const insert = h.calls.find(([k]) => k === 'person_clearances.insert')?.[1] as Record<string, unknown>;
+    expect(insert).toMatchObject({ done_on: null, expected_on: '2026-12-10', reference: 'REF-1' });
+    expect(insert).not.toHaveProperty('org_id');
+  });
+  it('the checklist read carries the waiting fields and the file path, null when absent', async () => {
+    h.result = { data: [{ item_id: 'i1', name: 'A', is_required: true, sort_order: 1, state: 'waiting', done_on: null, expected_on: '2026-12-10', reference: 'REF-1', file_path: null }], error: null };
+    await expect(listPersonChecklist('p1')).resolves.toMatchObject([{ state: 'waiting', expected_on: '2026-12-10', reference: 'REF-1', file_path: null }]);
   });
 });

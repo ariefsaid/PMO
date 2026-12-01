@@ -105,7 +105,7 @@ orca orchestration worker-start --spec "<brief or path>" --agent <harness> \
 ## Model routing (defaults; right-size per task)
 
 **Intelligence ranking (owner, 2026-10-29; DeepSeek added 2026-11-02):** Sol > Terra > DeepSeek V4.1 Flash > Gemini 3.8 Flash > GLM-5.3-flash > Luna. GLM runs at most
-**2 parallel tasks**; DeepSeek free at most **3** (no published cap; raise once sustained load holds). Heavy local runs (DB, e2e) stay capped at 2 across all workers. Match the model to
+**2 parallel tasks**; DeepSeek free at most **3** (no published cap; raise once sustained load holds). Heavy local runs (DB, e2e) stay capped at 2 across all workers; prefer the test box (`docs/runbooks/test-runs.md`). Match the model to
 the task's difficulty (e.g. money, auth and data-loss fixes → Terra; bounded UI fixes and refactors →
 Flash; mechanical deletions and renames → Luna; orchestration and final review → Sol).
 
@@ -187,10 +187,9 @@ partway on long briefs; tests copied instead of importing the shipped code.
 
 ## Shared local database
 
-Workers share one local Supabase stack. Every DB-driving command runs under
-`scripts/with-db-lock.sh`, and a reset counts only when reset and test run in **one** lock hold
-(`CLAUDE.md` "Chain reset+test as ONE lock hold") — separate holds let a sibling's reset produce
-false reds and false greens. pgTAP fixtures: namespaced UUIDs, `begin;`/`rollback;`, `finish()`;
+Whole suites, pgTAP and browser runs go to the test box; the lock rules are in
+[`docs/runbooks/test-runs.md`](runbooks/test-runs.md) (one DB-lock hold for reset+test). Briefs name
+`scripts/test-box.sh` for the heavy proof. pgTAP fixtures: namespaced UUIDs, `begin;`/`rollback;`, `finish()`;
 grep gate output for `Parse errors` (an aborted file reports zero tests and looks green).
 Heavy local processes (the Supabase stack, vitest, browsers) are the Mac's real RAM cost:
 `supabase stop` when not testing the DB.

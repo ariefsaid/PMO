@@ -51,6 +51,7 @@ import { dispatchErrorStatus } from './dispatchErrorStatus.ts';
 import type { FaultGate } from './faultSeams.ts';
 import { isRevenueSiSubmitTransition, grantSiSubmitClearance, requiresSiAuthorClaim, claimSiAuthor, releaseSiSubmitClearance } from './sodGuard.ts';
 import { checkCommandAuthorization, checkOutboxReplayAuthorization, replayMayIssueErpWrite } from './authGuard.ts';
+import { BILLING_OFFICER_REFUSAL, billingOfficerAllowedCommand, callerIsBillingOfficer } from './billingOfficerGuard.ts';
 import { authorizeBudgetOccupant, isBudgetOccupantCommand, runBudgetOccupant } from './budgetOccupant.ts';
 import { assertNotPreCutover } from '../../../pmo-portal/src/lib/adapterSeam/cutoverGate.ts';
 import { canonicalCommandDigest } from './moneyOutboxDeps.ts';
@@ -285,6 +286,12 @@ serveWithErrorReporting('adapter-dispatch', async (req: Request): Promise<Respon
   // self-gating on the domain (the cutover gate, the revenue/procurement target guards, the project gates).
   const isErpDomain = isErpDispatchDomain(command.domain) || command.domain === EQUIPMENT_DOMAIN || command.domain === INVENTORY_DOMAIN
     || command.domain === JOURNAL_DOMAIN;
+
+  // ── 2895 — a Billing Officer key holder sends only what the allowlist keeps (raising a customer invoice). The service-role
+  // writes below are invisible to the database's own refusal, so the caller's token is asked here first; any read error refuses.
+  if (!billingOfficerAllowedCommand(command.domain, command.operation, command.record as Record<string, unknown>) && await callerIsBillingOfficer(callerClient as never)) {
+    return new Response(JSON.stringify({ error: 'commit-rejected', message: BILLING_OFFICER_REFUSAL }), { status: 403, headers });
+  }
 
   // ── #895 — a manual journal posts ONLY once a second person approved it in PMO (owner rulings 1–2, enforced by
   // `approve_journal`). The gate re-reads the approved journal under the caller's JWT (Finance-or-above, own org,

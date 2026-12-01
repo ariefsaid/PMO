@@ -936,6 +936,20 @@
           "ordinal": 10,
           "description": null,
           "select": true
+        },
+        {
+          "name": "covers_spending",
+          "udt_name": "bool",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "covers_spending_by",
+          "udt_name": "uuid",
+          "ordinal": 12,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -22966,6 +22980,27 @@
           "ordinal": 9,
           "description": null,
           "select": true
+        },
+        {
+          "name": "expected_on",
+          "udt_name": "date",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reference",
+          "udt_name": "text",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "file_path",
+          "udt_name": "text",
+          "ordinal": 12,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -25288,6 +25323,13 @@
           "name": "import_identity_facts",
           "udt_name": "jsonb",
           "ordinal": 22,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "sourced_by_id",
+          "udt_name": "uuid",
+          "ordinal": 23,
           "description": null,
           "select": true
         }
@@ -32837,6 +32879,13 @@
           "ordinal": 24,
           "description": null,
           "select": true
+        },
+        {
+          "name": "external_ref",
+          "udt_name": "text",
+          "ordinal": 25,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -34001,6 +34050,59 @@
           "name": "short_resolved_at",
           "udt_name": "timestamptz",
           "ordinal": 15,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "stock_transfer_site_counts",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "transfer_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "counted_by",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "counted_at",
+          "udt_name": "timestamptz",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "counts",
+          "udt_name": "jsonb",
+          "ordinal": 6,
           "description": null,
           "select": true
         }
@@ -35708,6 +35810,48 @@
           "ordinal": 8,
           "description": null,
           "select": true
+        },
+        {
+          "name": "source_template_id",
+          "udt_name": "uuid",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "source_template_name",
+          "udt_name": "text",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "source_record_id",
+          "udt_name": "uuid",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "work_order_id",
+          "udt_name": "uuid",
+          "ordinal": 12,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "procurement_id",
+          "udt_name": "uuid",
+          "ordinal": 13,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "progress_claim_id",
+          "udt_name": "uuid",
+          "ordinal": 14,
+          "description": null,
+          "select": true
         }
       ]
     },
@@ -35826,6 +35970,208 @@
           "name": "created_at",
           "udt_name": "timestamptz",
           "ordinal": 6,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "task_template_item_dependencies",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "item_id",
+        "depends_on_item_id"
+      ],
+      "columns": [
+        {
+          "name": "item_id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "depends_on_item_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "task_template_items",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "template_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "parent_item_id",
+          "udt_name": "uuid",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "position",
+          "udt_name": "int4",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "description",
+          "udt_name": "text",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "owner_kind",
+          "udt_name": "text",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "owner_field",
+          "udt_name": "text",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "owner_job_role",
+          "udt_name": "text",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "anchor",
+          "udt_name": "text",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "start_offset_days",
+          "udt_name": "int4",
+          "ordinal": 12,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "duration_days",
+          "udt_name": "int4",
+          "ordinal": 13,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "task_templates",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "record_type",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "auto_event",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "archived_at",
+          "udt_name": "timestamptz",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "updated_at",
+          "udt_name": "timestamptz",
+          "ordinal": 8,
           "description": null,
           "select": true
         }
@@ -39101,6 +39447,101 @@
     },
     {
       "schema": "public",
+      "name": "work_order_history",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "work_order_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "closed_on",
+          "udt_name": "date",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "currency",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "sales_amount",
+          "udt_name": "numeric",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "cost_amount",
+          "udt_name": "numeric",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "note",
+          "udt_name": "text",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "loaded_by",
+          "udt_name": "uuid",
+          "ordinal": 9,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "loaded_at",
+          "udt_name": "timestamptz",
+          "ordinal": 10,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reversed_by",
+          "udt_name": "uuid",
+          "ordinal": 11,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "reversed_at",
+          "udt_name": "timestamptz",
+          "ordinal": 12,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "work_order_lines",
       "kind": "r",
       "description": null,
@@ -40666,9 +41107,47 @@
     },
     {
       "schema": "public",
+      "name": "actor_sees_procurement",
+      "arguments": "p_procurement uuid",
+      "argumentNames": [
+        "p_procurement"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "actor_sees_spend",
+      "arguments": "p_project uuid, p_raised_by uuid",
+      "argumentNames": [
+        "p_project",
+        "p_raised_by"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "actor_shown_prices",
       "arguments": "",
       "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "actor_writes_procurement",
+      "arguments": "p_procurement uuid",
+      "argumentNames": [
+        "p_procurement"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "actor_writes_project",
+      "arguments": "p_project uuid, p_raised_by uuid",
+      "argumentNames": [
+        "p_project",
+        "p_raised_by"
+      ],
       "execute": true
     },
     {
@@ -40875,6 +41354,13 @@
     },
     {
       "schema": "public",
+      "name": "apply_auto_task_templates",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "apply_connect_bring_in",
       "arguments": "p_org uuid, p_tier text, p_kind text, p_ext text, p_snapshot jsonb",
       "argumentNames": [
@@ -41012,6 +41498,16 @@
       "arguments": "",
       "argumentNames": null,
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "apply_task_template",
+      "arguments": "p_template uuid, p_record uuid",
+      "argumentNames": [
+        "p_template",
+        "p_record"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -41227,6 +41723,15 @@
     {
       "schema": "public",
       "name": "archive_survey_draft",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "archive_task_template",
       "arguments": "p_id uuid",
       "argumentNames": [
         "p_id"
@@ -42438,10 +42943,20 @@
     },
     {
       "schema": "public",
+      "name": "billing_officer_key_held",
+      "arguments": "p_user uuid",
+      "argumentNames": [
+        "p_user"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "billing_plan_candidates",
-      "arguments": "p_project uuid DEFAULT NULL::uuid",
+      "arguments": "p_project uuid DEFAULT NULL::uuid, p_work_order uuid DEFAULT NULL::uuid",
       "argumentNames": [
         "p_project",
+        "p_work_order",
         "kind",
         "project_id",
         "project_name",
@@ -43549,11 +44064,11 @@
     },
     {
       "schema": "public",
-      "name": "clearance_document_done",
-      "arguments": "p_person uuid, p_type uuid",
+      "name": "clearance_documents_done",
+      "arguments": "",
       "argumentNames": [
-        "p_person",
-        "p_type"
+        "person_id",
+        "type_id"
       ],
       "execute": true
     },
@@ -43566,6 +44081,24 @@
         "p_target_set_at",
         "p_target_days",
         "p_tz"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "clearance_file_object_readable",
+      "arguments": "p_name text",
+      "argumentNames": [
+        "p_name"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "clearance_file_object_writable",
+      "arguments": "p_name text",
+      "argumentNames": [
+        "p_name"
       ],
       "execute": true
     },
@@ -43973,13 +44506,6 @@
     {
       "schema": "public",
       "name": "copy_line_work_order_to_header",
-      "arguments": "",
-      "argumentNames": null,
-      "execute": false
-    },
-    {
-      "schema": "public",
-      "name": "copy_work_order_checks",
       "arguments": "",
       "argumentNames": null,
       "execute": false
@@ -45218,6 +45744,16 @@
     },
     {
       "schema": "public",
+      "name": "dsr_photo_addable",
+      "arguments": "p_report uuid, p_kind text",
+      "argumentNames": [
+        "p_report",
+        "p_kind"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "dsr_photo_stored",
       "arguments": "p_path text",
       "argumentNames": [
@@ -45360,6 +45896,17 @@
         "p_report"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "dsr_supervisor_validates_wo",
+      "arguments": "p_org uuid, p_profile uuid, p_wo uuid",
+      "argumentNames": [
+        "p_org",
+        "p_profile",
+        "p_wo"
+      ],
+      "execute": false
     },
     {
       "schema": "public",
@@ -47796,6 +48343,15 @@
     },
     {
       "schema": "public",
+      "name": "guard_incident_file_size",
+      "arguments": "p_path text",
+      "argumentNames": [
+        "p_path"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "guard_incident_issue_fields",
       "arguments": "",
       "argumentNames": null,
@@ -47902,6 +48458,13 @@
     {
       "schema": "public",
       "name": "guard_outbox_vat_context",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "guard_pa_project_purchase",
       "arguments": "",
       "argumentNames": null,
       "execute": false
@@ -49984,6 +50547,18 @@
         "p_as_of",
         "p_lines",
         "p_client_request_id",
+        "p_note"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "load_work_order_history",
+      "arguments": "p_work_order_id uuid, p_closed_on date, p_cost numeric, p_note text DEFAULT NULL::text",
+      "argumentNames": [
+        "p_work_order_id",
+        "p_closed_on",
+        "p_cost",
         "p_note"
       ],
       "execute": true
@@ -52582,6 +53157,24 @@
     },
     {
       "schema": "public",
+      "name": "opm_row_reaches_hidden",
+      "arguments": "p_rel regclass, p_row jsonb, p_seen regclass[] DEFAULT '{}'::regclass[]",
+      "argumentNames": [
+        "p_rel",
+        "p_row",
+        "p_seen"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "opm_spend_write_guard",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "order_receiving_approval_current",
       "arguments": "p_request uuid",
       "argumentNames": [
@@ -52942,6 +53535,27 @@
     },
     {
       "schema": "public",
+      "name": "pa_assert_records_step",
+      "arguments": "p_id uuid, p_to procurement_status",
+      "argumentNames": [
+        "p_id",
+        "p_to"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "payables_bill_hold",
+      "arguments": "p_procurement_ids uuid[]",
+      "argumentNames": [
+        "p_procurement_ids",
+        "procurement_id",
+        "has_held_bill"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "payment_channel_on",
       "arguments": "p_org uuid",
       "argumentNames": [
@@ -53018,7 +53632,10 @@
         "note",
         "state",
         "document_type_id",
-        "document_type_name"
+        "document_type_name",
+        "expected_on",
+        "reference",
+        "file_path"
       ],
       "execute": true
     },
@@ -55649,6 +56266,13 @@
     },
     {
       "schema": "public",
+      "name": "refuse_billing_officer",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "refuse_boq_quantity_version_change",
       "arguments": "",
       "argumentNames": null,
@@ -56307,6 +56931,15 @@
       "argumentNames": [
         "p_request",
         "p_reason"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "reverse_work_order_history",
+      "arguments": "p_id uuid",
+      "argumentNames": [
+        "p_id"
       ],
       "execute": true
     },
@@ -57825,6 +58458,16 @@
     },
     {
       "schema": "public",
+      "name": "set_stand_in_covers_spending",
+      "arguments": "p_id uuid, p_covers boolean",
+      "argumentNames": [
+        "p_id",
+        "p_covers"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_stock_handover_scope",
       "arguments": "p_scope text",
       "argumentNames": [
@@ -57930,6 +58573,16 @@
     },
     {
       "schema": "public",
+      "name": "set_task_template",
+      "arguments": "p_id uuid, p_payload jsonb",
+      "argumentNames": [
+        "p_id",
+        "p_payload"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "set_three_way_match_settings",
       "arguments": "p_enabled boolean, p_quantity_tolerance_pct numeric, p_amount_tolerance_pct numeric",
       "argumentNames": [
@@ -57993,15 +58646,6 @@
         "p_lat",
         "p_lng",
         "p_radius_m"
-      ],
-      "execute": true
-    },
-    {
-      "schema": "public",
-      "name": "set_work_order_check_template",
-      "arguments": "p_items jsonb",
-      "argumentNames": [
-        "p_items"
       ],
       "execute": true
     },
@@ -58356,7 +59000,8 @@
         "reason",
         "approver_ids",
         "line_budget",
-        "line_used"
+        "line_used",
+        "stand_ins"
       ],
       "execute": true
     },
@@ -58379,7 +59024,8 @@
         "reason",
         "approver_ids",
         "line_budget",
-        "line_used"
+        "line_used",
+        "stand_ins"
       ],
       "execute": true
     },
@@ -58419,6 +59065,16 @@
     },
     {
       "schema": "public",
+      "name": "spend_route_acting_for",
+      "arguments": "p_stand_ins jsonb, p_decider uuid",
+      "argumentNames": [
+        "p_stand_ins",
+        "p_decider"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "spend_route_project_figures_core",
       "arguments": "p_project_ids uuid[]",
       "argumentNames": [
@@ -58436,6 +59092,31 @@
         "p_project_ids",
         "project_id",
         "figures"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "spend_route_stand_ins",
+      "arguments": "p_org uuid, p_project uuid, p_route text, p_reason text, p_ids uuid[], p_requester uuid, p_procurement uuid",
+      "argumentNames": [
+        "p_org",
+        "p_project",
+        "p_route",
+        "p_reason",
+        "p_ids",
+        "p_requester",
+        "p_procurement"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "spend_route_stood_for",
+      "arguments": "p_stand_ins jsonb, p_id uuid",
+      "argumentNames": [
+        "p_stand_ins",
+        "p_id"
       ],
       "execute": true
     },
@@ -59092,6 +59773,23 @@
     },
     {
       "schema": "public",
+      "name": "stock_kept_locations",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stock_location_has_keeper",
+      "arguments": "p_org uuid, p_warehouse uuid",
+      "argumentNames": [
+        "p_org",
+        "p_warehouse"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "stock_lock_for_document",
       "arguments": "p_doc stock_documents",
       "argumentNames": [
@@ -59129,6 +59827,13 @@
     {
       "schema": "public",
       "name": "stock_my_default_kept_warehouses",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "stock_my_supervised_sites",
       "arguments": "",
       "argumentNames": null,
       "execute": true
@@ -59213,6 +59918,15 @@
       "name": "stock_returns_inherit_work_order",
       "arguments": "",
       "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "stock_supervises_site",
+      "arguments": "p_warehouse uuid",
+      "argumentNames": [
+        "p_warehouse"
+      ],
       "execute": false
     },
     {
@@ -59727,6 +60441,35 @@
       "arguments": "",
       "argumentNames": null,
       "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "task_template_apply_core",
+      "arguments": "p_template uuid, p_record uuid, p_today date",
+      "argumentNames": [
+        "p_template",
+        "p_record",
+        "p_today"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "task_template_migrate_checks",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "task_template_record_fields",
+      "arguments": "p_record_type text",
+      "argumentNames": [
+        "p_record_type",
+        "kind",
+        "key"
+      ],
+      "execute": true
     },
     {
       "schema": "public",
@@ -60901,6 +61644,26 @@
       "arguments": "p_project_ids uuid[]",
       "argumentNames": [
         "p_project_ids"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "work_order_history_report",
+      "arguments": "",
+      "argumentNames": [
+        "id",
+        "work_order_id",
+        "label",
+        "project_name",
+        "closed_on",
+        "currency",
+        "sales_amount",
+        "cost_amount",
+        "margin",
+        "note",
+        "loaded_at",
+        "loaded_by_name"
       ],
       "execute": true
     },

@@ -31,7 +31,8 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
-import { usePermission } from '@/src/auth/usePermission';
+import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
+import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { withLinkedDocuments } from '@/src/lib/procurement/procurementMoney';
@@ -164,9 +165,11 @@ const ProcurementPage: React.FC = () => {
 
   const isEngineer = realRole === 'Engineer';
   const isProjectManager = realRole === 'Project Manager';
-  // The two job-role answers narrow an Engineer's or a Project Manager's rows; every other role sees the whole list either way.
-  const mayOrder = useMayOrderPurchases(isEngineer || isProjectManager);
-  const mayReadAllCases = usePurchaseCaseRead(isEngineer || isProjectManager);
+  // Every Project Manager-level role but the Operational Manager lists its own projects' procurement (2911).
+  const ownProjectsOnly = listsOwnProjectsOnly(realRole, useBuiltInRoleKey());
+  // The two job-role answers narrow an Engineer's or an own-projects role's rows; every other role sees the whole list either way.
+  const mayOrder = useMayOrderPurchases(isEngineer || ownProjectsOnly);
+  const mayReadAllCases = usePurchaseCaseRead(isEngineer || ownProjectsOnly);
   const canSeeOrphans = realRole === 'Finance' || realRole === 'Admin';
   // A Project Manager reads the certificates of the projects they manage (the list is RLS-scoped).
   const canSeeCertificates = !isEngineer && (isProjectManager || may('view', 'subcontractCertificate'));
@@ -174,7 +177,7 @@ const ProcurementPage: React.FC = () => {
   const canCreate = may('create', 'procurement');
   const canViewOrphans = canSeeOrphans && may('view', 'procurement');
 
-  const listScope = useProcurementListScope(realRole === 'Project Manager');
+  const listScope = useProcurementListScope(ownProjectsOnly);
   const { data, isPending, isError, refetch } = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: listScope.ready });
   // The import wizards' project and supplier lists are read when the More menu (their only entry) first opens.
   const [referencesWanted, setReferencesWanted] = useState(false);
@@ -244,9 +247,9 @@ const ProcurementPage: React.FC = () => {
     if (mayOrder || mayReadAllCases) return rows;
     if (isEngineer) return userId ? rows.filter((row) => row.requested_by_id === userId) : [];
     // A PM sees projects they manage plus every request they raised themselves (incl. overhead).
-    if (isProjectManager) return userId ? rows.filter((row) => row.requested_by_id === userId || row.project?.project_manager_id === userId) : [];
+    if (ownProjectsOnly) return userId ? rows.filter((row) => row.requested_by_id === userId || row.project?.project_manager_id === userId) : [];
     return rows;
-  }, [data, linkedDocuments.data, isEngineer, isProjectManager, userId, mayOrder, mayReadAllCases]);
+  }, [data, linkedDocuments.data, isEngineer, ownProjectsOnly, userId, mayOrder, mayReadAllCases]);
 
   const needsYouRows = useMemo(() => all.flatMap((row) => {
     const result = needsYou(row, { role: realRole, userId });
@@ -477,7 +480,7 @@ const ProcurementPage: React.FC = () => {
     >
       <div className="space-y-4">
         <FigureHiddenLine />
-        {!mayOrder && !mayReadAllCases && (isEngineer || isProjectManager) && (
+        {!mayOrder && !mayReadAllCases && (isEngineer || ownProjectsOnly) && (
           <p className="text-sm text-muted-foreground">
             {isEngineer
               ? t('description.engineer', 'Track the procurements you raised, from request through payment.')

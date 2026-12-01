@@ -1,6 +1,6 @@
 /** Stock repository implementation (#1512 S1). */
 import {
-  listStockUnits, listStockItems, listStockItemsPage, listStockMaterialCategories, listStockWarehouses, listWarehouseKeepers, listMyDefaultKeptWarehouses, createStockUnit, updateStockUnit,
+  listStockUnits, listStockItems, listStockItemsPage, listStockMaterialCategories, listStockWarehouses, listWarehouseKeepers, listMyDefaultKeptWarehouses, listMySupervisedSites, listKeptLocations, createStockUnit, updateStockUnit,
   createStockItem, updateStockItem, createStockWarehouse, updateStockWarehouse, setArchived as setStockArchived,
   setWarehouseKeeper, listItemTagNames,
 } from '@/src/lib/db/stockMaster';
@@ -33,6 +33,8 @@ export const stockRepository: StockRepository = {
     listWarehouses: (i) => wrap(() => listStockWarehouses(i)),
     listKeepers: () => wrap(() => listWarehouseKeepers()),
     listMyDefaultKept: () => wrap(() => listMyDefaultKeptWarehouses()),
+    listMySupervisedSites: () => wrap(() => listMySupervisedSites()),
+    listKeptLocations: () => wrap(() => listKeptLocations()),
     createUnit: (i) => wrap(() => createStockUnit(i)),
     updateUnit: (id, i) => wrap(() => updateStockUnit(id, i)),
     createItem: (i) => wrap(() => createStockItem(i)),

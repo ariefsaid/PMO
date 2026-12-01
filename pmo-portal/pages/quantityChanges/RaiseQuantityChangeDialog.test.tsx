@@ -11,7 +11,9 @@ const h = vi.hoisted(() => ({
   over: [] as unknown[], overError: false, allocationError: false, retry: vi.fn(), budget: { request_count: 0, request_limit: null as number | null },
   raise: { mutateAsync: vi.fn(), isPending: false },
 }));
-vi.mock('@/src/hooks/useQuantityChanges', () => ({
+// The allocated-lines read stays real (it reads the mocked repositories below, #3136); the rest is stubbed.
+vi.mock('@/src/hooks/useQuantityChanges', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/hooks/useQuantityChanges')>()),
   useOverContract: () => ({ data: h.over, isPending: false, isError: h.overError, refetch: h.retry }),
   useWorkOrderRequestBudget: () => ({ data: h.budget }),
   useQuantityChangeMutations: () => ({ raise: h.raise }),

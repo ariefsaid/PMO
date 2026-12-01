@@ -41,8 +41,8 @@ const fill = async (qty: string) => {
   await userEvent.selectOptions(screen.getByRole('combobox', { name: /From work order/ }), 'WO-1 - Slab');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: /To work order/ }), 'WO-2 - Wall');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: /Where the material is/ }), 'SITE1 - Site one');
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: /Item1/ }), 'PIPE - Pipe');
-  await userEvent.type(screen.getByRole('textbox', { name: /Quantity1/ }), qty);
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: /Item 1/ }), 'PIPE - Pipe');
+  await userEvent.type(screen.getByRole('textbox', { name: /Quantity 1/ }), qty);
 };
 
 describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
@@ -51,6 +51,13 @@ describe('StockWorkOrderTransfer (AC-WOT-016, 017, 019)', () => {
     renderPage();
     expect(screen.getByText('Work-order transfers are off')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Move to the other work order/ })).not.toBeInTheDocument();
+  });
+
+  it('#3142 the row number is set apart from the label, never run into it', () => {
+    renderPage();
+    expect(screen.getByText('Item 1')).toBeInTheDocument();
+    expect(screen.getByText('Quantity 1')).toBeInTheDocument();
+    expect(screen.queryByText('Item1')).not.toBeInTheDocument();
   });
 
   it('AC-WOT-009 view-only impersonation sees no form (the real role is the authority, so the UI hides it)', () => {

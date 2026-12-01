@@ -135,6 +135,13 @@ export async function withFetchMock<T>(
   run: (ctx: FetchMockContext) => Promise<T>,
 ): Promise<T> {
   const calls: FetchCall[] = [];
+  // 2895: adapter-dispatch asks whether the caller holds the billing_officer key before any command off its allowlist. The
+  // database answers false for everyone without that key, so a test that does not model the key gets that answer; a test
+  // that mocks the read itself (any route naming this path) keeps its own answer.
+  const keyPath = '/rest/v1/rpc/actor_holds_job_role';
+  if (!routes.some((r) => r.pathname === keyPath)) {
+    routes = [{ label: 'no billing_officer key (default)', pathname: keyPath, response: () => jsonResponse(false) }, ...routes];
+  }
   const originalResolveDns = Deno.resolveDns;
   Deno.resolveDns = (async (_hostname: string, _recordType: string) => ['203.0.113.10']) as typeof Deno.resolveDns;
 

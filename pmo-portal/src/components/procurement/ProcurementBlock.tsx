@@ -26,7 +26,8 @@ import {
   type SortState,
 } from '@/src/components/ui';
 import { ExportButton, useExport } from '@/src/components/export';
-import { usePermission } from '@/src/auth/usePermission';
+import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
+import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { safeTrack, trackPurchaseApproved } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
@@ -67,7 +68,7 @@ import {
   type ProcurementRowDerivation,
 } from '@/src/lib/procurement/rowDerivations';
 import { allowedActions, sortActions, stateMainAction } from '@/src/lib/procurement/mainAction';
-import { purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
+import { hasPayableBill, invoicedById, purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
 import { useBudgetPosition } from '@/src/hooks/useProjectPosition';
 import { matchesSearch } from '@/src/lib/procurementSearch';
 
@@ -132,7 +133,7 @@ export const ProcurementList: React.FC<ProcurementListProps> = ({ label, rows, c
 /** Rows per page on the company-wide list (pages over the whole set read in the browser, not a server page). */
 export const COMPANY_LIST_PAGE_SIZE = 50;
 
-type DecisionTarget = 'Approved' | 'Rejected' | 'Cancelled';
+type DecisionTarget = 'Requested' | 'Approved' | 'Rejected' | 'Cancelled';
 type PendingDecision = { rows: ProcurementWithRefs[]; target: DecisionTarget };
 type CurrencyTotal = { currency: string; value: number };
 type ProcurementBudgetCategory = NonNullable<ProcurementWithRefs['budget_category']>;
@@ -281,7 +282,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const { toast } = useToast();
   const { exportXlsx, busy: exportBusy } = useExport();
   // A project's own list is not narrowed by the Project Manager scope, so its two reads are not made there.
-  const listScope = useProcurementListScope(!projectId && realRole === 'Project Manager');
+  const builtInRoleKey = useBuiltInRoleKey();
+  const listScope = useProcurementListScope(!projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !projectId && listScope.ready });
   const projectQuery = useProjectProcurements(projectId);
   const procurementQuery = projectId ? projectQuery : companyQuery;
@@ -485,7 +487,9 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
     setSelectedIds((current) => new Set([...current].filter((id) => failedIds.includes(id))));
     if (successCount > 0 && failedIds.length === 0) {
       toast(
-        to === 'Approved'
+        to === 'Requested'
+          ? t('projectDetail.procurement.toast.submitted', 'Submitted for approval')
+          : to === 'Approved'
           ? t('projectDetail.procurement.toast.approved', 'Procurement approved')
           : to === 'Rejected'
             ? t('projectDetail.procurement.toast.returned', 'Procurement returned')
@@ -550,6 +554,10 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       if (!inDrawer) items.push({ label: t('projectDetail.procurement.rowMenu.approve', 'Approve'), onClick: () => decide([row], 'Approved') });
       // In the drawer Return is a visible header button beside Approve, not a menu entry.
       if (!inDrawer) items.push({ label: t('projectDetail.procurement.rowMenu.return', 'Return'), onClick: () => decide([row], 'Rejected') });
+    }
+    // #3135: a Draft goes for approval from the list too (requester or Admin; transition_procurement is the authority).
+    if (row.status === 'Draft' && (row.requested_by_id === currentUser?.id || role === 'Admin')) {
+      items.push({ label: t('procurement.rowMenu.submit', 'Submit for approval'), onClick: () => { void runTransition([row], 'Requested'); } });
     }
     if (canAttachDocument) {
       items.push({ label: t('procurement.rowMenu.linkFile', 'Link a file'), onClick: () => attachDocument(row) });
@@ -843,6 +851,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   ] : [];
   // B4: the drawer offers the record page's own main action for this state and viewer.
   const drawerDetailLoaded = Boolean(selected && drawerDetails && drawerDetails.id === selected.id);
+  const drawerStepRecord = drawerDetails ? { project_id: drawerDetails.project_id, status: drawerDetails.status, approved_by_id: drawerDetails.approved_by_id,
+    requested_by_id: drawerDetails.requested_by_id, has_bill: hasPayableBill(drawerDetails.invoices), invoiced_by_id: invoicedById(drawerDetails.statusEvents), viewOnly: role !== realRole } : undefined;
   const drawerMain = selected && drawerDetails && drawerDetailLoaded ? stateMainAction(
     drawerDetails.status,
     sortActions(allowedActions(
@@ -851,10 +861,14 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       drawerDetails.requested_by_id === currentUser?.id,
       Boolean(currentUser?.id) && drawerDetails.approved_by_id === currentUser?.id,
       tCommon,
-      mayDecideRoutedApproval(drawerDetails.approvalRoute ?? selected.approvalRoute, currentUser?.id, role === 'Admin'),
+      mayDecideRoutedApproval(drawerDetails.approvalRoute ?? selected.approvalRoute, currentUser?.id, role === 'Admin') && may('approve', 'procurement'),
       (drawerDetails.payments?.length ?? 0) > 0,
       purchaseHasValue(drawerDetails),
       mayOrderByRole,
+      undefined,
+      may('recordSteps', 'procurement', { record: drawerStepRecord }),
+      may('recordPayment', 'procurement', { record: drawerStepRecord, currentUserId: currentUser?.id }),
+      may('pay', 'procurement'),
     )),
     tCommon,
   ) : undefined;

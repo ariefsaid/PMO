@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { EntityFormModal, ListState, SelectField, TextArea, TextField } from '@/src/components/ui';
 import { useAuth } from '@/src/auth/useAuth';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
-import { useOverContract, useQuantityChangeMutations, useWorkOrderRequestBudget } from '@/src/hooks/useQuantityChanges';
+import { useOverContract, useQuantityChangeMutations, useWorkOrderAllocatedLines, useWorkOrderRequestBudget } from '@/src/hooks/useQuantityChanges';
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
-import { limitReached, validateRequestedQuantity, type RequestedQuantityError } from '@/src/lib/quantityChangeRules';
+import { limitReached, overLinesOnWorkOrder, validateRequestedQuantity, type RequestedQuantityError } from '@/src/lib/quantityChangeRules';
 import { useRequestedQuantityErrorText } from './requestedQuantityError';
 
 interface LineDraft { quantity: string; reason: string }
@@ -42,11 +42,7 @@ export const RaiseQuantityChangeDialog: React.FC<{
     queryFn: () => repositories.workOrder.list(projectId),
     enabled: Boolean(orgId && projectId),
   });
-  const allocated = useQuery({
-    queryKey: ['quantity-changes', orgId, 'raise', 'allocated', workOrderId],
-    queryFn: () => repositories.dailySiteReport.listContractItems(workOrderId),
-    enabled: Boolean(orgId && workOrderId),
-  });
+  const allocated = useWorkOrderAllocatedLines(workOrderId || undefined);
   const over = useOverContract(projectId || undefined, true);
   const budget = useWorkOrderRequestBudget(workOrderId || undefined);
 
@@ -55,10 +51,8 @@ export const RaiseQuantityChangeDialog: React.FC<{
     .filter((w) => w.status !== 'Cancelled' && w.status !== 'Closed')
     .map((w) => ({ value: w.id, label: [w.wo_number, w.title].filter(Boolean).join(' · ') })), [workOrders.data]);
   const allocatedIds = useMemo(() => new Set((allocated.data ?? []).map((a) => a.boq_item_id)), [allocated.data]);
-  const eligible = useMemo(
-    () => (over.data ?? []).filter((r) => allocatedIds.has(r.boq_item_id) && !r.open_request_id && r.earning_basis === 'unit_rate'),
-    [over.data, allocatedIds],
-  );
+  const onOrder = useMemo(() => overLinesOnWorkOrder(over.data ?? [], allocatedIds), [over.data, allocatedIds]);
+  const eligible = onOrder.raisable;
 
   const chosen = eligible.filter((r) => (lines[r.boq_item_id]?.quantity ?? '').trim() !== '');
   const figureOf = (r: (typeof eligible)[number]) => (r.over_progress ? r.progress_quantity : (r.forecast_quantity ?? 0));
@@ -126,7 +120,9 @@ export const RaiseQuantityChangeDialog: React.FC<{
         </p>
       )}
       {workOrderId && !allocated.isPending && !over.isPending && !allocated.isError && !over.isError && eligible.length === 0 && (
-        <p className="text-muted-foreground">{t('raise.noLines', 'No allocated contract line on this work order is over its contract quantity')}</p>
+        <p className="text-muted-foreground">{onOrder.over.length > 0
+          ? t('raise.allRequested', 'Every contract line over its quantity on this work order already has an open request')
+          : t('raise.noLines', 'No allocated contract line on this work order is over its contract quantity')}</p>
       )}
       {workOrderId && allocated.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void allocated.refetch()} />}
       {workOrderId && over.isError && <ListState variant="error" title={t("common:ui.errorBoundary.title", "Something went wrong")} onRetry={() => void over.refetch()} />}

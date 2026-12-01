@@ -249,6 +249,7 @@ Deno.test('AC-EXP-121 a fresh posting whose recorded actor is no longer active i
   const f = fakeClient({
     rpc: (fn) => {
       if (fn === 'domain_owned_by_tier') return { data: true, error: null };
+      if (fn === 'billing_officer_key_held') return { data: false, error: null }; // 2895: no key
       if (fn === 'actor_authorization_state') return { data: { role: 'Finance', active: false }, error: null };
       return { data: null, error: null };
     },

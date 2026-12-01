@@ -255,6 +255,7 @@ matching one ONLY when your task touches that surface — that is the whole poin
 
 | Touching… | Read first |
 |---|---|
+| A whole suite, pgTAP, a browser run, or a lock question | [`docs/runbooks/test-runs.md`](docs/runbooks/test-runs.md) — the test box (`scripts/test-box.sh`) and the lock rules |
 | About to start ANY build — or to decide who runs it | [`docs/orca-dispatch.md`](docs/orca-dispatch.md) — Orca workers on any harness/model; routing table there |
 | Any money flow (budget activate · invoice/payment submit · procurement transition · timesheet push) | [`docs/money-path-primer.md`](docs/money-path-primer.md) — a map of the outbox/sweep/SoD architecture so you don't re-derive it from source |
 | Client seeding or day-to-day PMO agent operations through the CLI | [`docs/runbooks/pmo-cli.md`](docs/runbooks/pmo-cli.md) — shipped commands, data ownership, timing, safety and app-only paths |
@@ -354,12 +355,9 @@ schema to prod with `scripts/db-push-prod.sh` (typed `prod` confirm + explicit `
 The cloud DB secret is fetched from 1Password (vault `AS`) via `op-get.sh` — **NEVER read `~/.op-token` / the
 SA-key file**. `seed.sql` = local ONLY, **never prod**; never hand-edit a cloud schema; run `supabase` from the repo root.
 
-**⚑ Parallel-agent hygiene (binding — the local stack is ONE shared Docker DB):** multiple agents share it, so
-(a) **wrap every DB-driving command in `scripts/with-db-lock.sh`** (`scripts/with-db-lock.sh supabase db reset` /
-`… supabase test db` / `… npx playwright test`) — a cross-process mutex that serializes DB work (concurrent
-`db reset`/`test db`/e2e corrupt each other); (b) **assume parallel — never work in the shared working tree:**
-each dispatch/agent uses its OWN `git worktree` off `dev` on a **feature branch → PR to `dev`** (copy `.env.local`
-in; worktrees isolate FILES, not the one DB). Worktrees don't remove the DB contention — the lock does.
+**⚑ Heavy runs and locks (binding): [`docs/runbooks/test-runs.md`](docs/runbooks/test-runs.md).** Whole suites,
+pgTAP and browser runs go to the test box (`scripts/test-box.sh`). The local stack is one shared DB: every DB
+command under `scripts/with-db-lock.sh`, reset+test in one hold, locks `erpnext → db → test`, own worktree per agent.
 
 **⚑ Post-merge cleanup (binding — verify first, delete last).** After GitHub reports the PR merged, fetch the
 intended base and **verify the reported merge commit is reachable from `origin/<base>`**. Capture
@@ -372,18 +370,3 @@ with `git branch -d <branch>` (use `-D` only after the exact-tip checks), and
 finally delete the still-matching repository-owned remote branch with `git push origin --delete <branch>`.
 Never remove a worktree or branch merely because it looks stale.
 
-**⚑ Chain reset+test as ONE lock hold (binding).** When you reset (your branch adds/changes a migration or
-seed), serializing the two commands *separately* is not enough: a sibling worktree's reset landing **between**
-your `db reset` and your `supabase test db` leaves you testing a schema you did not migrate — producing **false
-REDs and false GREENs** alike. So: `scripts/with-db-lock.sh bash -c 'supabase db reset && supabase test db <files>'`.
-**Three machine-global locks now exist**, sharing one core (`scripts/lib/flock-run.sh`): `with-db-lock.sh`
-(shared Supabase stack) · `with-erpnext-lock.sh` (ERPNext dev bed) · `with-test-lock.sh` (the heavy vitest
-suite — **if you ever run the full suite locally, use `npm run verify:locked`, not bare `npm run verify`**, so only ONE full suite
-runs at a time (shared with MOS via `$HOME/.pmo-test.lock`); under concurrent runs unrelated tests fail on timeout, and *contention moves while a real
-regression stays put*. Bare `verify` stays lock-free because CI is a single dedicated runner). **When a command needs more
-than one, acquire in this order, outermost first: `erpnext → db → test`.** Each is re-entrancy-safe via its own
-`*_LOCK_HELD` var, so a self-wrapping script under an outer hold does not deadlock. **A database-lock holder
-takes at least two test slots automatically** (`PMO_DB_LOCK_HELD` set ⇒ `max(PMO_TEST_LOCK_SLOTS, 2)`, #2217), so a
-pgTAP/browser/migration job never queues behind a unit run while it holds the shared DB. Stack wedged under load
-(`analytics`/`vector` blocking `db reset`)? `scripts/supabase-start-lean.sh`. Migration-number collision?
-`scripts/renumber-migration.sh <old> <new>` (never hand-roll the `git mv` + reference sweep).

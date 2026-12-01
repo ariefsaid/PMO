@@ -125,6 +125,7 @@
     "ordered": "Total pesanan",
     "invoiced": "Ditagih",
     "paid": "Pembayaran",
+    "paidIncludesTax": "Termasuk pajak {{tax}}",
     "unpaid": "Belum dibayar",
     "noneRecorded": "Belum ada catatan",
     "noPurchaseRequest": "Tidak ada permintaan pembelian: dimulai pada pesanan",

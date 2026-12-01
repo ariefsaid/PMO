@@ -1,13 +1,14 @@
 /**
  * The Tasks tab's bulk selection bar (#3278): what a selection offers, and that an action only
  * applies once it has a value. The bar is the block's `bulkBar` slot, so it is tested on its own.
+ * The split Create (#3194) is the block's primaryAction, so it is tested on its own too.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import { TasksBulkBar } from './TasksToolbar';
+import { TasksBulkBar, TasksCreateAction } from './TasksToolbar';
 
 const t = ((_key: string, defaultValue?: string) => defaultValue ?? _key) as never;
 
@@ -68,5 +69,39 @@ describe('TasksBulkBar', () => {
   it('says how many active tasks an archive would touch', () => {
     render(<TasksBulkBar {...baseProps()} bulkAction="archive" selectedActiveCount={1} />);
     expect(screen.getByText('Archive 1 active selected tasks.')).toBeInTheDocument();
+  });
+});
+
+describe('TasksCreateAction — split Create (#3194)', () => {
+  it('AC-TTPL-017 the main part of Create opens the task form', async () => {
+    const onNewTask = vi.fn();
+    render(<TasksCreateAction canCreate onNewTask={onNewTask} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Create new task' }));
+    expect(onNewTask).toHaveBeenCalled();
+  });
+
+  it('AC-TTPL-017 without the apply right the Create menu offers only Create task', async () => {
+    const onNewTask = vi.fn();
+    render(<TasksCreateAction canCreate onNewTask={onNewTask} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Create options' }));
+    expect(await screen.findByRole('menuitem', { name: 'Create task' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Create from template' })).toBeNull();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Create task' }));
+    expect(onNewTask).toHaveBeenCalled();
+  });
+
+  it('AC-TTPL-017 with the apply right the Create menu also offers Create from template', async () => {
+    const onCreateFromTemplate = vi.fn();
+    render(<TasksCreateAction canCreate onNewTask={vi.fn()} onCreateFromTemplate={onCreateFromTemplate} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Create options' }));
+    expect(await screen.findByRole('menuitem', { name: 'Create task' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Create from template' }));
+    expect(onCreateFromTemplate).toHaveBeenCalled();
+  });
+
+  it('AC-TTPL-017 with neither right there is no Create button', () => {
+    render(<TasksCreateAction canCreate={false} onNewTask={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Create new task' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create options' })).toBeNull();
   });
 });

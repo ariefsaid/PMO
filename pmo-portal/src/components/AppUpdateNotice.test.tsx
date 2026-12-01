@@ -70,4 +70,35 @@ describe('AppUpdateNotice (#3027)', () => {
     const { container } = render(<AppUpdateNotice />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('#3274: through the real catalogue loading path, text is never a raw key (namespace not yet loaded, then arrives)', async () => {
+    const { createInstance } = await import('i18next');
+    const { initReactI18next, I18nextProvider } = await import('react-i18next');
+    const { catalogueBackend, i18nInitOptions } = await import('@/src/lib/i18n');
+    const bodies: Record<string, object> = {
+      '/locales/id/common.json': {}, '/locales/en/common.json': {},
+      '/locales/id/appUpdate.json': id, '/locales/en/appUpdate.json': en,
+    };
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => { release = r; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('appUpdate')) await gate; // the notice renders before its catalogue arrives
+      const body = bodies[url];
+      return { ok: Boolean(body), status: body ? 200 : 404, json: async () => body ?? {} };
+    }));
+    const instance = createInstance();
+    await instance.use(catalogueBackend).use(initReactI18next).init(i18nInitOptions('en', instance));
+    installWaitingWorker();
+    const pwa = await import('@/src/lib/pwa');
+    const { AppUpdateNotice } = await import('./AppUpdateNotice');
+    pwa.registerServiceWorker();
+    render(<I18nextProvider i18n={instance}><AppUpdateNotice /></I18nextProvider>);
+    await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('A new version is ready.');
+    expect(notice).not.toHaveTextContent(/^ready$/);
+    expect(screen.getByRole('button', { name: 'Update' })).toBeInTheDocument();
+    release();
+  });
 });

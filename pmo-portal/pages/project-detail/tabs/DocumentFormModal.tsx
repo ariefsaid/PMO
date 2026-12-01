@@ -10,6 +10,8 @@ import { useViewableCategories } from '@/src/hooks/useDocumentCategories';
 import type { ProjectDocumentRow, ProjectDocumentInput } from '@/src/lib/db/documents';
 import type { MicrosoftReferenceInput } from '@/src/lib/m365/reference';
 import { DateField } from '@/src/components/ui/DateField';
+import { FILE_INPUT_ACCEPT } from '@/src/lib/fileConstants';
+import { validateFile } from '@/src/lib/validateFile';
 
 
 /** The starting category of a new document: Drawing when the caller may see it, else the first they may. */
@@ -48,7 +50,8 @@ interface DocumentFormModalProps {
   onChangeReference?: () => void;
   readOnly?: boolean;
   onClose: () => void;
-  onCreate: (input: ProjectDocumentInput) => Promise<void>;
+  /** `file` is the optional file picked in the same form (#3124): the caller attaches it to the new row. */
+  onCreate: (input: ProjectDocumentInput, file?: File) => Promise<void>;
   onUpdate: (id: string, input: ProjectDocumentInput) => Promise<void>;
   onError: (err: unknown) => void;
 }
@@ -113,6 +116,15 @@ export const DocumentFormModal: React.FC<DocumentFormModalProps> = ({
   // auto-dismisses after 4s, ~700px from where the user is looking, after which the modal is
   // indistinguishable from a pristine form with data in it — so the save looks like it worked.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const pickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0] ?? null;
+    const check = picked ? validateFile(picked) : { ok: true as const };
+    setFileError(check.ok ? null : (check.message ?? t('projectDetail.documents.fileValidationFailed', 'File validation failed')));
+    setFile(check.ok ? picked : null);
+    if (!check.ok) e.target.value = '';
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,7 +141,7 @@ export const DocumentFormModal: React.FC<DocumentFormModalProps> = ({
       };
       try {
         if (isEdit && doc) await onUpdate(doc.id, input);
-        else await onCreate(input);
+        else await onCreate(input, file ?? undefined);
       } catch (err) {
         // `suppressCapture` only: the page's own `onError` classifies this same rejection for the
         // toast and owns the single `save_failed` event (ADR-0067).
@@ -229,6 +241,14 @@ export const DocumentFormModal: React.FC<DocumentFormModalProps> = ({
             />
             </>
           )}
+          {!isEdit && !reference && (
+            <div className="col-span-full">
+              <label htmlFor="document-form-file" className="mb-1 block text-sm font-medium text-foreground">{t('projectDetail.documents.form.file', 'File')}</label>
+              <input id="document-form-file" type="file" accept={FILE_INPUT_ACCEPT} onChange={pickFile} aria-describedby={fileError ? 'document-form-file-error' : undefined}
+                className="block w-full text-sm text-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5" />
+              {fileError && <p id="document-form-file-error" role="alert" className="mt-1 text-sm text-destructive-text">{fileError}</p>}
+            </div>
+          )}
         </FormGrid>
       </FormSection>
       {!isEdit && <p className="mt-3 text-sm text-muted-foreground">{reference
@@ -237,7 +257,7 @@ export const DocumentFormModal: React.FC<DocumentFormModalProps> = ({
               : t('m365Documents.docsTab.linkedSubtitle', 'Record a drawing, specification, or transmittal. Its file stays in Microsoft 365.')
             : t(
                 'projectDetail.documents.form.newSubtitle',
-                'Record a drawing, specification, or transmittal. Upload a file once the draft is created.',
+                'Record a drawing, specification, or transmittal. Pick its file here, or add it later.',
               )}</p>}
     </EntityFormModal>
   );

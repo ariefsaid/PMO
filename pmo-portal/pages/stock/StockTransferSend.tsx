@@ -8,7 +8,8 @@ import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { useStockErrorText } from '@/src/components/stock/useStockErrorText';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
-import { useStockKeepers, useMyStockLocations, useStockUnits, useStockItems, useStockWarehouses } from '@/src/hooks/useStock';
+import { useStockKeepers, useKeptLocations, useMyStockLocations, useMySupervisedSites, useStockUnits, useStockItems, useStockWarehouses } from '@/src/hooks/useStock';
+import { usePermission } from '@/src/auth/usePermission';
 import { useTransferRefresh, useIsTwoStep } from '@/src/hooks/useStockTransfers';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal } from '@/src/lib/stockFormat';
@@ -48,14 +49,25 @@ const StockTransferSend: React.FC = () => {
   const [busy, setBusy] = useState(false);
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
   const [confirming, setConfirming] = useState(false);
-  const isAdmin = realRole === 'Admin';
   const mine = useMyStockLocations(true, { skipAdmin: true });
-  const sources = useMemo(() => (warehouses.data ?? []).filter((w) => w.kind !== 'transit' && (isAdmin || mine.keeps(w.id))), [warehouses.data, isAdmin, mine]);
-  const destinations = useMemo(() => (warehouses.data ?? []).filter((w) => w.kind !== 'transit' && w.id !== from), [warehouses.data, from]);
+  const supervised = useMySupervisedSites();
+  const kept = useKeptLocations();
+  const may = usePermission();
+  // The source's keeper sends. 2886: a site supervisor sends only from the site of a work order they supervise that has no keeper
+  // (out of a kept site its keeper sends), and only to a location that has a keeper. Unknown until read = not offered.
+  const keptIds = useMemo(() => new Set(kept.data ?? []), [kept.data]);
+  const supervisorSends = useMemo(() => new Set((supervised.data ?? []).filter((id) => kept.data && !keptIds.has(id))), [supervised.data, kept.data, keptIds]);
+  const sources = useMemo(() => (warehouses.data ?? []).filter((w) => w.kind !== 'transit'
+    && may('send', 'stockTransfer', { record: { isKeeper: mine.keeps(w.id), supervisesSite: supervisorSends.has(w.id) } })), [warehouses.data, may, mine, supervisorSends]);
+  const keepersOnly = Boolean(from) && !mine.keeps(from) && realRole !== 'Admin' && supervisorSends.has(from);
+  const destinations = useMemo(() => (warehouses.data ?? []).filter((w) => w.kind !== 'transit' && w.id !== from && (!keepersOnly || keptIds.has(w.id))),
+    [warehouses.data, from, keepersOnly, keptIds]);
   const whole = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.whole_only])), [units.data]);
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   // Who may be named: a keeper of the destination or a field account (the delivery addressed to me); never the sender.
-  const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? ''), [profiles.data, keepers.data, to, me]);
+  // 2886: a supervisor's send goes to the destination's keeper, so only a keeper may be named.
+  const candidates = useMemo(() => receiverCandidates(profiles.data ?? [], keepers.data ?? [], to, me ?? '')
+    .filter((p) => !keepersOnly || (keepers.data ?? []).some((k) => k.warehouse_id === to && k.user_id === p.id)), [profiles.data, keepers.data, to, me, keepersOnly]);
   const setLine = (key: number, patch: Partial<LineState>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   if (!twoStep) return <div className="p-4"><ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} /></div>;

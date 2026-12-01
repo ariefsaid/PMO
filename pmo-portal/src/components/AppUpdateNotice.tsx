@@ -12,10 +12,10 @@ export function AppUpdateNotice() {
   const { status, blockedByEdits } = useSyncExternalStore(subscribeAppUpdate, getAppUpdateState, getAppUpdateState);
   if (status === 'none') return null;
   const message = blockedByEdits
-    ? t('saveFirst')
+    ? t('saveFirst', 'Save what you are entering first, then update.')
     : status === 'required'
-      ? t('required')
-      : t('ready');
+      ? t('required', 'An update is required to keep using the app.')
+      : t('ready', 'A new version is ready.');
   return (
     <div
       role="status"
@@ -24,7 +24,7 @@ export function AppUpdateNotice() {
     >
       <span>{message}</span>
       <Button variant="outline" size="sm" onClick={() => applyAppUpdate()}>
-        {t('action')}
+        {t('action', 'Update')}
       </Button>
     </div>
   );

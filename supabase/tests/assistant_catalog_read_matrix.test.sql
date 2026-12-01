@@ -171,6 +171,7 @@ begin
       when 'vendor_withholding_slip_bills' then (select jsonb_build_object('invoice_id', i.id, 'procurement_id', i.procurement_id) from public.procurement_invoices i where i.org_id = p_org limit 1)
       when 'equipment_plans' then '{"plan_month":"2026-11-01"}'::jsonb
       when 'imprest_plans' then '{"month":"2026-11-01"}'::jsonb
+      when 'person_clearances' then jsonb_build_object('done_on', current_date)   -- done_on is nullable now; the waiting check wants a done date or an expected date
       when 'work_orders' then '{"order_value":"100"}'::jsonb
       when 'safety_fitness_checks' then '{"visitor_name":"Matrix visitor"}'::jsonb
       when 'stock_document_lines' then '{"quantity":"1"}'::jsonb

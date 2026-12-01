@@ -58,6 +58,7 @@ const EXPECTED_ORGANIZATION_LINKS = [
   // #2529 deliberately adds the org terminology settings.
   'Terminology',
   'Document categories', // #2579: an Admin-only destination, shown to this Admin
+  'Task templates', // #3194: an Admin-only setup destination
   'Cost attribution',
   // #2746: All settings overview route front door for an Admin viewer.
   'All settings',
