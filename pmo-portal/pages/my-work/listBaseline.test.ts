@@ -4,6 +4,7 @@ import {
   compareDate,
   compareNumber,
   compareText,
+  compareValues,
   groupRows,
   normalizeQuery,
   sortRows,
@@ -66,12 +67,19 @@ describe('comparators put a missing value last, whichever direction the sort run
     expect(compareNumber(9, 100)).toBeLessThan(0);
     expect(compareNumber(null, 0)).toBeGreaterThan(0);
   });
+
+  it('compareValues reads the kind: text, dates and numbers each use their own compare', () => {
+    expect(compareValues('text', 'a', 'b')).toBeLessThan(0);
+    expect(compareValues('date', '2026-12-05', '2026-12-01')).toBeGreaterThan(0);
+    expect(compareValues('number', 9, 100)).toBeLessThan(0);
+  });
 });
 
 describe('sortRows', () => {
   const sorts: ListSortSpec<Row>[] = [
-    { key: 'due', label: { key: 'due', text: 'Due' }, compare: (a, b) => compareDate(a.due, b.due) },
-    { key: 'name', label: { key: 'name', text: 'Name' }, compare: (a, b) => compareText(a.name, b.name) },
+    { key: 'due', label: 'Due', kind: 'date', value: (r) => r.due },
+    { key: 'name', label: 'Name', kind: 'text', value: (r) => r.name },
+    { key: 'amount', label: 'Amount', kind: 'number', value: (r) => r.amount },
   ];
 
   it('orders by the chosen key, ascending', () => {
@@ -80,6 +88,11 @@ describe('sortRows', () => {
 
   it('orders descending but still trails the undated row', () => {
     expect(sortRows(rows, { key: 'due', dir: 'desc' }, sorts).map((r) => r.id)).toEqual(['a', 'b', 'd', 'c']);
+  });
+
+  it('keeps an unknown figure last when sorting by amount, both ways', () => {
+    expect(sortRows(rows, { key: 'amount', dir: 'asc' }, sorts).map((r) => r.id)).toEqual(['b', 'd', 'a', 'c']);
+    expect(sortRows(rows, { key: 'amount', dir: 'desc' }, sorts).map((r) => r.id)).toEqual(['a', 'd', 'b', 'c']);
   });
 
   it('a key the page never declared leaves the read order alone', () => {
@@ -100,7 +113,7 @@ describe('sortRows', () => {
 describe('groupRows', () => {
   const byProject: ListGroupSpec<Row> = {
     key: 'project',
-    label: { key: 'project', text: 'Project' },
+    label: 'Project',
     of: (r) => r.project ?? '—',
     order: ['Site Alpha'],
   };
@@ -120,39 +133,46 @@ describe('groupRows', () => {
 describe('baselineGaps — the mechanical half of map rule 3', () => {
   const complete: ListBaseline<Row> = {
     listId: 'demo',
-    search: { label: { key: 's', text: 'Search' }, fields: ['name'], where: 'client', matches: (r, q) => textMatches([r.name], q) },
-    views: [],
+    search: { label: 'Search', fields: ['name'], where: 'client', matches: (r, q) => textMatches([r.name], q) },
+    views: [{ key: 'all', label: 'All' }],
     filters: [],
-    sorts: [{ key: 'name', label: { key: 'name', text: 'Name' }, compare: (a, b) => compareText(a.name, b.name) }],
+    sorts: [{ key: 'name', label: 'Name', kind: 'text', value: (r) => r.name }],
     defaultSort: { key: 'name', dir: 'asc' },
     groups: [],
     defaultGroup: null,
-    layouts: [{ layout: 'table', label: { key: 'table', text: 'Table' } }],
-    newAction: { label: { key: 'new', text: 'New' } },
-    export: { entity: { key: 'entity', text: 'Demo' } },
+    layouts: [{ layout: 'table', label: 'Table' }],
+    newAction: { label: 'New' },
+    export: { entity: 'Demo', fields: ['name', 'project'] },
+    columns: { fields: ['name', 'project'], hideable: ['project'] },
     import: { entity: null, reason: 'Nothing to import' },
-    exceptions: [],
+    exceptions: [{ control: 'filter', reason: 'One row per record; nothing to narrow.' }, { control: 'group', reason: 'One row per record.' }],
   };
 
   it('reports every missing piece that has no stated reason', () => {
     const gaps = baselineGaps({
       ...complete,
       search: null,
+      views: [],
       sorts: [],
       layouts: [],
       newAction: null,
       export: { entity: null },
       import: { entity: null, reason: '   ' },
+      columns: null,
     });
-    expect(gaps.map((g) => g.control).sort()).toEqual(['export', 'import', 'layout', 'new', 'search', 'sort']);
+    expect(gaps.map((g) => g.control).sort()).toEqual(['columns', 'export', 'import', 'layout', 'new', 'search', 'sort', 'views']);
   });
 
   it('a stated reason clears the gap', () => {
     const gaps = baselineGaps({
       ...complete,
       search: null,
+      views: [],
       import: { entity: null, reason: 'Nothing to import' },
-      exceptions: [{ control: 'search', reason: 'Tasks are read whole; nothing to search on the server.' }],
+      exceptions: [
+        { control: 'search', reason: 'Tasks are read whole; nothing to search on the server.' },
+        { control: 'views', reason: 'The collection has no useful preset views.' },
+      ],
     });
     expect(gaps).toEqual([]);
   });

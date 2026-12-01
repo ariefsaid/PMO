@@ -2,12 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import type { MaterialRequestPageFilter } from '@/src/lib/repositories/materialRequests';
 
 /** Material request hooks (#2524): reads wait for a signed-in org, writes call the repository and refresh the lists. */
 const h = vi.hoisted(() => ({
   user: { value: { org_id: 'org1' } as { org_id: string } | null },
   repo: {
-    list: vi.fn(), get: vi.fn(), waitingForMe: vi.fn(), linePlans: vi.fn(), chain: vi.fn(), settings: vi.fn(), standIns: vi.fn(),
+    list: vi.fn(), page: vi.fn(), count: vi.fn(), listAll: vi.fn(), get: vi.fn(), waitingForMe: vi.fn(), linePlans: vi.fn(), chain: vi.fn(), settings: vi.fn(), standIns: vi.fn(),
     saveDraft: vi.fn(), submit: vi.fn(), decideStep: vi.fn(), cancel: vi.fn(), retryTransfer: vi.fn(), setChain: vi.fn(),
     setCutoff: vi.fn(), setStandIn: vi.fn(), revokeStandIn: vi.fn(),
   },
@@ -16,7 +17,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: h.user.val
 vi.mock('@/src/lib/repositories/materialRequests', () => ({ materialRequestRepository: h.repo }));
 
 import {
-  useMaterialRequests, useMaterialRequest, useWaitingForMe, useLinePlans, useApprovalChain, useMaterialRequestCutoff,
+  useMaterialRequests, useMaterialRequestPages, useMaterialRequest, useWaitingForMe, useLinePlans, useApprovalChain, useMaterialRequestCutoff,
   useStandIns, useMaterialRequestMutations, useUsageInstalledSource,
 } from '../useMaterialRequests';
 
@@ -43,6 +44,18 @@ describe('material request reads', () => {
     expect(h.repo.waitingForMe).toHaveBeenCalled();
     expect(h.repo.chain).toHaveBeenCalled();
     expect(h.repo.settings).toHaveBeenCalled();
+  });
+  it('AC-3287 keeps server search filters in the numbered page and exact count keys', async () => {
+    const filter: MaterialRequestPageFilter = { statuses: ['draft'], search: 'pump' };
+    const client = qc;
+    const { rerender } = renderHook(({ page }) => useMaterialRequestPages(filter, page), { wrapper, initialProps: { page: 1 } });
+    await waitFor(() => expect(h.repo.page).toHaveBeenCalledWith(filter, 1));
+    expect(h.repo.count).toHaveBeenCalledWith(filter);
+    rerender({ page: 3 });
+    await waitFor(() => expect(h.repo.page).toHaveBeenCalledWith(filter, 3));
+    const keys = client.getQueryCache().getAll().map((query) => query.queryKey);
+    expect(keys.every((key) => key[0] === 'material-requests' && key[1] === 'org1')).toBe(true);
+    expect(keys.find((key) => key.includes('count'))).toContain(filter);
   });
   it('every material request setting comes from one shared read of the settings row', async () => {
     h.repo.settings.mockResolvedValue({ cutoff: '12:00:00', deliveryNote: { enabled: true, signatureBlocks: ['A'] }, usageThresholds: { pct1: 80, pct2: 100 }, approverInbox: true, usageInstalledSource: 'site_reports' });
