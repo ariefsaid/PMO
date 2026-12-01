@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, MobileActionBar, SelectField, Tabs, Tooltip, tabId, tabPanelId, WhenNearViewport, type TabItem } from '@/src/components/ui';
+import { Button, ListState, MobileActionBar, RecordShell, Tooltip, tabId, tabPanelId, WhenNearViewport, type TabItem } from '@/src/components/ui';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
@@ -10,7 +11,7 @@ import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { useProjectBilling } from '@/src/hooks/useProgressBilling';
 import {
   BudgetTab, BillingTab, ContractCascade, DocumentsTab, MaterialsTab, OrdersTab,
-  ProcurementTab, ProjectSCurve, TasksTab, WorkOrdersTab, preloadProjectTab,
+  IssuesTab, ProcurementTab, ProjectSCurve, TasksTab, WorkOrdersTab, preloadProjectTab,
 } from './lazyProjectChunks';
 import { ProjectAttention } from './ProjectAttention';
 import { useOverdueReceivables, useProjectAttention } from '@/src/hooks/useProjectPosition';
@@ -33,11 +34,12 @@ interface Props {
   setArea: (area: Area) => void;
   isPipeline: boolean;
   header: React.ReactNode;
+  back?: { label: string; onBack: () => void };
   /** The overview's shared read has not answered: the shell shows, the overview content loads. */
   overviewPending?: boolean;
 }
 
-type CountedArea = 'procurement' | 'tasks' | 'documents';
+type CountedArea = 'procurement' | 'tasks' | 'issues' | 'documents';
 type ProjectTabCounts = Partial<Record<CountedArea, number>>;
 
 function useLens(): Lens {
@@ -173,6 +175,7 @@ const AreaContent: React.FC<{ project: ProjectWithRefs; area: Exclude<Area, 'ove
     case 'budget': return <BudgetTab projectId={project.id} />;
     case 'procurement': return <ProcurementTab projectId={project.id} onCountChange={onCountChange} />;
     case 'tasks': return <TasksTab projectId={project.id} projectName={project.name} onCountChange={onCountChange} />;
+    case 'issues': return <IssuesTab projectId={project.id} onCountChange={onCountChange} />;
     case 'materials': return <MaterialsTab projectId={project.id} />;
     case 'documents': return <DocumentsTab projectId={project.id} projectCode={project.code} onCountChange={onCountChange} />;
     case 'activity': return <ProjectActivity projectId={project.id} />;
@@ -206,6 +209,7 @@ function useAreaLabels(): Record<Area, string> {
     budget: t('projectDetail.tabs.budget', 'Budget'),
     procurement: t('projectDetail.tabs.procurement', 'Procurement'),
     tasks: t('projectDetail.tabs.tasks', 'Tasks'),
+    issues: t('projectDetail.tabs.issues', 'Issues'),
     contract: t('projectDetail.tabs.contract', 'Contract'),
     materials: t('projectDetail.tabs.materials', 'Materials'),
     documents: t('projectDetail.tabs.documents', 'Documents'),
@@ -230,7 +234,7 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 }
 
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
-const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, overviewPending = false }) => {
+const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, back, overviewPending = false }) => {
   const { t } = useTranslation('project');
   const labels = useAreaLabels();
   const sectionsLabel = t('projectDetail.tabs.ariaLabel', 'Project sections');
@@ -249,6 +253,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   }, [project.id]);
   const reportProcurementCount = useCallback((count: number | null) => updateCount('procurement', count), [updateCount]);
   const reportTaskCount = useCallback((count: number | null) => updateCount('tasks', count), [updateCount]);
+  const reportIssuesCount = useCallback((count: number | null) => updateCount('issues', count), [updateCount]);
   const reportDocumentCount = useCallback((count: number | null) => updateCount('documents', count), [updateCount]);
   const currentCounts = loadedCounts.projectId === project.id ? loadedCounts.values : {};
   // A deep link to an area this role or stage doesn't have lands on the Overview (AC-PB-008, SUB-A).
@@ -260,13 +265,14 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     });
   }, [project.id, overviewPending, panel]);
   const items: TabItem<Area>[] = areas.map((a) => {
-    if (a === 'procurement' || a === 'tasks' || a === 'documents') {
+    if (a === 'procurement' || a === 'tasks' || a === 'issues' || a === 'documents') {
       return { value: a, label: labels[a], count: currentCounts[a] ?? null, countPresentation: 'inline' };
     }
     return { value: a, label: labels[a] };
   });
   const onCountChange = panel === 'procurement' ? reportProcurementCount
     : panel === 'tasks' ? reportTaskCount
+      : panel === 'issues' ? reportIssuesCount
       : panel === 'documents' ? reportDocumentCount : undefined;
   // #1834: a tab's chunk downloads on hover, focus and pointerdown — the same
   // intent-driven preload the rail nav links use — instead of only after the
@@ -280,38 +286,25 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     preloadProjectTab(next);
   };
   return (
-    <>
-      {header}
-      <div data-testid="mobile-project-area-select" className="sticky top-0 z-10 mb-4 bg-background py-2 md:hidden">
-        <SelectField
-          label={sectionsLabel}
-          hideLabel
-          value={panel}
-          onChange={(next) => setArea(next as Area)}
-          options={areas.map((a) => ({ value: a, label: labels[a] }))}
-          className="touch-target w-full"
-        />
-      </div>
-      <div
-        data-testid="project-section-tabs"
-        className="hidden md:block"
-        onPointerOver={preloadTab}
-        onPointerDown={preloadTab}
-        onFocusCapture={preloadTab}
+      <RecordShell<Area>
+        trail={[
+          { label: isPipeline ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), href: isPipeline ? '/sales' : '/projects' },
+          { label: projectDisplayName(project) },
+        ]}
+        header={header}
+        back={back}
+        items={items}
+        value={panel}
+        onChange={setArea}
+        ariaLabel={sectionsLabel}
+        idBase="project-detail"
+        mobileNavigation="select"
+        mobileSelectorTestId="mobile-project-area-select"
+        tabsTestId="project-section-tabs"
+        tabsInsetFirstTab="panel"
+        tabListClassName="mb-0! pr-8 max-md:[&_[role=tab]]:px-2.5 max-md:[&_[role=tab][aria-selected=true]]:scroll-mr-7"
+        onTabIntent={preloadTab}
       >
-        <Tabs<Area>
-          items={items}
-          value={panel}
-          onChange={setArea}
-          ariaLabel={t('projectDetail.tabs.ariaLabel', 'Project sections')}
-          idBase="project-detail"
-          insetFirstTab="panel"
-          // Tabs scrolls the active item with inline:nearest; this margin keeps its label clear of the right fade.
-          // The end padding lets the last tab scroll fully clear of the right fade, so no label is ever clipped (P5).
-          // P5: tighter phone padding lets the next tab peek into the fade, so the row reads as scrollable.
-          className="mb-0! pr-8 max-md:[&_[role=tab]]:px-2.5 max-md:[&_[role=tab][aria-selected=true]]:scroll-mr-7"
-        />
-      </div>
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} className="pt-4 md:pt-6">
         <Suspended>
           {panel === 'overview' && overviewPending
@@ -323,7 +316,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         </Suspended>
       </div>
       {/* Activity is about the project as a whole, so it lives on Overview only (owner, 2026-10-27), placed inside it. */}
-    </>
+      </RecordShell>
   );
 };
 

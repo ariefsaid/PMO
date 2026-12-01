@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, ListState, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, Tabs, WhenNearViewport, tabId, tabPanelId, useToast } from '@/src/components/ui';
+import { ConfirmDialog, ListState, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, WhenNearViewport, tabId, tabPanelId, useToast } from '@/src/components/ui';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useAuth } from '@/src/auth/useAuth';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -17,7 +17,7 @@ import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWo
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWorkOrderCostLinks, useWorkOrderTimesheetLabels } from '@/src/hooks/useWorkOrderCosts';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
-import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, useWorkOrderIssues, useWorkOrderOpenTasks } from '@/src/hooks/useWorkOrderRecord';
+import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, useWorkOrderIssues, useWorkOrderTaskCount } from '@/src/hooks/useWorkOrderRecord';
 import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
@@ -137,7 +137,7 @@ const WorkOrderDetail: React.FC = () => {
   const projectId = wo.data?.project_id ?? '';
   const project = useProject(projectId || undefined);
   const issues = useWorkOrderIssues(id, issuesOn);
-  const openTasks = useWorkOrderOpenTasks(id);
+  const taskCount = useWorkOrderTaskCount(id);
   const allocations = useWorkOrderAllocations(id);
   const claimDocs = useWorkOrderClaimDocuments(id, area === 'documents');
   // #3063: this order's own contract lines, read through its allocation join — never the project's whole BoQ.
@@ -247,19 +247,18 @@ const WorkOrderDetail: React.FC = () => {
   };
   const setArea = (next: Area) =>
     navigate(`/work-orders/${encodeURIComponent(row.id)}/${next}`, { replace: true, state: withTabSwitchNavState(location.state) });
-  // #3282: each collection tab carries its own count before it is opened.
+  // #3282: each collection tab carries its own count before it is opened, and each count is the read
+  // that decides it — the issues naming this work order, and the live tasks naming it (a head request).
   const issuesCount = issuesOn && issues.data ? issues.data.length : null;
-  const tasksCount = openTasks.data ? openTasks.data.length : null;
+  const tasksCount = taskCount.data ?? null;
   const countForArea = (key: Area): number | null => (key === 'issues' ? issuesCount : key === 'tasks' ? tasksCount : null);
   const tabItems = areas.map((key) => {
     const count = countForArea(key);
     return { value: key, label: areaLabels[key], count: count ? count : null, countPresentation: 'inline' as const };
   });
   const areasLabel = t('pageIndex.label', 'Sections of this work order');
-  return (
-    <>
-      <BackBar label={backLabel} phoneOnly onBack={goBack} />
-      <RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
+  const header = (
+    <RecordHeader panelInset actionsOnTitleRow statusBelowMetaOnMobile compactStatsOnMobile name={row.wo_number ?? t('notNumbered', 'Not yet numbered')}
         status={<StatusPill record="workOrder" state={row.status} />}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>{row.title}</span>
@@ -275,6 +274,11 @@ const WorkOrderDetail: React.FC = () => {
           // How far it has got, value-weighted over its contract lines (the scope area lists each line).
           ...(progress?.overallPercent != null ? [{ label: t('complete', 'Complete'), value: <span className="tabular-nums" data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span> }] : []),
         ]} />
+  );
+  // The record's own lines sit between the header and the section navigation: what the record is
+  // waiting for, why it was cancelled, its supply risk, and today's safety doorway.
+  const recordBand = (
+    <>
       {issueWaitingApplies && issueWaiting.isPending && (
         <span role="status" className="sr-only">{t('common:ui.listState.loading', 'Loading…')}</span>
       )}
@@ -298,25 +302,37 @@ const WorkOrderDetail: React.FC = () => {
       {/* #3063: a page for one order reads only its own rows; the project lists share one project read. */}
       <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} ownRow />
       {row.status === 'Draft' && <WorkOrderChecksSection workOrderId={row.id} projectId={row.project_id} />}
+    </>
+  );
+  return (
+    <>
       <AreaHelpProvider>{(help, notes) => (<>
-      <div data-testid="wo-area-select" className="mt-4 mb-3 flex items-center gap-2 md:hidden">
-        <div className="min-w-0 flex-1">
-          <SelectField label={areasLabel} hideLabel value={area} onChange={(next) => setArea(next as Area)}
-            options={areas.map((a) => {
-              const c = countForArea(a);
-              return { value: a, label: c ? `${areaLabels[a]} (${c})` : areaLabels[a] };
-            })} className="touch-target w-full" />
-        </div>
-        <AreaHelpButton subject={areaLabels[area]} entries={help} />
-      </div>
-      <div data-testid="wo-area-tabs" onPointerOver={prefetchFromTab} onFocus={prefetchFromTab} className="mt-6 hidden items-center border-b border-border md:flex">
-        <div className="min-w-0 flex-1">
-          <Tabs<Area> items={tabItems} value={area} onChange={setArea} ariaLabel={areasLabel} idBase="wo" insetFirstTab="panel" className="mb-0! border-b-0! pr-8" />
-        </div>
-        <AreaHelpButton subject={areaLabels[area]} entries={help} />
-      </div>
+      <RecordShell<Area>
+        trail={[
+          { label: t('common:shell.nav.projects', 'Projects'), href: '/projects' },
+          ...(project.data ? [{ label: project.data.name, href: `/projects/${row.project_id}` }] : []),
+          { label: row.wo_number ?? row.title },
+        ]}
+        header={header}
+        beforeTabs={recordBand}
+        back={{ label: backLabel, onBack: goBack }}
+        items={tabItems}
+        value={area}
+        onChange={setArea}
+        ariaLabel={areasLabel}
+        idBase="wo"
+        mobileNavigation="select"
+        mobileSelectorTestId="wo-area-select"
+        tabsTestId="wo-area-tabs"
+        tabsInsetFirstTab="panel"
+        tabListClassName="mb-0! pr-8"
+        onTabIntent={prefetchFromTab}
+      >
       <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
-        <AreaNotes notes={notes} />
+        <div className="flex items-start justify-between gap-3">
+          <AreaNotes notes={notes} />
+          <AreaHelpButton subject={areaLabels[area]} entries={help} />
+        </div>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
           {area === 'scope' && <>
             <SiteCheckpointFlag workOrderId={row.id} />
@@ -412,13 +428,14 @@ const WorkOrderDetail: React.FC = () => {
             <SafetySection workOrderId={row.id} projectId={row.project_id} status={row.status} />
           </>}
           {area === 'issues' && issuesOn && (
-            <IncidentsList workOrderId={row.id} projectId={row.project_id} embedded />
+            <IncidentsList scope={{ projectId: row.project_id, workOrderId: row.id }} embedded />
           )}
           {area === 'tasks' && (
             <TasksTab projectId={row.project_id} projectName={project.data?.name ?? ''} workOrderId={row.id} />
           )}
         </RecordStack>
       </div>
+      </RecordShell>
       </>)}</AreaHelpProvider>
     </>
   );

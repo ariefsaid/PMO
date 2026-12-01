@@ -30,17 +30,16 @@ export function useIncidents(status?: IncidentStatus, opts?: { enabled?: boolean
 export function useIncidentsPage(args: { page: number; pageSize: number; status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string; workOrderId?: string }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  const filtered = Boolean(args.status || args.search || args.overdue || (args.projectId && !args.workOrderId));
+  const filtered = Boolean(args.status || args.search || args.overdue || args.projectId || args.workOrderId);
   const list = useQuery({
     queryKey: ['incidents', orgId, 'page', args.status ?? 'all', args.search ?? '', args.overdue ? 'overdue' : 'any', args.projectId ?? '', args.workOrderId ?? '', args.page, args.pageSize],
     queryFn: () => repositories.incident.listPage(args),
     enabled: Boolean(orgId),
     placeholderData: keepPreviousData,
   });
-  const countParams = args.workOrderId ? { workOrderId: args.workOrderId } : undefined;
   const all = useQuery({
-    queryKey: args.workOrderId ? ['incidents', orgId, 'count', args.workOrderId] : ['incidents', orgId, 'count'],
-    queryFn: () => (countParams ? repositories.incident.count(countParams) : repositories.incident.count()),
+    queryKey: ['incidents', orgId, 'count', args.projectId ?? '', args.workOrderId ?? ''],
+    queryFn: () => repositories.incident.count({ projectId: args.projectId, workOrderId: args.workOrderId }),
     enabled: Boolean(orgId) && filtered,
   });
   return { list, allTotal: filtered ? all.data : list.data?.total };

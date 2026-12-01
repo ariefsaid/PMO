@@ -7,6 +7,7 @@ import { serviceClient, runId, sqlAsOwner } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, userClient, SEED_PROJECT_ID, SEED_PROJECT_NAME } from './support/stockFixture';
 import { chooseItem, chooseWorkOrder, label } from './support/jobStock';
+import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(180_000);
 
@@ -61,10 +62,9 @@ test('JOB-PU16 issuing 20 of a bulk stock to a work order charges it 20 units at
     // 3. Goal: the work order's stock balance shows 20 issued at 25 each = 500. The storekeeper and the buyer do
     //    not see prices (story PU9), so the work order's own manager reads the cost it now carries.
     await signIn(page, 'pm@acme.test');
-    await page.goto(`/projects/${SEED_PROJECT_ID}/contract?wo=${workOrderId}`);
-    const card = page.getByTestId(`customer-order-${workOrderId}`);
-    await card.getByRole('button', { name: 'Stock for this work order' }).click();
-    const row = card.getByRole('row').filter({ hasText: central.code });
+    await page.goto(`/work-orders/${workOrderId}`);
+    await openWorkOrderArea(page, 'material');
+    const row = page.getByRole('region', { name: 'Stock for this work order' }).getByRole('row').filter({ hasText: central.code });
     await expect(row).toContainText('20');
     await expect(row).toContainText('500');
   } finally {

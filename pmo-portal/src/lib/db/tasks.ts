@@ -170,6 +170,24 @@ export async function listOpenTasksByWorkOrder(workOrderId: string): Promise<Tas
   }));
 }
 
+/**
+ * #3282: how many live tasks name this work order — a head request, no row bodies. The SPK Tasks tab
+ * lists exactly these (every status, not archived), so its count and its list agree before it is opened.
+ */
+export async function countTasksByWorkOrder(workOrderId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('tasks')
+    .select('id', { count: 'exact', head: true })
+    .eq('work_order_id', workOrderId)
+    .is('archived_at', null)
+    .is('tombstoned_at', null);
+  if (error) throwWrite(error);
+  if (count === null || count === undefined) {
+    throw new AppError('The task count could not be resolved.', 'COUNT_UNRESOLVED');
+  }
+  return count;
+}
+
 /** Narrow task row for dashboard overdue counts: no joins, no description. */
 export type TaskDueRow = Pick<TaskRow, 'project_id' | 'status' | 'end_date'>;
 

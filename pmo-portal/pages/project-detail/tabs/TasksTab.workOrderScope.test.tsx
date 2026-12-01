@@ -154,4 +154,22 @@ describe('#3282 TasksTab workOrderId scope', () => {
       work_order_id: 'w1',
     }));
   }, 30_000);
+
+  it('a site engineer who may not pick a work-order link still adds a task onto the SPK they are on', async () => {
+    h.role = 'Engineer';
+    h.userId = 'u-eng';
+    h.canLinkWo = false;
+    const user = userEvent.setup({ delay: null });
+    renderScoped();
+    await user.click(screen.getByRole('button', { name: /New task/i }));
+    // The work order is the record's context here, so the form does not offer it as a choice.
+    expect(screen.queryByText(/Work order/i)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Task name/i), 'Log the pressure reading');
+    await user.click(screen.getByRole('button', { name: /Create task/i }));
+    expect(h.createMutate).toHaveBeenCalledWith(expect.objectContaining({
+      project_id: 'p1',
+      name: 'Log the pressure reading',
+      work_order_id: 'w1',
+    }));
+  }, 30_000);
 });

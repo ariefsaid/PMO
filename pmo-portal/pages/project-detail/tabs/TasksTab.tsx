@@ -52,7 +52,7 @@ const EMPTY_PENDING_PUSH: Record<string, PendingPushState> = {};
 export interface TasksTabProps {
   projectId: string;
   projectName?: string;
-  /** #3282: when set, scopes the task workspace to this work order (SPK Tasks tab). */
+  /** #3282: when set, scopes the task workspace to this work order (the SPK Tasks tab). */
   workOrderId?: string;
   onCountChange?: (count: number | null) => void;
 }
@@ -141,6 +141,15 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     setSelectedTaskIds((current) => (current.size === 0 ? current : new Set()));
     setBulkAction(null);
   }, []);
+  const setWorkOrderFilter = useCallback((value: string) => {
+    clearSelection();
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === 'all') next.delete('wo');
+      else next.set('wo', value);
+      return next;
+    }, { replace: true });
+  }, [clearSelection, setSearchParams]);
   const setTaskView = useCallback((nextView: ViewMode) => {
     clearSelection();
     const next = new URLSearchParams(searchParams);
@@ -197,7 +206,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const [showArchived, setShowArchived] = useState(false);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
-  const [workOrderFilter, setWorkOrderFilter] = useState('all');
+  const workOrderFilter = searchParams.get('wo') ?? 'all';
   const [searchText, setSearchText] = useState('');
   const integrationsRef = useRef<HTMLDivElement>(null);
 
@@ -251,7 +260,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const route = useTaskRouteState(projectId);
   const routeKnown = route !== 'unknown';
   const canLinkWorkOrder = may('linkWorkOrder', 'task');
-  const canCreate = routeKnown && may('create', 'task') && (!workOrderId || canStructure || canLinkWorkOrder);
+  // #3282: inside a work order's own Tasks tab the link is the record's context, not a choice, so
+  // creating there needs only the create right (the form carries the id — see TaskFormModal).
+  const canCreate = routeKnown && may('create', 'task');
   const externallyOwned = route === 'external';
   const canEditTask = useCallback((task: TaskWithRefs): boolean =>
     routeKnown && may('edit', 'task', {
@@ -277,6 +288,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     externallyOwned ? classifyExternalError(err) : classifyMutationError(err), [externallyOwned]);
 
   const all = useMemo(() => data ?? [], [data]);
+  // #3282: the SPK Tasks tab is the same workspace, scoped to the work order it sits on.
   const baseTasks = useMemo(
     () => (workOrderId ? all.filter((task) => task.work_order_id === workOrderId) : all),
     [all, workOrderId],
@@ -297,6 +309,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // #2104: the filter runs on the DEFERRED search text, so a keystroke commits the input at urgent
   // priority and the filtered set, tables and column builder recompute once in the deferred commit.
   const deferredSearchText = useDeferredValue(searchText);
+  // #3282: inside a work order the scope is fixed, so the URL's `wo` filter cannot narrow it away.
   const effectiveWorkOrderFilter = workOrderId ?? workOrderFilter;
   const filteredTasks = useMemo(() => {
     const query = deferredSearchText.trim().toLocaleLowerCase();
@@ -350,7 +363,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       ? 'error'
       : workOrderId
         ? (baseTasks.length === 0 ? 'empty' : undefined)
-        : (all.length === 0 && milestoneList.length === 0 && activeTaskGroups.length === 0 ? 'empty' : undefined);
+        : all.length === 0 && milestoneList.length === 0 && activeTaskGroups.length === 0
+          ? 'empty'
+          : undefined;
 
   // ── Mutations ───────────────────────────────────────────────────────────
   // Resolves true when the write landed, false when it was skipped or failed (the board drop rolls back on false).
@@ -603,7 +618,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         groupMode={workOrderId ? 'phase' : groupMode}
         onGroupMode={setGroupMode}
         workOrderFilter={effectiveWorkOrderFilter}
-        onWorkOrderFilter={(value) => { setWorkOrderFilter(value); clearSelection(); }}
+        onWorkOrderFilter={setWorkOrderFilter}
         workOrderOptions={[...workOrderLabels].map(([value, label]) => ({ value, label }))}
         workOrderFixed={Boolean(workOrderId)}
         statusFilter={statusFilter}
@@ -678,12 +693,18 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         />
       )}
 
-      {state === undefined && baseTasks.length > 0 && filteredTasks.length === 0 && <ListState
+        {state === undefined && baseTasks.length > 0 && filteredTasks.length === 0 && <ListState
         variant="empty"
         icon="search"
         title={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}
         sub={t('projectDetail.tasks.filteredEmptySub', 'Try another status, assignee, or search term.')}
-        action={{ label: t('projectDetail.tasks.clearFilters', 'Clear filters'), onClick: () => { setStatusFilter('all'); setAssigneeFilter('all'); setWorkOrderFilter('all'); setSearchText(''); clearSelection(); } }}
+        action={{ label: t('projectDetail.tasks.clearFilters', 'Clear filters'), onClick: () => {
+          setStatusFilter('all');
+          setAssigneeFilter('all');
+          setWorkOrderFilter('all');
+          setSearchText('');
+          clearSelection();
+        } }}
       />}
 
       {state === undefined && groupsRequested && <TaskGroupsPanel projectId={projectId} tasks={all} milestones={milestoneList} requested={groupsRequested} />}
@@ -756,7 +777,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       )}
       </Card>
 
-      {/* Setup stays available after the task register so it does not block daily task work. */}
+      {/* Setup stays available after the task register so it does not block daily task work; it belongs
+          to the project, so a work-order-scoped Tasks tab leaves it off. */}
       {!workOrderId && (
         <div ref={integrationsRef}>
           <ProjectIntegrationsCard projectId={projectId} projectName={projectName} />
@@ -796,6 +818,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           defaultMilestoneId={formTarget.defaultMilestoneId ?? null}
           defaultTaskGroupId={formTarget.defaultTaskGroupId ?? null}
           defaultWorkOrderId={workOrderId ?? null}
+          fixedWorkOrderId={workOrderId ?? null}
           startWithSubtask={!!formTarget.addSubtask}
           milestones={milestoneList}
           taskGroups={activeTaskGroups}

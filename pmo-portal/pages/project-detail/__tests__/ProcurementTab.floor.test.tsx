@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
 import ProcurementTab from '../tabs/ProcurementTab';
 
@@ -21,6 +21,10 @@ const makeRow = (over: Record<string, unknown> = {}) => ({
 
 const procState = vi.hoisted(() => ({ data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() }));
 const authState = vi.hoisted(() => ({ userId: 'u-finance', role: 'Finance' }));
+vi.mock('@/src/hooks/useFkOptions', () => ({
+  useProjectOptions: () => ({ data: [{ value: 'p1', label: 'Site' }], isPending: false, isError: false, refetch: vi.fn() }),
+  useVendorOptions: () => ({ data: [{ value: 'v-1', label: 'Acme Supply' }], isPending: false, isError: false, refetch: vi.fn() }),
+}));
 
 vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
@@ -44,9 +48,14 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: auth
 
 const renderTab = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
-    <MemoryRouter><ToastProvider><ProcurementTab projectId="p1" /></ToastProvider></MemoryRouter>
+    <MemoryRouter><ToastProvider><ProcurementTab projectId="p1" /><RouteProbe /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );
+
+const RouteProbe: React.FC = () => {
+  const location = useLocation();
+  return <output data-testid="route">{`${location.pathname}${location.search}`}</output>;
+};
 
 beforeEach(() => {
   procState.data = [
@@ -83,5 +92,37 @@ describe('ProcurementTab floor', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'Budi Owner' }));
     expect(screen.getByText('Cable trays')).toBeInTheDocument();
     expect(screen.queryByText('Inverters')).not.toBeInTheDocument();
+  });
+
+  it('AC-3283 reuses the procurement views and pins every view to the project', async () => {
+    procState.data = [
+      makeRow({ id: 'p-1', project_id: 'p1', title: 'Inverters' }),
+      makeRow({ id: 'p-2', project_id: 'p1', title: 'Cable trays' }),
+      makeRow({ id: 'p-3', project_id: 'p2', title: 'Other project request', project: { name: 'Other project', code: 'P2' } }),
+    ];
+    renderTab();
+
+    expect(screen.getByRole('tab', { name: /Needs you/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^All/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Not in a procurement/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('tablist', { name: 'Procurement view' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search procurements' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument();
+    expect(screen.getByText('Inverters')).toBeInTheDocument();
+    expect(screen.queryByText('Other project request')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('button', { name: 'Export list' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import procurements' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import cycle data' })).toBeInTheDocument();
+  });
+
+  it('AC-3283 keeps the project on the empty-state create action', async () => {
+    procState.data = [];
+    renderTab();
+
+    await userEvent.click(screen.getByRole('button', { name: 'New procurement' }));
+
+    expect(screen.getByTestId('route')).toHaveTextContent('/procurement/new?project=p1');
   });
 });

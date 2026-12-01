@@ -30,7 +30,7 @@ const h = vi.hoisted(() => ({ orgId: undefined as string | undefined, wo: null a
   on: {} as Record<string, boolean>,
   reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[] } }));
 vi.mock('@/src/hooks/useWorkOrderRecord', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderOpenTasks: (id: string | undefined) => { h.reads.tasks.push(id); return h.tasks; } }));
+  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderTaskCount: (id: string | undefined) => { h.reads.tasks.push(id); return h.tasks; } }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: (f: string) => f === 'stock' ? h.stock : f === 'incidents' ? h.issuesOn : false }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => h.project }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: () => h.basts, useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
@@ -65,11 +65,17 @@ vi.mock('./stock/WorkOrderStockBalance', () => ({ WorkOrderStockBalance: (p: { w
 vi.mock('./work-order-detail/InspectionsSection', () => ({ InspectionsSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="inspections-section">{workOrderId}</div> }));
 vi.mock('./work-order-detail/ResponsiblePersonSection', () => ({ ResponsiblePersonSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="responsible-person-stub">{workOrderId}</div> }));
 vi.mock('./project-detail/tabs/TasksTab', () => ({ default: (p: { projectId: string; workOrderId?: string }) => <div data-testid="wo-tasks-tab-stub">{`${p.projectId}|${p.workOrderId ?? ''}`}</div> }));
-vi.mock('./incidents/IncidentsList', () => ({ IncidentsList: (p: { projectId?: string; workOrderId?: string; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.projectId ?? ''}|${p.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }));
+vi.mock('./incidents/IncidentsList', () => ({ IncidentsList: (p: { scope?: { projectId?: string; workOrderId?: string }; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.scope?.projectId ?? ''}|${p.scope?.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }));
 
 vi.mock('./work-order-detail/ClientMaterialSection', () => ({
   ClientMaterialSection: (p: { workOrderId: string; allocationOptions: Array<{ value: string; label: string }> }) =>
     <div data-testid="client-material-stub" data-wo={p.workOrderId}>{p.allocationOptions.map((o) => o.label).join('|')}</div>,
+}));
+vi.mock('./project-detail/WorkOrderCostVariations', () => ({
+  WorkOrderCostVariations: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-cost-variations-stub">{workOrderId}</div>,
+}));
+vi.mock('./materialRequests/WorkOrderUsageWarningBanner', () => ({
+  WorkOrderUsageWarningBanner: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-usage-warning-stub">{workOrderId}</div>,
 }));
 vi.mock('./work-order-detail/WorkOrderDocumentActions', () => ({
   WorkOrderDocumentActions: (p: {
@@ -123,7 +129,7 @@ beforeEach(async () => {
     { id: 'a2', work_order_id: 'other', status: 'Confirmed', is_final: false, acceptance_date: '2026-03-02', document_id: null, lines: [{ boq_item_id: 'b1', quantity: 9 }] }]);
   h.billing = q([{ workOrderId: 'w1', currency: 'IDR', invoiced: 10, pending: 20, paid: 30, remaining: 40, figuresComplete: true }]);
   h.claimDocs = q([]);
-  h.issues = q([]); h.tasks = q([]); h.issuesOn = true;
+  h.issues = q([]); h.tasks = q(0); h.issuesOn = true;
   h.docs = q([{ id: 'd1', title: 'BAST scan' }, { id: 'd2', title: 'Unrelated' }]);
   h.lines = q({ purchase_order: [ln('purchase_order', 'po1', 'd1'), ln('purchase_order', 'po2', null)], vendor_bill: [], timesheet_entry: [] });
   h.money = q({ purchase_order: { po1: { amount: 100, currency: 'IDR' }, po2: { amount: 50, currency: 'IDR' } } });
@@ -299,14 +305,22 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/checks');
   });
   it('#3282 splits Issues and Tasks into separate tabs, each with its own count', () => {
-    h.tasks = q([
-      { id: 't1', name: 'Torque the bolts', assignee: null, end_date: null },
-      { id: 't2', name: 'Paint', assignee: null, end_date: null },
-    ]);
+    h.tasks = q(2);
     h.issues = q([{ id: 'i1', type: 'Leak', status: 'Open', severity: 'Low', due_at: null }]);
     renderPage();
     expect(screen.getByRole('tab', { name: /^Issues 1$/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^Tasks 2$/ })).toBeTruthy();
+  });
+  it('#3282 reads the record through the shared record shell: its trail, its sections and the phone back bar', () => {
+    h.project = q({ id: 'p1', name: 'Harbour', client: null, project_manager_id: null });
+    renderPage();
+    expect(screen.getByTestId('record-shell')).toBeTruthy();
+    const trail = screen.getByRole('navigation', { name: 'Record trail' });
+    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+    expect(within(trail).getByRole('link', { name: 'Harbour' })).toHaveAttribute('href', '/projects/p1');
+    expect(within(trail).getByText('WO-0007')).toBeInTheDocument();
+    expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
+    expect(screen.getByTestId('wo-area-select')).toBeTruthy();
   });
   it('#3282 places ResponsiblePersonSection in the Scope tab', () => {
     renderPage();
@@ -556,7 +570,13 @@ describe('WorkOrderDetail', () => {
   it('links an empty scope to the project work orders area', () => {
     h.alloc = q([]);
     renderPage();
-    expect(screen.getByRole('link', { name: 'Allocate lines on the project' }).getAttribute('href')).toBe('/projects/p1/work-orders');
+    expect(screen.getByRole('link', { name: 'Allocate lines on the project' }).getAttribute('href')).toBe('/projects/p1/orders?wo=w1');
+  });
+  it('keeps cost variations and usage warnings reachable from the work order detail areas', async () => {
+    renderPage('cost');
+    expect(screen.getByTestId('wo-cost-variations-stub')).toHaveTextContent('w1');
+    await openArea(/Materials/);
+    expect(screen.getByTestId('wo-usage-warning-stub')).toHaveTextContent('w1');
   });
   it('FR-WORP-027 empty sections say so, never blank', async () => {
     h.alloc = q([]); h.lines = q({}); h.basts = q([]);

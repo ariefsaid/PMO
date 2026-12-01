@@ -42,12 +42,15 @@ export function useWorkOrderIssues(id: string | undefined, enabled = true) {
   });
 }
 
-/** Open tasks (#2531) that name this work order; same key as the project tab's open-task list. */
-export function useWorkOrderOpenTasks(id: string | undefined) {
+/**
+ * #3282: how many live tasks name this work order — the SPK Tasks tab's count, which the tab carries
+ * before it is opened. One head request; the tab's own read starts only when the tab is shown (#3079).
+ */
+export function useWorkOrderTaskCount(id: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
-    queryKey: ['tasks', orgId, 'work-order', id],
-    queryFn: () => repositories.task.listOpenByWorkOrder(id as string),
+    queryKey: ['tasks', orgId, 'work-order-count', id],
+    queryFn: () => repositories.task.countByWorkOrder(id as string),
     enabled: Boolean(orgId) && Boolean(id),
   });
 }

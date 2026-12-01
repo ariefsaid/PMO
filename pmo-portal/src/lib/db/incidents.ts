@@ -131,12 +131,11 @@ export async function listIncidentsPage(input: {
 }
 
 /** Exact count of every incident RLS lets the caller read — a head request, no row bodies ("x of y" denominator). */
-export async function countIncidents(params?: { workOrderId?: string; projectId?: string }): Promise<number> {
-  const query = withFilters(
+export async function countIncidents(scope?: { projectId?: string; workOrderId?: string }): Promise<number> {
+  const { count, error } = await withFilters(
     supabase.from('incident_reports').select('id', { count: 'exact', head: true }),
-    params,
+    scope,
   );
-  const { count, error } = await query;
   if (error) throwWrite(error);
   if (count === null || count === undefined) {
     throw new AppError('The incidents total could not be resolved.', 'COUNT_UNRESOLVED');

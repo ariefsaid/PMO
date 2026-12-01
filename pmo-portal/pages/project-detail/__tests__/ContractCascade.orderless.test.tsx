@@ -348,7 +348,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
 
     const checklist = screen.getByRole('region', { name: 'Billing' });
     expect(checklist).toHaveTextContent('The customer order is still a draft.');
-    expect(within(checklist).getByRole('link', { name: 'Open draft order' })).toHaveAttribute('href', '/projects/p1/contract?wo=wo-draft');
+    expect(within(checklist).getByRole('link', { name: 'Open draft order' })).toHaveAttribute('href', '/projects/p1/contract?wo=wo-draft&action=po');
   });
 
   it('explains a zero billable amount when customer orders have no allocated contract lines', () => {
@@ -361,7 +361,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     expect(checklist).toHaveTextContent('No contract lines are allocated.');
     expect(within(within(checklist).getByTestId('billability-step-order')).getByText('Done')).toBeVisible();
     expect(within(within(checklist).getByTestId('billability-step-allocation')).getByText('Missing')).toBeVisible();
-    expect(within(checklist).getByRole('link', { name: 'Allocate contract lines' })).toHaveAttribute('href', '/projects/p1/contract?wo=wo-1');
+    expect(within(checklist).getByRole('link', { name: 'Allocate contract lines' })).toHaveAttribute('href', '/projects/p1/contract?wo=wo-1&action=allocate');
   });
 
   it('explains a zero billable amount when allocated lines have no accepted quantities', () => {
@@ -373,7 +373,7 @@ describe('ContractCascade orderless invoices (AC-1402)', () => {
     const checklist = screen.getByRole('region', { name: 'Billing' });
     expect(checklist).toHaveTextContent('No accepted quantities.');
     expect(within(within(checklist).getByTestId('billability-step-acceptance')).getByText('Missing')).toBeVisible();
-    expect(within(checklist).getByRole('link', { name: 'Record accepted quantity' })).toHaveAttribute('href', '/projects/p1/contract?wo=wo-1');
+    expect(within(checklist).getByRole('link', { name: 'Record accepted quantity' })).toHaveAttribute('href', '/projects/p1/contract?wo=wo-1&action=delivery');
   });
 
   it('explains that accepted quantities are already claimed when nothing remains to bill', () => {

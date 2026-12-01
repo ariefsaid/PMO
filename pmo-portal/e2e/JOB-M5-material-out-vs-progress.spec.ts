@@ -10,6 +10,7 @@ import { need, ok, ORG_ID, runId, serviceClient, sqlAsOwner } from './support/jo
 import { orgToday } from './support/jobJourney';
 import { roleJobUser } from './support/roleJobUser';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
+import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(180_000);
 
@@ -65,25 +66,20 @@ test('JOB-M5 the Project Manager sees the issued share against the progress shar
     ok('attribution', await stock.rpc('set_cost_attribution', { p_source: 'stock_document', p_ids: [issueId], p_work_order_id: woId, p_discipline_id: null }));
 
     await actor.signIn(page);
-    // Projects → [Contract] → Work orders: the contract the Project Manager reviews.
+    // Projects → [Project] → SPK → [SPK] → Material: the contract the Project Manager reviews.
     await page.goto('/projects');
     await page.getByRole('searchbox', { name: /Search projects/i }).fill(`${run} contract`);
     await page.getByRole('link', { name: new RegExp(`${run} contract`) }).first().click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}`));
-    // The contract area, focused on the work order, holds its card.
-    await page.goto(`/projects/${projectId}/contract?wo=${woId}`);
-    const card = page.getByTestId(`customer-order-${woId}`);
-    await expect(card).toBeVisible({ timeout: 30_000 });
-    // The card says how many items run ahead, before the stock section is opened (FR-MVP-008).
-    await expect(card).toContainText('1 item ahead of progress');
-    // Open its material (the work order's stock section): the warning names the item.
-    await card.getByRole('button', { name: 'Stock for this work order', exact: true }).click();
-    await expect(card.getByText('Items issued ahead of progress: 1')).toBeVisible();
+    await page.goto(`/work-orders/${woId}`);
+    await openWorkOrderArea(page, 'material');
+    const stock = page.getByRole('region', { name: 'Stock for this work order' });
+    await expect(stock.getByRole('status').filter({ hasText: 'Items issued ahead of progress: 1' })).toBeVisible();
     // The warning names the item with its issued share and its lead over progress (40%, stated once above the rows).
-    const warned = card.getByRole('row').filter({ hasText: item.name }).filter({ hasText: '40 points' });
+    const warned = stock.getByRole('status').getByRole('row').filter({ hasText: item.name }).filter({ hasText: '40 points' });
     await expect(warned).toContainText('80%');
-    await expect(card.getByText(/progress \(40%\)/)).toBeVisible();
-    await expect(card.getByRole('table', { name: 'Stock for this work order' }).getByRole('row').filter({ hasText: item.name })).toBeVisible();
+    await expect(stock.getByRole('status').getByText(/progress \(40%\)/)).toBeVisible();
+    await expect(stock.getByRole('table', { name: 'Stock for this work order' }).getByRole('row').filter({ hasText: item.name })).toBeVisible();
   } finally {
     try { await stock.rpc('set_work_order_issue_threshold', { p_threshold_pct: null }); } catch { /* the database is gone mid-run */ }
     const ids = { projectId, woId, boqId, acceptanceId, receiptId, issueId, itemId, siteId };

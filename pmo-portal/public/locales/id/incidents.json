@@ -37,6 +37,13 @@
     "noMatchTitle": "Tidak ada insiden yang cocok dengan filter",
     "noMatchSub": "Coba status lain atau hapus pencarian."
   },
+  "groupBy": {
+    "label": "Kelompokkan berdasarkan",
+    "none": "Tidak ada",
+    "workOrder": "SPK",
+    "noWorkOrder": "Tanpa SPK",
+    "unavailable": "SPK tidak tersedia"
+  },
   "pager": {
     "label": "Halaman",
     "range": "{{from}}–{{to}} dari {{total}}",

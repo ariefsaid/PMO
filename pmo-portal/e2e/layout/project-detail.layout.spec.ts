@@ -71,12 +71,12 @@ registerLayoutSweep({
 
 // ── UIP-005: tab work above the fold. ────────────────────────────────────────────────────────
 
-const projectTabs = ['budget', 'procurement', 'work-orders', 'billing', 'documents', 'history', 'tasks'] as const;
+const projectTabs = ['budget', 'procurement', 'orders', 'billing', 'documents', 'history', 'tasks'] as const;
 type ProjectTab = (typeof projectTabs)[number];
 const projectTabLabels: Record<ProjectTab, string> = {
   budget: 'Budget',
   procurement: 'Procurement',
-  'work-orders': 'Work orders',
+  orders: 'SPK',
   billing: 'Billing',
   documents: 'Documents',
   history: 'History',
@@ -109,11 +109,11 @@ const areaPicker = (page: Page) =>
 const areaTabs = (page: Page) => page.getByRole('tablist', { name: 'Project sections' });
 const areaNav = async (page: Page) => (narrowAreaNav(page) ? areaPicker(page) : areaTabs(page));
 
-/** Area id per test tab; /work-orders and /billing both open the merged Contract area (#1402). */
+/** Area id per project tab; the old work-orders and billing routes remain Contract aliases. */
 const AREA_BY_TAB: Record<ProjectTab, string> = {
   budget: 'budget',
   procurement: 'procurement',
-  'work-orders': 'contract',
+  orders: 'orders',
   billing: 'contract',
   documents: 'documents',
   history: 'overview',
@@ -121,6 +121,7 @@ const AREA_BY_TAB: Record<ProjectTab, string> = {
 };
 const AREA_LABELS: Record<string, string> = {
   overview: 'Overview',
+  orders: 'Customer orders',
   budget: 'Budget',
   procurement: 'Procurement',
   tasks: 'Tasks',
@@ -198,9 +199,8 @@ async function checkTabWork(
   } else if (tab === 'procurement') {
     // Current compact entry point for the old Procurement heading.
     work = panel.getByRole('region', { name: 'Procurement stages', exact: true });
-  } else if (tab === 'work-orders') {
-    // #1402 recomposition: keep the exact Customer orders target reachable in the merged Contract & billing area.
-    work = panel.getByRole('heading', { name: 'Customer orders', exact: true });
+  } else if (tab === 'orders') {
+    work = panel.getByRole('combobox', { name: 'Order', exact: true });
   } else if (tab === 'billing') {
     // #1402 recomposition: keep the exact Claims & down payment target reachable in the merged Contract & billing area.
     work = panel.getByRole('heading', { name: 'Claims & down payment', exact: true });
@@ -250,8 +250,8 @@ async function checkTabWork(
   }
   await page.locator('main').evaluate((el) => { el.scrollTop = 0; });
   await arrivesOnScreen(page, await areaNav(page));
-  if (tab === 'work-orders' || tab === 'billing') {
-    // Both old URLs now open the approved Contract & billing tab (#1402); its exact Contract summary is the shared first-glance target.
+  if (tab === 'billing') {
+    // Billing's legacy deep link opens the Contract area; its Contract summary remains the first-glance target.
     const contractHeading = panel.getByRole('heading', { name: 'Contract', exact: true });
     const contractSummary = panel.getByRole('region', { name: 'Contract', exact: true });
     await arrivesOnScreen(page, contractHeading);
@@ -495,6 +495,21 @@ const WO_BILL = [woBilling(WO_ROWS[0], 60_000, 0, 0), woBilling(WO_ROWS[1], 0, 0
 async function stubWorkOrders(page: Page, bahasa: boolean) {
   await page.route('**/rest/v1/work_orders?**', (r) => (r.request().method() === 'GET' ? r.fulfill({ json: WO_ROWS }) : r.fallback()));
   await page.route('**/rest/v1/work_order_billing?**', (r) => r.fulfill({ json: WO_BILL }));
+  await page.route('**/rest/v1/rpc/project_orders_table', async (r) => {
+    const args = r.request().postDataJSON() as { p_billing?: boolean; p_cost?: boolean };
+    const rows = WO_ROWS.map((order) => {
+      const billing = WO_BILL.find((entry) => entry.work_order_id === order.id)!;
+      const orderNet = order.tax_treatment === 'inclusive' ? order.order_value - Number(order.tax_amount) : order.order_value;
+      return {
+        id: order.id, wo_number: order.wo_number, title: order.title, status: order.status, project_id: WO_PID,
+        project_name: 'Layout project', end_date: order.end_date, disciplineIds: [], progress: null,
+        billing: args.p_billing ? { currency: 'USD', invoiced: billing.invoiced, orderNet, complete: true } : null,
+        cost: args.p_cost ? { currency: 'USD', direct: null, plan: null } : null,
+        openSteps: 0, late: 0,
+      };
+    });
+    await r.fulfill({ json: { rows, disciplines: [], costError: false } });
+  });
   await page.route('**/rest/v1/external_domain_ownership?**', (r) =>
     r.fulfill({ json: [{ id: 'own-1', org_id: WO_ORG, external_tier: 'erpnext', domain: 'revenue' }] }));
   // The Invoice action needs a project client; the seed project has one, this only guarantees it on READ.
@@ -515,9 +530,9 @@ test('@layout AC-BWO-004: English at 1024px, 1280px and 1440px — Invoice is in
   await stubWorkOrders(page, false);
   await page.setViewportSize({ width: 1024, height: 900 });
   await signIn(page, 'finance@acme.test');
-  await page.goto(`/projects/${WO_PID}/work-orders`);
-  // #1402 copy: English invoice action ships as "Raise invoice"; same action/geometry oracle.
-  const names = { invoice: 'Raise invoice', region: 'Customer orders', billableDetail: 'View details for WO-2610070002' };
+  await page.goto(`/projects/${WO_PID}/orders`);
+  // #3283 moves the invoice action into the selected SPK's row menu on the Orders board.
+  const names = { invoice: 'Raise invoice', workOrderNumber: 'WO-2610070002' };
   await assertWorkOrderInvoiceContainment(page, names);
   for (const width of [1280, 1440] as const) {
     await page.setViewportSize({ width, height: 900 });
@@ -530,9 +545,9 @@ test('@layout AC-BWO-004: Bahasa Indonesia at 1024px and 1440px — Invoice is i
   await stubWorkOrders(page, true);
   await page.setViewportSize({ width: 1024, height: 900 });
   await signIn(page, 'finance@acme.test');
-  await page.goto(`/projects/${WO_PID}/work-orders`);
+  await page.goto(`/projects/${WO_PID}/orders`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'id', { timeout: 60_000 });
-  const names = { invoice: 'Tagih', region: 'Pesanan pelanggan', billableDetail: 'Lihat detail WO-2610070002' };
+  const names = { invoice: 'Buat invoice', workOrderNumber: 'WO-2610070002' };
   await assertWorkOrderInvoiceContainment(page, names);
   await page.setViewportSize({ width: 1440, height: 900 });
   await waitForFonts(page);

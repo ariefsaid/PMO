@@ -1,9 +1,8 @@
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
-import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Card,
   ListPage,
   FilterBar,
   ListState,
@@ -13,6 +12,7 @@ import {
   useToast,
   Button,
   Icon,
+  SelectField,
   type Column,
   type RowMenuItem,
   type FilterBarFilter,
@@ -22,6 +22,7 @@ import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useIncidentsPage, useIncidentsExportAll, useIncidentMutations, useAssigneeOptions } from '@/src/hooks/useIncidents';
 import { useIssueClosingReportSettings } from '@/src/hooks/useIssueClosingReport';
+import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { trackFilterApplied } from '@/src/lib/analytics';
 import { INCIDENTS_PAGE_SIZE, type IncidentRow, type IncidentStatus } from '@/src/lib/db/incidents';
@@ -36,6 +37,16 @@ import { IncidentFormModal } from '@/components/IncidentFormModal';
 type StatusFilter = 'All' | IncidentStatus;
 const STATUS_FILTERS: StatusFilter[] = ['All', 'Open', 'Investigating', 'Closed'];
 
+// Severity (`severityVariant`) and workflow status (`workflowVariant`) tints come
+// from the single status registry (`src/lib/status/statusVariants.ts`). Per the
+// Freed-Blue Status Rule, Low = neutral, Medium/High = amber `warn`, Critical = red
+// `lost`; Open = neutral grey `progress` (NOT the action-blue), Investigating =
+// `progress`, Closed = neutral. The distinct LABEL carries identity (never colour-only).
+//
+// The workflow transition machinery (NEXT_STATUS / TRANSITION_COPY) lives in the shared
+// `src/lib/incidents/transitions.ts` so the list and the `/incidents/:id` detail page (CW-4a)
+// advance the lifecycle the same way; the File/Edit form is the shared `IncidentFormModal`.
+
 /** Pending status transition (drives the confirm dialog). */
 interface TransitionTarget {
   incident: IncidentRow;
@@ -43,20 +54,20 @@ interface TransitionTarget {
 }
 
 export interface IncidentsListProps {
-  /** When set, scopes the list, export and create modal to this work order (SPK Issues tab). */
-  workOrderId?: string;
-  /** Parent project id for defaulting project_id when filing an incident from a scoped tab. */
-  projectId?: string;
-  /** Embedded mode (inside a record tab): renders inside a Card instead of a full ListPage. */
+  scope?: { projectId?: string; workOrderId?: string };
   embedded?: boolean;
+  onCountChange?: (count: number | null) => void;
 }
 
-export const IncidentsList: React.FC<IncidentsListProps> = ({ workOrderId, projectId, embedded = false }) => {
+type IncidentGroupBy = 'none' | 'workOrder';
+
+export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = false, onCountChange }) => {
   const { t: tStatus } = useTranslation('status');
   const { t } = useTranslation('incidents');
   const may = usePermission();
   const { realRole } = useEffectiveRole();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   const { create, update, transition, remove } = useIncidentMutations();
   const exportAll = useIncidentsExportAll();
@@ -74,27 +85,45 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ workOrderId, proje
   const setPage = (next: number, options?: { replace?: boolean }) =>
     setFilter('page', next > 1 ? String(next) : '', options);
 
-  const effectiveProjectId = workOrderId ? undefined : (values.project || projectId || undefined);
+  const projectId = scope?.projectId || values.project || undefined;
+  const workOrderId = scope?.workOrderId;
   const { list, allTotal } = useIncidentsPage({
     page,
     pageSize: INCIDENTS_PAGE_SIZE,
     status: statusFilter || undefined,
     search: search.trim() || undefined,
     overdue: overdueOnly || undefined,
-    projectId: effectiveProjectId,
+    projectId,
     workOrderId,
   });
+  const workOrders = useProjectWorkOrders(scope?.projectId ?? '', Boolean(scope?.projectId));
+  const workOrderLabels = useMemo(() => new Map((workOrders.data ?? []).map((workOrder) => [
+    workOrder.id,
+    workOrder.wo_number ? `${workOrder.wo_number} · ${workOrder.title}` : workOrder.title,
+  ])), [workOrders.data]);
+  const groupBy: IncidentGroupBy = scope?.projectId && searchParams.get('group') === 'workOrder' ? 'workOrder' : 'none';
+  const setGroupBy = useCallback((nextGroup: IncidentGroupBy) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (nextGroup === 'workOrder') next.set('group', 'workOrder');
+      else next.delete('group');
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
   const { data, isPending, isError, refetch } = list;
   const rows = data?.rows;
   const total = data?.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / INCIDENTS_PAGE_SIZE));
+  useEffect(() => {
+    onCountChange?.(allTotal ?? null);
+  }, [allTotal, onCountChange]);
   // Deleting the last row of the last page leaves an empty page behind: step back (a correction,
   // not a choice — it replaces so Back keeps the page the user actually came from). setPage's
   // identity changes every render by design (URL-backed filter setters are render-local); the
-  // guard stops the write once page <= lastPage, so a per-render re-run is harmless.
+  // guard stops the write once page ≤ lastPage, so a per-render re-run is harmless.
   useEffect(() => {
     if (data && page > lastPage) setPage(lastPage, { replace: true });
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- setPage's identity changes every render by design (URL-backed filter setters are render-local); the guard stops the write once page <= lastPage, so a per-render re-run is harmless.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- setPage's identity changes every render by design (URL-backed filter setters are render-local); the guard stops the write once page ≤ lastPage, so a per-render re-run is harmless.
   }, [data, page, lastPage]);
 
   // Modal: null = closed; { incident: null } = create; { incident } = edit.
@@ -258,44 +287,83 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ workOrderId, proje
     }
   };
 
-  const filterBar = state !== 'loading' ? (
-    <FilterBar
-      searchKey="q"
-      searchLabel={t('search', 'Search incidents')}
-      searchSurface="incidents-list"
-      module="incidents"
-      filters={filters}
-      values={{ ...values, q: searchInput }}
-      onChange={(key, value) => key === 'q' ? setSearch(value) : handleFilterChange(key, value)}
-      onClear={() => {
-        // clear() removes every URL key including `page`, so the reset is implied.
-        clear();
-      }}
-      shown={data ? total : 0}
-      total={data ? (allTotal ?? total) : 0}
-    />
-  ) : null;
-
-  const exportButton = state !== 'loading' ? (
-    // #1991: the page holds ONE server page; Export still delivers EVERY incident matching
-    // the current status/search, read at click time.
-    <ExportAllButton
-      entity="Incidents"
-      columns={columns}
-      hasRows={total > 0}
-      fetchRows={() => exportAll.mutateAsync({
-        status: statusFilter || undefined,
-        search: searchInput.trim() || undefined,
-        overdue: overdueOnly || undefined,
-        projectId: effectiveProjectId,
-        workOrderId,
-      })}
-    />
-  ) : null;
-
-  const body = (
-    <>
-      {!embedded && values.project && (
+  return (
+    <ListPage
+      title={t('title', 'Incidents')}
+      primaryAction={
+        closingReportSettings?.enabled ? (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => navigate('/incidents/closing-time')}
+              data-testid="incidents-closing-report-btn"
+            >
+              <Icon name="reports" />
+              {t('viewClosingReport', 'Closing-time report')}
+            </Button>
+            {canCreate && (
+              <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
+                <Icon name="plus" />
+                {t('file', 'File incident')}
+              </Button>
+            )}
+          </div>
+        ) : canCreate ? (
+          <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
+            <Icon name="plus" />
+            {t('file', 'File incident')}
+          </Button>
+        ) : null
+      }
+      filters={
+        state !== 'loading' && (
+          <FilterBar
+            searchKey="q"
+            searchLabel={t('search', 'Search incidents')}
+            // search_used analytics (2026-07-13 wiring plan): c002a54a4's FilterBar adoption
+            // dropped these two props; restored so the incidents search reports again.
+            searchSurface="incidents-list"
+            module="incidents"
+            filters={filters}
+            values={{ ...values, q: searchInput }}
+            onChange={(key, value) => key === 'q' ? setSearch(value) : handleFilterChange(key, value)}
+            onClear={() => {
+              // clear() removes every URL key including `page`, so the reset is implied.
+              clear();
+            }}
+            shown={data ? total : 0}
+            total={data ? (allTotal ?? total) : 0}
+          />
+        )
+      }
+      exportAction={
+        state !== 'loading' && (
+          // #1991: the page holds ONE server page; Export still delivers EVERY incident matching
+          // the current status/search, read at click time.
+          <ExportAllButton
+            entity="Incidents"
+            columns={columns}
+            hasRows={total > 0}
+            fetchRows={() => exportAll.mutateAsync({ status: statusFilter || undefined, search: searchInput.trim() || undefined, overdue: overdueOnly || undefined, projectId, workOrderId })}
+          />
+        )
+      }
+      secondaryFilter={scope?.projectId && !scope?.workOrderId ? (
+        <SelectField
+          label={t('groupBy.label', 'Group by')}
+          value={groupBy}
+          onChange={(value) => setGroupBy(value as IncidentGroupBy)}
+          options={[
+            { value: 'none', label: t('groupBy.none', 'None') },
+            { value: 'workOrder', label: t('groupBy.workOrder', 'SPK') },
+          ]}
+          wrapperClassName="min-w-[150px] gap-1"
+          aria-label={t('groupBy.label', 'Group by')}
+        />
+      ) : null}
+      headingLevel={embedded ? 2 : 1}
+    >
+      {values.project && !scope?.projectId && (
         <div className="mb-4 flex items-center justify-between gap-3 text-control">
           <span>{t('projectScope', 'Project incidents')}</span>
           <Button variant="ghost" size="sm" onClick={() => setFilters({ project: '', page: '' })}>
@@ -303,8 +371,9 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ workOrderId, proje
           </Button>
         </div>
       )}
+      {/* Body */}
       {state === 'loading' && (
-        <div className={embedded ? 'px-[var(--panel-inset)] pb-[var(--panel-inset)]' : 'rounded-lg border border-border bg-card'}>
+        <div className="rounded-lg border border-border bg-card">
           <ListState variant="loading" shape="table" columns={5} rows={6} />
         </div>
       )}
@@ -335,25 +404,56 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ workOrderId, proje
         />
       )}
 
-      {state === undefined && (
-        <DataTable<IncidentRow>
-          rows={rows ?? []}
-          columns={columns}
-          rowKey={(i) => i.id}
-          onActivate={(i) => navigate(`/incidents/${i.id}`)}
-          rowHref={(i) => `/incidents/${i.id}`}
-          rowLabel={(i) => t('openRow', 'Open {{type}}', { type: i.type })}
-          rowMenu={canRowWrite ? rowMenuOrNone : undefined}
-          state={(rows ?? []).length === 0 ? 'empty' : undefined}
-          emptyTitle={t('empty.noMatchTitle', 'No incidents match your filters')}
-          emptySub={t('empty.noMatchSub', 'Try a different status or clear the search.')}
-          emptyAction={{ label: t('action.clearFilters', 'Clear filters'), onClick: () => clear() }}
-          tableId="incidents-table"
-        />
-      )}
+      {state === undefined && (() => {
+        const activate = (incident: IncidentRow) => navigate(`/incidents/${incident.id}`);
+        const table = (tableRows: IncidentRow[], tableId: string) => (
+          <DataTable<IncidentRow>
+            rows={tableRows}
+            columns={columns}
+            rowKey={(i) => i.id}
+            // Rows open their routable detail page; RLS scopes which records it can read.
+            onActivate={activate}
+            rowHref={(i) => `/incidents/${i.id}`}
+            rowLabel={(i) => t('openRow', 'Open {{type}}', { type: i.type })}
+            rowMenu={canRowWrite ? rowMenuOrNone : undefined}
+            state={tableRows.length === 0 ? 'empty' : undefined}
+            emptyTitle={t('empty.noMatchTitle', 'No incidents match your filters')}
+            emptySub={t('empty.noMatchSub', 'Try a different status or clear the search.')}
+            emptyAction={{ label: t('action.clearFilters', 'Clear filters'), onClick: () => clear() }}
+            tableId={tableId}
+          />
+        );
+        if (groupBy !== 'workOrder') return table(rows ?? [], 'incidents-table');
+
+        const buckets = new Map<string, IncidentRow[]>();
+        for (const incident of rows ?? []) {
+          const key = incident.work_order_id ?? '';
+          buckets.set(key, [...(buckets.get(key) ?? []), incident]);
+        }
+        if (buckets.size === 0) return table([], 'incidents-table');
+
+        const noWorkOrder = t('groupBy.noWorkOrder', 'No SPK');
+        return [...buckets.entries()]
+          .sort(([a], [b]) => (workOrderLabels.get(a) ?? (a ? t('groupBy.unavailable', 'SPK unavailable') : noWorkOrder))
+            .localeCompare(workOrderLabels.get(b) ?? (b ? t('groupBy.unavailable', 'SPK unavailable') : noWorkOrder)))
+          .map(([workOrderKey, groupRows]) => {
+            const groupLabel = workOrderKey
+              ? workOrderLabels.get(workOrderKey) ?? t('groupBy.unavailable', 'SPK unavailable')
+              : noWorkOrder;
+            const safeId = workOrderKey.replace(/[^a-zA-Z0-9_-]/g, '') || 'none';
+            return (
+              <section key={workOrderKey || 'none'} className="mt-4" aria-labelledby={`incident-group-${safeId}`}>
+                <h2 id={`incident-group-${safeId}`} className="mb-2 text-base font-semibold">
+                  {groupLabel}<span className="ml-2 text-sm font-normal text-muted-foreground">{groupRows.length}</span>
+                </h2>
+                {table(groupRows, `incidents-table-${safeId}`)}
+              </section>
+            );
+          });
+      })()}
 
       {state === undefined && total > INCIDENTS_PAGE_SIZE && (
-        <nav aria-label={t('pager.label', 'Pages')} className={embedded ? 'flex items-center justify-between gap-3 px-[var(--panel-inset)] py-3 text-control tabular-nums' : 'mt-3 flex items-center justify-between gap-3 text-control tabular-nums'}>
+        <nav aria-label={t('pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
           <span>{t('pager.range', '{{from}}–{{to}} of {{total}}', { from: (page - 1) * INCIDENTS_PAGE_SIZE + 1, to: Math.min(page * INCIDENTS_PAGE_SIZE, total), total })}</span>
           <span className="flex gap-2">
             <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label={t('pager.prev', 'Previous page')}>
@@ -370,8 +470,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ workOrderId, proje
       {formTarget && (
         <IncidentFormModal
           incident={formTarget.incident}
-          defaultProjectId={projectId || values.project || undefined}
-          defaultWorkOrderId={workOrderId}
+          defaultProjectId={scope?.projectId || values.project || undefined}
           onClose={() => setFormTarget(null)}
           onCreate={(input) => create.mutateAsync(input)}
           onCreated={(_row, input) => {
@@ -417,64 +516,6 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ workOrderId, proje
         onConfirm={onDeleteConfirm}
         onCancel={() => setDeleteTarget(null)}
       />
-    </>
-  );
-
-  if (embedded) {
-    return (
-      <Card className="min-w-0 overflow-hidden" data-testid="wo-issues-list">
-        <div className="flex flex-col gap-3 p-[var(--panel-inset)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-page font-bold tracking-[-0.02em]">{t('title', 'Incidents')}</h2>
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {exportButton}
-              {canCreate && (
-                <Button variant="primary" size="sm" onClick={() => setFormTarget({ incident: null })}>
-                  <Icon name="plus" />
-                  {t('file', 'File incident')}
-                </Button>
-              )}
-            </div>
-          </div>
-          {filterBar}
-        </div>
-        {body}
-      </Card>
-    );
-  }
-
-  return (
-    <ListPage
-      title={t('title', 'Incidents')}
-      primaryAction={
-        closingReportSettings?.enabled ? (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => navigate('/incidents/closing-time')}
-              data-testid="incidents-closing-report-btn"
-            >
-              <Icon name="reports" />
-              {t('viewClosingReport', 'Closing-time report')}
-            </Button>
-            {canCreate && (
-              <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
-                <Icon name="plus" />
-                {t('file', 'File incident')}
-              </Button>
-            )}
-          </div>
-        ) : canCreate ? (
-          <Button variant="primary" onClick={() => setFormTarget({ incident: null })}>
-            <Icon name="plus" />
-            {t('file', 'File incident')}
-          </Button>
-        ) : null
-      }
-      filters={filterBar}
-      exportAction={exportButton}
-    >
-      {body}
     </ListPage>
   );
 };

@@ -7,6 +7,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import { requireServiceRoleKey, signIn } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
+import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(240_000);
 const note = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
@@ -159,14 +160,13 @@ test('AC-SSW-001 a keeper moves client stock through a yard and staging to a wor
   expect(rows.find((r) => r.item_code === item.code && r.warehouse_code === yard.code)?.on_site_qty).toBe('2');
   expect(rows.find((r) => r.item_code === item.code && r.warehouse_code === staging.code)).toMatchObject({ on_site_qty: '1', issued_qty: '3', issued_value: '0.00' });
 
-  await page.goto(`/projects/${SEED_PROJECT_ID}/contract?wo=${workOrderId}`);
-  const card = page.getByTestId(`customer-order-${workOrderId}`);
-  await expect(card).toBeVisible();
-  await card.getByRole('button', { name: 'Stock for this work order' }).click();
-  const row = card.getByRole('row').filter({ hasText: staging.code });
+  await page.goto(`/work-orders/${workOrderId}`);
+  await openWorkOrderArea(page, 'material');
+  const stock = page.getByRole('region', { name: 'Stock for this work order' });
+  const row = stock.getByRole('row').filter({ hasText: staging.code });
   await expect(row).toContainText(tagName);
   await expect(row.getByRole('cell').nth(4)).toContainText('3');
   await expect(row.getByRole('cell').nth(5)).toContainText('1');
-  await captures(page, 'work-order-stock-balance', card.getByText(staging.code).first());
-  await captures(page, 'work-order-stock-values', card.getByText(staging.code).first());
+  await captures(page, 'work-order-stock-balance', stock.getByText(staging.code).first());
+  await captures(page, 'work-order-stock-values', stock.getByText(staging.code).first());
 });

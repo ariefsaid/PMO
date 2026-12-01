@@ -37,6 +37,13 @@
     "noMatchTitle": "No incidents match your filters",
     "noMatchSub": "Try a different status or clear the search."
   },
+  "groupBy": {
+    "label": "Group by",
+    "none": "None",
+    "workOrder": "SPK",
+    "noWorkOrder": "No SPK",
+    "unavailable": "SPK unavailable"
+  },
   "pager": {
     "label": "Pages",
     "range": "{{from}}–{{to}} of {{total}}",

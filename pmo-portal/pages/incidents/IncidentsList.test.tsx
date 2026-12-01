@@ -85,7 +85,7 @@ describe('#3282 IncidentsList embedded work-order scope', () => {
       <QueryClientProvider client={makeTestQueryClient()}>
         <ToastProvider>
           <MemoryRouter initialEntries={['/work-orders/w1/issues']}>
-            <IncidentsList workOrderId="w1" projectId="p1" embedded />
+            <IncidentsList scope={{ workOrderId: 'w1', projectId: 'p1' }} embedded />
           </MemoryRouter>
         </ToastProvider>
       </QueryClientProvider>,
