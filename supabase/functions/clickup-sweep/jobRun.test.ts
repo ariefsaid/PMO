@@ -10,10 +10,10 @@ const { summarizeClickupSweep } = await import('./index.ts');
 const SECRET = 'synthetic-sweep-secret';
 
 async function run(env: Record<string, string>): Promise<{ res: Response; events: Record<string, any>[] }> {
-  const events: Record<string, any>[] = [];
+  const sent: Record<string, any>[] = []; // job_run + the OTLP log chain / span batch on the same mocked fetch
   const origFetch = globalThis.fetch;
   globalThis.fetch = ((_u: unknown, init: RequestInit) => {
-    events.push(JSON.parse(String(init.body)));
+    sent.push(JSON.parse(String(init.body)));
     return Promise.resolve(new Response('{}'));
   }) as typeof fetch;
   const keys = ['POSTHOG_PROJECT_KEY', ...Object.keys(env)];
@@ -22,7 +22,9 @@ async function run(env: Record<string, string>): Promise<{ res: Response; events
   for (const [k, v] of Object.entries(env)) Deno.env.set(k, v);
   try {
     const req = new Request('http://x', { method: 'POST', headers: { Authorization: `Bearer ${SECRET}` }, body: '{}' });
-    return { res: await served!(req), events };
+    // `events` keeps reading the job_run events only: a failed run now also exports the OTLP log
+    // chain + span batch on the same mocked fetch (server telemetry, spec server-telemetry.spec.md).
+    return { res: await served!(req), events: sent.filter((s) => s.event === 'job_run') };
   } finally {
     globalThis.fetch = origFetch;
     for (const [k, v] of prior) v === undefined ? Deno.env.delete(k) : Deno.env.set(k, v);
