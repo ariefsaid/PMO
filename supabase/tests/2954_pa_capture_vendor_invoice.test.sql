@@ -2,6 +2,7 @@
 -- Migration under test: 2954_pa_capture_vendor_invoice.sql (capture_vendor_invoice records the bill before the step for this role).
 -- MUTATION NOTES: make mut:pa_bill_first false (step before bill for everyone) -> tests 1-3,5 red (PA_INVOICED_NEEDS_BILL);
 --   make v_bill_first always true -> the manager tests red (a manager could capture);
+--   drop the mut:pa_active line -> 0173 AC-AMG-001 red (the inner functions also gate, so the case below stays green);
 --   drop the mut:pa_trailing_step line -> the Cancelled-purchase tests red (a bill lands on a cancelled purchase).
 begin;
 create extension if not exists pgtap;
@@ -28,7 +29,7 @@ insert into procurements (id, org_id, project_id, title, status, currency, reque
 select ('29540000-0000-0000-0000-0000000000c' || n)::uuid, '29540000-0000-0000-0000-00000000000a', '29540000-0000-0000-0000-000000000081',
        'Received ' || n, 'Received', 'IDR', '29540000-0000-0000-0000-0000000000a2', '29540000-0000-0000-0000-0000000000d1',
        '29540000-0000-0000-0000-0000000000a3', 1000, 1000, 'PR-CVI-' || n
-  from generate_series(1, 6) n;
+  from generate_series(1, 7) n;
 update procurements set status = 'Cancelled' where id = '29540000-0000-0000-0000-0000000000c6';
 
 create function pg_temp.act(p text) returns void language sql as $$ select set_config('request.jwt.claims', json_build_object('sub', '29540000-0000-0000-0000-0000000000' || p, 'role', 'authenticated')::text, true) $$;
@@ -65,8 +66,16 @@ select throws_ok($$ select capture_vendor_invoice('29540000-0000-0000-0000-00000
 select pg_temp.act('a4');
 select throws_ok($$ select capture_vendor_invoice('29540000-0000-0000-0000-0000000000c5', 'Received', current_date, 'INV-CVI-5', 1000, null, 'exclusive', 0) $$, '42501', null,
   'AC-PAR-013 an Engineer job role cannot use the one-step capture');
+-- An offboarded Project Administrator is refused, with the active-member message, and leaves no bill.
 reset role;
-select is((select count(*)::int from procurement_invoices where procurement_id in ('29540000-0000-0000-0000-0000000000c4', '29540000-0000-0000-0000-0000000000c5')), 0,
+update profiles set status = 'disabled' where id = '29540000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+select pg_temp.act('a1');
+select throws_ok($$ select capture_vendor_invoice('29540000-0000-0000-0000-0000000000c7', 'Received', current_date, 'INV-CVI-7', 1000, null, 'exclusive', 0) $$, '42501',
+  'your account is not an active member of this organisation, so it cannot write — an offboarded or suspended account is refused even while its session token is still valid',
+  'AC-PAR-019 an inactive Project Administrator cannot record a supplier bill');
+reset role;
+select is((select count(*)::int from procurement_invoices where procurement_id in ('29540000-0000-0000-0000-0000000000c4', '29540000-0000-0000-0000-0000000000c5', '29540000-0000-0000-0000-0000000000c7')), 0,
   'AC-PAR-013 a refused capture leaves no bill');
 
 select * from finish();

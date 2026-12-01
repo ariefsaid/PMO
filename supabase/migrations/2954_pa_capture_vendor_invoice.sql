@@ -18,6 +18,7 @@ declare
                           and public.actor_holds_job_role('project_administrator');                      -- mut:pa_bill_first
 begin
   perform public.assert_not_light();
+  perform public.assert_is_active_member();  -- this body writes (the note below), so it carries the gate itself (0173)  -- mut:pa_active
   if not v_bill_first then
     perform transition_procurement(p_procurement_id, 'Vendor Invoiced'::procurement_status, p_notes);
   end if;
