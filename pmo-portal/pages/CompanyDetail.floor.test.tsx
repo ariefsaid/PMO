@@ -121,6 +121,7 @@ beforeEach(() => {
 describe('company record floor controls', () => {
   it('floor: Primary contact name opens that contact record', () => {
     renderPage();
+    fireEvent.click(screen.getByRole('tab', { name: /^Contacts/ }));
     fireEvent.click(screen.getByRole('link', { name: 'Open Test Contact' }));
     expect(screen.getByText('Contact page ct1')).toBeInTheDocument();
   });

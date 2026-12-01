@@ -781,6 +781,8 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
       {
         id: 't1',
         name: 'Order the flange samples',
+        project_id: 'p1',
+        meeting_id: 'm1',
         status: 'To Do',
         assignee: { id: 'peer-1', full_name: 'Project manager' },
         end_date: null,
