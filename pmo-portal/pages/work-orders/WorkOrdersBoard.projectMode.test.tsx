@@ -166,7 +166,7 @@ describe('project WorkOrdersBoard', () => {
     renderBoard();
 
     await userEvent.click(screen.getByRole('button', { name: 'Row actions' }));
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit draft BAST' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /Edit draft BAST/ }));
 
     expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/contract?wo=wo-1&action=editAcceptance&acceptance=bast-1');
   });

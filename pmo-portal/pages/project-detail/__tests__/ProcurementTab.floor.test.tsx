@@ -75,7 +75,7 @@ describe('ProcurementTab floor', () => {
     renderTab();
     expect(screen.getByText('Cable trays')).toBeInTheDocument();
 
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search procurement' }), 'Inverters');
+    await userEvent.type(screen.getByRole('searchbox', { name: /Search procurements?/i }), 'Inverters');
     expect(screen.getByText('Inverters')).toBeInTheDocument();
     expect(screen.queryByText('Cable trays')).not.toBeInTheDocument();
   });
@@ -145,7 +145,7 @@ describe('ProcurementTab floor', () => {
     procState.data = [];
     renderTab();
 
-    await userEvent.click(screen.getByRole('button', { name: 'New procurement' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'New procurement' })[0]);
 
     expect(screen.getByTestId('route')).toHaveTextContent('/procurement/new?project=p1');
   });
