@@ -127,6 +127,12 @@ describe('#1991 listIncidentsPage (server-side status filter, search, paging)', 
     expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
   });
 
+  it('#3282 limits a work-order-scoped register to the selected work order', async () => {
+    h.result.value = { data: [], error: null, count: 0 };
+    await listIncidentsPage({ page: 1, pageSize: 50, workOrderId: 'w1' });
+    expect(h.calls.eq).toContainEqual(['work_order_id', 'w1']);
+  });
+
   it('applies the status filter and the escaped type/location search on the server', async () => {
     h.result.value = { data: [], error: null, count: 0 };
     await listIncidentsPage({ page: 1, pageSize: 50, status: 'Closed', search: ' 100%_"x ' });
@@ -169,6 +175,12 @@ describe('#1991 countIncidents (unfiltered total, head count, no row bodies)', (
     h.result.value = { data: null, error: null, count: 7 };
     await expect(countIncidents()).resolves.toBe(7);
     expect(h.calls.select).toContainEqual(['id', { count: 'exact', head: true }]);
+  });
+
+  it('#3282 scopes head count to a work order when workOrderId is given', async () => {
+    h.result.value = { data: null, error: null, count: 3 };
+    await expect(countIncidents({ workOrderId: 'w1' })).resolves.toBe(3);
+    expect(h.calls.eq).toContainEqual(['work_order_id', 'w1']);
   });
 });
 

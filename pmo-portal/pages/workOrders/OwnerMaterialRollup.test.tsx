@@ -108,7 +108,7 @@ describe('AC-008 OwnerMaterialRollup', () => {
     expect(within(a).getByTestId('omr-loc-requested')).toHaveTextContent('70%');
     expect(within(a).getByTestId('omr-loc-received')).toHaveTextContent('33.5%');
     expect(within(a).getByTestId('omr-location-step')).toHaveTextContent('Prepared · 20%');
-    expect(within(a).getByRole('link', { name: 'Open stages' })).toHaveAttribute('href', '/work-orders/w1?section=s1#wo-material');
+    expect(within(a).getByRole('link', { name: 'Open stages' })).toHaveAttribute('href', '/work-orders/w1/material?section=s1');
     expect(within(screen.getByTestId('omr-location-s2')).getByTestId('omr-location-step')).toHaveTextContent('Not started');
     await userEvent.click(screen.getByRole('button', { name: 'Hide locations of PO-77' }));
     expect(screen.getByTestId('where')).not.toHaveTextContent('open=');

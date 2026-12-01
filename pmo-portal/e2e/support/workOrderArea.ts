@@ -2,7 +2,7 @@
 // by its tab on a wide screen or the area picker on a phone. The goal of the journey is unchanged by this step.
 import { expect, type Page } from '@playwright/test';
 
-export type WorkOrderArea = 'scope' | 'cost' | 'billing' | 'material' | 'checks' | 'documents' | 'issues';
+export type WorkOrderArea = 'scope' | 'cost' | 'billing' | 'material' | 'checks' | 'documents' | 'issues' | 'tasks';
 
 export async function openWorkOrderArea(page: Page, area: WorkOrderArea): Promise<void> {
   const tab = page.locator(`#wo-tab-${area}`);

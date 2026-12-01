@@ -63,6 +63,9 @@ vi.mock('./work-order-detail/ConsumablePlanSection', () => ({
 // #2885: the stock panel has its own test (WorkOrderStockBalance.test.tsx); here only that the page carries it for THIS work order
 vi.mock('./stock/WorkOrderStockBalance', () => ({ WorkOrderStockBalance: (p: { workOrderId: string; currency: string }) => <div data-testid="wo-stock-stub">{`${p.workOrderId}|${p.currency}`}</div> }));
 vi.mock('./work-order-detail/InspectionsSection', () => ({ InspectionsSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="inspections-section">{workOrderId}</div> }));
+vi.mock('./work-order-detail/ResponsiblePersonSection', () => ({ ResponsiblePersonSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="responsible-person-stub">{workOrderId}</div> }));
+vi.mock('./project-detail/tabs/TasksTab', () => ({ default: (p: { projectId: string; workOrderId?: string }) => <div data-testid="wo-tasks-tab-stub">{`${p.projectId}|${p.workOrderId ?? ''}`}</div> }));
+vi.mock('./incidents/IncidentsList', () => ({ IncidentsList: (p: { projectId?: string; workOrderId?: string; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.projectId ?? ''}|${p.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }));
 
 vi.mock('./work-order-detail/ClientMaterialSection', () => ({
   ClientMaterialSection: (p: { workOrderId: string; allocationOptions: Array<{ value: string; label: string }> }) =>
@@ -89,8 +92,21 @@ const CurrentLocation: React.FC = () => {
 
 const WO = { id: 'w1', project_id: 'p1', wo_number: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR', order_value: 1500000, client_po_number: 'PO-9' };
 const ln = (source: string, id: string, disciplineId: string | null) => ({ source, recordId: id, projectId: 'p1', workOrderId: 'w1', disciplineId, occurredOn: '2026-02-01', reference: id, quantity: null, quantityUnit: null });
-/** Opens the page, or one of its areas by its address (`#wo-cost`), as a shared link or Back does. */
-const renderPage = (area?: string) => render(<QueryClientProvider client={makeTestQueryClient()}><ToastProvider><MemoryRouter initialEntries={[`/work-orders/w1${area ? `#wo-${area}` : ''}`]}><Routes><Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /></>} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
+/** Opens the page at a full router entry (path, query, or legacy hash). */
+const renderEntry = (entry: string) => render(
+  <QueryClientProvider client={makeTestQueryClient()}>
+    <ToastProvider>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/work-orders/:id/:area" element={<><WorkOrderDetail /><CurrentLocation /></>} />
+          <Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /></>} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>
+  </QueryClientProvider>,
+);
+/** Opens the page, or one of its areas by its path segment (`/work-orders/w1/cost`). */
+const renderPage = (area?: string) => renderEntry(`/work-orders/w1${area ? `/${area}` : ''}`);
 /** A person opens an area by its tab. */
 const openArea = (name: RegExp) => userEvent.click(screen.getByRole('tab', { name }));
 
@@ -253,7 +269,7 @@ describe('WorkOrderDetail', () => {
       expect(prefetch.mock.calls.map(([o]) => o.queryKey[0]).sort()).toEqual(['cost-disciplines', 'work-order-cost-lines', 'work-order-plan-vs-actual']);
     } finally { h.orgId = undefined; }
   });
-  it('#1126 one area shows at a time; a tab opens another and the address keeps it for Back and sharing', async () => {
+  it('#1126/#3282 one area shows at a time; a tab opens another and the path segment keeps it for Back and sharing', async () => {
     renderPage();
     expect(screen.getByRole('tab', { name: /Site and scope/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('scope-pct-b1')).toBeTruthy();
@@ -261,18 +277,40 @@ describe('WorkOrderDetail', () => {
     await openArea(/^Billing/);
     expect(screen.getByTestId('billing-invoiced')).toBeTruthy();
     expect(screen.queryByTestId('scope-pct-b1')).toBeNull();
-    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1#wo-billing');
+    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/billing');
   });
-  it('#1126 an earlier link to inspections or close-out lands on the area that now holds both', () => {
-    renderPage('closeout');
+  it('#3282 redirects legacy #wo-<area> hash links and aliases to canonical path segments while keeping query params', () => {
+    const r1 = renderEntry('/work-orders/w1?section=s1#wo-material');
+    h.stock = true;
+    r1.unmount();
+    const r2 = renderEntry('/work-orders/w1?section=s1#wo-material');
+    expect(screen.getByRole('tab', { name: /^Materials/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/material?section=s1');
+    r2.unmount();
+
+    const r3 = renderEntry('/work-orders/w1#wo-closeout');
     expect(screen.getByRole('tab', { name: /Inspections and close-out/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('inspections-section')).toBeTruthy();
+    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/checks');
+    r3.unmount();
+
+    renderEntry('/work-orders/w1/inspections');
+    expect(screen.getByRole('tab', { name: /Inspections and close-out/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/checks');
   });
-  it('#1126 the issues and tasks tab says how many are open before it is opened', () => {
-    h.tasks = q([{ id: 't1', name: 'Torque the bolts', assignee: null, end_date: null }]);
+  it('#3282 splits Issues and Tasks into separate tabs, each with its own count', () => {
+    h.tasks = q([
+      { id: 't1', name: 'Torque the bolts', assignee: null, end_date: null },
+      { id: 't2', name: 'Paint', assignee: null, end_date: null },
+    ]);
     h.issues = q([{ id: 'i1', type: 'Leak', status: 'Open', severity: 'Low', due_at: null }]);
     renderPage();
-    expect(screen.getByRole('tab', { name: /Issues and tasks 2/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Issues 1$/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Tasks 2$/ })).toBeTruthy();
+  });
+  it('#3282 places ResponsiblePersonSection in the Scope tab', () => {
+    renderPage();
+    expect(screen.getByTestId('responsible-person-stub').textContent).toBe('w1');
   });
   it('AC-WOS-001 places the sections block for this work order', () => {
     renderPage();
@@ -541,71 +579,20 @@ describe('WorkOrderDetail', () => {
     // Every page string is translated: no key whose Bahasa text is still the English sentence (placeholders-only strings excepted).
     expect(Object.keys(en).filter((k) => /[a-z]{4,}/i.test(en[k].replace(/\{\{.*?\}\}/g, '')) && en[k] === id[k])).toEqual([]);
   });
-  // #2615 FR-WORP-025: issues and open tasks that name the work order.
-  it('lists the issues naming the work order with status and due time, each linking to the issue', () => {
-    h.issues = q([{ id: 'i1', type: 'Leaking flange', status: 'Open', due_at: '2999-01-01T00:00:00Z' }]);
-    renderPage('issues');
-    const list = within(screen.getByTestId('wo-issues'));
-    expect(list.getByRole('link', { name: 'Leaking flange' })).toHaveAttribute('href', '/incidents/i1');
-    expect(list.getByText(/Fix by/)).toBeInTheDocument();
-  });
-
-  it('lists the open tasks with assignee and due date', () => {
-    h.tasks = q([{ id: 't1', name: 'Torque the bolts', assignee: { full_name: 'Sari Dewi' }, end_date: '2999-01-01' }, { id: 't2', name: 'Paint', assignee: null, end_date: null }]);
-    renderPage('issues');
-    const list = within(screen.getByTestId('wo-open-tasks'));
-    expect(list.getByText('Torque the bolts')).toBeInTheDocument();
-    expect(list.getByText('Sari Dewi')).toBeInTheDocument();
-    expect(list.getByText('Unassigned')).toBeInTheDocument();
-    expect(list.getByText('No due date')).toBeInTheDocument();
-  });
-
-  it('FR-WORP-025 lets the user open a task from the work order', async () => {
-    h.tasks = q([{ id: 't1', project_id: 'p1', name: 'Torque the bolts', assignee: null, end_date: null }]);
-    render(<QueryClientProvider client={makeTestQueryClient()}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1']}><Routes>
-      <Route path="/work-orders/:id" element={<WorkOrderDetail />} />
-      <Route path="/projects/:projectId/tasks" element={<><p>Project tasks route</p><CurrentLocation /></>} />
-    </Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
-
-    await openArea(/Issues and tasks/);
-    await userEvent.setup().click(screen.getByRole('link', { name: 'Torque the bolts' }));
-
-    expect(await screen.findByText('Project tasks route')).toBeInTheDocument();
-    expect(screen.getByTestId('current-location')).toHaveTextContent('/projects/p1/tasks?open=t1');
-  });
-
-  it('shows an empty state for each section', () => {
-    renderPage('issues');
-    expect(screen.getByText('No issues name this work order.')).toBeInTheDocument();
-    expect(screen.getByText('No open tasks name this work order.')).toBeInTheDocument();
-  });
-
-  it('a failing issues read shows its own error with retry; the tasks section still renders', async () => {
-    const refetch = vi.fn();
-    h.issues = q(undefined, { isError: true, refetch });
-    h.tasks = q([{ id: 't1', name: 'Torque the bolts', assignee: null, end_date: null }]);
-    renderPage('issues');
-    await userEvent.setup().click(within(screen.getByText("Couldn't load the issues").closest('section') as HTMLElement).getByRole('button', { name: /retry/i }));
-    expect(refetch).toHaveBeenCalled();
-    expect(screen.getByText('Torque the bolts')).toBeInTheDocument();
-  });
-
-  it('a failing open-tasks read shows its own error with retry', async () => {
-    const refetch = vi.fn();
-    h.tasks = q(undefined, { isError: true, refetch });
-    renderPage('issues');
-    await userEvent.setup().click(within(screen.getByText("Couldn't load the open tasks").closest('section') as HTMLElement).getByRole('button', { name: /retry/i }));
-    expect(refetch).toHaveBeenCalled();
-  });
-
-  it('both sections show loading, and the issues section is absent while the incidents module is off', () => {
-    h.issues = q(undefined, { isPending: true }); h.tasks = q(undefined, { isPending: true });
+  // #3282: Issues and Tasks tabs render the full scoped lists (IncidentsList and TasksTab).
+  it('#3282 Issues tab renders the scoped IncidentsList and hides the tab when the incidents module is off', () => {
     const { unmount } = renderPage('issues');
-    expect(screen.queryByTestId('wo-issues')).toBeNull();
+    expect(screen.getByTestId('wo-issues-tab-stub').textContent).toBe('p1|w1|true');
     unmount();
     h.issuesOn = false;
     renderPage('issues');
-    expect(screen.queryByText('Issues')).toBeNull();
+    expect(screen.queryByRole('tab', { name: /^Issues/ })).toBeNull();
+    expect(screen.queryByTestId('wo-issues-tab-stub')).toBeNull();
+  });
+
+  it('#3282 Tasks tab renders the full TasksTab scoped to this work order', () => {
+    renderPage('tasks');
+    expect(screen.getByTestId('wo-tasks-tab-stub').textContent).toBe('p1|w1');
   });
 
   // #1122 Waiting 3: a Draft work order names the people it is assigned to for the issue step, not a static role list.
