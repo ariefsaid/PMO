@@ -97,7 +97,9 @@ export async function listStockMaterialCategories(): Promise<StockMaterialCatego
     .from('stock_material_categories')
     .select('id, code, name')
     .is('archived_at', null)
-    .order('code');
+    .order('code')
+    // A bounded org list by design; the limit keeps the read honest for the unpaged-read guard.
+    .limit(500);
   if (error) throw toAppError(error);
   return data ?? [];
 }

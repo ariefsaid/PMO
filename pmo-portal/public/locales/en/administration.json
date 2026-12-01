@@ -1050,7 +1050,8 @@
     "markedLeft": "{{name}} is now former staff",
     "expiring": "Expiring documents",
     "listMoved": "The people register is its own list now, under HR in the menu.",
-    "openList": "Open the people list"
+    "openList": "Open the people list",
+    "navGroup": "HR"
   },
   "roleNames": {
     "title": "Role names",

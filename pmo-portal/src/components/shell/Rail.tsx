@@ -522,7 +522,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     Delivery: t('shell.rail.group.delivery', 'Delivery'),
     Sales: t('shell.rail.group.crm', 'Sales'),
     Finance: t('shell.rail.group.finance', 'Finance'),
-    HR: t('shell.rail.group.hr', 'HR'),
+    HR: t('administration:people.navGroup', 'HR'),
   };
   const renderLabel = (item: NavItem) => {
     const label = navLabels[item.to] ?? item.text;

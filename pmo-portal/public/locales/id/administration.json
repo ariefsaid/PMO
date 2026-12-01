@@ -1050,7 +1050,8 @@
     "markedLeft": "{{name}} sekarang menjadi mantan personel",
     "expiring": "Dokumen akan kedaluwarsa",
     "listMoved": "Daftar personel kini menjadi daftar tersendiri, di bawah HR pada menu.",
-    "openList": "Buka daftar personel"
+    "openList": "Buka daftar personel",
+    "navGroup": "SDM"
   },
   "roleNames": {
     "title": "Nama peran",

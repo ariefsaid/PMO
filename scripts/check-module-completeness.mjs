@@ -69,6 +69,10 @@ export const CORE_ROUTES = {
   '/equipment': 'equipment — not a catalogue module',
   '/crews': 'crews (#2528) — not a catalogue module, like equipment',
   '/leave': 'leave requests (#2708) — switched on per organisation by an org setting, not a catalogue module',
+  '/people': 'people register (#3275) — master data under HR, not a catalogue module',
+  '/clearance': 'clearance checklist (#2707/#3275) — switched on per organisation by an org setting, not a catalogue module',
+  '/clearance/:personId': 'clearance checklist record (#2707/#3275) — same setting',
+  '/expiring-documents': 'expiring documents (#2527/#3275) — master data under HR, not a catalogue module',
   '/work-orders': 'work orders list (walk fix) — a front door to core records, not a catalogue module',
   '/safety': 'safety summary (#2596) — switched on per organisation by an org setting, not a catalogue module',
   '/equipment/assets': 'equipment — not a catalogue module',
@@ -124,6 +128,12 @@ export const CORE_NAV = {
   '/site-reports': 'site reports (#1522) — not a catalogue module',
   '/crews': 'crews (#2528) — not a catalogue module, like equipment',
   '/leave': 'leave requests (#2708) — shown only when the organisation setting is on, not a catalogue module',
+  '/people': 'people register (#3275) — master data under HR, not a catalogue module',
+  '/clearance': 'clearance checklist (#3275) — shown only when the organisation setting is on',
+  '/expiring-documents': 'expiring documents (#3275) — master data under HR',
+  '/people': 'people register (#3275) — master data under HR, not a catalogue module',
+  '/clearance': 'clearance checklist (#3275) — shown only when the organisation setting is on',
+  '/expiring-documents': 'expiring documents (#3275) — master data under HR',
   '/work-orders': 'work orders list (walk fix) — a front door to core records, not a catalogue module',
   '/equipment/assets': 'equipment asset register (walk fix) — part of equipment, not a catalogue module',
   '/safety': 'safety summary (#2596) — shown only when the organisation setting is on, not a catalogue module',
@@ -156,6 +166,9 @@ export const CORE_PALETTE = {
   '/finance': 'Finance hub — role-gated, no entitlement',
   '/journals': 'manual journals (#895) — role-gated Finance desk, no entitlement',
   '/administration': 'administration — core',
+  '/people': 'people register (#3275) — master data under HR, not a catalogue module',
+  '/clearance': 'clearance checklist (#3275) — shown only when the organisation setting is on',
+  '/expiring-documents': 'expiring documents (#3275) — master data under HR',
 };
 
 /**
