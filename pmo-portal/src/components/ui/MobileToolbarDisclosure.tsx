@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Button } from './Button';
 import { cn } from './cn';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 
 /**
  * A compact inline disclosure for a mobile list toolbar (FR-PRJUX-003), on Base UI Collapsible
@@ -30,6 +30,8 @@ import { Icon } from './icons';
 export interface MobileToolbarDisclosureProps {
   /** Accessible + visible label for the trigger and the panel region. */
   label: string;
+  /** Optional leading icon on the trigger button (#3270 icon + visible label pattern). */
+  icon?: IconName;
   /** The disclosure panel body (e.g. filter fields or bulk-action buttons). */
   children: React.ReactNode;
   /** Optional count badge on the trigger (e.g. active secondary-filter count). */
@@ -67,6 +69,7 @@ function hasActiveDialog(): boolean {
 
 export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = ({
   label,
+  icon,
   children,
   count,
   className,
@@ -169,6 +172,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
         render={<Button ref={triggerRef} type="button" variant="outline" />}
       >
         <span className="flex items-center gap-1.5">
+          {icon && <Icon name={icon} />}
           {label}
           {typeof count === 'number' && count > 0 && (
             <span
