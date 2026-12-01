@@ -64,6 +64,7 @@ beforeEach(() => {
   ];
   h.acceptances = [];
   h.canBilling = false;
+  h.groups = [];
   h.disciplines = [{ id: 'd-electrical', name: 'Electrical' }];
   h.tasks = [
     { id: 't1', work_order_id: 'wo-1', status: 'To Do' },
@@ -111,6 +112,7 @@ describe('project WorkOrdersBoard', () => {
     renderBoard();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'area');
 
+    expect(screen.getByTestId('route-search')).toHaveTextContent('groupBy=area');
     const northGroup = screen.getByRole('button', { name: /North/ });
     const noAreaGroup = screen.getByRole('button', { name: /No area/ });
     expect(northGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Bridge work');
@@ -120,6 +122,43 @@ describe('project WorkOrdersBoard', () => {
       '/projects/p1/tasks?wo=wo-1',
       '/projects/p1/tasks?wo=wo-2',
     ]);
+  });
+
+  it('keeps the Contract tab group-by option for SPK groups', async () => {
+    h.groups = [{ id: 'structural', code: 'S', name: 'Structural', archived_at: null }];
+    h.orders = [
+      { ...h.orders[0], group_id: 'structural' },
+      { ...h.orders[1], group_id: null },
+    ];
+    renderBoard();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'group');
+
+    expect(screen.getByTestId('route-search')).toHaveTextContent('groupBy=group');
+    expect(screen.getByRole('button', { name: /Structural/ }).closest('tr')?.nextElementSibling).toHaveTextContent('Bridge work');
+    expect(screen.getByRole('button', { name: /No group/ }).closest('tr')?.nextElementSibling).toHaveTextContent('Pump work');
+  });
+
+  it('keeps Active and Performance project views with their original SPK scopes', async () => {
+    h.rows = [
+      { ...row('wo-draft', 'Draft work'), status: 'Draft' },
+      row('wo-issued', 'Issued work'),
+      { ...row('wo-closed', 'Closed work'), status: 'Closed' },
+      { ...row('wo-cancelled', 'Cancelled work'), status: 'Cancelled' },
+    ];
+    renderBoard();
+
+    expect(screen.getByRole('tab', { name: 'Active' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Performance' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Active' }));
+    expect(screen.getByText('Draft work')).toBeInTheDocument();
+    expect(screen.queryByText('Cancelled work')).not.toBeInTheDocument();
+    expect(screen.getByTestId('route-search')).toHaveTextContent('status=active');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Performance' }));
+    expect(screen.queryByText('Draft work')).not.toBeInTheDocument();
+    expect(screen.getByText('Issued work')).toBeInTheDocument();
+    expect(screen.getByText('Closed work')).toBeInTheDocument();
+    expect(screen.getByTestId('route-search')).toHaveTextContent('status=performance');
   });
 
   it('AC-3283: project SPKs filter through shared chips while keeping status views', async () => {
