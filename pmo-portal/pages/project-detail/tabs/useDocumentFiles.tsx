@@ -92,7 +92,13 @@ export function useDocumentFiles(
 
   /** #3124: attach the file picked in the add form to the row just created (no chooser, no draft left empty). */
   const uploadNewFile = (docId: string, file: File) => {
-    if (!validateFile(file).ok || destination.kind === 'unknown') return;
+    if (!validateFile(file).ok) return; // the form's own inline validation already refused this pick with the reason
+    if (destination.kind === 'unknown') {
+      // #3152: the destination can turn unknown while the add form is open — the row is created, but the file it
+      // carried is refused out loud, never dropped quietly.
+      toast(t('projectDetail.documents.uploadDestinationUnknown', 'Could not tell where to store files yet. Wait a moment and try again.'), undefined, 'warning');
+      return;
+    }
     upload.mutate({
       docId,
       file,
