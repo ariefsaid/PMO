@@ -792,7 +792,7 @@ export function DataTableDesktop<Row>({
                   {sortable ? (
                     <button
                       type="button"
-                      onClick={() => onSort?.(col.sortKey!)}
+                      onClick={() => onSort?.(col.sortKey ?? col.key)}
                       className="inline-flex max-w-full items-center gap-1 text-inherit hover:text-foreground [&_svg]:size-3 [&_svg]:shrink-0"
                     >
                       <span id={`datatable-header-label-${tableInstanceId}-${col.key}`} title={typeof col.header === 'string' ? col.header : undefined} className="min-w-0 whitespace-normal [overflow-wrap:normal]">{col.header}</span>

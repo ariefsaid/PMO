@@ -1,17 +1,99 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Toolbar } from './DataTable';
+import { SearchMini, Toolbar } from './DataTable';
 import { useIsDesktop } from './useIsDesktop';
 import { Card } from './Card';
 import { PageHeader } from './PageHeader';
 import { Button } from './Button';
 import { Drawer } from './Drawer';
+import { ViewToggle, type ViewOption } from './ViewToggle';
+import { MobileToolbarDisclosure } from './MobileToolbarDisclosure';
+import { ColumnChooser } from './ColumnChooser';
+import { SelectField } from './FormFields';
+import { PaginationFooter, type PaginationState } from './PaginationFooter';
+import { ListPageSummary, type ListSummaryConfig, type ListSummaryFigure } from './ListPageSummary';
+import type { ListColumnsConfig } from './useColumnVisibility';
+import type { IconName } from './icons';
+import { cn } from './cn';
+
+export type { ListSummaryConfig, ListSummaryFigure };
+
+export interface ListLayoutConfig<L extends string = string> {
+  options: ViewOption<L>[];
+  value: L;
+  onChange(layout: L): void;
+  ariaLabel: string;
+}
+
+export interface ListSearchConfig {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  ariaLabel: string;
+  searchSurface?: string;
+  module?: string;
+  resultCount?: number;
+}
+
+export interface ListViewPreset<V extends string = string> {
+  value: V;
+  label: string;
+  ariaLabel?: string;
+  icon?: IconName;
+  count?: number;
+  testId?: string;
+}
+
+export interface ListViewsConfig<V extends string = string> {
+  options: ListViewPreset<V>[];
+  value: V;
+  onChange(value: V): void;
+  ariaLabel: string;
+  semantics?: 'tabs' | 'toggle';
+  /**
+   * Seam for #3280 (Saved views): personal saved view pills and a "Save view"
+   * control render directly beside the preset pills.
+   */
+  savedViewsSlot?: React.ReactNode;
+}
+
+export interface ListGroupConfig<G extends string = string> {
+  options: { value: G; label: string }[];
+  value: G;
+  onChange(value: G): void;
+  label: string;
+  /** Hide when the active layout does not support grouping (e.g. calendar or board). */
+  hidden?: boolean;
+}
+
+export interface ListExportImportConfig {
+  /** Visible label for the Export & import button (defaults to `ui:table.exportImport`). */
+  label?: string;
+  /** Leading icon for the outlined button (#3270 icon + visible label pattern; defaults to `'export'`). */
+  icon?: IconName;
+  /** Controlled open state so modal flows like Import wizards stay mounted (DD-BIMP-3). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Actions inside the Export & import menu (ExportButton, ImportButton, etc.). */
+  content: React.ReactNode;
+}
+
+export interface ListShowingConfig {
+  shown: number;
+  total: number;
+  label?: string;
+}
 
 export interface ListPageProps {
   /** Page H1 (the entity noun — "Companies", "Projects", "Pipeline", …). */
   title: React.ReactNode;
   /** Embedded pages use a compact h2 while standalone list routes remain h1. */
   headingLevel?: 1 | 2;
+  /**
+   * Embedded mode for record tabs (#3278): renders a compact h2 title while keeping
+   * every header, summary, toolbar, and pager control intact.
+   */
+  embedded?: boolean;
   /**
    * @deprecated No sentence sits under a page title (screen rule "Words"). Callers still passing one are
    * listed in `scripts/header-subtitle-allowlist.json`; the screen sweeps delete the prop (some carry a basis
@@ -33,7 +115,45 @@ export interface ListPageProps {
    */
   primaryAction?: React.ReactNode;
 
-  // --- toolbar slots (fixed canonical order, empty slots held in place) ---
+  // --- Assembled list block config-driven API (#3278) ---
+  /** Layout switcher (table, cards, calendar, board, timeline) in the header on desktop, Options on narrow. */
+  layouts?: ListLayoutConfig<string>;
+  /** Single Export & import menu in the header (icon + label per #3270) on desktop, Options on narrow. */
+  exportImport?: ListExportImportConfig;
+  /** Optional secondary header controls (e.g. Work in hand link, Add group menu) before Export & import. */
+  headerSecondaryActions?: React.ReactNode;
+  /** Optional summary strip above the toolbar; clicking a figure applies a filter. */
+  summary?: ListSummaryConfig | React.ReactNode;
+  /** Config-driven search input in the toolbar. */
+  searchConfig?: ListSearchConfig;
+  /** Config-driven view pills (All / My… / presets) + savedViewsSlot seam for #3280. */
+  viewsConfig?: ListViewsConfig<string>;
+  /** Config-driven `+ Add filter` chips and Clear all control. */
+  filterBuilder?: React.ReactNode;
+  /** Config-driven Group selector in the toolbar. */
+  groupConfig?: ListGroupConfig<string>;
+  /** Config-driven Columns chooser in the toolbar (persisted per person, per list). */
+  columnsConfig?: ListColumnsConfig;
+  /** "Showing n of N" count at the right edge of the toolbar. */
+  showing?: ListShowingConfig;
+  /** Optional bulk-action bar rendered between the toolbar and the body. */
+  bulkBar?: React.ReactNode;
+  /** Optional bottom pager for non-table layouts (DataTable renders its own when passed directly). */
+  pagination?: PaginationState;
+  paginationTotal?: number;
+  paginationShown?: number;
+  /** Viewport width where assembled desktop header/toolbar switches to compact narrow layout (default 1280). */
+  toolbarBreakpoint?: number;
+  /** Label for the narrow-viewport Options disclosure (defaults to `ui:table.options`). */
+  mobileOptionsLabel?: string;
+  /** Optional test id on the compact narrow toolbar container. */
+  mobileToolbarTestId?: string;
+  /** Optional test id on the desktop toolbar row container. */
+  desktopToolbarTestId?: string;
+  /** Optional test id on the sr-only mobile count element. */
+  mobileCountTestId?: string;
+
+  // --- Legacy toolbar slots (kept working until rollout tickets migrate callers) ---
   /** Left-most: status filter segments / text chips. */
   filters?: React.ReactNode;
   /** The `SearchMini` field. */
@@ -46,26 +166,19 @@ export interface ListPageProps {
   importAction?: React.ReactNode;
   /** The `ViewToggle` view-switcher — rendered right-aligned (icon segmented). */
   view?: React.ReactNode;
-
-  /**
-   * OPT-IN phone-width toolbar (FR-PRJUX-001). When supplied AND the viewport is below its
-   * breakpoint (defaults to `md`, 768px), it is rendered as the SOLE `list-page-toolbar`,
-   * replacing the desktop slots (status/filters/search/secondaryFilter/export/import/view).
-   * `mobileToolbarBreakpoint` lets a denser toolbar keep this composition through tablet widths.
-   * Projects is the only adopter.
-   */
+  /** Legacy opt-in phone-width toolbar. */
   mobileToolbar?: React.ReactNode;
   /** Viewport width at which the canonical desktop toolbar replaces `mobileToolbar` (default 768px). */
   mobileToolbarBreakpoint?: number;
   /** Page-specific desktop toolbar layout refinements. */
   desktopToolbarClassName?: string;
-  /** Page-specific phone toolbar layout refinements (e.g. no card frame around a single row of controls). */
+  /** Page-specific phone toolbar layout refinements. */
   mobileToolbarClassName?: string;
 
   /** Embedded under a page that already names the list (a switch labels it): no second title, help or count chip. */
   hideHeader?: boolean;
 
-  /** Optional banner (e.g. an in-use delete `GateNotice`) above the toolbar. */
+  /** Optional banner (e.g. an in-use delete `GateNotice` or finding line) above the toolbar. */
   banner?: React.ReactNode;
   /** Body — the table / board / cards / calendar render + list states. */
   children?: React.ReactNode;
@@ -74,24 +187,65 @@ export interface ListPageProps {
   className?: string;
 }
 
+/** Keeps the active pill scrolled into view in a horizontally scrollable mobile pill strip. */
+function ScrollSelectedIntoView({ value, className, children }: { value: string; className: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const scroller = ref.current;
+    const selected = scroller?.querySelector<HTMLElement>('[aria-selected="true"], [aria-pressed="true"], [aria-checked="true"]');
+    if (!scroller || !selected) return;
+    const left = selected.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
+    if (left < scroller.scrollLeft || left + selected.offsetWidth > scroller.scrollLeft + scroller.clientWidth) {
+      scroller.scrollLeft = Math.max(0, left - (scroller.clientWidth - selected.offsetWidth) / 2);
+    }
+  }, [value]);
+  return (
+    <div ref={ref} data-testid="status-filter-scroll" className={className}>
+      {children}
+    </div>
+  );
+}
+
 /**
- * Canonical list-page shell (DESIGN.md §7 "ListPage shell"). ONE anatomy for
- * every module's list so they read the same:
+ * Canonical assembled list block (#3278, DESIGN.md §7). ONE anatomy for every
+ * list page and record tab:
  *
- *   [title + count] … [primary "New <Entity>"]
- *   toolbar: status/filter controls · fixed search · view/actions
+ *   Header:  [title + count] … [layout switch] [secondary] [Export & import] [primary CTA]
+ *   Summary: optional clickable figures strip (collapses behind tap on phone)
+ *   Toolbar: search · view pills (+ saved-views seam) · + Add filter · Group · Columns · "Showing n of N"
+ *   Body:    table / cards / board / calendar / timeline + bottom pager
  *
- * Groups keep status/filter controls, search, and view/actions in reading order
- * on phones and on the desktop row.
+ * Legacy slot props (`filters`, `search`, `secondaryFilter`, `exportAction`, `importAction`, `view`,
+ * `mobileToolbar`) remain supported until rollout tickets migrate their pages.
  */
 export const ListPage: React.FC<ListPageProps> = ({
   title,
   headingLevel = 1,
+  embedded = false,
   help,
   description,
   count,
   total,
   primaryAction,
+  layouts,
+  exportImport,
+  headerSecondaryActions,
+  summary,
+  searchConfig,
+  viewsConfig,
+  filterBuilder,
+  groupConfig,
+  columnsConfig,
+  showing,
+  bulkBar,
+  pagination,
+  paginationTotal,
+  paginationShown,
+  toolbarBreakpoint = 1280,
+  mobileOptionsLabel,
+  mobileToolbarTestId = 'list-page-mobile-toolbar',
+  desktopToolbarTestId = 'list-page-toolbar-row',
+  mobileCountTestId = 'list-page-mobile-count',
   filters,
   search,
   secondaryFilter,
@@ -111,75 +265,350 @@ export const ListPage: React.FC<ListPageProps> = ({
   const { t } = useTranslation(['common', 'ui']);
   const phone = !useIsDesktop(640);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const isBelowToolbarBreakpoint = !useIsDesktop(mobileToolbarBreakpoint);
-  // A slot is "present" only when it renders something. Pages gate slots with
-  // `state !== 'loading' && (…)`, which yields `false` during loading — so a
-  // falsy slot (false/null/undefined) means absent, and the whole toolbar is
-  // omitted (matching the per-page "hide the toolbar while loading" behavior).
-  const hasToolbar = Boolean(
+  const [internalOptionsOpen, setInternalOptionsOpen] = useState(false);
+
+  const isAssembled = Boolean(
+    layouts || exportImport || headerSecondaryActions || summary
+    || searchConfig || viewsConfig || filterBuilder || groupConfig || columnsConfig || showing,
+  );
+
+  const isWideAssembled = useIsDesktop(toolbarBreakpoint);
+  const isBelowLegacyMobileBreakpoint = !useIsDesktop(mobileToolbarBreakpoint);
+
+  const optionsOpen = exportImport?.open !== undefined ? exportImport.open : internalOptionsOpen;
+  const setOptionsOpen = (next: boolean) => {
+    if (exportImport?.open === undefined) setInternalOptionsOpen(next);
+    exportImport?.onOpenChange?.(next);
+  };
+
+  const effectiveHeadingLevel: 1 | 2 = embedded ? 2 : headingLevel;
+
+  const showGroup = Boolean(groupConfig && !groupConfig.hidden && groupConfig.options.length > 0);
+  const showColumns = Boolean(columnsConfig && !columnsConfig.hidden && columnsConfig.columns.length > 0);
+
+  const showingText = showing
+    ? showing.label ?? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', {
+        count: showing.shown,
+        total: showing.total,
+      })
+    : null;
+
+  // --- Assembled header right-side action cluster ---
+  const exportImportMenu = exportImport ? (
+    <MobileToolbarDisclosure
+      label={exportImport.label ?? t('ui:table.exportImport', 'Export & import')}
+      icon={exportImport.icon ?? 'export'}
+      open={optionsOpen}
+      onOpenChange={setOptionsOpen}
+      className="relative [&>[role=region]]:absolute! [&>[role=region]]:right-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:h-auto! [&>[role=region]]:overflow-visible! [&>[role=region]]:w-max"
+      panelClassName="mt-1 shadow-md"
+    >
+      <div className="flex flex-col items-stretch gap-2">{exportImport.content}</div>
+    </MobileToolbarDisclosure>
+  ) : null;
+
+  const layoutSwitch = layouts ? (
+    <ViewToggle
+      options={layouts.options}
+      value={layouts.value}
+      onChange={layouts.onChange}
+      ariaLabel={layouts.ariaLabel}
+    />
+  ) : null;
+
+  const hasDesktopHeaderControls = Boolean(layoutSwitch || headerSecondaryActions || exportImportMenu);
+  const headerAction = isAssembled && isWideAssembled && hasDesktopHeaderControls ? (
+    <span className="flex flex-wrap items-center gap-2">
+      <span data-testid="list-page-header-controls" className="flex flex-wrap items-center gap-2">
+        {layoutSwitch}
+        {headerSecondaryActions}
+        {exportImportMenu}
+      </span>
+      {primaryAction}
+    </span>
+  ) : (
+    primaryAction
+  );
+
+  // --- Assembled toolbar (desktop & narrow) ---
+  const hasAssembledToolbar = Boolean(
+    searchConfig || viewsConfig || filterBuilder || showGroup || showColumns || showingText
+    || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || exportImport)),
+  );
+
+  const renderSearchField = (containerClassName: string) =>
+    searchConfig ? (
+      <SearchMini
+        placeholder={searchConfig.placeholder ?? searchConfig.ariaLabel}
+        aria-label={searchConfig.ariaLabel}
+        value={searchConfig.value}
+        onChange={(e) => searchConfig.onChange(e.target.value)}
+        searchSurface={searchConfig.searchSurface}
+        module={searchConfig.module}
+        resultCount={searchConfig.resultCount}
+        containerClassName={containerClassName}
+      />
+    ) : null;
+
+  const renderViewPills = (toggleClassName?: string) =>
+    viewsConfig ? (
+      <ViewToggle
+        className={toggleClassName}
+        options={viewsConfig.options}
+        value={viewsConfig.value}
+        onChange={viewsConfig.onChange}
+        ariaLabel={viewsConfig.ariaLabel}
+        semantics={viewsConfig.semantics ?? 'tabs'}
+      />
+    ) : null;
+
+  const renderGroupControl = () =>
+    showGroup && groupConfig ? (
+      <div className="min-w-0 shrink-0">
+        <SelectField
+          id="list-page-group-by"
+          hideLabel
+          label={groupConfig.label}
+          value={groupConfig.value}
+          onChange={(next) => groupConfig.onChange(next)}
+          options={groupConfig.options}
+        />
+      </div>
+    ) : null;
+
+  const renderAssembledToolbar = () => {
+    if (!hasAssembledToolbar) return null;
+
+    if (!isWideAssembled) {
+      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns);
+      return (
+        <Toolbar
+          standalone
+          data-testid="list-page-toolbar"
+          className={cn('flex-col items-stretch gap-2.5 border-0! bg-transparent! px-0! py-0!', mobileToolbarClassName)}
+        >
+          <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col gap-2">
+            {(viewsConfig || hasOptions) && (
+              <div className="flex min-w-0 items-start gap-2">
+                {viewsConfig && (
+                  <ScrollSelectedIntoView
+                    value={viewsConfig.value}
+                    className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scroll-fade-x [&_button]:whitespace-nowrap"
+                  >
+                    {renderViewPills()}
+                    {viewsConfig.savedViewsSlot}
+                  </ScrollSelectedIntoView>
+                )}
+                {hasOptions && (
+                  <MobileToolbarDisclosure
+                    label={mobileOptionsLabel ?? t('ui:table.options', 'Options')}
+                    open={optionsOpen}
+                    onOpenChange={setOptionsOpen}
+                    className="relative shrink-0 ml-auto [&>[role=region]]:absolute! [&>[role=region]]:right-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:h-auto! [&>[role=region]]:overflow-visible! [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]"
+                    panelClassName="mt-1 shadow-md"
+                  >
+                    <div className="flex w-full min-w-0 flex-col gap-3">
+                      {layouts && (
+                        <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
+                          <ViewToggle
+                            className="flex-wrap"
+                            options={layouts.options}
+                            value={layouts.value}
+                            onChange={(v) => {
+                              layouts.onChange(v);
+                              setOptionsOpen(false);
+                            }}
+                            ariaLabel={layouts.ariaLabel}
+                          />
+                        </div>
+                      )}
+                      {(headerSecondaryActions || exportImport || showColumns) && (
+                        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+                          {headerSecondaryActions}
+                          {exportImport?.content}
+                          {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
+                        </div>
+                      )}
+                    </div>
+                  </MobileToolbarDisclosure>
+                )}
+              </div>
+            )}
+            {(searchConfig || filterBuilder || showGroup) && (
+              <div className="flex min-w-0 flex-wrap items-start gap-2">
+                {searchConfig && (
+                  <div data-testid="list-page-mobile-search-row" className="min-w-[8rem] flex-1">
+                    {renderSearchField('w-full min-w-0')}
+                  </div>
+                )}
+                {filterBuilder && (
+                  <div data-testid="list-page-mobile-filters" className="min-w-0 max-w-full">
+                    {filterBuilder}
+                  </div>
+                )}
+                {renderGroupControl()}
+              </div>
+            )}
+            {showingText && (
+              <p data-testid={mobileCountTestId} className="sr-only" aria-live="polite">
+                {showingText}
+              </p>
+            )}
+          </div>
+        </Toolbar>
+      );
+    }
+
+    return (
+      <Toolbar
+        standalone
+        data-testid="list-page-toolbar"
+        className={cn('md:grid-cols-1!', desktopToolbarClassName)}
+      >
+        <div
+          data-testid={desktopToolbarTestId}
+          className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
+        >
+          {renderSearchField('h-[var(--control-height-sm)] w-56 shrink-0')}
+          {viewsConfig && (
+            <div data-testid="status-filter-scroll" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+              {renderViewPills('flex-wrap')}
+              {viewsConfig.savedViewsSlot}
+            </div>
+          )}
+          {filterBuilder && <div className="min-w-0 flex-1">{filterBuilder}</div>}
+          {renderGroupControl()}
+          {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
+          {showingText && (
+            <span aria-live="polite" className="ml-auto shrink-0 text-control text-muted-foreground">
+              {showingText}
+            </span>
+          )}
+        </div>
+      </Toolbar>
+    );
+  };
+
+  // --- Legacy toolbar (preserved verbatim for unmigrated callers) ---
+  const hasLegacyToolbar = Boolean(
     filters || search || secondaryFilter || exportAction || importAction || view || mobileToolbar,
   );
-  const useMobileToolbar = Boolean(mobileToolbar) && isBelowToolbarBreakpoint;
+  const useLegacyMobileToolbar = Boolean(mobileToolbar) && isBelowLegacyMobileBreakpoint;
+
+  const renderLegacyToolbar = () => {
+    if (!hasLegacyToolbar) return null;
+    if (useLegacyMobileToolbar) {
+      return (
+        <Toolbar
+          standalone
+          data-testid="list-page-toolbar"
+          className={`flex-col items-stretch gap-2.5 ${mobileToolbarClassName ?? ''}`}
+        >
+          {mobileToolbar}
+        </Toolbar>
+      );
+    }
+    if (phone) {
+      return (
+        <Toolbar standalone data-testid="list-page-toolbar" className="flex items-center gap-2">
+          {search && <div className="min-w-0 flex-1">{search}</div>}
+          <Button variant="outline" onClick={() => setFiltersOpen(true)}>
+            {t('ui:filters', 'Filters')}
+          </Button>
+          <Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('ui:filters', 'Filters')}>
+            <div className="space-y-4">
+              {filters}
+              {secondaryFilter}
+              <div className="flex flex-wrap gap-2">
+                {view}
+                {exportAction}
+                {importAction}
+              </div>
+            </div>
+          </Drawer>
+        </Toolbar>
+      );
+    }
+    return (
+      <Toolbar
+        standalone
+        data-testid="list-page-toolbar"
+        className={`grid min-w-0 grid-cols-1 gap-2 ${search ? 'md:grid-cols-[minmax(0,1fr)_220px_auto]' : 'md:grid-cols-[minmax(0,1fr)_auto]'} md:items-center ${desktopToolbarClassName ?? ''}`}
+      >
+        {(filters || secondaryFilter) && (
+          <div
+            data-testid="list-page-filter-group"
+            className="flex min-w-0 max-w-full flex-wrap items-center gap-2 overflow-x-auto [&>*]:max-w-full md:col-start-1 md:row-start-1"
+          >
+            {filters}
+            {secondaryFilter}
+          </div>
+        )}
+        {search && (
+          <div data-testid="list-page-search-group" className="min-w-0 md:col-start-2 md:row-start-1">
+            {search}
+          </div>
+        )}
+        {(view || exportAction || importAction) && (
+          <div
+            data-testid="list-page-action-group"
+            className={`flex min-w-0 flex-wrap items-center gap-2 ${search ? 'md:col-start-3' : 'md:col-start-2'} md:row-start-1`}
+          >
+            {view && (
+              <div data-testid="list-page-view" className="shrink-0">
+                {view}
+              </div>
+            )}
+            {exportAction}
+            {importAction}
+          </div>
+        )}
+      </Toolbar>
+    );
+  };
 
   return (
     <div className={className}>
       {hideHeader ? (
         count !== undefined && total !== undefined && (
-          <p className="mb-2 text-control text-muted-foreground">{t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })}</p>
+          <p className="mb-2 text-control text-muted-foreground">
+            {t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })}
+          </p>
         )
       ) : (
         <PageHeader
           data-testid="list-page-header"
           title={title}
-          headingLevel={headingLevel}
+          headingLevel={effectiveHeadingLevel}
           help={help}
-          action={primaryAction}
-          count={count === undefined ? undefined : total !== undefined
-            ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
-            : count}
+          action={headerAction}
+          count={
+            count === undefined
+              ? undefined
+              : total !== undefined
+                ? t('ui.listPage.showingOf', 'Showing {{count}} of {{total}}', { count, total })
+                : count
+          }
         />
       )}
       {description && <p className="-mt-2 mb-4 max-w-[68ch] text-sm text-muted-foreground">{description}</p>}
 
+      {summary && <ListPageSummary summary={summary} embedded={embedded} />}
       {banner}
 
-      {hasToolbar &&
-        (useMobileToolbar ? (
-          <Toolbar
-            standalone
-            data-testid="list-page-toolbar"
-            className={`flex-col items-stretch gap-2.5 ${mobileToolbarClassName ?? ''}`}
-          >
-            {mobileToolbar}
-          </Toolbar>
-        ) : phone ? (
-          <Toolbar standalone data-testid="list-page-toolbar" className="flex items-center gap-2">
-            {search && <div className="min-w-0 flex-1">{search}</div>}
-            <Button variant="outline" onClick={() => setFiltersOpen(true)}>{t('ui:filters', 'Filters')}</Button>
-            <Drawer open={filtersOpen} onClose={() => setFiltersOpen(false)} title={t('ui:filters', 'Filters')}>
-              <div className="space-y-4">{filters}{secondaryFilter}<div className="flex flex-wrap gap-2">{view}{exportAction}{importAction}</div></div>
-            </Drawer>
-          </Toolbar>
-        ) : (
-          <Toolbar standalone data-testid="list-page-toolbar" className={`grid min-w-0 grid-cols-1 gap-2 ${search ? 'md:grid-cols-[minmax(0,1fr)_220px_auto]' : 'md:grid-cols-[minmax(0,1fr)_auto]'} md:items-center ${desktopToolbarClassName ?? ''}`}>
-            {(filters || secondaryFilter) && (
-              <div data-testid="list-page-filter-group" className="flex min-w-0 max-w-full flex-wrap items-center gap-2 overflow-x-auto [&>*]:max-w-full md:col-start-1 md:row-start-1">
-                {filters}
-                {secondaryFilter}
-              </div>
-            )}
-            {search && <div data-testid="list-page-search-group" className="min-w-0 md:col-start-2 md:row-start-1">{search}</div>}
-            {(view || exportAction || importAction) && (
-              <div data-testid="list-page-action-group" className={`flex min-w-0 flex-wrap items-center gap-2 ${search ? 'md:col-start-3' : 'md:col-start-2'} md:row-start-1`}>
-                {view && <div data-testid="list-page-view" className="shrink-0">{view}</div>}
-                {exportAction}
-                {importAction}
-              </div>
-            )}
-          </Toolbar>
-        ))}
+      {isAssembled ? renderAssembledToolbar() : renderLegacyToolbar()}
+
+      {bulkBar}
 
       {bodyPanel ? <Card className="min-w-0 overflow-hidden">{children}</Card> : children}
+
+      {pagination && paginationTotal !== undefined && (
+        <PaginationFooter
+          pagination={pagination}
+          total={paginationTotal}
+          shown={paginationShown ?? 0}
+        />
+      )}
     </div>
   );
 };
