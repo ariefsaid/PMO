@@ -459,7 +459,10 @@
     "openRow": "Open {{label}}",
     "figuresError": "Some figures couldn't load.",
     "searchShort": "Search",
-    "workInHand": "Work in hand"
+    "workInHand": "Work in hand",
+    "group": {
+      "label": "Group by"
+    }
   },
   "pageIndex": {
     "label": "Sections of this $t(common:terms.clientWorkOrder)",

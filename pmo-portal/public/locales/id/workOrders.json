@@ -459,7 +459,10 @@
     "openRow": "Buka {{label}}",
     "figuresError": "Sebagian angka gagal dimuat.",
     "searchShort": "Cari",
-    "workInHand": "Pekerjaan dalam tangan"
+    "workInHand": "Pekerjaan dalam tangan",
+    "group": {
+      "label": "Kelompokkan menurut"
+    }
   },
   "pageIndex": {
     "label": "Bagian $t(common:terms.clientWorkOrder) ini",
