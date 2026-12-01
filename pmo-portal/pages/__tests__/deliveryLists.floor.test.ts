@@ -8,8 +8,9 @@ import {
   quantityChangeColumns, quantityChangeFilterDefs, quantityChangeGroupOptions, quantityChangeViewOptions, QCR_STATUSES,
 } from '../quantityChanges/list/quantityChangeListConfig';
 import {
-  certificateColumns, certificateGroupOptions, certificateViewOptions, STATUSES as CERTIFICATE_STATUSES,
+  certificateColumns, certificateGroupOptions, certificateViewOptions,
 } from '../subcontractCertificates/list/certificateListConfig';
+import { STATUSES as CERTIFICATE_STATUSES } from '../subcontractCertificates/certificateUi';
 import {
   incidentColumns, incidentFilterDefs, incidentGroupOptions, incidentViewOptions, INCIDENT_STATUSES,
 } from '../incidents/list/incidentListConfig';
@@ -41,10 +42,10 @@ describe('#3284 each delivery list states its whole floor in one set of builders
     expect(keys(siteReportColumns(t, undefined))).toEqual(['workOrder', 'date', 'crew', 'author', 'status']);
     const viewOptions = siteReportViewOptions(t);
     expect(viewOptions.map((v) => v.value)).toEqual(['', 'submitted', 'draft', 'returned', 'validated']);
-    expect(viewOptions[0].label).toBe('All reports');
+    expect(viewOptions[0]?.label).toBe('All reports');
     const defs = siteReportFilterDefs(t, [{ value: 'c1', label: 'Crew one' }]);
     expect(defs.map((f) => f.key)).toEqual(['crew']);
-    expect(defs[0].options.map((o) => o.value)).toEqual(['c1']);
+    expect(defs[0]?.options.map((o) => o.value)).toEqual(['c1']);
     expect(siteReportGroupOptions(t).map((g) => g.value)).toEqual(['none', 'crew', 'status', 'workOrder']);
     // An organisation with no crews offers no crew chip.
     expect(siteReportFilterDefs(t, [])).toEqual([]);
@@ -61,7 +62,7 @@ describe('#3284 each delivery list states its whole floor in one set of builders
       categoryOptions: [{ value: 'materials', label: 'Materials' }],
     });
     expect(defs.map((f) => f.key)).toEqual(['status', 'project', 'supplier', 'raisedBy', 'category']);
-    expect(defs[0].options.map((o) => o.value)).toEqual(PROCUREMENT_STATUS_FILTERS.filter((f) => f !== 'All'));
+    expect(defs[0]?.options.map((o) => o.value)).toEqual(PROCUREMENT_STATUS_FILTERS.filter((f) => f !== 'All'));
     // The whole list is loaded, so its export already covers every matching row.
     expect(keys(procurementExportColumns(t, statusName, true))).toEqual(['request', 'project', 'requester', 'value', 'value-currency', 'lifecycle', 'status', 'external-refs']);
   });
@@ -99,12 +100,13 @@ describe('#3284 each delivery list states its whole floor in one set of builders
     expect(keys(incidentColumns({ t, tStatus: t, assigneeName }))).toEqual(['type', 'severity', 'status', 'assignee', 'incident_date', 'location']);
     const viewOptions = incidentViewOptions(t, t);
     expect(viewOptions.map((v) => v.value)).toEqual(['', ...INCIDENT_STATUSES, 'overdue']);
-    expect(viewOptions[4].label).toBe('Overdue');
+    expect(viewOptions[4]?.label).toBe('Overdue');
     expect(incidentFilterDefs(t, [{ value: 'pr1', label: 'Project One' }]).map((f) => f.key)).toEqual(['project']);
     expect(incidentGroupOptions(t).map((g) => g.value)).toEqual(['none', 'status', 'severity', 'assignee']);
     // The severity and status headers sort by the workflow's own order, not alphabetically.
     const severity = incidentColumns({ t, tStatus: t, assigneeName }).find((c) => c.key === 'severity');
-    expect(severity?.sortValue?.({ severity: 'Critical' })).toBeGreaterThan(severity?.sortValue?.({ severity: 'Low' }) ?? 0);
+    const rank = (sev: string) => Number(severity?.sortValue?.({ severity: sev } as never) ?? 0);
+    expect(rank('Critical')).toBeGreaterThan(rank('Low'));
   });
 
   it('/meetings keeps its server search surface, the archived dataset pill, the project chip and the groups', () => {
@@ -116,6 +118,6 @@ describe('#3284 each delivery list states its whole floor in one set of builders
     expect(meetingGroupOptions(t).map((g) => g.value)).toEqual(['none', 'project', 'month']);
     // A ?project= naming no project stays the active choice: the chip offers it as unavailable.
     const gone = meetingFilterDefs(t, [], 'gone', true);
-    expect(gone[0].options.map((o) => o.label)).toEqual(['Unavailable project']);
+    expect(gone[0]?.options.map((o) => o.label)).toEqual(['Unavailable project']);
   });
 });
