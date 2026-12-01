@@ -2424,8 +2424,8 @@
     {
       "route": "/work-orders/:id/material-completion",
       "role": "executive",
-      "first": 13,
-      "total": 13,
+      "first": 6,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2673,7 +2673,7 @@
       "route": "/work-orders/:id/material-completion",
       "role": "pm",
       "first": 6,
-      "total": 13,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2825,7 +2825,7 @@
       "route": "/work-orders/:id/material-completion",
       "role": "engineer",
       "first": 6,
-      "total": 16,
+      "total": 10,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2856,16 +2856,16 @@
     {
       "route": "/work-orders/:id/material-completion",
       "role": "finance",
-      "first": 13,
-      "total": 13,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "admin",
-      "first": 13,
-      "total": 13,
+      "first": 6,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3816,8 +3816,8 @@
     {
       "route": "/work-orders/:id",
       "role": "finance",
-      "first": 15,
-      "total": 29,
+      "first": 6,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4041,7 +4041,7 @@
       "route": "/work-orders/:id",
       "role": "admin",
       "first": 7,
-      "total": 29,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4096,8 +4096,8 @@
     {
       "route": "/work-orders/:id",
       "role": "executive",
-      "first": 9,
-      "total": 29,
+      "first": 7,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4168,8 +4168,8 @@
     {
       "route": "/work-orders/:id",
       "role": "pm",
-      "first": 15,
-      "total": 29,
+      "first": 6,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4232,8 +4232,8 @@
     {
       "route": "/work-orders/:id",
       "role": "engineer",
-      "first": 18,
-      "total": 32,
+      "first": 5,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
