@@ -42,6 +42,14 @@
     "selectAllRows": "Select all rows",
     "emptyDefault": "Nothing here yet"
   },
+  "groupBy": {
+    "label": "Group by",
+    "none": "Group: None",
+    "status": "Group: Status",
+    "pm": "Group: PM",
+    "client": "Group: Client",
+    "noClient": "No client"
+  },
   "budgetUsedHelp": "Spent as a share of budget, before tax",
   "budgetConsumption": "{{used}} of {{budget}} Active budget before tax",
   "filterBuilder": {
