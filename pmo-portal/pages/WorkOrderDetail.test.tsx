@@ -304,7 +304,7 @@ describe('WorkOrderDetail', () => {
     const transition = vi.spyOn(repositories.incident, 'transition');
     const row = (openIssues: number) => ({ ...WO, counts: { openTasks: 1, openIssues, materialAlerts: 0 } });
     let current = row(1);
-    get.mockImplementation(async () => current);
+    get.mockImplementation(async () => current as unknown as Awaited<ReturnType<typeof repositories.workOrder.get>>);
     // The write lands server-side; the refreshed record read then returns what was committed.
     transition.mockImplementation(async () => { current = row(0); });
     h.orgId = 'o1';
@@ -327,7 +327,7 @@ describe('WorkOrderDetail', () => {
       expect(await screen.findByRole('tab', { name: /Issues and tasks 1/ })).toBeTruthy();
     } finally {
       page.unmount();
-      vi.mocked(useWorkOrder).mockImplementation(() => h.wo);
+      vi.mocked(useWorkOrder).mockImplementation(() => h.wo as ReturnType<typeof useWorkOrder>);
       get.mockRestore();
       transition.mockRestore();
       h.orgId = undefined;
