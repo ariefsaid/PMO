@@ -309,14 +309,14 @@ function toRecord({ project, tasks, incident_reports, material_installed_usage_a
 export async function getWorkOrder(id: string): Promise<WorkOrderRecord | null> {
   // Eligibility is used only by the Draft issue action. Wait for the row so an issued,
   // closed, cancelled or unreadable order does not start an unused decision read.
-  const row = await supabase.from('work_orders').select(RECORD_SELECT).eq('id', id)
+  const row = await supabase.from('work_orders').select<string, RecordRow>(RECORD_SELECT).eq('id', id)
     // The three counts, each over the rows its own list would return (#3249).
     .neq('tasks.status', 'Done').is('tasks.archived_at', null).is('tasks.tombstoned_at', null)
     .eq('material_installed_usage_alerts.kind', 'issued_ahead').is('material_installed_usage_alerts.resolved_at', null)
     .maybeSingle();
   if (row.error) throwWrite(row.error);
   if (!row.data) return null;
-  const record = toRecord(row.data as unknown as RecordRow);
+  const record = toRecord(row.data);
   if (record.status !== 'Draft') return record;
   const decisions = await issueEligibilityMap([id]);
   return { ...record, issue_eligibility: decisions.get(id) ?? null };
