@@ -1617,7 +1617,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   },
   /**
    * The People register (#2542 follow-up, migration 1008). UX ONLY — RLS (0970 people_* policies), the archived_at
-   * trigger (1042, moved by 2914) and the person_mark_left RPC (1610, moved by 2914) are the authority (ADR-0016).
+   * trigger (1042, moved by 2958) and the person_mark_left RPC (1610, moved by 2958) are the authority (ADR-0016).
    * The crews policy change grants basic reads to members and create/edit to Admin and Project Manager; marking a person
    * as left went to the HR Officer job role as well (#3291, owner ruling 1 Dec 2026). View-as is view-only.
    */
@@ -1626,7 +1626,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     // 2042: the HR Officer job role adds and edits people (actor_may_write_people).
     create: (role, ctx) => ctx.record?.viewOnly !== true && (has(['Admin', 'Project Manager'], role) || holds(ctx, 'hr_officer')),
     edit: (role, ctx) => ctx.record?.viewOnly !== true && (has(['Admin', 'Project Manager'], role) || holds(ctx, 'hr_officer')),
-    // 2914 (#3291, owner ruling 1 Dec 2026): the HR Officer job role marks a person as left and undoes it (the database rule moved with it).
+    // 2958 (#3291, owner ruling 1 Dec 2026): the HR Officer job role marks a person as left and undoes it (the database rule moved with it).
     archive: (role, ctx) => ctx.record?.viewOnly !== true && (role === 'Admin' || holds(ctx, 'hr_officer')),
     /** The direct manager link (1930): an Admin or the people team (the people-documents right). The trigger is the authority. */
     setManager: (role, ctx) => ctx.record?.viewOnly !== true

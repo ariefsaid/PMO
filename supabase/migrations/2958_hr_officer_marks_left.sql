@@ -1,4 +1,4 @@
--- 2914_hr_officer_marks_left.sql — #3291 (owner ruling, 1 Dec 2026): the HR Officer job role marks a person as left,
+-- 2958_hr_officer_marks_left.sql — #3291 (owner ruling, 1 Dec 2026): the HR Officer job role marks a person as left,
 -- and undoes it. Two places decide the right, and both move together; nothing else widens:
 --   1. the person_mark_left RPC (1610) — the "Mark as left" button's server. Own-organisation scope, date validation,
 --      crew-roster effects and the audit line are restated verbatim from 1610; only the role test changes.
@@ -7,16 +7,16 @@
 --      again) follows the same rule. The trigger itself is unchanged; only its function body moves.
 -- Other roles stay as they are: a Project Manager or an Engineer with no job role is still refused (42501), a field
 -- account keeps its light-account refusal, and a person in another organisation stays out of reach (23514
--- PPL_NOT_FOUND). Reversible: rollback/2914_hr_officer_marks_left_down.sql restores both bodies.
+-- PPL_NOT_FOUND). Reversible: rollback/2958_hr_officer_marks_left_down.sql restores both bodies.
 -- drops: person_mark_left(uuid,date) | "if v_org is null or coalesce(public.auth_role()::text, '') <> 'Admin' then" | the HR Officer job role marks a person as having left too (#3291)
 -- drops: person_mark_left(uuid,date) | "raise exception 'PPL_FORBIDDEN: only an Admin marks a person as having left' using errcode = '42501';" | the refusal names both holders of the right now
 -- drops: people_archive_admin_only() | "and current_user = 'authenticated' and coalesce(public.auth_role()::text, '') <> 'Admin' then" | the HR Officer job role archives or restores a person too (#3291)
 -- drops: people_archive_admin_only() | "raise exception 'only an Admin archives a person' using errcode = '42501';" | the refusal names both holders of the right now
 -- Restated from the live definitions: person_mark_left (1610), people_archive_admin_only (1042).
--- MUTATION NOTES (remove the condition tagged here; the named assertion in supabase/tests/2914_hr_officer_marks_left.test.sql must go red; restore):
+-- MUTATION NOTES (remove the condition tagged here; the named assertion in supabase/tests/2958_hr_officer_marks_left.test.sql must go red; restore):
 --   mut:rr_hr_left_rpc .. 'HR-LEFT-03 a Storekeeper cannot mark a person as left' and 'HR-LEFT-03 an Engineer with no job role cannot'
 --   mut:rr_hr_left_trg .. 'HR-LEFT-04 a Project Manager without the key cannot set archived_at' and 'HR-LEFT-05 the HR Officer restores the person'
--- Proven by supabase/tests/2914_hr_officer_marks_left.test.sql.
+-- Proven by supabase/tests/2958_hr_officer_marks_left.test.sql.
 
 -- ── §1 the RPC: 1610's body, one change (the role test) ──────────────────────────────────────────────────────────────────────
 create or replace function public.person_mark_left(p_person_id uuid, p_left_on date)

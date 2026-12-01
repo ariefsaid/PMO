@@ -1,4 +1,4 @@
--- Reverses 2914_hr_officer_marks_left.sql: the live bodies from before it (1610's RPC, 1042's trigger function).
+-- Reverses 2958_hr_officer_marks_left.sql: the live bodies from before it (1610's RPC, 1042's trigger function).
 -- People the HR Officer marked as left stay former staff; the roster effects are not undone.
 
 create or replace function public.person_mark_left(p_person_id uuid, p_left_on date)

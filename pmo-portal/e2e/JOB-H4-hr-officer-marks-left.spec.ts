@@ -2,9 +2,9 @@
 /**
  * JOB-H4 — the HR officer marks a person as left (#3291, owner ruling 1 Dec 2026).
  * Signed in as the HR officer (the job role itself, no higher access), they open the People register (Administration ›
- * People, dev's address), mark a person as left
- * from the register's row action, and find them under Former staff. The right itself is proven at the database layer
- * (supabase/tests/2914_hr_officer_marks_left.test.sql); this journey proves the job on the screen.
+ * People, dev's address), mark a person as left from the register's row action, and find them under Former staff. The
+ * right itself is proven at the database layer
+ * (supabase/tests/2958_hr_officer_marks_left.test.sql); this journey proves the job on the screen.
  * Goal oracle: after the confirm the person is out of Active and visible under Former staff, still on record.
  */
 import { test, expect } from '@playwright/test';

@@ -1,2 +1,2 @@
 # Client-callable SECURITY DEFINER RPC names (one proname per line).
-person_mark_left  # 1610, moved by 2914 (#3291): Admin or the HR Officer job role (PPL_FORBIDDEN otherwise); revoked from public and anon, granted to authenticated
+person_mark_left  # 1610, moved by 2958 (#3291): Admin or the HR Officer job role (PPL_FORBIDDEN otherwise); revoked from public and anon, granted to authenticated
