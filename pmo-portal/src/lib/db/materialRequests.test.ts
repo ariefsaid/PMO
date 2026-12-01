@@ -8,7 +8,7 @@ import { AppError } from '@/src/lib/appError';
  * and the "waiting for me" ordering (AC-MRQ-013 unit half).
  */
 const h = vi.hoisted(() => {
-  const result = { value: {} as { data: unknown; error: unknown } };
+  const result = { value: {} as { data: unknown; error: unknown; count?: number } };
   const calls = {
     from: [] as string[], rpc: [] as Array<[string, unknown]>, select: [] as unknown[], eq: [] as unknown[], in: [] as unknown[],
     gte: [] as unknown[], lte: [] as unknown[], order: [] as unknown[], lt: [] as unknown[], gt: [] as unknown[], or: [] as unknown[], ilike: [] as unknown[], limit: [] as unknown[], range: [] as unknown[],
