@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { RecordHeader } from '../RecordHeader';
 import { RecordShell } from '../RecordShell';
 
@@ -84,6 +84,7 @@ describe('RecordShell', () => {
                   header={<RecordHeader variant="drawer" name="Northwind Platform" status={<span>In progress</span>} />}
                   panel={{
                     title: 'Northwind Platform',
+                    subtitle: 'In progress',
                     backLabel: 'Back',
                     overviewLabel: 'Overview',
                     openFullPageHref: '/projects/project-1?filter=Ongoing&q=Northwind',
@@ -104,6 +105,10 @@ describe('RecordShell', () => {
 
     expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
     expect(screen.getByText('Record summary')).toBeInTheDocument();
+    const drawer = screen.getByRole('dialog');
+    const descriptionId = drawer.getAttribute('aria-describedby');
+    expect(descriptionId).toBeTruthy();
+    expect(document.getElementById(descriptionId!)).toHaveTextContent('In progress');
     expect(screen.getByRole('link', { name: 'Open full page' })).toHaveAttribute(
       'href',
       '/projects/project-1?filter=Ongoing&q=Northwind',
