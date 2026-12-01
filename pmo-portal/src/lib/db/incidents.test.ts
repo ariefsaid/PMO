@@ -127,6 +127,12 @@ describe('#1991 listIncidentsPage (server-side status filter, search, paging)', 
     expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
   });
 
+  it('limits a work-order-scoped register to the selected SPK', async () => {
+    h.result.value = { data: [], error: null, count: 0 };
+    await listIncidentsPage({ page: 1, pageSize: 50, workOrderId: 'wo-1' });
+    expect(h.calls.eq).toContainEqual(['work_order_id', 'wo-1']);
+  });
+
   it('applies the status filter and the escaped type/location search on the server', async () => {
     h.result.value = { data: [], error: null, count: 0 };
     await listIncidentsPage({ page: 1, pageSize: 50, status: 'Closed', search: ' 100%_"x ' });
@@ -168,6 +174,14 @@ describe('#1991 countIncidents (unfiltered total, head count, no row bodies)', (
   it('reads an exact head count', async () => {
     h.result.value = { data: null, error: null, count: 7 };
     await expect(countIncidents()).resolves.toBe(7);
+    expect(h.calls.select).toContainEqual(['id', { count: 'exact', head: true }]);
+  });
+
+  it('counts only the selected project and SPK when embedded in a project record', async () => {
+    h.result.value = { data: null, error: null, count: 4 };
+    await expect(countIncidents({ projectId: 'p1', workOrderId: 'wo-1' })).resolves.toBe(4);
+    expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
+    expect(h.calls.eq).toContainEqual(['work_order_id', 'wo-1']);
     expect(h.calls.select).toContainEqual(['id', { count: 'exact', head: true }]);
   });
 });
