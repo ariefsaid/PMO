@@ -1,27 +1,34 @@
 /**
- * The ONE map from an address to the names analytics publishes (owner ruling, 1 Dec 2026; map #3277).
+ * The ONE map from an address to the names analytics publishes (owner ruling, 1 Dec 2026; map #3277; the
+ * vocabulary as recorded in docs/specs/measurement-contract.spec.md §3/§4, which wins on any mismatch).
  *
  *   App shell → Nav group → Module → Page → Section → Component → Control
  *
  * Every route App.tsx serves is named here, with the map's own words:
- *   · `nav_group`  Delivery | Sales | Finance | My work | HR — the heading the module sits under. The shell's
- *                  ungrouped entries (the dashboard, Administration, My Views, the public pages) carry none: the
- *                  ruling names five groups, so no sixth name is invented for them.
- *   · `module`     the address's first segment, lowercase (`work-orders`, `projects`, `stock`, …); `/` is `home`.
- *                  Display names (SPK, Projects) are NOT analytics keys.
+ *   · `nav_group`  My work | Delivery | Sales | Finance | HR | Administration | Auth — the heading the module
+ *                  sits under (`my-work`, `delivery`, `sales`, `finance`, `hr`, `administration`, `auth`). The
+ *                  dashboard, My Views, Approvals and master data sit above the rail's groups and carry none.
+ *   · `module`     the address's first segment, lowercase (`work-orders`, `projects`, `stock`, …); `/` and
+ *                  `/home` are `dashboard`; the pre-auth pages are `auth`; the personal-settings and
+ *                  integrations pages are `administration`; My Views are `views`. Display names (SPK,
+ *                  Projects) are NOT analytics keys.
  *   · `page_type`  list | record | form | dashboard — all at the same level. A page the four do not describe (a legal
  *                  notice, a print sheet) carries none rather than a fifth word.
  *   · `section`    the page's section: a tab with its own address. It is unrelated to a work order's "Section"
  *                  (docs/glossary.md). The value is validated like a tab id and is never a record id.
- *   · `panel`      `true` when a record is shown as a panel over a list page (`?open=<id>`); the id never leaves.
+ *   · `panel_context`  `panel` while a record is shown as a quick-look over a list page (`?open=<id>`, the id
+ *                  never leaves), `page` on every other navigation — the panel is ONE open of the underlying
+ *                  route (MR-4), so the event carries the route's own names plus this dimension and nothing
+ *                  else changes.
  *
  * ⚑ PII is dropped, never forwarded: the record id is always a `:name` segment, the section goes through
- * `SAFE_TAB_ID`, and the query string is never read into a property. A shape no screen serves is `/unknown` —
- * naming nothing is visible as a gap; a wrong category is not.
+ * `SAFE_TAB_ID`, and the query string is never read into a property beyond the panel flag's presence. A shape
+ * no screen serves is `/unknown` — naming nothing is visible as a gap; a wrong category is not.
  */
 
-export type NavGroup = 'my-work' | 'delivery' | 'sales' | 'finance' | 'hr';
+export type NavGroup = 'my-work' | 'delivery' | 'sales' | 'finance' | 'hr' | 'administration' | 'auth';
 export type PageType = 'list' | 'record' | 'form' | 'dashboard';
+export type PanelContext = 'page' | 'panel';
 
 export interface RouteAnalytics {
   route: string;
@@ -29,7 +36,7 @@ export interface RouteAnalytics {
   module: string;
   page_type?: PageType;
   section?: string;
-  panel?: true;
+  panel_context: PanelContext;
 }
 
 /**
@@ -50,7 +57,7 @@ const MODULE_NAV_GROUP: Readonly<Record<string, NavGroup>> = {
   stock: 'delivery', equipment: 'delivery', 'equipment-plans': 'delivery', safety: 'delivery',
   'safety-days': 'delivery', 'site-reports': 'delivery', 'quantity-changes': 'delivery',
   'subcontract-certificates': 'delivery', incidents: 'delivery', meetings: 'delivery', calendar: 'delivery',
-  // Approvals sits above the rail's groups (it is the person's queue, not a module), so it carries none.
+  // Approvals and master data sit above the rail's groups (the person's queue; shared vocabulary lists), so they carry none.
   // Sales
   sales: 'sales', companies: 'sales', contacts: 'sales',
   // Finance
@@ -58,6 +65,8 @@ const MODULE_NAV_GROUP: Readonly<Record<string, NavGroup>> = {
   'revenue-by-project': 'finance', 'erp-purchases': 'finance', 'financial-statements': 'finance', reports: 'finance',
   // HR (the group itself lands with the page-hierarchy round; Crews and Leave move into it)
   crews: 'hr', leave: 'hr', people: 'hr', clearance: 'hr', 'expiring-documents': 'hr',
+  // Administration and Auth are groups of the contract's vocabulary (MR-1); so are their modules.
+  administration: 'administration', auth: 'auth',
 };
 
 interface RoutePattern {
@@ -74,21 +83,21 @@ interface RoutePattern {
 
 /** Every page, by nav group. Order is irrelevant: matching is exact on the segment count. */
 const ROUTE_PATTERNS: readonly RoutePattern[] = [
-  // ── The shell's own pages (no nav group) ────────────────────────────────────────────────────────────────────
-  { segments: [], route: '/', module: 'home', page_type: 'dashboard' },
-  { segments: ['home'], route: '/home', module: 'home', page_type: 'dashboard' },
-  { segments: ['login'], route: '/login', page_type: 'form' },
-  { segments: ['reset-password'], route: '/reset-password', page_type: 'form' },
-  { segments: ['update-password'], route: '/update-password', page_type: 'form' },
-  { segments: ['oauth', 'consent'], route: '/oauth/consent', page_type: 'form' },
-  { segments: ['privacy'], route: '/privacy' },
-  { segments: ['terms'], route: '/terms' },
-  { segments: ['settings', 'profile'], route: '/settings/profile', page_type: 'form' },
-  { segments: ['views'], route: '/views', page_type: 'list' },
-  { segments: ['views', 'new'], route: '/views/new', page_type: 'form' },
-  { segments: ['views', ':viewId'], route: '/views/:viewId', page_type: 'list' },
-  { segments: ['views', ':viewId', 'edit'], route: '/views/:viewId/edit', page_type: 'form' },
-  { segments: ['integrations'], route: '/integrations', page_type: 'form' },
+  // ── The shell's own pages (dashboard; the pre-auth shell under Auth; the personal settings under Administration) ─
+  { segments: [], route: '/', module: 'dashboard', page_type: 'dashboard' },
+  { segments: ['home'], route: '/home', module: 'dashboard', page_type: 'dashboard' },
+  { segments: ['login'], route: '/login', module: 'auth', page_type: 'form' },
+  { segments: ['reset-password'], route: '/reset-password', module: 'auth', page_type: 'form' },
+  { segments: ['update-password'], route: '/update-password', module: 'auth', page_type: 'form' },
+  { segments: ['oauth', 'consent'], route: '/oauth/consent', module: 'auth', page_type: 'form' },
+  { segments: ['privacy'], route: '/privacy', module: 'auth' },
+  { segments: ['terms'], route: '/terms', module: 'auth' },
+  { segments: ['settings', 'profile'], route: '/settings/profile', module: 'administration', page_type: 'form' },
+  { segments: ['views'], route: '/views', module: 'views', page_type: 'list' },
+  { segments: ['views', 'new'], route: '/views/new', module: 'views', page_type: 'form' },
+  { segments: ['views', ':viewId'], route: '/views/:viewId', module: 'views', page_type: 'list' },
+  { segments: ['views', ':viewId', 'edit'], route: '/views/:viewId/edit', module: 'views', page_type: 'form' },
+  { segments: ['integrations'], route: '/integrations', module: 'administration', page_type: 'form' },
 
   // ── My work ─────────────────────────────────────────────────────────────────────────────────────────────────
   { segments: ['timesheets'], route: '/timesheets', page_type: 'list' },
@@ -211,7 +220,7 @@ const ROUTE_PATTERNS: readonly RoutePattern[] = [
   { segments: ['expiring-documents'], route: '/expiring-documents', page_type: 'list' },
   { segments: ['master-data', ':kind'], route: '/master-data/:kind', page_type: 'list' },
 
-  // ── Administration: a settings module, ungrouped in the shell and out of the map's job inventory ─────────────
+  // ── Administration: the settings module, grouped under Administration in the contract's vocabulary ────────
   { segments: ['administration'], route: '/administration', page_type: 'list' },
   { segments: ['administration', 'users'], route: '/administration/users', page_type: 'list' },
   { segments: ['administration', 'people'], route: '/administration/people', page_type: 'list' },
@@ -232,7 +241,7 @@ const ROUTE_PATTERNS: readonly RoutePattern[] = [
   { segments: ['administration', ':section'], route: '/administration/:section', page_type: 'list' },
 ];
 
-/** A record shown as a panel over one of these list pages (`?open=<id>`): the list's module, record page type. */
+/** A record shown as a quick-look panel over one of these list pages (`?open=<id>`): one open of the underlying route (MR-4). */
 const PANEL_ROUTES = new Set(['/sales', '/journals', '/timesheets/review']);
 
 const patternMatches = (pattern: readonly string[], parts: readonly string[]) =>
@@ -250,13 +259,14 @@ export function routeAnalyticsForPath(path: string): RouteAnalytics {
   const parts = clean.split('/').filter(Boolean);
 
   const pattern = ROUTE_PATTERNS.find((candidate) => patternMatches(candidate.segments, parts));
-  if (!pattern) return { route: '/unknown', module: 'unknown' };
+  if (!pattern) return { route: '/unknown', module: 'unknown', panel_context: 'page' };
 
   const module = pattern.module ?? parts[0];
   const navGroup = MODULE_NAV_GROUP[module];
   const base: RouteAnalytics = {
     route: pattern.route,
     module,
+    panel_context: 'page',
     ...(navGroup ? { nav_group: navGroup } : {}),
     ...(pattern.page_type ? { page_type: pattern.page_type } : {}),
   };
@@ -270,8 +280,8 @@ export function routeAnalyticsForPath(path: string): RouteAnalytics {
   }
 
   if (search && PANEL_ROUTES.has(pattern.route) && opensPanel(search)) {
-    // A record opened in a panel carries the list's module and section-free address, plus the flag.
-    return { ...base, page_type: 'record', panel: true };
+    // The panel adds its context to the ONE open of the underlying route — no second route identity (MR-4).
+    return { ...base, panel_context: 'panel' };
   }
   return base;
 }

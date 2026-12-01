@@ -1,29 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { routeAnalyticsForPath, type NavGroup, type PageType } from './route';
+import { routeAnalyticsForPath, type NavGroup, type PageType, type PanelContext } from './route';
 
-const NAV_GROUPS: NavGroup[] = ['my-work', 'delivery', 'sales', 'finance', 'hr'];
+// The contract's vocabulary (docs/specs/measurement-contract.spec.md §3/§4 MR-1), plus the HR group this
+// branch adds to the spec in the same change.
+const NAV_GROUPS: NavGroup[] = ['my-work', 'delivery', 'sales', 'finance', 'hr', 'administration', 'auth'];
 const PAGE_TYPES: PageType[] = ['list', 'record', 'form', 'dashboard'];
 
 /**
- * Every route App.tsx serves, with the names the map must publish (owner ruling 1 Dec 2026, map #3277:
- * nav group → module → page → section). A record id is written `:x` here because that is exactly what the
- * event must carry — never the value.
+ * Every route App.tsx serves, with the names the map must publish (owner ruling 1 Dec 2026, map #3277;
+ * vocabulary per docs/specs/measurement-contract.spec.md). A record id is written `:x` here because that is
+ * exactly what the event must carry — never the value.
  */
 const ROUTES: Array<[path: string, expected: { route: string; module: string; nav_group?: NavGroup; page_type?: PageType; section?: string }]> = [
-  ['/', { route: '/', module: 'home', page_type: 'dashboard' }],
-  ['/home', { route: '/home', module: 'home', page_type: 'dashboard' }],
-  ['/login', { route: '/login', module: 'login', page_type: 'form' }],
-  ['/reset-password', { route: '/reset-password', module: 'reset-password', page_type: 'form' }],
-  ['/update-password', { route: '/update-password', module: 'update-password', page_type: 'form' }],
-  ['/oauth/consent', { route: '/oauth/consent', module: 'oauth', page_type: 'form' }],
-  ['/privacy', { route: '/privacy', module: 'privacy' }],
-  ['/terms', { route: '/terms', module: 'terms' }],
-  ['/settings/profile', { route: '/settings/profile', module: 'settings', page_type: 'form' }],
+  ['/', { route: '/', module: 'dashboard', page_type: 'dashboard' }],
+  ['/home', { route: '/home', module: 'dashboard', page_type: 'dashboard' }],
+  ['/login', { route: '/login', module: 'auth', nav_group: 'auth', page_type: 'form' }],
+  ['/reset-password', { route: '/reset-password', module: 'auth', nav_group: 'auth', page_type: 'form' }],
+  ['/update-password', { route: '/update-password', module: 'auth', nav_group: 'auth', page_type: 'form' }],
+  ['/oauth/consent', { route: '/oauth/consent', module: 'auth', nav_group: 'auth', page_type: 'form' }],
+  ['/privacy', { route: '/privacy', module: 'auth', nav_group: 'auth' }],
+  ['/terms', { route: '/terms', module: 'auth', nav_group: 'auth' }],
+  ['/settings/profile', { route: '/settings/profile', module: 'administration', nav_group: 'administration', page_type: 'form' }],
   ['/views', { route: '/views', module: 'views', page_type: 'list' }],
   ['/views/new', { route: '/views/new', module: 'views', page_type: 'form' }],
   ['/views/v1', { route: '/views/:viewId', module: 'views', page_type: 'list' }],
   ['/views/v1/edit', { route: '/views/:viewId/edit', module: 'views', page_type: 'form' }],
-  ['/integrations', { route: '/integrations', module: 'integrations', page_type: 'form' }],
+  ['/integrations', { route: '/integrations', module: 'administration', nav_group: 'administration', page_type: 'form' }],
 
   ['/timesheets', { route: '/timesheets', module: 'timesheets', nav_group: 'my-work', page_type: 'list' }],
   ['/timesheets/review', { route: '/timesheets/review', module: 'timesheets', nav_group: 'my-work', page_type: 'list' }],
@@ -139,31 +141,34 @@ const ROUTES: Array<[path: string, expected: { route: string; module: string; na
   ['/expiring-documents', { route: '/expiring-documents', module: 'expiring-documents', nav_group: 'hr', page_type: 'list' }],
   ['/master-data/people', { route: '/master-data/:kind', module: 'master-data', page_type: 'list' }],
 
-  ['/administration', { route: '/administration', module: 'administration', page_type: 'list' }],
-  ['/administration/users', { route: '/administration/users', module: 'administration', page_type: 'list' }],
-  ['/administration/people', { route: '/administration/people', module: 'administration', page_type: 'list' }],
-  ['/administration/projects', { route: '/administration/projects', module: 'administration', page_type: 'list' }],
-  ['/administration/credits', { route: '/administration/credits', module: 'administration', page_type: 'list' }],
-  ['/administration/usage', { route: '/administration/usage', module: 'administration', page_type: 'dashboard' }],
-  ['/administration/features', { route: '/administration/features', module: 'administration', page_type: 'list' }],
-  ['/administration/accounting', { route: '/administration/accounting', module: 'administration', page_type: 'list' }],
-  ['/administration/integrations', { route: '/administration/integrations', module: 'administration', page_type: 'form' }],
-  ['/administration/all-settings', { route: '/administration/all-settings', module: 'administration', page_type: 'form' }],
-  ['/administration/clearance', { route: '/administration/clearance', module: 'administration', page_type: 'list' }],
-  ['/administration/clearance/pe1', { route: '/administration/clearance/:personId', module: 'administration', page_type: 'record' }],
-  ['/administration/exchange-rates', { route: '/administration/exchange-rates', module: 'administration', page_type: 'list' }],
-  ['/administration/cost-attribution', { route: '/administration/cost-attribution', module: 'administration', page_type: 'form' }],
-  ['/administration/terminology', { route: '/administration/terminology', module: 'administration', page_type: 'form' }],
-  ['/administration/scheduled-reports', { route: '/administration/scheduled-reports', module: 'administration', page_type: 'list' }],
-  ['/administration/not-yet-a-section', { route: '/administration/:section', module: 'administration', page_type: 'list' }],
+  ['/administration', { route: '/administration', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/users', { route: '/administration/users', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/people', { route: '/administration/people', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/projects', { route: '/administration/projects', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/credits', { route: '/administration/credits', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/usage', { route: '/administration/usage', module: 'administration', nav_group: 'administration', page_type: 'dashboard' }],
+  ['/administration/features', { route: '/administration/features', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/accounting', { route: '/administration/accounting', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/integrations', { route: '/administration/integrations', module: 'administration', nav_group: 'administration', page_type: 'form' }],
+  ['/administration/all-settings', { route: '/administration/all-settings', module: 'administration', nav_group: 'administration', page_type: 'form' }],
+  ['/administration/clearance', { route: '/administration/clearance', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/clearance/pe1', { route: '/administration/clearance/:personId', module: 'administration', nav_group: 'administration', page_type: 'record' }],
+  ['/administration/exchange-rates', { route: '/administration/exchange-rates', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/cost-attribution', { route: '/administration/cost-attribution', module: 'administration', nav_group: 'administration', page_type: 'form' }],
+  ['/administration/terminology', { route: '/administration/terminology', module: 'administration', nav_group: 'administration', page_type: 'form' }],
+  ['/administration/scheduled-reports', { route: '/administration/scheduled-reports', module: 'administration', nav_group: 'administration', page_type: 'list' }],
+  ['/administration/not-yet-a-section', { route: '/administration/:section', module: 'administration', nav_group: 'administration', page_type: 'list' }],
 ];
 
-describe('routeAnalyticsForPath names every App.tsx route (map #3277)', () => {
+/** Every published navigation names how it was opened: a page open, or a panel over the route (MR-2). */
+const withPanelContext = <T extends object>(expected: T, panel_context: PanelContext = 'page') => ({ ...expected, panel_context });
+
+describe('routeAnalyticsForPath names every App.tsx route (AC-MC-001: every served route has a registry entry whose route matches the canonical shapes, whose module is a known token, and which names a nav_group and a page_type)', () => {
   it.each(ROUTES)('%s', (path, expected) => {
-    expect(routeAnalyticsForPath(path)).toEqual(expected);
+    expect(routeAnalyticsForPath(path)).toEqual(withPanelContext(expected));
   });
 
-  it('every route resolves to a name, never /unknown, and only the agreed vocabulary is ever used', () => {
+  it('AC-MC-001 the published names stay inside the contract: no /unknown, and only the agreed nav groups and page types', () => {
     const given = ROUTES.map(([, expected]) => expected);
     expect(given.filter((entry) => entry.route === '/unknown')).toEqual([]);
     expect([...new Set(given.map((entry) => entry.nav_group).filter(Boolean))].sort()).toEqual([...NAV_GROUPS].sort());
@@ -171,11 +176,11 @@ describe('routeAnalyticsForPath names every App.tsx route (map #3277)', () => {
   });
 });
 
-describe('PII never leaves the browser (AC-PH-ROUTE-001…004)', () => {
+describe('PII never leaves the browser (FR-MC-002: no raw path segment, id or query string is ever published)', () => {
   it('an email-shaped tab under a project is dropped, and the section is unnamed', () => {
-    expect(routeAnalyticsForPath('/projects/abc-123/alice@example.com')).toEqual({
+    expect(routeAnalyticsForPath('/projects/abc-123/alice@example.com')).toEqual(withPanelContext({
       route: '/projects/:projectId/:tab', module: 'projects', nav_group: 'delivery', page_type: 'record',
-    });
+    }));
   });
 
   it('a tab with spaces is dropped the same way', () => {
@@ -183,46 +188,46 @@ describe('PII never leaves the browser (AC-PH-ROUTE-001…004)', () => {
   });
 
   it('a procurement tab follows the same rule', () => {
-    expect(routeAnalyticsForPath('/procurement/q1/alice@example.com')).toEqual({
+    expect(routeAnalyticsForPath('/procurement/q1/alice@example.com')).toEqual(withPanelContext({
       route: '/procurement/:procurementId/:tab', module: 'procurement', nav_group: 'delivery', page_type: 'record',
-    });
+    }));
   });
 
   it('a record id is never published: only the pattern, the module and the section leave', () => {
     const result = routeAnalyticsForPath('/work-orders/alice@example.com?tab=open#cost');
-    expect(result).toEqual({ route: '/work-orders/:id', module: 'work-orders', nav_group: 'delivery', page_type: 'record' });
+    expect(result).toEqual(withPanelContext({ route: '/work-orders/:id', module: 'work-orders', nav_group: 'delivery', page_type: 'record' }));
     expect(JSON.stringify(result)).not.toContain('alice@example.com');
     expect(JSON.stringify(result)).not.toContain('tab=open');
     expect(JSON.stringify(result)).not.toContain('cost');
   });
 
   it('an address no screen serves names nothing', () => {
-    expect(routeAnalyticsForPath('/client-name')).toEqual({ route: '/unknown', module: 'unknown' });
-    expect(routeAnalyticsForPath('/alice@example.com')).toEqual({ route: '/unknown', module: 'unknown' });
-    expect(routeAnalyticsForPath('/work-orders/abc/not-a-screen')).toEqual({ route: '/unknown', module: 'unknown' });
-    expect(routeAnalyticsForPath('/stock/alice@example.com')).toEqual({ route: '/unknown', module: 'unknown' });
+    expect(routeAnalyticsForPath('/client-name')).toEqual({ route: '/unknown', module: 'unknown', panel_context: 'page' });
+    expect(routeAnalyticsForPath('/alice@example.com')).toEqual({ route: '/unknown', module: 'unknown', panel_context: 'page' });
+    expect(routeAnalyticsForPath('/work-orders/abc/not-a-screen')).toEqual({ route: '/unknown', module: 'unknown', panel_context: 'page' });
+    expect(routeAnalyticsForPath('/stock/alice@example.com')).toEqual({ route: '/unknown', module: 'unknown', panel_context: 'page' });
   });
 });
 
-describe('a record opened as a panel over a list (page-hierarchy round)', () => {
-  it('sales, journals and the timesheet queue carry a record page type and the panel flag', () => {
+describe('a record opened as a panel over a list (AC-MC-005: the panel is one open of the underlying route, and the event carries panel_context)', () => {
+  it('sales, journals and the timesheet queue open as the underlying list with panel context', () => {
     for (const [path, module, nav_group] of [
       ['/sales?open=op1', 'sales', 'sales'],
       ['/journals?open=j1', 'journals', 'finance'],
       ['/timesheets/review?open=ts1', 'timesheets', 'my-work'],
     ] as const) {
-      expect(routeAnalyticsForPath(path)).toEqual({ route: path.split('?')[0], module, nav_group, page_type: 'record', panel: true });
+      expect(routeAnalyticsForPath(path)).toEqual(withPanelContext({ route: path.split('?')[0], module, nav_group, page_type: 'list' }, 'panel'));
     }
   });
 
-  it('the same address without ?open stays the list page, and the id is never published', () => {
-    expect(routeAnalyticsForPath('/sales')).toEqual({ route: '/sales', module: 'sales', nav_group: 'sales', page_type: 'list' });
+  it('the same address without ?open stays the list page as a page open, and the id is never published', () => {
+    expect(routeAnalyticsForPath('/sales')).toEqual(withPanelContext({ route: '/sales', module: 'sales', nav_group: 'sales', page_type: 'list' }));
     const open = routeAnalyticsForPath('/journals?open=9c1d2e3f-0000-4000-8000-000000000001');
-    expect(open).toMatchObject({ route: '/journals', page_type: 'record', panel: true });
+    expect(open).toMatchObject({ route: '/journals', page_type: 'list', panel_context: 'panel' });
     expect(JSON.stringify(open)).not.toContain('9c1d2e3f');
   });
 
-  it('only the three list pages open a panel: ?open elsewhere changes nothing', () => {
-    expect(routeAnalyticsForPath('/projects?open=p1')).toEqual({ route: '/projects', module: 'projects', nav_group: 'delivery', page_type: 'list' });
+  it('only the three list pages open a panel: ?open elsewhere is a page open', () => {
+    expect(routeAnalyticsForPath('/projects?open=p1')).toEqual(withPanelContext({ route: '/projects', module: 'projects', nav_group: 'delivery', page_type: 'list' }));
   });
 });
