@@ -365,13 +365,15 @@ export async function countMaterialRequests(f: MaterialRequestPageFilter = {}): 
 /** The full filtered result for Export, keyset-scanned so the 1,000-row API cap cannot trim it. */
 export async function listAllMaterialRequests(f: MaterialRequestPageFilter = {}): Promise<MaterialRequestListRow[]> {
   const columns = `${REQUEST_COLUMNS}, ${WORK_ORDER_DISPLAY_EMBED}${f.search?.trim() ? WORK_ORDER_MATCH_EMBEDS : ''}`;
-  const rows = await fetchAllRowsByKeyset<MaterialRequestListRow>(async (afterId, limit) => {
+  const rows = await fetchAllRowsByKeyset<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>(async (afterId, limit) => {
     let q = withListFilters(supabase.from('material_requests').select(columns), f);
     q = withSearch(q, f.search).order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
-    return q.limit(limit) as unknown as DbResult<MaterialRequestListRow[]>;
+    return q.limit(limit) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>;
   });
-  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+  return rows
+    .map((row) => ({ ...toRow(row), workOrder: row.work_order ?? null }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
 }
 
 /** A waiting request's header with its work order's number and title, as the approvals inbox lists it. */
