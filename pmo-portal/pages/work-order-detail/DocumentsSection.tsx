@@ -136,8 +136,6 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
       header: '',
       kind: 'actions',
       cell: (d) => slot.renderRowAction(d),
-      exportOnly: true,
-      exportValue: () => '',
     },
   ], [open, slot, t]);
 

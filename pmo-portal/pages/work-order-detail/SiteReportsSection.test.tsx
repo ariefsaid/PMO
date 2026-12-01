@@ -39,7 +39,7 @@ describe('SiteReportsSection', () => {
     const user = userEvent.setup();
     renderIt();
 
-    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export & import/i })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Search site reports/i), 'Civil');
     expect(screen.queryByText('Crew Pipe crew')).not.toBeInTheDocument();

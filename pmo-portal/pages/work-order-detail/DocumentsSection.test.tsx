@@ -251,7 +251,7 @@ describe('TC-PA-13 WorkOrder DocumentsSection', () => {
     ] });
     const user = userEvent.setup();
 
-    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export & import/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Document' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Category' })).toBeInTheDocument();
 

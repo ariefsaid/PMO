@@ -47,7 +47,7 @@ describe('QuantityChangesSection', () => {
     const user = userEvent.setup();
     renderIt();
 
-    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export and import/i })).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-header')).getByRole('button', { name: /export & import/i })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Search quantity change requests/i), 'Sari');
     expect(screen.queryByText('Pat PM')).not.toBeInTheDocument();
