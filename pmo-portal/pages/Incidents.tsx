@@ -272,7 +272,7 @@ const Incidents: React.FC = () => {
         options: incidentGroupOptions(t),
       }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={{ shown: total, total: allTotal }}
+      showing={allTotal !== undefined ? { shown: total, total: allTotal } : undefined}
       mobileToolbarTestId="incidents-mobile-toolbar"
       desktopToolbarTestId="incidents-toolbar-row"
       mobileCountTestId="incidents-mobile-count"
@@ -313,6 +313,7 @@ const Incidents: React.FC = () => {
       {state === undefined && (
         <DataTable<IncidentRow>
           rows={rows ?? []}
+          rowKey={(i) => i.id}
           columns={columns}
           hiddenColumns={columnVisibility.hiddenColumns}
           groupBy={groupMode === 'none' ? undefined : (i) => incidentGroupOf(groupMode, i, tStatus, assigneeName) ?? ''}

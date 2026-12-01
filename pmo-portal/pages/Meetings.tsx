@@ -207,10 +207,10 @@ const Meetings: React.FC = () => {
         )
       }
       exportImport={
-        state !== 'loading' && state !== 'empty' && {
+        state !== 'loading' && state !== 'empty' ? {
           // The read is cursor-paged with an optional exact total, so Export covers the rows loaded.
           content: <ExportButton rows={rows} columns={columns} entity={t('meetings.title', 'Meetings')} />,
-        }
+        } : undefined
       }
       searchConfig={{
         value: searchInput,

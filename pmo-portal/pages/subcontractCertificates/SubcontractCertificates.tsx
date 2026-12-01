@@ -151,6 +151,7 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice:
   return (
     <ListPage
       // The tabs above already name the list; the block draws only the toolbar and the body here.
+      title={t('subcontractCertificates:tabs.certificates', 'Certificates')}
       hideHeader
       viewsConfig={{
         options: certificateViewOptions(t),

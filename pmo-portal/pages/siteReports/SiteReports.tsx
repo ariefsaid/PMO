@@ -17,8 +17,9 @@ import { formatDay } from '@/src/lib/format';
 import { NewSiteReportDialog } from './NewSiteReportDialog';
 import { CrewsLink } from './CrewsLink';
 import {
-  siteReportColumns, siteReportFilterDefs, siteReportGroupOf, siteReportGroupOptions, siteReportViewOptions,
+  SITE_REPORT_STATUSES, siteReportColumns, siteReportFilterDefs, siteReportGroupOf, siteReportGroupOptions, siteReportViewOptions,
 } from './list/siteReportListConfig';
+import type { DsrStatus } from '@/src/lib/db/dailySiteReports';
 
 /**
  * `/site-reports` (#1522) on the assembled list block (#3278, #3284 phase B): the block draws the header, the
@@ -40,8 +41,8 @@ const SiteReports: React.FC = () => {
   const page = Math.max(0, Number(params.get('page') ?? '0') || 0);
   const [newOpen, setNewOpen] = useState(false);
   const [groupMode, setGroupMode] = useState('none');
-  const status = (siteReportViewOptions(t).map((o) => o.value) as string[]).includes(params.get('status') ?? '')
-    ? (params.get('status') as string)
+  const status = (SITE_REPORT_STATUSES as string[]).includes(params.get('status') ?? '')
+    ? (params.get('status') as DsrStatus)
     : undefined;
 
   // A PM's own-project check happens per record; at list level the role decides whether the doorway shows.
