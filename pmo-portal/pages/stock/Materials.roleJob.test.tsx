@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
     createUnit: vi.fn(), updateUnit: vi.fn(), createWarehouse: vi.fn(), updateWarehouse: vi.fn(), setKeeper: vi.fn(),
   },
   role: 'Engineer' as Role,
-  may: (_action: string, _entity: string) => true,
+  may: (_action: string, _entity: string): boolean => true,
 }));
 
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: h.master, reports: { onHand: vi.fn() } } } }));
