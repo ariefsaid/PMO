@@ -413,7 +413,8 @@
     "billing": "Billing",
     "checks": "Inspections and close-out",
     "documents": "Documents and safety",
-    "issues": "Issues and tasks"
+    "issues": "Issues",
+    "tasks": "Tasks"
   },
   "crewsToday": {
     "title": "Crews today",

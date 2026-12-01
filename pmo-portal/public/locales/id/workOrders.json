@@ -413,7 +413,8 @@
     "billing": "Penagihan",
     "checks": "Inspeksi dan penutupan",
     "documents": "Dokumen dan keselamatan",
-    "issues": "Masalah dan tugas"
+    "issues": "Masalah",
+    "tasks": "Tugas"
   },
   "crewsToday": {
     "title": "Regu hari ini",

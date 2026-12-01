@@ -5,9 +5,9 @@ export interface IncidentRepository {
   /** All incidents in the org (newest first), optionally filtered by workflow status. */
   list(params?: { status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string; workOrderId?: string }): Promise<IncidentRow[]>;
   /** One server page (status filter + type/location search applied before the range) with the filtered total. */
-  listPage(params: { page: number; pageSize: number; status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string }): Promise<{ rows: IncidentRow[]; total: number }>;
+  listPage(params: { page: number; pageSize: number; status?: IncidentStatus; search?: string; overdue?: boolean; projectId?: string; workOrderId?: string }): Promise<{ rows: IncidentRow[]; total: number }>;
   /** Exact count of every readable incident (head request). */
-  count(): Promise<number>;
+  count(params?: { workOrderId?: string; projectId?: string }): Promise<number>;
   /** A single incident by id, or null when not found / not readable. */
   get(id: string): Promise<IncidentDetailRow | null>;
   /** File an incident — any member; org_id/status/reporter server-stamped, never sent. */

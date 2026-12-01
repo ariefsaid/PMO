@@ -59,6 +59,7 @@ export interface IncidentFormModalProps {
   /** null = file (create); a row = edit. */
   incident: IncidentRow | null;
   defaultProjectId?: string;
+  defaultWorkOrderId?: string;
   onClose: () => void;
   /** Creates the record and returns it; the caller does NOT close (photos may still need to upload). */
   onCreate: (input: IncidentInput) => Promise<IncidentRow>;
@@ -78,6 +79,7 @@ export interface IncidentFormModalProps {
 export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
   incident,
   defaultProjectId,
+  defaultWorkOrderId,
   onClose,
   onCreate,
   onCreated,
@@ -109,7 +111,7 @@ export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
       location: incident?.location ?? '',
       description: incident?.description ?? '',
       project_id: incident?.project_id ?? defaultProjectId ?? null,
-      work_order_id: incident?.work_order_id ?? null,
+      work_order_id: incident?.work_order_id ?? defaultWorkOrderId ?? null,
       assignee_id: incident?.assignee_id ?? null,
       action: incident?.action ?? '',
       due_date: isoToDueDate(incident?.due_at),

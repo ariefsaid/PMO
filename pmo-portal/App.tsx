@@ -353,7 +353,9 @@ const PRELOAD_RULES: PreloadRule[] = [
   { path: '/material-requests/:requestId', chunks: [MaterialRequestDetailPage], namespaces: ['materialRequests', 'stock'] },
   { path: '/material-requests', chunks: [MaterialRequestsPage], namespaces: ['materialRequests'] },
   { path: '/work-orders', chunks: [WorkOrdersPage], namespaces: ['workOrders', 'status'] },
-  { path: '/work-orders/:id', data: ({ id }, { orgId, client }) => { if (id) preloadWorkOrder(client, orgId, id); }, chunks: [WorkOrderDetailPage], namespaces: ['workOrders', 'stock', 'workOrderCost', 'workOrderPva', 'workOrderSections', 'status', 'usageStandards', 'supplyRisk', 'safety', 'billingSteps', 'refusals'] },
+  { path: '/work-orders/:id/material-completion', chunks: [WorkOrderMaterialCompletionPage], namespaces: ['stock', 'workOrders'] },
+  { path: '/work-orders/:id/:area', data: ({ id }, { orgId, client }) => { if (id) preloadWorkOrder(client, orgId, id); }, chunks: [WorkOrderDetailPage], namespaces: ['workOrders', 'stock', 'workOrderCost', 'workOrderPva', 'workOrderSections', 'status', 'usageStandards', 'supplyRisk', 'safety', 'billingSteps', 'refusals', 'project', 'tasks', 'incidents'] },
+  { path: '/work-orders/:id', data: ({ id }, { orgId, client }) => { if (id) preloadWorkOrder(client, orgId, id); }, chunks: [WorkOrderDetailPage], namespaces: ['workOrders', 'stock', 'workOrderCost', 'workOrderPva', 'workOrderSections', 'status', 'usageStandards', 'supplyRisk', 'safety', 'billingSteps', 'refusals', 'project', 'tasks', 'incidents'] },
   { path: '/safety-days/:dayId', chunks: [SafetyDayFormPage], namespaces: ['safety', 'status'] },
   { path: '/safety', chunks: [SafetySummaryPage], namespaces: ['safety'] },
   { path: '/imprest', chunks: [ImprestFloatsPage], namespaces: ['imprest'] },
@@ -413,7 +415,6 @@ const PRELOAD_RULES: PreloadRule[] = [
   { path: '/stock/reorder', chunks: [StockReorderPage], namespaces: ['stock'] },
   { path: '/stock/transfers/new', chunks: [StockTransferSendPage], namespaces: ['stock'] },
   { path: '/stock/transfers/:transferId/print', chunks: [StockTransferPrintPage], namespaces: ['stock'] },
-  { path: '/work-orders/:id/material-completion', chunks: [WorkOrderMaterialCompletionPage], namespaces: ['stock', 'workOrders'] },
   { path: '/stock/transfers/:transferId', chunks: [StockTransferDetailPage], namespaces: ['stock'] },
   { path: '/stock/transfers', chunks: [StockTransfersPage], namespaces: ['stock'] },
   { path: '/stock/work-order-transfer/:transferId', chunks: [StockWorkOrderTransferDetailPage], namespaces: ['stock', 'workOrders'] },
@@ -643,6 +644,7 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/material-requests/:requestId/delivery-note', element: <DeliveryNotePrintPage /> },
   { path: '/material-requests/:requestId', element: <MaterialRequestDetailPage /> },
   { path: '/work-orders', element: <WorkOrdersPage /> },
+  { path: '/work-orders/:id/:area', element: <WorkOrderDetailPage /> },
   { path: '/work-orders/:id', element: <WorkOrderDetailPage /> },
   // #2596: daily safety records per work order and day, and the monthly safety summary.
   { path: '/safety-days/:dayId', element: <SafetyDayFormPage /> },
@@ -978,7 +980,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     // deal is absent from both the open-pipeline cache and the active-projects cache, so it must be
     // unioned in here or its crumb resolves to "Projects > Not found".
     const recordLabel = recordLabelForPath(pathname, cachedLists);
-    const orderId = /^\/work-orders\/([^/]+)$/.exec(pathname)?.[1];
+    const orderId = /^\/work-orders\/([^/]+)(?:\/[^/]+)?$/.exec(pathname)?.[1];
     const safetyDay = /^\/safety-days\/([^/]+)$/.test(pathname) ? cachedLists.safetyDays?.[0] : undefined;
     const order = orderId
       ? cachedLists.workOrders?.find((item) => item.id === orderId)

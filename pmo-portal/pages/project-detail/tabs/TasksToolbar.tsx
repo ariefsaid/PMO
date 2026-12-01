@@ -31,7 +31,7 @@ const TasksToolbar: React.FC<{
   showArchived: boolean;
   setShowArchived: React.Dispatch<React.SetStateAction<boolean>>;
   onClearSelection: () => void;
-  integrationsRef: React.RefObject<HTMLDivElement | null>;
+  integrationsRef?: React.RefObject<HTMLDivElement | null>;
   /** #2679: offered only to a manager; opens the task group manager (the panel is otherwise hidden until a group exists). */
   onManageTaskGroups?: () => void;
   canCreate: boolean;
@@ -44,6 +44,8 @@ const TasksToolbar: React.FC<{
   workOrderFilter: string;
   onWorkOrderFilter: (value: string) => void;
   workOrderOptions: { value: string; label: string }[];
+  /** #3282: when scoped to one work order, the work-order filter and group-by-work-order choice are omitted. */
+  workOrderFixed?: boolean;
   /** #3192: how the list is grouped; the control shows only on the list view. */
   groupMode: GroupMode;
   onGroupMode: (mode: GroupMode) => void;
@@ -93,6 +95,7 @@ const TasksToolbar: React.FC<{
   workOrderFilter,
   onWorkOrderFilter,
   workOrderOptions,
+  workOrderFixed = false,
   groupMode,
   onGroupMode,
   statusFilter,
@@ -163,9 +166,11 @@ const TasksToolbar: React.FC<{
                     <Menu.CheckboxItem checked={showArchived} onCheckedChange={() => { setShowArchived((value) => !value); onClearSelection(); }} className={menuItemClass}>
                       {showArchived ? t('projectDetail.tasks.hideArchived', 'Hide archived') : t('projectDetail.tasks.showArchived', 'Show archived')}
                     </Menu.CheckboxItem>
-                    <Menu.Item onClick={() => integrationsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })} className={menuItemClass}>
-                      {t('projectDetail.tasks.clickUpSettings', 'ClickUp list and sync')}
-                    </Menu.Item>
+                    {integrationsRef && (
+                      <Menu.Item onClick={() => integrationsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })} className={menuItemClass}>
+                        {t('projectDetail.tasks.clickUpSettings', 'ClickUp list and sync')}
+                      </Menu.Item>
+                    )}
                     {onManageTaskGroups && (
                       <Menu.Item onClick={onManageTaskGroups} className={menuItemClass}>
                         {t('projectDetail.tasks.taskGroups.menu', 'Task groups')}
@@ -224,11 +229,13 @@ const TasksToolbar: React.FC<{
               ]}
             />
           </div>
-          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1" style={workOrderWidth}>
-            <SelectField id="tasks-filter-work-order" hideLabel
-              label={t('tasks:workOrderFilter.label', 'Filter by work order')} value={workOrderFilter} onChange={onWorkOrderFilter}
-              options={[{ value: 'all', label: allWorkOrders }, { value: 'none', label: noWorkOrder }, ...workOrderOptions]} />
-          </div>
+          {!workOrderFixed && (
+            <div className="min-w-0 basis-full sm:basis-0 sm:flex-1" style={workOrderWidth}>
+              <SelectField id="tasks-filter-work-order" hideLabel
+                label={t('tasks:workOrderFilter.label', 'Filter by work order')} value={workOrderFilter} onChange={onWorkOrderFilter}
+                options={[{ value: 'all', label: allWorkOrders }, { value: 'none', label: noWorkOrder }, ...workOrderOptions]} />
+            </div>
+          )}
           <div className="min-w-0 basis-full sm:basis-0 sm:flex-1" style={assigneeWidth}>
             <SelectField
               id="tasks-filter-assignee"
@@ -243,7 +250,7 @@ const TasksToolbar: React.FC<{
               ]}
             />
           </div>
-          {view === 'list' && <div className="min-w-0 basis-full sm:basis-0 sm:flex-1" style={groupWidth}>
+          {view === 'list' && !workOrderFixed && <div className="min-w-0 basis-full sm:basis-0 sm:flex-1" style={groupWidth}>
             <SelectField id="tasks-group-by" hideLabel
               label={t('projectDetail.tasks.groupBy.label', 'Group by')} value={groupMode} onChange={(value) => onGroupMode(value as GroupMode)}
               options={[

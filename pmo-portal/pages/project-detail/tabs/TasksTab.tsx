@@ -52,6 +52,8 @@ const EMPTY_PENDING_PUSH: Record<string, PendingPushState> = {};
 export interface TasksTabProps {
   projectId: string;
   projectName?: string;
+  /** #3282: when set, scopes the task workspace to this work order (SPK Tasks tab). */
+  workOrderId?: string;
   onCountChange?: (count: number | null) => void;
 }
 
@@ -74,7 +76,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
  * and the form (TaskFormModal). Shared view vocabulary lives in taskViewModel; the
  * toolbar (TasksToolbar) and the record drawer (TaskRecordDrawer) sit beside this file.
  */
-const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', onCountChange }) => {
+const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', workOrderId, onCountChange }) => {
   const { t } = useTranslation('project');
   // Load the refusal catalogue before a task write can need it.
   useTranslation('refusals');
@@ -91,8 +93,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const { toast } = useToast();
   const { data, isPending, isError, refetch, related } = useTasks(projectId, { tab: true });
   useEffect(() => {
-    onCountChange?.(isPending || isError || data == null ? null : data.length);
-  }, [data, isError, isPending, onCountChange]);
+    if (isPending || isError || data == null) onCountChange?.(null);
+    else onCountChange?.(workOrderId ? data.filter((task) => task.work_order_id === workOrderId).length : data.length);
+  }, [data, isError, isPending, onCountChange, workOrderId]);
   const { data: assignableProfiles } = useAssignableProfiles();
   const { create, createTree, update, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
@@ -247,7 +250,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // ruling exists to prevent, invisible to every non-rendered test (3-lens review, C1).
   const route = useTaskRouteState(projectId);
   const routeKnown = route !== 'unknown';
-  const canCreate = routeKnown && may('create', 'task');
+  const canLinkWorkOrder = may('linkWorkOrder', 'task');
+  const canCreate = routeKnown && may('create', 'task') && (!workOrderId || canStructure || canLinkWorkOrder);
   const externallyOwned = route === 'external';
   const canEditTask = useCallback((task: TaskWithRefs): boolean =>
     routeKnown && may('edit', 'task', {
@@ -273,14 +277,18 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     externallyOwned ? classifyExternalError(err) : classifyMutationError(err), [externallyOwned]);
 
   const all = useMemo(() => data ?? [], [data]);
+  const baseTasks = useMemo(
+    () => (workOrderId ? all.filter((task) => task.work_order_id === workOrderId) : all),
+    [all, workOrderId],
+  );
   // #2807: a parent's figures come from its leaves, over the whole project (a filter never changes them).
   const rollups = useMemo(() => buildRollups(all), [all]);
   const milestoneList = useMemo(() => milestones ?? [], [milestones]);
 
   // Archived rows stay out of the working list unless the toolbar disclosure is enabled.
   const visibleTasks = useMemo(
-    () => (showArchived ? all : all.filter((t) => t.archived_at == null)),
-    [all, showArchived],
+    () => (showArchived ? baseTasks : baseTasks.filter((t) => t.archived_at == null)),
+    [baseTasks, showArchived],
   );
   const scopedTasks = useMemo(
     () => scope === 'mine' ? visibleTasks.filter((task) => task.assignee_id === currentUserId) : visibleTasks,
@@ -289,16 +297,17 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // #2104: the filter runs on the DEFERRED search text, so a keystroke commits the input at urgent
   // priority and the filtered set, tables and column builder recompute once in the deferred commit.
   const deferredSearchText = useDeferredValue(searchText);
+  const effectiveWorkOrderFilter = workOrderId ?? workOrderFilter;
   const filteredTasks = useMemo(() => {
     const query = deferredSearchText.trim().toLocaleLowerCase();
     return scopedTasks.filter((task) => {
-      if (workOrderFilter === 'none' ? task.work_order_id != null : workOrderFilter !== 'all' && task.work_order_id !== workOrderFilter) return false;
+      if (effectiveWorkOrderFilter === 'none' ? task.work_order_id != null : effectiveWorkOrderFilter !== 'all' && task.work_order_id !== effectiveWorkOrderFilter) return false;
       if (statusFilter !== 'all' && task.status !== statusFilter) return false;
       if (assigneeFilter === 'unassigned' ? task.assignee_id != null : assigneeFilter !== 'all' && task.assignee_id !== assigneeFilter) return false;
       if (!query) return true;
       return task.name.toLocaleLowerCase().includes(query) || task.id.toLocaleLowerCase().includes(query);
     });
-  }, [assigneeFilter, deferredSearchText, scopedTasks, statusFilter, workOrderFilter]);
+  }, [assigneeFilter, deferredSearchText, effectiveWorkOrderFilter, scopedTasks, statusFilter]);
   // Each piece of work counts once: a parent is a roll-up (countedTasks), so the status mix and the board read leaves.
   const countedIds = useMemo(() => new Set(countedTasks(all).map((x) => x.id)), [all]);
   const countedScoped = useMemo(() => scopedTasks.filter((x) => countedIds.has(x.id) || x.archived_at != null), [countedIds, scopedTasks]);
@@ -339,9 +348,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     ? 'loading'
     : isError || !data
       ? 'error'
-      : all.length === 0 && milestoneList.length === 0 && activeTaskGroups.length === 0
-        ? 'empty'
-        : undefined;
+      : workOrderId
+        ? (baseTasks.length === 0 ? 'empty' : undefined)
+        : (all.length === 0 && milestoneList.length === 0 && activeTaskGroups.length === 0 ? 'empty' : undefined);
 
   // ── Mutations ───────────────────────────────────────────────────────────
   // Resolves true when the write landed, false when it was skipped or failed (the board drop rolls back on false).
@@ -583,19 +592,20 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         showArchived={showArchived}
         setShowArchived={setShowArchived}
         onClearSelection={clearSelection}
-        integrationsRef={integrationsRef}
-        onManageTaskGroups={may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
+        integrationsRef={workOrderId ? undefined : integrationsRef}
+        onManageTaskGroups={!workOrderId && may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
         canCreate={canCreate}
         onNewTask={() => setFormTarget({ task: null })}
-        onNewGroup={may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
-        onNewPhase={may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
+        onNewGroup={!workOrderId && may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
+        onNewPhase={!workOrderId && may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
         scope={scope}
         setTaskScope={setTaskScope}
-        groupMode={groupMode}
+        groupMode={workOrderId ? 'phase' : groupMode}
         onGroupMode={setGroupMode}
-        workOrderFilter={workOrderFilter}
+        workOrderFilter={effectiveWorkOrderFilter}
         onWorkOrderFilter={(value) => { setWorkOrderFilter(value); clearSelection(); }}
         workOrderOptions={[...workOrderLabels].map(([value, label]) => ({ value, label }))}
+        workOrderFixed={Boolean(workOrderId)}
         statusFilter={statusFilter}
         onStatusFilter={(value) => { setStatusFilter(value); clearSelection(); }}
         assigneeFilter={assigneeFilter}
@@ -668,7 +678,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         />
       )}
 
-        {state === undefined && all.length > 0 && filteredTasks.length === 0 && <ListState
+      {state === undefined && baseTasks.length > 0 && filteredTasks.length === 0 && <ListState
         variant="empty"
         icon="search"
         title={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}
@@ -678,11 +688,11 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
 
       {state === undefined && groupsRequested && <TaskGroupsPanel projectId={projectId} tasks={all} milestones={milestoneList} requested={groupsRequested} />}
 
-      {state === undefined && (filteredTasks.length > 0 || milestoneList.length > 0 || activeTaskGroups.length > 0) && view === 'list' && (
+      {state === undefined && (filteredTasks.length > 0 || (!workOrderId && (milestoneList.length > 0 || activeTaskGroups.length > 0))) && view === 'list' && (
         <MilestoneGroupedList
-          milestones={milestoneList}
-          taskGroups={activeTaskGroups}
-          groupMode={groupMode}
+          milestones={workOrderId ? [] : milestoneList}
+          taskGroups={workOrderId ? [] : activeTaskGroups}
+          groupMode={workOrderId ? 'phase' : groupMode}
           workOrderLabels={workOrderLabels}
           rollups={rollups}
           tasks={filteredTasks}
@@ -747,9 +757,11 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       </Card>
 
       {/* Setup stays available after the task register so it does not block daily task work. */}
-      <div ref={integrationsRef}>
-        <ProjectIntegrationsCard projectId={projectId} projectName={projectName} />
-      </div>
+      {!workOrderId && (
+        <div ref={integrationsRef}>
+          <ProjectIntegrationsCard projectId={projectId} projectName={projectName} />
+        </div>
+      )}
 
       <TaskRecordDrawer
         task={selectedTask}
@@ -783,12 +795,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           allTasks={all}
           defaultMilestoneId={formTarget.defaultMilestoneId ?? null}
           defaultTaskGroupId={formTarget.defaultTaskGroupId ?? null}
+          defaultWorkOrderId={workOrderId ?? null}
           startWithSubtask={!!formTarget.addSubtask}
           milestones={milestoneList}
           taskGroups={activeTaskGroups}
           workOrders={workOrders ?? []}
           canStructure={canStructure && !externallyOwned}
-          canLinkWorkOrder={may('linkWorkOrder', 'task') && !externallyOwned}
+          canLinkWorkOrder={canLinkWorkOrder && !externallyOwned}
           pendingPushState={
             formTarget.task && externallyOwned
               ? (pendingPushByTask[formTarget.task.id] ?? IDLE_PENDING_PUSH)
