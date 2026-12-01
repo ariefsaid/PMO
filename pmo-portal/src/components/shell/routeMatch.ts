@@ -187,8 +187,7 @@ export const MODULES: ModuleDef[] = [
     labelKey: 'crews:leave.title', path: '/leave' },
   // #3275: clearance — the items and the people cleared for site; the org switch decides whether it is offered.
   { module: 'clearance', icon: 'lock', label: 'Clearance', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'administration:clearance.navLabel', path: '/clearance',
-    detail: { pattern: '/clearance/:personId', param: 'personId' } },
+    labelKey: 'administration:clearance.navLabel', path: '/clearance' },
   // #3275: expiring documents for people and equipment, out of Equipment and into HR.
   { module: 'expiring-documents', icon: 'alert', label: 'Expiring documents', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
     labelKey: 'equipment:nav.expiring', path: '/expiring-documents' },
@@ -648,6 +647,19 @@ export function breadcrumbForPath(
       },
       childCrumb,
     ];
+  }
+
+  // #3275: a person's clearance checklist reads Clearance > Cleared-for-site checklist — never a stuck
+  // "Loading…" (the record has no list cache to name it from).
+  if (/^\/clearance\/[^/]+$/.test(pathname)) {
+    const clearance = MODULES.find((m) => m.path === '/clearance');
+    if (clearance) {
+      return [
+        { label: clearance.label, ...(clearance.labelKey ? { i18nKey: clearance.labelKey } : {}), href: clearance.path, onClick: () => navigate?.(clearance.path) },
+        { label: 'Cleared-for-site checklist', // i18n-exempt: translated from i18nKey by Breadcrumb
+          i18nKey: 'administration:clearance.person.heading' },
+      ];
+    }
   }
 
   // A stock transfer's page reads Stock > Transfers (the page title carries its number), never a stuck "Loading…".
