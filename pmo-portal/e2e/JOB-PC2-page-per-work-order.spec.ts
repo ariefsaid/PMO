@@ -67,7 +67,9 @@ test('JOB-PC2 a project control manager opens the work order page from the proje
   await openWorkOrderArea(page, 'billing');
   await expect(page.getByTestId('billing-invoiced')).toContainText('2,500', { timeout: 20_000 });
   await expect(page.getByTestId('wo-billing-contract-link')).toHaveText('Claims and invoices');
+  // #3282: the order's issues and its tasks are two tabs, each the full list scoped to this order.
   await openWorkOrderArea(page, 'issues');
-  await expect(page.getByTestId('wo-issues')).toContainText(issueType, { timeout: 20_000 });
-  await expect(page.getByTestId('wo-open-tasks')).toContainText(taskName, { timeout: 20_000 });
+  await expect(page.getByTestId('wo-area-issues')).toContainText(issueType, { timeout: 20_000 });
+  await openWorkOrderArea(page, 'tasks');
+  await expect(page.getByTestId('wo-area-tasks')).toContainText(taskName, { timeout: 20_000 });
 });

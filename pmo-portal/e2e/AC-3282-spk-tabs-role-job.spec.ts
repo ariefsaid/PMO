@@ -1,28 +1,8 @@
 // @e2e-isolation: self-isolated — owns a site-engineer login, project, two work orders, tasks and incidents.
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { siteRole, siteWorkOrder } from './support/siteRoleJourney';
 import { ORG_ID, PM_ID, need } from './support/jobJourney';
 import { openWorkOrderArea } from './support/workOrderArea';
-
-/**
- * The seed leaves the Incidents module off (src/lib/features.ts `incidents: false`). Entitle this page
- * only by rewriting the authenticated `org_features` read — the shared org row is never mutated and the
- * route dies with the page (the same fixture pattern as grantM365EntitlementFixture).
- */
-async function grantIncidentsModule(page: Page): Promise<void> {
-  await page.route('**/rest/v1/org_features*', async (route) => {
-    const response = await route.fetch({ maxRetries: 2 });
-    if (!response.ok()) {
-      await route.fulfill({ response });
-      return;
-    }
-    const rows = (await response.json()) as Array<{ feature_key?: string; enabled?: boolean }>;
-    await route.fulfill({
-      response,
-      json: [...rows.filter((row) => row.feature_key !== 'incidents'), { feature_key: 'incidents', enabled: true }],
-    });
-  });
-}
 
 test('AC-3282 site engineer works SPK Tasks (filter Mine, add task) and Issues (find overdue) via path tabs', async ({ page }) => {
   const actor = await siteRole('planner', 'Engineer');
@@ -95,8 +75,6 @@ test('AC-3282 site engineer works SPK Tasks (filter Mine, add task) and Issues (
       ]).select('id'),
     );
 
-    // Granted BEFORE the first load so the shell's cached feature read already carries the module.
-    await grantIncidentsModule(page);
     await actor.login(page);
     await page.goto(`/work-orders/${fixture.wo}`);
     await expect(page.getByTestId('wo-responsible-person')).toBeVisible({ timeout: 30_000 });

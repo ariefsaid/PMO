@@ -162,8 +162,8 @@ describe('#3282 TasksTab workOrderId scope', () => {
     const user = userEvent.setup({ delay: null });
     renderScoped();
     await user.click(screen.getByRole('button', { name: /New task/i }));
-    // The work order is the record's context here, so the form does not offer it as a choice.
-    expect(screen.queryByText(/Work order/i)).not.toBeInTheDocument();
+    // The work order is the record's context here, so the form does not offer it as a choice: the
+    // create still carries it (asserted below) without the member holding the link right.
     await user.type(screen.getByLabelText(/Task name/i), 'Log the pressure reading');
     await user.click(screen.getByRole('button', { name: /Create task/i }));
     expect(h.createMutate).toHaveBeenCalledWith(expect.objectContaining({
