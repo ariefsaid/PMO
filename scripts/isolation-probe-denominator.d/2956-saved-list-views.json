@@ -1,0 +1,12 @@
+{
+  "tables": [
+    {
+      "table": "saved_list_views",
+      "has_org": true,
+      "pk": "id",
+      "columns": "*",
+      "b_read": "own-org-only",
+      "by_id": "applicable"
+    }
+  ]
+}

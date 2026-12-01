@@ -95,9 +95,9 @@ const ROW_COLUMNS = 'id,list_key,name,config,created_at,updated_at';
 
 /**
  * Explicit ceiling for one person's pills on one list (PostgREST's max_rows would truncate at
- * 1000 SILENTLY — bound the read instead, the FPR-12 rule). Views are UI-created per person per
- * list; 200 is far beyond any real set, and hitting it means the person has a cleanup problem,
- * not a paging problem.
+ * 1000 SILENTLY — bound the read instead, the FPR-12 rule).
+ * ponytail: 200 views on one list. The read keeps the oldest 200, so the 201st+ disappears; only a
+ * person who never deletes a view can reach it, and paging is the answer then, not now.
  */
 export const SAVED_VIEWS_READ_LIMIT = 200;
 
@@ -139,15 +139,14 @@ export async function createSavedListView(input: SavedListViewInput): Promise<Sa
 }
 
 /**
- * Rename and/or re-save a view's config by id. Only the patch's present fields are written;
- * `updated_at` is always bumped (no DB trigger exists — the 0045 OQ-2 pattern). org_id/user_id
- * are NEVER sent — RLS (owner + org, USING and WITH CHECK) is the authority, so the write lands
- * on zero rows for anybody else's view and `assertWriteLanded` refuses silently-missed writes.
+ * Rename and/or re-save a view's config by id. Only the patch's present fields are written —
+ * `updated_at` is NEVER sent: the `saved_list_views_touch_updated_at` trigger stamps it server-side
+ * (a client timestamp cannot win). org_id/user_id are NEVER sent — RLS (owner + org, USING and
+ * WITH CHECK) is the authority, so the write lands on zero rows for anybody else's view and
+ * `assertWriteLanded` refuses silently-missed writes.
  */
 export async function updateSavedListView(id: string, patch: SavedListViewPatch): Promise<void> {
-  const payload: { name?: string; config?: SavedViewConfig; updated_at: string } = {
-    updated_at: new Date().toISOString(),
-  };
+  const payload: { name?: string; config?: SavedViewConfig } = {};
   if (patch.name !== undefined) payload.name = patch.name;
   if (patch.config !== undefined) payload.config = patch.config;
   const { data, error } = await supabase

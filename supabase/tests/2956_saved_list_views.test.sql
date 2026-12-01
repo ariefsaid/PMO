@@ -8,13 +8,18 @@
 --   AC-SLV-002  the config (filters/sort/group/columns/layout) round-trips verbatim.
 --   AC-SLV-003  the owner updates (renames) their own view.
 --   AC-SLV-004  another person in the SAME org cannot read, update, delete, or create-for them.
---   AC-SLV-005  a person in ANOTHER org cannot read or write across the wall (either direction).
+--   AC-SLV-005  a person in ANOTHER org cannot read or write across the wall (either direction);
+--               the org_id leg holds even for a member whose profile MOVED orgs (Erin).
 --   AC-SLV-006  a duplicate view name on the same list is refused (23505); another list may reuse it.
---   AC-SLV-007  a disabled member reads and writes nothing, not even their own rows.
+--   AC-SLV-007  a disabled member reads and writes nothing, not even their own rows (all four verbs).
+--   AC-SLV-008  the update WITH CHECK pins owner and org: the owner cannot MOVE a row to another
+--               person or another org (42501; the row is unchanged).
+--   AC-SLV-009  anon has no privilege on the table at all (the grant wall).
+--   AC-SLV-010  config is a JSON object within the 64 KiB cap; updated_at is server-stamped.
 -- Namespaced fixtures 29560000-…; one transaction, rolled back at the end.
 begin;
 create extension if not exists pgtap;
-select plan(23);
+select plan(42);
 
 -- ── Fixtures (inserted as table owner/superuser, bypassing RLS) ─────────────────────────────
 insert into organizations (id, name) values
@@ -41,6 +46,18 @@ create function pg_temp.act_as(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true) $$;
 create function pg_temp.config() returns jsonb language sql as $$
   select '{"filters":[{"field":"status","op":"eq","value":"active"}],"sort":[{"field":"name","direction":"asc"}],"group":{"field":"project_id","direction":"asc"},"columns":["name","status","updated_at"],"layout":"table"}'::jsonb $$;
+-- How many rows a write LANDED on: 0 = RLS refused it (the USING predicate scoped it out, or the
+-- WITH CHECK threw — both mean refused). The oracle is "the write must not land", whichever
+-- mechanism holds, so a loosened leg cannot slip a landed write past as an error-abort.
+create function pg_temp.written(p_sql text) returns int language plpgsql as $$
+declare n int;
+begin
+  execute p_sql;
+  get diagnostics n = row_count;
+  return n;
+exception when others then
+  return 0;
+end $$;
 
 -- ════════════════════════════════════════════════════════════════════════════
 -- AC-SLV-001/002: Ann saves her own view — nothing sent, everything stamped.
@@ -77,6 +94,26 @@ select is((select count(*)::int from u), 1, 'AC-SLV-003 the owner updates (renam
 select is(
   (select name from saved_list_views where list_key = 'projects'), 'My active projects',
   'AC-SLV-003 the rename landed');
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- AC-SLV-010: config is a JSON object inside the cap, and updated_at is the server's.
+-- ════════════════════════════════════════════════════════════════════════════
+select throws_ok(
+  $$insert into saved_list_views (list_key, name, config) values ('projects','Ann array','[]'::jsonb)$$,
+  '23514', null,
+  'AC-SLV-010 a config that is not a JSON object is refused (check constraint)');
+select throws_ok(
+  format($$insert into saved_list_views (list_key, name, config) values ('projects','Ann huge','%s'::jsonb)$$,
+         jsonb_build_object('pad', repeat('x', 70000))),
+  '23514', null,
+  'AC-SLV-010 a config past the 64 KiB cap is refused (check constraint)');
+
+-- The client may send ANY updated_at; the trigger overwrites it with the server's now().
+update saved_list_views set updated_at = '2000-01-01T00:00:00Z'
+  where list_key = 'projects' and name = 'My active projects';
+select ok(
+  (select updated_at from saved_list_views where list_key = 'projects' and name = 'My active projects') > now() - interval '5 minutes',
+  'AC-SLV-010 updated_at is stamped by the server trigger, not the client value it sent');
 
 select throws_ok(
   $$insert into saved_list_views (list_key, name, config) values ('projects','My active projects','{}'::jsonb)$$,
@@ -148,6 +185,65 @@ select is(
   'AC-SLV-005 the org wall holds both ways: Ann still sees exactly her own two rows');
 
 -- ════════════════════════════════════════════════════════════════════════════
+-- AC-SLV-008: the update WITH CHECK pins owner and org. Ann's update of HER OWN row passes
+-- USING — only the WITH CHECK can refuse moving it to another person or into another org.
+-- ════════════════════════════════════════════════════════════════════════════
+select throws_ok(
+  $$update saved_list_views set user_id = '29560000-0000-0000-0000-0000000000a2' where list_key = 'projects' and name = 'My active projects'$$,
+  '42501', null,
+  'AC-SLV-008 the owner cannot move her own view to another person (update WITH CHECK)');
+select throws_ok(
+  $$update saved_list_views set org_id = '29560000-0000-0000-0000-00000000000b' where list_key = 'projects' and name = 'My active projects'$$,
+  '42501', null,
+  'AC-SLV-008 the owner cannot move her own view into another org (update WITH CHECK)');
+
+reset role;
+select is(
+  (select user_id from saved_list_views where list_key = 'projects' and name = 'My active projects'), '29560000-0000-0000-0000-0000000000a1',
+  'AC-SLV-008 the attempted owner move landed on nothing: the row still belongs to Ann');
+select is(
+  (select org_id from saved_list_views where list_key = 'projects' and name = 'My active projects'), '29560000-0000-0000-0000-00000000000a',
+  'AC-SLV-008 the attempted org move landed on nothing: the row still lives in org A');
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- AC-SLV-005 (org leg on every verb): Erin's profile MOVES from org A to org B. Her own old-org
+-- row must vanish from her reads and refuse her writes — the org_id predicate is not just the
+-- owner wall (a drop of org_id from select/update/delete would hand her the old org's rows back).
+-- ════════════════════════════════════════════════════════════════════════════
+insert into auth.users (id, email) values
+  ('29560000-0000-0000-0000-0000000000a5','slv-erin@example.com');
+insert into profiles (id, org_id, full_name, email, role, status) values
+  ('29560000-0000-0000-0000-0000000000a5','29560000-0000-0000-0000-00000000000a','SLV Erin','slv-erin@example.com','Engineer','active');
+
+set local role authenticated;
+select pg_temp.act_as('29560000-0000-0000-0000-0000000000a5');
+insert into saved_list_views (list_key, name, config) values ('projects','Erin keep','{}'::jsonb);
+select is(
+  (select count(*)::int from saved_list_views), 1,
+  'AC-SLV-005 Erin saves and reads her own org-A view while she is an org-A member');
+
+reset role;
+update profiles set org_id = '29560000-0000-0000-0000-00000000000b'
+  where id = '29560000-0000-0000-0000-0000000000a5';
+
+set local role authenticated;
+select pg_temp.act_as('29560000-0000-0000-0000-0000000000a5');
+select is(
+  (select count(*)::int from saved_list_views), 0,
+  'AC-SLV-005 after her profile moves to org B, Erin reads none of her own org-A rows (select org leg)');
+select is(
+  pg_temp.written($$update saved_list_views set name = 'moved-edit' where list_key = 'projects' and name = 'Erin keep'$$), 0,
+  'AC-SLV-005 the moved member''s update on her own old-org row is refused (update org leg)');
+select is(
+  pg_temp.written($$delete from saved_list_views where list_key = 'projects' and name = 'Erin keep'$$), 0,
+  'AC-SLV-005 the moved member''s delete on her own old-org row is refused (delete org leg)');
+
+reset role;
+select is(
+  (select name from saved_list_views where list_key = 'projects' and user_id = '29560000-0000-0000-0000-0000000000a5'), 'Erin keep',
+  'AC-SLV-005 the org wall held: Erin''s old-org row is untouched by both attempts');
+
+-- ════════════════════════════════════════════════════════════════════════════
 -- AC-SLV-007: Dan — a DISABLED member — reads and writes nothing.
 -- ════════════════════════════════════════════════════════════════════════════
 select pg_temp.act_as('29560000-0000-0000-0000-0000000000a4');
@@ -159,6 +255,38 @@ select throws_ok(
   $$insert into saved_list_views (list_key, name, config) values ('projects','Dan again','{}'::jsonb)$$,
   '42501', null,
   'AC-SLV-007 a disabled member cannot save views');
+select is(
+  pg_temp.written($$update saved_list_views set name = 'Dan reactivated' where list_key = 'projects' and name = 'Dan legacy'$$), 0,
+  'AC-SLV-007 a disabled member cannot update even his own rows (update active leg)');
+select is(
+  pg_temp.written($$delete from saved_list_views where list_key = 'projects' and name = 'Dan legacy'$$), 0,
+  'AC-SLV-007 a disabled member cannot delete even his own rows (delete active leg)');
+
+reset role;
+select is(
+  (select count(*)::int from saved_list_views where user_id = '29560000-0000-0000-0000-0000000000a4'), 1,
+  'AC-SLV-007 Dan''s legacy row survived the disabled-member update and delete attempts');
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- AC-SLV-009: anon — the table grants anon NO privileges, so every access is refused.
+-- ════════════════════════════════════════════════════════════════════════════
+set local role anon;
+select throws_ok(
+  $$select count(*) from saved_list_views$$,
+  '42501', null,
+  'AC-SLV-009 anon cannot even select (the grant wall: anon holds no privileges)');
+select throws_ok(
+  $$insert into saved_list_views (list_key, name) values ('projects','anon')$$,
+  '42501', null,
+  'AC-SLV-009 anon cannot insert (the grant wall: anon holds no privileges)');
+select throws_ok(
+  $$update saved_list_views set name = 'anon edit'$$,
+  '42501', null,
+  'AC-SLV-009 anon cannot update (the grant wall: anon holds no privileges)');
+select throws_ok(
+  $$delete from saved_list_views$$,
+  '42501', null,
+  'AC-SLV-009 anon cannot delete (the grant wall: anon holds no privileges)');
 
 reset role;
 

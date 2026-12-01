@@ -141,7 +141,7 @@ describe('AC-SLV-001 createSavedListView', () => {
 });
 
 describe('AC-SLV-003 updateSavedListView', () => {
-  it('AC-SLV-003: renames by id, never sends org_id/user_id, bumps updated_at, requires the write to land', async () => {
+  it('AC-SLV-003: renames by id, never sends org_id/user_id, never sends updated_at (the server stamps it), requires the write to land', async () => {
     h.result.value = { data: [{ id: 'v1' }], error: null };
     await updateSavedListView('v1', { name: 'Renamed' });
     expect(h.calls.from).toEqual(['saved_list_views']);
@@ -150,7 +150,8 @@ describe('AC-SLV-003 updateSavedListView', () => {
     expect(JSON.stringify([h.calls.update, h.calls.eq])).not.toMatch(/org_id|user_id/);
     const payload = h.calls.update[0] as Record<string, unknown>;
     expect(payload.name).toBe('Renamed');
-    expect(payload.updated_at).toEqual(expect.any(String));
+    // updated_at belongs to the saved_list_views_touch_updated_at trigger, never to the client
+    expect('updated_at' in payload).toBe(false);
     expect('config' in payload).toBe(false);
   });
 
