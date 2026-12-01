@@ -19,7 +19,7 @@ import { CrewsLink } from './CrewsLink';
 import {
   SITE_REPORT_STATUSES, siteReportColumns, siteReportFilterDefs, siteReportGroupOf, siteReportGroupOptions, siteReportViewOptions,
 } from './list/siteReportListConfig';
-import type { DsrStatus } from '@/src/lib/db/dailySiteReports';
+import type { DsrListFilter, DsrStatus } from '@/src/lib/db/dailySiteReports';
 
 /**
  * `/site-reports` (#1522) on the assembled list block (#3278, #3284 phase B): the block draws the header, the
@@ -49,7 +49,7 @@ const SiteReports: React.FC = () => {
   const asOwnPm = { realRole, builtInRoleKey, dailyReportValidateRoles, currentUserId: userId, record: { project_manager_id: userId } };
   const mayEnter = can('create', 'dailySiteReport', asOwnPm);
   const mayValidate = can('approve', 'dailySiteReport', { ...asOwnPm, record: { ...asOwnPm.record, author_id: null } });
-  const filter = useMemo(() => ({ ...(status ? { status } : {}), ...(crewId ? { crewId } : {}) }), [status, crewId]);
+  const filter = useMemo<DsrListFilter>(() => ({ ...(status ? { status } : {}), ...(crewId ? { crewId } : {}) }), [status, crewId]);
   const list = useDailySiteReports(filter, page);
   const queue = useDsrValidationQueue(mayValidate);
   const stockOn = useDsrStockSettings().data?.enabled === true;
