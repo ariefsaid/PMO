@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo } from 'react';
 import { AccessDenied, FigureHiddenLine, FigureScope, ListPage, ListState, useFigureReport, type HiddenFigure } from '@/src/components/ui';
 import { FigureContent } from '@/src/components/ui/FigureContent';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
@@ -10,6 +10,7 @@ import {
   SalesScope, SalesSearch, SalesViewToggle,
 } from './sales/SalesParts';
 import { useSalesModel } from './sales/useSalesModel';
+import { useOpenParam } from '@/src/hooks/useOpenParam';
 import { pipelineFigures, type FigureLines } from './sales/salesLogic';
 
 /** One headline figure: the first line is the figure (short, exact on hover); other currencies sit under it. */
@@ -55,7 +56,15 @@ const PipelineFigures: React.FC<{ figures: ReturnType<typeof pipelineFigures>; o
 const SalesPipeline: React.FC = () => {
   const m = useSalesModel();
   const { t } = m;
-  const [preview, setPreview] = useState<PipelineProject | null>(null);
+  // The deal panel is addressable (map #3277 rule 8): `?open=<id>` is the panel, so a shared link or a
+  // reload lands on the same deal, and Back closes the panel instead of leaving the pipeline. The deal
+  // is looked up across ALL deals, not the filtered set, so an older link still opens its record.
+  const [openDealId, setOpenDealId] = useOpenParam();
+  const preview = useMemo(
+    () => (openDealId ? m.allDeals.find((d) => d.id === openDealId) ?? null : null),
+    [openDealId, m.allDeals],
+  );
+  const setPreview = (deal: PipelineProject | null) => setOpenDealId(deal?.id ?? null);
   if (!m.canViewSales) {
     return (
       <AccessDenied

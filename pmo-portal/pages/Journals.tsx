@@ -13,6 +13,7 @@ import { formatDay, formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { monthOf } from '@/src/lib/journals/journalRange';
 import type { JournalDetail, JournalListRow } from '@/src/lib/db/journals';
+import { useOpenParam } from '@/src/hooks/useOpenParam';
 import { JournalDrawer } from './journals/JournalDrawer';
 import { JournalFormModal } from './journals/JournalFormModal';
 import { journalKindLabel } from './journals/journalWords';
@@ -35,8 +36,11 @@ const JournalsPage: React.FC = () => {
   const { realRole, effectiveRole } = useEffectiveRole();
   const viewOnly = effectiveRole !== realRole;
   const may = usePermission();
-  const [selected, setSelected] = useState<JournalListRow | null>(null);
-  const [openedById, setOpenedById] = useState(false);
+  // The journal panel is addressable (map #3277 rule 8): a PMO journal's address is `?open=<id>`, so a
+  // shared link or a reload opens the same journal and Back closes the panel. A ledger line made outside
+  // PMO has no record page and no id, so it opens in the panel for this session only (stated exception).
+  const [openJournalId, setOpenJournalId] = useOpenParam();
+  const [ledgerRow, setLedgerRow] = useState<JournalListRow | null>(null);
   const [form, setForm] = useState<{ draft?: JournalDetail } | null>(null);
   const [search, setSearch] = useState('');
   const all = useMemo(() => data ?? [], [data]);
@@ -47,9 +51,22 @@ const JournalsPage: React.FC = () => {
   }, [all, search, t]);
   const canCreate = !viewOnly && may('create', 'journal');
 
+  // A listed journal opens as itself; the address is still where it lives. A journal outside the visible
+  // date range (or one just saved) opens from the by-id placeholder while its record loads.
+  const selected = useMemo<JournalListRow | null>(() => {
+    if (!openJournalId) return ledgerRow;
+    return all.find((r) => r.origin === 'pmo' && r.id === openJournalId)
+      ?? { origin: 'pmo', id: openJournalId, kind: null, date: today, memo: null, status: 'draft', ledger_name: null, total: '0.00' };
+  }, [openJournalId, ledgerRow, all, today]);
+  const openedById = openJournalId !== null && !all.some((r) => r.origin === 'pmo' && r.id === openJournalId);
+
   const openJournal = (id: string) => {
-    setOpenedById(true);
-    setSelected({ origin: 'pmo', id, kind: null, date: today, memo: null, status: 'draft', ledger_name: null, total: '0.00' });
+    setLedgerRow(null);
+    setOpenJournalId(id);
+  };
+  const closeJournal = () => {
+    setLedgerRow(null);
+    setOpenJournalId(null);
   };
 
   const columns: Column<JournalListRow>[] = [
@@ -103,7 +120,10 @@ const JournalsPage: React.FC = () => {
       )}
       {!isPending && !isError && data && (
         <DataTable<JournalListRow> rows={rows} columns={columns} rowKey={rowKey}
-          onActivate={(r) => { setOpenedById(false); setSelected(r); }}
+          onActivate={(r) => {
+            if (r.origin === 'pmo' && r.id) openJournal(r.id);
+            else { setOpenJournalId(null); setLedgerRow(r); }
+          }}
           rowLabel={(r) => t('journals:list.rowLabel', 'Open {{memo}}', { memo: r.memo ?? r.ledger_name ?? '' })}
           state={rows.length === 0 ? 'empty' : undefined}
           emptyTitle={search.trim() ? t('journals:list.noMatch', 'No journals match this search') : t('journals:list.empty', 'No journals in these dates')}
@@ -112,7 +132,7 @@ const JournalsPage: React.FC = () => {
           tableId="journals-table" />
       )}
       {selected && !form && <JournalDrawer row={selected} currency={currency} currentUserId={currentUserId} viewOnly={viewOnly} today={today} placeholder={openedById}
-        onClose={() => setSelected(null)} onEdit={(draft) => setForm({ draft })} onOpenJournal={openJournal} />}
+        onClose={closeJournal} onEdit={(draft) => setForm({ draft })} onOpenJournal={openJournal} />}
       {form && <JournalFormModal draft={form.draft} currency={currency} today={today} onClose={() => setForm(null)}
         onDone={(id) => { setForm(null); openJournal(id); }} />}
     </ListPage>
