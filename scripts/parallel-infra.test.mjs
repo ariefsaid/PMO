@@ -292,6 +292,36 @@ test('AC-822-002: e2e-local reuses an inherited DB lock without re-acquiring it'
   });
 });
 
+test('e2e-local forwards TERM to the running playwright and exits non-zero (no orphans on the shared Mac)', async () => {
+  await withTempAsync('pmo-e2e-term-', async (dir) => {
+    const scriptsDir = path.join(dir, 'scripts');
+    const fakeBin = path.join(dir, 'fake-bin');
+    fs.mkdirSync(path.join(scriptsDir, 'lib'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'pmo-portal'), { recursive: true });
+    fs.mkdirSync(fakeBin);
+    for (const [source, destination] of [[E2E_LOCAL, 'e2e-local.sh'], [DB_LOCK, 'with-db-lock.sh'], [FLOCK_RUN, 'lib/flock-run.sh']]) {
+      fs.copyFileSync(source, path.join(scriptsDir, destination)); fs.chmodSync(path.join(scriptsDir, destination), 0o755);
+    }
+    const cmd = (name, content) => { fs.writeFileSync(path.join(fakeBin, name), `#!/usr/bin/env bash\n${content}\n`); fs.chmodSync(path.join(fakeBin, name), 0o755); };
+    cmd('docker', "printf '1\\n'");
+    cmd('supabase', "printf \"API_URL='http://x'\\nANON_KEY='a'\\nSERVICE_ROLE_KEY='s'\\n\"");
+    const log = path.join(dir, 'pw.log');
+    // a playwright that records TERM and then exits 0 (a clean shutdown): the wrapper must still exit non-zero
+    cmd('npx', 'trap \'echo got-term >> "$E2E_PW_LOG"; exit 0\' TERM; echo started >> "$E2E_PW_LOG"; sleep 30 & wait');
+    const child = spawn('bash', [path.join(scriptsDir, 'with-db-lock.sh'), path.join(scriptsDir, 'e2e-local.sh'), '--project=chromium', 'AC-X'], {
+      cwd: dir, env: { ...process.env, HOME: dir, PATH: `${fakeBin}${path.delimiter}${process.env.PATH}`, PMO_DB_LOCK: path.join(dir, 'db.lock'), PMO_DB_LOCK_TIMEOUT: '1', E2E_PW_LOG: log }, stdio: 'ignore',
+    });
+    const exited = new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal })));
+    const until = async (fn) => { for (let i = 0; i < 100 && !fn(); i += 1) await new Promise((r) => setTimeout(r, 100)); };
+    await until(() => fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes('started'));
+    const pid = Number(execFileSync('pgrep', ['-f', `${scriptsDir}/e2e-local.sh`], { encoding: 'utf8' }).trim().split('\n').pop());
+    process.kill(pid, 'SIGTERM');
+    const { code } = await exited;
+    assert.match(fs.readFileSync(log, 'utf8'), /got-term/, 'playwright must receive the TERM');
+    assert.notEqual(code, 0, 'a terminated run must not look green');
+  });
+});
+
 // ── #2638: the seed-state preflight must not straddle lock holds ──────────────
 // A no-reset run's preflight reads seed state that any SIBLING hold (another worktree's reset or an
 // E2E_SECOND_ORG move) can invalidate between the caller's own reset hold and this hold — so a clean

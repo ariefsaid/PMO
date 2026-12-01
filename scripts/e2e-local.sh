@@ -161,8 +161,15 @@ echo "[e2e-local] env ready (service key: ${SUPABASE_SERVICE_ROLE_KEY:+set})"
 npx() {
   if [ "$1" = playwright ] && [ "${2:-}" = test ]; then
     shift 2; E2E_JOURNEY_N=$((${E2E_JOURNEY_N:-0} + 1))
+    # Run as a child and forward INT/TERM to it: a killed wrapper must not orphan playwright and its dev
+    # servers on the shared Mac (they would hold the load and ports for hours).
     PLAYWRIGHT_JSON_OUTPUT_FILE="$E2E_JOURNEY_JSON_DIR/$E2E_JOURNEY_N.json" PLAYWRIGHT_HTML_OPEN=never \
-      command npx playwright test --reporter=list,html,json "$@"
+      command npx playwright test --reporter=list,html,json "$@" &
+    _pw=$!
+    trap 'kill -TERM "$_pw" 2>/dev/null; pkill -TERM -P "$_pw" 2>/dev/null; wait "$_pw" 2>/dev/null; exit 143' INT TERM
+    _rc=0; wait "$_pw" || _rc=$?
+    trap - INT TERM
+    return "$_rc"
   else command npx "$@"; fi
 }
 stamp_journeys() {
