@@ -3,6 +3,8 @@ export { billingReconciliationQuery, claimBillingTraceQuery } from '@/src/lib/ro
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { useTranslation } from 'react-i18next';
+import { stagesBlockingInvoice } from '@/src/lib/billingStages';
 import type { CompleteStageInput, RetentionReleaseInput, StageTemplateInput } from '@/src/lib/db/billingStages';
 
 /** One claim's billing stages, retention and the project's invoice deadline (#2522). Keys carry org_id. */
@@ -87,4 +89,22 @@ export function useRetentionReleases(claimId: string, projectId: string) {
   const release = useMutation({ mutationFn: (input: { releaseId: string; releasedOn: string; reference: string | null; documentId: string | null }) => repositories.billingStages.release(input.releaseId, input.releasedOn, input.reference, input.documentId), onSuccess: invalidate });
   const cancel = useMutation({ mutationFn: (releaseId: string) => repositories.billingStages.cancelRelease(releaseId), onSuccess: invalidate });
   return { releases, schedule, release, cancel };
+}
+
+/**
+ * #3151: the raise refusal names the stages the invoice still waits for, read fresh when the database refuses (it decides).
+ * Falls back to the general sentence when the stages cannot be read.
+ */
+export function useStagesIncompleteReason(projectId: string) {
+  const qc = useQueryClient();
+  const orgId = useAuth().currentUser?.org_id;
+  const { t } = useTranslation('project');
+  return async (claimId: string): Promise<string> => {
+    const general = t('projectDetail.billing.claims.errors.stagesIncomplete', 'Complete every billing stage of this claim before raising its invoice.');
+    const trace = await qc.fetchQuery({ ...claimBillingTraceQuery(orgId, claimId, projectId), staleTime: 0 }).catch(() => null);
+    const names = trace ? stagesBlockingInvoice(trace.stages).map((s) => s.name) : [];
+    return names.length > 0
+      ? t('projectDetail.billing.claims.errors.stagesIncompleteNamed', 'Complete these billing stages before raising the invoice: {{stages}}.', { stages: names.join(', ') })
+      : general;
+  };
 }

@@ -36,6 +36,8 @@ const TasksToolbar: React.FC<{
   onManageTaskGroups?: () => void;
   canCreate: boolean;
   onNewTask: () => void;
+  /** #3194 FR-TTPL-050: passed only where `can('apply', 'taskTemplate')`; adds Create from template to the Create menu. */
+  onCreateFromTemplate?: () => void;
   /** #2807: add a task group / a phase without leaving the task view. Omitted when the role may not. */
   onNewGroup?: () => void;
   onNewPhase?: () => void;
@@ -86,6 +88,7 @@ const TasksToolbar: React.FC<{
   onManageTaskGroups,
   canCreate,
   onNewTask,
+  onCreateFromTemplate,
   onNewGroup,
   onNewPhase,
   scope,
@@ -192,9 +195,30 @@ const TasksToolbar: React.FC<{
                 </Menu.Positioner>
               </Menu.Portal>
             </Menu.Root>}
-            {canCreate && <Button variant="outline" size="sm" onClick={onNewTask}>
-              <Icon name="plus" />{t('projectDetail.tasks.newTask', 'New task')}
-            </Button>}
+            {(canCreate || onCreateFromTemplate) && <div className="flex" role="group" aria-label={t('projectDetail.tasks.create', 'Create')}>
+              {/* The accessible name keeps the visible word (WCAG 2.5.3) and says what the main part does. */}
+              <Button variant="outline" size="sm" className="rounded-r-none" onClick={canCreate ? onNewTask : onCreateFromTemplate}
+                aria-label={canCreate ? t('projectDetail.tasks.createNewTask', 'Create new task') : t('projectDetail.tasks.createFromTemplate', 'Create from template')}>
+                <Icon name="plus" />{t('projectDetail.tasks.create', 'Create')}
+              </Button>
+              <Menu.Root>
+                <Menu.Trigger render={<Button variant="outline" size="sm" className="-ml-px rounded-l-none px-2" />} aria-label={t('projectDetail.tasks.createOptions', 'Create options')}>
+                  <Icon name="chev" className="rotate-90" />
+                </Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={12} className="z-50">
+                    <Menu.Popup className={cn(menuPopupClass, 'min-w-[190px]')} style={menuPopupOrigin}>
+                      {canCreate && <Menu.Item onClick={onNewTask} className={menuItemClass}>
+                        {t('projectDetail.tasks.createTask', 'Create task')}
+                      </Menu.Item>}
+                      {onCreateFromTemplate && <Menu.Item onClick={onCreateFromTemplate} className={menuItemClass}>
+                        {t('projectDetail.tasks.createFromTemplate', 'Create from template')}
+                      </Menu.Item>}
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+            </div>}
           </div>
         </div>
 

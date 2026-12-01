@@ -70,14 +70,17 @@ export interface ReplenishmentCtx {
   realRole: Role | null | undefined;
   custodianId: string;
   rep: { status: string; requested_by: string; approved_by: string | null };
+  /** 2895: the Billing Officer job role never approves, returns or pays site cash. */
+  builtInRoleKey?: string | null;
 }
 export function availableReplenishmentActions(c: ReplenishmentCtx): ImprestAction[] {
   if (!c.userId || !c.realRole) return [];
   const fin = FINANCE_OR_ADMIN.includes(c.realRole);
   const party = c.userId === c.custodianId || c.userId === c.rep.requested_by;
   const out: ImprestAction[] = [];
-  if (c.rep.status === 'Requested' && fin && !party) out.push('approveReplenishment', 'rejectReplenishment');
-  if (c.rep.status === 'Approved' && fin && !party && c.userId !== c.rep.approved_by) out.push('payReplenishment');
+  const decides = c.builtInRoleKey !== 'billing_officer';
+  if (c.rep.status === 'Requested' && fin && !party && decides) out.push('approveReplenishment', 'rejectReplenishment');
+  if (c.rep.status === 'Approved' && fin && !party && decides && c.userId !== c.rep.approved_by) out.push('payReplenishment');
   if ((c.rep.status === 'Requested' && (fin || c.userId === c.rep.requested_by)) || (c.rep.status === 'Approved' && fin)) {
     out.push('cancelReplenishment');
   }
@@ -89,6 +92,8 @@ export interface PlanCtx {
   realRole: Role | null | undefined;
   custodianId: string;
   plan: { status: string; author_id: string };
+  /** 2895: the Billing Officer job role never decides a plan. */
+  builtInRoleKey?: string | null;
 }
 export function availablePlanActions(c: PlanCtx): ImprestAction[] {
   if (!c.userId || !c.realRole) return [];
@@ -97,7 +102,7 @@ export function availablePlanActions(c: PlanCtx): ImprestAction[] {
   if (c.plan.status === 'Draft' && author) out.push('submitPlan');
   if (c.plan.status === 'Rejected' && author) out.push('reopenPlan');
   if (['Draft', 'Submitted', 'Rejected'].includes(c.plan.status) && (author || FINANCE_OR_ADMIN.includes(c.realRole))) out.push('cancelPlan');
-  if (c.plan.status === 'Submitted' && !author && c.userId !== c.custodianId && APPROVAL_RANK.includes(c.realRole)) {
+  if (c.plan.status === 'Submitted' && !author && c.userId !== c.custodianId && APPROVAL_RANK.includes(c.realRole) && c.builtInRoleKey !== 'billing_officer') {
     out.push('approvePlan', 'rejectPlan');
   }
   return out;
@@ -108,11 +113,13 @@ export interface FloatChangeCtx {
   realRole: Role | null | undefined;
   custodianId: string;
   change: { status: string; proposed_by: string };
+  /** 2895: the Billing Officer job role never decides a float change. */
+  builtInRoleKey?: string | null;
 }
 /** decide_imprest_float_change: the proposer and the custodian never decide; the senior set (not readable by the client) and
  *  Admin break-glass decide, so approval rank is the UX gate and the RPC refuses the rest. */
 export function availableFloatChangeActions(c: FloatChangeCtx): ImprestAction[] {
   if (!c.userId || !c.realRole) return [];
   if (c.change.status !== 'Proposed' || c.userId === c.change.proposed_by || c.userId === c.custodianId) return [];
-  return APPROVAL_RANK.includes(c.realRole) ? ['approveFloatChange', 'rejectFloatChange'] : [];
+  return APPROVAL_RANK.includes(c.realRole) && c.builtInRoleKey !== 'billing_officer' ? ['approveFloatChange', 'rejectFloatChange'] : [];
 }

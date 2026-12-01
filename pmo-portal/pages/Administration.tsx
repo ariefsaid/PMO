@@ -64,7 +64,7 @@ import { ModuleGate } from '@/src/components/admin/ModuleGate';
 import { SettingsGroup, SettingsGroups } from '@/src/components/admin/SettingsGroup';
 import { OrgSwitchSetting } from '@/src/components/admin/OrgSwitchSetting';
 import SiteCheckpointTemplate from './admin/SiteCheckpointTemplate';
-import WorkOrderCheckTemplate from './admin/WorkOrderCheckTemplate';
+import TaskTemplates from './admin/TaskTemplates';
 import SafetyLists from './admin/SafetyLists';
 import OrgProjectNumberPattern from './admin/OrgProjectNumberPattern';
 import OrgPerformanceIndices from './admin/OrgPerformanceIndices';
@@ -85,6 +85,7 @@ export type AdministrationSection =
   | 'modules'
   | 'accounting'
   | 'projects'
+  | 'task-templates'
   | 'plan'
   | 'credits'
   | 'exchange-rates'
@@ -96,7 +97,7 @@ export type AdministrationSection =
   | 'features';
 
 /** Canonical section order (Task 4/6): the four organization destinations, then the Operator-only pair. */
-const ORGANIZATION_SECTIONS: AdministrationSection[] = ['users', 'people', 'document-types', 'integrations', 'modules', 'accounting', 'projects', 'plan', 'credits', 'terminology', 'document-categories', 'exchange-rates'];
+const ORGANIZATION_SECTIONS: AdministrationSection[] = ['users', 'people', 'document-types', 'integrations', 'modules', 'accounting', 'projects', 'task-templates', 'plan', 'credits', 'terminology', 'document-categories', 'exchange-rates'];
 const OPERATOR_SECTIONS: AdministrationSection[] = ['usage', 'features'];
 /** #1271: Finance's second destination, beside Exchange rates. Admin/Executive reach cost attribution inside Accounting setup, so it is not in their nav. */
 const FINANCE_SECTIONS: AdministrationSection[] = ['people', 'document-types', 'exchange-rates', 'cost-attribution'];
@@ -112,6 +113,7 @@ const SECTION_LABEL_DEFAULTS: Record<AdministrationSection, string> = {
   modules: 'Modules',
   accounting: 'Accounting setup',
   projects: 'Project setup',
+  'task-templates': 'Task templates',
   plan: 'Your plan',
   credits: 'Credits',
   'exchange-rates': 'Exchange rates',
@@ -127,7 +129,7 @@ const SECTION_LABEL_DEFAULTS: Record<AdministrationSection, string> = {
 type NavGroup = 'access' | 'setup' | 'connections' | 'plan';
 const NAV_GROUPS: ReadonlyArray<{ id: NavGroup; sections: ReadonlyArray<AdministrationSection> }> = [
   { id: 'access', sections: ['users', 'people', 'document-types', 'clearance'] },
-  { id: 'setup', sections: ['modules', 'accounting', 'projects', 'terminology', 'document-categories', 'exchange-rates', 'cost-attribution'] },
+  { id: 'setup', sections: ['modules', 'accounting', 'projects', 'task-templates', 'terminology', 'document-categories', 'exchange-rates', 'cost-attribution'] },
   { id: 'connections', sections: ['integrations', 'scheduled-reports'] },
   { id: 'plan', sections: ['plan', 'credits'] },
 ];
@@ -177,6 +179,7 @@ const buildSectionLabels = (t: TFunction): Record<AdministrationSection, string>
   modules: t('administration:admin.modulesNav', SECTION_LABEL_DEFAULTS.modules),
   accounting: t('admin.nav.accounting', SECTION_LABEL_DEFAULTS.accounting),
   projects: t('admin.nav.projects', SECTION_LABEL_DEFAULTS.projects),
+  'task-templates': t('administration:taskTemplatesNav', SECTION_LABEL_DEFAULTS['task-templates']),
   plan: t('plans:yourPlan.navLabel', SECTION_LABEL_DEFAULTS.plan),
   credits: t('admin.nav.credits', SECTION_LABEL_DEFAULTS.credits),
   'exchange-rates': t('admin.nav.exchangeRates', SECTION_LABEL_DEFAULTS['exchange-rates']),
@@ -506,7 +509,6 @@ const SelectedAdministrationPanel: React.FC<{
             </SettingsGroup>
             <SettingsGroup id="projects-work-orders" title={settingsGroupLabel(t, 'projects-work-orders')}>
               <WorkOrderLists />
-              <WorkOrderCheckTemplate />
               <WorkOrderCloseoutTemplate />
               <ModuleGate module="moduleBillingExtras"><RevenuePlanSettings /></ModuleGate>
               <OrgWorkInHandCapacity />
@@ -544,6 +546,8 @@ const SelectedAdministrationPanel: React.FC<{
           <AdministrationTerminology />
         </div>
       );
+    case 'task-templates':
+      return <div data-testid="administration-panel-task-templates" className="min-w-0"><SectionName name={label('task-templates')} /><TaskTemplates /></div>;
     case 'document-categories':
       return (
         <div data-testid="administration-panel-document-categories-section" className="min-w-0">
@@ -587,6 +591,7 @@ const Administration: React.FC = () => {
   const canFx = may('view', 'fxRate');
   const canManageCostAttribution = may('manage', 'costAttribution');
   const canManageDocumentCategories = may('manage', 'documentCategory');
+  const canManageTaskTemplates = may('manage', 'taskTemplate');
   const canViewCostAttribution = isAdminViewer || canManageCostAttribution;
   const isFinance = realRole === 'Finance';
   const isOperator = operatorMembership.isOperator;
@@ -624,7 +629,9 @@ const Administration: React.FC = () => {
         // "Your plan" is the org Admin's read-only page (FR-PLN-014); an Operator reaches it too.
         .filter((id) => id !== 'plan' || isAdminViewer || isOperator)
         // #2579: document categories are an Admin-only page; the nav entry is not rendered for anyone else.
-        .filter((id) => id !== 'document-categories' || canManageDocumentCategories),
+        .filter((id) => id !== 'document-categories' || canManageDocumentCategories)
+        // #3194: task templates are an Admin-only page.
+        .filter((id) => id !== 'task-templates' || canManageTaskTemplates),
       ...(showClearance ? ['clearance' as const] : []),
       ...(canViewCostAttribution ? ['cost-attribution' as const] : []),
       ...(canManageScheduledReports ? ['scheduled-reports' as const] : []),

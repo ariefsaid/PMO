@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "set_stand_in_covers_spending(uuid,boolean)"
+  ]
+}

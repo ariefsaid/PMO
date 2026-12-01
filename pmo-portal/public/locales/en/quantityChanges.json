@@ -201,7 +201,8 @@
     "requested": "Requested total quantity ({{unit}})",
     "submit": "Create draft",
     "title": "New quantity change request",
-    "workOrder": "Work order"
+    "workOrder": "Work order",
+    "allRequested": "Every contract line over its quantity on this work order already has an open request"
   },
   "title": "Quantity change requests",
   "toast": {
@@ -221,6 +222,7 @@
     "overLines": "{{count}} contract lines over their quantity",
     "raise": "Request a quantity change",
     "title": "Quantity changes",
-    "raiseShort": "Request change"
+    "raiseShort": "Request change",
+    "overRequested": "{{count}} already requested"
   }
 }

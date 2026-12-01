@@ -6,10 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/src/components/ui';
 
 const h = vi.hoisted(() => ({
-  enabled: vi.fn(), checklist: vi.fn(), summary: vi.fn(), due: vi.fn(), saveState: vi.fn(), items: vi.fn(), people: vi.fn(), canEdit: true,
+  enabled: vi.fn(), checklist: vi.fn(), summary: vi.fn(), due: vi.fn(), saveState: vi.fn(), saveStates: vi.fn(), uploadFile: vi.fn(), fileUrl: vi.fn(), items: vi.fn(), people: vi.fn(), canEdit: true,
 }));
 vi.mock('@/src/lib/repositories/clearance', () => ({
-  clearanceRepository: { enabled: h.enabled, checklist: h.checklist, summary: h.summary, due: h.due, saveState: h.saveState, clearState: vi.fn(), items: h.items, setEnabled: vi.fn(), createItem: vi.fn(), updateItem: vi.fn() },
+  clearanceRepository: { enabled: h.enabled, checklist: h.checklist, summary: h.summary, due: h.due, saveState: h.saveState, saveStates: h.saveStates, uploadFile: h.uploadFile, fileUrl: h.fileUrl, clearState: vi.fn(), items: h.items, setEnabled: vi.fn(), createItem: vi.fn(), updateItem: vi.fn() },
 }));
 vi.mock('@/src/lib/repositories/orgSwitches', async (orig) => ({ ...(await orig<typeof import('@/src/lib/repositories/orgSwitches')>()), orgSwitchRepository: { read: () => h.enabled(), write: vi.fn() } }));
 vi.mock('@/src/lib/repositories', () => ({
@@ -27,7 +27,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 
 import PersonClearance from './PersonClearance';
 import Clearance from './Clearance';
 
-const row = (o: Record<string, unknown>) => ({ item_id: 'i1', name: 'Item A', is_required: true, sort_order: 1, done_on: null, expires_on: null, note: null, state: 'missing', ...o });
+const row = (o: Record<string, unknown>) => ({ item_id: 'i1', name: 'Item A', is_required: true, sort_order: 1, done_on: null, expires_on: null, note: null, state: 'missing', expected_on: null, reference: null, file_path: null, ...o });
 const renderAt = (ui: React.ReactNode, path = '/administration/clearance/p1') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <ToastProvider><MemoryRouter initialEntries={[path]}><Routes><Route path="/administration/clearance/:personId" element={ui} /><Route path="*" element={ui} /></Routes></MemoryRouter></ToastProvider>
@@ -141,6 +141,128 @@ describe('AC-CLR-009 the person checklist', () => {
     h.due.mockRejectedValue(new Error('permission denied'));
     renderAt(<PersonClearance />);
     expect(await screen.findByText(/load this checklist/)).toBeInTheDocument();
+  });
+});
+
+describe('#3159 several items in one action', () => {
+  it('AC-CLR-020 the HR Officer ticks three open items and records them with ONE dialog and one save', async () => {
+    h.checklist.mockResolvedValue([row({ item_id: 'i1', name: 'Item A' }), row({ item_id: 'i2', name: 'Item B' }), row({ item_id: 'i3', name: 'Item C' })]);
+    h.saveStates.mockResolvedValue(undefined);
+    renderAt(<PersonClearance />);
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Item A' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Item C' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Record 2 selected' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Record 2 items')).toBeInTheDocument();
+    await userEvent.clear(within(dialog).getByLabelText(/Date done/));
+    await userEvent.type(within(dialog).getByLabelText(/Date done/), '2026-11-02');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.saveStates).toHaveBeenCalledWith('p1', ['i1', 'i3'], { done_on: '2026-11-02', expires_on: null, note: null }));
+    expect(h.saveState).not.toHaveBeenCalled();
+  });
+  it('AC-CLR-020 selects every open item at once, and leaves a done item and a document-tied item out', async () => {
+    h.checklist.mockResolvedValue([
+      row({ item_id: 'i1', name: 'Item A' }),
+      row({ item_id: 'i2', name: 'Item B', state: 'waiting', note: 'Booked' }),
+      row({ item_id: 'i3', name: 'Item C', state: 'done', done_on: '2026-11-01' }),
+      row({ item_id: 'i4', name: 'Item D', document_type_id: 't1', document_type_name: 'Licence' }),
+    ]);
+    renderAt(<PersonClearance />);
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select all open items' }));
+    expect(screen.getByRole('button', { name: 'Record 2 selected' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Select Item C' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Select Item D' })).toBeNull();
+  });
+  it('AC-CLR-020 a read-only role sees no checkboxes', async () => {
+    h.canEdit = false;
+    h.checklist.mockResolvedValue([row({})]);
+    renderAt(<PersonClearance />);
+    await screen.findByText('Item A');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+});
+
+describe('#3120 waiting state and the client reference', () => {
+  it('AC-CLR-021 an item can be saved as waiting with an expected date and the client reference, no done date', async () => {
+    h.checklist.mockResolvedValue([row({})]);
+    h.saveState.mockResolvedValue(undefined);
+    renderAt(<PersonClearance />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Record Item A' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Status'), 'waiting');
+    expect(within(dialog).queryByLabelText(/Date done/)).toBeNull();
+    await userEvent.type(within(dialog).getByLabelText(/Expected on/), '2026-12-10');
+    await userEvent.type(within(dialog).getByLabelText(/client reference/i), 'CLIENT-REF-7');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.saveState).toHaveBeenCalledWith('p1', 'i1', expect.objectContaining({ done_on: null, expires_on: null, expected_on: '2026-12-10', reference: 'CLIENT-REF-7' })));
+  });
+  it('AC-CLR-021 a waiting item with neither an expected date nor a reason is refused on the form', async () => {
+    h.checklist.mockResolvedValue([row({})]);
+    renderAt(<PersonClearance />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Record Item A' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Status'), 'waiting');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Give an expected date or a reason')).toBeInTheDocument();
+    expect(h.saveState).not.toHaveBeenCalled();
+  });
+  it('AC-CLR-021 a waiting item reads Waiting with its expected date and reference, and does not clear the person', async () => {
+    h.checklist.mockResolvedValue([row({ state: 'waiting', expected_on: '2026-12-10', reference: 'CLIENT-REF-7', note: 'Next intake' })]);
+    renderAt(<PersonClearance />);
+    expect(await screen.findByText('Waiting', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Expected 10 Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText('Reference CLIENT-REF-7')).toBeInTheDocument();
+    expect(screen.getByText('Next intake')).toBeInTheDocument();
+    expect(screen.getByText('Not cleared')).toBeInTheDocument();
+  });
+  it('AC-CLR-021 an existing waiting item opens as Waiting and can be recorded as done', async () => {
+    h.checklist.mockResolvedValue([row({ state: 'waiting', expected_on: '2026-12-10', note: 'Next intake' })]);
+    h.saveState.mockResolvedValue(undefined);
+    renderAt(<PersonClearance />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Item A' }));
+    const dialog = await screen.findByRole('dialog');
+    expect((within(dialog).getByLabelText('Status') as HTMLSelectElement).value).toBe('waiting');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Status'), 'done');
+    await userEvent.clear(within(dialog).getByLabelText(/Date done/));
+    await userEvent.type(within(dialog).getByLabelText(/Date done/), '2026-12-11');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.saveState).toHaveBeenCalledWith('p1', 'i1', expect.objectContaining({ done_on: '2026-12-11', expected_on: null })));
+  });
+});
+
+describe('#3119 a file on the item', () => {
+  it('AC-CLR-022 the proof file is uploaded for the person and its path saved on the item', async () => {
+    h.checklist.mockResolvedValue([row({})]);
+    h.uploadFile.mockResolvedValue('o/clearance/p1/u/cert.pdf');
+    h.saveState.mockResolvedValue(undefined);
+    renderAt(<PersonClearance />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Record Item A' }));
+    const dialog = await screen.findByRole('dialog');
+    const file = new File(['%PDF'], 'cert.pdf', { type: 'application/pdf' });
+    await userEvent.upload(within(dialog).getByLabelText('Proof file'), file);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.saveState).toHaveBeenCalledWith('p1', 'i1', expect.objectContaining({ file_path: 'o/clearance/p1/u/cert.pdf' })));
+    expect(h.uploadFile).toHaveBeenCalledWith('p1', file);
+  });
+  it('AC-CLR-022 a saved file is readable from the item', async () => {
+    h.checklist.mockResolvedValue([row({ state: 'done', done_on: '2026-11-01', file_path: 'o/clearance/p1/u/cert.pdf' })]);
+    h.fileUrl.mockResolvedValue('https://files.example/cert.pdf');
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    renderAt(<PersonClearance />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Open file Item A' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('https://files.example/cert.pdf', '_blank', 'noopener'));
+    expect(h.fileUrl).toHaveBeenCalledWith('o/clearance/p1/u/cert.pdf');
+    open.mockRestore();
+  });
+  it('AC-CLR-022 the file stays on the item when it is edited without choosing another', async () => {
+    h.checklist.mockResolvedValue([row({ state: 'done', done_on: '2026-11-01', file_path: 'o/clearance/p1/u/cert.pdf' })]);
+    h.saveState.mockResolvedValue(undefined);
+    renderAt(<PersonClearance />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Item A' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.saveState).toHaveBeenCalled());
+    expect(h.saveState.mock.calls[0][2]).toEqual(expect.objectContaining({ file_path: 'o/clearance/p1/u/cert.pdf' }));
+    expect(h.uploadFile).not.toHaveBeenCalled();
   });
 });
 

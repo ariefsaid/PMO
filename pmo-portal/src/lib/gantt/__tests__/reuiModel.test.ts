@@ -112,6 +112,15 @@ describe('buildReuiGanttModel', () => {
     expect(m.hiddenEdgeCount).toBe(1);
   });
 
+  it('#3156 flags a task that starts before the task it depends on ends, and not one that starts after', () => {
+    const tasks = [
+      task({ id: 'a', name: 'A', start_date: '2026-01-01', end_date: '2026-01-10' }),
+      task({ id: 'b', name: 'B', start_date: '2026-01-05', end_date: '2026-01-12', dependencies: [{ depends_on_id: 'a' }] }),
+      task({ id: 'c', name: 'C', start_date: '2026-01-10', end_date: '2026-01-12', dependencies: [{ depends_on_id: 'a' }] }),
+    ];
+    expect(buildReuiGanttModel(tasks, [], labels).clashes).toEqual([{ id: 'b', name: 'B', predecessors: ['A'] }]);
+  });
+
   it('marks an event read-only when the caller says the task cannot be rescheduled', () => {
     const m = buildReuiGanttModel(
       [task({ id: 'a', name: 'A', start_date: '2026-01-01', end_date: '2026-01-02' })],

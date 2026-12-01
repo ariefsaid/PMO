@@ -47,6 +47,7 @@ Each guide page lists the roles that can do the job, and describes only what you
 | [Site stock and transfers](stock/site-stock-and-transfers.md) | Receive stock, move it to a site or yard, issue it to a work order, and see what a work order holds |
 | [Equipment daily status](equipment/equipment-daily-status.md) | Mark each machine's condition each day, with proof for downtime |
 | [Tasks per work order](tasks/tasks-per-work-order.md) | Create tasks on a work order, require proof of completion, and mark them done |
+| [Task templates](tasks/task-templates.md) | Define a reusable group of tasks (Admin) and create it on a project, work order, purchase or claim in one step |
 
 ### Office and finance
 

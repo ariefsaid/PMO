@@ -39,7 +39,7 @@
     "refused": {
       "count": "Satu tugas memuat paling banyak 10 lampiran bukti.",
       "size": "Berkas itu lebih besar dari 15 MB.",
-      "type": "Jenis berkas tidak diizinkan. Gunakan foto, PDF, atau dokumen Office."
+      "type": "Jenis berkas tidak diizinkan. Gunakan foto, PDF, dokumen Office, atau berkas email."
     }
   },
   "workOrderTasks": {
@@ -94,5 +94,105 @@
   },
   "sourceIssue": {
     "from": "Dari isu"
+  },
+  "templates": {
+    "about": {
+      "project": "Proyek",
+      "work_order": "Perintah kerja",
+      "purchase": "Pembelian",
+      "claim": "Tagihan"
+    },
+    "trigger": {
+      "none": "Sesuai permintaan",
+      "work_order_captured": "Saat perintah kerja dicatat",
+      "project_created": "Saat proyek dibuat"
+    },
+    "field": {
+      "project_manager": "Manajer proyek",
+      "deputy_project_manager": "Wakil manajer proyek",
+      "responsible_person": "Penanggung jawab",
+      "requester": "Pemohon",
+      "creator": "Dibuat oleh",
+      "start": "Tanggal mulai",
+      "end": "Tanggal selesai",
+      "contract_date": "Tanggal kontrak",
+      "order_date": "Tanggal perintah",
+      "applied": "Hari diterapkan"
+    },
+    "problem": {
+      "templateName": "Beri nama templat.",
+      "empty": "Tambahkan minimal satu tugas.",
+      "tooMany": "Satu templat berisi paling banyak {{max}} tugas.",
+      "name": "Tugas {{line}}: beri nama.",
+      "nested": "Tugas {{line}}: subtugas tidak boleh punya subtugas.",
+      "self": "Tugas {{line}}: tugas tidak bisa mulai setelah dirinya sendiri.",
+      "missing": "Tugas {{line}}: tugas ini mulai setelah tugas yang sudah dihapus.",
+      "cycle": "Tugas {{line}}: urutan ini berputar; salah satu tugas harus mulai lebih dulu.",
+      "days": "Tugas {{line}}: jumlah hari harus bilangan bulat sampai 365."
+    },
+    "owner": {
+      "none": "Belum ditugaskan",
+      "fromRecord": "Dari {{about}}",
+      "byRole": "Pemegang peran kerja"
+    },
+    "saved": "Templat disimpan",
+    "archived": "Templat diarsipkan",
+    "editTitle": "Ubah templat tugas",
+    "newTitle": "Templat tugas baru",
+    "save": "Simpan templat",
+    "cancel": "Batal",
+    "archive": "Arsipkan",
+    "loadOneError": "Templat ini tidak dapat dimuat",
+    "name": "Nama",
+    "aboutLabel": "Tentang",
+    "triggerLabel": "Buat tugas",
+    "tasksLabel": "Tugas",
+    "taskName": "Tugas {{line}}",
+    "up": "Pindahkan tugas {{line}} ke atas",
+    "down": "Pindahkan tugas {{line}} ke bawah",
+    "remove": "Hapus tugas {{line}}",
+    "parent": "Subtugas dari",
+    "topLevel": "Tidak ada (tugas utama)",
+    "lineName": "{{line}}. {{name}}",
+    "ownerLabel": "Pemilik",
+    "anchorLabel": "Tanggal dari",
+    "noDates": "Tanpa tanggal",
+    "offset": "Mulai setelah (hari)",
+    "duration": "Lama (hari)",
+    "startsAfterSome": "Mulai setelah tugas {{lines}}",
+    "startsAfterNone": "Mulai setelah: kapan saja",
+    "addTask": "Tambah tugas",
+    "archiveTitle": "Arsipkan templat ini?",
+    "archiveBody": "Templat tidak bisa dipakai lagi. Tugas yang sudah dibuat darinya tetap seperti semula.",
+    "triggerCol": "Dibuat",
+    "tasksCol": "Tugas",
+    "stateCol": "Keadaan",
+    "archivedState": "Diarsipkan",
+    "activeState": "Aktif",
+    "allState": "Semua",
+    "filterLabel": "Tampilkan templat",
+    "new": "Templat baru",
+    "loadError": "Templat tugas tidak dapat dimuat",
+    "empty": "Belum ada templat tugas.",
+    "created_one": "{{group}} dibuat: {{count}} tugas",
+    "created_other": "{{group}} dibuat: {{count}} tugas",
+    "createdNeedsOwner_one": "{{count}} perlu pemilik",
+    "createdNeedsOwner_other": "{{count}} perlu pemilik",
+    "createdNoDates_one": "{{count}} tanpa tanggal",
+    "createdNoDates_other": "{{count}} tanpa tanggal",
+    "applyTitle": "Buat dari templat",
+    "applySubmit": "Buat tugas",
+    "noneToApply": "Belum ada templat tugas. Admin menambahkannya di Administrasi.",
+    "templateLabel": "Templat",
+    "chooseTemplate": "Pilih templat",
+    "recordsError": "Catatan proyek ini tidak dapat dimuat",
+    "noRecords": "Tidak ada di proyek ini",
+    "chooseRecord": "Pilih satu",
+    "previewTitle": "Akan dibuat",
+    "afterLines": "setelah {{lines}}",
+    "needsOwner": "Perlu pemilik",
+    "noDate": "Tanpa tanggal",
+    "saveRefused": "Templat tidak disimpan",
+    "applyRefused": "Tidak ada tugas yang dibuat"
   }
 }

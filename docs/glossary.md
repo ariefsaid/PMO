@@ -302,6 +302,8 @@ in at most one crew on any day. A correction is versioned and audited and never 
 
 **Roster (crew)** — which crews serve a work order on which dates; a crew serves one work order on any day.
 
+**Waiting (clearance item)** (*menunggu*) — a checklist item that has a record but no done date: it carries an expected date or a reason, and the client's own reference if there is one. It is not done: it does not make a person cleared, and it still counts as due and overdue.
+
 **Manpower need** (*kebutuhan tenaga kerja*) — a position and head count a project needs by a date, optionally for one work order and crew, with the people proposed linked to it. Its position comes from the organisation's Cost disciplines list. Progress is read, never typed: **asked** is the head count, **filled** counts linked people the cleared-for-site checklist says are cleared, **in progress** counts linked people not yet cleared, **open** is the places with no person linked. A need is open, met or cancelled; a person with the crew authority or the HR capability records and changes needs, everyone else reads.
 
 **Crew loan** — a worker lent from their home crew to a host crew for an inclusive date range (#2704). On those days the
@@ -423,6 +425,8 @@ _Avoid_: "live connection" unqualified — always name the leg.
 
 **Project progress entry** — a dated monthly record of a project's percent complete and an optional note.
 
+**Material completion (issued, used, left)** — a work order's printable material report (#3132). *Issued* is what reached the work order, whether moved to its site store or issued directly; *used* is what was consumed from stock (issue entries); *left* is what remains at its site stores. Issued less used, plus returns and counted differences, equals left, so issued never reads 0 after a move to the site store. The warning that compares the issued share with the work order's progress reads the same issued figure.
+
 **Work order** — a client's purchase order against a project, with an order value, tax basis and a Draft, Issued, Closed or Cancelled status; it is the commitment that billing and acceptance run against.
 
 **Work order area** and **work order group** — two optional, organisation-owned lists (an Admin adds, renames and archives entries; nothing is coded). A work order names at most one area and one group; the project work-order list can be grouped by either. An archived entry leaves the pickers but stays on the work orders that already name it.
@@ -452,6 +456,8 @@ _Avoid_: "live connection" unqualified — always name the leg.
 **Work order acceptance line** — the quantity accepted for one contract line on a work order acceptance; the latest confirmed quantity, not a sum, is what has been accepted to date.
 
 **Opening balance** — where a running work order or a stock location stood at go-live, loaded once by an Admin and dated at the organisation's one go-live date (#2588). A work order's opening is a confirmed acceptance marked `opening` (certified quantity) plus the quantity and value claimed before go-live, which counts as already invoiced; a location's opening is a posted stock document of kind `opening` (counted quantity at unit cost). It is not new activity, it counts once, and an Admin can reverse it only before the first real transaction. Finished work orders carry none.
+
+**Past record (finished work order)** (*catatan lampau*) — a finished work order loaded from the client's files at go-live, so its sales stand against its cost (#3234). The order is imported as a Draft without contract lines, then an Admin loads its finish date and total cost, which closes it. Its sales are its net order value and count once as already invoiced; its cost is a figure on the record only, never stock, ledger or project actual. Read by the live work-order money rule (Admin, Executive and Finance all; a Project Manager only their own projects); shown on Finance → Opening balances to Admin and Finance; reversible while nothing else has happened on the order.
 
 **Progress assessment quantity** — the quantity completed to date for a bill-of-quantities item in a project progress entry.
 
@@ -596,6 +602,9 @@ procurement line (`procurement_items` is free text) and not a BoQ line.
 
 **Keeper** — a user assigned to a warehouse who may record its stock movements.
 
+**Site count** — a site supervisor's count of a delivery to their work order's site, kept on record for the keeper, who
+posts the receipt from it. It posts nothing itself unless the site has no keeper (`docs/specs/site-supervisor-site-stock.spec.md`).
+
 **Near duplicate** (stock item) — an active item whose name reads the same as a newly typed name once case, spacing,
 punctuation and accents are ignored, or whose name is one or two small typing mistakes away (the allowance grows with
 name length and is none for very short names). The new-item form names each match and links to it; it is information,
@@ -702,8 +711,8 @@ of a work order.
 with an owner and a due date, closed by its owner with a note and proof. A check never blocks Issue; the Issue confirm names the
 checks still open (#2898).
 
-**Standard checks for a new work order** — an organisation's list of checks, each naming a job role and a number of days, copied onto
-every new Draft as tasks. When exactly one active person holds the role the task is theirs; otherwise it starts unassigned.
+**Standard checks for a new work order** — the organisation's "Checks" task template, applied automatically when a work order is
+captured as a Draft (#3194). Each check names a job role and a number of days.
 
 **Cancel reason** (work order) — the reason recorded when a work order is cancelled (3 to 500 characters), shown on the work order
 and kept in its history.
@@ -1071,6 +1080,25 @@ purchase). Reaching it closes the linked task.
 **System close** — the database setting a linked task to Done when its record reaches an end state, with a stored closing reason; the history names whoever moved the record (or no one for a service sync), and a task a person closed carries no such reason.
 
 **Open task** — a task that is not Done, archived or tombstoned.
+
+### Task templates (#3194)
+
+**Task template** — an organisation's named, reusable group of tasks about one record type (project, work order, purchase or
+claim), with subtasks one level deep, the order between its tasks, and an owner rule and timing per task. Only an Admin defines one.
+_Avoid_: checklist template, task list template
+
+**Owner rule** — who a template task goes to: nobody, a person named on the record (for example the work order's responsible
+person), or the one active holder of a job role. No holder, or several, leaves the task unassigned.
+
+**Anchor** — the date a template task's timing counts from: a date on the record (for example the work order's start) or the day
+the template is applied. An empty anchor leaves the task without dates.
+
+**Apply (a template)** — create, from a template, one task group on the record's project, named "<record>: <template>", with
+every task, subtask and order copied. A copy: editing or archiving the template never changes tasks already created.
+_Avoid_: instantiate, run
+
+**Automatic trigger** — the event that applies a template without anyone asking: a work order captured, or a project created.
+Every other template is applied on demand from the Tasks tab (Create ▸ Create from template).
 ### Work-order sections (#2576)
 
 **Section** (child of a work order; the organisation's own word comes from the terminology dictionary) — an optional part
@@ -1301,6 +1329,10 @@ is the one the role is built on. A person who holds a built-in role is judged by
 `holds_job_role` (docs/specs/roles-that-decide.spec.md); approval steps and ordering read it. "Job role" in specs means built-in role.
 
 **Lead Engineer** (*Insinyur Utama*) — the built-in role (`lead_engineer`, Engineer level, project control) that holds every right of the Engineer role plus the price right, so it alone among engineers sees contract line and rate catalogue rates in an organisation that hides prices. Checks a draft work order's contract lines against the rate catalogue (docs/specs/lead-engineer-role.spec.md).
+
+**Operational Manager** (*Manajer Operasional*) — the built-in role (`operational_manager`, Project Manager level, project function) between Executive and Project Manager. Sees every project's money position (gross margin included) and procurement, and activates a budget version someone else drafted, never one they edited. Does not see overheads (a procurement or expense claim tied to no project, unless they raised it), company-wide finance or the finance module (docs/specs/operational-manager-role.spec.md).
+
+**Project Administrator** (*Administrator Proyek*) — the built-in role (`project_administrator`, Engineer level) that runs a project's purchasing: raises purchases, records each step (quotes, order, receipt, supplier invoice, payment) and requests approval, with no approval right of its own. Works only on purchases that belong to a project, never overheads; holds the price right (docs/specs/project-administrator-role.spec.md).
 
 **Roles that order** — the built-in roles an organisation names (Administration › Accounting, "Who can order purchases") whose
 holders (holding the role, not only an access level it is built on) may also raise and send purchase orders, for approved purchases only, beside the four levels that always can. Empty by

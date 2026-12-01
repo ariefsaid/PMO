@@ -34,7 +34,7 @@ export async function getDashboardWorkOrderCosts(projectIds: readonly string[] |
 
 const v = wireValidator('Work-order cost read', 'malformed-response');
 const SOURCES: readonly FinanceCostSource[] = ['purchase_request', 'purchase_order', 'goods_receipt', 'vendor_bill', 'timesheet_entry', 'stock_document', 'equipment_usage', 'expense_claim', 'attendance_day', 'headcount_day', 'project_actuals', 'purchase_balance', 'other_revenue'];
-const REASONS: readonly CostReason[] = ['counted', 'commitment', 'stocked', 'transfer', 'no-rate', 'not-posted', 'unassigned', 'split-when-custom', 'outside-basis', 'unresolved-direct', 'other-revenue'];
+const REASONS: readonly CostReason[] = ['counted', 'commitment', 'stocked', 'transfer', 'no-rate', 'not-posted', 'unassigned', 'split-when-custom', 'outside-basis', 'unresolved-direct', 'other-revenue', 'hours-only'];
 const KINDS: readonly PlanKind[] = ['direct_budget', 'indirect_budget', 'equipment_hours', 'crew_hours'];
 
 interface CostAmountRow {
@@ -58,8 +58,10 @@ export function parseCostAmountRows(rows: CostAmountRow[]): CostAmountLine[] {
     // Labour money for a Project Manager is aggregate (migrations 1298, 1721, 1722, 1933): timesheet money one row per work order,
     // discipline and class; class-priced money (attendance, head count) one row per work order and discipline with no class and no
     // quantity. No record id and no date either way. Every other row resolves to its record.
-    const aggregatedLabour = (source === 'timesheet_entry' || source === 'attendance_day' || source === 'headcount_day') && reason === 'counted'
-      && r.record_id === null && (!!r.labour_class_id || source !== 'timesheet_entry');
+    const aggregatedLabour = ((source === 'timesheet_entry' || source === 'attendance_day' || source === 'headcount_day') && reason === 'counted'
+      && r.record_id === null && (!!r.labour_class_id || source !== 'timesheet_entry'))
+      // 2909: the same reader's crew hours on class-priced labour, one row per source and work order, no money.
+      || ((source === 'attendance_day' || source === 'headcount_day') && reason === 'hours-only' && r.record_id === null && r.amount === null);
     if (!aggregatedLabour) v.str(r.record_id, 'record_id');
     const amount = r.amount === null ? null : v.money(String(r.amount), 'amount');
     return {

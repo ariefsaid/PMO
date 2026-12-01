@@ -127,7 +127,8 @@ test('JOB-E1 the equipment officer registers a rented crane with vendor and rate
   await openWorkOrderArea(page, 'cost');
   const equipment = page.getByTestId('cost-group-equipment_usage');
   await expect(equipment).toContainText(pmCode, { timeout: 20_000 });
-  const crane = equipment.locator('tr', { hasText: pmCode });
+  // #3163 adds a per-machine total row; the dated usage line is the row that is not the total.
+  const crane = equipment.locator('tr', { hasText: pmCode }).filter({ hasNotText: /: total/ });
   await expect(crane).toContainText(new RegExp(`(?<!\\d)${workDayLabel}( \\d{4})?`));
   await expect(crane).toContainText('8 hours');
 });

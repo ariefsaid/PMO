@@ -645,26 +645,6 @@
       }
     },
     "modulesNav": "Modules",
-    "checkTemplate": {
-      "title": "Standard checks for a new work order",
-      "helper": "When a work order is captured as a draft, each line becomes a task, due that many days later. The person holding the job role owns it; if several or nobody hold it, the issuer chooses.",
-      "saved": "Standard checks saved",
-      "loadError": "Couldn't load the standard checks",
-      "empty": "No standard checks. New work orders start with none.",
-      "itemLabel": "Check {{n}}",
-      "up": "Move {{name}} up",
-      "down": "Move {{name}} down",
-      "remove": "Remove {{name}}",
-      "removeShort": "Remove",
-      "add": "Add a check",
-      "save": "Save checks",
-      "discard": "Discard changes",
-      "chooseRole": "Choose a job role",
-      "roleFor": "Job role for check {{n}}",
-      "daysFor": "Days for check {{n}}",
-      "daysPlaceholder": "Days",
-      "daysUnit": "days"
-    },
     "accountMap": {
       "adminOnly": "Only an Admin can change this."
     },
@@ -1374,13 +1354,29 @@
       "fromDocument": "From the {{type}} document",
       "noDocument": "No {{type}} document yet. Add it on the person’s record.",
       "open": "Open checklist",
-      "progress": "{{done}} of {{count}} done"
+      "progress": "{{done}} of {{count}} done",
+      "status": "Status",
+      "expectedOn": "Expected on",
+      "reference": "Client reference (optional)",
+      "file": "Proof file",
+      "fileHelp": "PDF or image, up to 5 MB.",
+      "fileKeep": "A file is attached. Choose another to replace it.",
+      "errWaiting": "Give an expected date or a reason",
+      "expectedLine": "Expected {{date}}",
+      "referenceLine": "Reference {{reference}}",
+      "openFile": "Open file",
+      "openFileLabel": "Open file {{name}}",
+      "select": "Select {{name}}",
+      "selectAll": "Select all open items",
+      "recordSelected": "Record {{count}} selected",
+      "recordMany": "Record {{count}} items"
     },
     "state": {
       "done": "Done",
       "expiring": "Expiring soon",
       "expired": "Expired",
-      "missing": "Not done"
+      "missing": "Not done",
+      "waiting": "Waiting"
     },
     "navLabel": "Clearance"
   },
@@ -1425,5 +1421,6 @@
   },
   "credits": {
     "balanceHelp": "Balance after credit grants and usage."
-  }
+  },
+  "taskTemplatesNav": "Task templates"
 }

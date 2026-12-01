@@ -4,6 +4,7 @@ import type { Role } from './AuthContext';
 import { ALL_ROLES, MASTER_DATA_ROLES, REVENUE_WRITE_ROLES } from './coarseRoles';
 import { ON_HAND_STATUSES } from '@/src/lib/db/projectTransitions';
 import { baseLevelOf, roleHasCapability } from './builtInRoles';
+import { isLightRoleKey } from './lightAccount';
 
 /**
  * FE authorization primitive (ADR-0016).
@@ -26,6 +27,7 @@ import { baseLevelOf, roleHasCapability } from './builtInRoles';
 export type Action =
   | 'view'
   | 'linkWorkOrder'
+  | 'requireProof'
   | 'act'
   | 'create'
   | 'edit'
@@ -64,6 +66,7 @@ export type Action =
   | 'link'
   | 'void'
   | 'approve'
+  | 'pay'
   | 'bill'
   | 'set_readiness'
   | 'set_plan'
@@ -86,8 +89,11 @@ export type Action =
   | 'attribute'
   | 'toggleRole'
   | 'setPaymentChannel'
+  | 'recordSteps'
+  | 'recordPayment'
   | 'review'
-  | 'reopen';
+  | 'reopen'
+  | 'apply';
 
 export type Entity =
   | 'project'
@@ -167,11 +173,12 @@ export type Entity =
   | 'revenuePlanSettings'
   | 'siteCheckpoint'
   | 'siteCheckpointList'
-  | 'workOrderCheckTemplate'
+  | 'taskTemplate'
   | 'workOrderCheck'
   | 'costDiscipline'
   | 'workOrderList'
   | 'billMatch'
+  | 'billingWork'
   | 'threeWayMatchSettings'
   | 'employeeLink'
   | 'pushHold'
@@ -186,6 +193,7 @@ export type Entity =
   | 'odooLedgerLines'
   | 'odooLedgerBasis'
   | 'finance'
+  | 'billingPlan'
   | 'openingBalance'
   | 'workInHand'
   | 'stockItem'
@@ -238,7 +246,8 @@ export type Entity =
   | 'checkInSettings'
   | 'imprestLimit'
   | 'workOrderIssueThreshold'
-  | 'stockReservation';
+  | 'stockReservation'
+  | 'stockTransfer';
 
 export interface PolicyContext {
   /** The REAL JWT role (not the impersonated effectiveRole). */
@@ -262,6 +271,8 @@ export interface PolicyContext {
     /** Which master kind a connector surface acts on (ECA2-T17): Finance may accept
      *  account matches only; every other integration manage affordance is Admin-only. */
     kind?: string;
+    /** 2908: the purchase is a rental (its type is a rental type; `rental_from` is set exactly then, 1351). */
+    rental?: boolean;
     /** The organisation hides prices from this person: the engineer's plan block (it reads cost) is then hidden, as the database refuses the read. */
     pricesHidden?: boolean;
     status?: string | null;
@@ -360,11 +371,13 @@ const DSR_ENTER: Role[] = ['Admin', 'Engineer'];
 const DSR_VALIDATE: Role[] = ['Admin', 'Finance'];
 /** 2043 + 2290: dsr_may_validate also admits a job role an Admin gave the daily_report_validate capability (none by default).
  *  2825 RR-3: while the Admin set no validator roles, quantity_surveyor and project_control_manager validate by default
- *  (fillsRole — held key, or no key and the base level). An Admin list admits key holders only. */
+ *  (fillsRole — held key, or no key and the base level); 2886 adds a held site_supervisor key on the work orders it supervises
+ *  (`record.supervisesWorkOrder`: false on a report of another work order; absent at list level, where the queue decides). An Admin
+ *  list admits key holders only. */
 const dsrDefaultFills = (ctx: PolicyContext): boolean =>
   ctx.builtInRoleKey === 'project_control_manager' // 2835: a held PCM validates in any setting state, like dsr_may_validate
   || (Boolean(ctx.dailyReportValidateRoles) && !ctx.dailyReportValidateRoles!.length
-    && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager')));
+    && (fillsRole(ctx, 'quantity_surveyor') || fillsRole(ctx, 'project_control_manager') || (holds(ctx, 'site_supervisor') && ctx.record?.supervisesWorkOrder !== false)));  // 2886: the key holder, on its work orders
 /** The shipped correct audience: Admin, Finance and the project's own manager — their correction right (1041's
  *  dsr_correct admits them, their own reports included) predates this round and is untouched by it. */
 const dsrShippedValidator = (role: Role | null, ctx: PolicyContext): boolean =>
@@ -399,6 +412,13 @@ const has = (set: Role[], role: Role | null): boolean => role != null && set.inc
  */
 export const moneyScoped = (role: Role | null, builtInRoleKey: string | null | undefined): boolean =>
   role === 'Project Manager' && (!builtInRoleKey || builtInRoleKey === 'project_manager' || builtInRoleKey === 'deputy_project_manager');
+
+/**
+ * Lists that a Project Manager-level person sees for their own projects only (procurement). The Operational Manager (2911)
+ * oversees every project, so its lists are not narrowed; the database reads decide what each list holds.
+ */
+export const listsOwnProjectsOnly = (role: Role | null, builtInRoleKey: string | null | undefined): boolean =>
+  role === 'Project Manager' && builtInRoleKey !== 'operational_manager';
 
 /**
  * Mirrors guard_project_people_fields (2751): a limited Project Manager or deputy never changes who manages a project once it
@@ -467,6 +487,8 @@ const expiryDocumentWrite: Predicate = (role, ctx) => {
 /** The equipment officer adds and renews an equipment document (2822, 2836); archiving and a person's document stay with Admin, Project Manager and the HR rights. */
 const expiryDocumentRenew: Predicate = (role, ctx) =>
   expiryDocumentWrite(role, ctx) || (ctx.record?.viewOnly !== true && ctx.record?.kind === 'equipment' && holds(ctx, 'equipment_officer'));
+/** 2895: the Billing Officer job role runs billing steps only; Finance raises, approves and pays (refuse_billing_officer). */
+const notBillingOfficer = (p: Predicate): Predicate => (role, ctx) => !holds(ctx, 'billing_officer') && p(role, ctx);
 const allowUnlessViewOnly = (set: Role[]): Predicate => (role, ctx) => has(set, role) && ctx.record?.viewOnly !== true;
 
 /** Stock master data (#1512, 0412): mirrors the RLS - rank >= 20 writes, Admin deletes. UX only; RLS is the authority. */
@@ -666,7 +688,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   },
   /** Consumable usage standards (#2577, 1075): mirrors `stock_master_writer()` - rank >= 20 (PM, Finance, Executive, Admin) writes;
    *  archive, never delete (ADR-0018). UX only; RLS is the authority. */
-  usageStandard: { view: allow(ALL), create: allowUnlessViewOnly(MASTER_DATA), edit: allowUnlessViewOnly(MASTER_DATA), archive: allowUnlessViewOnly(MASTER_DATA) },
+  usageStandard: {
+    view: allow(ALL),
+    // 2877: the Engineer job role (and the Lead Engineer, which holds the engineer key) writes standards too.
+    create: (role, ctx) => ctx.record?.viewOnly !== true && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+    edit: (role, ctx) => ctx.record?.viewOnly !== true && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+    archive: (role, ctx) => ctx.record?.viewOnly !== true && (has(MASTER_DATA, role) || holds(ctx, 'engineer')),
+  },
   /** Work-order consumable plan (#2577, 1076; 2261): generation and edits keep today's writers plus Engineer/PCM.
    *  The work order's PROJECT row is `ctx.record`; approval mirrors the server's PCM route and creator SoD. UX only. */
   consumablePlan: {
@@ -893,6 +921,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     view: allow(MASTER_DATA), create: allow(IMPREST_SETUP), edit: allow(IMPREST_SETUP),
     decide: (role, ctx) => {
       const route = ctx.record?.imprestLimitRoute;
+      if (holds(ctx, 'billing_officer')) return false;
       return route?.action === 'approve' && (role === 'Admin' ||
         (route.route_kind === 'named' && !!ctx.currentUserId && route.approvers.some((actor) => actor.id === ctx.currentUserId)));
     },
@@ -908,7 +937,11 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     archive: allow(ARCHIVE_ROLES),
     delete: allow(ADMIN),
   },
-  finance: { view: allow(MONEY_AUTHORITY), act: allow(REVENUE_WRITE) },
+  finance: { view: notBillingOfficer(allow(MONEY_AUTHORITY)), act: allow(REVENUE_WRITE) },
+  // 2875: the billing plan page also opens for the Project Control Manager and the Lead Engineer (the candidates read admits both). UX only.
+  billingPlan: { view: (role, ctx) => has(MONEY_AUTHORITY, role) || holds(ctx, 'project_control_manager') || holds(ctx, 'lead_engineer') },
+  /** 2895: the billing board stays open to the finance readers, the Billing Officer included (the billing plan reads billingPlan). */
+  billingWork: { view: allow(MONEY_AUTHORITY) },
   // Work in hand is server scoped to a PM's assigned projects; company-wide readers retain the finance roles.
   workInHand: {
     view: allow([...MONEY_AUTHORITY, 'Project Manager']),
@@ -916,7 +949,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   },
   /** M8: monthly capacity in org currency is Admin-only (enforced by organizations_update_work_in_hand_capacity + column grant). */
   workInHandCapacity: { manage: allowUnlessViewOnly(ADMIN) },
-  financialStatements: { view: allow(MONEY_AUTHORITY) },
+  financialStatements: { view: notBillingOfficer(allow(MONEY_AUTHORITY)) },
   /** The opening balances the CLI loaded at go-live (migration 2161). Read-only here; the database read is Admin and Finance only. */
   openingBalance: { view: allow(['Admin', 'Finance']) },
   /** Setup workflows are an organisation Admin setting; RLS owns the persisted switch. */
@@ -929,13 +962,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * journal (`record.sole_active_member` carries the server's `may_approve_journal` answer). Deny without a record or a user id. UX only; the RPC is the authority.
    */
   journal: {
-    view: allow(MONEY_AUTHORITY),
-    create: allow(MONEY_AUTHORITY),
-    edit: allow(MONEY_AUTHORITY),
+    view: notBillingOfficer(allow(MONEY_AUTHORITY)),
+    create: notBillingOfficer(allow(MONEY_AUTHORITY)),
+    edit: notBillingOfficer(allow(MONEY_AUTHORITY)),
     approve: (role, ctx) => {
       const record = ctx.record;
       const me = ctx.currentUserId;
-      if (!has(MONEY_AUTHORITY, role) || !record || record.viewOnly === true || !me) return false;
+      if (!has(MONEY_AUTHORITY, role) || holds(ctx, 'billing_officer') || !record || record.viewOnly === true || !me) return false;
       if (record.sole_active_member === true) return true;
       const wrote = (ids: unknown): boolean => Array.isArray(ids) && ids.includes(me);
       return record.maker_id !== me && !wrote(record.author_ids) && !wrote(record.original_author_ids);
@@ -958,6 +991,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     create: allow(ALL), // ANY member incl. Engineer (requester server-stamped)
     edit: allow(ALL), // record-scoped (requester while Draft/Rejected) at the call-site
     transition: allow([...MASTER_DATA]), // FE shows; SoD identity + RPC are the authority
+    /** Approve or return a request and approve its amounts (2895: never the Billing Officer). Routing and SoD stay with the caller. */
+    approve: notBillingOfficer(allow([...MASTER_DATA])),
     /** An Admin may decide any request, not only the ones routed to them (the waiting list counts all of them for an Admin). */
     decide: allow(ADMIN),
     setPaymentChannel: (role, ctx) =>
@@ -965,7 +1000,20 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
       (((ctx.record?.status === 'Draft' || ctx.record?.status === 'Rejected') &&
         (role === 'Admin' || (!!ctx.currentUserId && ctx.record?.requested_by_id === ctx.currentUserId))) ||
        (has(['Finance', 'Admin'], role) && ctx.record?.status !== 'Paid' && ctx.record?.status !== 'Cancelled')),
+    // 2912 (#1409): the Project Administrator records an approved PROJECT purchase's steps (receipt, supplier invoice,
+    // payment) and never decides one; ordering and quoting come with the ordering right (`mayOrderPurchases`). Never on a
+    // purchase with no project (overhead), never while viewing as another role. UX only — transition_procurement and the
+    // record functions decide.
+    recordSteps: (_role, ctx) => ctx.record?.viewOnly !== true && holds(ctx, 'project_administrator')
+      && Boolean(ctx.record?.project_id) && Boolean(ctx.record?.approved_by_id),
+    // ... and pays it only with a supplier bill recorded, and never one it raised itself (the server also refuses a payer who chose the supplier).
+    recordPayment: (_role, ctx) => can('recordSteps', 'procurement', ctx) && ctx.record?.has_bill === true
+      && Boolean(ctx.currentUserId) && ctx.record?.requested_by_id !== ctx.currentUserId
+      // ... nor one whose bill it marked invoiced (the server also refuses whoever recorded the bill or added the quote).
+      && ctx.record?.invoiced_by_id !== ctx.currentUserId,
     // no archive / no hard delete — Cancel only (handled as a transition)
+    /** Mark Paid and record a supplier payment (transition_procurement / create_payment); 2895 refuses the Billing Officer. */
+    pay: notBillingOfficer(allow(['Admin', 'Finance'])),
   },
   procItem: {
     create: allow(MASTER_DATA),
@@ -989,7 +1037,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     delete: allow(MASTER_DATA),
   },
   task: {
-    linkWorkOrder: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'planner'),
+    linkWorkOrder: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'planner') || holds(ctx, 'project_administrator'),
+    // 2879: a Project Administrator requires proof on a task they create on a work order; the database admits it on insert only.
+    requireProof: (role, ctx) => has(DELIVERY, role) || holds(ctx, 'project_administrator'),
     // DD-TASK-8 (#551, migration 0204): an Engineer may create tasks. The old exclusion had no
     // ruling behind it — it traced to the 0002 bootstrap role list and was copied forward by four
     // migrations, while OD-MTG-1 ruled every role may minute a meeting whose /action creates a task.
@@ -1070,11 +1120,12 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * Budget version activation (`transition`) — OD-BUDGET-6/DD-BUDGET-7, mirroring `activate_budget_version`
    * (migration 0280): a Draft only; no recorded editor (including the drafter) may activate their
    * version, whatever their role, Admin included; a version with no recorded drafter is Admin or
-   * Finance only. The RPC is the authority.
+   * Finance only. The Operational Manager job role (2911) activates too. The RPC is the authority.
    */
   budgetVersion: {
     transition: (role, ctx) => {
-      if (!has(['Admin', 'Executive', 'Finance'], role) || ctx.record?.status !== 'Draft') return false;
+      const activator = (has(['Admin', 'Executive', 'Finance'], role) && !holds(ctx, 'billing_officer')) || (role === 'Project Manager' && holds(ctx, 'operational_manager'));
+      if (!activator || ctx.record?.status !== 'Draft') return false;
       const drafter = ctx.record?.created_by ?? null;
       if (ctx.currentUserId && (ctx.record?.editor_ids ?? []).includes(ctx.currentUserId)) return false;
       if (drafter === null) return role === 'Admin' || role === 'Finance';
@@ -1174,7 +1225,10 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     view: allow(MASTER_DATA),
     // Raise an invoice = Finance + Admin (owner ruling 2026-07-20). Without this entry the
     // "New Invoice" affordance rendered for NO role and the whole P3a create path was unreachable.
+    // #3022: the Billing Officer raises at its own billing step; 2895 leaves raising open and refuses approving.
     create: allow(REVENUE_WRITE),
+    /** 2895: approving a customer invoice (transition_native_sales_invoice to Unpaid) — Finance and Admin, never the Billing Officer. */
+    approve: notBillingOfficer(allow(REVENUE_WRITE)),
     // Cancel (docstatus 1→2) is modelled as a `transition` — the same write set as create.
     // NOTE: no `edit` entry on purpose — the page has no update mutation (the row-menu Edit is a
     // no-op stub), so granting `edit` would surface an affordance that does nothing.
@@ -1199,7 +1253,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     // `submit_sales_invoice` RPC on exactly these roles, so offering Exec/PM the affordance would
     // render a button that 403s.
     submit_sales_invoice: (role, ctx) => {
-      if (!has(REVENUE_WRITE, role)) return false;
+      if (!has(REVENUE_WRITE, role) || holds(ctx, 'billing_officer')) return false;
       if (!ctx.currentUserId) return false;
       const authorIds = ctx.record?.author_ids ?? null;
       const authorScalar = ctx.record?.author_id ?? null;
@@ -1217,12 +1271,13 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   procurementInvoice: {
     // Vendor bills and their payments: every role except Engineer (owner ruling 2026-10-23, migration 0350);
     // server RLS remains authoritative.
-    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true),
+    view: (role, ctx) => has(MASTER_DATA, role) || holds(ctx, 'equipment_officer') || holds(ctx, 'project_administrator') // 2912
+      || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true),
     // DD-EFK-1: vendor e-Faktur facts use the same Admin/Finance UX gate as outgoing invoices.
     record_efaktur: allow(REVENUE_WRITE),
     // #1671: voiding a mistyped PMO-native subcontract bill is a post-capture bill write, Admin/Finance like the
     // line attribution and e-Faktur. UX only — void_subcontract_bill (0885) enforces role, author SoD and the ERP boundary.
-    void: allow(REVENUE_WRITE),
+    void: notBillingOfficer(allow(REVENUE_WRITE)),
     // Recording a supplier bill from the payables list: Admin or Finance, never while viewing as another role. UX only — the bill RPCs decide.
     create: (role, ctx) => ctx.record?.viewOnly !== true && (has(REVENUE_WRITE, role) || holds(ctx, 'equipment_officer')),
   },
@@ -1239,17 +1294,18 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
     view: allow(MASTER_DATA),
     create: (role, ctx) => has(REVENUE_WRITE, role) && ctx.record?.viewOnly !== true,
     edit: (role, ctx) => has(REVENUE_WRITE, role) && ctx.record?.viewOnly !== true,
-    archive: (role, ctx) => has(REVENUE_WRITE, role) && ctx.record?.viewOnly !== true,
+    /** Void a slip (2895: never the Billing Officer). */
+    archive: notBillingOfficer((role, ctx) => has(REVENUE_WRITE, role) && ctx.record?.viewOnly !== true),
   },
   incomingPayment: {
     // Incoming Payments index — mirrors the salesInvoice view set (Admin·Exec·PM·Finance);
     // Engineer has no revenue nav/page. Missing entirely before this entry, which made
     // /incoming-payments render "You don't have access" for EVERY role incl. Admin.
     view: allow(MASTER_DATA),
-    // Record a receipt = Finance + Admin (owner ruling 2026-07-20).
-    create: allow(REVENUE_WRITE),
+    // Record a receipt = Finance + Admin (owner ruling 2026-07-20); 2895: never the Billing Officer (fail closed, OD-SCOPE-3).
+    create: notBillingOfficer(allow(REVENUE_WRITE)),
     // Cancel (docstatus 1→2). No `edit` — the page has no update mutation.
-    transition: allow(REVENUE_WRITE),
+    transition: notBillingOfficer(allow(REVENUE_WRITE)),
   },
   // External bindings management — Admin only
   externalBinding: {
@@ -1277,8 +1333,8 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // UX ONLY — RLS is the enforcement authority (ADR-0016), and the FE may be stricter, never looser.
   orgProjectClassification: { manage: allow(ADMIN) },
   orgStageNames: { manage: allow(ADMIN) },
-  // #2898: the standard checks copied onto each new Draft work order. Admin-only (set_work_order_check_template). UX ONLY; the database decides.
-  workOrderCheckTemplate: { manage: allow(ADMIN) },
+  // #3194 FR-TTPL-006/020: Admin defines; delivery roles or a held planner apply; never a light account (apply_task_template decides).
+  taskTemplate: { manage: allow(ADMIN), apply: (role, ctx) => !isLightRoleKey(ctx.builtInRoleKey) && (has(DELIVERY, role) || holds(ctx, 'planner')) },
   // #2898: adding a check (a task linked to the work order). Mirrors check_task_work_order's manager trio (2680). UX ONLY.
   workOrderCheck: { create: allow(DELIVERY) },
   // #2621: the site report idle-reason and weather lists. Mirrors the Admin-only insert/update policies of 1040. UX ONLY.
@@ -1288,7 +1344,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // #2671 dated revenue plan per work order. UX ONLY — wo_revenue_plan_* (1276) and the reads (1277) are the authority
   // (ADR-0016): the project's own Project Manager only, Admin/Executive/Finance on any project.
   workOrderRevenuePlan: {
-    view: (role, ctx) => has(['Admin', 'Executive', 'Finance', 'Project Manager'], role) || holds(ctx, 'planner'),
+    view: (role, ctx) => has(['Admin', 'Executive', 'Finance', 'Project Manager'], role) || holds(ctx, 'planner') || holds(ctx, 'lead_engineer'), // 2876
     manage: (role, ctx) => ctx.record?.viewOnly !== true && (has(['Admin', 'Executive', 'Finance', 'Project Manager'], role) || holds(ctx, 'project_control_manager') || holds(ctx, 'planner')),
   },
   stockIssueCostSettings: { manage: allow(ADMIN) },
@@ -1310,8 +1366,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // #2668 (FR-WAG-002): the organisation's work-order area and group lists. Mirrors 1382's RLS (Admin writes). UX ONLY.
   workOrderList: { create: allow(ADMIN), edit: allow(ADMIN), archive: allow(ADMIN) },
   // #2622 (1018): a bill's three-way match. get_bill_match reads for Admin/Executive/PM/Finance; approve_bill_match_exception
-  // is Admin/Finance, never the bill's author nor its lines' recorder (SoD in the RPC). UX ONLY.
-  billMatch: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true), approve: allow(['Admin', 'Finance']), edit: allow(WORK_ORDER_MONEY) },
+  // is Admin/Finance, or (2908) an equipment manager on a rental purchase they did not raise; never the bill's author nor its lines' recorder (SoD in the RPC). UX ONLY.
+  billMatch: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || holds(ctx, 'equipment_officer') || (holds(ctx, 'buyer') && ctx.mayOrderPurchases === true),
+    approve: (role, ctx) => notBillingOfficer(allow(['Admin', 'Finance']))(role, ctx) || (holds(ctx, 'equipment_manager') && ctx.record?.rental === true && !!ctx.currentUserId && ctx.record?.requested_by_id !== ctx.currentUserId), edit: allow(WORK_ORDER_MONEY) },
   // #2634 (1018 §8 / 1357): the organisation's match on/off and tolerances. set_three_way_match_settings is Admin only. UX ONLY.
   // `billMatch.edit` is the receipt-line and bill-line editors (record_receipt_match_lines / record_bill_match_lines).
   threeWayMatchSettings: { manage: allow(ADMIN) },
@@ -1528,7 +1585,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
    * would see a figure built from rows they cannot read. `attendanceTarget` mirrors the Admin-only organizations
    * update policy (0207/0231) and the column grant of 1436.
    */
-  attendanceRate: { view: allow(['Admin', 'Executive', 'Project Manager', 'Finance']) },
+  attendanceRate: { view: (role, ctx) => has(['Admin', 'Executive', 'Project Manager', 'Finance'], role) || holds(ctx, 'hr_officer') }, // 2880
   attendanceTarget: { manage: allow(ADMIN) },
 
   /**
@@ -1696,9 +1753,9 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
       (has(['Admin', 'Finance'], role) ||
         (role === 'Project Manager' && !!ctx.currentUserId && ctx.record?.project_manager_id === ctx.currentUserId)),
     approve: (role, ctx) =>
-      ctx.record?.viewOnly !== true && has(['Admin', 'Finance', 'Executive'], role) &&
+      ctx.record?.viewOnly !== true && has(['Admin', 'Finance', 'Executive'], role) && !holds(ctx, 'billing_officer') &&
       !(ctx.currentUserId && (ctx.record?.prepared_by === ctx.currentUserId || ctx.record?.submitted_by === ctx.currentUserId)),
-    return: allowUnlessViewOnly(['Admin', 'Finance', 'Executive']),
+    return: notBillingOfficer(allowUnlessViewOnly(['Admin', 'Finance', 'Executive'])),
     bill: allowUnlessViewOnly(['Admin', 'Finance']),
   },
   // #2705: phone check-in settings — who decides outside-area check-ins (1210: active Admin). UX ONLY.
@@ -1707,6 +1764,15 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   imprestLimit: { manage: allow(ADMIN) },
   // #2584: work order issue threshold (1340: active Admin). UX ONLY.
   workOrderIssueThreshold: { manage: allowUnlessViewOnly(ADMIN) },
+  /** Two-step transfers (1308, 2886). `send`: the source's keeper, an Admin, or a held site supervisor sending from the site of a
+   *  work order they supervise (`supervisesSite`, from stock_my_supervised_sites). `resolve`: a keeper of either end, the sender
+   *  or the addressed receiver (stock_transfer_actor_ok 'any'); a supervisor who only counted the delivery does not. UX ONLY. */
+  stockTransfer: {
+    send: (role, ctx) =>
+      ctx.record?.viewOnly !== true &&
+      (role === 'Admin' || ctx.record?.isKeeper === true || (holds(ctx, 'site_supervisor') && ctx.record?.supervisesSite === true)),
+    resolve: (role, ctx) => ctx.record?.viewOnly !== true && (role === 'Admin' || ctx.record?.isParty === true),
+  },
   // #2584 / #2689: stock reservations (1440: location keeper or master-data roles). UX ONLY.
   stockReservation: {
     manage: (role, ctx) =>
@@ -1723,7 +1789,7 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
       ctx.record?.viewOnly !== true &&
       (has(MASTER_DATA, role) ||
         (has(ALL, role) && !!ctx.currentUserId && ctx.record?.requested_by_id === ctx.currentUserId)),
-    decide: allowUnlessViewOnly(['Admin', 'Finance', 'Executive', 'Project Manager']),
+    decide: notBillingOfficer(allowUnlessViewOnly(['Admin', 'Finance', 'Executive', 'Project Manager'])),
     revise: allowUnlessViewOnly(['Admin', 'Finance', 'Project Manager']),
     link: allowUnlessViewOnly(['Admin', 'Finance', 'Project Manager']),
   },

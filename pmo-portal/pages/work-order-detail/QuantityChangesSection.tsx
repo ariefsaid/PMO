@@ -3,9 +3,9 @@ import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, ListState, RecordSection, StatusPill } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
-import { useOverContract, useQuantityChangeRequests, useWorkOrderRequestBudget } from '@/src/hooks/useQuantityChanges';
+import { useOverContract, useQuantityChangeRequests, useWorkOrderAllocatedLines, useWorkOrderRequestBudget } from '@/src/hooks/useQuantityChanges';
 import { formatDay } from '@/src/lib/format';
-import { limitReached } from '@/src/lib/quantityChangeRules';
+import { limitReached, overLinesOnWorkOrder } from '@/src/lib/quantityChangeRules';
 import { RaiseQuantityChangeDialog } from '../quantityChanges/RaiseQuantityChangeDialog';
 
 /**
@@ -22,7 +22,11 @@ export const QuantityChangesSection: React.FC<{ workOrderId: string; projectId: 
   const over = useOverContract(projectId, true);
   const mayRaise = may('create', 'quantityChange') && status !== 'Closed' && status !== 'Cancelled';
   const reached = budget.data ? limitReached(budget.data.request_count, budget.data.request_limit) : false;
-  const overCount = (over.data ?? []).length;
+  const allocated = useWorkOrderAllocatedLines(workOrderId);
+  // #3136: the same lines the request dialog offers, so the section and the dialog never disagree.
+  const onOrder = overLinesOnWorkOrder(over.data ?? [], new Set((allocated.data ?? []).map((a) => a.boq_item_id)));
+  const overCount = onOrder.over.length;
+  const requestedCount = overCount - onOrder.raisable.length;
   return (
     <RecordSection title={t('workOrder.title', 'Quantity changes')} data-testid="wo-quantity-changes"
       actions={mayRaise ? <Button aria-label={t('workOrder.raise', 'Request a quantity change')} variant="outline" size="sm" onClick={() => setOpen(true)} disabled={reached}>{t('workOrder.raiseShort', 'Request change')}</Button> : undefined}>
@@ -33,7 +37,8 @@ export const QuantityChangesSection: React.FC<{ workOrderId: string; projectId: 
         </p>
       )}
       <p><Link to={`/quantity-changes?project=${projectId}`} className="text-primary-text hover:underline" data-testid="wo-qcr-all">{t('workOrder.all', 'All quantity change requests and over-contract lines')}</Link></p>
-      {overCount > 0 && <p className="text-foreground">{t('workOrder.overLines', { defaultValue: '{{count}} contract lines over their quantity', count: overCount })}</p>}
+      {overCount > 0 && <p className="text-foreground">{t('workOrder.overLines', { defaultValue: '{{count}} contract lines over their quantity', count: overCount })}
+        {requestedCount > 0 ? ` · ${t('workOrder.overRequested', { defaultValue: '{{count}} already requested', count: requestedCount })}` : ''}</p>}
       {list.isPending ? <ListState variant="loading" rows={1} /> : list.isError ? (
         <ListState variant="error" title={t('list.error', "Couldn't load requests")} onRetry={() => void list.refetch()} />
       ) : list.data.rows.length === 0 ? (

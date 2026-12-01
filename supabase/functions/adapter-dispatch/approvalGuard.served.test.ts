@@ -49,6 +49,9 @@ describe('AC-TSP-010 forged timesheet push through the served handler', () => {
         supabaseSelect('profiles', () => jsonResponse({ org_id: ORG_ID })),
         supabaseRpc('domain_owned_by_tier', () => jsonResponse(true)),
         supabaseRpc('actor_authorization_state', () => jsonResponse({ role: 'Admin', active: true })),
+        // 2895: the caller holds no billing_officer key (the dispatch asks before a payment, receipt, invoice cancel or journal).
+        supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
+        supabaseRpc('billing_officer_key_held', () => jsonResponse(false)),
         // The database is the only witness of approval: it says this sheet is not Approved.
         supabaseRpc('approved_timesheet_for_push', (call) => {
           approvalReads.push(call.bodyJson);

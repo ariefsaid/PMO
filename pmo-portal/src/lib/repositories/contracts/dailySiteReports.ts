@@ -29,6 +29,8 @@ export interface DailySiteReportRepository {
   revenue(id: string): Promise<DsrRevenueLineRow[]>;
   workOrderRevenue(workOrderId: string): Promise<number>;
   queue(): Promise<DsrQueueRow[]>;
+  /** 2886: the work orders the signed-in site supervisor supervises today. */
+  mySupervisedWorkOrders(): Promise<string[]>;
   /** fix-waiting item 3 (FR-WAIT-006): the server-computed validator route of ONE visible Submitted report. */
   validationRoute(reportId: string): Promise<DsrValidationRoute>;
   /** 2290: built-in job role keys whose holders may validate daily site reports in this organisation. */

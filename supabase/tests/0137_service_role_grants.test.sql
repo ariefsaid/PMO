@@ -100,7 +100,7 @@ select is(
         'stock_handover_confirmations',
         'stock_wo_transfers',
         'stock_reservations',
-        'stock_reservation_events',
+        'stock_reservation_events', 'stock_transfer_site_counts', -- 2886: written only by receive_stock_transfer as its owner
         'imprest_cash_counts',
         'org_features',
         'm365_org_apps',

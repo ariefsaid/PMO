@@ -177,7 +177,7 @@ describe('manager picker choices (complete, minimal, all pages)', () => {
     h.setResult({ data: [choice(1)], error: null });
     await expect(listManagerChoices()).resolves.toEqual([choice(1)]);
     expect(h.calls.select[0]).toEqual([MANAGER_CHOICE_COLUMNS]);
-    expect(MANAGER_CHOICE_COLUMNS).toBe('id,full_name,role');
+    expect(MANAGER_CHOICE_COLUMNS).toBe('id,full_name,role,built_in_role');
     expect(MANAGER_CHOICE_COLUMNS).not.toContain('*');
     expect(MANAGER_CHOICE_COLUMNS).not.toMatch(/email|manager_id|org_id|skills|role_id/);
     // Total order: name then id, so the picker has one deterministic ordering across pages.

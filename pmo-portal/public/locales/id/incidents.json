@@ -118,8 +118,8 @@
     "action": "Yang harus dikerjakan",
     "actionPlaceholder": "mis. Ganti pagar pengaman yang rusak",
     "photos": "Foto",
-    "addPhoto": "Tambah foto",
-    "photoHint": "Maksimal 10 foto, masing-masing 15 MB.",
+    "addPhoto": "Tambah foto atau video",
+    "photoHint": "Maksimal 10 foto atau video. Foto 15 MB, video 50 MB.",
     "removePhoto": "Hapus",
     "retryUpload": "Coba unggah foto lagi",
     "uploadFailed": "Isu sudah disimpan, tetapi sebuah foto gagal diunggah. Teks Anda tetap ada — coba lagi untuk mengirim foto yang tersisa.",
@@ -135,7 +135,7 @@
   "close": {
     "note": "Catatan penutupan",
     "notePlaceholder": "Apa yang dilakukan untuk memperbaikinya.",
-    "addPhoto": "Tambah foto penutupan",
+    "addPhoto": "Tambah foto atau video penutupan",
     "proofRequired": "Isu Tinggi atau Kritis wajib memiliki foto penutupan.",
     "proofOptional": "Opsional untuk tingkat keparahan ini."
   },

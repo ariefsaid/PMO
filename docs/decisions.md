@@ -3848,6 +3848,27 @@ Role names are renameable per client. Custom roles, custom approvals, automation
 
 **Amendment (owner, 30 Nov 2026):** confirmed custom role access stays Q1 2027 (ADR-0103). For 15 December every built-in role that MP's process needs to differ from its starting access level gets its own rights now, with the existing held-only job-role grant pattern, each proven by an on-screen test as that role. Closing that gap is first priority.
 
+**Amendment (Director, 30 Nov 2026) — crew hours and spending stand-ins (#2822, #3233):**
+- Crew hours per work order (the no-money hours rows, migration 2909) go to the project's own Project Manager and its Deputy
+  Project Manager only. The engineer read and other manager-level readers get nothing new: money per work order beside hours
+  per work order would give a class rate.
+- A stand-in decides spending only when the stand-in row is marked for spending (`covers_spending`, default off, so no existing
+  material-request stand-in gains anything). Only on the project's own within-budget route, where the person away is the
+  project's manager or deputy and is named on it; never on a senior, tiered, over-budget, unknown-figure or Admin-only route,
+  nor where a default approver fills an Admin-only route. The person away marks it (for a stand-in at their access level or
+  below), or an Admin does; each mark is audited. One hop, fail closed, never the requester or the purchase's requester; same
+  organisation, active people.
+- The stand-in carries the person away's separation of duties: none for a person away who activated the project's active budget
+  or raised the purchase, and the person away never pays what was decided for them. A mark the person away set holds only while
+  the stand-in stays at their access level or below (checked at each decision). A deputy's marked stand-in reads the project's
+  money page.
+- Every spending decision records `acting_for` (the person stood in for; empty when the decider is on the route in their own
+  right). The purchase and claim screens and the record history show "<stand-in> for <person away>".
+- Spec: `docs/specs/spend-stand-ins.spec.md`. **What breaks without it:** a stand-in set up for material requests would
+  silently decide spending an Admin routed elsewhere, and the record would not say whose decision it was.
+
+**DD (Director, 30 Nov 2026), Billing Officer:** the `billing_officer` job role does billing steps and raises the customer invoice. Every other Finance decision is refused for a person holding that key (held-only; a Finance person with no key keeps every right): approving, paying or cancelling an approved customer invoice; approving, returning or paying purchases, their amounts and variations; expense claims and advance returns; site cash top-ups, plans and float changes; subcontract certificates (approve, return, cancel once submitted, bill); journals; releasing a held accounting-system command; customer receipts and their withholding; supplier-side voids; budget activation. The refusal sits on the record each decision writes (migration 2895), so it holds on every PMO path; the accounting-system dispatch refuses a key holder every finance command (payments, receipts, bills, journals, expense and site cash postings, budgets, any sales-invoice command but raising one) while non-finance kinds (their own hours, customers, contacts and other master data, purchasing paperwork, equipment, stock, tasks) pass to their ordinary gates; an unknown kind is refused (fail closed); asking the same held-key test with the caller's token, and again for the stored actor on replay. Approval routes never name a Billing Officer. Customer receipts are closed by default (fail closed): if MP's process gives receipt recording to the Billing Officer, MP can ask for it back.
+
 ### OD-SCOPE-4 — light accounts: Foreman and Field user
 Two roles are light accounts, counted as a separate, cheaper seat: **Foreman** and **Field user**. A light account has one phone home
 screen showing only its own tasks (any project), clock-in at work orders where it is rostered (off-roster goes to the supervisor),
@@ -4266,6 +4287,10 @@ Every screen starts at most 8 data reads before its own first content shows and 
 ## OD-PERF-4 — The last loaded data is kept on the device (owner, 2026-11-30, #3021)
 
 A reopened screen shows the data it last showed at once and refreshes it in the background, on every screen. Data is kept per person and organisation, wiped on sign-out and session end, holds only what that person was already shown, is not shown when older than a day, and shows a refreshing state while newer data loads; edits and approvals use fresh data. Security review before it ships.
+
+## DD-CLR-1 — A checklist item can wait; the client's reference and a proof file belong to the item (2026-11-30, #3120 #3119 #3159)
+
+An item is open (no record), waiting (a record with an expected date or a reason, no done date) or done. Waiting is not done: it never makes a person cleared and stays on the due and overdue lists. The client's reference is its own field (100 characters) and the proof file hangs on the item, kept under the person in the documents bucket and readable by whoever reads the checklist. Several open items are recorded with one dialog (one date, expiry and note on each); a waiting item, a reference or a file is set one item at a time. Revisitable by the owner.
 
 ## OD-CI-PROOF-1 — One dispatched full CI run proves an integration branch; CI confirms, it does not discover (owner, 2026-12-01)
 

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useBuiltInRoleKey } from '@/src/auth/usePermission';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, ListState } from '@/src/components/ui';
@@ -15,20 +16,21 @@ export const ImprestApprovalSection: React.FC = () => {
   const { t } = useTranslation();
   const userId = useAuth().currentUser?.id;
   const { realRole } = useEffectiveRole();
+  const builtInRoleKey = useBuiltInRoleKey();
   const { data, isPending, isError, refetch } = useImprestAwaiting(canDecideImprest(realRole));
   const rows = useMemo(() => {
     const plans = (data?.plans ?? [])
-      .filter((p) => p.float && availablePlanActions({ userId, realRole, custodianId: p.float.custodian_id, plan: p }).includes('approvePlan'))
+      .filter((p) => p.float && availablePlanActions({ userId, realRole, custodianId: p.float.custodian_id, plan: p, builtInRoleKey }).includes('approvePlan'))
       .map((p) => ({ key: `plan:${p.id}`, floatId: p.float_id, label: t('imprest:approvals.plan', 'Plan {{month}}', { month: formatMonthYearShort(p.month) }),
         project: p.float?.project?.name ?? '—', amount: formatCurrency(Number(p.total), p.float?.currency ?? ''), kind: t('imprest:approvals.planKind', 'Site cash plan') }));
     const reps = (data?.replenishments ?? [])
-      .filter((r) => r.float && availableReplenishmentActions({ userId, realRole, custodianId: r.float.custodian_id, rep: r })
+      .filter((r) => r.float && availableReplenishmentActions({ userId, realRole, custodianId: r.float.custodian_id, rep: r, builtInRoleKey })
         .some((a) => a === 'approveReplenishment' || a === 'payReplenishment'))
       .map((r) => ({ key: `rep:${r.id}`, floatId: r.float_id, label: r.number,
         project: r.float?.project?.name ?? '—', amount: formatCurrency(Number(r.amount), r.float?.currency ?? ''),
         kind: r.status === 'Approved' ? t('imprest:approvals.toPay', 'Top-up to pay') : t('imprest:approvals.toApprove', 'Top-up to approve') }));
     return [...plans, ...reps];
-  }, [data, userId, realRole, t]);
+  }, [data, userId, realRole, t, builtInRoleKey]);
   if (isPending) return null;
   if (isError) {
     return <div className="mb-4"><ListState variant="error" title={t('imprest:approvals.error', "Couldn't load site cash awaiting you")}

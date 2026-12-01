@@ -26,6 +26,7 @@ import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { WorkOrderSupplyWarning } from '@/src/components/SupplyRiskWarning';
 import { ScopeSection } from './work-order-detail/ScopeSection';
 import { CostSection } from './work-order-detail/CostSection';
+import { DoneNotClaimedSection } from './work-order-detail/DoneNotClaimedSection';
 import { BillingSection } from './work-order-detail/BillingSection';
 import { PlanVsActualSection } from './work-order-detail/PlanVsActualSection';
 import { RevenuePlanGate } from './work-order-detail/RevenuePlanGate';
@@ -316,6 +317,8 @@ const WorkOrderDetail: React.FC = () => {
                 canConfirm: (a) => row.status === 'Issued' && may('confirm', 'workOrderAcceptance', { currentUserId: currentUser?.id ?? null, record: { status: a.status, prepared_by: a.prepared_by } }),
                 onConfirm: (a) => setConfirmFor({ acceptance: a, error: null }),
               }} />
+            {/* #3130: what this work order can still claim, beside what it invoiced. */}
+            {canBilling && <DoneNotClaimedSection projectId={row.project_id} workOrderId={row.id} />}
             {confirmFor && (
               <ConfirmDialog
                 open

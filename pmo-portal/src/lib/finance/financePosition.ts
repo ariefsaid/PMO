@@ -237,3 +237,20 @@ export function buildFinancePosition(input: FinancePositionInput): FinancePositi
     payablesAgeing,
   };
 }
+
+/** #3232: a payable row's bill status — whether its unpaid bills can be paid, wait scheduled, or are held by the match. */
+export type PayablesBillStatus = 'held' | 'scheduled' | 'awaiting';
+
+/**
+ * The bill status of one payables row (#3232). A hold by the three-way match decides: while any live bill is held,
+ * payment on the purchase cannot go ahead. Otherwise a scheduled payment reads "Scheduled" and everything else
+ * "Awaiting payment" — the row's bills are recorded, its balance unpaid.
+ */
+export function payablesBillStatus(
+  row: { procurement: { procurement_invoices?: ReadonlyArray<{ status?: string | null; voided_at?: string | null }> } },
+  hasHeldBill: boolean,
+): PayablesBillStatus {
+  if (hasHeldBill) return 'held';
+  const live = (row.procurement.procurement_invoices ?? []).filter((invoice) => !invoice.voided_at);
+  return live.some((invoice) => invoice.status === 'Scheduled') ? 'scheduled' : 'awaiting';
+}

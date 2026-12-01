@@ -123,6 +123,7 @@
     "owedHelp": "Saldo terutang yang diketahui dari invoice klien yang telah diajukan dan belum dibayar, termasuk pajak.",
     "retentionHeld": "Retensi ditahan, belum jatuh tempo sampai dilepas: {{amount}}",
     "retentionHeldField": "Retensi ditahan",
+    "scheduleRelease": "Jadwalkan pelepasan",
     "dueNow": "Jatuh tempo sekarang",
     "overdueHelp": "Saldo terlambat yang diketahui dibagi saldo piutang yang diketahui dalam mata uang yang sama. Jumlah invoice mencakup invoice dengan saldo yang tidak diketahui.",
     "dueHelp": "Invoice terbuka yang jatuh tempo dari hari ini hingga 30 hari ke depan, berdasarkan tanggal invoice, termin klien, dan tanggal jatuh tempo ERP.",
@@ -279,7 +280,8 @@
       "allocationAlreadyReversed": "Bagian pembayaran ini sudah ditarik dari invoice.",
       "receiptNotApplicable": "Pembayaran ini tidak bisa diterapkan lagi. Mungkin sudah dibatalkan.",
       "requestIdReused": "Permintaan ini sudah dipakai untuk pembayaran lain. Tutup jendela ini dan mulai lagi."
-    }
+    },
+    "createdOnInvoice": "Pembayaran diterima. {{invoice}} kini berstatus {{status}}."
   },
   "statements": {
     "amountsIn": "Jumlah dalam",

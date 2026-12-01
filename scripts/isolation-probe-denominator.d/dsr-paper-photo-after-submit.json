@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "dsr_photo_addable(uuid,text)"
+  ]
+}

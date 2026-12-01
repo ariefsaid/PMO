@@ -185,7 +185,7 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
 }));
 
 vi.mock('@/src/auth/useAuth', () => ({
-  useAuth: () => ({ currentUser: { id: 'u-alice', org_id: 'org-1' }, role: 'Finance' }),
+  useAuth: () => ({ currentUser: { id: 'u-alice', org_id: 'org-1', built_in_role: mockBuiltInRole }, role: 'Finance' }),
 }));
 
 // Default role — overridden in specific tests. ADR-0016: the page now gates write
@@ -193,6 +193,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 // effectiveRole (equal here — no impersonation in these specs). Behavior is unchanged;
 // this mirrors the realRole field already supplied by the Budget/StatusControl tests.
 let mockEffectiveRole = 'Finance';
+let mockBuiltInRole: string | null = null;
 let mockRealRole: string | null = null; // null = same as the effective role
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ effectiveRole: mockEffectiveRole, realRole: mockRealRole ?? mockEffectiveRole }),
@@ -464,6 +465,22 @@ it('AC-PURCHASE-READ keeps an unrelated manager outside the inspection scope', (
   detailState.data = { ...orderedProcurement, requested_by_id: 'other-requester', project: { ...baseProcurement.project, project_manager_id: 'other-manager' } };
   renderPage();
   expect(screen.getByTestId('procurement-no-access')).toBeInTheDocument();
+});
+
+it('AC-EMX-001 an equipment manager opens a rental purchase someone else raised; not a non-rental one (2908)', () => {
+  mockEffectiveRole = 'Project Manager';
+  mockBuiltInRole = 'equipment_manager';
+  purchaseReader.allowed = false;
+  const unrelated = { ...orderedProcurement, requested_by_id: 'other-requester', project: { ...baseProcurement.project, project_manager_id: 'other-manager' } };
+  try {
+    detailState.data = { ...unrelated, rental_from: '2026-11-01', rental_to: '2026-11-30' };
+    const { unmount } = renderPage();
+    expect(screen.queryByTestId('procurement-no-access')).not.toBeInTheDocument();
+    unmount();
+    detailState.data = { ...unrelated, rental_from: null, rental_to: null };
+    renderPage();
+    expect(screen.getByTestId('procurement-no-access')).toBeInTheDocument();
+  } finally { mockBuiltInRole = null; }
 });
 
 // ---------------------------------------------------------------------------

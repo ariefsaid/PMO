@@ -1,5 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { usePermission } from '@/src/auth/usePermission';
 import {
   Button,
   Drawer,
@@ -91,6 +93,7 @@ function SalesInvoicePanelContent({ invoice: panelInvoice, paymentsForTimeline: 
   odoo: boolean;
 }) {
   const { t } = useTranslation();
+  const may = usePermission();
   const payments = useIncomingPayments(undefined, true, panelInvoice.id);
   const { amount: paidAmount, date: paidDate } = salesInvoicePaymentFacts(panelInvoice, payments);
   return (
@@ -105,7 +108,12 @@ function SalesInvoicePanelContent({ invoice: panelInvoice, paymentsForTimeline: 
               {panelInvoice.amount != null && field('amount', t('finance:receivables.amount', 'Amount'), <span className="flex flex-wrap items-baseline gap-x-1.5"><span className="tabular font-semibold">{formatCurrency(panelInvoice.amount, panelInvoice.currency, { precision: 'minor' })}</span><TaxBasisLabel treatment={panelInvoice.tax_treatment} showDetails taxRate={panelInvoice.tax_rate} taxBaseNumerator={panelInvoice.tax_base_numerator} taxBaseDenominator={panelInvoice.tax_base_denominator} /></span>)}
               {panelInvoice.status !== 'Paid' && panelInvoice.erp_outstanding_amount != null && field('outstanding', t('finance:receivables.outstanding', 'Outstanding · tax included'), <span className="tabular">{formatCurrency(panelInvoice.erp_outstanding_amount, panelInvoice.currency, { precision: 'minor' })}</span>)}
               {/* #2625 (ADR-0105): the retention still held is owed but not due until released; due now is the rest. */}
-              {(retentionHeldCents(panelInvoice) ?? 0) > 0 && field('retentionHeld', t('finance:receivables.retentionHeldField', 'Retention held'), <span className="tabular">{formatCurrency((retentionHeldCents(panelInvoice) ?? 0) / 100, panelInvoice.currency, { precision: 'minor' })}</span>)}
+              {(retentionHeldCents(panelInvoice) ?? 0) > 0 && field('retentionHeld', t('finance:receivables.retentionHeldField', 'Retention held'), <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="tabular">{formatCurrency((retentionHeldCents(panelInvoice) ?? 0) / 100, panelInvoice.currency, { precision: 'minor' })}</span>
+                {/* #3138: a release is scheduled on the claim; a PMO claim invoice carries the claim's id. */}
+                {panelInvoice.pmo_native && panelInvoice.project_id && may('edit', 'billingStage') && <Link className="text-control font-medium text-primary-text hover:underline"
+                  to={`/projects/${panelInvoice.project_id}/contract?open=${encodeURIComponent(panelInvoice.id)}&openType=billingClaim`}>{t('finance:receivables.scheduleRelease', 'Schedule the release')}</Link>}
+              </span>)}
               {(retentionHeldCents(panelInvoice) ?? 0) > 0 && field('dueNow', t('finance:receivables.dueNow', 'Due now'), <span className="tabular">{formatCurrency((clientInvoiceDueNowCents(panelInvoice) ?? 0) / 100, panelInvoice.currency, { precision: 'minor' })}</span>)}
               {panelInvoice.status === 'Paid' && field('paidAmount', t('finance:receivables.paidAmount', 'Amount paid'), paidAmount == null ? t('finance:receivables.paidAmountUnavailable', 'Not available in this view') : formatCurrency(paidAmount, panelInvoice.currency, { precision: 'minor' }))}
               {panelInvoice.status === 'Paid' && field('paidDate', t('financeCopy.paymentDateLabel', 'Payment date'), paidDate ? formatDayYear(paidDate) : t('finance:receivables.paymentDateUnavailable', 'Payment date not available'))}

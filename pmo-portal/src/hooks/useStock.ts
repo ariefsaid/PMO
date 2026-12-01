@@ -77,6 +77,26 @@ export function useMyStockLocations(enabled = true, opts?: { skipAdmin?: boolean
   }, [defaults, keepers, me, skip]);
 }
 
+/** 2886: the organisation's locations that have a keeper (the send screen: a kept site's keeper sends; a destination needs a keeper). */
+export function useKeptLocations() {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['stock-kept-locations', currentUser?.org_id],
+    queryFn: () => repositories.stock.master.listKeptLocations(),
+    enabled: Boolean(currentUser?.org_id),
+  });
+}
+
+/** 2886: the site locations the signed-in site supervisor may send from (never a keeper right: posting stays with the keeper). */
+export function useMySupervisedSites() {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['stock-supervised-sites', currentUser?.org_id, currentUser?.id],
+    queryFn: () => repositories.stock.master.listMySupervisedSites(),
+    enabled: Boolean(currentUser?.org_id && currentUser?.id),
+  });
+}
+
 type MasterTable = 'stock_units' | 'stock_items' | 'stock_warehouses';
 const KEY: Record<MasterTable, string> = { stock_units: 'stock-units', stock_items: 'stock-items', stock_warehouses: 'stock-warehouses' };
 

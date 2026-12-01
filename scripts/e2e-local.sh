@@ -70,7 +70,7 @@ cd "$REPO"
 # One read answers "did the seed actually land?" — empty output means the container did not answer
 # (stack down), anything but 1 means the org is absent or was moved away.
 seed_org_id="00000000-0000-0000-0000-000000000001"
-seed_container="supabase_db_pmo-portal"
+seed_container="${PMO_E2E_DB_CONTAINER:-supabase_db_pmo-portal}"
 seed_where="$seed_container (local Supabase stack, postgres/public.organizations)"
 seed_query="select count(*) from public.organizations where id = '$seed_org_id'"
 seed_count() {
@@ -111,7 +111,7 @@ fi
 # test assumption, not an app bug.
 if [ "${E2E_SECOND_ORG:-}" = "1" ]; then
   export E2E_ORG_ID="b0000000-0000-0000-0000-00000000000b"
-  docker exec -i supabase_db_pmo-portal psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q -c "
+  docker exec -i "$seed_container" psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q -c "
     do \$\$ declare t record; b uuid := '${E2E_ORG_ID}'; a uuid := '00000000-0000-0000-0000-000000000001';
     begin
       set local session_replication_role = replica;   -- FK (system) triggers off for the move
