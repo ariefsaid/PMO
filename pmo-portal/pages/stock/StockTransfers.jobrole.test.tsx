@@ -31,6 +31,10 @@ vi.mock('@/src/auth/useAuth', () => ({
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 vi.mock('@/src/components/stock/StockTabs', () => ({ StockTabs: () => null }));
 
+
+const exported = vi.hoisted(() => ({ exportXlsx: vi.fn() }));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exported.exportXlsx, busy: false }) }));
+
 import StockTransfers from './StockTransfers';
 
 const line = { id: 'l', lineNo: 1, itemId: 'i1', qtySent: '10', qtyCounted: null, qtyAccepted: null, qtyRejected: null, rejectReason: null, qualityResult: null, shortResolution: null, shortReason: null };
@@ -61,5 +65,11 @@ describe('AC-3285 Stock transfers — the Storekeeper’s job', () => {
     expect(text).toContain('TST-2');
     expect(text.indexOf('Short, waiting for a decision')).toBeLessThan(text.indexOf('In transit'));
     expect(text.indexOf('In transit')).toBeLessThan(text.indexOf('Closed'));
+
+    // Exports what is shown: the Export & import menu's Export carries the rows on screen.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    expect(exported.exportXlsx).toHaveBeenCalled();
+    expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
   });
 });

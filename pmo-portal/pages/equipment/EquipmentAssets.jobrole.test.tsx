@@ -30,6 +30,10 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer' as Role, effectiveRole: 'Engineer' as Role }) }));
 
+
+const exported = vi.hoisted(() => ({ exportXlsx: vi.fn() }));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exported.exportXlsx, busy: false }) }));
+
 import EquipmentAssetsPage from './EquipmentAssets';
 
 const asset = (id: string, code: string, name: string, over: Record<string, unknown> = {}) =>
@@ -72,5 +76,11 @@ describe('AC-3285 Equipment Assets — the Equipment Officer’s job', () => {
     // Does the job: the asset opens its own record.
     await userEvent.click(screen.getByRole('row', { name: /Crane/ }));
     await waitFor(() => expect(screen.getByText('Asset record a2')).toBeInTheDocument());
+
+    // Exports what is shown: the Export & import menu's Export carries the rows on screen.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    expect(exported.exportXlsx).toHaveBeenCalled();
+    expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
   });
 });

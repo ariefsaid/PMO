@@ -587,5 +587,9 @@
     "supplierInvoice": "Supplier invoice",
     "note": "Officer note",
     "invoicesFailed": "Supplier invoices could not be loaded."
+  },
+  "block": {
+    "groupBy": "Group by",
+    "groupNone": "No grouping"
   }
 }

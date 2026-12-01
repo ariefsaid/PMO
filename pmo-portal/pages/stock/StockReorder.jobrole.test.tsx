@@ -25,6 +25,10 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 
+
+const exported = vi.hoisted(() => ({ exportXlsx: vi.fn() }));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exported.exportXlsx, busy: false }) }));
+
 import StockReorder from './StockReorder';
 
 const worklistRow = (over: Record<string, unknown> = {}) => ({
@@ -67,5 +71,11 @@ describe('AC-3285 Stock reorder — the Storekeeper’s job', () => {
     const rod = screen.getByText('ROD').closest('tr') as HTMLElement;
     expect(rod.textContent).toContain('SITE-A');
     expect(rod.textContent).toContain('17');
+
+    // Exports what is shown: the Export & import menu's Export carries the rows on screen.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    expect(exported.exportXlsx).toHaveBeenCalled();
+    expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
   });
 });

@@ -1,17 +1,21 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, cn, DataTable, Icon, ListPage, ListState, SelectField, StatusPill, useUrlFilters, type Column } from '@/src/components/ui';
+import {
+  Button, cn, DataTable, Icon, ListPage, ListState, StatusPill, useColumnVisibility, useUrlFilters, type Column,
+} from '@/src/components/ui';
 import { Menu } from '@/src/components/ui/menu';
 import { menuItemClass, menuPopupClass, menuPopupOrigin } from '@/src/components/ui/menuStyles';
-import { StockFilters, StockTabs } from '@/src/components/stock/StockTabs';
+import { ExportButton } from '@/src/components/export';
+import { StockTabs } from '@/src/components/stock/StockTabs';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useStockDocuments, useMyStockLocations } from '@/src/hooks/useStock';
+import { useStockDocuments, useStockWarehouses, useMyStockLocations } from '@/src/hooks/useStock';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { formatDay } from '@/src/lib/format';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import type { StockDocumentKind, StockDocumentListRow, StockDocumentStatus } from '@/src/lib/db/stockDocuments';
+import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
 const KINDS: StockDocumentKind[] = ['receive', 'transfer', 'issue', 'return', 'adjustment', 'count', 'opening'];
 const STATUSES: StockDocumentStatus[] = ['Draft', 'Posted', 'Cancelled'];
@@ -28,6 +32,11 @@ const compareDocuments = (a: StockDocumentListRow, b: StockDocumentListRow): num
   (b.created_at ?? '').localeCompare(a.created_at ?? '') ||
   b.id.localeCompare(a.id);
 
+/**
+ * The stock documents register on the list block (#3278): search by number, view pills for the
+ * states a keeper works in, + Add filter chips (kind, status, warehouse, project), sort, grouping,
+ * the column chooser, the Export & import menu and "showing n of N".
+ */
 const StockDocuments: React.FC = () => {
   const { t } = useTranslation('stock');
   const { t: tStatus } = useTranslation('status');
@@ -40,13 +49,25 @@ const StockDocuments: React.FC = () => {
   const woTransfers = useOrgSwitch('stockWoTransfers').data === true;
   // R2: kind/status are URL-owned so Back/refresh (and a shared link) keep them; defaults stay
   // out of the URL (empty = all).
-  const { values, setFilter } = useUrlFilters(['kind', 'status']);
+  const { values, setFilters } = useUrlFilters(['kind', 'status', 'warehouse', 'project']);
   const kind = values.kind;
   const status = values.status;
-  const setKind = (value: string) => setFilter('kind', value);
-  const setStatus = (value: string) => setFilter('status', value);
-  const q = useStockDocuments({ ...(kind ? { kind: kind as StockDocumentKind } : {}), ...(status ? { status: status as StockDocumentStatus } : {}) });
-  const rows = useMemo(() => [...(q.data?.pages ?? []).flat()].sort(compareDocuments), [q.data]);
+  const setStatus = (value: string) => setFilters({ status: value });
+  const [search, setSearch] = useState('');
+  const [group, setGroup] = useState<'none' | 'kind' | 'status'>('none');
+  const warehouses = useStockWarehouses(false);
+  const q = useStockDocuments({
+    ...(kind ? { kind: kind as StockDocumentKind } : {}),
+    ...(status ? { status: status as StockDocumentStatus } : {}),
+    ...(values.warehouse ? { warehouseId: values.warehouse } : {}),
+  });
+  const loaded = useMemo(() => [...(q.data?.pages ?? []).flat()].sort(compareDocuments), [q.data]);
+  const rows = useMemo(() => {
+    const text = search.trim().toLowerCase();
+    return loaded
+      .filter((r) => !values.project || (r.project?.name ?? '') === values.project)
+      .filter((r) => !text || `${r.number} ${t(`kinds.${r.kind}`)} ${r.warehouse?.name ?? ''} ${r.to_warehouse?.name ?? ''} ${r.project?.name ?? ''}`.toLowerCase().includes(text));
+  }, [loaded, values.project, search, t]);
   const total = q.total;
 
   const columns: Column<StockDocumentListRow>[] = useMemo(() => [
@@ -64,17 +85,17 @@ const StockDocuments: React.FC = () => {
     {
       key: 'warehouse', header: t('documents.columns.warehouse'),
       cell: (r) => {
-        const warehouses = [r.warehouse, r.to_warehouse].filter((warehouse) => warehouse != null);
-        const names = warehouses.map((warehouse) => warehouse.name || warehouse.code || '');
-        const codes = warehouses.map((warehouse) => warehouse.code || '');
-        const hasDistinctName = warehouses.some((warehouse) => Boolean(warehouse.name && warehouse.name !== warehouse.code));
+        const list = [r.warehouse, r.to_warehouse].filter((warehouse) => warehouse != null);
+        const names = list.map((warehouse) => warehouse.name || warehouse.code || '');
+        const codes = list.map((warehouse) => warehouse.code || '');
+        const hasDistinctName = list.some((warehouse) => Boolean(warehouse.name && warehouse.name !== warehouse.code));
         return (
           <div className="min-w-0">
             <span className="block break-normal text-sm">{names.join(' → ')}</span>
             {hasDistinctName && (
               <span className="block break-normal text-sm text-muted-foreground">
                 {codes.map((code, index) => (
-                  <React.Fragment key={`${warehouses[index]?.code ?? 'warehouse'}-${index}`}>
+                  <React.Fragment key={`${list[index]?.code ?? 'warehouse'}-${index}`}>
                     {index > 0 && ' → '}
                     <span className="whitespace-nowrap">{code}</span>
                   </React.Fragment>
@@ -90,12 +111,21 @@ const StockDocuments: React.FC = () => {
     { key: 'date', header: t('documents.columns.date'), cell: (r) => <span className="tabular-nums">{formatDay(r.occurred_on)}</span>, exportValue: (r) => r.occurred_on },
     { key: 'by', header: t('documents.columns.by'), colClassName: 'hidden lg:table-cell', cell: (r) => <span className="text-sm">{r.author?.full_name ?? ''}</span>, exportValue: (r) => r.author?.full_name ?? '' },
   ], [t]);
+  const columnVisibility = useColumnVisibility('stock-documents', columns);
 
   // A failed next page keeps the rows already read: that failure is reported under the table, not by
   // replacing the register with a page-level error.
   const state: 'loading' | 'empty' | 'error' | undefined =
     q.isError && !q.isFetchNextPageError ? 'error' : q.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
-  const filtered = Boolean(kind || status);
+  const filtered = Boolean(kind || status || values.warehouse || values.project || search.trim());
+
+  const projects = [...new Set(loaded.map((r) => r.project?.name).filter((n): n is string => Boolean(n)))].sort();
+  const filterDefs = [
+    { key: 'kind', label: t('documents.filters.kind'), kind: 'select' as const, options: KINDS.map((k) => ({ value: k, label: t(`kinds.${k}`) })) },
+    { key: 'status', label: t('documents.filters.status'), kind: 'select' as const, options: STATUSES.map((s) => ({ value: s, label: statusLabel('stockDocument', s, tStatus) })) },
+    { key: 'warehouse', label: t('documents.columns.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` })) },
+    { key: 'project', label: t('documents.columns.project'), kind: 'select' as const, options: projects.map((n) => ({ value: n, label: n })) },
+  ];
 
   return (
     <ListPage
@@ -112,11 +142,7 @@ const StockDocuments: React.FC = () => {
             <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={12} className="z-50">
               <Menu.Popup aria-label={t('documents.newDocument', 'New document')} className={cn(menuPopupClass, 'min-w-48')} style={menuPopupOrigin}>
                 {NEW_DOCUMENT_KINDS.map((documentKind) => (
-                  <Menu.Item
-                    key={documentKind}
-                    className={cn(menuItemClass, 'min-h-11')}
-                    onClick={() => navigate(`/stock/new/${documentKind}`)}
-                  >
+                  <Menu.Item key={documentKind} className={cn(menuItemClass, 'min-h-11')} onClick={() => navigate(`/stock/new/${documentKind}`)}>
                     {t(`kinds.${documentKind}`)}
                   </Menu.Item>
                 ))}
@@ -130,15 +156,38 @@ const StockDocuments: React.FC = () => {
           </Menu.Portal>
         </Menu.Root>
       )}
+      viewsConfig={{
+        options: [
+          { value: 'all', label: t('stock:block.all', 'All') },
+          ...STATUSES.map((s) => ({ value: s, label: statusLabel('stockDocument', s, tStatus) })),
+        ],
+        value: status || 'all',
+        onChange: (next) => setStatus(next === 'all' ? '' : next),
+        ariaLabel: t('stock:block.views', 'Views'),
+      }}
+      searchConfig={{
+        value: search, onChange: setSearch,
+        placeholder: t('documents.search', 'Search document number'),
+        ariaLabel: t('documents.search', 'Search document number'),
+        module: 'stock', searchSurface: 'stock-documents', resultCount: rows.length,
+      }}
+      filterBuilder={<ListFilterChips defs={filterDefs} values={values} onChange={(next) => setFilters(next)} testId="stock-documents-filters" />}
+      groupConfig={{
+        label: t('stock:block.groupBy', 'Group by'),
+        options: [
+          { value: 'none', label: t('stock:block.groupNone', 'No grouping') },
+          { value: 'kind', label: t('documents.filters.kind') },
+          { value: 'status', label: t('documents.columns.status') },
+        ],
+        value: group,
+        onChange: (next) => setGroup(next as typeof group),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('documents.title')} /> }}
+      showing={{ shown: rows.length, total: total ?? rows.length }}
     >
       <StockTabs />
       {q.countError && <ListState variant="error" title={t("stock:documents.countUnavailable", "Document count unavailable")} onRetry={() => void q.retryCount()} />}
-      <StockFilters>
-          <SelectField label={t('documents.filters.kind')} hideLabel value={kind} onChange={setKind}
-            options={KINDS.map((k) => ({ value: k, label: t(`kinds.${k}`) }))} placeholder={t('documents.filters.allKinds')} />
-          <SelectField label={t('documents.filters.status')} hideLabel value={status} onChange={setStatus}
-            options={STATUSES.map((s) => ({ value: s, label: statusLabel('stockDocument', s, tStatus) }))} placeholder={t('documents.filters.allStatuses')} />
-      </StockFilters>
       {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
       {state === 'error' && <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void q.refetch()} />}
       {state === 'empty' && (
@@ -146,8 +195,11 @@ const StockDocuments: React.FC = () => {
       )}
       {state === undefined && (
         <>
-          <DataTable<StockDocumentListRow> rows={rows} columns={columns} rowKey={(r) => r.id} tableId="stock-documents" accessibleName={t('documents.title')}
+          <DataTable<StockDocumentListRow>
+            rows={rows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} rowKey={(r) => r.id} tableId="stock-documents" accessibleName={t('documents.title')}
             onActivate={(r) => navigate(`/stock/documents/${r.id}`)}
+            groupBy={group === 'none' ? undefined : (r) => (group === 'kind' ? t(`kinds.${r.kind}`) : statusLabel('stockDocument', r.status, tStatus))}
+            groupHeaderSpan
             total={total}
             hasMore={Boolean(q.hasNextPage)}
             isLoadingMore={q.isFetchingNextPage}

@@ -1188,5 +1188,13 @@
     "preparedBy": "Prepared by",
     "checkedBy": "Checked by",
     "valueTotal": "Total value"
+  },
+  "block": {
+    "all": "All",
+    "exposed": "Exposed only",
+    "views": "Views",
+    "groupBy": "Group by",
+    "groupNone": "No grouping",
+    "noProject": "No project"
   }
 }

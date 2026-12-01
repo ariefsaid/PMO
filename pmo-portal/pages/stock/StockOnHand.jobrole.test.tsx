@@ -36,6 +36,10 @@ vi.mock('@/src/auth/useAuth', () => ({
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 
+
+const exported = vi.hoisted(() => ({ exportXlsx: vi.fn() }));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exported.exportXlsx, busy: false }) }));
+
 import StockOnHand from './StockOnHand';
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -85,5 +89,11 @@ describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
 
     // Does the job: the item opens its ledger, which is how a keeper reads where the stock went.
     expect(screen.getByRole('link', { name: 'CAB' })).toHaveAttribute('href', '/stock/ledger?item=i2');
+
+    // Exports what is shown: the Export & import menu's Export carries the rows on screen.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    expect(exported.exportXlsx).toHaveBeenCalled();
+    expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
   });
 });

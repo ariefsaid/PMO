@@ -587,5 +587,9 @@
     "supplierInvoice": "Invoice pemasok",
     "note": "Catatan petugas",
     "invoicesFailed": "Invoice pemasok tidak dapat dimuat."
+  },
+  "block": {
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Tanpa pengelompokan"
   }
 }

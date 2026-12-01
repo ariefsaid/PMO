@@ -24,6 +24,10 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 
+
+const exported = vi.hoisted(() => ({ exportXlsx: vi.fn() }));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exported.exportXlsx, busy: false }) }));
+
 import StockDocuments from './StockDocuments';
 
 const doc = (n: number, over: Record<string, unknown> = {}) => ({
@@ -69,5 +73,11 @@ describe('AC-3285 documents register — the Storekeeper’s job', () => {
 
     // Does the job: the document opens from its number.
     expect(screen.getByRole('link', { name: 'GRN-2' })).toHaveAttribute('href', '/stock/documents/d2');
+
+    // Exports what is shown: the Export & import menu's Export carries the rows on screen.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    expect(exported.exportXlsx).toHaveBeenCalled();
+    expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
   });
 });

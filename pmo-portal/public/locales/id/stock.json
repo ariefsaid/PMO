@@ -1188,5 +1188,13 @@
     "preparedBy": "Disiapkan oleh",
     "checkedBy": "Diperiksa oleh",
     "valueTotal": "Total nilai"
+  },
+  "block": {
+    "all": "Semua",
+    "exposed": "Hanya yang terpapar",
+    "views": "Tampilan",
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Tanpa pengelompokan",
+    "noProject": "Tanpa proyek"
   }
 }

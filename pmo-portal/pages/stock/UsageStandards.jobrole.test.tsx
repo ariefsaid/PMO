@@ -34,6 +34,10 @@ vi.mock('@/src/hooks/useStock', () => ({
   useStockUnits: () => q([{ id: 'u1', code: 'KG' }]),
 }));
 
+
+const exported = vi.hoisted(() => ({ exportXlsx: vi.fn() }));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: exported.exportXlsx, busy: false }) }));
+
 import UsageStandards from './UsageStandards';
 
 const std = (over: Record<string, unknown> = {}) => ({
@@ -61,5 +65,11 @@ describe('AC-3285 Usage standards — the Project Manager’s job', () => {
     // Narrows by the work unit the page already filters on: the list read is asked for that unit.
     await userEvent.type(screen.getByLabelText('Work unit'), 'm2');
     await waitFor(() => expect(h.filter).toMatchObject({ workUnit: 'm2' }));
+
+    // Exports what is shown: the Export & import menu's Export carries the rows on screen.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    expect(exported.exportXlsx).toHaveBeenCalled();
+    expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
   });
 });
