@@ -52,6 +52,17 @@ describe('AC-PAGE-024 useImprestFloatPages', () => {
     await waitFor(() => expect(imprest.listFloats).toHaveBeenLastCalledWith(3));
     expect(client.getQueryCache().getAll().every((q) => q.queryKey[0] === 'imprest-floats' && q.queryKey[1] === 'org-1')).toBe(true);
   });
+  it('AC-3287 carries the same server filters into the page and exact count query keys', async () => {
+    const filters = { search: 'North', projectId: 'p1', custodianId: 'u1' };
+    const client = fresh();
+    renderHook(() => useImprestFloatPages(2, filters), { wrapper: wrap(client) });
+    await waitFor(() => expect(imprest.listFloats).toHaveBeenCalledWith(2, filters));
+    expect(imprest.countFloats).toHaveBeenCalledWith(filters);
+    const pageQuery = client.getQueryCache().getAll().find((query) => query.queryKey.includes('pages'));
+    const countQuery = client.getQueryCache().getAll().find((query) => query.queryKey.includes('count'));
+    expect(pageQuery?.queryKey).toContain(filters);
+    expect(countQuery?.queryKey).toContain(filters);
+  });
 });
 
 it('site-cash awaiting exposes that its org-scoped query is enabled and loading', async () => {

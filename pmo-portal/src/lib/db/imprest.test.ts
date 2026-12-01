@@ -157,6 +157,20 @@ describe('AC-IMP-080 reads', () => {
     expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
     expect(h.calls.eq).toContainEqual(['custodian_id', 'u1']);
   });
+  it('AC-3287 reads the full filtered export by a stable id keyset and returns newest rows first', async () => {
+    h.result.value = { data: [
+      { id: 'f1', created_at: '2026-11-01T00:00:00Z' },
+      { id: 'f2', created_at: '2026-11-03T00:00:00Z' },
+    ], error: null };
+    const rows = await dal.listAllFloats({ search: 'Harbour' });
+    expect(rows.map((r) => r.id)).toEqual(['f2', 'f1']);
+    expect(h.calls.order).toEqual([['id', { ascending: true }]]);
+    expect(h.calls.limit).toEqual([1000]);
+    expect(h.calls.ilike).toEqual([
+      ['project_match.name', '"%Harbour%"'],
+      ['custodian_match.full_name', '"%Harbour%"'],
+    ]);
+  });
   it('AC-IMP-080 a list at the limit is not truncated; a null result is empty', async () => {
     h.result.value = { data: Array.from({ length: 200 }, (_, i) => ({ id: String(i) })), error: null };
     expect((await dal.listReplenishments('f1')).truncated).toBe(false);

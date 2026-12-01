@@ -225,6 +225,17 @@ describe('FR-MRQ-019 list', () => {
     ]);
     expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
   });
+  it('AC-3287 reads every filtered request for export with a stable id keyset', async () => {
+    h.result.value = { data: [
+      { id: 'r1', number: 'MR-1', work_order_id: 'wo1', project_id: 'p1', needed_by: '2026-11-25', status: 'draft', created_at: '2026-11-01T00:00:00Z', work_order: { wo_number: 'WO-1', title: 'Old' } },
+      { id: 'r2', number: 'MR-2', work_order_id: 'wo2', project_id: 'p2', needed_by: '2026-11-26', status: 'draft', created_at: '2026-11-03T00:00:00Z', work_order: { wo_number: 'WO-2', title: 'New' } },
+    ], error: null };
+    const rows = await dal.listAllMaterialRequests({ search: 'pump' });
+    expect(rows.map((r) => r.id)).toEqual(['r2', 'r1']);
+    expect(h.calls.order).toEqual([['id', { ascending: true }]]);
+    expect(h.calls.limit).toEqual([1000]);
+    expect(h.calls.ilike).toHaveLength(2);
+  });
 });
 
 describe('material request detail read', () => {
