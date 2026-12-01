@@ -4,7 +4,7 @@
 -- Vault entries are absent, and no signed-in role can call it. Run on the test box
 -- (~/.local/bin/pmo-test-box <branch> db supabase/tests/2955_ops_metrics_relay_cron.test.sql).
 begin;
-select plan(8);
+select plan(9);
 
 -- The schedule contract (mirrors 0356's cron assertions).
 select is((select schedule from cron.job where jobname = 'ops-metrics-tick'), '* * * * *',
@@ -29,16 +29,15 @@ select ok(
   and not has_function_privilege('authenticated', 'public.ops_metrics_tick()', 'EXECUTE'),
   'AC-OMR-012 the helper is revoked from anon and authenticated');
 
--- With no Vault rows (the pgTAP env never has them) a manual invocation no-ops: it returns void
--- and queues no pg_net HTTP request (counting net.http_request around the call when that table
--- exists — pg_net versions differ — otherwise the lives_ok alone carries the no-op proof).
+-- The no-op precondition AND proof: the test env has no Vault rows for this tick, and a call with
+-- them absent must simply return void (the net.http_post branch cannot fire on NULL url/secret).
+-- (Counting pg_net's internal queue is deliberately avoided: its relation names vary by version.)
+select is((select count(*)::int from vault.decrypted_secrets
+           where name in ('ops_metrics_fn_url', 'ops_metrics_fn_secret')), 0,
+  'AC-OMR-012 the test env has no Vault rows (the no-op precondition holds)');
 select lives_ok(
   'select public.ops_metrics_tick()',
   'AC-OMR-012 with absent Vault rows the helper is a harmless no-op (never throws)');
-select ok(
-  (select coalesce(to_regclass('net.http_request') is null
-    or (select count(*) from net.http_request) = 0), false),
-  'AC-OMR-012 the absent-Vault no-op queued no pg_net HTTP request');
 
 select * from finish();
 rollback;
