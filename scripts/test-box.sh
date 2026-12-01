@@ -4,20 +4,9 @@
 #   scripts/test-box.sh <branch> db   [pgTAP files...]    # db reset + supabase test db, one DB-lock hold
 #   scripts/test-box.sh <branch> e2e  [playwright args]   # scripts/e2e-local.sh --reset (CI-parity env)
 #   scripts/test-box.sh <branch> run  <command...>        # any command from the repo root
-# Host: ssh alias in $PMO_TEST_BOX (default contabo-test).
-# ponytail: one checkout, one run at a time (flock on the box); add per-run worktrees if it queues.
+# Host: ssh alias in $PMO_TEST_BOX (default contabo-test). The box side is scripts/test-box-remote.sh.
 set -euo pipefail
 [ $# -ge 2 ] || { sed -n '2,7p' "$0" >&2; exit 2; }
-b="$1"; kind="$2"; shift 2
-args=""; [ $# -gt 0 ] && args="$(printf '%q ' "$@")"
-ssh -o BatchMode=yes "${PMO_TEST_BOX:-contabo-test}" "flock \$HOME/run.lock bash -lc '
-  set -e; export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io; cd \$HOME/PMO
-  git fetch -q origin \"$b\" && git checkout -q -f -B run FETCH_HEAD && git clean -qfd -e node_modules -e .env.local
-  (cd pmo-portal && npm ci --no-audit --no-fund --silent)
-  case $kind in
-    unit) cd pmo-portal && npx vitest run $args ;;
-    db)   scripts/with-db-lock.sh bash -c \"supabase db reset 2>&1 | tail -3 && supabase test db $args 2>&1 | tail -60\" ;;
-    e2e)  E2E_WORKERS=\${E2E_WORKERS:-4} scripts/e2e-local.sh --reset $args ;;
-    run)  $args ;;
-    *)    echo \"unknown kind: $kind (unit|db|e2e|run)\" >&2; exit 2 ;;
-  esac'"
+# Keep-alive: a silent run (npm ci, a quiet suite) otherwise loses the connection on idle NAT and the Mac
+# waits forever for a run that already ended (1 Dec).
+exec ssh -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "${PMO_TEST_BOX:-contabo-test}" bash -s -- "$(printf '%q ' "$@")" < "$(dirname "$0")/test-box-remote.sh"

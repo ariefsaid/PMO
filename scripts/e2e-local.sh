@@ -194,6 +194,9 @@ if [ "$#" -gt 0 ]; then
   # No --project: playwright would run the chromium and serial projects AT THE SAME TIME, so a serial
   # spec's org-wide setting (a configured senior approver set) bleeds into a parallel journey (1 Dec: AC-IMP-090 +
   # JOB-PU10-senior went red together, green apart). Same order as the full run below: chromium, then serial.
+  # A pass-through whose arguments match nothing would exit 0 with no results (--pass-with-no-tests per lane).
+  _n="$(npx playwright test --project=chromium --project=serial --list "$@" 2>/dev/null | sed -n 's/^Total: \([0-9]*\) test.*/\1/p')"
+  [ "${_n:-0}" -gt 0 ] || { echo "[e2e-local] no tests match: $* (chromium + serial)" >&2; exit 1; }
   echo "[e2e-local] playwright $* — chromium (--workers=$workers), then serial (--workers=1)$([ "$E2E_CONSENT_LANE" = 1 ] && echo ', then consent') (consent lane: $E2E_CONSENT_LANE)"
   npx playwright test --project=chromium "--workers=$workers" --pass-with-no-tests --output="$results_root/chromium" "$@"
   npx playwright test --project=serial --workers=1 --pass-with-no-tests --output="$results_root/serial" "$@"
