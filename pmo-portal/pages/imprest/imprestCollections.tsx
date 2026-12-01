@@ -5,7 +5,7 @@ import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency } from '@/src/lib/format';
 import type { Column } from '@/src/components/ui/DataTable';
 import type { OpenRequest } from '@/src/lib/imprest/planSeed';
-import type { RecordCollectionConfig } from '@/pages/lists/RecordCollection';
+import type { EmbeddedListSpec } from '@/pages/lists/useEmbeddedList';
 
 /** The receipt rows the float's history reads (`expense_claims`), narrowed to what the list shows. */
 export interface FloatReceiptRow {
@@ -37,7 +37,7 @@ export const FLOAT_OPEN_REQUESTS_ID = 'imprest-open-requests';
 
 type T = (key: string, fallback: string) => string;
 
-export function floatReceiptsCollection(t: T, rows: readonly FloatReceiptRow[], currency: string): RecordCollectionConfig<FloatReceiptRow> {
+export function floatReceiptsCollection(t: T, rows: readonly FloatReceiptRow[], currency: string): EmbeddedListSpec<FloatReceiptRow> {
   const columns: Column<FloatReceiptRow>[] = [
     {
       key: 'claim', header: t('imprest:receipts.col.receipt', 'Receipt'), kind: 'primary', rowHeader: true,
@@ -99,7 +99,7 @@ export function floatOpenRequestsCollection(
   t: T,
   rows: readonly OpenRequest[],
   money: (value: number | null, currency: string) => string,
-): RecordCollectionConfig<OpenRequest> {
+): EmbeddedListSpec<OpenRequest> {
   const columns: Column<OpenRequest>[] = [
     {
       key: 'request', header: t('imprest:open.col.request', 'Request'), kind: 'primary', rowHeader: true,

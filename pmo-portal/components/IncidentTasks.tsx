@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Combobox, EntityFormModal, FormGrid, TextField, useEntityForm, type ComboboxOption } from '@/src/components/ui';
-import { RecordCollection } from '@/pages/lists/RecordCollection';
+import { Button, Combobox, DataTable, EntityFormModal, FormGrid, ListPage, TextField, useEntityForm, type ComboboxOption } from '@/src/components/ui';
+import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
 import { INCIDENT_TASKS_ID, incidentTasksCollection } from '@/pages/incidentCollections';
 import { DateField } from '@/src/components/ui/DateField';
 import type { IncidentTaskLine } from '@/src/lib/db/incidents';
@@ -96,28 +96,28 @@ export const IncidentTasks: React.FC<{
   const { t } = useTranslation('incidents');
   const [open, setOpen] = useState(false);
   const names = useMemo(() => new Map(assigneeOptions.map((o) => [o.value, o.label])), [assigneeOptions]);
+  const heading = t('tasks.heading', 'Tasks');
+  const list = useEmbeddedList({ id: INCIDENT_TASKS_ID, rows: lines, exportEntity: heading, ...incidentTasksCollection(t, names) });
 
   return (
     <div data-testid="incident-tasks">
       {/* The issue's tasks are a collection: the shared list block draws its header, search, filter,
           group, columns, export and pager; each row opens its task (#3278). */}
-      <RecordCollection
-        id={INCIDENT_TASKS_ID}
-        title={t('tasks.heading', 'Tasks')}
-        rows={lines}
-        {...incidentTasksCollection(t, names)}
-        exportEntity={t('tasks.heading', 'Tasks')}
+      <ListPage
+        embedded
+        title={heading}
         primaryAction={canAdd ? (
           <Button variant="outline" size="sm" data-testid="incident-add-task" onClick={() => setOpen(true)}>
             {t('tasks.add', 'Add a task')}
           </Button>
         ) : undefined}
-        rowKey={(line) => line.tasks?.id ?? `hidden-${lines.indexOf(line)}`}
-        errorTitle={t('tasks.error', "Couldn't load these tasks")}
-        onRetry={() => undefined}
-        emptyTitle={t('tasks.none', 'No task yet.')}
-        emptySub={canAdd ? t('tasks.noneSub', 'Add the first task for this issue.') : undefined}
-      />
+        {...list.pageProps}
+      >
+        <DataTable<IncidentTaskLine> {...list.tableProps}
+          rowKey={(line) => line.tasks?.id ?? `hidden-${lines.indexOf(line)}`}
+          emptyTitle={t('tasks.none', 'No task yet.')}
+          emptySub={canAdd ? t('tasks.noneSub', 'Add the first task for this issue.') : undefined} />
+      </ListPage>
       {open && (
         <AddTaskModal
           assigneeOptions={assigneeOptions}

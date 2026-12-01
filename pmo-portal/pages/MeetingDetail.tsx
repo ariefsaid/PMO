@@ -17,8 +17,7 @@ import MeetingAttendees from '@/src/components/meetings/MeetingAttendees';
 import MeetingHeader from '@/src/components/meetings/MeetingHeader';
 import MeetingMinutes, { type MeetingMinutesHandle } from '@/src/components/meetings/MeetingMinutes';
 import MeetingSharing from '@/src/components/meetings/MeetingSharing';
-import { MEETING_ACTION_ITEMS_ID, meetingActionItemsCollection } from './meetingCollections';
-import { RecordCollection } from './lists/RecordCollection';
+import { MeetingActionItemsList } from './MeetingActionItemsList';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useListReturn } from '@/src/hooks/useListReturn';
@@ -132,7 +131,7 @@ const MeetingDetail: React.FC = () => {
   });
   const canDelete = may('delete', 'meeting');
   const tasksExternal = routeTaskWrite(meeting.project_id ?? undefined) === 'external';
-  const actionItems = actionItemsQuery.data ?? [];
+  const actionItems = actionItemsQuery.isError ? [] : (actionItemsQuery.data ?? []); // the list below owns the error state
 
   const onArchiveConfirm = async () => {
     try {
@@ -235,22 +234,12 @@ const MeetingDetail: React.FC = () => {
       {/* The tasks minuted out of this meeting, on the shared list block (#3278): search, filters,
           Group, Columns, export and the pager; a row opens its task where it has one. */}
       {knownTab === 'actionitems' && (
-        <RecordCollection
-          id={MEETING_ACTION_ITEMS_ID}
-          title={t('meetingDetail.actionItems.title', 'Action items')}
+        <MeetingActionItemsList
           rows={actionItems}
-          {...meetingActionItemsCollection(t)}
-          exportEntity={t('meetingDetail.actionItems.title', 'Action items')}
+          query={actionItemsQuery}
           primaryAction={canEdit && !tasksExternal ? (
             <Button variant="outline" size="sm" onClick={() => setActionLine('')}>{t('meetings:addActionItem', 'Add action item')}</Button>
           ) : undefined}
-          rowKey={(task) => task.id}
-          loading={actionItemsQuery.isPending}
-          isError={actionItemsQuery.isError}
-          onRetry={() => void actionItemsQuery.refetch()}
-          errorTitle={t('meetingDetail.actionItems.error', "Couldn't load this meeting's action items.")}
-          emptyTitle={t('meetings:record.actionItems.emptyTitle', 'No action items yet')}
-          emptySub={t('meetingDetail.actionItems.empty', 'No action items yet. Type /action in the minutes to create one.')}
         />
       )}
 

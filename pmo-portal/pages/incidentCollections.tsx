@@ -4,7 +4,7 @@ import { StatusPill } from '@/src/components/ui';
 import { formatDay } from '@/src/lib/format';
 import type { Column } from '@/src/components/ui/DataTable';
 import type { IncidentTaskLine } from '@/src/lib/db/incidents';
-import type { RecordCollectionConfig } from '@/pages/lists/RecordCollection';
+import type { EmbeddedListSpec } from '@/pages/lists/useEmbeddedList';
 
 /**
  * The incident record's Tasks collection (#3277 rules 2–3, 6, 7; #3278): the issue's tasks read as
@@ -18,7 +18,7 @@ type T = (key: string, fallback: string) => string;
 export function incidentTasksCollection(
   t: T,
   names: ReadonlyMap<string, string>,
-): RecordCollectionConfig<IncidentTaskLine> {
+): EmbeddedListSpec<IncidentTaskLine> {
   const task = (line: IncidentTaskLine) => line.tasks;
   const columns: Column<IncidentTaskLine>[] = [
     {

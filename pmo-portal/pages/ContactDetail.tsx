@@ -29,8 +29,7 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
 import { ContactActivityPanel } from './contact/ContactActivityPanel';
 import { ContactFormModal } from './contact/ContactFormModal';
-import { CONTACT_MEETINGS_ID, contactMeetingsCollection } from './contact/contactCollections';
-import { RecordCollection } from './lists/RecordCollection';
+import { ContactMeetingsList } from './contact/ContactMeetingsList';
 
 /**
  * ContactDetail — the routable `/contacts/:id` master-data record page (CW-4b).
@@ -309,25 +308,7 @@ const ContactDetail: React.FC = () => {
       {/* Rule 5: the meetings this person attended, worked where they are (on the record), on the
           shared list block — each row opening its meeting (#3278). */}
       {knownTab === 'meetings' && (
-        <RecordCollection
-          id={CONTACT_MEETINGS_ID}
-          title={t('crm:contactRecord.meetings.title', 'Meetings')}
-          rows={meetingRows}
-          {...contactMeetingsCollection(t)}
-          exportEntity={t('crm:contactRecord.meetings.title', 'Meetings')}
-          primaryAction={
-            <Link to="/meetings" className="text-control font-medium text-primary-text hover:underline">
-              {t('crm:contactRecord.meetings.allMeetings', 'All meetings')}
-            </Link>
-          }
-          rowKey={(m) => m.id}
-          loading={meetings.isPending}
-          isError={meetings.isError}
-          onRetry={() => void meetings.refetch()}
-          errorTitle={t('crm:contactRecord.meetings.error', 'Minuted meetings could not be loaded.')}
-          emptyTitle={t('crm:contactRecord.meetings.emptyTitle', 'No minuted meetings you can see')}
-          emptySub={t('crm:contactRecord.meetings.empty', 'A meeting shows here when this person was an attendee.')}
-        />
+        <ContactMeetingsList query={meetings} />
       )}
 
         </div>

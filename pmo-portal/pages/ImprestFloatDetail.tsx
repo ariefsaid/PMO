@@ -24,8 +24,8 @@ import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutation
 import { formatCurrency, formatDay, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
 import { PlansSection } from './imprest/PlansSection';
 import { OpenRequestsSection } from './imprest/OpenRequestsSection';
-import { FLOAT_RECEIPTS_ID, floatReceiptsCollection, type FloatReceiptRow } from './imprest/imprestCollections';
-import { RecordCollection } from './lists/RecordCollection';
+import { FloatReceiptsList } from './imprest/FloatReceiptsList';
+import type { FloatReceiptRow } from './imprest/imprestCollections';
 import type { PlanSeedLine } from '@/src/lib/imprest/planSeed';
 import { FloatAmountSection } from './imprest/FloatAmountSection';
 import { CashAccountSection } from './imprest/CashAccountSection';
@@ -327,19 +327,7 @@ const ImprestFloatDetail: React.FC = () => {
       {/* Receipts are a collection of expense claims: the shared list block draws the header, search,
           filters, Group, Columns, export and pager; the row still names where its cash stands (#3278). */}
       <div>
-        <RecordCollection
-          id={FLOAT_RECEIPTS_ID}
-          title={t('imprest:receipts.title', 'Receipts')}
-          rows={receiptRows}
-          {...floatReceiptsCollection(t, receiptRows, cur)}
-          exportEntity={t('imprest:receipts.title', 'Receipts')}
-          rowKey={(c) => c.id}
-          loading={claims.isPending}
-          isError={claims.isError}
-          onRetry={() => void claims.refetch()}
-          errorTitle={t('imprest:receipts.error', "Couldn't load these records")}
-          emptyTitle={t('imprest:history.noReceipts', 'No receipts yet')}
-        />
+        <FloatReceiptsList rows={receiptRows} currency={cur} query={claims} />
       </div>
 
       <RecordSection title={t('imprest:rep.title', 'Top-ups')} flush={!noReps && !reps.isError}>

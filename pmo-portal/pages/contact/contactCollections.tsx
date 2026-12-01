@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { formatDay } from '@/src/lib/format';
 import type { Column } from '@/src/components/ui/DataTable';
 import type { ContactMeetingRef } from '@/src/lib/db/meetings';
-import type { RecordCollectionConfig } from '@/pages/lists/RecordCollection';
+import type { EmbeddedListSpec } from '@/pages/lists/useEmbeddedList';
 
 /**
  * The contact record's Meetings collection (#3277 rules 2–3, 6; #3278): the columns, filters and
@@ -14,7 +14,7 @@ export const CONTACT_MEETINGS_ID = 'contact-meetings';
 
 type T = (key: string, fallback: string) => string;
 
-export function contactMeetingsCollection(t: T): RecordCollectionConfig<ContactMeetingRef> {
+export function contactMeetingsCollection(t: T): EmbeddedListSpec<ContactMeetingRef> {
   const columns: Column<ContactMeetingRef>[] = [
     {
       key: 'title', header: t('crm:contactRecord.meetings.col.title', 'Meeting'), kind: 'primary', rowHeader: true,

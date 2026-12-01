@@ -7,7 +7,7 @@ import type { Column } from '@/src/components/ui/DataTable';
 import type { ContactRow } from '@/src/lib/db/contacts';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
-import type { RecordCollectionConfig } from '@/pages/lists/RecordCollection';
+import type { EmbeddedListSpec } from '@/pages/lists/useEmbeddedList';
 
 /**
  * The company record's three collections, as the list block's config (#3277 rules 2–3, 6, 11;
@@ -23,7 +23,7 @@ const text = (v: string | null | undefined) => (v ?? '').trim();
 
 export const COMPANY_CONTACTS_ID = 'company-contacts';
 
-export function companyContactsCollection(t: T): RecordCollectionConfig<ContactRow> {
+export function companyContactsCollection(t: T): EmbeddedListSpec<ContactRow> {
   const columns: Column<ContactRow>[] = [
     {
       key: 'name', header: t('crm:companyRecord.contacts.col.name', 'Contact'), kind: 'primary', rowHeader: true,
@@ -63,7 +63,7 @@ export function companyContactsCollection(t: T): RecordCollectionConfig<ContactR
 
 export const COMPANY_PROJECTS_ID = 'company-projects';
 
-export function companyProjectsCollection(t: T, rows: readonly ProjectWithRefs[]): RecordCollectionConfig<ProjectWithRefs> {
+export function companyProjectsCollection(t: T, rows: readonly ProjectWithRefs[]): EmbeddedListSpec<ProjectWithRefs> {
   const columns: Column<ProjectWithRefs>[] = [
     {
       key: 'name', header: t('companyDetail.relatedProjects.heading', 'Related projects'), kind: 'primary', rowHeader: true,
@@ -95,7 +95,7 @@ export function companyProjectsCollection(t: T, rows: readonly ProjectWithRefs[]
 
 export const COMPANY_PROCUREMENT_ID = 'company-procurement';
 
-export function companyProcurementCollection(t: T, rows: readonly ProcurementWithRefs[]): RecordCollectionConfig<ProcurementWithRefs> {
+export function companyProcurementCollection(t: T, rows: readonly ProcurementWithRefs[]): EmbeddedListSpec<ProcurementWithRefs> {
   const columns: Column<ProcurementWithRefs>[] = [
     {
       key: 'title', header: t('companyDetail.relatedProcurement.heading', 'Procurement'), kind: 'primary', rowHeader: true,

@@ -1,0 +1,23 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { DataTable, ListPage, ListState } from '@/src/components/ui';
+import { useEmbeddedList } from '@/pages/lists/useEmbeddedList';
+import { FLOAT_RECEIPTS_ID, floatReceiptsCollection, type FloatReceiptRow } from './imprestCollections';
+
+export const FloatReceiptsList: React.FC<{
+  rows: readonly FloatReceiptRow[];
+  currency: string;
+  query: Pick<UseQueryResult, 'isPending' | 'isError' | 'refetch'>;
+}> = ({ rows, currency, query }) => {
+  const { t } = useTranslation();
+  const title = t('imprest:receipts.title', 'Receipts');
+  const list = useEmbeddedList({ id: FLOAT_RECEIPTS_ID, rows, exportEntity: title, ...floatReceiptsCollection(t, rows, currency) });
+  return (
+    <ListPage embedded title={title} {...list.pageProps}>
+      {query.isPending ? <ListState variant="loading" shape="table" rows={4} loadingRole="status" />
+        : query.isError ? <ListState variant="error" title={t('imprest:receipts.error', "Couldn't load these records")} onRetry={() => void query.refetch()} />
+          : <DataTable<FloatReceiptRow> {...list.tableProps} rowKey={(c) => c.id} emptyTitle={t('imprest:history.noReceipts', 'No receipts yet')} />}
+    </ListPage>
+  );
+};

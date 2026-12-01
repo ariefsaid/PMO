@@ -4,7 +4,7 @@ import { StatusPill } from '@/src/components/ui';
 import { formatDay } from '@/src/lib/format';
 import type { Column } from '@/src/components/ui/DataTable';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
-import type { RecordCollectionConfig } from '@/pages/lists/RecordCollection';
+import type { EmbeddedListSpec } from '@/pages/lists/useEmbeddedList';
 
 /**
  * The meeting record's Action items collection (#3277 rules 2–3, 6; #3278): the tasks minuted out of
@@ -16,7 +16,7 @@ export const MEETING_ACTION_ITEMS_ID = 'meeting-action-items';
 
 type T = (key: string, fallback: string) => string;
 
-export function meetingActionItemsCollection(t: T): RecordCollectionConfig<TaskWithRefs> {
+export function meetingActionItemsCollection(t: T): EmbeddedListSpec<TaskWithRefs> {
   const columns: Column<TaskWithRefs>[] = [
     {
       key: 'name', header: t('meetingDetail.actionItems.title', 'Action items'), kind: 'primary', rowHeader: true,

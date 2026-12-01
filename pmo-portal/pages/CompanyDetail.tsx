@@ -25,10 +25,8 @@ import { CompanyFormModal } from './company/CompanyFormModal';
 import { AccountActivityCard } from './company/AccountActivityCard';
 import { PrimaryContactField } from './company/CompanyContacts';
 import {
-  COMPANY_CONTACTS_ID, COMPANY_PROJECTS_ID, COMPANY_PROCUREMENT_ID,
-  companyContactsCollection, companyProjectsCollection, companyProcurementCollection,
-} from './company/companyCollections';
-import { RecordCollection } from './lists/RecordCollection';
+  CompanyContactsList, CompanyProjectsList, CompanyProcurementList,
+} from './company/CompanyLists';
 import { CompanyCollections } from '@/src/components/companies/CompanyCollections';
 import { usePermission } from '@/src/auth/usePermission';
 import { useListReturn } from '@/src/hooks/useListReturn';
@@ -298,12 +296,8 @@ const CompanyDetail: React.FC = () => {
           Export & import and New; search, + Add filter, Group, Columns and "Showing n of N"; the table
           with its own sort and pager. */}
       {knownTab === 'contacts' && (
-        <RecordCollection
-          id={COMPANY_CONTACTS_ID}
-          title={t('companyDetail.contacts.title', 'Contacts')}
-          rows={contactsInCompany.data ?? []}
-          {...companyContactsCollection(t)}
-          exportEntity={t('companyDetail.contacts.title', 'Contacts')}
+        <CompanyContactsList
+          query={contactsInCompany}
           primaryAction={canCreateContact ? (
             <Button variant="outline" size="sm" onClick={() => setAddContactOpen(true)}>
               <Icon name="plus" />
@@ -317,49 +311,12 @@ const CompanyDetail: React.FC = () => {
                   : t('crm:companyMappingRequired', 'Map this company to ERP before adding a contact.')}
             </p>
           ) : undefined}
-          rowKey={(c) => c.id}
-          loading={contactsInCompany.isPending}
-          loadingLabel={t('companyDetail.contacts.loading', 'Loading…')}
-          loadingAriaLabel={t('companyDetail.contacts.loadingLabel', 'Loading contacts')}
-          isError={contactsInCompany.isError}
-          onRetry={() => void contactsInCompany.refetch()}
-          errorTitle={t('crm:companyRecord.contacts.error', "Couldn't load contacts")}
-          emptyTitle={t('companyDetail.contacts.empty', 'No contacts yet')}
-          emptySub={t('crm:companyRecord.contacts.emptySub', 'Add the people you deal with at this company.')}
         />
       )}
 
-      {knownTab === 'projects' && (
-        <RecordCollection
-          id={COMPANY_PROJECTS_ID}
-          title={t('companyDetail.relatedProjects.heading', 'Related projects')}
-          rows={projectsOfCompany.data ?? []}
-          {...companyProjectsCollection(t, projectsOfCompany.data ?? [])}
-          exportEntity={t('companyDetail.relatedProjects.heading', 'Related projects')}
-          rowKey={(p) => p.id}
-          loading={projectsOfCompany.isPending}
-          isError={projectsOfCompany.isError}
-          onRetry={() => void projectsOfCompany.refetch()}
-          errorTitle={t('companyDetail.related.loadError', "Couldn't load {{section}}", { section: t('companyDetail.relatedProjects.heading', 'Related projects').toLowerCase() })}
-          emptyTitle={t('companyDetail.relatedProjects.empty', 'No related projects yet')}
-        />
-      )}
+      {knownTab === 'projects' && <CompanyProjectsList query={projectsOfCompany} />}
 
-      {knownTab === 'procurement' && (
-        <RecordCollection
-          id={COMPANY_PROCUREMENT_ID}
-          title={t('companyDetail.relatedProcurement.heading', 'Procurement')}
-          rows={procurementOfCompany.data ?? []}
-          {...companyProcurementCollection(t, procurementOfCompany.data ?? [])}
-          exportEntity={t('companyDetail.relatedProcurement.heading', 'Procurement')}
-          rowKey={(p) => p.id}
-          loading={procurementOfCompany.isPending}
-          isError={procurementOfCompany.isError}
-          onRetry={() => void procurementOfCompany.refetch()}
-          errorTitle={t('companyDetail.related.loadError', "Couldn't load {{section}}", { section: t('companyDetail.relatedProcurement.heading', 'Procurement').toLowerCase() })}
-          emptyTitle={t('companyDetail.relatedProcurement.empty', 'No procurement yet')}
-        />
-      )}
+      {knownTab === 'procurement' && <CompanyProcurementList query={procurementOfCompany} />}
 
       </div>
 

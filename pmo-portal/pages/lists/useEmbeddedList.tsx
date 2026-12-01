@@ -1,0 +1,100 @@
+import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useColumnVisibility, type Column, type ListPageProps } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
+import { ListFilterChips, type ListFilterDef } from './ListFilterChips';
+
+/**
+ * State for a list inside a record tab: the search text, `+ Add filter` values and Group choice, the
+ * narrowed rows, and the block's own props for them. The caller renders `ListPage embedded` and
+ * `DataTable` directly and spreads `pageProps` / `tableProps` — nothing here is a second list component.
+ * The spec is the page's own half: its columns, search text, filter fields and group dimension.
+ */
+export interface EmbeddedListGroup<Row> {
+  label: string;
+  options: { value: string; label: string }[];
+  /** The group a row belongs to, or null for "none". */
+  of: (row: Row) => string | null;
+}
+
+export interface EmbeddedListSpec<Row> {
+  search: (row: Row) => string;
+  columns: Column<Row>[];
+  filterDefs?: readonly ListFilterDef[];
+  matches?: (row: Row, values: Readonly<Record<string, string>>) => boolean;
+  group?: EmbeddedListGroup<Row>;
+}
+
+const GROUP_NONE = 'none';
+
+export function useEmbeddedList<Row>({
+  id, rows, exportEntity, defaultGroup, search, filterDefs, matches, columns, group,
+}: EmbeddedListSpec<Row> & {
+  /** Stable per-person, per-list identity for saved column choices and widths. */
+  id: string;
+  rows: readonly Row[];
+  /** The sheet name for the export (the module's own noun). */
+  exportEntity: string;
+  /** Open on this dimension, otherwise none. */
+  defaultGroup?: string;
+}) {
+  const { t } = useTranslation();
+  const [searchText, setSearchText] = useState('');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [groupValue, setGroupValue] = useState<string>(defaultGroup ?? GROUP_NONE);
+  const visibility = useColumnVisibility(id, columns);
+
+  const narrowed = useMemo(() => {
+    const needle = searchText.trim().toLowerCase();
+    return rows.filter((row) => {
+      if (needle && !search(row).toLowerCase().includes(needle)) return false;
+      if (matches && Object.values(values).some(Boolean) && !matches(row, values)) return false;
+      return true;
+    });
+  }, [rows, search, matches, searchText, values]);
+
+  const groupNoneLabel = t('ui:listPage.groupNone', 'No group');
+
+  const pageProps = {
+    count: rows.length,
+    searchConfig: {
+      value: searchText,
+      onChange: setSearchText,
+      placeholder: t('ui:listPage.searchPlaceholder', 'Search…'),
+      ariaLabel: t('ui:listPage.searchAria', 'Search this list'),
+      searchSurface: id,
+      resultCount: narrowed.length,
+    },
+    filterBuilder: filterDefs && filterDefs.length > 0 ? (
+      <ListFilterChips defs={filterDefs} values={values} onChange={setValues} testId={`${id}-filter-chips`} />
+    ) : undefined,
+    groupConfig: group ? {
+      label: group.label,
+      value: groupValue,
+      onChange: setGroupValue,
+      options: [{ value: GROUP_NONE, label: groupNoneLabel }, ...group.options],
+    } : undefined,
+    columnsConfig: visibility.columnsConfig,
+    showing: { shown: narrowed.length, total: rows.length },
+    exportImport: {
+      label: t('ui:table.exportImport', 'Export & import'),
+      content: <ExportButton rows={narrowed} columns={columns} entity={exportEntity} size="sm" disabled={narrowed.length === 0} />,
+    },
+    mobileOptionsLabel: t('ui:table.options', 'Options'),
+    mobileToolbarTestId: `${id}-mobile-toolbar`,
+    desktopToolbarTestId: `${id}-toolbar-row`,
+    mobileCountTestId: `${id}-mobile-count`,
+  } satisfies Partial<ListPageProps>;
+
+  const tableProps = {
+    rows: narrowed,
+    columns,
+    hiddenColumns: visibility.hiddenColumns,
+    tableId: id,
+    groupBy: group && groupValue !== GROUP_NONE ? (row: Row) => group.of(row) ?? '' : undefined,
+    groupLabel: group ? (key: string) => (key === '' ? groupNoneLabel : key) : undefined,
+    state: narrowed.length === 0 ? ('empty' as const) : undefined,
+  };
+
+  return { pageProps, tableProps };
+}
