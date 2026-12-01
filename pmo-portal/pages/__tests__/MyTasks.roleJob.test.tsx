@@ -8,12 +8,12 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/ui';
 import { clearOwnershipCache, setProjectBindings, setTaskOwnership } from '@/src/lib/adapterSeam/ownershipCache';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
-import type { MyTaskRow } from '@/src/hooks/useMyTasks';
+import type { MyTask } from '@/src/hooks/useMyTasks';
 import { Breadcrumb } from '@/src/components/shell/Breadcrumb';
 import { breadcrumbForPath } from '@/src/components/shell/routeMatch';
 
 const h = vi.hoisted(() => ({
-  myTasks: { data: [] as MyTaskRow[], isPending: false, isError: false, refetch: vi.fn() },
+  myTasks: { data: [] as MyTask[], isPending: false, isError: false, refetch: vi.fn() },
   taskDetail: { data: null as TaskWithRefs | null, isPending: false, isError: false, refetch: vi.fn() },
   projectTasks: { data: [] as TaskWithRefs[], isPending: false, isError: false, refetch: vi.fn() },
   project: { data: { id: 'p1', name: 'Harbour Upgrade' }, isPending: false, isError: false },

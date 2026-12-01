@@ -7,7 +7,7 @@ import { RecordShell } from '../RecordShell';
 const sections = [
   { value: 'overview', label: 'Overview' },
   { value: 'documents', label: 'Documents', count: 0 },
-] as const;
+];
 
 function LocationText() {
   const location = useLocation();
