@@ -1162,7 +1162,8 @@ describe('SalesPipeline deal panel is addressable (?open=)', () => {
     renderPage('/sales');
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    await user.click(screen.getAllByRole('button', { name: /Northwind ERP Rollout/ })[0]);
+    // The card itself (its actions menu is a second button whose name starts with "Actions for").
+    await user.click(screen.getAllByRole('button', { name: /^Northwind ERP Rollout/ })[0]);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByTestId('location-probe').getAttribute('data-search')).toContain('open=p2');
   });
