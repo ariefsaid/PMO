@@ -7,135 +7,123 @@ import type { Column } from '@/src/components/ui/DataTable';
 import type { ContactRow } from '@/src/lib/db/contacts';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
-import type { CollectionSpec } from '@/src/lib/collections/spec';
+import type { RecordCollectionConfig } from '@/pages/lists/RecordCollection';
 
 /**
- * The company record's three collections, as data (map #3277 rules 2–3, 5, 11).
- *
- * Today these are three hand-built cards with no search, filter, sort, group, columns or export
- * (each is a link list). This module is the page's own half of the list block: what a contact, a
- * project and a procurement each are, so the three tabs render the same block as the directory
- * pages instead of a third kind of list.
- *
- * `count` is the tab badge: the scoped set's size, not the narrowed view's — the badge answers
- * "how much is in here", while the toolbar's "showing n of N" answers "what am I looking at".
+ * The company record's three collections, as the list block's config (#3277 rules 2–3, 6, 11;
+ * #3278). Each function returns only what is true about that collection's rows — columns, the search
+ * text, the filter fields, the group dimension — and the block supplies header, toolbar, sort,
+ * columns chooser, export and pager. Filter values are the chips builder's fields: one value per key.
  */
+
+type T = (key: string, fallback: string) => string;
 
 const dash = '—';
 const text = (v: string | null | undefined) => (v ?? '').trim();
 
-export function companyContactsCollection(t: (key: string, fallback: string) => string): CollectionSpec<ContactRow> {
+export const COMPANY_CONTACTS_ID = 'company-contacts';
+
+export function companyContactsCollection(t: T): RecordCollectionConfig<ContactRow> {
   const columns: Column<ContactRow>[] = [
     {
-      key: 'name', header: t('companyDetail.contacts.col.name', 'Contact'), kind: 'primary', rowHeader: true,
-      cell: (c) => <Link className="font-medium text-primary-text hover:underline" to={`/contacts/${c.id}`}>{c.full_name}</Link>,
+      key: 'name', header: t('crm:companyRecord.contacts.col.name', 'Contact'), kind: 'primary', rowHeader: true,
+      // The row's own open action, named the way the record list always named it.
+      cell: (c) => <Link className="font-medium text-primary-text hover:underline" aria-label={`${t('crm:companyRecord.contacts.openRow', 'Open')} ${c.full_name}`} to={`/contacts/${c.id}`}>{c.full_name}</Link>,
       exportValue: (c) => c.full_name,
     },
-    { key: 'title', header: t('companyDetail.contacts.col.title', 'Title'), cell: (c) => text(c.title) || dash, exportValue: (c) => c.title ?? '' },
+    { key: 'title', header: t('crm:companyRecord.contacts.col.title', 'Title'), cell: (c) => text(c.title) || dash, exportValue: (c) => c.title ?? '' },
     {
-      key: 'email', header: t('companyDetail.field.email', 'Email'),
+      key: 'email', header: t('contactDetail.field.email', 'Email'),
       cell: (c) => (c.email ? <a className="hover:underline" href={`mailto:${c.email}`}>{c.email}</a> : dash),
       exportValue: (c) => c.email ?? '',
     },
     {
-      key: 'phone', header: t('companyDetail.field.phone', 'Phone'),
+      key: 'phone', header: t('contactDetail.field.phone', 'Phone'),
       cell: (c) => (c.phone ? <a className="hover:underline" href={`tel:${c.phone.replace(/[^+\d]/g, '')}`}>{c.phone}</a> : dash),
       exportValue: (c) => c.phone ?? '',
     },
   ];
   return {
-    key: 'company-contacts',
-    title: t('companyDetail.contacts.title', 'Contacts'),
     search: (c) => [c.full_name, c.title, c.email, c.phone].filter(Boolean).join(' '),
-    filters: [
+    filterDefs: [
       {
         key: 'state',
-        label: t('companyDetail.contacts.filter.state', 'State'),
+        label: t('crm:companyRecord.contacts.filter.state', 'State'),
+        kind: 'select',
         options: [
-          { value: '', label: t('common:filter.all', 'All') },
-          { value: 'active', label: t('companyDetail.contacts.state.active', 'Active') },
-          { value: 'archived', label: t('companyDetail.contacts.state.archived', 'Archived') },
+          { value: 'active', label: t('crm:companyRecord.contacts.state.active', 'Active') },
+          { value: 'archived', label: t('crm:companyRecord.contacts.state.archived', 'Archived') },
         ],
-        test: (c, v) => (v === 'archived' ? c.archived_at !== null : c.archived_at === null),
       },
     ],
-    sorts: [
-      { key: 'name', label: t('companyDetail.contacts.col.name', 'Contact'), compare: (a, b) => a.full_name.localeCompare(b.full_name) },
-      { key: 'title', label: t('companyDetail.contacts.col.title', 'Title'), compare: (a, b) => text(a.title).localeCompare(text(b.title)) },
-    ],
-    groups: [],
+    matches: (c, values) => (values.state === 'archived' ? c.archived_at !== null : values.state === 'active' ? c.archived_at === null : true),
     columns,
-    count: (rows) => rows.filter((c) => c.archived_at === null).length,
   };
 }
 
-export function companyProjectsCollection(t: (key: string, fallback: string) => string): CollectionSpec<ProjectWithRefs> {
+export const COMPANY_PROJECTS_ID = 'company-projects';
+
+export function companyProjectsCollection(t: T, rows: readonly ProjectWithRefs[]): RecordCollectionConfig<ProjectWithRefs> {
   const columns: Column<ProjectWithRefs>[] = [
     {
       key: 'name', header: t('companyDetail.relatedProjects.heading', 'Related projects'), kind: 'primary', rowHeader: true,
       cell: (p) => <Link className="font-medium text-primary-text hover:underline" to={`/projects/${p.id}`}>{projectDisplayName(p)}</Link>,
       exportValue: (p) => projectDisplayName(p),
     },
-    { key: 'status', header: t('common:col.status', 'Status'), kind: 'status', cell: (p) => <StatusPill record="project" state={p.status} />, exportValue: (p) => p.status },
-    { key: 'client', header: t('common:col.client', 'Client'), cell: (p) => text(p.client?.name) || dash, exportValue: (p) => p.client?.name ?? '' },
+    { key: 'status', header: t('crm:companyRecord.col.status', 'Status'), kind: 'status', cell: (p) => <StatusPill record="project" state={p.status} />, exportValue: (p) => p.status },
+    { key: 'client', header: t('crm:companyRecord.col.client', 'Client'), cell: (p) => text(p.client?.name) || dash, exportValue: (p) => p.client?.name ?? '' },
   ];
   return {
-    key: 'company-projects',
-    title: t('companyDetail.relatedProjects.heading', 'Related projects'),
     search: (p) => [projectDisplayName(p), p.status, p.client?.name].filter(Boolean).join(' '),
-    filters: [
+    filterDefs: [
       {
         key: 'status',
-        label: t('common:col.status', 'Status'),
-        // The statuses the page's own rows carry; '' is All.
-        options: [{ value: '', label: t('common:filter.all', 'All') }],
-        test: (p, v) => p.status === v,
+        label: t('crm:companyRecord.col.status', 'Status'),
+        kind: 'select',
+        options: [...new Set(rows.map((p) => p.status))].sort().map((status) => ({ value: status, label: status })),
       },
     ],
-    sorts: [
-      { key: 'name', label: t('common:col.name', 'Name'), compare: (a, b) => projectDisplayName(a).localeCompare(projectDisplayName(b)) },
-      { key: 'status', label: t('common:col.status', 'Status'), compare: (a, b) => a.status.localeCompare(b.status) },
-    ],
-    groups: [{ key: 'status', label: t('common:col.status', 'Status'), of: (p) => p.status }],
+    matches: (p, values) => (values.status ? p.status === values.status : true),
+    group: {
+      label: t('crm:companyRecord.projects.group.label', 'Group by'),
+      options: [{ value: 'status', label: t('crm:companyRecord.projects.group.status', 'Group: Status') }],
+      of: (p) => p.status,
+    },
     columns,
-    count: (rows) => rows.length,
   };
 }
 
-export function companyProcurementCollection(t: (key: string, fallback: string) => string): CollectionSpec<ProcurementWithRefs> {
+export const COMPANY_PROCUREMENT_ID = 'company-procurement';
+
+export function companyProcurementCollection(t: T, rows: readonly ProcurementWithRefs[]): RecordCollectionConfig<ProcurementWithRefs> {
   const columns: Column<ProcurementWithRefs>[] = [
     {
       key: 'title', header: t('companyDetail.relatedProcurement.heading', 'Procurement'), kind: 'primary', rowHeader: true,
       cell: (p) => <Link className="font-medium text-primary-text hover:underline" to={`/procurement/${p.id}`}>{p.pr_number ?? p.title}</Link>,
       exportValue: (p) => p.pr_number ?? p.title,
     },
-    { key: 'status', header: t('common:col.status', 'Status'), kind: 'status', cell: (p) => <StatusPill record="procurement" state={p.status} />, exportValue: (p) => p.status },
-    { key: 'project', header: t('common:col.project', 'Project'), cell: (p) => (p.project ? projectDisplayName(p.project) : dash), exportValue: (p) => (p.project ? projectDisplayName(p.project) : '') },
+    { key: 'status', header: t('crm:companyRecord.col.status', 'Status'), kind: 'status', cell: (p) => <StatusPill record="procurement" state={p.status} />, exportValue: (p) => p.status },
+    { key: 'project', header: t('crm:companyRecord.col.project', 'Project'), cell: (p) => (p.project ? projectDisplayName(p.project) : dash), exportValue: (p) => (p.project ? projectDisplayName(p.project) : '') },
     {
-      key: 'total', header: t('common:col.total', 'Total'), kind: 'money', align: 'num',
+      key: 'total', header: t('crm:companyRecord.col.total', 'Total'), kind: 'money', align: 'num',
       cell: (p) => formatTableMoney(p.total_value, p.currency) ?? dash,
-      exportValue: (p) => p.total_value,
+      exportValue: (p) => p.total_value, exportType: 'number',
     },
   ];
   return {
-    key: 'company-procurement',
-    title: t('companyDetail.relatedProcurement.heading', 'Procurement'),
     search: (p) => [p.pr_number, p.po_number, p.title, p.status, p.project ? projectDisplayName(p.project) : null].filter(Boolean).join(' '),
-    filters: [
-      {
-        key: 'status',
-        label: t('common:col.status', 'Status'),
-        options: [{ value: '', label: t('common:filter.all', 'All') }],
-        test: (p, v) => p.status === v,
-      },
+    filterDefs: [
+      { key: 'status', label: t('crm:companyRecord.col.status', 'Status'), kind: 'select', options: [...new Set(rows.map((p) => p.status))].sort().map((status) => ({ value: status, label: status })) },
     ],
-    sorts: [
-      { key: 'title', label: t('common:col.name', 'Name'), compare: (a, b) => (a.pr_number ?? a.title).localeCompare(b.pr_number ?? b.title) },
-      { key: 'status', label: t('common:col.status', 'Status'), compare: (a, b) => a.status.localeCompare(b.status) },
-      { key: 'total', label: t('common:col.total', 'Total'), compare: (a, b) => a.total_value - b.total_value },
-    ],
-    groups: [{ key: 'status', label: t('common:col.status', 'Status'), of: (p) => p.status }],
+    matches: (p, values) => (values.status ? p.status === values.status : true),
+    group: {
+      label: t('crm:companyRecord.procurement.group.label', 'Group by'),
+      options: [
+        { value: 'status', label: t('crm:companyRecord.procurement.group.status', 'Group: Status') },
+        { value: 'project', label: t('crm:companyRecord.procurement.group.project', 'Group: Project') },
+      ],
+      of: (p) => (p.project ? projectDisplayName(p.project) : null),
+    },
     columns,
-    count: (rows) => rows.length,
   };
 }

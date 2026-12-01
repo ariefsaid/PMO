@@ -15,5 +15,68 @@
   "activityShownAll": "Showing all {{shown}}",
   "activityShownRecent": "Showing the {{shown}} most recent",
   "companyInUseToast": "{{name}} is referenced by other records and can't be deleted. Archive it instead to keep the audit trail.",
-  "companyInUseGate": "is referenced by other records and can't be deleted. Archive it instead to remove it from new records while keeping the audit trail."
+  "companyInUseGate": "is referenced by other records and can't be deleted. Archive it instead to remove it from new records while keeping the audit trail.",
+  "companyRecord": {
+    "tabs": {
+      "label": "Company sections",
+      "overview": "Overview"
+    },
+    "col": {
+      "name": "Name",
+      "status": "Status",
+      "client": "Client",
+      "project": "Project",
+      "total": "Total"
+    },
+    "contacts": {
+      "col": {
+        "name": "Contact",
+        "title": "Title"
+      },
+      "filter": {
+        "state": "State"
+      },
+      "state": {
+        "active": "Active",
+        "archived": "Archived"
+      },
+      "openRow": "Open",
+      "emptySub": "Add the people you deal with at this company.",
+      "error": "Couldn't load contacts"
+    },
+    "projects": {
+      "group": {
+        "label": "Group by",
+        "status": "Group: Status"
+      }
+    },
+    "procurement": {
+      "group": {
+        "label": "Group by",
+        "status": "Group: Status",
+        "project": "Group: Project"
+      }
+    }
+  },
+  "contactRecord": {
+    "tabs": {
+      "label": "Contact sections",
+      "overview": "Overview"
+    },
+    "meetings": {
+      "title": "Meetings",
+      "allMeetings": "All meetings",
+      "col": {
+        "title": "Meeting",
+        "date": "Date"
+      },
+      "group": {
+        "label": "Group by",
+        "month": "Group: Month"
+      },
+      "emptyTitle": "No minuted meetings you can see",
+      "empty": "A meeting shows here when this person was an attendee.",
+      "error": "Minuted meetings could not be loaded."
+    }
+  }
 }

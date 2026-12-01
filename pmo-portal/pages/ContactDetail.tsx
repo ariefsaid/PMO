@@ -25,10 +25,12 @@ import { useListReturn } from '@/src/hooks/useListReturn';
 import { useContact, useContactMeetings, useContactMutations } from '@/src/hooks/useContacts';
 import { useCompanyOptions, useCompany } from '@/src/hooks/useCompanies';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
-import { formatDay } from '@/src/lib/format';
+
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
 import { ContactActivityPanel } from './contact/ContactActivityPanel';
 import { ContactFormModal } from './contact/ContactFormModal';
+import { CONTACT_MEETINGS_ID, contactMeetingsCollection } from './contact/contactCollections';
+import { RecordCollection } from './lists/RecordCollection';
 
 /**
  * ContactDetail — the routable `/contacts/:id` master-data record page (CW-4b).
@@ -180,8 +182,8 @@ const ContactDetail: React.FC = () => {
   // Two things people work here, so the record has two sections with their own address (rule 10).
   type ContactTab = 'overview' | 'meetings';
   const tabs: { value: ContactTab; label: string; count?: number }[] = [
-    { value: 'overview', label: t('contactDetail.tabs.overview', 'Overview') },
-    { value: 'meetings', label: t('contactDetail.meetings.title', 'Meetings'), count: meetingRows.length },
+    { value: 'overview', label: t('crm:contactRecord.tabs.overview', 'Overview') },
+    { value: 'meetings', label: t('crm:contactRecord.meetings.title', 'Meetings'), count: meetingRows.length },
   ];
   const knownTab: ContactTab = tabs.some((item) => item.value === tabParam) ? (tabParam as ContactTab) : 'overview';
   const goTab = (next: string) => navigate(`/contacts/${contact.id}${next === 'overview' ? '' : `/${next}`}`);
@@ -264,7 +266,7 @@ const ContactDetail: React.FC = () => {
         items={tabs}
         value={knownTab}
         onChange={goTab}
-        ariaLabel={t('contactDetail.tabs.label', 'Contact sections')}
+        ariaLabel={t('crm:contactRecord.tabs.label', 'Contact sections')}
         idBase="contact-detail"
       >
         <div
@@ -304,40 +306,28 @@ const ContactDetail: React.FC = () => {
       )}
 
       {/* Rule 5: the meetings this person attended, worked where they are (on the record), each opening its page. */}
+      {/* Rule 5: the meetings this person attended, worked where they are (on the record), on the
+          shared list block — each row opening its meeting (#3278). */}
       {knownTab === 'meetings' && (
-        <Card variant="bare" data-testid="contact-meetings">
-          <CardHead>
-            <Link to="/meetings" className="hover:underline">{t('contactDetail.meetings.title', 'Meetings')}</Link>
-          </CardHead>
-          <CardPad>
-            {meetings.isPending ? <ListState variant="loading" rows={2} />
-              : meetings.isError ? (
-                <ListState
-                  variant="error"
-                  title={t('contactDetail.meetings.error', "Couldn't load this person's meetings")}
-                  onRetry={() => void meetings.refetch()}
-                />
-              ) : meetingRows.length === 0 ? (
-                <p className="text-control text-muted-foreground">
-                  {t('contactDetail.meetings.empty', 'No minuted meetings you can see. A meeting shows here when this person was an attendee.')}
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-1" aria-label={t('contactDetail.meetings.title', 'Meetings')}>
-                  {meetingRows.map((meeting) => (
-                    <li key={meeting.id}>
-                      <Link
-                        to={`/meetings/${meeting.id}`}
-                        className="flex w-full items-center justify-between gap-2 rounded-md py-1.5 text-left hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        <span className="min-w-0 truncate text-[14px] font-medium text-foreground">{meeting.title}</span>
-                        <span className="shrink-0 text-control tabular-nums text-muted-foreground">{formatDay(meeting.occurred_at)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-          </CardPad>
-        </Card>
+        <RecordCollection
+          id={CONTACT_MEETINGS_ID}
+          title={t('crm:contactRecord.meetings.title', 'Meetings')}
+          rows={meetingRows}
+          {...contactMeetingsCollection(t)}
+          exportEntity={t('crm:contactRecord.meetings.title', 'Meetings')}
+          primaryAction={
+            <Link to="/meetings" className="text-control font-medium text-primary-text hover:underline">
+              {t('crm:contactRecord.meetings.allMeetings', 'All meetings')}
+            </Link>
+          }
+          rowKey={(m) => m.id}
+          loading={meetings.isPending}
+          isError={meetings.isError}
+          onRetry={() => void meetings.refetch()}
+          errorTitle={t('crm:contactRecord.meetings.error', 'Minuted meetings could not be loaded.')}
+          emptyTitle={t('crm:contactRecord.meetings.emptyTitle', 'No minuted meetings you can see')}
+          emptySub={t('crm:contactRecord.meetings.empty', 'A meeting shows here when this person was an attendee.')}
+        />
       )}
 
         </div>

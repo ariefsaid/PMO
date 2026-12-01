@@ -358,22 +358,18 @@ const IncidentDetail: React.FC = () => {
         </CardPad>
       </Card>}
 
+      {/* The issue's tasks are a collection on the shared list block (#3278): the block is the section. */}
       {knownTab === 'tasks' && (showTaskList || canAddTask) && (
-        <Card variant="bare" className="mb-4">
-          <CardHead>{t('tasks.heading', 'Tasks')}</CardHead>
-          <CardPad>
-            <IncidentTasks
-              lines={taskLines}
-              assigneeOptions={assigneeOptions ?? []}
-              canAdd={canAddTask}
-              onAdd={async (input) => {
-                await addTask.mutateAsync({ incidentId: incident.id, ...input });
-                toast(t('toast.taskMade', 'Task created'), incident.type, 'success');
-              }}
-              onError={onMutationError}
-            />
-          </CardPad>
-        </Card>
+        <IncidentTasks
+          lines={taskLines}
+          assigneeOptions={assigneeOptions ?? []}
+          canAdd={canAddTask}
+          onAdd={async (input) => {
+            await addTask.mutateAsync({ incidentId: incident.id, ...input });
+            toast(t('toast.taskMade', 'Task created'), incident.type, 'success');
+          }}
+          onError={onMutationError}
+        />
       )}
 
       {knownTab === 'overview' && (incident.root_cause || rootCauseOpen) && (

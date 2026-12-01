@@ -68,10 +68,10 @@ beforeEach(() => {
 describe('IncidentDetail tasks and root cause (#2677)', () => {
   it('AC-ITR-009: lists every task of the issue with its status and a link', () => {
     renderPage('Project Manager', 'tasks');
-    const rows = screen.getAllByTestId('incident-task-row');
-    expect(rows).toHaveLength(2);
+    // One row per task, each opening its own record.
     expect(screen.getByRole('link', { name: 'Replace the rail' })).toHaveAttribute('href', '/projects/p1/tasks?open=t1');
-    expect(screen.getByRole('link', { name: 'Order the part' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Order the part' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
+    expect(screen.getByRole('columnheader', { name: 'Person in charge' })).toBeInTheDocument();
   });
 
   it('AC-ITR-009: a manager sees "Add a task" and it calls the repository seam', async () => {
@@ -94,7 +94,8 @@ describe('IncidentDetail tasks and root cause (#2677)', () => {
   it('AC-ITR-009: an Engineer does not see "Add a task"', () => {
     renderPage('Engineer', 'tasks');
     expect(screen.queryByTestId('incident-add-task')).not.toBeInTheDocument();
-    expect(screen.getAllByTestId('incident-task-row')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Replace the rail' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Order the part' })).toBeInTheDocument();
   });
 
   it('AC-ITR-009: a task hidden by row security shows a plain line with no name', () => {

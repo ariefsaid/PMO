@@ -24,6 +24,8 @@ import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutation
 import { formatCurrency, formatDay, formatMonthYearShort, parseMoneyInputAtScale } from '@/src/lib/format';
 import { PlansSection } from './imprest/PlansSection';
 import { OpenRequestsSection } from './imprest/OpenRequestsSection';
+import { FLOAT_RECEIPTS_ID, floatReceiptsCollection, type FloatReceiptRow } from './imprest/imprestCollections';
+import { RecordCollection } from './lists/RecordCollection';
 import type { PlanSeedLine } from '@/src/lib/imprest/planSeed';
 import { FloatAmountSection } from './imprest/FloatAmountSection';
 import { CashAccountSection } from './imprest/CashAccountSection';
@@ -194,6 +196,35 @@ const ImprestFloatDetail: React.FC = () => {
   const noCounts = !counts.isPending && !counts.isError && (counts.data?.rows ?? []).length === 0;
   const historyEmpty = noReceipts && noReps && noCounts;
 
+  // The receipt rows as the block reads them: the claim's own status plus where its cash stands,
+  // its top-up request number and the ERP posting mark (nothing the old list said is dropped).
+  const receiptRows: FloatReceiptRow[] = (claims.data?.rows ?? []).map((c) => ({
+    id: c.id,
+    claim_number: c.claim_number,
+    title: c.title,
+    amount: c.amount,
+    status: c.status,
+    is_plan_exception: c.is_plan_exception,
+    imprest_replenishment_id: c.imprest_replenishment_id,
+    ...(c.kind === 'claim' && c.status === 'Paid' ? {
+      statusLabel: settlement(c.imprest_replenishment_id) === 'paid'
+        ? t('imprest:receipts.replenished', 'Paid, topped up')
+        : settlement(c.imprest_replenishment_id) === 'requested'
+          ? t('imprest:receipts.inRequest', 'Paid, in a top-up request')
+          : t('imprest:receipts.waiting', 'Paid, waiting for top-up'),
+      statusVariant: (settlement(c.imprest_replenishment_id) === 'paid' ? 'won'
+        : settlement(c.imprest_replenishment_id) === 'requested' ? 'progress' : 'warn') as 'won' | 'progress' | 'warn',
+    } : {}),
+    ...(requestNumberOf(c.imprest_replenishment_id) || posting(c.id) ? {
+      note: (
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          {requestNumberOf(c.imprest_replenishment_id) && <span className="text-muted-foreground">{requestNumberOf(c.imprest_replenishment_id)}</span>}
+          {posting(c.id)}
+        </span>
+      ),
+    } : {}),
+  }));
+
   return (
     <RequesterRoutesScope asks={routeAsks}>
     {/* One record, one anatomy (map #3277 rule 10): the trail from its data, then the header, then its panels.
@@ -293,32 +324,23 @@ const ImprestFloatDetail: React.FC = () => {
         </RecordSection>
       ) : (
         <>
-      <RecordSection title={t('imprest:receipts.title', 'Receipts')}>
-          {claims.isError ? <ListState variant="error" title={t('imprest:receipts.error', "Couldn't load these records")} onRetry={() => void claims.refetch()} />
-            : claims.isPending ? <ListState variant="loading" rows={2} />
-            : noReceipts ? <p className="text-sm text-muted-foreground">{t('imprest:history.noReceipts', 'No receipts yet')}</p>
-            : <ul className="divide-y divide-border text-sm">
-              {(claims.data?.rows ?? []).map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
-                  <Link to={`/expenses/${c.id}`} className="font-semibold text-primary-text hover:underline">{c.claim_number ?? c.title}</Link>
-                  <span className="min-w-0 basis-full truncate sm:basis-0 sm:flex-1">{c.title}</span>
-                  {c.is_plan_exception && <StatusPill variant="warn">{t('imprest:plan.exception', 'Out of plan')}</StatusPill>}
-                  <span className="tabular-nums">{money(c.amount)}</span>
-                  {/* One status per receipt: a paid claim says where its cash stands; anything else shows its claim status. */}
-                  {c.kind === 'claim' && c.status === 'Paid' ? (settlement(c.imprest_replenishment_id) === 'paid'
-                    ? <StatusPill variant="won">{t('imprest:receipts.replenished', 'Paid, topped up')}</StatusPill>
-                    : settlement(c.imprest_replenishment_id) === 'requested'
-                      ? <span className="inline-flex flex-wrap items-baseline gap-x-1">
-                        <StatusPill variant="progress">{t('imprest:receipts.inRequest', 'Paid, in a top-up request')}</StatusPill>
-                        {requestNumberOf(c.imprest_replenishment_id) && <span className="text-muted-foreground">{requestNumberOf(c.imprest_replenishment_id)}</span>}
-                      </span>
-                      : <StatusPill variant="warn">{t('imprest:receipts.waiting', 'Paid, waiting for top-up')}</StatusPill>)
-                    : <StatusPill record="expense" state={c.status} />}
-                  {posting(c.id)}
-                </li>
-              ))}
-            </ul>}
-      </RecordSection>
+      {/* Receipts are a collection of expense claims: the shared list block draws the header, search,
+          filters, Group, Columns, export and pager; the row still names where its cash stands (#3278). */}
+      <div>
+        <RecordCollection
+          id={FLOAT_RECEIPTS_ID}
+          title={t('imprest:receipts.title', 'Receipts')}
+          rows={receiptRows}
+          {...floatReceiptsCollection(t, receiptRows, cur)}
+          exportEntity={t('imprest:receipts.title', 'Receipts')}
+          rowKey={(c) => c.id}
+          loading={claims.isPending}
+          isError={claims.isError}
+          onRetry={() => void claims.refetch()}
+          errorTitle={t('imprest:receipts.error', "Couldn't load these records")}
+          emptyTitle={t('imprest:history.noReceipts', 'No receipts yet')}
+        />
+      </div>
 
       <RecordSection title={t('imprest:rep.title', 'Top-ups')} flush={!noReps && !reps.isError}>
         <div className={noReps || reps.isError || postings.isError || postings.data?.truncated ? 'px-[var(--panel-inset)] pb-[var(--panel-inset)]' : undefined}>

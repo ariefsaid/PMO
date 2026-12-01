@@ -10,9 +10,6 @@ import {
   RecordShell,
   tabId,
   tabPanelId,
-  Card,
-  CardHead,
-  CardPad,
   Button,
   Icon,
   StatusPill,
@@ -26,8 +23,12 @@ import { VendorTaxDefaultsCard } from './company/VendorTaxDefaultsCard';
 import { SupplyRiskCard } from './company/SupplyRiskCard';
 import { CompanyFormModal } from './company/CompanyFormModal';
 import { AccountActivityCard } from './company/AccountActivityCard';
-import { PrimaryContactField, CompanyContactsList } from './company/CompanyContacts';
-import { RelatedProjects, RelatedProcurement } from './company/CompanyRelatedRecords';
+import { PrimaryContactField } from './company/CompanyContacts';
+import {
+  COMPANY_CONTACTS_ID, COMPANY_PROJECTS_ID, COMPANY_PROCUREMENT_ID,
+  companyContactsCollection, companyProjectsCollection, companyProcurementCollection,
+} from './company/companyCollections';
+import { RecordCollection } from './lists/RecordCollection';
 import { CompanyCollections } from '@/src/components/companies/CompanyCollections';
 import { usePermission } from '@/src/auth/usePermission';
 import { useListReturn } from '@/src/hooks/useListReturn';
@@ -225,7 +226,7 @@ const CompanyDetail: React.FC = () => {
   type CompanyTab = 'overview' | 'contacts' | 'projects' | 'procurement';
   const procurementTabVisible = company.type === 'Vendor' || (procurementOfCompany.data?.length ?? 0) > 0;
   const tabs: { value: CompanyTab; label: string; count?: number }[] = [
-    { value: 'overview', label: t('companyDetail.tabs.overview', 'Overview') },
+    { value: 'overview', label: t('crm:companyRecord.tabs.overview', 'Overview') },
     { value: 'contacts', label: t('companyDetail.contacts.title', 'Contacts'), count: (contactsInCompany.data ?? []).filter((c) => c.archived_at === null).length },
     { value: 'projects', label: t('companyDetail.relatedProjects.heading', 'Related projects'), count: projectsOfCompany.data?.length ?? 0 },
     ...(procurementTabVisible ? [{ value: 'procurement' as const, label: t('companyDetail.relatedProcurement.heading', 'Procurement'), count: procurementOfCompany.data?.length ?? 0 }] : []),
@@ -262,7 +263,7 @@ const CompanyDetail: React.FC = () => {
       items={tabs}
       value={knownTab}
       onChange={goTab}
-      ariaLabel={t('companyDetail.tabs.label', 'Company sections')}
+      ariaLabel={t('crm:companyRecord.tabs.label', 'Company sections')}
       idBase="company-detail"
     >
       <div
@@ -293,41 +294,72 @@ const CompanyDetail: React.FC = () => {
         </>
       )}
 
-      {/* FR-CRM-008: the company's people — the record's first collection (rule 6, one per tab). */}
+      {/* The record's three collections, each on the one list block (#3278): header with count,
+          Export & import and New; search, + Add filter, Group, Columns and "Showing n of N"; the table
+          with its own sort and pager. */}
       {knownTab === 'contacts' && (
-      <Card variant="bare" className="mb-4">
-        <CardHead
-          actions={
-            canCreateContact && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setAddContactOpen(true)}
-              >
-                <Icon name="plus" />
-                {t('companyDetail.contacts.addContact', 'Add contact')}
-              </Button>
-            )
-          }
-        >
-          {t('companyDetail.contacts.title', 'Contacts')}
-        </CardHead>
-        <CardPad>
-          {externalCompanies && may('create', 'contact') && !canCreateContact && (
-            <p className="mb-3 text-sm text-muted-foreground">
+        <RecordCollection
+          id={COMPANY_CONTACTS_ID}
+          title={t('companyDetail.contacts.title', 'Contacts')}
+          rows={contactsInCompany.data ?? []}
+          {...companyContactsCollection(t)}
+          exportEntity={t('companyDetail.contacts.title', 'Contacts')}
+          primaryAction={canCreateContact ? (
+            <Button variant="outline" size="sm" onClick={() => setAddContactOpen(true)}>
+              <Icon name="plus" />
+              {t('companyDetail.contacts.addContact', 'Add contact')}
+            </Button>
+          ) : undefined}
+          headerSecondaryActions={externalCompanies && may('create', 'contact') && !canCreateContact ? (
+            <p className="text-control text-muted-foreground">
               {mappings.isError ? t('crm:mappingUnavailable', 'Company mappings could not be loaded. Try again later.')
                 : mappings.isPending ? t('crm:mappingLoading', 'Checking company mappings…')
                   : t('crm:companyMappingRequired', 'Map this company to ERP before adding a contact.')}
             </p>
-          )}
-          <CompanyContactsList companyId={company.id} />
-        </CardPad>
-      </Card>
+          ) : undefined}
+          rowKey={(c) => c.id}
+          loading={contactsInCompany.isPending}
+          loadingLabel={t('companyDetail.contacts.loading', 'Loading…')}
+          loadingAriaLabel={t('companyDetail.contacts.loadingLabel', 'Loading contacts')}
+          isError={contactsInCompany.isError}
+          onRetry={() => void contactsInCompany.refetch()}
+          errorTitle={t('crm:companyRecord.contacts.error', "Couldn't load contacts")}
+          emptyTitle={t('companyDetail.contacts.empty', 'No contacts yet')}
+          emptySub={t('crm:companyRecord.contacts.emptySub', 'Add the people you deal with at this company.')}
+        />
       )}
 
-      {/* AC-IFW-COMPANY-01 + AC-G3C-CD-3: the client's projects and the supplier's purchase requests. */}
-      {knownTab === 'projects' && <RelatedProjects companyId={company.id} />}
-      {knownTab === 'procurement' && <RelatedProcurement companyId={company.id} isVendor={company.type === 'Vendor'} />}
+      {knownTab === 'projects' && (
+        <RecordCollection
+          id={COMPANY_PROJECTS_ID}
+          title={t('companyDetail.relatedProjects.heading', 'Related projects')}
+          rows={projectsOfCompany.data ?? []}
+          {...companyProjectsCollection(t, projectsOfCompany.data ?? [])}
+          exportEntity={t('companyDetail.relatedProjects.heading', 'Related projects')}
+          rowKey={(p) => p.id}
+          loading={projectsOfCompany.isPending}
+          isError={projectsOfCompany.isError}
+          onRetry={() => void projectsOfCompany.refetch()}
+          errorTitle={t('companyDetail.related.loadError', "Couldn't load {{section}}", { section: t('companyDetail.relatedProjects.heading', 'Related projects').toLowerCase() })}
+          emptyTitle={t('companyDetail.relatedProjects.empty', 'No related projects yet')}
+        />
+      )}
+
+      {knownTab === 'procurement' && (
+        <RecordCollection
+          id={COMPANY_PROCUREMENT_ID}
+          title={t('companyDetail.relatedProcurement.heading', 'Procurement')}
+          rows={procurementOfCompany.data ?? []}
+          {...companyProcurementCollection(t, procurementOfCompany.data ?? [])}
+          exportEntity={t('companyDetail.relatedProcurement.heading', 'Procurement')}
+          rowKey={(p) => p.id}
+          loading={procurementOfCompany.isPending}
+          isError={procurementOfCompany.isError}
+          onRetry={() => void procurementOfCompany.refetch()}
+          errorTitle={t('companyDetail.related.loadError', "Couldn't load {{section}}", { section: t('companyDetail.relatedProcurement.heading', 'Procurement').toLowerCase() })}
+          emptyTitle={t('companyDetail.relatedProcurement.empty', 'No procurement yet')}
+        />
+      )}
 
       </div>
 

@@ -89,7 +89,11 @@
     "makeTask": "Buat tugas",
     "needsProject": "Pilih proyek untuk isu ini sebelum membuat tugas.",
     "photos": "Foto",
-    "openTask": "Buka tugas"
+    "openTask": "Buka tugas",
+    "tabs": {
+      "label": "Bagian masalah",
+      "overview": "Ringkasan"
+    }
   },
   "form": {
     "section": "Apa yang terjadi",
@@ -224,7 +228,22 @@
     "namePlaceholder": "mis. Pesan suku cadang pengganti",
     "due": "Tenggat",
     "dueOn": "Tenggat {{date}}",
-    "nameRequired": "Beri nama tugas."
+    "nameRequired": "Beri nama tugas.",
+    "col": {
+      "status": "Status",
+      "assignee": "Penanggung jawab",
+      "due": "Perbaiki sebelum"
+    },
+    "unassigned": "Belum ada penanggung jawab: tetapkan satu",
+    "noneSub": "Tambahkan tugas pertama untuk masalah ini.",
+    "filter": {
+      "open": "Masih terbuka",
+      "done": "Selesai"
+    },
+    "group": {
+      "label": "Kelompokkan menurut",
+      "status": "Kelompok: Status"
+    }
   },
   "rootCause": {
     "heading": "Akar masalah",

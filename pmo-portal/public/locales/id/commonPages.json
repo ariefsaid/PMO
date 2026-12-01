@@ -284,7 +284,6 @@
       },
       "loading": "Memuat…",
       "loadingLabel": "Memuat kontak",
-      "openRow": "Buka",
       "title": "Kontak"
     },
     "edit": "Ubah",
@@ -303,13 +302,11 @@
       "title": "Perusahaan tidak ditemukan"
     },
     "related": {
-      "loadError": "Gagal memuat {{section}}",
-      "loadErrorSub": "Terjadi kesalahan. Coba lagi."
+      "loadError": "Gagal memuat {{section}}"
     },
     "relatedProcurement": {
       "empty": "Belum ada pengadaan",
-      "heading": "Pengadaan",
-      "listLabel": "Daftar pengadaan"
+      "heading": "Pengadaan"
     },
     "relatedProjects": {
       "empty": "Belum ada proyek terkait",
@@ -341,7 +338,9 @@
       "vatRate": "Tarif PPN (%)",
       "vatRateError": "Masukkan tarif 0 sampai 100 dengan paling banyak 3 angka desimal, atau kosongkan.",
       "withholding": "Pemotongan pajak"
-    }
+    },
+    "projects": {},
+    "procurement": {}
   },
   "contacts": {
     "accessDenied": {
@@ -504,10 +503,6 @@
       "phone": "Telepon",
       "companyUnavailable": "Perusahaan ini tidak ada di direktori perusahaan Anda.",
       "companyArchived": "Diarsipkan"
-    },
-    "meetings": {
-      "error": "Rapat bernotulen tidak dapat dimuat.",
-      "pill": "Rapat bernotulen"
     },
     "notFound": {
       "sub": "Kontak ini tidak ada atau tidak terlihat oleh Anda. Kembali ke direktori untuk mencarinya.",

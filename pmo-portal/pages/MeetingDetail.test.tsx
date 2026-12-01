@@ -788,10 +788,9 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
       },
     ];
     renderPage('Engineer', 'actionitems');
-    const list = screen.getByTestId('action-items-list');
-    expect(within(list).getByText('Order the flange samples')).toBeInTheDocument();
-    expect(within(list).getByRole('columnheader', { name: 'Owner' })).toBeInTheDocument();
-    expect(within(list).getByText('Project manager')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Order the flange samples' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Owner' })).toBeInTheDocument();
+    expect(screen.getByText('Project manager')).toBeInTheDocument();
   });
 
   it('does not link a project-less action item to this meeting, but links project tasks', () => {
@@ -800,9 +799,8 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
       { id: 't2', name: 'Project task', project_id: 'p1', meeting_id: 'm1', status: 'To Do', assignee: null, end_date: null, dependencies: [] },
     ];
     renderPage('Engineer', 'actionitems');
-    const list = screen.getByTestId('action-items-list');
-    expect(within(list).getByText('Project-less task').closest('a')).toBeNull();
-    expect(within(list).getByRole('link', { name: 'Project task' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
+    expect(screen.getByText('Project-less task').closest('a')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Project task' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
   });
 
   it('warns when people fail to load while keeping action-item save available', async () => {
@@ -1123,8 +1121,7 @@ describe('JOB-MEETING-RECORD an Engineer follows their action item', () => {
       { id: 't2', name: 'Order the flange samples', project_id: 'p1', meeting_id: 'm1', status: 'To Do', assignee: { id: 'peer-1', full_name: 'Putri Peer' }, end_date: '2026-03-20', dependencies: [] },
     ];
     renderPage('Engineer', 'actionitems');
-    const list = screen.getByTestId('action-items-list');
-    expect(within(list).getByRole('link', { name: 'Order the flange samples' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
-    expect(within(list).getByText('Putri Peer')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Order the flange samples' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
+    expect(screen.getByText('Putri Peer')).toBeInTheDocument();
   });
 });
