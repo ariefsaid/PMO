@@ -1,7 +1,8 @@
 -- 2954_pa_capture_vendor_invoice.test.sql — the Project Administrator records a supplier bill through the one-step capture (#1409).
 -- Migration under test: 2954_pa_capture_vendor_invoice.sql (capture_vendor_invoice records the bill before the step for this role).
 -- MUTATION NOTES: make mut:pa_bill_first false (step before bill for everyone) -> tests 1-3,5 red (PA_INVOICED_NEEDS_BILL);
---   make v_bill_first always true -> tests 7,9 red (a manager could capture).
+--   make v_bill_first always true -> the manager tests red (a manager could capture);
+--   drop the mut:pa_trailing_step line -> the Cancelled-purchase tests red (a bill lands on a cancelled purchase).
 begin;
 create extension if not exists pgtap;
 select no_plan();
@@ -27,7 +28,8 @@ insert into procurements (id, org_id, project_id, title, status, currency, reque
 select ('29540000-0000-0000-0000-0000000000c' || n)::uuid, '29540000-0000-0000-0000-00000000000a', '29540000-0000-0000-0000-000000000081',
        'Received ' || n, 'Received', 'IDR', '29540000-0000-0000-0000-0000000000a2', '29540000-0000-0000-0000-0000000000d1',
        '29540000-0000-0000-0000-0000000000a3', 1000, 1000, 'PR-CVI-' || n
-  from generate_series(1, 5) n;
+  from generate_series(1, 6) n;
+update procurements set status = 'Cancelled' where id = '29540000-0000-0000-0000-0000000000c6';
 
 create function pg_temp.act(p text) returns void language sql as $$ select set_config('request.jwt.claims', json_build_object('sub', '29540000-0000-0000-0000-0000000000' || p, 'role', 'authenticated')::text, true) $$;
 grant execute on function pg_temp.act(text) to authenticated;
@@ -35,10 +37,17 @@ set local role authenticated;
 
 -- AC-PAR-013 the Project Administrator records the supplier bill in one step (the journey's last step)
 select pg_temp.act('a1');
-select lives_ok($$ select capture_vendor_invoice('29540000-0000-0000-0000-0000000000c1', 'Received', current_date, 'INV-CVI-1', 1000, null, 'exclusive', 0) $$,
+select lives_ok($$ select capture_vendor_invoice('29540000-0000-0000-0000-0000000000c1', 'Received', current_date, 'INV-CVI-1', 1000, 'Bill from site office', 'exclusive', 0) $$,
   'AC-PAR-013 the Project Administrator records a supplier bill on an approved project purchase');
 select is((select status::text from procurements where id = '29540000-0000-0000-0000-0000000000c1'), 'Vendor Invoiced', 'AC-PAR-013 the purchase is now invoiced');
 select is((select count(*)::int from procurement_invoices where procurement_id = '29540000-0000-0000-0000-0000000000c1'), 1, 'AC-PAR-013 exactly one bill is recorded');
+select is((select notes from procurement_status_events where procurement_id = '29540000-0000-0000-0000-0000000000c1' and to_status = 'Vendor Invoiced'),
+  'Bill from site office', 'AC-PAR-013 the note the person typed is kept on the invoiced step');
+-- A cancelled purchase takes no bill: the step after the bill still runs and refuses it.
+select throws_ok($$ select capture_vendor_invoice('29540000-0000-0000-0000-0000000000c6', 'Received', current_date, 'INV-CVI-6', 1000, null, 'exclusive', 0) $$, 'P0001', null,
+  'AC-PAR-013 the Project Administrator cannot record a bill on a cancelled purchase');
+select is((select count(*)::int from procurement_invoices where procurement_id = '29540000-0000-0000-0000-0000000000c6'), 0,
+  'AC-PAR-013 the refused capture on a cancelled purchase leaves no bill');
 -- The guard is unchanged: the step alone, with no bill, is still refused.
 select throws_ok($$ select transition_procurement('29540000-0000-0000-0000-0000000000c2', 'Vendor Invoiced') $$, '23514',
   'PA_INVOICED_NEEDS_BILL: record the supplier invoice before marking it invoiced', 'AC-PAR-013 the step with no bill is still refused');

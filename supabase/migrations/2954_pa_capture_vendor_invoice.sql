@@ -35,7 +35,15 @@ begin
     p_withheld_pph_type => p_withheld_pph_type);
 
   if v_bill_first then
-    perform transition_procurement(p_procurement_id, 'Vendor Invoiced'::procurement_status, p_notes);  -- no-op once the bill moved it
+    -- No-op once the bill moved it; on a purchase the bill could not move (Cancelled) it refuses and rolls the bill back.
+    perform transition_procurement(p_procurement_id, 'Vendor Invoiced'::procurement_status, p_notes);  -- mut:pa_trailing_step
+    -- The person's own note replaces the derived one on the step the bill recorded.
+    if p_notes is not null then
+      update public.procurement_status_events e set notes = p_notes
+       where e.id = (select x.id from public.procurement_status_events x
+                      where x.procurement_id = p_procurement_id and x.to_status = 'Vendor Invoiced' and x.actor_id = auth.uid()
+                      order by x.created_at desc limit 1);
+    end if;
   end if;
   return v_invoice;
 end; $$;
