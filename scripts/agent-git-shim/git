@@ -1,31 +1,98 @@
 #!/usr/bin/env bash
-# A `git` shim for DISPATCHED AGENTS: rejects the hook-bypass flags.
+# A `git` shim for ORCA AGENT SESSIONS: rejects the hook-bypass routes.
 #
-# Why: pre-commit hooks are the enforcement layer, but `git commit --no-verify` skips them entirely —
-# and this is a documented agent behaviour (agents hitting a blocked commit reach for --no-verify).
-# The hook cannot police that; only something in front of git can. See:
+# Why: pre-commit hooks are the enforcement layer, but an agent hitting a blocked commit reaches
+# for --no-verify — and there are quieter spellings: the short -n, clustered shorts like -nm, the
+# unambiguous abbreviation --no-verif, and -c core.hooksPath=... aiming the hooks somewhere else.
+# The hook cannot police any of that; only something in front of git can. See:
 #   https://pydevtools.com/handbook/how-to/how-to-stop-ai-agents-from-bypassing-pre-commit-hooks/
 #
-# Use in a pi dispatch by prepending this dir to PATH:
-#   PATH="$PWD/scripts/agent-git-shim:$PATH" pi --provider ... "<brief>"
+# What is refused (agent sessions only):
+#   --no-verify / --no-v*        any subcommand (push, merge, am, rebase have the flag too)
+#   core.hooksPath in args       any position, incl. -c core.hooksPath=... (commit and push)
+#   -n and -<letters>n<letters>  the commit subcommand ONLY — log -n, clean -n, add -n,
+#                                cherry-pick -n, push -n are routine git and must pass
 #
-# Humans keep the escape hatch (don't put this on your interactive PATH) — it exists to hold agents to
-# the rule they've broken repeatedly, not to make a mid-rebase impossible.
+# Enforcement scope: shells carrying ORCA_AGENT_SESSION_ID (every Orca worker, sub-worker and the
+# Director) are held; shells without it — the owner's own terminal — pass straight through, so the
+# folder can sit on PATH globally (scripts/setup-agent-shims.sh) without taking the owner's hatch.
 set -uo pipefail
 
-for arg in "$@"; do
-  case "$arg" in
-    --no-verify|-n)
-      cat >&2 <<'MSG'
-✗ blocked: `git commit --no-verify` (hook bypass).
+refuse() {
+  cat >&2 <<'MSG'
+✗ blocked: git hook bypass (--no-verify / --no-v*, -n on commit, core.hooksPath).
 
 The pre-commit gate is not an obstacle to route around — it is the definition of done.
 If it blocked you, the staged change is RED. Fix the code, or report the blocker.
 Do NOT weaken/skip/delete a test to get green.
 MSG
-      exit 1
-      ;;
+  exit 1
+}
+
+# Exec the first real git on PATH that is not this shim's own directory — never recurse into
+# ourselves. Falls back to /usr/bin/git when PATH holds nothing else.
+exec_real_git() {
+  local self_dir real oldIFS dir cand
+  self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+  real=
+  oldIFS=$IFS
+  IFS=:
+  for dir in ${PATH:-}; do
+    [ -n "$dir" ] || continue
+    [ -x "$dir/git" ] || continue
+    # Canonicalize before comparing: a PATH entry spelling the same directory differently
+    # (//, a trailing slash, a symlink) must not hit this shim itself — that would re-exec us
+    # forever. pwd -P compares physical directories, not spellings.
+    cand=$(CDPATH= cd -- "$dir" 2>/dev/null && pwd -P) || continue
+    [ "$cand" = "$self_dir" ] && continue
+    real="$dir/git"
+    break
+  done
+  IFS=$oldIFS
+  [ -n "$real" ] || real=/usr/bin/git
+  exec "$real" "$@"
+}
+
+if [ -z "${ORCA_AGENT_SESSION_ID:-}" ]; then
+  exec_real_git "$@"
+fi
+
+# The SUBCOMMAND is the first token that is not a global option. Global options that take a
+# separate value (-c k=v, -C dir, --git-dir dir, ...) consume a second token, so `-c x=y commit`
+# does not misread x=y as the subcommand.
+sub=
+skip_next=0
+for arg in "$@"; do
+  if [ "$skip_next" = 1 ]; then skip_next=0; continue; fi
+  case "$arg" in
+    -c|-C|--git-dir|--work-tree|--namespace|--super-prefix) skip_next=1 ;;
+    --git-dir=*|--work-tree=*|--namespace=*|--super-prefix=*|-\**) ;;
+    *) sub=$arg; break ;;
   esac
 done
 
-exec /usr/bin/git "$@"
+# Long hook-bypass flags and the hooks-path redirect are refused on ANY subcommand.
+for arg in "$@"; do
+  case "$arg" in
+    --no-v*) refuse ;;           # --no-verify and its unambiguous abbreviations (--no-verif, ...)
+    *core.hooksPath*) refuse ;;  # -c core.hooksPath=... or any argument naming the setting
+  esac
+done
+
+# -n and bare short-flag clusters carrying an n (-nm, -anm, ...) are --no-verify ONLY on commit.
+# The cluster must be pure lowercase letters after the single dash: tokens with another dash,
+# an equals value or a long flag (--cleanup=strip, --no-edit, ...) are legitimate git and pass.
+if [ "$sub" = "commit" ]; then
+  for arg in "$@"; do
+    case "$arg" in
+      -[a-z]*)
+        cluster=${arg#-}
+        case "$cluster" in
+          *[!a-z]*) ;;          # not a bare short-flag cluster — not a bypass spelling
+          *n*) refuse ;;
+        esac ;;
+    esac
+  done
+fi
+
+exec_real_git "$@"
