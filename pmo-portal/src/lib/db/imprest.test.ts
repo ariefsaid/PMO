@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /** AC-IMP-080 — the imprest DAL sends only granted columns, never org/status/amount/number, and never a silently trimmed list. */
 const h = vi.hoisted(() => {
-  const result = { value: { data: null as unknown, error: null as unknown } };
+  const result = { value: {} as { data?: unknown; error: unknown; count?: number } };
   const byTable: Record<string, { data: unknown; error: unknown }> = {};
   let current = '';
   const calls = { or: [] as unknown[], ilike: [] as unknown[], from: [] as string[], rpc: [] as Array<[string, unknown]>, insert: [] as unknown[], upsert: [] as unknown[], update: [] as unknown[], in: [] as unknown[], limit: [] as unknown[], range: [] as unknown[], select: [] as unknown[], eq: [] as unknown[], order: [] as unknown[], deleted: 0 };
@@ -128,7 +128,7 @@ describe('AC-IMP-080 reads', () => {
     expect(r).toEqual({ rows: [{ id: 'f0' }], truncated: false });
   });
   it('AC-PAGE-012 countFloats is a head count of active floats', async () => {
-    h.result.value = { count: 201, error: null } as never;
+    h.result.value = { count: 201, error: null };
     await expect(dal.countFloats()).resolves.toBe(201);
     expect(h.calls.from).toEqual(['imprest_floats']);
     expect(h.calls.select).toEqual([['id', { count: 'exact', head: true }]]);
@@ -147,7 +147,7 @@ describe('AC-IMP-080 reads', () => {
     expect(h.calls.range).toEqual([[50, 100]]);
 
     h.calls.or.length = 0;
-    h.result.value = { count: 3, error: null } as never;
+    h.result.value = { count: 3, error: null };
     await expect(dal.countFloats(filters)).resolves.toBe(3);
     expect(h.calls.or).toEqual(['project_match.not.is.null,custodian_match.not.is.null']);
     expect(h.calls.ilike.slice(-2)).toEqual([
@@ -164,7 +164,7 @@ describe('AC-IMP-080 reads', () => {
     expect(String(h.calls.select[0])).toContain('custodian_match:profiles!imprest_floats_custodian_id_fkey(full_name)');
 
     h.calls.select.length = 0;
-    h.result.value = { count: 0, error: null } as never;
+    h.result.value = { count: 0, error: null };
     await dal.countFloats({ search: 'Harbour' });
     const countColumns = (h.calls.select[0] as unknown[])[0];
     expect(String(countColumns)).toContain('project_match:projects(name)');
