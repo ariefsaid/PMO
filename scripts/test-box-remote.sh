@@ -24,6 +24,7 @@ echo "[test-box] slot $k ($(pwd))" >&2
 git fetch -q origin "$b"
 git checkout -q -f --detach FETCH_HEAD
 git clean -qfd -e node_modules -e .env.local
+rm -rf .tsbuild  # gitignored TypeScript build cache: another branch's state would leak into tsc -b
 [ "$k" = 1 ] || sed -i -e "s/^project_id = .*/project_id = \"pmo-s$k\"/" -e "s/= 543\([0-9][0-9]\)/= 6${k}3\1/" supabase/config.toml
 # npm ci wipes node_modules (minutes on a loaded box): only when the lockfile changed.
 h=$(sha1sum pmo-portal/package-lock.json | cut -c1-40)
