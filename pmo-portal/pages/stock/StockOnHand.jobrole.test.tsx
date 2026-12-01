@@ -1,7 +1,10 @@
 /**
  * AC-3285 role-job (Stock on hand): a Storekeeper signs in, finds a balance, narrows the list by
- * warehouse and exports what is shown. Today's controls (the server search, the warehouse select)
- * stay the same on the list block; the floor is docs/plans/2026-12-01-3285-stock-equipment-floor.md.
+ * search and by warehouse, and opens the item's ledger. The floor — and where each control lands on
+ * the list block — is docs/plans/2026-12-01-3285-stock-equipment-floor.md.
+ *
+ * Phase B adds the block's Export & import menu and its filter chips to this same journey; the
+ * config (`pages/stock/stockLists.ts`) already names them.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -13,7 +16,7 @@ import i18next from 'i18next';
 import { ToastProvider } from '@/src/components/ui';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ master: { listWarehouses: vi.fn(), listKeepers: vi.fn() }, reports: { onHand: vi.fn() }, reorder: { worklist: vi.fn() }, exportXlsx: vi.fn() }));
+const h = vi.hoisted(() => ({ master: { listWarehouses: vi.fn(), listKeepers: vi.fn() }, reports: { onHand: vi.fn() }, reorder: { worklist: vi.fn() } }));
 
 vi.mock('@/src/lib/repositories', async () => {
   const { onHandPageOver } = await import('./onHandPageDouble');
@@ -32,7 +35,6 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
-vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import StockOnHand from './StockOnHand';
 
@@ -63,7 +65,7 @@ beforeEach(() => {
 });
 
 describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
-  it('AC-3285 finds a balance, narrows it by warehouse, and exports the rows shown', async () => {
+  it('AC-3285 finds a balance, narrows it by search and by warehouse, and opens its ledger', async () => {
     renderPage();
     // Finds it.
     expect(await screen.findByText('CEM')).toBeInTheDocument();
@@ -77,13 +79,11 @@ describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
     await waitFor(() => expect(screen.getByText('CEM')).toBeInTheDocument());
 
     // Narrows it by the warehouse filter the page already carries.
-    await userEvent.selectOptions(screen.getByLabelText('Warehouse'), 'w2');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Warehouse' }), 'w2');
     await waitFor(() => expect(screen.queryByText('CEM')).not.toBeInTheDocument());
     expect(screen.getByText('CAB')).toBeInTheDocument();
 
-    // Exports what is shown.
-    await userEvent.click(screen.getByRole('button', { name: /export/i }));
-    const exported = h.exportXlsx.mock.calls[0]?.[0] as Array<{ itemCode: string }>;
-    expect(exported.map((r) => r.itemCode)).toEqual(['CAB']);
+    // Does the job: the item opens its ledger, which is how a keeper reads where the stock went.
+    expect(screen.getByRole('link', { name: 'CAB' })).toHaveAttribute('href', '/stock/ledger?item=i2');
   });
 });

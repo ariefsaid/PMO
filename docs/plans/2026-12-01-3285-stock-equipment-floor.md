@@ -313,7 +313,12 @@ collection. Written down.
 - `pmo-portal/pages/equipment/equipmentLists.ts` — the three equipment collections, same shape.
 - `pmo-portal/src/lib/lists/listDefinition.ts` — the shared shape both read, so the block takes
   one config and the same floor test covers every page.
-- Role-job tests, one per page, per job role (`*.jobrole.test.tsx`).
+- Role-job tests, one per page, per job role (`*.jobrole.test.tsx`). In Phase A each pins the job as
+  the page serves it today (it finds the record, narrows with the control that exists — the page's own
+  select, search field or grouping — and does the job's action: opens the record, the ledger, the
+  status). The half that needs the block — the search box on the collections that lack one, the
+  `+ Add filter` chips, the Columns chooser and the Export & import menu — is added to these same
+  tests in Phase B; a test cannot be green on a control the app does not render yet.
 
 ## Phase B — how each page moves onto the block
 
@@ -336,5 +341,6 @@ block asks for, so the move per page is wiring, not redesign:
    screen, both on the one `equipmentAsset` importer from #3268).
 6. Every `exceptions` entry is rendered as the block's stated exception (a disabled control with
    its reason, or no control and the reason in the page's one help), never silently absent.
-7. The role-job tests in this branch are the acceptance gate: they sign in as each page's job role,
-   find, narrow and export (or state the exception); they go green as each page lands on the block.
+7. The role-job tests are the acceptance gate: they already sign in as each page's job role and find
+   and narrow the list; Phase B adds the search box, the filter chips, the Columns chooser and the
+   Export & import step to each of them as the page lands on the block.

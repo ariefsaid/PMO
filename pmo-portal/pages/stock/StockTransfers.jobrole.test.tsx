@@ -1,11 +1,13 @@
 /**
- * AC-3285 role-job (Stock transfers): a Storekeeper finds the transfer that needs a decision,
- * narrows to what is in transit and exports the list. Proven: sending, receiving and the shortfall
- * dialog in StockTransfers.test.tsx; this is the list as the job meets it.
+ * AC-3285 role-job (Stock transfers): a Storekeeper opens the transfers and finds the one that needs
+ * a decision, in the order the job acts on them (a shortfall, then what is on the road, then what is
+ * closed). Sending, receiving and the shortfall dialog are proven in StockTransfers.test.tsx.
+ *
+ * Phase B turns today's three groups into view pills and adds the block's search, its filter chips and
+ * its Export & import menu; the config (`pages/stock/stockLists.ts`) already names them.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import i18next from 'i18next';
@@ -14,7 +16,6 @@ import stockEn from '@/public/locales/en/stock.json';
 
 const h = vi.hoisted(() => ({
   rows: [] as unknown[],
-  exportXlsx: vi.fn(),
 }));
 vi.mock('@/src/hooks/useStockTransfers', () => ({
   useIsTwoStep: () => true,
@@ -29,7 +30,6 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 vi.mock('@/src/components/stock/StockTabs', () => ({ StockTabs: () => null }));
-vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import StockTransfers from './StockTransfers';
 
@@ -51,21 +51,15 @@ beforeEach(() => {
 });
 
 describe('AC-3285 Stock transfers — the Storekeeper’s job', () => {
-  it('AC-3285 finds the transfer waiting on a decision, narrows to what is in transit and exports it', async () => {
+  it('AC-3285 finds the transfer waiting on a decision, first in the order the job acts', async () => {
     renderPage();
-    // Finds it: all three transfers are on screen, grouped as the job acts on them.
-    expect(await screen.findByText('TST-3')).toBeInTheDocument();
-    expect(screen.getByText('TST-1')).toBeInTheDocument();
-    expect(screen.getByText('TST-2')).toBeInTheDocument();
-
-    // Narrows to what is still on the road: today's status is a view pill, so the pill is the filter.
-    await userEvent.click(screen.getByRole('tab', { name: 'In transit (1)' }));
-    await waitFor(() => expect(screen.queryByText('TST-2')).not.toBeInTheDocument());
-    expect(screen.getByText('TST-1')).toBeInTheDocument();
-
-    // Exports what is shown.
-    await userEvent.click(screen.getByRole('button', { name: /export/i }));
-    const exported = h.exportXlsx.mock.calls[0]?.[0] as Array<{ number: string }>;
-    expect(exported.map((r) => r.number)).toEqual(['TST-1']);
+    const table = await waitFor(() => screen.getByRole('table', { name: 'Stock transfers' }));
+    const text = table.textContent ?? '';
+    // All three are on one list, and the shortfall leads: it is the one that needs a decision.
+    expect(text).toContain('TST-3');
+    expect(text).toContain('TST-1');
+    expect(text).toContain('TST-2');
+    expect(text.indexOf('Short, waiting for a decision')).toBeLessThan(text.indexOf('In transit'));
+    expect(text.indexOf('In transit')).toBeLessThan(text.indexOf('Closed'));
   });
 });

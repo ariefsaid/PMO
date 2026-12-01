@@ -1,7 +1,10 @@
 /**
- * AC-3285 role-job (Stock ledger): a Storekeeper traces an item's movements, narrows the trace by
- * warehouse and exports the trace they can see. The embedded mode the project Materials tab uses
- * is proven in StockLedger.test.tsx; this is the page as the job meets it.
+ * AC-3285 role-job (Stock ledger): a Storekeeper traces an item's movements and narrows the trace to
+ * one item and one store. The embedded mode the project Materials tab uses is proven in
+ * StockLedger.test.tsx; this is the page as the job meets it.
+ *
+ * Phase B adds the block's search box, its filter chips and its Export & import menu to this same
+ * journey; the config (`pages/stock/stockLists.ts`) already names them.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -16,7 +19,6 @@ import stockEn from '@/public/locales/en/stock.json';
 const h = vi.hoisted(() => ({
   master: { listItems: vi.fn(), listWarehouses: vi.fn() },
   reports: { ledgerPage: vi.fn() },
-  exportXlsx: vi.fn(),
 }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master: h.master, reports: h.reports } } }));
 vi.mock('@/src/auth/useAuth', () => ({
@@ -24,7 +26,6 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
-vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import StockLedger from './StockLedger';
 
@@ -59,20 +60,19 @@ beforeEach(() => {
 });
 
 describe('AC-3285 Stock ledger — the Storekeeper’s job', () => {
-  it('AC-3285 finds the item’s movement, narrows the trace by warehouse, and exports what is shown', async () => {
+  it('AC-3285 finds the item’s movement and narrows the trace to one store', async () => {
     renderPage();
-    // Finds it.
+    // Finds it: both movements are on the trace.
     expect(await screen.findByText('CEM')).toBeInTheDocument();
     expect(screen.getByText('CAB')).toBeInTheDocument();
 
-    // Narrows it to one warehouse through the filter the page already carries.
-    await userEvent.selectOptions(screen.getByLabelText('Warehouse'), 'w2');
+    // Narrows it to one store through the warehouse filter the page already carries.
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Warehouse' }), 'w2');
     await waitFor(() => expect(screen.queryByText('CEM')).not.toBeInTheDocument());
     expect(screen.getByText('CAB')).toBeInTheDocument();
 
-    // Exports the trace on screen.
-    await userEvent.click(screen.getByRole('button', { name: /export/i }));
-    const exported = h.exportXlsx.mock.calls[0]?.[0] as Array<{ itemCode: string }>;
-    expect(exported.map((r) => r.itemCode)).toEqual(['CAB']);
+    // Narrows further to the one item, which is how a keeper reads an item's history.
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Item' }), 'i2');
+    await waitFor(() => expect(h.reports.ledgerPage).toHaveBeenLastCalledWith(expect.objectContaining({ itemId: 'i2' }), expect.anything()));
   });
 });

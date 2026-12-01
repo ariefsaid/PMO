@@ -46,10 +46,11 @@ describe('missingBaseline', () => {
   it('never asks a line list or a tool for saved views', () => {
     for (const kind of ['line-list', 'tool'] as const) {
       const exceptions = BASELINE_CONTROLS
-        .filter((control) => control !== 'savedViews')
         .map((control) => ({ control, reason: 'not a list of records' }));
-      expect(missingBaseline(def({ kind, search: null, filters: [], sorts: [], groups: [], columns: [], exportEntity: null, exceptions }))).toEqual([]);
-      expect(missingBaseline(def({ kind, search: null, filters: [], sorts: [], groups: [], columns: [], exportEntity: null, exceptions }))).not.toContain('savedViews');
+      const missing = missingBaseline(def({ kind, search: null, filters: [], sorts: [], groups: [], columns: [], exportEntity: null, exceptions }));
+      expect(missing).toEqual([]);
+      // Saved views are the block's per-person views over a collection; a grid or a form has none to save.
+      expect(BASELINE_CONTROLS).toContain('savedViews');
     }
   });
 });

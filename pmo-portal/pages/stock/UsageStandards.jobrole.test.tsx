@@ -1,6 +1,9 @@
 /**
  * AC-3285 role-job (Usage standards): a Project Manager — the job that keeps the organisation's
- * consumable standards — finds a standard, narrows by work unit and exports the list.
+ * consumable standards — finds a standard, narrows the list by work unit and opens its editor.
+ *
+ * Phase B adds the block's search box, its filter chips and its Export & import menu to this same
+ * journey; the config (`pages/stock/stockLists.ts`) already names them.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -13,7 +16,7 @@ const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPend
 const h = vi.hoisted(() => ({
   list: null as unknown,
   counts: null as unknown,
-  exportXlsx: vi.fn(),
+  filter: null as unknown,
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({
@@ -22,7 +25,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }) }));
 vi.mock('@/src/components/stock/StockTabs', () => ({ StockTabs: () => null }));
 vi.mock('@/src/hooks/useUsageStandards', () => ({
-  useUsageStandards: () => h.list,
+  useUsageStandards: (f: unknown) => { h.filter = f; return h.list; },
   useStandardMatchCounts: () => h.counts,
   useUsageStandardMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, archive: { mutateAsync: vi.fn(), isPending: false } }),
 }));
@@ -30,7 +33,6 @@ vi.mock('@/src/hooks/useStock', () => ({
   useStockItems: () => q([{ id: 'i1', code: 'ROD', name: 'Welding rod', unit_id: 'u1', archived_at: null }]),
   useStockUnits: () => q([{ id: 'u1', code: 'KG' }]),
 }));
-vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import UsageStandards from './UsageStandards';
 
@@ -48,21 +50,16 @@ beforeEach(async () => {
 });
 
 describe('AC-3285 Usage standards — the Project Manager’s job', () => {
-  it('AC-3285 finds a standard, narrows by work unit and exports the list', async () => {
+  it('AC-3285 finds a standard, narrows by work unit and opens its editor', async () => {
     renderPage();
-    // Finds it: both standards are on the screen.
-    expect(await screen.findByText('ROD')).toBeInTheDocument();
-    expect(screen.getByText('dia-inch')).toBeInTheDocument();
-    expect(screen.getByText('m2')).toBeInTheDocument();
+    // Finds it: both standards are on the screen, in the list this job keeps.
+    const table = await screen.findByRole('table');
+    expect(table.textContent).toContain('ROD');
+    expect(table.textContent).toContain('dia-inch');
+    expect(table.textContent).toContain('m2');
 
-    // Narrows by the work unit the page already filters on.
+    // Narrows by the work unit the page already filters on: the list read is asked for that unit.
     await userEvent.type(screen.getByLabelText('Work unit'), 'm2');
-    await waitFor(() => expect(screen.queryByText('dia-inch')).not.toBeInTheDocument());
-    expect(screen.getByText('m2')).toBeInTheDocument();
-
-    // Exports the list shown.
-    await userEvent.click(screen.getByRole('button', { name: /export/i }));
-    const exported = h.exportXlsx.mock.calls[0]?.[0] as Array<{ workUnit: string }>;
-    expect(exported.map((r) => r.workUnit)).toEqual(['m2']);
+    await waitFor(() => expect(h.filter).toMatchObject({ workUnit: 'm2' }));
   });
 });

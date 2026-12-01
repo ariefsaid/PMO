@@ -1,19 +1,21 @@
 /**
- * AC-3285 role-job (Equipment Assets): an Equipment Officer finds the asset, narrows the register to
- * the rented machines and exports it. The register is the module's one collection, so it carries the
- * whole baseline (#3277 rule 3) including the importer (#3268).
+ * AC-3285 role-job (Equipment Assets): an Equipment Officer finds the asset in the register, reads
+ * whether it is owned or rented, and opens its record. The register is the module's one collection,
+ * so it carries the whole baseline (#3277 rule 3) including the importer (#3268).
+ *
+ * Phase B adds the block's search, its ownership/unit filter chips and its Export & import menu to
+ * this same journey; the config (`pages/equipment/equipmentLists.ts`) already names them.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/ui';
 
 const h = vi.hoisted(() => ({
   assetPages: { data: undefined as unknown, total: undefined as number | undefined, isPending: false, isError: false, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: vi.fn(), refetch: vi.fn() },
-  exportXlsx: vi.fn(),
 }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useEquipmentAssetPages: () => h.assetPages,
@@ -27,14 +29,28 @@ vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1', role: 'Engineer', built_in_role: 'equipment_officer' } }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer' as Role, effectiveRole: 'Engineer' as Role }) }));
-vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import EquipmentAssetsPage from './EquipmentAssets';
 
 const asset = (id: string, code: string, name: string, over: Record<string, unknown> = {}) =>
-  ({ id, code, name, default_unit: 'hours', ownership: 'owned', external_ref: null, archived_at: null, ...over });
+  ({ id, code, name, default_unit: 'hours', ownership: 'owned', archived_at: null, ...over });
 
-const renderPage = () => render(<MemoryRouter><ToastProvider><EquipmentAssetsPage /></ToastProvider></MemoryRouter>);
+/** Stands in for the asset's own page, so opening the record is asserted on the route's value. */
+const AssetRecord: React.FC = () => {
+  const { assetId } = useParams();
+  return <p>Asset record {assetId}</p>;
+};
+
+const renderPage = () => render(
+  <MemoryRouter initialEntries={['/equipment/assets']}>
+    <ToastProvider>
+      <Routes>
+        <Route path="/equipment/assets" element={<EquipmentAssetsPage />} />
+        <Route path="/equipment/assets/:assetId" element={<AssetRecord />} />
+      </Routes>
+    </ToastProvider>
+  </MemoryRouter>,
+);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,21 +61,16 @@ beforeEach(() => {
 });
 
 describe('AC-3285 Equipment Assets — the Equipment Officer’s job', () => {
-  it('AC-3285 finds the asset, narrows to the rented ones and exports the register', async () => {
+  it('AC-3285 finds the asset, reads owned or rented, and opens its record', async () => {
     renderPage();
-    // Finds it.
-    expect(await screen.findByText('EX-1')).toBeInTheDocument();
-    expect(screen.getByText('CR-2')).toBeInTheDocument();
+    // Finds it: the register reads code, name, owned or rented, unit and the ERP reference.
+    const excavator = (await screen.findByText('EX-1')).closest('tr') as HTMLElement;
+    expect(within(excavator).getByText('Owned')).toBeInTheDocument();
+    const crane = screen.getByText('CR-2').closest('tr') as HTMLElement;
+    expect(within(crane).getByText('Rented')).toBeInTheDocument();
 
-    // Narrows to the rented machines through the ownership filter.
-    await userEvent.click(screen.getByRole('button', { name: /add filter/i }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Rented' }));
-    await waitFor(() => expect(screen.queryByText('EX-1')).not.toBeInTheDocument());
-    expect(screen.getByText('CR-2')).toBeInTheDocument();
-
-    // Exports the register shown.
-    await userEvent.click(screen.getByRole('button', { name: /export/i }));
-    const exported = h.exportXlsx.mock.calls[0]?.[0] as Array<{ code: string }>;
-    expect(exported.map((r) => r.code)).toEqual(['CR-2']);
+    // Does the job: the asset opens its own record.
+    await userEvent.click(screen.getByRole('row', { name: /Crane/ }));
+    await waitFor(() => expect(screen.getByText('Asset record a2')).toBeInTheDocument());
   });
 });

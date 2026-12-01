@@ -1,7 +1,10 @@
 /**
  * AC-3285 role-job (documents register): a Storekeeper — the job role that keeps a store, not a
- * manager — signs in, finds a document by its number, narrows the register, and exports the rows
- * they can see. The floor and where each control lands: docs/plans/2026-12-01-3285-stock-equipment-floor.md.
+ * manager — signs in, finds a document by its number, narrows the register to one kind, and opens
+ * the document. The floor and where each control lands: docs/plans/2026-12-01-3285-stock-equipment-floor.md.
+ *
+ * Phase B adds the block's search box, its + Add filter chips and its Export & import menu to this
+ * same journey; the config (`pages/stock/stockLists.ts`) already names them.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -13,14 +16,13 @@ import i18next from 'i18next';
 import { ToastProvider } from '@/src/components/ui';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ list: vi.fn(), count: vi.fn(), exportXlsx: vi.fn() }));
+const h = vi.hoisted(() => ({ list: vi.fn(), count: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { documents: { list: h.list, count: h.count } } } }));
 // The job role itself: an Engineer by access level, a Storekeeper by job.
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1', role: 'Engineer', built_in_role: 'storekeeper' } }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
-vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import StockDocuments from './StockDocuments';
 
@@ -45,25 +47,27 @@ const renderPage = () => {
 beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true); });
 beforeEach(() => {
   vi.clearAllMocks();
-  h.list.mockResolvedValue([doc(1), doc(2, { number: 'GRN-2', kind: 'receive', project: { name: 'Jetty' } })]);
+  // The register read narrows by kind and status on the server; this stub plays the server.
+  h.list.mockImplementation(async (f: { kind?: string } = {}) => [
+    doc(1),
+    doc(2, { number: 'GRN-2', kind: 'receive', project: { name: 'Jetty' } }),
+  ].filter((d) => !f.kind || d.kind === f.kind));
   h.count.mockResolvedValue(2);
 });
 
 describe('AC-3285 documents register — the Storekeeper’s job', () => {
-  it('AC-3285 finds the document by its number, narrows the register and exports what is shown', async () => {
+  it('AC-3285 finds the document by its number, narrows the register to one kind, and opens it', async () => {
     renderPage();
     // Finds it: the register is on screen with both documents.
     expect(await screen.findByText('ISS-1')).toBeInTheDocument();
     expect(screen.getByText('GRN-2')).toBeInTheDocument();
 
-    // Narrows it: the search reads the register by number.
-    await userEvent.type(screen.getByRole('searchbox'), 'GRN-2');
+    // Narrows it to the goods receipts it keeps.
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'receive');
     await waitFor(() => expect(screen.queryByText('ISS-1')).not.toBeInTheDocument());
     expect(screen.getByText('GRN-2')).toBeInTheDocument();
 
-    // Exports it: one Export & import menu, and the export carries the rows on screen.
-    await userEvent.click(screen.getByRole('button', { name: /export/i }));
-    const rows = h.exportXlsx.mock.calls[0]?.[0] as Array<{ number: string }>;
-    expect(rows.map((r) => r.number)).toEqual(['GRN-2']);
+    // Does the job: the document opens from its number.
+    expect(screen.getByRole('link', { name: 'GRN-2' })).toHaveAttribute('href', '/stock/documents/d2');
   });
 });

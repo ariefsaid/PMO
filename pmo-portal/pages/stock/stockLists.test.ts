@@ -13,7 +13,6 @@ import usageStandardsEn from '@/public/locales/en/usageStandards.json';
 import type { StockAtRiskRow, StockLedgerRow, StockOnHandRow } from '@/src/lib/db/stockReports';
 import type { BelowReorderRow } from '@/src/lib/db/stockReorder';
 import type { StockDocumentListRow } from '@/src/lib/db/stockDocuments';
-import type { UsageStandardRow } from '@/src/lib/db/usageStandards';
 import type { StockTransfer } from '@/src/lib/db/stockTransfers';
 
 /** Every definition as one shape: none of the fields the floor checks mention the row type. */
@@ -64,9 +63,6 @@ const reorderRow = (over: Partial<BelowReorderRow> = {}): BelowReorderRow => ({
 const atRiskRow = (over: Partial<StockAtRiskRow> = {}): StockAtRiskRow => ({
   warehouseId: 'w1', warehouseCode: 'CEN', warehouseName: 'Central store', warehouseKind: 'central',
   projectId: null, projectName: null, stockValue: '100', coverValue: '40', atRisk: '60', ...over,
-});
-const standard = (over: Partial<UsageStandardRow> = {}): UsageStandardRow => ({
-  id: 's1', itemId: 'i1', workUnit: 'dia-inch', boqCodePrefix: 'PIPE', qtyPerUnit: '0.5', marginPct: '0', archivedAt: null, ...over,
 });
 const transfer = (over: Partial<StockTransfer> = {}): StockTransfer => ({
   id: 't1', number: 'TST-1', fromWarehouseId: 'w1', toWarehouseId: 'w2', transitWarehouseId: 'w3', workOrderId: null,
@@ -180,9 +176,9 @@ describe('the journeys the pages rely on survive in the config', () => {
     expect(STOCK_LISTS.reorder.columns).toContain('actions');
   });
 
-  it('hides archived usage standards until the person asks for them', () => {
+  it('hides archived usage standards through the read, so an archived row is never in the list unless asked for', () => {
     const archived = STOCK_LISTS.usageStandards.filters.find((f) => f.key === 'archived')!;
-    expect(archived.matches!(standard({ archivedAt: '2026-01-01T00:00:00Z' }), 'true')).toBe(true);
-    expect(archived.matches!(standard({ archivedAt: '2026-01-01T00:00:00Z' }), '')).toBe(false);
+    expect(archived.appliesTo).toBe('read');
+    expect(archived.matches).toBeUndefined();
   });
 });

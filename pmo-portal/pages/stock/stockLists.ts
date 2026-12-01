@@ -305,8 +305,8 @@ const USAGE_STANDARDS: ListDefinition<UsageStandardRow> = {
     },
     { key: 'unit', urlKey: 'unit', labelKey: 'usageStandards:filters.workUnit', kind: 'text', matches: (r, value) => r.workUnit.toLowerCase().includes(value.toLowerCase()) },
     {
-      key: 'archived', urlKey: 'archived', labelKey: 'usageStandards:filters.showArchived', kind: 'toggle',
-      matches: (r, value) => value !== 'true' || r.archivedAt !== null,
+      // The read decides this one (`includeArchived`): an archived standard is never in the list unless asked for.
+      key: 'archived', urlKey: 'archived', labelKey: 'usageStandards:filters.showArchived', kind: 'toggle', appliesTo: 'read',
     },
   ],
   presets: [],
@@ -346,7 +346,7 @@ const TRANSFERS: ListDefinition<StockTransfer> = {
   filters: [
     {
       key: 'status', urlKey: 'status', labelKey: 'stock:receiving.status', kind: 'select',
-      options: (['Received', 'Sent', 'Closed', 'Cancelled'] as const).map((s) => ({ value: s, labelKey: `status:transfer.${s.toLowerCase()}` })),
+      options: (['Received', 'Sent', 'Closed', 'Cancelled'] as const).map((s) => ({ value: s, labelKey: `stock:transfers.status.${s}` })),
       matches: (r, value) => r.status === value,
     },
   ],

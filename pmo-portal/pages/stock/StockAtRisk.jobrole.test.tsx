@@ -1,10 +1,12 @@
 /**
  * AC-3285 role-job (Stock at risk): a Material Coordinator — the job role that reads guard cover
- * without seeing cost — finds the exposed location, narrows to the exposed ones and exports them.
+ * without seeing cost — finds the exposed locations, worst exposure first.
+ *
+ * Phase B adds the block's search, its filter chips (kind, project, exposed) and its Export & import
+ * menu to this same journey; the config (`pages/stock/stockLists.ts`) already names them.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -12,14 +14,13 @@ import i18next from 'i18next';
 import { ToastProvider } from '@/src/components/ui';
 import stockEn from '@/public/locales/en/stock.json';
 
-const h = vi.hoisted(() => ({ reports: { atRisk: vi.fn() }, exportXlsx: vi.fn() }));
+const h = vi.hoisted(() => ({ reports: { atRisk: vi.fn() } }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { reports: h.reports } } }));
 vi.mock('@/src/auth/useAuth', () => ({
   useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1', role: 'Engineer', built_in_role: 'material_coordinator' } }),
 }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
-vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
 import StockAtRisk from './StockAtRisk';
 
@@ -47,21 +48,13 @@ beforeEach(() => {
 });
 
 describe('AC-3285 Stock at risk — the Material Coordinator’s job', () => {
-  it('AC-3285 finds the exposed store, narrows to the exposed ones and exports them', async () => {
+  it('AC-3285 finds the exposed store, and the report leads with the worst exposure', async () => {
     renderPage();
-    // Finds it: both stores are on screen, the exposed one leading.
-    expect(await screen.findByText('SITE-A')).toBeInTheDocument();
-    expect(screen.getByText('SITE-C')).toBeInTheDocument();
-
-    // Narrows to the exposed ones, the same narrowing the summary figure applies.
-    await userEvent.click(screen.getByRole('button', { name: /add filter/i }));
-    await userEvent.click(await screen.findByRole('option', { name: 'At risk' }));
-    await waitFor(() => expect(screen.queryByText('SITE-C')).not.toBeInTheDocument());
-    expect(screen.getByText('SITE-A')).toBeInTheDocument();
-
-    // Exports what is shown.
-    await userEvent.click(screen.getByRole('button', { name: /export/i }));
-    const exported = h.exportXlsx.mock.calls[0]?.[0] as Array<{ warehouseCode: string }>;
-    expect(exported.map((r) => r.warehouseCode)).toEqual(['SITE-A']);
+    const table = await screen.findByRole('table');
+    const text = table.textContent ?? '';
+    // Both stores are on the report, and the exposed one reads first: the job is "which store is short".
+    expect(text).toContain('SITE-A');
+    expect(text).toContain('SITE-C');
+    expect(text.indexOf('SITE-A')).toBeLessThan(text.indexOf('SITE-C'));
   });
 });

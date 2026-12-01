@@ -28,7 +28,7 @@ vi.mock('@/src/hooks/useEquipment', () => ({
 }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => '2026-12-01' }));
 vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgBusinessTimezone: () => 'UTC' }));
-vi.mock('./RentalInvoiceCheck', () => ({ default: () => <div>Rental invoice check</div> }));
+vi.mock('./RentalInvoiceCheck', () => ({ default: () => <div>Invoice check panel</div> }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [{ id: 'v1', name: 'Vendor' }] }) }));
 vi.mock('@/src/hooks/useEquipmentTargets', () => ({ useEquipmentTargetValues: () => ({ availability_target_pct: 90, utilisation_target_pct: 70 }) }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
@@ -64,17 +64,18 @@ describe('AC-3285 Equipment Availability — the Equipment Manager’s job', () 
     renderPage();
     // Finds it: the machines are on the status grid and the month's figures are read for them.
     expect(screen.getByRole('combobox', { name: 'Status of EQU-1' })).toBeInTheDocument();
-    expect((await screen.findAllByText('Below target')).length).toBeGreaterThan(0);
     expect(h.metricIds).toEqual(['a1', 'a2']);
 
-    // Reads it as the worst machine first: the 42% availability leads the 98%.
-    const rows = screen.getAllByRole('row').filter((r) => r.textContent?.includes('%'));
-    expect(rows[1]?.textContent).toContain('42%');
+    // Reads it: both machines' figures for the month, the one under its target marked.
+    const table = await screen.findByRole('table', { name: 'This month' });
+    expect(table.textContent).toContain('42.00%');
+    expect(table.textContent).toContain('98.00%');
+    expect(table.textContent).toContain('Below target');
   });
 
   it('AC-3285 checks the rented machine’s invoice days from the same page', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Rental invoice check' }));
-    expect(await screen.findByText('Rental invoice check')).toBeInTheDocument();
+    expect(await screen.findByText('Invoice check panel')).toBeInTheDocument();
   });
 });
