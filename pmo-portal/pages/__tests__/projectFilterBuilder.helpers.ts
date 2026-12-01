@@ -1,3 +1,4 @@
+import '@/test/stubGetAnimations';
 import { screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 

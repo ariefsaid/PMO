@@ -70,11 +70,11 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
       { id: 'b', name: 'Unlinked task', status: 'To Do', project_id: 'p1', project_name: 'Project', work_order_id: null, work_order_name: null, end_date: null },
     ];
     renderMyTasks();
-    await addBuilderFilter(user, 'Work order', { value: 'WO-1' });
+    await addBuilderFilter(user, 'Filter by work order', { value: 'WO-1' });
     expect(screen.getByText('Linked task')).toBeInTheDocument();
     expect(screen.queryByText('Unlinked task')).not.toBeInTheDocument();
     await removeBuilderFilter(user, 'Work order');
-    await addBuilderFilter(user, 'Work order', { value: 'No work order' });
+    await addBuilderFilter(user, 'Filter by work order', { value: 'No work order' });
     expect(screen.getByText('Unlinked task')).toBeInTheDocument();
     expect(screen.queryByText('Linked task')).not.toBeInTheDocument();
   });

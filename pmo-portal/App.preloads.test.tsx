@@ -98,8 +98,13 @@ describe('#2097: route preload rules load the route namespace in parallel with i
   });
 
   it.each([
-    ['/views', ['viewBuilder']],
-    ['/approvals', ['approvalInbox']],
+    ['/views', ['viewBuilder', 'projects']],
+    ['/approvals', ['approvalInbox', 'procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages']],
+    ['/timesheets/review', ['timesheets', 'projects']],
+    ['/my-tasks', ['tasks', 'projects']],
+    ['/expenses', ['expenseClaims', 'projects']],
+    ['/imprest', ['imprest', 'projects']],
+    ['/material-requests', ['materialRequests', 'projects']],
   ])('%s preloads its list toolbar copy', (route, expected) => {
     expect(namespacesForPath(route)).toEqual(expected);
   });
