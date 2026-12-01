@@ -29,10 +29,13 @@ const interval = (since) => parseSince(since);
 const num = (property) => `toFloatOrZero(coalesce(properties.${property}, '0'))`;
 const flag = (property) => `toString(coalesce(properties.${property}, 'false')) = 'true'`;
 
-/** The per-release × per-route rollup. */
+/** The per-release × per-page rollup. Names follow the agreed hierarchy (map #3277). */
 export function buildSummaryQuery(since = '2h') {
   return `select
   coalesce(properties.release, '') as release,
+  coalesce(properties.nav_group, '') as nav_group,
+  coalesce(properties.module, '') as module,
+  coalesce(properties.page_type, '') as page_type,
   coalesce(properties.route, '') as route,
   count() as opens,
   countIf(${num('duration_ms')} >= 10000) as over_10s,
@@ -43,7 +46,7 @@ export function buildSummaryQuery(since = '2h') {
   round(quantile(0.9)(${num('duration_ms')})) as p90_ms
 from events
 where event = 'route_first_data' and timestamp >= now() - ${interval(since)}
-group by release, route
+group by release, nav_group, module, page_type, route
 order by over_10s desc, opens desc
 limit 200`;
 }
@@ -52,6 +55,9 @@ limit 200`;
 export function buildSlowRowsQuery(since = '2h') {
   return `select
   coalesce(properties.release, '') as release,
+  coalesce(properties.module, '') as module,
+  coalesce(properties.page_type, '') as page_type,
+  coalesce(properties.section, '') as section,
   coalesce(properties.route, '') as route,
   ${num('duration_ms')} as duration_ms,
   coalesce(properties.pending_reads, '') as pending_reads,
@@ -153,6 +159,9 @@ export function summarizeOpens(summary) {
     const timeouts = Number(row.timeouts) || 0;
     return {
       release: String(row.release ?? ''),
+      nav_group: String(row.nav_group ?? ''),
+      module: String(row.module ?? ''),
+      page_type: String(row.page_type ?? ''),
       route: String(row.route ?? ''),
       opens,
       over_10s: over10s,
@@ -179,16 +188,20 @@ export function toObjects({ columns = [], results = [] } = {}) {
 /** `release` is printed as `(none)` when null — an attributed-null release is itself a finding. */
 const releaseLabel = (release) => (release ? release : '(none)');
 
-/** Console rendering: one line per release × route, then the read attribution. */
+/** Console rendering: one line per release × page, then the read attribution. */
 export function formatReport({ summary, reads, since = '2h' }) {
   const lines = [`route_first_data — last ${since}`, ''];
   if (summary.length === 0) {
     lines.push('  no opens in the window');
   } else {
-    lines.push('release          route                                  opens  >10s  t/o  avg   p90');
+    lines.push(
+      'release          nav group  module               page      route                                  opens  >10s  t/o  avg   p90',
+    );
     for (const row of summary) {
       lines.push(
-        `${releaseLabel(row.release).padEnd(16)} ${row.route.padEnd(36)} ${String(row.opens).padStart(5)} ` +
+        `${releaseLabel(row.release).padEnd(16)} ${(row.nav_group || '—').padEnd(10)} ` +
+          `${(row.module || '—').padEnd(20)} ${(row.page_type || '—').padEnd(9)} ` +
+          `${(row.route || '—').padEnd(38)} ${String(row.opens).padStart(5)} ` +
           `${String(row.over_10s).padStart(5)} ${String(row.timeouts).padStart(4)} ` +
           `${String(row.avg_ms).padStart(5)} ${String(row.p90_ms).padStart(5)}`,
       );

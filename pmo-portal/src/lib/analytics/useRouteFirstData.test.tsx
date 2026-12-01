@@ -8,6 +8,18 @@ const capture = vi.fn();
 const startLoad = vi.fn();
 vi.mock('./client', () => ({ analyticsClient: { capture: (...a: unknown[]) => capture(...a), startLoad: () => startLoad() } }));
 
+// The route map is the single source of the page hierarchy names (route.ts, owned elsewhere).
+// Delegating by default keeps every existing assertion on the REAL map; one test overrides it to
+// prove the event publishes nav group / module / page type / section exactly as the map names them.
+const routeOverride = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
+vi.mock('./route', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./route')>();
+  return {
+    ...actual,
+    routeAnalyticsForPath: (path: string) => routeOverride.value ?? actual.routeAnalyticsForPath(path),
+  };
+});
+
 import { useRouteFirstData } from './useRouteFirstData';
 
 let nav: (to: string) => void;
@@ -241,5 +253,57 @@ describe('useRouteFirstData', () => {
     expect(props.pending_reads.split(',')).toHaveLength(6);
     expect(JSON.stringify(props).length).toBeLessThan(1_200);
     expect(JSON.stringify(props)).not.toMatch(/9f1c2e3a|secret|token|@/);
+  });
+
+  // ── The page hierarchy on the event (owner ruling, 1 Dec 2026; map #3277) ──────────────────
+  it('carries the module the route map names, without inventing a second vocabulary', async () => {
+    mount();
+    await advance(400);
+    expect(capture.mock.calls[0][1]).toMatchObject({ route: '/projects/:projectId', module: 'projects' });
+  });
+
+  it('publishes nav group, page type and section exactly as the map names them (a tab is a section)', async () => {
+    routeOverride.value = {
+      route: '/work-orders/:id/:section',
+      module: 'work-orders',
+      nav_group: 'Delivery',
+      page_type: 'record',
+      tab_id: 'claims',
+    };
+    try {
+      mount();
+      await advance(400);
+      expect(capture.mock.calls[0][1]).toMatchObject({
+        route: '/work-orders/:id/:section',
+        nav_group: 'delivery',
+        module: 'work-orders',
+        page_type: 'record',
+        section: 'claims',
+      });
+    } finally {
+      routeOverride.value = null;
+    }
+  });
+
+  it('drops a name outside the agreed vocabulary instead of creating a new PostHog category', async () => {
+    routeOverride.value = {
+      route: '/unknown',
+      module: 'd0000000-0000-0000-0000-000000000001',
+      nav_group: 'Operations',
+      page_type: 'detail',
+      section: 'alice@acme.test',
+    };
+    try {
+      mount();
+      await advance(400);
+      const props = capture.mock.calls[0][1];
+      expect(props).not.toHaveProperty('nav_group');
+      expect(props).not.toHaveProperty('page_type');
+      expect(props).not.toHaveProperty('section');
+      expect(props).not.toHaveProperty('module');
+      expect(JSON.stringify(props)).not.toMatch(/d0000000|@|Operations/);
+    } finally {
+      routeOverride.value = null;
+    }
   });
 });

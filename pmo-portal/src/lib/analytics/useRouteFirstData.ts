@@ -5,6 +5,7 @@ import { analyticsClient } from './client';
 import { routeAnalyticsForPath } from './route';
 import { safeTrack } from './safeTrack';
 import { OpenReadTracker, readOpenEnvironment } from './openAttribution';
+import { pageContextProperties } from './pageContext';
 
 const IDLE_MS = 300; // a route that fetches nothing (or whose chunk is still loading) settles after this
 const CAP_MS = 15_000; // slow pages are counted, never dropped
@@ -35,7 +36,11 @@ export function useRouteFirstData(): void {
   useEffect(() => {
     const start = performance.now();
     const temperature = navigations.current++ === 0 ? 'cold' : 'warm';
-    const { route } = routeAnalyticsForPath(pathname);
+    const page = routeAnalyticsForPath(pathname);
+    const { route } = page;
+    // The page hierarchy in the owner's own words (map #3277): nav group, module, page type,
+    // section. The route map is the single source of these names (pageContext.ts publishes them).
+    const context = pageContextProperties(page);
     const tracker = new OpenReadTracker();
     let done = false;
     let sawFetch = false;
@@ -50,6 +55,7 @@ export function useRouteFirstData(): void {
       const { tab_hidden, network } = readOpenEnvironment();
       safeTrack(() => analyticsClient.capture('route_first_data', {
         route,
+        ...context,
         duration_ms: Math.round(at - start),
         temperature,
         ...extra,

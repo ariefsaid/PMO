@@ -30,19 +30,25 @@ describe('parseSince — a wrong window must never pass silently', () => {
 });
 
 describe('the two HogQL statements', () => {
-  it('rolls up per release and route, counting the >10 s tail and the timeouts', () => {
+  it('rolls up per release and page in the agreed hierarchy (nav group, module, page type, route)', () => {
     const sql = buildSummaryQuery('2h');
     expect(sql).toContain("event = 'route_first_data'");
     expect(sql).toContain('now() - interval 2 hour');
     expect(sql).toContain('>= 10000');
     expect(sql).toContain("properties.timed_out");
-    expect(sql).toContain('group by release, route');
+    expect(sql).toContain('properties.nav_group');
+    expect(sql).toContain('properties.module');
+    expect(sql).toContain('properties.page_type');
+    expect(sql).toContain('group by release, nav_group, module, page_type, route');
     expect(sql).toContain('quantile(0.9)');
   });
 
   it('pulls only the slow rows, bounded, with the attribution fields', () => {
     const sql = buildSlowRowsQuery('30m');
     expect(sql).toContain('interval 30 minute');
+    expect(sql).toContain('properties.module');
+    expect(sql).toContain('properties.page_type');
+    expect(sql).toContain('properties.section');
     expect(sql).toContain('properties.pending_reads');
     expect(sql).toContain('properties.slow_reads');
     expect(sql).toContain('properties.failed_reads');
@@ -58,9 +64,9 @@ describe('the two HogQL statements', () => {
 
 describe('summarizeOpens — the number an operator reacts to', () => {
   const rows = [
-    { release: 'abc1234', route: '/projects/:projectId/:tab', opens: 20, over_10s: 4, timeouts: 2, abandoned: 1, hidden: 0, avg_ms: 3200, p90_ms: 9000 },
-    { release: '', route: '/projects/:projectId', opens: 10, over_10s: 6, timeouts: 5, abandoned: 0, hidden: 1, avg_ms: 8000, p90_ms: 15000 },
-    { release: 'def5678', route: '/stock/:section', opens: 0, over_10s: 0, timeouts: 0, abandoned: 0, hidden: 0, avg_ms: 0, p90_ms: 0 },
+    { release: 'abc1234', module: 'projects', page_type: 'record', route: '/projects/:projectId/:tab', opens: 20, over_10s: 4, timeouts: 2, abandoned: 1, hidden: 0, avg_ms: 3200, p90_ms: 9000 },
+    { release: '', nav_group: 'delivery', module: 'work-orders', page_type: 'record', route: '/work-orders/:id', opens: 10, over_10s: 6, timeouts: 5, abandoned: 0, hidden: 1, avg_ms: 8000, p90_ms: 15000 },
+    { release: 'def5678', module: 'stock', page_type: 'list', route: '/stock', opens: 0, over_10s: 0, timeouts: 0, abandoned: 0, hidden: 0, avg_ms: 0, p90_ms: 0 },
   ];
 
   it('adds over-10 s and timeout percentages, guarding a zero denominator', () => {
@@ -71,8 +77,15 @@ describe('summarizeOpens — the number an operator reacts to', () => {
     expect(empty.over_10s_pct).toBe(0);
   });
 
-  it('sorts the worst route first, so the top line is the one to open', () => {
-    expect(summarizeOpens(rows)[0].route).toBe('/projects/:projectId');
+  it('keeps the agreed names on every row (nav group, module, page type)', () => {
+    const worst = summarizeOpens(rows)[0];
+    expect(worst).toMatchObject({ nav_group: 'delivery', module: 'work-orders', page_type: 'record' });
+    // A map that has not published a nav group yet yields an empty value, never a guess.
+    expect(summarizeOpens(rows).find((row: { module: string }) => row.module === 'projects')?.nav_group).toBe('');
+  });
+
+  it('sorts the worst page first, so the top line is the one to open', () => {
+    expect(summarizeOpens(rows)[0].route).toBe('/work-orders/:id');
   });
 
   it('accepts the /query {columns, results} payload as well as row objects', () => {
@@ -143,19 +156,29 @@ const readsNames = (rows: Array<{ read: string }>) => rows.map((row) => row.read
 
 describe('formatReport — the console answer', () => {
   const summary = summarizeOpens([
-    { release: '', route: '/unknown', opens: 21, over_10s: 7, timeouts: 7, avg_ms: 9000, p90_ms: 15000 },
-    { release: 'abc1234', route: '/home', opens: 40, over_10s: 1, timeouts: 0, avg_ms: 1200, p90_ms: 3000 },
+    { release: '', module: '', page_type: '', route: '/unknown', opens: 21, over_10s: 7, timeouts: 7, avg_ms: 9000, p90_ms: 15000 },
+    { release: 'abc1234', nav_group: 'delivery', module: 'dashboard', page_type: 'dashboard', route: '/home', opens: 40, over_10s: 1, timeouts: 0, avg_ms: 1200, p90_ms: 3000 },
   ]);
   const reads = summarizeReads([
     { slow_reads: 'home-reads:9000:pending', pending_reads: 'home-reads:9000', failed_reads: 'companies:auth' },
   ]);
 
-  it('prints opens, over-10 s and timeouts per release and route', () => {
+  it('prints opens, over-10 s and timeouts per release and page', () => {
     const text = formatReport({ summary, reads, since: '2h' });
     expect(text).toContain('release');
+    expect(text).toContain('nav group');
+    expect(text).toContain('page');
     expect(text).toContain('/unknown');
     expect(text).toContain('(none)'); // an unattributed release is itself the finding
     expect(text).toMatch(/21\s+7/);
+  });
+
+  it('prints the agreed hierarchy names, and a dash where the map gave none', () => {
+    const text = formatReport({ summary, reads, since: '2h' });
+    expect(text).toContain('delivery');
+    expect(text).toContain('dashboard');
+    // The unnamed row must read as a gap, not as a guessed category.
+    expect(text).toMatch(/\(none\)\s+—\s+—/);
   });
 
   it('names the pending read, the slow reads and the failed read', () => {

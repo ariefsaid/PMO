@@ -6,10 +6,15 @@
 //      promptly" half. PostHog alerts hang off an INSIGHT (`POST /api/projects/:id/alerts/` with
 //      the insight id), so the alert's basis is the first tile below.
 //
+// Names follow the page hierarchy agreed on 1 Dec 2026 (map #3277): nav group > module > page >
+// section. The values come from the route map (route.ts) through `pageContext.ts` — never invented
+// here — so a tile groups by what the app actually calls the page.
+//
 // The tile events are `route_first_data` (producer: AnalyticsProvider — see eventCallSites.ts),
 // which scripts/check-dashboard-tiles.mjs verifies has a real producer. Properties come from
-// useRouteFirstData.ts / openAttribution.ts: route, release (super property), duration_ms,
-// timed_out, abandoned, tab_hidden, network, reads_started, pending_reads, slow_reads, failed_reads.
+// useRouteFirstData.ts / openAttribution.ts / pageContext.ts: route, nav_group, module, page_type,
+// section, release (super property), duration_ms, timed_out, abandoned, tab_hidden, network,
+// reads_started, pending_reads, slow_reads, failed_reads.
 import { hogql, trend, NS } from '../queryBuilders.mjs';
 
 /**
@@ -57,19 +62,22 @@ group by hour
 order by hour`),
       },
       {
-        name: `${NS} Slow opens by release and route`,
+        name: `${NS} Slow opens by release, module and page type`,
         query: hogql(`select
-  coalesce(properties.release, '(none)') as release,
-  coalesce(properties.route, '(unknown)') as route,
+  coalesce(nullIf(properties.release, ''), '(none)') as release,
+  coalesce(nullIf(properties.nav_group, ''), '—') as nav_group,
+  coalesce(nullIf(properties.module, ''), '—') as module,
+  coalesce(nullIf(properties.page_type, ''), '—') as page_type,
+  coalesce(nullIf(properties.route, ''), '—') as route,
   count() as opens,
   countIf(${OVER_10S}) as over_10s,
   countIf(toString(coalesce(properties.timed_out, 'false')) = 'true') as timeouts,
   round(quantile(0.9)(toFloatOrZero(coalesce(properties.duration_ms, '0')))) as p90_ms
 from events
 where event = 'route_first_data'
-group by release, route
+group by release, nav_group, module, page_type, route
 order by over_10s desc, opens desc
-limit 100`),
+limit 200`),
       },
       {
         // "Which read" — the pending list is the hung-read signal (present only at the 15 s cap).
