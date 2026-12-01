@@ -232,6 +232,13 @@ export interface CaptureExceptionInput {
 }
 
 /**
+ * AC-PHO-100 (#1532 S2 round 2, RC-1): every browser $exception names its tier so PostHog groups
+ * browser vs edge errors by `service` (the edge emits 'pmo-portal-edge'). A constant, not user data;
+ * the SDK merges it into the event alongside the registered `release` super property.
+ */
+const EXCEPTION_SERVICE = 'pmo-portal';
+
+/**
  * Redact query strings from captured network request URLs in session replay.
  * Accepts the full CapturedNetworkRequest shape from @posthog/types but only
  * touches `name` (the URL field) to strip query strings.
@@ -355,6 +362,17 @@ export function buildPosthogInitOptions(config: AnalyticsConfig): Parameters<typ
     // text, ever. See client.deadClickGate.test.ts, which inits the REAL (unmocked) SDK and asserts
     // this against posthog-js's own gating function, not a mock that could never have caught this.
     capture_dead_clicks: false,
+    // SECURITY (2026-12-02, must stay false): the SDK's own exception autocapture (ExceptionObserver
+    // → wrapOnError / wrapUnhandledRejection) is a SECOND, `service`-less $exception producer that
+    // bypasses our facade entirely. Left undefined, `capture_exceptions` defers to the project-level
+    // `autocaptureExceptions` REMOTE toggle — one PostHog settings flip would double-send every
+    // unhandled error (one event with our `service` from AnalyticsProvider → captureException, one
+    // without), doubling issue counts and growing a null bucket in the [PMO] Errors by-service tile
+    // while FR-PHO-100 reads as if every browser $exception carries `service`. An explicit false is
+    // consulted on every remote-config change (ExceptionObserver.onRemoteConfig re-runs
+    // _requiredConfig), so the toggle can never resurrect it. See client.exceptionGate.test.ts,
+    // which inits the REAL SDK and flips the toggle at the running instance.
+    capture_exceptions: false,
     // FR-PHG-001: web vitals yes, network timing no (URLs/payload shapes are a leak surface).
     capture_performance: { web_vitals: true, network_timing: false },
     enable_recording_console_log: false,
@@ -492,7 +510,7 @@ export const analyticsClient = {
       err.componentStack = input.componentStack;
     }
     withSdk((ph) => {
-      if (!readOptOut()) ph.captureException(err);
+      if (!readOptOut()) ph.captureException(err, { service: EXCEPTION_SERVICE });
     });
   },
 

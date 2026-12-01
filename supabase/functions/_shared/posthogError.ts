@@ -1,4 +1,5 @@
 import { fetchBounded } from './fetchWithDeadline.ts';
+import { DEPLOY_VERSION } from './version.ts';
 /**
  * posthogError — fire-and-forget forwarder of edge-function error signals into PostHog Error
  * Tracking, so SERVER-side errors land in the SAME issues view as the frontend's captureException
@@ -15,6 +16,12 @@ import { fetchBounded } from './fetchWithDeadline.ts';
  *     FR-OF-002).
  *   • Sends ONLY a stable error CODE + fn name + optional NON-secret contextId/orgId — never a
  *     secret, PII, or prompt text (same discipline as logStructuredError's narrow type).
+ *
+ * Grouping keys (#1532 S2 round 2, docs/specs/posthog-error-ops.spec.md FR-PHO-101): every edge
+ * exception names its deployment (`release` = the sha `scripts/stamp-edge-fns.sh` baked into this
+ * bundle; 'dev' locally) and its tier (`service` = 'pmo-portal-edge', so browser 'pmo-portal' and
+ * edge exceptions group by service in PostHog; the function stays on `fn`). Both are constants —
+ * no new free-text surface.
  *
  * Uses PostHog's public capture endpoint (POST /i/v0/e/) with the phc_ PROJECT key — the same
  * client-exposed ingestion key the SPA uses, NOT the personal API key. Set it as an edge-function
@@ -49,6 +56,9 @@ export async function capturePosthogException(ctx: PosthogExceptionContext): Pro
     ],
     fn: ctx.fn,
     error_code: ctx.errorCode,
+    // Grouping by release and service (FR-PHO-101/102): fixed constants, allowlisted by construction.
+    release: DEPLOY_VERSION,
+    service: 'pmo-portal-edge',
   };
   if (ctx.contextId !== undefined) properties.context_id = ctx.contextId;
   if (ctx.orgId !== undefined) properties.org_id = ctx.orgId;

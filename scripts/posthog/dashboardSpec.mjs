@@ -1,6 +1,7 @@
 // The dashboard spec (name → tiles). Per-slice fragments live in ./spec/*.mjs (S0 pre-creates one file each).
 import { trend, funnel, NS } from './queryBuilders.mjs';
 import ai from './spec/ai.mjs';
+import errors from './spec/errors.mjs';
 import jobs from './spec/jobs.mjs';
 import pushes from './spec/pushes.mjs';
 import usage from './spec/usage.mjs';
@@ -129,4 +130,4 @@ const LEGACY_SPEC = [
   },
 ];
 
-export const SPEC = [...LEGACY_SPEC, ...ai, ...jobs, ...pushes, ...usage, ...demo, ...feedback, ...capacity];
+export const SPEC = [...LEGACY_SPEC, ...ai, ...errors, ...jobs, ...pushes, ...usage, ...demo, ...feedback, ...capacity];

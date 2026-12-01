@@ -79,7 +79,9 @@ _Owned by slice S1 (#1532)._ Dashboard **[PMO] AI · Cost & Quality** (`scripts/
 
 ## S2 Alerts and source maps
 
-No dashboard tiles: error tracking lives in PostHog's own Error tracking view. Alert click-path, source-map upload and the fire-drill are in `docs/runbooks/posthog-operations.md` § S2. Browser exceptions carry a `release` property (7-char commit id); filter issues by it after a deploy.
+Dashboard `[PMO] Errors` (tiles in `scripts/posthog/spec/errors.mjs`, source `$exception`): exceptions by service (browser `pmo-portal` vs edge `pmo-portal-edge`), by release, by edge function, plus the two alert-source SQL queries (new errors in 24 h after a 30-day quiet look-back; sustained-rate breaches = floor 10 events in each of the last 3 hourly buckets). Run `node scripts/posthog/provision-dashboards.mjs` to create it (idempotent). The two alert DEFINITIONS (new-issue alert with a 1-hour throttle; spike detection with proposed minimum threshold 5 / multiplier 10 / snooze 60 min) live beside the tiles in `errors.mjs`; the Director provisions them with `node scripts/posthog/provision-error-alerts.mjs` (dry-run by default, `--apply` performs, skips with a message without `POSTHOG_API_KEY`; the spike config and alert destinations stay UI steps). Exceptions carry a `release` property (7-char commit id) on both browser and edge; filter issues by it after a deploy.
+
+Alert click-path, source-map upload and the fire-drill are in `docs/runbooks/posthog-operations.md` § S2.
 
 ## S3 Jobs
 
