@@ -11,11 +11,11 @@ const h = vi.hoisted(() => {
   const result = { value: {} as { data: unknown; error: unknown } };
   const calls = {
     from: [] as string[], rpc: [] as Array<[string, unknown]>, select: [] as unknown[], eq: [] as unknown[], in: [] as unknown[],
-    gte: [] as unknown[], lte: [] as unknown[], order: [] as unknown[], lt: [] as unknown[], or: [] as unknown[], ilike: [] as unknown[], limit: [] as unknown[], range: [] as unknown[],
+    gte: [] as unknown[], lte: [] as unknown[], order: [] as unknown[], lt: [] as unknown[], gt: [] as unknown[], or: [] as unknown[], ilike: [] as unknown[], limit: [] as unknown[], range: [] as unknown[],
   };
   const builder: Record<string, unknown> = {};
   const chain = (name: keyof typeof calls) => (...a: unknown[]) => { (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a); return builder; };
-  for (const k of ['select', 'eq', 'in', 'gte', 'lte', 'order', 'lt', 'or', 'ilike', 'limit', 'range'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'in', 'gte', 'lte', 'order', 'lt', 'gt', 'or', 'ilike', 'limit', 'range'] as const) builder[k] = chain(k);
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(result.value); });
