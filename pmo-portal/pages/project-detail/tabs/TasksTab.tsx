@@ -52,7 +52,7 @@ import { tasksToolbar } from './tasksBlockConfig';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { ViewMode, TaskScope, BulkAction, GroupMode } from './taskViewModel';
 import {
-  EMPTY_TASK_LIST_VIEW, TASK_SUMMARY_MIN, TASKS_LIST_ID, applyTaskListView, taskFilterFields,
+  EMPTY_TASK_LIST_VIEW, TASK_SUMMARY_MIN, TASKS_LIST_ID, applyTaskListView, taskFilterDefs,
   taskListViewFromParams, taskListViewToParams, taskSummaryConfig, type TaskListViewState,
 } from './tasksListView';
 
@@ -597,8 +597,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     activeStatus: filterState.status,
     onStatus: (status) => setFilterState({ ...filterState, status }),
   });
-  const filterFields = taskFilterFields(t, { assignees: assignableProfiles ?? [], workOrders: workOrderLabels });
-  const hasFilters = filterState.status !== 'all' || filterState.workOrder !== 'all' || filterState.assignee !== 'all' || searchText !== '';
+  const filterDefs = taskFilterDefs(t, { assignees: assignableProfiles ?? [], workOrders: workOrderLabels });
   const clearFilters = useCallback(() => {
     clearSelection();
     setSearchText('');
@@ -621,9 +620,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     onScope: setTaskScope,
     filter: filterState,
     onFilter: setFilterState,
-    filterFields,
-    onClearFilters: clearFilters,
-    hasFilters,
+    filterDefs,
     searchText,
     onSearchText: (value) => { setSearchText(value); clearSelection(); },
     groupMode,

@@ -11,8 +11,8 @@ import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import type { TaskWithRefs, TaskStatus } from '@/src/lib/db/tasks';
 import {
   ASSIGNEE_UNASSIGNED, EMPTY_TASK_LIST_VIEW, FILTER_ALL, TASK_LAYOUT_ARIA_LABEL, TASK_SUMMARY_MIN,
-  TASK_SUMMARY_STATUSES, WORK_ORDER_NONE, applyTaskListView, taskFilterFields, taskFilterQuery,
-  taskFilterStateOf, taskGroupOptions, taskLayoutOptions, taskListViewFromParams, taskListViewToParams,
+  TASK_SUMMARY_STATUSES, WORK_ORDER_NONE, applyTaskListView, taskFilterDefs, taskFilterStateOfValues,
+  taskFilterValues, taskGroupOptions, taskLayoutOptions, taskListViewFromParams, taskListViewToParams,
   taskScopeOptions, taskSummaryConfig,
 } from './tasksListView';
 
@@ -89,15 +89,16 @@ describe('the chips and the address', () => {
     expect(params.get('wo')).toBeNull();
   });
 
-  it('turns the chips into a query and back, in the order the toolbar shows them', () => {
+  it('turns the chips into the shared builder values and back', () => {
     const state = { status: 'Blocked' as TaskStatus, workOrder: 'wo-1', assignee: ASSIGNEE_UNASSIGNED };
-    const query = taskFilterQuery(state);
-    expect(query.rules.map((rule) => (rule.type === 'rule' ? rule.path[0] : ''))).toEqual(['status', 'wo', 'assignee']);
-    expect(taskFilterStateOf(query)).toEqual(state);
+    const values = taskFilterValues(state);
+    expect(Object.keys(values)).toEqual(['status', 'wo', 'assignee']);
+    expect(taskFilterStateOfValues(values)).toEqual(state);
+    expect(taskFilterValues(EMPTY_TASK_LIST_VIEW)).toEqual({});
   });
 
   it('offers status, work order and assignee chips, with "No work order" and "Unassigned"', () => {
-    const fields = taskFilterFields(t, {
+    const fields = taskFilterDefs(t, {
       assignees: [{ id: 'u1', full_name: 'Sam Member' }],
       workOrders: new Map([['wo-1', 'WO-1 · Slab']]),
     });

@@ -11,8 +11,9 @@ import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import {
   ALL_VIEW, EMPTY_WORK_ORDER_LIST_VIEW, LATE_VIEW, OVER_VIEW, WORK_ORDER_STATUSES,
-  applyWorkOrderListView, isOverBudget, workOrderDisciplines, workOrderFilterFields, workOrderImportProject,
-  workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions,
+  applyWorkOrderListView, isOverBudget, workOrderDisciplines, workOrderFilterDefs, workOrderFilterValues,
+  workOrderGroupOptions, workOrderImportProject, workOrderProjects, workOrderSortValue,
+  workOrderSummaryConfig, workOrderViewOptions,
 } from './workOrdersListView';
 
 const t = ((_key: string, defaultValue?: string) => defaultValue ?? _key) as unknown as TFunction;
@@ -91,14 +92,23 @@ describe('the pills and the chips', () => {
   });
 
   it('offers Project on the module list only, and only where more than one is in view', () => {
-    const fields = workOrderFilterFields(t, {
+    const defs = workOrderFilterDefs(t, {
       projects: workOrderProjects(rows),
       disciplines: [{ id: 'd1', name: 'Civil' }],
       showProject: true,
     });
-    expect(fields.map((field) => field.id)).toEqual(['project', 'discipline']);
-    expect(workOrderFilterFields(t, { projects: [['p1', 'Tower A']], disciplines: [], showProject: true })).toEqual([]);
-    expect(workOrderFilterFields(t, { projects: workOrderProjects(rows), disciplines: [], showProject: false })).toEqual([]);
+    expect(defs.map((def) => def.key)).toEqual(['project', 'discipline']);
+    expect(workOrderFilterDefs(t, { projects: [['p1', 'Tower A']], disciplines: [], showProject: true })).toEqual([]);
+    expect(workOrderFilterDefs(t, { projects: workOrderProjects(rows), disciplines: [], showProject: false })).toEqual([]);
+    expect(workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, project: 'p1', discipline: 'd1' }))
+      .toEqual({ project: 'p1', discipline: 'd1' });
+  });
+
+  it('groups by status, project or discipline', () => {
+    expect(workOrderGroupOptions(t, { showProject: true, showDiscipline: true }).map((option) => option.value))
+      .toEqual(['none', 'status', 'project', 'discipline']);
+    expect(workOrderGroupOptions(t, { showProject: false, showDiscipline: false }).map((option) => option.value))
+      .toEqual(['none', 'status']);
   });
 });
 

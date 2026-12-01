@@ -11,7 +11,7 @@
  * re-implements money formatting.
  */
 import type { TFunction } from 'i18next';
-import type { FilterField } from '@/src/components/reui/filters/filters-types';
+import type { ListFilterDef, ListFilterValues } from '../lists/ListFilterChips';
 import type { ListSummaryConfig } from '@/src/components/ui/ListPageSummary';
 import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import { statusLabel } from '@/src/lib/status/statusMap';
@@ -86,28 +86,58 @@ export function workOrderDisciplines(
 }
 
 /**
- * The + Add filter chips: Project (module list only, and only where more than one is in view) and
- * Discipline (only where some row carries one). One value each, as the selects they replace.
+ * The + Add filter chips (Project where more than one is in view, Discipline where a row carries
+ * one). The chips themselves are the shared builder (`pages/lists/ListFilterChips.tsx`).
  */
-export function workOrderFilterFields(
+export function workOrderFilterDefs(
   t: TFunction,
   options: {
     projects: readonly [string, string][];
     disciplines: readonly { id: string; name: string }[];
     showProject: boolean;
   },
-): FilterField<string>[] {
-  const single = (id: string, label: string, choices: { value: string; label: string }[]): FilterField<string> => ({
-    id, label, type: 'select', options: choices,
-    operators: [{ value: 'is', label: t('projects:filterBuilder.is', 'is'), arity: 'one' }],
-  });
+): ListFilterDef[] {
   return [
     ...(options.showProject && options.projects.length > 1
-      ? [single('project', t('workOrders:all.filter.project', 'Project'), options.projects.map(([value, label]) => ({ value, label })))]
+      ? [{
+        key: 'project',
+        label: t('workOrders:all.filter.project', 'Project'),
+        kind: 'select' as const,
+        options: options.projects.map(([value, label]) => ({ value, label })),
+      }]
       : []),
     ...(options.disciplines.length > 0
-      ? [single('discipline', t('workOrders:all.filter.discipline', 'Discipline'), options.disciplines.map((d) => ({ value: d.id, label: d.name })))]
+      ? [{
+        key: 'discipline',
+        label: t('workOrders:all.filter.discipline', 'Discipline'),
+        kind: 'select' as const,
+        options: options.disciplines.map((discipline) => ({ value: discipline.id, label: discipline.name })),
+      }]
       : []),
+  ];
+}
+
+/** The chips' values for the filters in force. */
+export function workOrderFilterValues(state: WorkOrderListViewState): ListFilterValues {
+  const values: ListFilterValues = {};
+  if (state.project) values.project = state.project;
+  if (state.discipline) values.discipline = state.discipline;
+  return values;
+}
+
+/** The three groupings the list offers (map: Group is on every table). */
+export const WORK_ORDER_GROUPS = ['none', 'status', 'project', 'discipline'] as const;
+export type WorkOrderGroupMode = (typeof WORK_ORDER_GROUPS)[number];
+
+export function workOrderGroupOptions(
+  t: TFunction,
+  options: { showProject: boolean; showDiscipline: boolean },
+): { value: WorkOrderGroupMode; label: string }[] {
+  return [
+    { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
+    { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
+    ...(options.showProject ? [{ value: 'project' as const, label: t('workOrders:all.filter.project', 'Project') }] : []),
+    ...(options.showDiscipline ? [{ value: 'discipline' as const, label: t('workOrders:all.filter.discipline', 'Discipline') }] : []),
   ];
 }
 

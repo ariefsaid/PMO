@@ -10,7 +10,6 @@ import {
   type Column, type SortState,
 } from '@/src/components/ui';
 import type { PaginationState } from '@/src/components/ui/PaginationFooter';
-import { Filters } from '@/src/components/reui/filters/filters';
 import { ExportButton } from '@/src/components/export/ExportButton';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { statusLabel } from '@/src/lib/status/statusMap';
@@ -24,11 +23,12 @@ import { NewWorkOrderModal } from './NewWorkOrderModal';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
 import { dropBlankColumns } from '@/src/components/ui/dataTableColumns';
 import {
-  ALL_VIEW, WORK_ORDERS_LIST_ID, applyWorkOrderListView, workOrderDisciplines, workOrderFilterFields,
+  WORK_ORDERS_LIST_ID, applyWorkOrderListView, workOrderDisciplines,
+  EMPTY_WORK_ORDER_LIST_VIEW, workOrderFilterDefs, workOrderFilterValues, workOrderGroupOptions,
   workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions,
-  EMPTY_WORK_ORDER_LIST_VIEW,
+  type WorkOrderGroupMode,
 } from './workOrdersListView';
-import { builderLabels } from '../projects/ProjectFilterBuilder';
+import { ListFilterChips } from '../lists/ListFilterChips';
 
 const FILTER_KEYS = ['q', 'status', 'project', 'discipline'] as const;
 
@@ -81,7 +81,7 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
   const usedDisciplines = useMemo(() => workOrderDisciplines(rows, disciplines), [rows, disciplines]);
 
   const viewOptions = workOrderViewOptions(t, ts, { costShown: costState === 'shown' });
-  const filterFields = workOrderFilterFields(t, { projects, disciplines: usedDisciplines, showProject: !projectId });
+  const filterDefs = workOrderFilterDefs(t, { projects, disciplines: usedDisciplines, showProject: !projectId });
 
   const pendingMark = all.figuresPending ? '…' : '—';
   const columns = useMemo<Column<DashboardRow>[]>(() => [
@@ -166,6 +166,7 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
   }), [scoped, canBilling, costState, values.status, setFilters, t]);
 
   // #3278: sort and column visibility are the block's, per person per list.
+  const [groupMode, setGroupMode] = useState<WorkOrderGroupMode>('none');
   const [sort, setSort] = useState<SortState | undefined>(undefined);
   const onSort = useCallback((key: string) => setSort((current) => cycleSort(current, key)), []);
   const columnVisibility = useColumnVisibility(WORK_ORDERS_LIST_ID, tableColumns, currentUser?.id);
@@ -208,30 +209,20 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
         module: 'work-orders',
         resultCount: filtered.length,
       }}
-      filterBuilder={filterFields.length === 0 ? undefined : (
-        <div data-testid="work-orders-filter-builder" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <Filters<string>
-            fields={filterFields}
-            size="sm"
-            labels={builderLabels(t)}
-            onQueryChange={(next) => {
-              const state = { project: ALL_VIEW, discipline: ALL_VIEW };
-              for (const node of next.rules) {
-                if (node.type !== 'rule' || node.negated) continue;
-                const value = Array.isArray(node.value) ? node.value[0] : node.value;
-                if (typeof value !== 'string') continue;
-                if (node.path[0] === 'project') state.project = value;
-                if (node.path[0] === 'discipline') state.discipline = value;
-              }
-              setFilters(state);
-            }}
-          />
-          {(values.project || values.discipline) && <button type="button" onClick={clear}
-            className="touch-target shrink-0 whitespace-nowrap text-sm font-semibold text-primary-text underline-offset-2 hover:underline">
-            {t('common:ui.filterBar.clear', 'Clear all')}
-          </button>}
-        </div>
+      filterBuilder={filterDefs.length === 0 ? undefined : (
+        <ListFilterChips
+          defs={filterDefs}
+          values={workOrderFilterValues({ ...EMPTY_WORK_ORDER_LIST_VIEW, project: values.project, discipline: values.discipline })}
+          onChange={(next) => setFilters({ project: next.project ?? '', discipline: next.discipline ?? '' })}
+          testId="work-orders-filter-chips"
+        />
       )}
+      groupConfig={{
+        label: t('workOrders:all.group.label', 'Group by'),
+        value: groupMode,
+        onChange: (next) => setGroupMode(next as WorkOrderGroupMode),
+        options: workOrderGroupOptions(t, { showProject: !projectId, showDiscipline: usedDisciplines.length > 0 }),
+      }}
       columnsConfig={columnVisibility.columnsConfig}
       showing={{ shown: filtered.length, total: rows.length }}
       mobileOptionsLabel={t('ui:table.options', 'Options')}
@@ -245,6 +236,11 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
         pagination={pagination}
         columns={tableColumns}
         hiddenColumns={columnVisibility.hiddenColumns}
+        groupBy={groupMode === 'none' ? undefined : (row) => (
+          groupMode === 'status' ? row.status
+            : groupMode === 'project' ? (row.project_name ?? row.project_id)
+              : (row.disciplineIds[0] ? usedDisciplines.find((d) => d.id === row.disciplineIds[0])?.name ?? row.disciplineIds[0] : '—')
+        )}
         sort={sort}
         onSort={onSort}
         mobileCardTitle={(row) => <div className="space-y-1.5">

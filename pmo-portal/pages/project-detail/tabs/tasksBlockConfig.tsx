@@ -1,16 +1,14 @@
 import React from 'react';
 import type { TFunction } from 'i18next';
-import { Filters } from '@/src/components/reui/filters/filters';
-import type { FilterField, FilterQuery } from '@/src/components/reui/filters/filters-types';
+import { ListFilterChips, type ListFilterDef } from '../../lists/ListFilterChips';
 import type {
   ListColumnsConfig, ListGroupConfig, ListLayoutConfig, ListSearchConfig, ListShowingConfig, ListViewsConfig,
 } from '@/src/components/ui';
 import {
-  TASK_LAYOUT_ARIA_LABEL, taskFilterQuery, taskFilterStateOf, taskGroupOptions,
+  TASK_LAYOUT_ARIA_LABEL, taskFilterStateOfValues, taskFilterValues, taskGroupOptions,
   taskLayoutOptions, taskScopeOptions, type TaskListViewState,
 } from './tasksListView';
 import type { GroupMode, TaskScope, ViewMode } from './taskViewModel';
-import { builderLabels } from '../../projects/ProjectFilterBuilder';
 
 /**
  * The project Tasks tab's toolbar, as the assembled list block's configuration (#3278).
@@ -51,9 +49,8 @@ export interface TasksToolbarInputs {
   onScope: (scope: TaskScope) => void;
   filter: TaskListViewState;
   onFilter: (next: TaskListViewState) => void;
-  filterFields: FilterField<string>[];
-  onClearFilters: () => void;
-  hasFilters: boolean;
+  /** The page's filter fields; the shared chip builder draws them. */
+  filterDefs: ListFilterDef[];
   searchText: string;
   onSearchText: (value: string) => void;
   groupMode: GroupMode;
@@ -65,10 +62,9 @@ export interface TasksToolbarInputs {
 
 /** The block props for the task register's toolbar. */
 export function tasksToolbar({
-  t, view, onView, scope, onScope, filter, onFilter, filterFields, onClearFilters, hasFilters,
+  t, view, onView, scope, onScope, filter, onFilter, filterDefs,
   searchText, onSearchText, groupMode, onGroupMode, columnsConfig, shown, total,
 }: TasksToolbarInputs): TasksBlockConfig {
-  const query = taskFilterQuery(filter);
   return {
     layouts: {
       options: taskLayoutOptions(t).map((option) => ({ ...option, icon: LAYOUT_ICONS[option.value] })),
@@ -93,26 +89,12 @@ export function tasksToolbar({
       resultCount: shown,
     },
     filterBuilder: (
-      <div data-testid="tasks-filter-builder" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <Filters<string>
-          fields={filterFields}
-          query={query}
-          size="sm"
-          labels={builderLabels(t)}
-          onBeforeQueryChange={(next) => {
-            // One rule per field: the address holds one value per chip.
-            const ids = next.rules.map((rule) => (rule.type === 'rule' ? rule.path[0] : ''));
-            return new Set(ids).size === ids.length;
-          }}
-          onQueryChange={(next: FilterQuery<string>) => onFilter(taskFilterStateOf(next))}
-        />
-        {hasFilters && (
-          <button type="button" onClick={onClearFilters}
-            className="touch-target shrink-0 whitespace-nowrap text-sm font-semibold text-primary-text underline-offset-2 hover:underline">
-            {t('project:projectDetail.tasks.clearFilters', 'Clear filters')}
-          </button>
-        )}
-      </div>
+      <ListFilterChips
+        defs={filterDefs}
+        values={taskFilterValues(filter)}
+        onChange={(next) => onFilter(taskFilterStateOfValues(next))}
+        testId="tasks-filter-chips"
+      />
     ),
     groupConfig: {
       options: taskGroupOptions(t),

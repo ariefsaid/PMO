@@ -12,7 +12,7 @@
  * catalogue.
  */
 import type { TFunction } from 'i18next';
-import type { FilterField, FilterQuery, FilterRule } from '@/src/components/reui/filters/filters-types';
+import type { ListFilterDef, ListFilterValues } from '../../lists/ListFilterChips';
 import type { ListSummaryConfig } from '@/src/components/ui/ListPageSummary';
 import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import { statusLabel } from '@/src/lib/status/statusMap';
@@ -92,47 +92,54 @@ export interface TaskFilterSources {
 /**
  * The three filters the tab offers today, in the order the toolbar showed them:
  * status, the work order (SPK), the assignee. Each takes one value, as the selects did.
+ * The chips themselves are the shared builder (`pages/lists/ListFilterChips.tsx`), so this page
+ * names its fields and its values and nothing else.
  */
-export function taskFilterFields(t: TFunction, sources: TaskFilterSources): FilterField<string>[] {
-  const single = (id: string, label: string, choices: { value: string; label: string }[]): FilterField<string> => ({
-    id, label, type: 'select', options: choices,
-    operators: [{ value: 'is', label: t('projects:filterBuilder.is', 'is'), arity: 'one' }],
-  });
+export function taskFilterDefs(t: TFunction, sources: TaskFilterSources): ListFilterDef[] {
   return [
-    single('status', t('project:projectDetail.tasks.filter.status', 'Filter by status'),
-      STATUSES.map((status) => ({ value: status, label: status }))),
-    single('wo', t('tasks:workOrderFilter.label', 'Filter by work order'), [
-      { value: WORK_ORDER_NONE, label: t('tasks:workOrderFilter.none', 'No work order') },
-      ...[...sources.workOrders].map(([value, label]) => ({ value, label })),
-    ]),
-    single('assignee', t('project:projectDetail.tasks.filter.assignee', 'Filter by assignee'), [
-      { value: ASSIGNEE_UNASSIGNED, label: t('project:projectDetail.tasks.filter.unassigned', 'Unassigned') },
-      ...sources.assignees.map((profile) => ({ value: profile.id, label: profile.full_name })),
-    ]),
+    {
+      key: 'status',
+      label: t('project:projectDetail.tasks.filter.status', 'Filter by status'),
+      kind: 'select',
+      options: STATUSES.map((status) => ({ value: status, label: status })),
+    },
+    {
+      key: 'wo',
+      label: t('tasks:workOrderFilter.label', 'Filter by work order'),
+      kind: 'select',
+      options: [
+        { value: WORK_ORDER_NONE, label: t('tasks:workOrderFilter.none', 'No work order') },
+        ...[...sources.workOrders].map(([value, label]) => ({ value, label })),
+      ],
+    },
+    {
+      key: 'assignee',
+      label: t('project:projectDetail.tasks.filter.assignee', 'Filter by assignee'),
+      kind: 'select',
+      options: [
+        { value: ASSIGNEE_UNASSIGNED, label: t('project:projectDetail.tasks.filter.unassigned', 'Unassigned') },
+        ...sources.assignees.map((profile) => ({ value: profile.id, label: profile.full_name })),
+      ],
+    },
   ];
 }
 
-/** The chip row's query for the filters in force. */
-export function taskFilterQuery(state: TaskListViewState): FilterQuery<string> {
-  const rules: FilterRule<string>[] = [];
-  if (state.status !== FILTER_ALL) rules.push({ id: 'status', type: 'rule', path: ['status'], operator: 'is', value: state.status });
-  if (state.workOrder !== FILTER_ALL) rules.push({ id: 'wo', type: 'rule', path: ['wo'], operator: 'is', value: state.workOrder });
-  if (state.assignee !== FILTER_ALL) rules.push({ id: 'assignee', type: 'rule', path: ['assignee'], operator: 'is', value: state.assignee });
-  return { id: 'tasks', type: 'group', combinator: 'and', rules };
+/** The chips' values for the filters in force. */
+export function taskFilterValues(state: TaskListViewState): ListFilterValues {
+  const values: ListFilterValues = {};
+  if (state.status !== FILTER_ALL) values.status = state.status;
+  if (state.workOrder !== FILTER_ALL) values.wo = state.workOrder;
+  if (state.assignee !== FILTER_ALL) values.assignee = state.assignee;
+  return values;
 }
 
-/** The filters a chip row names, back in the address's three choices. */
-export function taskFilterStateOf(query: FilterQuery<string>): TaskListViewState {
-  const state: TaskListViewState = { ...EMPTY_TASK_LIST_VIEW };
-  for (const node of query.rules) {
-    if (node.type !== 'rule' || node.negated) continue;
-    const value = Array.isArray(node.value) ? node.value[0] : node.value;
-    if (typeof value !== 'string' || value === '') continue;
-    if (node.path[0] === 'status') state.status = asStatus(value);
-    else if (node.path[0] === 'wo') state.workOrder = value;
-    else if (node.path[0] === 'assignee') state.assignee = value;
-  }
-  return state;
+/** The filters a chip row names, back in the tab's three choices. */
+export function taskFilterStateOfValues(values: ListFilterValues): TaskListViewState {
+  return {
+    status: asStatus(values.status ?? null),
+    workOrder: values.wo || FILTER_ALL,
+    assignee: values.assignee || FILTER_ALL,
+  };
 }
 
 /** The view pills. "Mine" always means the person signed in (map rule 4); Mine leads, as it shipped. */
