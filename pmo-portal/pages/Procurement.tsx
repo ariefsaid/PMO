@@ -18,9 +18,8 @@ import {
   FilterBar,
   type FilterBarFilter,
   useUrlFilters,
-  type Column,
 } from '@/src/components/ui';
-import { ExportButton, withCurrencyColumn } from '@/src/components/export';
+import { ExportButton } from '@/src/components/export';
 import { ImportWizard } from '@/src/components/import/ImportWizard';
 import { ProcurementCycleImportWizard } from '@/src/components/import/procurementCycle/ProcurementCycleImportWizard';
 import { makeProcurementImportDescriptor, makeRefLookup } from '@/src/lib/import';
@@ -43,7 +42,7 @@ import { COMPANY_LIST_PAGE_SIZE } from '@/src/components/procurement/Procurement
 import { ProcurementKpiRow, type ProcurementTab } from './procurement/list/ProcurementKpiRow';
 import { formatDay, formatMoneyLines } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
-import { externalRefsOf, type ProcurementWithRefs } from '@/src/lib/db/procurements';
+import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import type { ProcurementStatus } from '@/src/lib/db/procurementLifecycle';
 import ProcurementBoard from '../components/ProcurementBoard';
 import { readProcurementView, writeProcurementView } from '@/src/hooks/useProcurementView';
@@ -57,6 +56,7 @@ import type { StageKey } from '@/src/lib/procurement/stage';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { matchesSearch, matchesStage, orphanTotals, shownAmount, totalsByCurrency, type CurrencyTotal, type ProcurementListRole } from '@/src/lib/procurement/listModel';
 import { ProcurementGroupedView } from './procurement/list/ProcurementGroupedView';
+import { procurementListConfig } from './procurement/list/procurementListConfig';
 import { tabId, tabPanelId } from '@/src/components/ui/tabIds';
 
 type StatusFilter = 'All' | 'Needs approval' | 'Open' | 'Ordered' | 'Vendor Invoiced' | 'Paid';
@@ -130,9 +130,6 @@ function tabMoney(totals: readonly CurrencyTotal[], home: string): string {
   });
   return known.length === 0 ? '' : formatMoneyLines(known, home, 'tile').lines.join(' ');
 }
-
-/** The list renders through ProcurementBlock; these columns only describe the export, so they carry no cell. */
-const noCell = () => null;
 
 function distinctOptions<T extends string>(entries: Array<{ value: T | null; label: string | null | undefined }>) {
   const options = new Map<T, string>();
@@ -322,19 +319,12 @@ const ProcurementPage: React.FC = () => {
     openRecord(`/procurement/${row.id}`);
   }, [openRecord]);
 
-  // The list itself renders through ProcurementBlock; these columns only describe the export.
+  // The list itself renders through ProcurementBlock (which owns the table's columns); this module owns the
+  // page's description of the collection — the export columns, filters, views, sort keys and groups.
   const maySeePrices = useMaySeePrices();
-  const exportColumns: Column<ProcurementWithRefs>[] = useMemo(() => [
-    ...withCurrencyColumn<ProcurementWithRefs>([
-      { key: 'request', header: t('column.procurement', 'Procurement'), cell: noCell, exportValue: (row) => row.title },
-      { key: 'project', header: t('column.project', 'Project'), cell: noCell, exportValue: (row) => row.project?.name ?? '' },
-      { key: 'requester', header: t('column.raisedBy', 'Raised by'), cell: noCell, exportValue: (row) => row.requested_by?.full_name ?? '' },
-      ...(maySeePrices ? [{ key: 'value', header: t('column.value', 'Value'), align: 'num' as const, cell: noCell, exportValue: (row: ProcurementWithRefs) => row.total_value }] : []),
-      { key: 'lifecycle', header: t('column.lifecycle', 'Lifecycle'), cell: noCell, exportValue: (row) => statusLabel(row.status as ProcurementStatus) },
-      { key: 'status', header: t('column.status', 'Status'), cell: noCell, exportValue: (row) => statusLabel(row.status as ProcurementStatus) },
-    ], 'value', (row) => row.currency),
-    { key: 'external-refs', header: t('column.externalReferences', 'External references'), cell: noCell, exportValue: (row) => externalRefsOf(row).join(', ') },
-  ], [statusLabel, t, maySeePrices]);
+  const listConfig = useMemo(() => procurementListConfig({
+    t, tProcurement, statusName: statusLabel, rows: all, canApprove, maySeePrices, currentUserId: userId ?? null,
+  }), [t, tProcurement, statusLabel, all, canApprove, maySeePrices, userId]);
 
   const projectFilters = useMemo(() => distinctOptions(all.map((row) => ({ value: row.project_id, label: row.project ? projectDisplayName(row.project) : null }))), [all]);
   const supplierFilters = useMemo(() => distinctOptions(all.map((row) => ({ value: row.vendor_id, label: row.vendor?.name }))), [all]);
@@ -436,7 +426,7 @@ const ProcurementPage: React.FC = () => {
         className="relative shrink-0"
         panelClassName="absolute left-0 right-auto top-full z-30 sm:left-auto sm:right-0 mt-1 flex w-auto min-w-56 flex-col gap-1 rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-md"
       >
-        {tab !== 'orphans' && <ExportButton rows={filtered} columns={exportColumns} entity="Procurement" label={t('moreTools.exportList', 'Export list')} className="w-full justify-start" />}
+        {tab !== 'orphans' && <ExportButton rows={filtered} columns={listConfig.export.columns} entity={listConfig.export.entity} label={t('moreTools.exportList', 'Export list')} className="w-full justify-start" />}
         {canSeeCertificates && <Button variant="outline" onClick={() => navigate('/subcontract-certificates')} className="w-full justify-start"><Icon name="reports" />{t('moreTools.subcontractCertificates', 'Subcontract certificates')}</Button>}
         {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('bulk')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importProcurements', 'Import procurements')}</Button>}
         {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('cycle')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importCycle', 'Import cycle data')}</Button>}

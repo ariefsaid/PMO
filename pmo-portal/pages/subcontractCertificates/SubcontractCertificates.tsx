@@ -1,10 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, DataTable, EntityFormModal, FormGrid, Icon, ListPage, ListState, SelectField, StatusPill, Tabs, TextField, tabId, tabPanelId, useToast,
+  Button, DataTable, EntityFormModal, FormGrid, Icon, ListPage, ListState, SelectField, Tabs, TextField, tabId, tabPanelId, useToast,
   useUrlFilters, type Column, type SubmitError,
 } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { can } from '@/src/auth/policy';
@@ -16,8 +17,9 @@ import { repositories } from '@/src/lib/repositories';
 import { useQuery } from '@tanstack/react-query';
 import { formatCurrencyCents, formatMonthYearShort } from '@/src/lib/format';
 import { useCertificateErrorText } from './useCertificateErrorText';
-import type { CertificateRow, CertificateStatus, RateLineRow, SubcontractPoOption } from '@/src/lib/db/subcontractCertificates';
-import { STATUSES, STATUS_DEFAULT, STATUS_VARIANT, monthStart } from './certificateUi';
+import type { CertificateStatus, RateLineRow, SubcontractPoOption } from '@/src/lib/db/subcontractCertificates';
+import { STATUSES, monthStart } from './certificateUi';
+import { certificateListConfig } from './list/certificateListConfig';
 
 type View = 'certificates' | 'rates';
 
@@ -123,25 +125,24 @@ const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean }> = ({
   const query = useCertificates({ status, offset });
   const vendors = useVendorOptions();
   const vendorName = useMemo(() => new Map((vendors.data ?? []).map((v) => [v.value, v.label])), [vendors.data]);
-  const columns: Column<CertificateRow>[] = [
-    { key: 'period', header: t('subcontractCertificates:col.period', 'Period'), rowHeader: true, cell: (r) => (
-      <Link className="text-primary-text hover:underline" to={`/subcontract-certificates/${r.id}`}>{formatMonthYearShort(r.period_start)}</Link>) },
-    { key: 'vendor', header: t('subcontractCertificates:col.vendor', 'Subcontractor'), cell: (r) => vendorName.get(r.vendor_company_id) ?? '—' },
-    { key: 'status', header: t('subcontractCertificates:col.status', 'Status'), cell: (r) => (
-      <StatusPill variant={STATUS_VARIANT[r.status]}>{t(`subcontractCertificates:status.${r.status}`, STATUS_DEFAULT[r.status])}</StatusPill>) },
-    { key: 'gross', header: t('subcontractCertificates:col.gross', 'Certified'), align: 'num', kind: 'money', cell: (r) => (r.gross === null ? '—' : formatCurrencyCents(r.gross, r.currency)) },
-    { key: 'backcharge', header: t('subcontractCertificates:col.backcharge', 'Backcharges'), align: 'num', kind: 'money', cell: (r) => (r.backcharge_total === null ? '—' : formatCurrencyCents(r.backcharge_total, r.currency)) },
-    { key: 'net', header: t('subcontractCertificates:col.net', 'Payable'), align: 'num', kind: 'money', cell: (r) => (r.net === null ? '—' : formatCurrencyCents(r.net, r.currency)) },
-  ];
+  // The certificates tab's one description (columns, status pills, sort keys, group options, views, export):
+  // the list block (#3278) and this table read the same module (#3284 phase A).
+  const listConfig = useMemo(() => certificateListConfig(t, vendorName), [t, vendorName]);
+  const columns = listConfig.columns;
   if (query.isPending) return <ListState variant="loading" rows={5} />;
   if (query.isError) return <ListState variant="error" title={t('subcontractCertificates:error', "Couldn't load certificates")} onRetry={() => void query.refetch()} />;
   const { rows, hasMore } = query.data;
   return (
     <div>
-      {/* The one filter is a toolbar control above the table, not a form field. */}
-      <div className="mb-3 flex items-center">
-        <SelectField compact inline hideLabel label={t('subcontractCertificates:filter.status', 'Status')} value={status} onChange={(v) => { setOffset(0); setFilter('status', v); }}
-          options={[{ value: '', label: t('subcontractCertificates:filter.allStatuses', 'All statuses') }, ...STATUSES.map((s) => ({ value: s, label: t(`subcontractCertificates:status.${s}`, STATUS_DEFAULT[s]) }))]} />
+      {/* The status choice and the export are the tab's toolbar, above the table — not form fields. */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <SelectField compact inline hideLabel label={listConfig.filters[0]?.label ?? t('subcontractCertificates:filter.status', 'Status')} value={status} onChange={(v) => { setOffset(0); setFilter('status', v); }}
+          options={[{ value: '', label: t('subcontractCertificates:filter.allStatuses', 'All statuses') }, ...(listConfig.filters[0]?.options ?? [])]} />
+        <ExportButton
+          rows={rows}
+          columns={listConfig.export.columns}
+          entity={listConfig.export.entity}
+        />
       </div>
       {rows.length === 0 && status ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:emptyFiltered', 'No certificates in this status')}

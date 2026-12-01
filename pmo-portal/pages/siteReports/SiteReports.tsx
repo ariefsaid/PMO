@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, DataTable, ListState, PageHeader, SelectField, StatusPill } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
 import { ScheduleThisReport } from '@/src/components/emailNotifications/ScheduleThisReport';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -14,8 +15,9 @@ import { formatDay } from '@/src/lib/format';
 import type { DsrStatus } from '@/src/lib/db/dailySiteReports';
 import { NewSiteReportDialog } from './NewSiteReportDialog';
 import { CrewsLink } from './CrewsLink';
+import { SITE_REPORT_STATUSES, siteReportListConfig } from './list/siteReportListConfig';
 
-const STATUSES: DsrStatus[] = ['draft', 'submitted', 'returned', 'validated'];
+const STATUSES: DsrStatus[] = SITE_REPORT_STATUSES;
 
 /**
  * `/site-reports` (#1522): what waits on the viewer first (the QS validation queue, oldest first, FR-DSR-017),
@@ -54,12 +56,24 @@ const SiteReports: React.FC = () => {
   };
 
   const queueRows = queue.data ?? [];
+  // The list's own description (columns, filters, sort keys, group options, views, export) lives in one module
+  // so the list block (#3278) and this table read the same definition (#3284 phase A).
+  const crewOptions = useMemo(
+    () => (crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })),
+    [crews.data],
+  );
+  const listConfig = useMemo(() => siteReportListConfig(t, stockFlags, crewOptions), [t, stockFlags, crewOptions]);
   return (
     <div className="space-y-6">
       <PageHeader
         title={t('title', 'Site reports')}
         action={(
           <div className="flex flex-wrap items-center gap-2">
+            <ExportButton
+              rows={list.data?.rows ?? []}
+              columns={listConfig.export.columns}
+              entity={listConfig.export.entity}
+            />
             <ScheduleThisReport kind="daily_progress" />
             {mayEnter ? <Button variant="primary" onClick={() => setNewOpen(true)}>{t('newReport', 'New report')}</Button> : null}
           </div>
@@ -100,16 +114,16 @@ const SiteReports: React.FC = () => {
               label={t('list.crew', 'Crew')}
               value={crewId}
               onChange={(v) => setParam('crew', v)}
-              options={[{ value: '', label: t('list.allCrews', 'All crews') }, ...(crews.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))]}
+              options={[{ value: '', label: t('list.allCrews', 'All crews') }, ...(listConfig.filters.find((f) => f.key === 'crew')?.options ?? [])]}
             />
           )}
           <SelectField
             compact
-            label={t('list.status', 'Status')}
+            label={listConfig.filters.find((f) => f.key === 'status')?.label ?? t('list.status', 'Status')}
             value={status ?? ''}
             onChange={(v) => setParam('status', v)}
             options={[{ value: '', label: t('list.allStatuses', 'All statuses') },
-              ...STATUSES.map((s) => ({ value: s, label: t(`status:siteReport.${s}`) }))]}
+              ...(listConfig.filters.find((f) => f.key === 'status')?.options ?? STATUSES.map((s) => ({ value: s, label: t(`status:siteReport.${s}`) })))]}
           />
           </div>
         </div>
@@ -130,13 +144,7 @@ const SiteReports: React.FC = () => {
                 rowHref={(r) => `/site-reports/${r.id}`}
                 onActivate={(r) => navigate(`/site-reports/${r.id}`)}
                 rowLabel={(r) => r.work_order_label}
-                columns={[
-                  { key: 'workOrder', header: t('new.workOrder', 'Work order'), kind: 'primary', size: 240, cell: (r) => r.work_order_label },
-                  { key: 'date', header: t('new.date', 'Work date'), kind: 'date', cell: (r) => formatDay(r.work_date) },
-                  { key: 'crew', header: t('list.crewPerson', 'Crew / person'), cell: (r) => <>{r.crew_name && <span data-testid="dsr-crew">{t('list.crewLabel', { defaultValue: 'Crew {{name}}', name: r.crew_name })}</span>}{r.person_name && <span data-testid="dsr-person">{t('list.personLabel', { defaultValue: 'Person {{name}}', name: r.person_name })}</span>}</> },
-                  { key: 'author', header: t('list.author', 'Author'), cell: (r) => r.author_name ?? '—' },
-                  { key: 'status', header: t('list.status', 'Status'), kind: 'status', size: 180, minSize: 180, cell: (r) => <div className="flex flex-wrap gap-2">{stockFlags?.has(r.id) && <StatusPill variant="warn" data-testid="dsr-stock-flag">{t('stock.flag', 'Stock flagged')}</StatusPill>}<StatusPill record="siteReport" state={r.status} /></div> },
-                ]}
+                columns={listConfig.columns}
               />
             </div>
             {(page > 0 || list.data.hasMore) && (

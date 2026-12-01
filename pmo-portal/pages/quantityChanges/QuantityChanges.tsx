@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, DataTable, EntityFormModal, ListState, PageHeader, RecordSection, SelectField, StatusPill, TextArea, TextField, useToast } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -11,14 +12,14 @@ import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
 import { BUILT_IN_ROLES } from '@/src/auth/builtInRoles';
 import { useOverContract, useQuantityChangeApproverRoles, useQuantityChangeLimit, useQuantityChangeMutations, useQuantityChangeRequests } from '@/src/hooks/useQuantityChanges';
 import { classifyMutationError, joinSentences } from '@/src/lib/classifyMutationError';
-import { formatDay } from '@/src/lib/format';
 import { ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { OverContractRow } from '@/src/lib/db/quantityChanges';
 import type { RequestStatus } from '@/src/lib/quantityChangeRules';
+import { QCR_STATUSES, quantityChangeListConfig } from './list/quantityChangeListConfig';
 import { RaiseQuantityChangeDialog } from './RaiseQuantityChangeDialog';
 
-const STATUSES: RequestStatus[] = ['draft', 'pending_approval', 'returned', 'approved', 'sent_to_client', 'client_accepted', 'client_declined', 'withdrawn'];
+const STATUSES: RequestStatus[] = QCR_STATUSES;
 
 /**
  * `/quantity-changes` (#2578): what is over its contract quantity on a project, the requests on it, and the organisation's
@@ -47,6 +48,9 @@ const QuantityChanges: React.FC = () => {
   const filter = useMemo(() => ({ ...(status ? { status } : {}), ...(projectId ? { projectId } : {}) }), [status, projectId]);
   const list = useQuantityChangeRequests(filter, page);
   const over = useOverContract(projectId || undefined, true);
+  // The list's own description (columns, filters, sort keys, group options, views, export) lives in one module
+  // so the list block (#3278) and this table read the same definition (#3284 phase A).
+  const listConfig = useMemo(() => quantityChangeListConfig({ t, projectOptions }), [t, projectOptions]);
 
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
@@ -59,7 +63,16 @@ const QuantityChanges: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         title={t('quantityChanges:title', 'Quantity change requests')}
-        action={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : undefined}
+        action={(
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportButton
+              rows={list.data?.rows ?? []}
+              columns={listConfig.export.columns}
+              entity={listConfig.export.entity}
+            />
+            {mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
+          </div>
+        )}
       />
 
       <div className="flex flex-wrap items-end gap-3">
@@ -133,13 +146,7 @@ const QuantityChanges: React.FC = () => {
                 rowHref={(r) => `/quantity-changes/${r.id}`}
                 onActivate={(r) => navigate(`/quantity-changes/${r.id}`)}
                 rowLabel={(r) => r.work_order_label}
-                columns={[
-                  { key: 'workOrder', header: t('quantityChanges:detail.workOrder', 'Work order'), kind: 'primary', size: 240, cell: (r) => r.work_order_label },
-                  { key: 'date', header: t('quantityChanges:list.date', 'Date'), kind: 'date', cell: (r) => formatDay(r.created_at) },
-                  { key: 'lines', header: t('quantityChanges:lines.title', 'Lines'), align: 'num', cell: (r) => t('quantityChanges:list.line', { count: r.line_count, defaultValue: '{{count}} lines' }) },
-                  { key: 'author', header: t('quantityChanges:list.author', 'Author'), cell: (r) => r.author_name ?? '—' },
-                  { key: 'status', header: t('quantityChanges:list.status', 'Status'), kind: 'status', size: 180, minSize: 180, cell: (r) => <StatusPill record="quantityChange" state={r.status} /> },
-                ]}
+                columns={listConfig.columns}
               />
             </div>
             {(page > 0 || list.data.hasMore) && (

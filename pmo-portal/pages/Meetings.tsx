@@ -12,7 +12,6 @@ import {
   useToast,
   Button,
   Icon,
-  StatusPill,
   Switch,
   type Column,
   type RowMenuItem,
@@ -24,9 +23,10 @@ import { useMeetingsPages, useMeetingMutations } from '@/src/hooks/useMeetings';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { trackFilterApplied } from '@/src/lib/analytics';
+import { ExportButton } from '@/src/components/export';
 import { useListReturn } from '@/src/hooks/useListReturn';
-import { formatClockTime, formatDay } from '@/src/lib/format';
 import type { MeetingListItem } from '@/src/lib/db/meetings';
+import { meetingColumns, meetingListConfig } from './meetings/list/meetingListConfig';
 
 /**
  * Meetings — the reverse-chronological list (#526, FR-MTG-028..030).
@@ -140,39 +140,8 @@ const Meetings: React.FC = () => {
   // `state === undefined` (the collection-empty case is the `state === 'empty'` branch below), so
   // a zero-match result there is always a filtered zero-match.
 
-  const columns: Column<MeetingListItem>[] = [
-    {
-      key: 'title',
-      header: t('meetings.columns.title', 'Meeting'),
-      cell: (m) => (
-        <span className="flex min-w-0 items-center gap-2" title={m.title}>
-          <span className={m.archived_at ? 'truncate font-semibold text-muted-foreground' : 'truncate font-semibold'}>
-            {m.title}
-          </span>
-          {m.archived_at && <StatusPill variant="neutral">{tMeetings('pill.archived', 'Archived')}</StatusPill>}
-        </span>
-      ),
-      exportValue: (m) => m.title,
-    },
-    {
-      key: 'occurred_at',
-      header: t('meetings.columns.when', 'When'),
-      cell: (m) => <span className={m.archived_at ? 'whitespace-nowrap text-muted-foreground' : 'whitespace-nowrap'}>{formatDay(m.occurred_at)}, {formatClockTime(new Date(m.occurred_at))}</span>,
-      exportValue: (m) => m.occurred_at,
-    },
-    {
-      key: 'project',
-      header: t('meetings.columns.project', 'Project'),
-      cell: (m) => <span className={m.archived_at ? 'truncate text-muted-foreground' : 'truncate'} title={m.project?.name}>{m.project ? projectDisplayName(m.project) : '—'}</span>,
-      exportValue: (m) => m.project?.name ?? '',
-    },
-    {
-      key: 'location',
-      header: t('meetings.columns.location', 'Location'),
-      cell: (m) => <span className={m.archived_at ? 'truncate text-muted-foreground' : 'truncate'}>{m.location ?? '—'}</span>,
-      exportValue: (m) => m.location ?? '',
-    },
-  ];
+  const columns: Column<MeetingListItem>[] = useMemo(() => meetingColumns(t, tMeetings), [t, tMeetings]);
+  const listConfig = useMemo(() => meetingListConfig({ t, tMeetings, projectOptions, currentUserId }), [t, tMeetings, projectOptions, currentUserId]);
 
   const rowMenu = (m: MeetingListItem): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
@@ -260,11 +229,20 @@ const Meetings: React.FC = () => {
     <ListPage
       title={t('meetings.title', 'Meetings')}
       primaryAction={
-        canCreate && state !== 'loading' && state !== 'empty' && (
-          <Button variant="primary" onClick={() => openRecord('/meetings/new')}>
-            <Icon name="plus" />
-            {t('meetings.actions.new', 'New meeting')}
-          </Button>
+        state !== 'loading' && state !== 'empty' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportButton
+              rows={rows}
+              columns={listConfig.export.columns}
+              entity={listConfig.export.entity}
+            />
+            {canCreate && (
+              <Button variant="primary" onClick={() => openRecord('/meetings/new')}>
+                <Icon name="plus" />
+                {t('meetings.actions.new', 'New meeting')}
+              </Button>
+            )}
+          </div>
         )
       }
       count={data && !isPending && !isError && !isPlaceholderData ? rows.length : undefined}
