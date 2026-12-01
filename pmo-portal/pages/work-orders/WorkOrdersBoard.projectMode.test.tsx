@@ -160,6 +160,8 @@ describe('project WorkOrdersBoard', () => {
   });
 
   it('keeps editing a draft BAST reachable from the project SPK list', async () => {
+    h.rows = [row('wo-1', 'Bridge work')];
+    h.orders = [h.orders[0]];
     h.acceptances = [{ id: 'bast-1', work_order_id: 'wo-1', status: 'Draft', prepared_by: 'pm-1', prepared_at: '2026-11-02T00:00:00Z', acceptance_date: '2026-11-01' }];
     renderBoard();
 
@@ -170,6 +172,8 @@ describe('project WorkOrdersBoard', () => {
   });
 
   it('keeps starting a claim from a confirmed BAST reachable from the project SPK list', async () => {
+    h.rows = [row('wo-1', 'Bridge work')];
+    h.orders = [h.orders[0]];
     h.acceptances = [{ id: 'bast-1', work_order_id: 'wo-1', status: 'Confirmed', prepared_by: 'pm-1', prepared_at: '2026-11-02T00:00:00Z', acceptance_date: '2026-11-01' }];
     renderBoard();
 

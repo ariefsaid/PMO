@@ -176,7 +176,7 @@ describe('Project Issues list (AC-3283)', () => {
     );
 
     expect(pageCalls.at(-1)?.projectId).toBe('p1');
-    expect(within(screen.getByTestId('list-page-header')).getByRole('heading', { name: 'Project incidents' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-header')).getByRole('heading', { name: 'Incidents' })).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'workOrder');
 

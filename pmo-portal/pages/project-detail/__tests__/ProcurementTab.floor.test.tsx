@@ -34,7 +34,10 @@ vi.mock('@/src/hooks/useErpPurchases', () => ({
 }));
 vi.mock('../ErpPurchasesSection', () => ({ ErpPurchasesSection: () => <section aria-label="erp purchases" /> }));
 vi.mock('../ErpJournalLinesSection', () => ({ ErpJournalLinesSection: () => <section aria-label="erp journal" /> }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => ({ data: null }) }));
+vi.mock('@/src/hooks/useProjects', () => ({
+  useProject: () => ({ data: null }),
+  useProjects: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/hooks/useProcurementDetail', () => ({
   useProcurementDetail: (id?: string) => {
     const found = (procState.data as Array<ReturnType<typeof makeRow>>).find((candidate) => candidate.id === id);
