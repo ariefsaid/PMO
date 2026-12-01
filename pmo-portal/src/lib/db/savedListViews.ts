@@ -14,35 +14,37 @@ import type { Json, Tables } from '@/src/lib/supabase/database.types';
 export type SavedViewSortDirection = 'asc' | 'desc';
 export type SavedViewLayout = 'table' | 'board' | 'calendar';
 
-export interface SavedViewSortSpec {
+// ⚑ TYPE ALIASES, deliberately not interfaces: a config value is stored as jsonb, so these must
+// stay assignable to `Json` — an interface has no implicit index signature and fails that check.
+export type SavedViewSortSpec = {
   field: string;
   direction: SavedViewSortDirection;
-}
+};
 
-export interface SavedViewGroupSpec {
+export type SavedViewGroupSpec = {
   field: string;
   direction?: SavedViewSortDirection;
-}
+};
 
-export interface SavedViewFilterSpec {
+export type SavedViewFilterSpec = {
   field: string;
   op: string;
   /** A JSON-serialisable value — config is stored as jsonb verbatim. */
   value?: Json;
-}
+};
 
 /**
  * The typed `config` jsonb. Stored and returned VERBATIM — this module never parses or reshapes
  * it; the list block (#3278) owns reading it into the toolbar. Extending a dimension is a
  * deliberate, additive change here so every stored view keeps applying.
  */
-export interface SavedViewConfig {
+export type SavedViewConfig = {
   filters?: SavedViewFilterSpec[];
   sort?: SavedViewSortSpec[];
   group?: SavedViewGroupSpec | null;
   columns?: string[];
   layout?: SavedViewLayout;
-}
+};
 
 /** The app's row projection: org_id/user_id are never read (RLS guarantees they are the caller's). */
 export type SavedListViewRow = Omit<
@@ -51,23 +53,28 @@ export type SavedListViewRow = Omit<
 > & { config: SavedViewConfig };
 
 /** Narrows a stored row to the projection: config is the app's typed shape, stored verbatim. */
-function toViewRow(row: Tables<'saved_list_views'>): SavedListViewRow {
+type StoredSavedListView = Pick<
+  Tables<'saved_list_views'>,
+  'id' | 'list_key' | 'name' | 'config' | 'created_at' | 'updated_at'
+>;
+
+function toViewRow(row: StoredSavedListView): SavedListViewRow {
   return { ...row, config: row.config as SavedViewConfig };
 }
 
 /** The fields a save supplies. */
-export interface SavedListViewInput {
+export type SavedListViewInput = {
   /** Which list the view belongs to (the list block's list identity, e.g. 'projects'). */
   listKey: string;
   name: string;
   config: SavedViewConfig;
-}
+};
 
 /** A rename and/or re-save of the view's config; only the fields present are written. */
-export interface SavedListViewPatch {
+export type SavedListViewPatch = {
   name?: string;
   config?: SavedViewConfig;
-}
+};
 
 /** Shape of a Postgrest/Postgres error we surface (only the fields we read). */
 interface PostgrestErrorLike {
