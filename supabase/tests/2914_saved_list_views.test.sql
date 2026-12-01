@@ -14,7 +14,7 @@
 -- Namespaced fixtures 29140000-…; one transaction, rolled back at the end.
 begin;
 create extension if not exists pgtap;
-select plan(22);
+select plan(23);
 
 -- ── Fixtures (inserted as table owner/superuser, bypassing RLS) ─────────────────────────────
 insert into organizations (id, name) values
