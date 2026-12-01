@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: [], isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: false, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: h.tasks, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderLists', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/hooks/useWorkOrderLists')>();
@@ -23,6 +24,7 @@ vi.mock('@/src/hooks/useWorkOrderLists', async (importOriginal) => {
   };
 });
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'pm-1' } }) }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false }) }));
 vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
@@ -36,7 +38,10 @@ const row = (id: string, title: string): DashboardRow => ({
   id, wo_number: id.toUpperCase(), title, status: 'Issued', project_id: 'p1', project_name: 'Site', end_date: null,
   disciplineIds: [], progress: null, billing: null, cost: null, openSteps: 0, late: 0,
 });
-const LocationProbe = () => <output data-testid="route-search">{useLocation().search}</output>;
+const LocationProbe = () => {
+  const location = useLocation();
+  return <output data-testid="route-search">{location.pathname}{location.search}</output>;
+};
 const renderBoard = (url = '/projects/p1/orders') => render(
   <MemoryRouter initialEntries={[url]}><LocationProbe /><WorkOrdersBoard projectId="p1" projectCurrency="USD" projectManagerId="pm-1" /></MemoryRouter>,
 );
@@ -69,6 +74,14 @@ describe('project WorkOrdersBoard', () => {
     expect(screen.queryByText('Bridge work')).not.toBeInTheDocument();
   });
 
+  it('keeps the SPK import action available when the project has no SPKs yet', () => {
+    h.rows = [];
+    h.orders = [];
+    renderBoard();
+
+    expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
+  });
+
   it('groups project SPKs by area and links each open-task count to the SPK filter', async () => {
     renderBoard();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'area');
@@ -85,7 +98,7 @@ describe('project WorkOrdersBoard', () => {
   it('keeps work-order edits reachable from the project SPK list', async () => {
     renderBoard();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for WO-1' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Row actions' })[0]);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit work order' }));
 
     expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/contract?wo=wo-1&action=edit');
