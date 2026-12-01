@@ -1,0 +1,250 @@
+/**
+ * The SPK list's block configuration (#3278 slice 2, map #3277).
+ *
+ * One component serves both places this list appears — the module list `/work-orders` and a
+ * project's SPK tab (`/projects/:projectId/orders`) — so its view lives here, not in either page.
+ * The assembled `ListPage` block owns the chrome; this module produces the props it takes: its view
+ * pills (the status bar the tab shipped with, plus the two exception views), its + Add filter
+ * chips, the reduction, the summary strip's figures and the import scope rule.
+ *
+ * Pure: no React state, no hooks. Money is formatted here with the app's formatter so a figure never
+ * re-implements money formatting.
+ */
+import type { TFunction } from 'i18next';
+import type { ListFilterDef, ListFilterValues } from '../lists/ListFilterChips';
+import type { ListSummaryConfig } from '@/src/components/ui/ListPageSummary';
+import type { StatusTranslate } from '@/src/lib/status/statusMap';
+import { statusLabel } from '@/src/lib/status/statusMap';
+import type { WorkOrderStatus } from '@/src/lib/db/workOrders';
+import type { DashboardRow } from '@/src/lib/workOrderDashboard';
+import { planVariance } from '@/src/lib/workOrderPlanVsActual';
+import type { ExactMoney } from '@/src/lib/projectFinances';
+import { formatTileMoney } from '@/src/lib/format';
+
+/** Per-person, per-list key for the column chooser (and the sort, once saved). */
+export const WORK_ORDERS_LIST_ID = 'work-orders';
+
+/** The status views, in the order the bar reads them: what is off track leads. */
+export const WORK_ORDER_STATUSES: readonly WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
+/** The two exception views. They are not statuses, so they carry no pill colour. */
+export const LATE_VIEW = 'late';
+export const OVER_VIEW = 'over';
+/** No view chosen: every row the reader may see. */
+export const ALL_VIEW = '';
+
+/** The URL parameters this list owns (`q` is the search). */
+export const WORK_ORDER_FILTER_KEYS = ['q', 'status', 'project', 'discipline'] as const;
+export type WorkOrderFilterKey = (typeof WORK_ORDER_FILTER_KEYS)[number];
+
+export interface WorkOrderListViewState {
+  q: string;
+  /** `''` (all) · `late` · `over` · a work order status. */
+  status: string;
+  /** `''` (all projects) · a project id. */
+  project: string;
+  /** `''` (all disciplines) · a discipline id. */
+  discipline: string;
+}
+
+export const EMPTY_WORK_ORDER_LIST_VIEW: WorkOrderListViewState = { q: '', status: '', project: '', discipline: '' };
+
+/** Direct cost above its planned budget: the work-order page's own variance rule. */
+export function isOverBudget(row: DashboardRow): boolean {
+  return Boolean(row.cost) && planVariance(row.cost!.plan, row.cost!.direct).state === 'over';
+}
+
+/** The rows the pills, the chips and the search keep. */
+export function applyWorkOrderListView(
+  rows: readonly DashboardRow[],
+  state: WorkOrderListViewState,
+): DashboardRow[] {
+  const q = state.q.trim().toLowerCase();
+  return rows.filter((row) => (
+    (!q || [row.wo_number, row.title, row.project_name].some((value) => value?.toLowerCase().includes(q)))
+    && (!state.status
+      || (state.status === LATE_VIEW ? row.late > 0
+        : state.status === OVER_VIEW ? isOverBudget(row)
+          : row.status === state.status))
+    && (!state.project || row.project_id === state.project)
+    && (!state.discipline || row.disciplineIds.includes(state.discipline))
+  ));
+}
+
+/** The projects in view, named, for the Project chip and the import scope rule below. */
+export function workOrderProjects(rows: readonly DashboardRow[]): [string, string][] {
+  return [...new Map(rows.map((row) => [row.project_id, row.project_name ?? row.project_id])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1]));
+}
+
+/** The disciplines actually in use, named — a discipline no row carries is not offered. */
+export function workOrderDisciplines(
+  rows: readonly DashboardRow[],
+  disciplines: readonly { id: string; name: string }[],
+): { id: string; name: string }[] {
+  const used = new Set(rows.flatMap((row) => row.disciplineIds));
+  return disciplines.filter((discipline) => used.has(discipline.id));
+}
+
+/**
+ * The + Add filter chips (Project where more than one is in view, Discipline where a row carries
+ * one). The chips themselves are the shared builder (`pages/lists/ListFilterChips.tsx`).
+ */
+export function workOrderFilterDefs(
+  t: TFunction,
+  options: {
+    projects: readonly [string, string][];
+    disciplines: readonly { id: string; name: string }[];
+    showProject: boolean;
+  },
+): ListFilterDef[] {
+  return [
+    ...(options.showProject && options.projects.length > 1
+      ? [{
+        key: 'project',
+        label: t('workOrders:all.filter.project', 'Project'),
+        kind: 'select' as const,
+        options: options.projects.map(([value, label]) => ({ value, label })),
+      }]
+      : []),
+    ...(options.disciplines.length > 0
+      ? [{
+        key: 'discipline',
+        label: t('workOrders:all.filter.discipline', 'Discipline'),
+        kind: 'select' as const,
+        options: options.disciplines.map((discipline) => ({ value: discipline.id, label: discipline.name })),
+      }]
+      : []),
+  ];
+}
+
+/** The chips' values for the filters in force. */
+export function workOrderFilterValues(state: WorkOrderListViewState): ListFilterValues {
+  const values: ListFilterValues = {};
+  if (state.project) values.project = state.project;
+  if (state.discipline) values.discipline = state.discipline;
+  return values;
+}
+
+/** The three groupings the list offers (map: Group is on every table). */
+export const WORK_ORDER_GROUPS = ['none', 'status', 'project', 'discipline'] as const;
+export type WorkOrderGroupMode = (typeof WORK_ORDER_GROUPS)[number];
+
+export function workOrderGroupOptions(
+  t: TFunction,
+  options: { showProject: boolean; showDiscipline: boolean },
+): { value: WorkOrderGroupMode; label: string }[] {
+  return [
+    { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
+    { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
+    ...(options.showProject ? [{ value: 'project' as const, label: t('workOrders:all.filter.project', 'Project') }] : []),
+    ...(options.showDiscipline ? [{ value: 'discipline' as const, label: t('workOrders:all.filter.discipline', 'Discipline') }] : []),
+  ];
+}
+
+/**
+ * The view pills: All, then Late, Over budget (only where cost is readable) and the four statuses.
+ * The tab's status bar, as pills.
+ */
+export function workOrderViewOptions(
+  t: TFunction,
+  tStatus: StatusTranslate,
+  options: { costShown: boolean },
+): { value: string; label: string }[] {
+  return [
+    { value: ALL_VIEW, label: t('common:ui.filterBar.all', 'All') },
+    { value: LATE_VIEW, label: t('workOrders:all.filter.late', 'Late') },
+    ...(options.costShown ? [{ value: OVER_VIEW, label: t('workOrders:all.filter.over', 'Over budget') }] : []),
+    ...WORK_ORDER_STATUSES.map((status) => ({ value: status as string, label: statusLabel('workOrder', status, tStatus) })),
+  ];
+}
+
+/**
+ * The summary strip over the rows in view (the project scope, never the search — a figure must not
+ * hide itself): the money the reader may see, then the two exception counts that filter the list.
+ * Money appears only when every billing figure in view is complete and in one currency; a second
+ * currency would need a second line per figure.
+ */
+export function workOrderSummaryConfig(
+  rows: readonly DashboardRow[],
+  t: TFunction,
+  options: {
+    canBilling: boolean;
+    costShown: boolean;
+    /** The view in force, so the figure that is applied reads as pressed. */
+    activeView: string;
+    onView: (view: string) => void;
+  },
+): ListSummaryConfig {
+  const billed = rows.map((row) => row.billing).filter((b): b is NonNullable<DashboardRow['billing']> => Boolean(b?.complete));
+  const currency = billed[0]?.currency;
+  const sum = (pick: (billing: NonNullable<DashboardRow['billing']>) => number) =>
+    billed.reduce((total, billing) => total + pick(billing), 0);
+
+  const figures = options.canBilling && currency && !billed.some((b) => b.currency !== currency)
+    ? [
+      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: formatTileMoney(sum((b) => b.orderNet), currency) },
+      { label: t('workOrders:all.tile.billed', 'Billed'), value: formatTileMoney(sum((b) => b.invoiced), currency) },
+      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: formatTileMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency) },
+    ]
+    : [];
+
+  const exceptions = [
+    { key: 'late', label: t('workOrders:all.tile.late', 'Late'), value: rows.filter((row) => row.late > 0).length, view: LATE_VIEW },
+    ...(options.costShown
+      ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget'), value: rows.filter(isOverBudget).length, view: OVER_VIEW }]
+      : []),
+  ].map((figure) => ({
+    key: figure.key,
+    label: figure.label,
+    value: figure.value,
+    testId: `work-orders-tile-${figure.key}`,
+    active: options.activeView === figure.view,
+    ariaLabel: figure.key === 'late'
+      ? t('workOrders:all.tile.lateShow', 'Show late work orders ({{count}})', { count: figure.value })
+      : t('workOrders:all.tile.overShow', 'Show work orders over budget ({{count}})', { count: figure.value }),
+    onClick: () => options.onView(options.activeView === figure.view ? ALL_VIEW : figure.view),
+  }));
+
+  return { exceptions, figures };
+}
+
+/**
+ * Import needs ONE project: a work order draws down that project's contract ceiling, so the wizard
+ * reads that project's currency, areas and contract lines. The project's SPK tab passes its id; the
+ * module list passes nothing and the Project chip supplies it. With neither, the Import item is
+ * absent rather than dead (stated exception, floor doc §3).
+ */
+export function workOrderImportProject(projectId: string | undefined, state: WorkOrderListViewState): string | null {
+  return projectId || state.project || null;
+}
+
+/** An exact-money figure (`string` in this codebase) as a comparable number, or null when unread. */
+const unitsOrNull = (value: ExactMoney | null | undefined): number | null => {
+  if (value === null || value === undefined) return null;
+  const units = Number(value);
+  return Number.isFinite(units) ? units : null;
+};
+
+/**
+ * The value a column sorts by, for the block's `sortTableRows`: a string, a number, or null (an
+ * unread figure), which the block always sorts to the bottom.
+ */
+export function workOrderSortValue(row: DashboardRow, key: string): string | number | null {
+  switch (key) {
+    case 'number': return (row.wo_number ?? row.title).toLowerCase();
+    case 'project': return (row.project_name ?? '').toLowerCase();
+    case 'status': return WORK_ORDER_STATUSES.indexOf(row.status);
+    case 'progress': return typeof row.progress === 'number' ? row.progress : null;
+    case 'cost': return unitsOrNull(row.cost?.direct);
+    case 'costBasis': {
+      if (!row.cost) return null;
+      const variance = planVariance(row.cost.plan, row.cost.direct);
+      return variance.state === 'over' ? unitsOrNull(variance.by) : unitsOrNull(row.cost.plan);
+    }
+    case 'value': return row.billing?.orderNet ?? null;
+    case 'billed': return row.billing?.invoiced ?? null;
+    case 'missing': return row.openSteps + row.late;
+    case 'end': return row.end_date;
+    default: return null;
+  }
+}
