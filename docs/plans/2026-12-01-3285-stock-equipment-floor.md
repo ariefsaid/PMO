@@ -150,17 +150,19 @@ on. Pager at the bottom (`page` in the URL) in the default view; the below-level
 worklist merged into the balances. Mobile card rebuilt per row. Empty / error / too-many states.
 
 **Lands.** Header: title + count, *Receive goods* primary, More movements in the record menu
-(now the block's secondary actions). Summary strip: the four figures click to filter (items →
-the item search, warehouses/central/site → the warehouse-kind filter). Toolbar: search (server),
-view pills (All / Below reorder / With zero stock), + Add filter chips (Warehouse, Tag), sort on
-every column (item, warehouse, quantity, free, reserved, average cost, value), Group by
-Warehouse or Item, Columns chooser (the per-data set: free/reserved/cost columns appear only
-when the server sends them), personal saved views, Export (the visible columns), pager at the
-bottom. Row actions stay (Request, Reserve) as row-level actions.
+(now the block's secondary actions). Summary strip: value of shown balances; the Central and Site
+figures apply the warehouse-kind filter, the slots/warehouse figures apply the warehouse filter;
+the item and warehouse counts are counts of what is already shown and do not filter. Toolbar:
+search (server), view pills (All / Below reorder / With zero stock), + Add filter chips (Warehouse,
+Tag, Warehouse kind), sort on every column the row carries (item, warehouse, quantity, average
+cost, value), Group by Warehouse or Item, Columns chooser (the per-data set: free/reserved/cost
+columns appear only when the server sends them), personal saved views, Export (the visible
+columns), pager at the bottom. Row actions stay (Request, Reserve) as row-level actions.
 
-**Exceptions.** None for the baseline. The below-level view keeps its own read (it merges the
-worklist into the balances in the browser) — the block's view pill switches it, no separate
-page.
+**Exceptions.** No baseline control is missing. The two count figures (items, warehouses) do not
+filter: each counts the rows the list is already showing, so narrowing by it would only repeat the
+same number. The below-level view keeps its own read (it merges the worklist into the balances in
+the browser) — the block's view pill switches it, no separate page.
 
 ### `/stock/documents` — Documents (`pages/stock/StockDocuments.tsx`)
 
@@ -312,3 +314,27 @@ collection. Written down.
 - `pmo-portal/src/lib/lists/listDefinition.ts` — the shared shape both read, so the block takes
   one config and the same floor test covers every page.
 - Role-job tests, one per page, per job role (`*.jobrole.test.tsx`).
+
+## Phase B — how each page moves onto the block
+
+Waiting on #3278 (list block) and #3279 (record shell). The config already carries everything the
+block asks for, so the move per page is wiring, not redesign:
+
+1. Replace the page's `ListPage` + hand-built toolbar with the block, passing
+   `STOCK_LISTS.<id>` / `EQUIPMENT_LISTS.<id>`, the rows, the `Column<Row>[]` the page already
+   builds (they carry `exportValue`), and the page's own query state.
+2. Search: on-hand keeps its server read (`p_search`, debounced through `useDebouncedUrlFilters`);
+   the other three paged lists (documents, ledger, usage standards) search the loaded rows and say
+   so in "showing n of N" until the read gains a text argument.
+3. Filters keep their URL keys (`useUrlFilters` / `useDebouncedUrlFilters` stay the writers), so
+   every current deep link still resolves; `presets` become view pills over the same keys.
+4. Column chooser: the per-data columns (free, reserved, average cost, value, request, reserve;
+   guard cover vs cost; the ledger's export-only `when`) stay in the list but render only when the
+   data carries them — never a fabricated zero.
+5. Export: the Export & import menu's Export uses the page's `Column<Row>[]` (with `exportValue`)
+   and `exportEntity`; Import appears only where `importEntity` is set (Assets and the machines
+   screen, both on the one `equipmentAsset` importer from #3268).
+6. Every `exceptions` entry is rendered as the block's stated exception (a disabled control with
+   its reason, or no control and the reason in the page's one help), never silently absent.
+7. The role-job tests in this branch are the acceptance gate: they sign in as each page's job role,
+   find, narrow and export (or state the exception); they go green as each page lands on the block.

@@ -5,7 +5,7 @@
  * the order a person acts on them, worst exposure first) still hold in the config.
  */
 import { describe, it, expect } from 'vitest';
-import { missingBaseline } from '@/src/lib/lists/listDefinition';
+import { missingBaseline, type ListDefinition } from '@/src/lib/lists/listDefinition';
 import { STOCK_LISTS, STOCK_PAGE_KINDS } from './stockLists';
 import stockEn from '@/public/locales/en/stock.json';
 import statusEn from '@/public/locales/en/status.json';
@@ -15,6 +15,9 @@ import type { BelowReorderRow } from '@/src/lib/db/stockReorder';
 import type { StockDocumentListRow } from '@/src/lib/db/stockDocuments';
 import type { UsageStandardRow } from '@/src/lib/db/usageStandards';
 import type { StockTransfer } from '@/src/lib/db/stockTransfers';
+
+/** Every definition as one shape: none of the fields the floor checks mention the row type. */
+const DEFINITIONS = Object.entries(STOCK_LISTS) as Array<[keyof typeof STOCK_LISTS, ListDefinition<never>]>;
 
 const BUNDLES: Record<string, unknown> = { stock: stockEn, status: statusEn, usageStandards: usageStandardsEn };
 const resolve = (key: string): unknown => {
@@ -79,13 +82,13 @@ describe('every Stock page of #3285 is mapped', () => {
   });
 
   it('hands the block the whole baseline on every collection, or a stated reason', () => {
-    for (const [id, definition] of Object.entries(STOCK_LISTS)) {
+    for (const [id, definition] of DEFINITIONS) {
       expect(missingBaseline(definition), id).toEqual([]);
     }
   });
 
   it('names only labels that exist in the reader’s bundle', () => {
-    for (const [id, definition] of Object.entries(STOCK_LISTS)) {
+    for (const [id, definition] of DEFINITIONS) {
       for (const key of labelKeys(definition)) {
         expect(resolve(key), `${id} → ${key}`).toBeTypeOf('string');
       }
@@ -93,14 +96,14 @@ describe('every Stock page of #3285 is mapped', () => {
   });
 
   it('opens on a sort it actually offers, and every collection can be grouped and columned', () => {
-    for (const [id, definition] of Object.entries(STOCK_LISTS)) {
+    for (const [id, definition] of DEFINITIONS) {
       if (definition.sorts.length > 0) expect(definition.sorts.map((s) => s.key), id).toContain(definition.defaultSort);
       if (definition.kind === 'collection') expect(definition.columns.length, id).toBeGreaterThan(0);
     }
   });
 
   it('states a row predicate for every filter that narrows the loaded rows', () => {
-    for (const [id, definition] of Object.entries(STOCK_LISTS)) {
+    for (const [id, definition] of DEFINITIONS) {
       for (const filter of definition.filters) {
         if ((filter.appliesTo ?? 'rows') === 'rows') expect(filter.matches, `${id} → ${filter.key}`).toBeTypeOf('function');
       }

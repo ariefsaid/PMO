@@ -64,7 +64,7 @@ describe('AC-3285 Equipment Availability — the Equipment Manager’s job', () 
     renderPage();
     // Finds it: the machines are on the status grid and the month's figures are read for them.
     expect(screen.getByRole('combobox', { name: 'Status of EQU-1' })).toBeInTheDocument();
-    expect(await screen.findByText('Below target')).toBeInTheDocument();
+    expect((await screen.findAllByText('Below target')).length).toBeGreaterThan(0);
     expect(h.metricIds).toEqual(['a1', 'a2']);
 
     // Reads it as the worst machine first: the 42% availability leads the 98%.

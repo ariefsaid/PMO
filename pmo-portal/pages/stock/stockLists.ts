@@ -59,6 +59,12 @@ const ON_HAND: ListDefinition<StockOnHandRow> = {
       key: 'tag', urlKey: 'tag', labelKey: 'stock:onHand.filters.tag', kind: 'select', optionsFromData: true,
       matches: (r, value) => r.tagName === value,
     },
+    {
+      // The summary strip's Central and Site figures apply this one, so a figure click narrows the same list.
+      key: 'kind', urlKey: 'kind', labelKey: 'stock:onHand.columns.warehouse', kind: 'select',
+      options: (['central', 'site', 'yard', 'staging', 'vendor'] as const).map((k) => ({ value: k, labelKey: `stock:setup.kinds.${k}` })),
+      matches: (r, value) => r.warehouseKind === value,
+    },
   ],
   // Today's two checkboxes are named views, not chips: each one changes the read itself.
   presets: [

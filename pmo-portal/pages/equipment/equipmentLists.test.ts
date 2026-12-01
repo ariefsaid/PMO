@@ -4,11 +4,14 @@
  * control, why the baseline does not apply; every label exists in the reader's bundle.
  */
 import { describe, it, expect } from 'vitest';
-import { BASELINE_CONTROLS, missingBaseline } from '@/src/lib/lists/listDefinition';
+import { BASELINE_CONTROLS, missingBaseline, type ListDefinition } from '@/src/lib/lists/listDefinition';
 import { EQUIPMENT_LISTS, EQUIPMENT_PAGE_KINDS } from './equipmentLists';
 import equipmentEn from '@/public/locales/en/equipment.json';
 import equipmentPlansEn from '@/public/locales/en/equipmentPlans.json';
 import type { EquipmentAssetRow } from '@/src/lib/db/equipment';
+
+/** Every definition as one shape: none of the fields the floor checks mention the row type. */
+const DEFINITIONS = Object.entries(EQUIPMENT_LISTS) as Array<[keyof typeof EQUIPMENT_LISTS, ListDefinition<never>]>;
 
 const BUNDLES: Record<string, unknown> = { equipment: equipmentEn, equipmentPlans: equipmentPlansEn };
 const resolve = (key: string): unknown => {
@@ -44,13 +47,13 @@ describe('every Equipment page of #3285 is mapped', () => {
   });
 
   it('hands the block the whole baseline on the collection, or a stated reason', () => {
-    for (const [id, definition] of Object.entries(EQUIPMENT_LISTS)) {
+    for (const [id, definition] of DEFINITIONS) {
       expect(missingBaseline(definition), id).toEqual([]);
     }
   });
 
   it('states every baseline control it does not offer, on each line list and tool', () => {
-    for (const [id, definition] of Object.entries(EQUIPMENT_LISTS)) {
+    for (const [id, definition] of DEFINITIONS) {
       if (definition.kind === 'collection') continue;
       const excepted = new Set(definition.exceptions.map((e) => e.control));
       for (const control of BASELINE_CONTROLS) {
@@ -62,7 +65,7 @@ describe('every Equipment page of #3285 is mapped', () => {
   });
 
   it('names only labels that exist in the reader’s bundle', () => {
-    for (const [id, definition] of Object.entries(EQUIPMENT_LISTS)) {
+    for (const [id, definition] of DEFINITIONS) {
       for (const key of labelKeys(definition)) {
         expect(resolve(key), `${id} → ${key}`).toBeTypeOf('string');
       }

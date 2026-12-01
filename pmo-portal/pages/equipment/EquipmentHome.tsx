@@ -9,6 +9,7 @@ import { useEquipmentAssetPages } from '@/src/hooks/useEquipment';
 import { useEquipmentPlanSettings } from '@/src/hooks/useEquipmentPlans';
 import { LIST_LIMIT } from '@/src/lib/db/equipment';
 import { AssetFormModal } from './AssetFormModal';
+import { EquipmentAssetImport } from './EquipmentAssetImport';
 import { EquipmentTargetsProvider } from './EquipmentTargets';
 import { MachineStatusSection } from './MachineStatusSection';
 import EquipmentUsagePage from './EquipmentUsage';
@@ -36,7 +37,8 @@ const MachinesView: React.FC = () => {
       title={t('equipment:usage.title', 'Equipment')}
       count={assets.total}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
-        <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button>
+        <span className="flex flex-wrap items-center gap-2"><EquipmentAssetImport onImported={() => void assets.refetch()} />
+        <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:home.newEquipment', 'New equipment')}</Button></span>
       </CanWrite>}
     >
       <nav aria-label={t('equipment:home.links', 'Equipment pages')} className="mb-6 flex flex-wrap gap-2">

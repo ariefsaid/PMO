@@ -48,6 +48,8 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer' as Role, effectiveRole: 'Engineer' as Role }) }));
 vi.mock('./EquipmentUsage', () => ({ default: () => <div>Hours log page</div> }));
+// #3268's importer has its own proof in EquipmentAssetImport.test.tsx; here the header must simply offer it.
+vi.mock('./EquipmentAssetImport', () => ({ EquipmentAssetImport: ({ onImported }: { onImported: () => void }) => <button onClick={onImported}>Import</button> }));
 
 import EquipmentHome from './EquipmentHome';
 

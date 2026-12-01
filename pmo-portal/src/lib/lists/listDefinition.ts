@@ -98,10 +98,16 @@ export interface ListDefinition<Row> {
 }
 
 /**
+ * What `missingBaseline` reads: none of these fields mention the row type, so every list
+ * definition (whatever its row) can be checked without casting.
+ */
+export type ListBaseline = Pick<ListDefinition<never>, 'kind' | 'search' | 'filters' | 'sorts' | 'groups' | 'columns' | 'exportEntity' | 'exceptions'>;
+
+/**
  * The controls this list neither offers nor states as an exception. Empty for a page that keeps
  * the floor; a page that drops a baseline control must say why.
  */
-export function missingBaseline<Row>(definition: ListDefinition<Row>): ListControl[] {
+export function missingBaseline(definition: ListBaseline): ListControl[] {
   const excepted = new Set(definition.exceptions.map((e) => e.control));
   const offered: Record<(typeof BASELINE_CONTROLS)[number], boolean> = {
     search: definition.search !== null,
