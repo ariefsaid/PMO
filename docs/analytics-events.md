@@ -60,8 +60,8 @@ already defined with one (`empty_state_seen`).
 | Event | Purpose | Boundary | Safe properties |
 |---|---|---|---|
 | `demo_persona_selected` | Demo persona interest | `LoginPage` | `persona_role`, `demo_audience`, `demo_account` |
-| `app_route_viewed` | Navigation interest | `AnalyticsProvider` (every route change) | `route`, `module`, `role` |
-| `route_first_data` | Real-user page speed | `AnalyticsProvider` (`useRouteFirstData`, once per navigation) | `route` (pattern), `duration_ms`, `temperature` (`cold` first load / `warm`), `timed_out` (true: still loading at the 15 s cap, duration = cap), `abandoned` (true: left before settling, duration = elapsed) |
+| `app_route_viewed` | Navigation interest | `AnalyticsProvider` (every route change) | `route` (pattern), `nav_group`, `module`, `page_type`, `section`, `panel`, `role` |
+| `route_first_data` | Real-user page speed | `AnalyticsProvider` (`useRouteFirstData`, once per navigation) | `route` (pattern), `duration_ms`, `temperature` (`cold` first load / `warm`), `timed_out` (true: still loading at the 15 s cap, duration = cap), `abandoned` (true: left before settling, duration = elapsed); the map's `nav_group`, `module`, `page_type`, `section` and `panel` ride along as the slow-open attribution forwards them (`pageContext.ts`) |
 | `auth_login_succeeded` | Activation / session start | `AuthProvider` / `LoginPage` / `UpdatePasswordPage` | `method` |
 | `auth_login_failed` | Demo / auth friction | same as above | `method`, `reason_code` |
 | `auth_logout_succeeded` | Session end | `AuthProvider.signOut` | *(none — role rides the super-property)* |
