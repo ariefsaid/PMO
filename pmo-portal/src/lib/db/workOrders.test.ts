@@ -241,7 +241,8 @@ describe('reads', () => {
     h.result.value = { data: null, error: null };
     await expect(getWorkOrder('wo-1')).resolves.toBeNull();
     expect(h.calls.maybeSingle).toBe(1);
-    expect(h.calls.selectArgs).toEqual(['*']);
+    // #3249: the record read names the project and the counts it carries, in the one request.
+    expect(h.calls.selectArgs[0]).toContain('project:projects!work_orders_project_id_fkey');
   });
 
   it('surfaces a read failure as an AppError carrying the Postgres code', async () => {
