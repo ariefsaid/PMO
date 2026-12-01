@@ -263,6 +263,7 @@
       "status": "Status",
       "allStatuses": "Semua status"
     },
+    "search": "Cari nomor dokumen",
     "loadMore": "Muat lebih banyak",
     "states": {
       "empty": "Belum ada dokumen stok",

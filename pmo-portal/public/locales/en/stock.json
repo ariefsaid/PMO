@@ -263,6 +263,7 @@
       "status": "Status",
       "allStatuses": "All statuses"
     },
+    "search": "Search document number",
     "loadMore": "Load more",
     "states": {
       "empty": "No stock documents yet",
