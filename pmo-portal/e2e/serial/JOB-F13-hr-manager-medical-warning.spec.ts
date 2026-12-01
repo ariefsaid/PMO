@@ -44,9 +44,9 @@ test('JOB-F13 a medical check 14 days from expiry warns the HR officer and the c
 
     // 1. The HR officer opens People -> Expiring documents and sees the check with its date.
     await hrOfficer.signIn(page);
-    await page.goto('/administration/people');
+    await page.goto('/people');
     await page.getByTestId('people-expiring-link').click();
-    await expect(page).toHaveURL(/\/equipment\/expiring$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/expiring-documents$/, { timeout: 15_000 });
     const row = page.getByRole('row', { name: new RegExp(personName) });
     await expect(row).toBeVisible({ timeout: 20_000 });
     await expect(row).toContainText(typeName);

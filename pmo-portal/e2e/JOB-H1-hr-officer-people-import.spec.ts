@@ -46,7 +46,7 @@ test('JOB-H1 HR officer imports new people from a spreadsheet while skipping inv
 
     // 1. HR officer opens People and uploads the mixed workbook.
     await hrOfficer.signIn(page);
-    await page.goto('/administration/people');
+    await page.goto('/people');
     await page.getByRole('button', { name: 'Import people' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/choose an \.xlsx file/i).setInputFiles({

@@ -209,6 +209,10 @@
       "reason": "settings"
     },
     {
+      "table": "stock_material_categories",
+      "reason": "config"
+    },
+    {
       "table": "stock_tags",
       "reason": "config"
     },

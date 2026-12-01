@@ -811,23 +811,51 @@ const ProcurementDetails: React.FC = () => {
         { label: p.title },
       ];
 
+  // Inspection reads the record through the shared shell's Overview · Files strip: the case timeline
+  // and the read-only ledger (ProcurementLedger gates every capture/record affordance behind canWrite),
+  // never the record's write chrome. Other tab params land on Overview.
+  const inspectionTab: ProcTab = tab === 'files' ? 'files' : 'overview';
   if (inspectionOnly) return <FigureScope>
     <RecordShell
       trail={trail}
       header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
         {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
       </RecordHeader>}
-      items={[{ value: 'overview', label: t('procurementRecord:tabs.overview', 'Overview') }]}
-      value="overview"
-      onChange={() => {}}
+      items={procTabs.filter((item) => item.value === 'overview' || item.value === 'files')}
+      value={inspectionTab}
+      onChange={setTab}
       ariaLabel={t('procurementDetail.tabsLabel', 'Procurement sections')}
       idBase="procurement-detail"
       back={{ label: t('procurementDetail.backToProcurement', 'Procurement'), onBack: goBack, phoneOnly: false }}
     >
-      <RecordStack>
-        <TimelineWithOrders procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={false} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
-        {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
-      </RecordStack>
+      <div
+        role="tabpanel"
+        id={tabPanelId('procurement-detail', inspectionTab)}
+        aria-labelledby={tabId('procurement-detail', inspectionTab)}
+        data-testid={`procurement-tabpanel-${inspectionTab}`}
+        className="pt-4 md:pt-6"
+      >
+        {inspectionTab === 'files' ? (
+          <RecordStack>
+            <ProcurementLedger
+              mayOrderPurchases={mayOrderByRole}
+              detail={p}
+              rows={ledgerRows}
+              procurementId={p.id}
+              uploadedById={currentUserId}
+              canWrite={false}
+              vendorMissing={!p.vendor_id}
+              isApprover={isApprover}
+              firstDocumentKinds={[]}
+            />
+          </RecordStack>
+        ) : (
+          <RecordStack>
+            <TimelineWithOrders procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={false} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
+            {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
+          </RecordStack>
+        )}
+      </div>
     </RecordShell>
   </FigureScope>;
 
