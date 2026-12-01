@@ -20,10 +20,14 @@ if [ "$k" = 1 ]; then cd ~/PMO; else
   cd ~/slots/s$k
   export PMO_DB_LOCK=~/.pmo-db-s$k.lock PMO_E2E_DB_CONTAINER=supabase_db_pmo-s$k PMO_E2E_SUPABASE_PORT=6${k}321
 fi
+# Each slot owns its app ports: e2e-local.sh picks a free port at start but binds it only after the build,
+# so two slots building at once both chose :3000. Slot 1 keeps :3000 (auth-email journeys need it).
+export E2E_PORT="${E2E_PORT:-$((3000 + (k - 1) * 10))}" E2E_CONSENT_PORT="${E2E_CONSENT_PORT:-$((3100 + (k - 1) * 10))}"
 echo "[test-box] slot $k ($(pwd))" >&2
 git fetch -q origin "$b"
 git checkout -q -f --detach FETCH_HEAD
 git clean -qfd -e node_modules -e .env.local
+rm -rf .tsbuild  # gitignored TypeScript build cache: another branch's state would leak into tsc -b
 [ "$k" = 1 ] || sed -i -e "s/^project_id = .*/project_id = \"pmo-s$k\"/" -e "s/= 543\([0-9][0-9]\)/= 6${k}3\1/" supabase/config.toml
 # npm ci wipes node_modules (minutes on a loaded box): only when the lockfile changed.
 h=$(sha1sum pmo-portal/package-lock.json | cut -c1-40)
@@ -32,7 +36,8 @@ h=$(sha1sum pmo-portal/package-lock.json | cut -c1-40)
 case "$kind" in
   unit) cd pmo-portal && npx vitest run "$@" ;;
   db)   scripts/with-db-lock.sh bash -o pipefail -c 'supabase db reset 2>&1 | tail -3 && supabase test db "$@" 2>&1 | tail -60' _ "$@" ;;
-  e2e)  E2E_WORKERS="${E2E_WORKERS:-4}" scripts/e2e-local.sh --reset "$@" ;;
+  # Built app by default, as CI runs it: a cold dev server's first compile missed a 30 s setup timeout (1 Dec).
+  e2e)  E2E_SERVER="${E2E_SERVER:-build}" E2E_WORKERS="${E2E_WORKERS:-4}" scripts/e2e-local.sh --reset "$@" ;;
   run)  "$@" ;;
   *)    echo "unknown kind: $kind (unit|db|e2e|run)" >&2; exit 2 ;;
 esac
