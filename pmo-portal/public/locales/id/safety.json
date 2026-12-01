@@ -25,6 +25,8 @@
   },
   "checklist": {
     "allYes": "Jawab semua ya",
+    "allYesPending": "Menjawab…",
+    "allYesPartial_other": "Tidak dapat menjawab {{count}} pertanyaan. Coba lagi.",
     "answer": {
       "no": "Tidak",
       "not_applicable": "Tidak berlaku",

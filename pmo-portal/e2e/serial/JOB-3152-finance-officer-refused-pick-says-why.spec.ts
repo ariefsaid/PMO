@@ -3,8 +3,9 @@
  * JOB-3152 — a refused file pick says why (#3152), worded from the issue's acceptance script: the
  * finance officer creates the claim's invoice document record and attaches the file through the
  * screen; the settings read has failed (the under-load state the issue was found in), so the pick
- * is refused. The upload "says why it did not". Goal oracle: the refusal sentence is on screen and
- * the record exists. Before the fix the file vanished with no message at all.
+ * is refused. The upload "says why it did not" — and (quality Q2) the dialog stays open with no
+ * "Document added" success, because the row exists but its file never landed. Goal oracle: the
+ * refusal sentence is on screen and the record exists. Before the fix the file vanished silently.
  */
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from '../support/jobFixtures';
@@ -40,8 +41,11 @@ test('JOB-3152 the finance officer is told why the claim file was not stored', a
     await dialog.getByLabel(/^Title/).fill(`${run} invoice`);
     await dialog.getByLabel('File').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
     await dialog.getByRole('button', { name: 'Add document', exact: true }).click();
-    // Goal oracle: the refusal sentence is shown, and the record itself was created.
+    // Goal oracle: the refusal sentence is shown, the record itself was created, and the dialog stays
+    // open with no "Document added" success — a refused attach never reads as done (quality Q2).
     await expect(page.getByRole('alert').filter({ hasText: 'Could not tell where to store files yet. Wait a moment and try again.' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Document added' })).toHaveCount(0);
     await expect(page.getByText(`${run} invoice`).first()).toBeVisible();
   } finally {
     if (featureBefore) ok('m365 feature restore', await svc.from('org_features').update({ enabled: featureBefore.enabled }).eq('org_id', ORG_ID).eq('feature_key', 'm365_integration'));

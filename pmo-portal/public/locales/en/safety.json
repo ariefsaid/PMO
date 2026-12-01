@@ -25,6 +25,9 @@
   },
   "checklist": {
     "allYes": "Answer all yes",
+    "allYesPending": "Answering…",
+    "allYesPartial_one": "Could not answer {{count}} question. Try again.",
+    "allYesPartial_other": "Could not answer {{count}} questions. Try again.",
     "answer": {
       "no": "No",
       "not_applicable": "Not applicable",
