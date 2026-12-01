@@ -2680,7 +2680,8 @@
         "crm": "Sales",
         "delivery": "Delivery",
         "finance": "Finance",
-        "workforce": "My work"
+        "workforce": "My work",
+        "hr": "HR"
       },
       "myViews": "My Views",
       "primaryNavigation": "Primary navigation",

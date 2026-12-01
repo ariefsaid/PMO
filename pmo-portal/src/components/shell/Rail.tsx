@@ -9,6 +9,7 @@ import { UserRole } from '@/types';
 import { cn } from '@/src/components/ui/cn';
 import { Icon, type IconName } from '@/src/components/ui/icons';
 import { useLeaveEnabled } from '@/src/hooks/useLeave';
+import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { useSafetyMenuOn } from '@/src/hooks/useSafetyDays';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
@@ -93,9 +94,16 @@ export const ALL_ITEMS: NavItem[] = [
   // #1522: every member reads site reports; entry and validation gate by role inside the pages.
   { to: '/site-reports', text: 'Site reports', icon: 'reports', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // #2528: crews, roster and attendance — every member reads; writes gate by role (and field controller) inside the page.
-  { to: '/crews', text: 'Crews', icon: 'user', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
+  // #3275: the HR group. People is the register itself, formerly buried in Administration (#2542).
+  { to: '/people', text: 'People', icon: 'user', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
+  { to: '/crews', text: 'Crews', icon: 'grid', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // #2708: leave and sick requests — only where the organisation switched them on (`leaveEnabled`).
-  { to: '/leave', text: 'Leave', icon: 'clock', group: 'Delivery', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
+  { to: '/leave', text: 'Leave', icon: 'clock', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
+  // #2707/#3275: the cleared-for-site checklist, shown only where the organisation switched clearance on
+  // (the org switch is applied in `visibleNavItems`, like Leave and Safety).
+  { to: '/clearance', text: 'Clearance', icon: 'lock', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
+  // #2527: documents for people and equipment expiring in the next 30 days (and what already has).
+  { to: '/expiring-documents', text: 'Expiring documents', icon: 'alert', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // Without CRM, PM and Finance keep their supplier doorway in the Delivery group.
   { to: '/companies?type=Vendor', text: 'Suppliers', icon: 'companies', group: 'Delivery', unlessFeature: 'crm', roles: [UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
   // Incidents is visible to EVERY role — any member may file an incident (rbac-visibility.md §A/§G).
@@ -143,6 +151,7 @@ const NAV_PERMISSION: Partial<Record<string, [Action, Entity]>> = {
   '/finance/statements': ['view', 'financialStatements'],
   '/journals': ['view', 'journal'],
   '/imprest': ['view', 'imprestFloat'],
+  '/clearance': ['view', 'personClearance'],
 };
 
 const NAV_GROUPS: NavigationGroup[] = [...new Set(ALL_ITEMS.flatMap(({ group }) => group ? [group] : []))];
@@ -223,6 +232,8 @@ export interface NavVisibility {
   hasEligibleTimesheets: boolean;
   /** #2708: the organisation switched leave requests on. Absent means off, so the entry stays out. */
   leaveEnabled?: boolean;
+  /** #3275: the organisation switched the clearance checklist on. Absent means off, so the entry stays out. */
+  clearanceEnabled?: boolean;
   /** roles-that-decide FR-RTD-009: the person orders by built-in role (the database gate), so Procurement is theirs too. */
   mayOrderPurchases?: boolean;
   /** The organisation switched the safety module on. Absent means off, so the entry stays out. */
@@ -236,13 +247,13 @@ export interface NavVisibility {
  * so the two never disagree about what a role may reach.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- pure gate shared with the phone bar
-export function visibleNavItems({ role, realRole, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, safetyEnabled, mayOrderPurchases, may }: NavVisibility): NavItem[] {
+export function visibleNavItems({ role, realRole, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may }: NavVisibility): NavItem[] {
   return ALL_ITEMS.filter(
     (i) => (i.realRoleOnly
       ? realRole !== null && i.roles.includes(role) && i.roles.includes(realRole)
       : (i.roles.includes(role) || (i.to === '/approvals' && hasEligibleTimesheets)
          || (i.to === '/procurement' && mayOrderPurchases === true && role === realRole))) && (!i.feature || featureEnabled(i.feature)) && (!i.unlessFeature || !featureEnabled(i.unlessFeature)) && (i.to !== '/finance/statements' || canViewStatements),
-  ).filter((i) => i.to !== '/views' || userViewsEnabled).filter((i) => i.to !== '/leave' || leaveEnabled === true).filter((i) => i.to !== '/safety' || safetyEnabled === true)
+  ).filter((i) => i.to !== '/views' || userViewsEnabled).filter((i) => i.to !== '/leave' || leaveEnabled === true).filter((i) => i.to !== '/clearance' || clearanceEnabled === true).filter((i) => i.to !== '/safety' || safetyEnabled === true)
     .filter((i) => { const gate = NAV_PERMISSION[i.to]; return !may || !gate || may(gate[0], gate[1]); })
     .map((item) => item.to === '/imprest' && (role === UserRole.Finance || role === UserRole.Executive) ? { ...item, group: 'Finance' as const } : item);
 }
@@ -325,6 +336,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const agentAssistantEnabled = useFeature('agent_assistant');
   const leaveEnabled = useLeaveEnabled(afterFirstData);
   const safetyEnabled = useSafetyMenuOn(afterFirstData);
+  // #3275: clearance joins the rail only where the organisation switched its checklist on.
+  const clearanceEnabled = useOrgSwitch('clearance', afterFirstData).data === true;
   const terms = useTerms();
   // The person's function (HR, safety, stock…) orders the menu by what they do daily; absent for a legacy account.
   const authCtx = useContext(AuthContext);
@@ -400,7 +413,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       return true;
     };
     reveal();
-  }, [location.pathname, location.search, role, userViews?.length, safetyEnabled, leaveEnabled, railFeatureShape, collapsedGroups, railActiveOverride, mayOrderPurchases, canViewStatements, hasEligibleTimesheets, functionKey]);
+  }, [location.pathname, location.search, role, userViews?.length, safetyEnabled, leaveEnabled, clearanceEnabled, railFeatureShape, collapsedGroups, railActiveOverride, mayOrderPurchases, canViewStatements, hasEligibleTimesheets, functionKey]);
   useLayoutEffect(() => {
     const region = scrollRegionRef.current;
     if (!region) return;
@@ -426,7 +439,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
 
   if (!role) return null;
 
-  const items = visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, safetyEnabled, mayOrderPurchases, may });
+  const items = visibleNavItems({ role, realRole: realRoleValue, featureEnabled, canViewStatements, userViewsEnabled, hasEligibleTimesheets, leaveEnabled, clearanceEnabled, safetyEnabled, mayOrderPurchases, may });
   const currentGroup = items.find((item) =>
     item.group && (pathInItem(location.pathname, item.to) || railParentForPath(location.pathname) === item.to),
   )?.group;
@@ -466,8 +479,11 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     '/safety': t('safety:summary.title', 'Safety summary'),
     '/finance/billing-board': t('finance:billingBoard.title', 'Billing board'),
     '/site-reports': t('siteReport:nav', 'Site reports'),
+    '/people': t('administration:people.navLabel', 'People'),
     '/crews': t('crews:nav.crews', 'Crews'),
     '/leave': t('crews:leave.title', 'Leave'),
+    '/clearance': t('administration:clearance.navLabel', 'Clearance'),
+    '/expiring-documents': t('equipment:nav.expiring', 'Expiring documents'),
     '/finance': t('financeHub:nav.finance', 'Finance'),
     '/finance/receivables': t('financeHub:hub.receivables', 'Receivables'),
     '/finance/payables': t('financeHub:hub.payables', 'Payables'),
@@ -506,6 +522,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
     Delivery: t('shell.rail.group.delivery', 'Delivery'),
     Sales: t('shell.rail.group.crm', 'Sales'),
     Finance: t('shell.rail.group.finance', 'Finance'),
+    HR: t('shell.rail.group.hr', 'HR'),
   };
   const renderLabel = (item: NavItem) => {
     const label = navLabels[item.to] ?? item.text;
@@ -674,18 +691,8 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         <div className="relative min-h-0 flex-1">
           <div ref={scrollRegionRef} data-rail-scroll-region onFocusCapture={event => event.target.scrollIntoView?.({ block: "nearest" })} className={cn('min-h-0 h-full overflow-y-auto p-2.5', inDrawer && 'pt-4')}>
             {items.filter((item) => item.to === '/').map(renderItem)}
-            {/* HR's own desk: the people register first, not the last line behind Administration. */}
-            {functionKey === 'hr' && may('view', 'person') && (
-              <NavLink
-                to="/administration/people"
-                onClick={onNavigate}
-                className={({ isActive }: { isActive: boolean }) =>
-                  cn(NAV_LINK_BASE, isActive ? 'bg-nav-selected-surface font-semibold text-nav-active-text' : 'text-foreground hover:bg-surface-hover')}
-              >
-                <Icon name="user" />
-                <span>{t('administration:people.navLabel', 'People')}</span>
-              </NavLink>
-            )}
+            {/* #3275: the people register is a real HR destination now (People in the HR group), not a
+                shortcut pinned above the groups. */}
             {groupOrderForRole(role, functionKey).map((group) => {
               const groupItems = items.filter((i) => i.group === group)
                 .sort((a, b) => functionItemRank(functionKey, a.to) - functionItemRank(functionKey, b.to));

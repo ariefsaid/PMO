@@ -177,11 +177,21 @@ export const MODULES: ModuleDef[] = [
   { module: 'site-reports', icon: 'reports', label: 'Site reports', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
     labelKey: 'siteReport:nav', path: '/site-reports', detail: { pattern: '/site-reports/:reportId', param: 'reportId' } },
   // #2528: Crews — every role reads; the tick and the manage actions gate inside the page.
-  { module: 'crews', icon: 'user', label: 'Crews', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
+  // #3275: the HR group. People is the register itself, formerly a section of Administration.
+  { module: 'people', icon: 'user', label: 'People', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
+    labelKey: 'administration:people.navLabel', path: '/people' },
+  { module: 'crews', icon: 'grid', label: 'Crews', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
     labelKey: 'crews:nav.crews', path: '/crews' },
   // #2708: Leave — every role reads its own; the decide actions gate on the database's answer.
   { module: 'leave', icon: 'clock', label: 'Leave', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
     labelKey: 'crews:leave.title', path: '/leave' },
+  // #3275: clearance — the items and the people cleared for site; the org switch decides whether it is offered.
+  { module: 'clearance', icon: 'lock', label: 'Clearance', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
+    labelKey: 'administration:clearance.navLabel', path: '/clearance',
+    detail: { pattern: '/clearance/:personId', param: 'personId' } },
+  // #3275: expiring documents for people and equipment, out of Equipment and into HR.
+  { module: 'expiring-documents', icon: 'alert', label: 'Expiring documents', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
+    labelKey: 'equipment:nav.expiring', path: '/expiring-documents' },
   // UXS-007: My Tasks is the assignee-scoped personal doorway for PMs, Finance, Engineers and Admins
   // (Finance works assigned tasks like an Engineer, owner 2026-10-23).
   // Project-level Tasks remain available for oversight; Executive navigation is unchanged.
@@ -360,6 +370,8 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
   '/erp-purchases': '/procurement',
   // #1512: Stock's sub-pages read [Stock > <page>] and keep the Stock rail item lit.
   '/stock/documents': '/stock',
+  // #3275: the material master list is Stock's item list, not a rail entry of its own.
+  '/stock/materials': '/stock',
   '/stock/ledger': '/stock',
   '/stock/reorder': '/stock',
   '/stock/at-risk': '/stock',
@@ -401,6 +413,8 @@ export function railParentForPath(pathname: string): string | undefined {
   if (/^\/(work-orders|safety-days)\/[^/]+$/.test(pathname)) return '/work-orders';
   if (/^\/subcontract-certificates\/[^/]+$/.test(pathname)) return '/procurement';
   if (/^\/stock\/transfers\/[^/]+(\/print)?$/.test(pathname)) return '/stock';
+  // #3275: a person's clearance checklist stays inside the Clearance list.
+  if (/^\/clearance\/[^/]+$/.test(pathname)) return '/clearance';
   return RAIL_PARENT_FOR_PATH[pathname];
 }
 
@@ -408,6 +422,7 @@ export const CHILD_PAGE_CRUMB: Record<string, { label: string; i18nKey: string }
   '/purchase-types/settings': { label: 'Purchase types', i18nKey: 'purchaseTypes:settings.title' }, // i18n-exempt: translated at render
   '/erp-purchases': { label: 'ERPNext documents not in a purchase', i18nKey: 'finance:erpLinks.orphansTitle' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/documents': { label: 'Documents', i18nKey: 'stock:tabs.documents' }, // i18n-exempt: fallback label is replaced from i18nKey at render
+  '/stock/materials': { label: 'Materials', i18nKey: 'stock:tabs.materials' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/ledger': { label: 'Ledger', i18nKey: 'stock:tabs.ledger' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/reorder': { label: 'Reorder', i18nKey: 'stock:tabs.reorder' }, // i18n-exempt: fallback label is replaced from i18nKey at render
   '/stock/setup': { label: 'Setup', i18nKey: 'stock:tabs.setup' }, // i18n-exempt: fallback label is replaced from i18nKey at render

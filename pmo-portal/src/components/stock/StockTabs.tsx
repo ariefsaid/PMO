@@ -11,7 +11,7 @@ export const StockFilters: React.FC<{ children: React.ReactNode }> = ({ children
   <div className="mb-4 flex flex-wrap items-end gap-3">{children}</div>
 );
 
-/** Section strip shared by every /stock page: On hand | Documents | Ledger | Reorder | Setup (Setup only for master-data writers). */
+/** Section strip shared by every /stock page: On hand | Materials | Documents | Ledger | Reorder | Setup (Setup only for master-data writers). */
 const tabClass = ({ isActive }: { isActive: boolean }) =>
   cn('shrink-0 whitespace-nowrap border-b-2 px-2.5 py-2 text-sm font-medium', isActive ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground');
 
@@ -33,6 +33,8 @@ export const StockTabs: React.FC = () => {
   const hasProviders = Boolean(auth); // the Transfers tab reads the organisation's setting
   const tabs = [
     { to: '/stock', label: t('tabs.onHand'), end: true },
+    // #3275: the material master list — Stock's own item list, no longer a tab of Setup.
+    { to: '/stock/materials', label: t('tabs.materials', 'Materials'), end: true },
     { to: '/stock/documents', label: t('tabs.documents'), end: false },
     { to: '/stock/ledger', label: t('tabs.ledger'), end: true },
     { to: '/stock/reorder', label: t('tabs.reorder'), end: true },

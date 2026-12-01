@@ -7,7 +7,6 @@
     "tabsLabel": "Stock master data",
     "tabs": {
       "units": "Units",
-      "items": "Items",
       "warehouses": "Warehouses"
     },
     "showArchived": "Show archived",
@@ -90,7 +89,9 @@
           "listLabel": "Similar items"
         },
         "consumable": "Consumable (used up on site, such as welding rod or nails)",
-        "consumableHelp": "Consumables are issued from the site store as the daily site report says they were used."
+        "consumableHelp": "Consumables are issued from the site store as the daily site report says they were used.",
+        "qualityCheck": "Needs a quality check on receipt",
+        "qualityCheckHelp": "A receipt of this item records a quality result before the stock is accepted."
       },
       "warehouse": {
         "newTitle": "New warehouse",
@@ -154,7 +155,8 @@
       "toggleLabel": "Keeper",
       "close": "Done"
     },
-    "openingLink": "Opening stock"
+    "openingLink": "Opening stock",
+    "materialsLink": "Materials list"
   },
   "kinds": {
     "receive": "Receive",
@@ -200,7 +202,8 @@
     "reorder": "Reorder",
     "usageStandards": "Usage standards",
     "atRisk": "At risk",
-    "transfers": "Stock transfers"
+    "transfers": "Stock transfers",
+    "materials": "Materials"
   },
   "onHand": {
     "atVendor": "At vendor",
@@ -1187,5 +1190,38 @@
     "preparedBy": "Prepared by",
     "checkedBy": "Checked by",
     "valueTotal": "Total value"
+  },
+  "materialList": {
+    "title": "Materials",
+    "columns": {
+      "category": "Category",
+      "qualityCheck": "Quality check"
+    },
+    "qcRequired": "On receipt",
+    "qcNone": "Not needed",
+    "filters": {
+      "quality": "Quality check",
+      "all": "All items",
+      "qc": "Quality check",
+      "category": "Category",
+      "allCategories": "All categories"
+    },
+    "search": {
+      "placeholder": "Search by code or name…",
+      "label": "Search materials"
+    },
+    "states": {
+      "errorTitle": "Couldn't load the materials"
+    },
+    "table": {
+      "emptyTitle": "No materials match your filters",
+      "clear": "Clear filters"
+    },
+    "pager": {
+      "label": "Pages",
+      "range": "{{from}}–{{to}} of {{total}}",
+      "previous": "Previous",
+      "next": "Next"
+    }
   }
 }
