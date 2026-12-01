@@ -1,6 +1,8 @@
 // @e2e-isolation: self-isolated — each journey owns disposable job-role users and uniquely tagged rows, then deletes rows before profiles.
 /** JOB-3287 — every My work collection keeps its role's real job while the shared list controls find, filter and export its records. */
 import { test, expect, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import ExcelJS from 'exceljs';
 import { cleanupAll, need, ok, ORG_ID, ownProject, projectWithWorkOrders, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 
@@ -19,6 +21,7 @@ async function exportList(page: Page) {
     page.getByRole('button', { name: 'Export', exact: true }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/\.xlsx$/i);
+  return download;
 }
 
 test('JOB-3287 a site supervisor finds, filters and exports their task queue', async ({ page }) => {
@@ -58,7 +61,18 @@ test('JOB-3287 an Engineer finds, filters and exports their expenses', async ({ 
     await engineer.signIn(page);
     await page.goto('/expenses?status=Draft&kind=claim');
     await findRow(page, /search expenses/i, `${run} claim 1`, `${run} claim 2`);
-    await exportList(page);
+    const download = await exportList(page);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await readFile(await download.path()));
+    const sheet = workbook.worksheets[0];
+    const header = (sheet.getRow(1).values as (string | null)[]).map((value) => (value ?? '').toString());
+    const amountColumn = header.findIndex((label) => /amount/i.test(label));
+    const currencyColumn = header.findIndex((label) => /currency/i.test(label));
+    expect(amountColumn, 'the export labels the exact claim amount').toBeGreaterThan(0);
+    expect(currencyColumn, 'the export carries each row currency').toBeGreaterThan(amountColumn);
+    const exported = sheet.getRow(2);
+    expect(Number(exported.getCell(amountColumn).value)).toBe(250_000);
+    expect(exported.getCell(currencyColumn).text).toBe('IDR');
   } finally {
     await cleanupAll(svc, [['expense_claims', 'id', claimIds]]);
     await engineer.cleanup();

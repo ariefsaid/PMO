@@ -75,6 +75,16 @@ describe('/imprest list (AC-IMP-082)', () => {
     expect(h.filtersSeen.at(-1)).toMatchObject({ projectId: 'p1' });
   });
 
+  it('AC-3287 a Finance member filters site cash by custodian through the shared list filter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await addBuilderFilter(user, 'Custodian', { value: 'Pia Manager' });
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/imprest?custodian=u-pm');
+    expect(h.filtersSeen.at(-1)).toMatchObject({ custodianId: 'u-pm' });
+  });
+
   it('AC-IMP-082 the list shows each float\'s position', () => {
     renderPage();
     const row = screen.getByRole('row', { name: /Site Alpha/ });
