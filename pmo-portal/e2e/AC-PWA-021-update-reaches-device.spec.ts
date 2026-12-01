@@ -158,6 +158,11 @@ test('AC-PWA-021 step 2-3: a device holding A reaches B on the second open, or a
     const builtAtShown = await page.evaluate(() => (document.querySelector('[data-testid="app-version"]') as HTMLElement).title);
     expect(Date.parse(builtAtShown), 'built-at shown is B\'s').toBeGreaterThan(Date.parse(releases.A.builtAt));
 
+    // #3274: the page already IS B while B's worker still waits behind A's: that is no update, so no notice.
+    expect(await page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting)), 'B waits behind A').toBe(true);
+    await page.waitForTimeout(2_500); // the page asks the waiting worker which build it is, then decides
+    await expect(page.getByTestId('app-update-notice')).toHaveCount(0);
+
     // The person closes the app and opens it again: B's worker takes over, A's files are deleted.
     await page.close();
     await new Promise((resolve) => setTimeout(resolve, 4_000));
