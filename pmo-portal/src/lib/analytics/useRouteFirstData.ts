@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { analyticsClient } from './client';
 import { routeAnalyticsForPath } from './route';
 import { safeTrack } from './safeTrack';
+import { OpenReadTracker, readOpenEnvironment } from './openAttribution';
 
 const IDLE_MS = 300; // a route that fetches nothing (or whose chunk is still loading) settles after this
 const CAP_MS = 15_000; // slow pages are counted, never dropped
@@ -16,6 +17,13 @@ const CAP_MS = 15_000; // slow pages are counted, never dropped
  * queries yet is not reported as ~0 ms. Still unsettled after CAP_MS: sent with `timed_out: true`
  * (duration = cap). Navigating away unsettled: sent with `abandoned: true` and the elapsed ms.
  * `temperature` is `cold` for the first navigation of a page load, `warm` afterwards.
+ *
+ * Attribution (owner ask, 1 Dec 2026 — "pinpoint and attribute failure points"): the same event
+ * also answers WHICH read was slow and WHETHER it failed, so a slow open does not need a second
+ * code-reading session to explain itself. Names are stable query-key names (no ids, no record
+ * values, no URLs — see openAttribution.ts), plus the ambient context (hidden tab, effective
+ * network, app boot to first data) and one bounded list each for the slowest, still-pending and
+ * failed reads. All of it rides the existing event: no new event per read.
  * ponytail: global isFetching also counts carried-over/polling queries (the cap bounds that) and a
  * waterfall reports its first quiet moment. Per-route marks only if the aggregate proves too coarse.
  */
@@ -28,6 +36,7 @@ export function useRouteFirstData(): void {
     const start = performance.now();
     const temperature = navigations.current++ === 0 ? 'cold' : 'warm';
     const { route } = routeAnalyticsForPath(pathname);
+    const tracker = new OpenReadTracker();
     let done = false;
     let sawFetch = false;
     const send = (extra: { timed_out?: true; abandoned?: true } = {}) => {
@@ -36,27 +45,49 @@ export function useRouteFirstData(): void {
       clearTimeout(idle);
       clearTimeout(cap);
       safeTrack(() => analyticsClient.startLoad());
+      const at = performance.now();
+      const reads = tracker.summary(at);
+      const { tab_hidden, network } = readOpenEnvironment();
       safeTrack(() => analyticsClient.capture('route_first_data', {
         route,
-        duration_ms: Math.round(performance.now() - start),
+        duration_ms: Math.round(at - start),
         temperature,
         ...extra,
+        // Ambient context of THIS open — a background tab or a 3G phone explains a slow open.
+        tab_hidden,
+        ...(network ? { network } : {}),
+        since_boot_ms: Math.round(at),
+        reads_started: reads.reads_started,
+        reads_in_flight: reads.reads_in_flight,
+        ...(reads.slowest_read_ms > 0 ? { slowest_read_ms: reads.slowest_read_ms } : {}),
+        // Empty lists are omitted: a fast open stays small.
+        ...(reads.slow_reads ? { slow_reads: reads.slow_reads } : {}),
+        ...(reads.pending_reads ? { pending_reads: reads.pending_reads } : {}),
+        ...(reads.failed_reads ? { failed_reads: reads.failed_reads } : {}),
       }));
     };
     // In-flight queries are tracked from cache events (one Set operation per event) instead of
     // rescanning every query with `isFetching()` on each event. Seeded once with what is already in flight.
     const cache = queryClient.getQueryCache();
     const inFlight = new Set<string>(cache.findAll({ fetchStatus: 'fetching' }).map((q) => q.queryHash));
+    // A read already running when this open began is part of this open's wait. `paused` (offline)
+    // counts: nothing is happening, and the cap is what should attribute it.
+    for (const query of cache.getAll()) {
+      if (query.state.fetchStatus !== 'idle') tracker.seed(query.queryHash, observed(query), start);
+    }
     const settle = (idleElapsed = false) => {
       if (done) return;
       if (inFlight.size > 0) { sawFetch = true; return; }
       if (sawFetch || idleElapsed) send();
     };
     const unsubscribe = cache.subscribe((event) => {
-      if (event.type === 'removed') inFlight.delete(event.query.queryHash);
-      else if (event.type === 'updated') {
-        if (event.query.state.fetchStatus === 'fetching') inFlight.add(event.query.queryHash);
+      if (event.type === 'removed') {
+        inFlight.delete(event.query.queryHash);
+        tracker.removed(event.query.queryHash, performance.now());
+      } else if (event.type === 'updated') {
+        if (event.query.state.fetchStatus !== 'idle') inFlight.add(event.query.queryHash);
         else inFlight.delete(event.query.queryHash);
+        tracker.observe(event.query.queryHash, observed(event.query), performance.now());
       }
       settle();
     });
@@ -66,4 +97,14 @@ export function useRouteFirstData(): void {
       if (!done) send({ abandoned: true });
     };
   }, [pathname, queryClient]);
+}
+
+/** The narrow slice of a cache entry the tracker reads (never the data, only the state). */
+function observed(query: { queryKey: readonly unknown[]; state: { fetchStatus: 'fetching' | 'paused' | 'idle'; status: 'pending' | 'error' | 'success'; error: unknown } }) {
+  return {
+    queryKey: query.queryKey,
+    fetchStatus: query.state.fetchStatus,
+    status: query.state.status,
+    error: query.state.error,
+  } as const;
 }

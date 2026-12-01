@@ -182,4 +182,71 @@ describe('routeAnalyticsForPath', () => {
       expect(JSON.stringify(result)).not.toContain('private-fragment');
     });
   });
+
+  // Owner ask (1 Dec 2026): production opens were landing in `/unknown`, so a slow open could not
+  // be attributed to a screen at all. These are real App.tsx routes that fell through.
+  describe('routes that used to fall into /unknown', () => {
+    it('names plain top-level pages', () => {
+      expect(routeAnalyticsForPath('/home')).toEqual({ route: '/home', module: 'home' });
+      expect(routeAnalyticsForPath('/crews')).toEqual({ route: '/crews', module: 'crews' });
+      expect(routeAnalyticsForPath('/leave')).toEqual({ route: '/leave', module: 'leave' });
+      expect(routeAnalyticsForPath('/material-requests')).toEqual({
+        route: '/material-requests',
+        module: 'material-requests',
+      });
+    });
+
+    it('publishes a record page as its pattern, never the id', () => {
+      expect(routeAnalyticsForPath('/contacts/d0000000-0000-0000-0000-000000000001')).toEqual({
+        route: '/contacts/:contactId',
+        module: 'contacts',
+      });
+      expect(routeAnalyticsForPath('/material-requests/60000000-0000-0000-0000-000000000001/edit')).toEqual({
+        route: '/material-requests/:materialRequestId',
+        module: 'material-requests',
+      });
+      expect(routeAnalyticsForPath('/site-reports/abc123')).toEqual({
+        route: '/site-reports/:reportId',
+        module: 'site-reports',
+      });
+    });
+
+    it('keeps a literal page segment literal (create pages are their own screen)', () => {
+      expect(routeAnalyticsForPath('/expenses/new')).toEqual({ route: '/expenses/new', module: 'expenses' });
+      expect(routeAnalyticsForPath('/projects/new')).toEqual({ route: '/projects/new', module: 'projects' });
+      expect(routeAnalyticsForPath('/projects/work-in-hand')).toEqual({
+        route: '/projects/work-in-hand',
+        module: 'projects',
+      });
+    });
+
+    it('names a section module by its section, as Administration already does', () => {
+      expect(routeAnalyticsForPath('/stock/documents')).toEqual({
+        route: '/stock/:section',
+        module: 'stock',
+        tab_id: 'documents',
+      });
+      expect(routeAnalyticsForPath('/finance/receivables')).toEqual({
+        route: '/finance/:section',
+        module: 'finance',
+        tab_id: 'receivables',
+      });
+      expect(routeAnalyticsForPath('/equipment/assets/9f3a-uuid')).toEqual({
+        route: '/equipment/:section',
+        module: 'equipment',
+        tab_id: 'assets',
+      });
+    });
+
+    it('never publishes a record id or an email in place of a section', () => {
+      const id = routeAnalyticsForPath('/stock/documents/9f3a-uuid');
+      expect(id).toEqual({ route: '/stock/:section', module: 'stock', tab_id: 'documents' });
+      expect(JSON.stringify(routeAnalyticsForPath('/equipment/alice@example.com'))).not.toContain('alice@example.com');
+      expect(JSON.stringify(routeAnalyticsForPath('/safety-days/9f3a-uuid'))).not.toContain('9f3a-uuid');
+    });
+
+    it('still refuses an unlisted top-level segment', () => {
+      expect(routeAnalyticsForPath('/client-name/secret')).toEqual({ route: '/unknown', module: 'unknown' });
+    });
+  });
 });

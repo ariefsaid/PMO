@@ -32,6 +32,19 @@ const pending = (client: QueryClient, key: string) => {
   void client.fetchQuery({ queryKey: [key], queryFn: () => new Promise<number>((r) => { release = () => r(1); }) });
   return () => release();
 };
+/** A query that settles when `release()` is called, so a test can place it on the timeline. */
+const controllable = (client: QueryClient, key: string) => {
+  let release!: () => void;
+  const done = client.fetchQuery({
+    queryKey: [key],
+    queryFn: () => new Promise<number>((r) => { release = () => r(1); }),
+  });
+  void done.catch(() => {});
+  return () => release();
+};
+/** A client whose reads fail immediately — the attribution must name the failure, not the wait. */
+const failing = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 describe('useRouteFirstData', () => {
   beforeEach(() => { vi.useFakeTimers(); capture.mockClear(); startLoad.mockClear(); });
@@ -144,5 +157,89 @@ describe('useRouteFirstData', () => {
     await advance(1000);
     expect(isFetching).not.toHaveBeenCalled();
     expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  // ── Slow / failed open attribution (owner ask, 1 Dec 2026) ────────────────────────────────
+  // "we could not tell WHICH read was slow, whether a read failed or hung". Each case below is one
+  // of those unknowns, asserted on the ONE event the hook already sends (no new event volume).
+
+  it('a slow open names the slowest reads with their duration and outcome', async () => {
+    const client = new QueryClient();
+    mount(client);
+    const releaseSlow = controllable(client, 'project-billing');
+    await advance(100);
+    const releaseFast = controllable(client, 'companies');
+    releaseFast();
+    await advance(3_900);
+    releaseSlow();
+    await advance(10);
+
+    expect(capture).toHaveBeenCalledTimes(1);
+    const props = capture.mock.calls[0][1];
+    expect(props.reads_started).toBe(2);
+    expect(props.reads_in_flight).toBe(0);
+    expect(props.slowest_read_ms).toBeGreaterThanOrEqual(4_000);
+    expect(props.slow_reads).toMatch(/^project-billing:\d+:(ok|cancelled),companies:\d+:(ok|cancelled)$/);
+    expect(props.pending_reads).toBeUndefined();
+    expect(props.failed_reads).toBeUndefined();
+  });
+
+  it('a timed-out open names the reads STILL pending at the 15 s cap', async () => {
+    const client = new QueryClient();
+    pending(client, 'work-order-sections');
+    mount(client);
+    await advance(15_000);
+
+    const [name, props] = capture.mock.calls[0];
+    expect(name).toBe('route_first_data');
+    expect(props).toMatchObject({ timed_out: true });
+    expect(props.reads_in_flight).toBe(1);
+    expect(props.pending_reads).toMatch(/^work-order-sections:15000$/);
+    expect(props.slow_reads).toMatch(/^work-order-sections:15000:pending$/);
+  });
+
+  it('a failed read is named with its error class, so a failed open is not reported as hung', async () => {
+    const client = failing();
+    mount(client);
+    await advance(100);
+    void client.fetchQuery({
+      queryKey: ['procurement-item-eligibility', 'org-1'],
+      queryFn: () => Promise.reject(Object.assign(new Error('permission denied for table items'), { code: '42501' })),
+    }).catch(() => {});
+    await advance(400);
+
+    const props = capture.mock.calls[0][1];
+    expect(props.failed_reads).toBe('procurement-item-eligibility:rls');
+    expect(props.reads_in_flight).toBe(0);
+    expect(props.pending_reads).toBeUndefined();
+  });
+
+  it('carries the ambient context: hidden tab, effective network, and app boot to first data', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const connection = { effectiveType: '3g' };
+    vi.stubGlobal('navigator', { ...navigator, connection });
+    try {
+      mount();
+      await advance(400);
+      const props = capture.mock.calls[0][1];
+      expect(props.tab_hidden).toBe(true);
+      expect(props.network).toBe('3g');
+      expect(props.since_boot_ms).toBeGreaterThanOrEqual(300);
+    } finally {
+      visibility.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the attribution payload stays bounded and PII-free on a heavy open', async () => {
+    const client = new QueryClient();
+    for (let i = 0; i < 40; i++) pending(client, `read-number-${i}`);
+    mount(client);
+    await advance(15_000);
+
+    const props = capture.mock.calls[0][1];
+    expect(props.pending_reads.split(',')).toHaveLength(6);
+    expect(JSON.stringify(props).length).toBeLessThan(1_200);
+    expect(JSON.stringify(props)).not.toMatch(/9f1c2e3a|secret|token|@/);
   });
 });
