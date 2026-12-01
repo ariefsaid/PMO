@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/ui';
@@ -117,15 +117,16 @@ vi.mock('@/pages/project-detail/ProjectErpLink', () => ({ ProjectErpLink: () => 
 
 import ProjectDetail from '../ProjectDetail';
 
-const renderAt = async (path: string, role = 'Project Manager') => {
+const renderAt = async (path: string, role = 'Project Manager', initialEntries = [path]) => {
   // AreaContent reads `window.location.search` for the work-order focus. Keep the browser URL and
   // MemoryRouter entry aligned so the test exercises the browser's real query-string behavior.
   window.history.replaceState({}, '', path);
   const view = render(
     <ImpersonationProvider realRole={role as never}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={initialEntries}>
         <ToastProvider>
           <Routes>
+            <Route path="/projects" element={<ListLocation />} />
             <Route path="/projects/:projectId/:tab?" element={<ProjectDetail />} />
             <Route path="/projects/:projectId" element={<ProjectDetail />} />
           </Routes>
@@ -137,12 +138,32 @@ const renderAt = async (path: string, role = 'Project Manager') => {
   return view;
 };
 
+const ListLocation: React.FC = () => {
+  const location = useLocation();
+  return <output data-testid="return-list-location">{`${location.pathname}${location.search}`}</output>;
+};
+
 const selectedTabName = () => screen.getAllByRole('tab').find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent;
 
 beforeEach(() => window.history.replaceState({}, '', '/'));
 afterEach(() => window.history.replaceState({}, '', '/'));
 
 describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
+  it('builds the record trail from the project data and mounts its sections in the record shell', async () => {
+    await renderAt('/projects/p1');
+    const trail = screen.getByRole('navigation', { name: 'Record trail' });
+    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+    expect(within(trail).getByText('Innovate HQ')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /project sections/i }));
+    expect(screen.getByTestId('project-detail-tabpanel-overview')).toHaveTextContent('Overview');
+  });
+
+  it('AC-NAV-007 returns from a full project page through browser history to the filtered list', async () => {
+    await renderAt('/projects/p1', 'Project Manager', ['/projects?status=ongoing&q=Innovate', '/projects/p1']);
+    fireEvent.click(screen.getByRole('button', { name: /Back to Projects/i }));
+    await waitFor(() => expect(screen.getByTestId('return-list-location')).toHaveTextContent('/projects?status=ongoing&q=Innovate'));
+  });
+
   it.each([
     ['/projects/p1', 'Overview'],
     ['/projects/p1/overview', 'Overview'],
