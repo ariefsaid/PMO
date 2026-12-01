@@ -6,11 +6,11 @@ the stamp. A fourth CI round on one branch is refused without the owner's quoted
 1. **CI confirms; it does not discover.** Prove the change before the push. A push made to find out what is
    broken is the mistake this gate exists for.
 2. **Database change:** run CI's whole `pgtap` job, every step in order, on a clean database off the shared
-   machine: reset, guards and their self-tests, all pgTAP files, the isolation proof, every rollback harness.
+   machine (the test box, `docs/runbooks/test-runs.md`): reset, guards and their self-tests, all pgTAP files, the isolation proof, every rollback harness.
    The job stops at its first red step, so each untested step can hide the next. A picked list of test files
    is not proof.
-3. **Shared code change:** run every test file that imports it. An integration branch runs the whole unit suite
-   off the shared machine.
+3. **Shared code change:** run every test file that imports it. An integration branch is proven by one
+   dispatched full CI run (`scripts/ci-e2e.sh <branch> --full`) before its PR to dev, not by repeated pushes.
 4. **Screen, route, shell or start-up change:** run the affected browser journeys (`node scripts/affected-e2e.mjs`)
    before the branch reaches `dev`. New journeys are run once in a browser before `dev`.
 5. **Red run:** state the root cause from the log or the trace before any fix. A fix that does not explain the

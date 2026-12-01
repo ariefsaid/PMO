@@ -1,0 +1,68 @@
+# Where heavy test runs go, and the locks they take
+
+Heavy run = whole unit suite, any pgTAP, any browser run, the repository script suite.
+Light work (typecheck, lint, one or two test files) stays where you are.
+
+## Pick the machine
+
+| Run | Where |
+|---|---|
+| Whole unit suite, whole pgTAP job, browser journeys, script suite | **Test box** (below) |
+| Touched pgTAP files, one browser journey, a quick diagnosis | Mac, under the locks below (max two heavy runs at once) |
+| The merge gate | CI (`docs/ci-push-rules.md`) |
+
+The test box is a dedicated Linux machine (8 cores, 24 GB) with the same tools as CI: Docker, Node 22,
+Supabase CLI and Deno at CI's pins, Playwright Chromium, the Postgres 17 client, and a lean local Supabase stack.
+
+## Use the test box
+
+Push your branch first; the box fetches it from GitHub. Then from any worktree:
+
+```
+scripts/test-box.sh <branch> unit [vitest files...]   # whole suite if no files
+scripts/test-box.sh <branch> db   [pgTAP files...]    # reset + test in one lock hold; all files if none
+scripts/test-box.sh <branch> e2e  [playwright args]   # scripts/e2e-local.sh --reset, 4 workers
+scripts/test-box.sh <branch> run  <command...>        # anything else, from the repo root
+```
+
+e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-script-tests.mjs`.
+
+- **One run at a time.** Runs queue on a lock on the box; a waiting run just waits. Don't open a second
+  checkout there to skip the queue: every run shares the box's one database.
+- **Gate on the printed result**, not the exit code of a pipe.
+- **Ssh access** is the alias `contabo-test` (override with `PMO_TEST_BOX`). No access from your harness?
+  Ask the coordinator to run it.
+- **Never** open ports, change the firewall, or put secrets or a `.env` with real keys on the box. The local
+  stack's keys are the public demo keys. Need a system package? Ask the Director.
+- Cancelled a run? The remote side may keep going; it releases the lock when it ends.
+
+### Second box (temporary)
+
+A second identical box, alias `contabo-test2`, is available **until it is shut down without notice**
+(expected within about a week of 2026-12-01). Use it when the first box is queued. Check it first:
+
+```
+ssh -o BatchMode=yes -o ConnectTimeout=5 contabo-test2 true && echo up || echo gone
+PMO_TEST_BOX=contabo-test2 scripts/test-box.sh <branch> db
+```
+
+`gone` = it was shut down: use the first box, and delete this section. Never keep the only copy of
+anything on it.
+
+## Locks (Mac and box)
+
+The local Supabase stack is **one shared database**. Concurrent `db reset` / `test db` / e2e corrupt each other.
+
+- Wrap every DB-driving command in `scripts/with-db-lock.sh`.
+- **Reset and test in one hold**: `scripts/with-db-lock.sh bash -c 'supabase db reset && supabase test db <files>'`.
+  Separate holds let a sibling's reset land between them: false reds and false greens.
+- Reset only when your branch changes a migration or the seed.
+- Three locks, one core (`scripts/lib/flock-run.sh`): `with-db-lock.sh` (Supabase stack),
+  `with-erpnext-lock.sh` (ERPNext dev bed), `with-test-lock.sh` (heavy vitest). Need several? Take them
+  outermost first: **erpnext → db → test**. Each is re-entrant via its `*_LOCK_HELD` variable. A DB-lock
+  holder takes at least two test slots (#2217).
+- A full local unit suite, if ever: `npm run verify:locked`, never bare `npm run verify` (one full suite
+  at a time; under contention unrelated tests time out).
+- Each agent works in its **own worktree** off `dev`; worktrees isolate files, not the database.
+- Stack wedged (`analytics`/`vector` blocking reset)? `scripts/supabase-start-lean.sh`.
+  Migration-number collision? `scripts/renumber-migration.sh <old> <new>`.
