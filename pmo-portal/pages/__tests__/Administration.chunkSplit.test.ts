@@ -2,38 +2,48 @@
  * #3243 — a cold open of Administration › Accounting setup fetched 169 JS chunks: the shell imported
  * every section's settings components statically, so one section paid the whole app's chunk graph
  * (users, people, crews, projects, work orders, journals, Odoo, recharts…). Each section's panel must
- * be reached through a DYNAMIC import, so opening one section loads only its own chunks.
+ * be its own dynamic import, and the URL must start it beside the shell, so one section loads only its
+ * own chunks and a cold open is one waterfall step, not two.
  *
- * This guard reads the shell's source: a section panel imported statically is the regression.
+ * This guard reads the sources: a statically imported panel, a section with no loader, or a route rule
+ * that does not start the panel are the regressions.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { SECTION_LABEL_DEFAULTS } from '../admin/sectionLabels';
 
-const shell = () => readFileSync(path.join(process.cwd(), 'pages/Administration.tsx'), 'utf8');
+const source = (file: string) => readFileSync(path.join(process.cwd(), file), 'utf8');
+const shell = () => source('pages/Administration.tsx');
+const registry = () => source('pages/admin/panels/index.ts');
 
-/** Section ids the shell declares — the union every panel registry must cover. */
-const SECTIONS = [
-  'users', 'people', 'document-types', 'clearance', 'modules', 'accounting', 'projects', 'plan',
-  'credits', 'exchange-rates', 'terminology', 'document-categories', 'cost-attribution',
-  'scheduled-reports', 'usage', 'features', 'integrations',
-];
+/** Every section the shell declares, from the one place that lists them all. */
+const SECTIONS = Object.keys(SECTION_LABEL_DEFAULTS);
 
 describe('Administration shell chunk split (#3243)', () => {
   it('imports no section panel statically', () => {
     // The shell's own small parts stay static; a section's settings panel is the regression.
-    const SHELL_PARTS = ['./admin/AccountingHelp', './admin/sectionLabels', './admin/settingsGroups', './admin/panels/types'];
-    const statics = [...shell().matchAll(/^import [^;]*?from '(\.\/admin\/[^']*)';/gm)].map((match) => match[1]);
+    // Every relative import of the shell is one of its own small parts; a page component (section panel)
+    // must never be one of them.
+    const SHELL_PARTS = ['./admin/AccountingHelp', './admin/sectionLabels', './admin/settingsGroups', './admin/panels', './admin/panels/types'];
+    const statics = [...shell().matchAll(/^import [^;]*?from '(\.[^']*)';/gm)].map((match) => match[1]);
     expect(statics.filter((file) => !SHELL_PARTS.includes(file)), 'the shell must not statically import a section panel').toEqual([]);
   });
 
   it('maps every section to its own dynamic panel loader', () => {
-    const source = shell();
-    const loaders = [...source.matchAll(/lazyWithPreload\(\(\) => import\('\.\/admin\/panels\/[^']*'\)\)/g)];
-    expect(loaders.length, 'one dynamic loader per section').toBeGreaterThanOrEqual(SECTIONS.length);
-    for (const section of SECTIONS) {
-      const key = section.includes('-') ? `'${section}'` : section;
-      expect(source, `no panel loader for ${section}`).toContain(`${key}: lazyWithPreload(() => import('./admin/panels/`);
-    }
+    const mapped = [...registry().matchAll(/(?:^|\s)['"]?([a-z-]+)['"]?: lazyWithPreload\(\(\) => import\('\.\/[^']+'\)\)/gm)].map((match) => match[1]);
+    expect(new Set(mapped), 'every section has exactly one loader').toEqual(new Set(SECTIONS));
+  });
+
+  it('starts the panel from the route rule, beside the shell chunk', () => {
+    const app = source('App.tsx');
+    expect(app, 'the /administration/:section rule must preload the panel').toMatch(
+      /path: '\/administration\/:section', preload: \(\{ section \}\) => \{ preloadAdministrationSection\(section\); \}/,
+    );
+  });
+
+  it('starts the panel on nav hover or focus', () => {
+    expect(shell()).toMatch(/onPointerOver=\{\(\) => void SECTION_PANELS\[id\]\.preload\(\)\}/);
+    expect(shell()).toMatch(/onFocus=\{\(\) => void SECTION_PANELS\[id\]\.preload\(\)\}/);
   });
 });

@@ -1,0 +1,44 @@
+import type { ComponentType } from 'react';
+import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload';
+import type { AdministrationSection } from '../sectionLabels';
+import type { PanelProps } from './types';
+
+/**
+ * One chunk per section (#3243). The shell used to import every section's settings components, so a
+ * cold open of Accounting setup fetched 169 JS chunks — the Users directory, People, crews, projects,
+ * work orders, journals, Odoo and the chart library — for a screen that shows none of them. A section's
+ * panel is now its own chunk, loaded when that section opens.
+ */
+export const SECTION_PANELS: Record<AdministrationSection, PreloadableLazy<ComponentType<PanelProps>>> = {
+  users: lazyWithPreload(() => import('./Users')),
+  people: lazyWithPreload(() => import('./People')),
+  'document-types': lazyWithPreload(() => import('./DocumentTypes')),
+  clearance: lazyWithPreload(() => import('./Clearance')),
+  integrations: lazyWithPreload(() => import('./Integrations')),
+  modules: lazyWithPreload(() => import('./Modules')),
+  accounting: lazyWithPreload(() => import('./Accounting')),
+  projects: lazyWithPreload(() => import('./Projects')),
+  plan: lazyWithPreload(() => import('./Plan')),
+  credits: lazyWithPreload(() => import('./Credits')),
+  'exchange-rates': lazyWithPreload(() => import('./ExchangeRates')),
+  terminology: lazyWithPreload(() => import('./Terminology')),
+  'document-categories': lazyWithPreload(() => import('./DocumentCategories')),
+  'cost-attribution': lazyWithPreload(() => import('./CostAttribution')),
+  'scheduled-reports': lazyWithPreload(() => import('./ScheduledReports')),
+  usage: lazyWithPreload(() => import('./Usage')),
+  features: lazyWithPreload(() => import('./Features')),
+};
+
+/** A path segment from `/administration/:section`, or nothing when it is not a section this build has. */
+export function administratorSectionFor(section: string | undefined): AdministrationSection | undefined {
+  return section !== undefined && section in SECTION_PANELS ? (section as AdministrationSection) : undefined;
+}
+
+/**
+ * Start (or join) the section's panel download. The route rule calls it as soon as the URL matches, so a
+ * cold open fetches the shell and the panel together instead of one render apart (#3243).
+ */
+export function preloadAdministrationSection(section: string | undefined): void {
+  const found = administratorSectionFor(section);
+  if (found) void SECTION_PANELS[found].preload();
+}

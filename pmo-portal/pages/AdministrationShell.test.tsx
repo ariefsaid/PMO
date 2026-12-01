@@ -213,13 +213,14 @@ vi.mock('@/src/components/admin/AgentCostMetrics', () => ({
 }));
 
 import { AppRoutes } from '../App';
+import { warmAdministrationPanels } from './__tests__/warmPanels';
 
 // The Administration route is a lazy chunk whose cold jsdom evaluation costs seconds. A journey
 // that navigates into it (or deep-links a section) suspends on that import inside its wait
 // window, which times out before the chunk resolves — the same warm-up the ask-AI palette test
 // does for AssistantPanel. Warm it once so the journeys below exercise navigation, not module
 // download; every assertion is unchanged.
-beforeAll(async () => { await import('./Administration'); }, 60_000);
+beforeAll(async () => { await import('./Administration'); await warmAdministrationPanels(); }, 60_000);
 
 const publishOperatorState = () => {
   operatorState.revision += 1;
@@ -344,7 +345,7 @@ describe('Administration route-backed shell', () => {
 
   it.each(['Finance', 'Project Manager'] as const)('AC-PPL-008 %s can open the People register', async (role) => {
     renderShell('/administration/people', role);
-    expect(await screen.findByTestId('administration-panel-people', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByTestId('administration-panel-people')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -487,7 +488,7 @@ describe('Administration route-backed shell', () => {
 
       expect(screen.getByRole('link', { name: 'Project setup' })).toHaveAttribute('aria-current', 'page');
       // The Project setup panel is its own chunk (#3243): the deep link's target mounts after that import.
-      await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'org-project-number-pattern'), { timeout: 3000 });
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'org-project-number-pattern'));
       expect(screen.getByTestId('location')).toHaveTextContent('/administration/projects#org-project-number-pattern');
       expect(screen.getByTestId('administration-panel-projects')).toContainElement(
         screen.getByRole('region', { name: 'Project number pattern' }),

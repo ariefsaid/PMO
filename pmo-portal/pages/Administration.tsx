@@ -1,5 +1,5 @@
 import { SettingsSaveProvider, SettingsSaveAction } from '@/src/components/admin/SettingsSave';
-import React, { Suspense, useContext, useEffect, useRef } from 'react';
+import React, { Suspense, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
@@ -12,11 +12,10 @@ import { useOperatorMembership } from '@/src/auth/useIsOperator';
 import { cn } from '@/src/components/ui/cn';
 import { GateNotice, ListState, PageHeader } from '@/src/components/ui';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
-import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload';
 import { AccountingHelp } from './admin/AccountingHelp';
 import { buildSectionLabels, type AdministrationSection } from './admin/sectionLabels';
 import { SETTINGS_GROUPS, settingsGroupLabel } from './admin/settingsGroups';
-import type { PanelProps } from './admin/panels/types';
+import { SECTION_PANELS } from './admin/panels';
 
 export type { AdministrationSection } from './admin/sectionLabels';
 
@@ -55,32 +54,6 @@ function administrationSectionForPath(pathname: string): AdministrationSection |
 
 const isOperatorSection = (section: AdministrationSection): boolean =>
   section === 'usage' || section === 'features';
-
-/**
- * One chunk per section (#3243). The shell used to import every section's settings components, so a
- * cold open of Accounting setup fetched 169 JS chunks — the Users directory, People, crews, projects,
- * work orders, journals, Odoo and the chart library — for a screen that shows none of them. Opening a
- * section now downloads only that section's panel.
- */
-const PANELS: Record<AdministrationSection, PreloadableLazy<React.ComponentType<PanelProps>>> = {
-  users: lazyWithPreload(() => import('./admin/panels/Users')),
-  people: lazyWithPreload(() => import('./admin/panels/People')),
-  'document-types': lazyWithPreload(() => import('./admin/panels/DocumentTypes')),
-  clearance: lazyWithPreload(() => import('./admin/panels/Clearance')),
-  integrations: lazyWithPreload(() => import('./admin/panels/Integrations')),
-  modules: lazyWithPreload(() => import('./admin/panels/Modules')),
-  accounting: lazyWithPreload(() => import('./admin/panels/Accounting')),
-  projects: lazyWithPreload(() => import('./admin/panels/Projects')),
-  plan: lazyWithPreload(() => import('./admin/panels/Plan')),
-  credits: lazyWithPreload(() => import('./admin/panels/Credits')),
-  'exchange-rates': lazyWithPreload(() => import('./admin/panels/ExchangeRates')),
-  terminology: lazyWithPreload(() => import('./admin/panels/Terminology')),
-  'document-categories': lazyWithPreload(() => import('./admin/panels/DocumentCategories')),
-  'cost-attribution': lazyWithPreload(() => import('./admin/panels/CostAttribution')),
-  'scheduled-reports': lazyWithPreload(() => import('./admin/panels/ScheduledReports')),
-  usage: lazyWithPreload(() => import('./admin/panels/Usage')),
-  features: lazyWithPreload(() => import('./admin/panels/Features')),
-};
 
 const AdministrationHeader: React.FC<{ section?: AdministrationSection; title?: string }> = ({ section, title }) => {
   const { t } = useTranslation();
@@ -145,7 +118,14 @@ const AdministrationNavigation: React.FC<{
   const groupHeading = 'px-3 pb-1 text-control font-medium text-muted-foreground';
   const item = (id: AdministrationSection) => (
     <li key={id}>
-      <Link to={`/administration/${id}`} aria-current={section === id ? 'page' : undefined} className={sideLinkClass(section === id)}>
+      <Link
+        to={`/administration/${id}`}
+        aria-current={section === id ? 'page' : undefined}
+        className={sideLinkClass(section === id)}
+        // Hover/focus starts the section's panel download, so the switch renders at once (#3243, same as Rail.tsx).
+        onPointerOver={() => void SECTION_PANELS[id].preload()}
+        onFocus={() => void SECTION_PANELS[id].preload()}
+      >
         {label(id)}
       </Link>
       {section === id && subGroups.length > 0 && (
@@ -217,13 +197,31 @@ const OperatorMembershipPending: React.FC = () => {
   );
 };
 
+/**
+ * Brings a deep link's target into view. It sits INSIDE the Suspense boundary, so its layout effect runs
+ * when the section's panel has committed — the exact moment the element the hash names exists (#3243).
+ * A hash that names nothing this section holds is left alone.
+ */
+const DeepLinkTarget: React.FC = () => {
+  const { pathname, hash } = useLocation();
+  useLayoutEffect(() => {
+    if (!hash) return;
+    const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'start' });
+  }, [pathname, hash]);
+  return null;
+};
+
 /** The open section's own panel, in its own chunk; the skeleton holds the shell's shape while it arrives. */
 const SectionPanel: React.FC<{ section: AdministrationSection; label: (id: AdministrationSection) => string; isOperator: boolean; orgId: string }> =
   ({ section, label, isOperator, orgId }) => {
-    const Panel = PANELS[section];
+    const Panel = SECTION_PANELS[section];
     return (
       <Suspense fallback={<ListState variant="loading" rows={8} />}>
         <Panel label={label} isOperator={isOperator} orgId={orgId} />
+        <DeepLinkTarget />
       </Suspense>
     );
   };
@@ -284,26 +282,6 @@ const Administration: React.FC = () => {
     ];
   const sectionLabels = buildSectionLabels(t);
   const label = (id: AdministrationSection) => sectionLabels[id];
-
-  useEffect(() => {
-    if (!hash) return;
-    const targetId = decodeURIComponent(hash.slice(1));
-    // The section's panel is its own chunk (#3243), so the element a deep link names may not be in the
-    // DOM on the first frame: keep looking for it for a moment instead of giving up after one frame.
-    const deadline = performance.now() + 4000;
-    let frame = 0;
-    const aim = () => {
-      const target = document.getElementById(targetId);
-      if (target) {
-        target.focus({ preventScroll: true });
-        target.scrollIntoView?.({ block: 'start' });
-        return;
-      }
-      if (performance.now() < deadline) frame = window.requestAnimationFrame(aim);
-    };
-    frame = window.requestAnimationFrame(aim);
-    return () => window.cancelAnimationFrame(frame);
-  }, [hash, pathname]);
 
   if (hash === '#org-project-number-pattern' && pathname === '/administration/accounting') {
     return <Navigate to="/administration/projects#org-project-number-pattern" replace />;

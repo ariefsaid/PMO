@@ -30,6 +30,7 @@ vi.mock('../admin/Clearance', () => ({ default: () => <div>Clearance panel</div>
 vi.mock('../admin/LeaveRequestsSetting', () => ({ default: () => <div>Leave requests panel</div> }));
 
 import Administration from '../Administration';
+import { warmAdministrationPanels } from './warmPanels';
 
 afterEach(() => {
   cleanup();
@@ -51,6 +52,9 @@ function renderAdministration(role: 'Admin' | 'Executive') {
   );
 }
 
+// The Accounting panel is its own chunk (#3243): warm it so the card assertions are about the panel.
+beforeAll(() => warmAdministrationPanels(['accounting']));
+
 describe('Administration — hide prices setting release (#2790)', () => {
   it.each([false, true])('shows the hide-prices card to an Admin in Accounting when Clearance is %s', async (clearanceEnabled) => {
     access.clearanceEnabled = clearanceEnabled;
@@ -58,7 +62,7 @@ describe('Administration — hide prices setting release (#2790)', () => {
 
     expect(screen.getAllByRole('heading', { name: 'Accounting setup' }).length).toBeGreaterThan(0);
     // The section's panel is its own chunk (#3243): wait for it before reading its card by id.
-    await screen.findByTestId('administration-panel-accounting', {}, { timeout: 3000 });
+    await screen.findByTestId('administration-panel-accounting');
     const card = document.getElementById('org-hide-prices');
     expect(card).toBeInTheDocument();
     expect(card?.closest('[data-testid="administration-panel-accounting"]')).toBeInTheDocument();
@@ -72,7 +76,7 @@ describe('Administration — hide prices setting release (#2790)', () => {
     access.canManageAccounting = false;
     renderAdministration('Executive');
 
-    const card = (await screen.findByTestId('administration-panel-accounting', {}, { timeout: 3000 })).querySelector('#org-hide-prices');
+    const card = (await screen.findByTestId('administration-panel-accounting')).querySelector('#org-hide-prices');
     expect(card).toBeInTheDocument();
     expect(await within(card as HTMLElement).findByText('Only an Admin can change this.')).toBeInTheDocument();
     expect(within(card as HTMLElement).queryByRole('button', { name: /prices/i })).toBeNull();

@@ -127,6 +127,7 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 
 import Administration from '../Administration';
+import { warmAdministrationPanels } from './warmPanels';
 
 const renderPage = (section: 'usage' | 'credits' | 'features') =>
   render(
@@ -141,6 +142,9 @@ const renderPage = (section: 'usage' | 'credits' | 'features') =>
     </QueryClientProvider>,
   );
 
+// Each section's panel is its own chunk (#3243): warm them so the heading assertions are about the panel.
+beforeAll(() => warmAdministrationPanels(['usage', 'credits', 'features']));
+
 describe('Administration — section-header molecule consistency', () => {
   it('renders Usage, Credits, and Features each as exactly one <h2> on its selected route', async () => {
     for (const [section, title] of [
@@ -150,14 +154,14 @@ describe('Administration — section-header molecule consistency', () => {
     ] as const) {
       const view = renderPage(section);
       // The section's panel is its own chunk (#3243): its heading arrives after that chunk.
-      expect(await screen.findAllByRole('heading', { level: 2, name: title }, { timeout: 3000 })).toHaveLength(1);
+      expect(await screen.findAllByRole('heading', { level: 2, name: title })).toHaveLength(1);
       view.unmount();
     }
   });
 
   it('Credits renders its Grant-credits action in the same header row as its <h2> (Operator)', async () => {
     renderPage('credits');
-    const creditsHeading = await screen.findByRole('heading', { level: 2, name: 'Credits' }, { timeout: 3000 });
+    const creditsHeading = await screen.findByRole('heading', { level: 2, name: 'Credits' });
     const headerRow = creditsHeading.parentElement!;
     expect(within(headerRow).getByRole('button', { name: /grant credits/i })).toBeInTheDocument();
   });
