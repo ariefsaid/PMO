@@ -1,7 +1,7 @@
--- 2918_stock_item_needs_heat_number.test.sql — who may set stock_items.needs_heat_number (migration 2918, #3292).
+-- 2957_stock_item_needs_heat_number.test.sql — who may set stock_items.needs_heat_number (migration 2957, #3292).
 -- AC-3292: the flag follows the existing material write rights (0412 + 1305 + 1590): authenticated may insert and
 -- update that one column, row security still decides who may write an item row, and anon writes nothing.
--- Mutation check: drop either grant in 2918 (insert or update) and the matching "may set" case goes red;
+-- Mutation check: drop either grant in 2957 (insert or update) and the matching "may set" case goes red;
 -- loosen the item row policy and the Engineer cases go red.
 begin;
 create extension if not exists pgtap;
