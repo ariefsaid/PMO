@@ -148,6 +148,7 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
     ['/projects/p1/budget', 'Budget'],
     ['/projects/p1/procurement', 'Procurement'],
     ['/projects/p1/tasks', 'Tasks'],
+    ['/projects/p1/issues', 'Issues'],
     ['/projects/p1/contract', 'Contract'],
     ['/projects/p1/documents', 'Documents'],
   ])('AC-W2-IA-004: %s selects the %s section', async (path, label) => {

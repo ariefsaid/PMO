@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/ui';
 import type { MilestoneWithProgress } from '@/src/lib/db/milestones';
@@ -54,6 +54,12 @@ vi.mock('@/src/hooks/useTasks', () => ({
     archive: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({
+  useProjectWorkOrders: () => ({ data: [
+    { id: 'wo-1', wo_number: 'SPK-1', title: 'Bridge work' },
+    { id: 'wo-2', wo_number: 'SPK-2', title: 'Pump work' },
+  ] }),
+}));
 
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }),
@@ -78,11 +84,14 @@ function phase(name: RegExp) {
   return { heading: rows[start], text: own.map((row) => row.textContent).join(' | ') };
 }
 
-const render$ = () => {
+const LocationProbe: React.FC = () => <output data-testid="route-search">{useLocation().search}</output>;
+
+const render$ = (path = '/projects/p1/tasks') => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/projects/p1/tasks']}>
+      <MemoryRouter initialEntries={[path]}>
+        <LocationProbe />
         <ToastProvider>
           <TasksTab projectId="p1" />
         </ToastProvider>
@@ -99,6 +108,25 @@ describe('TasksTab grouping (AC-DEL-010)', () => {
     vi.clearAllMocks();
     tasksState.isPending = false;
     tasksState.isError = false;
+  });
+
+  it('AC-3283: SPK tasks stay in the project list and the SPK filter reads and writes ?wo=', async () => {
+    tasksState.data = [
+      { id: 't-wo-1', project_id: 'p1', work_order_id: 'wo-1', milestone_id: null, name: 'Bridge task', status: 'To Do', assignee_id: null, start_date: null, end_date: null, created_at: '', assignee: null, dependencies: [] },
+      { id: 't-wo-2', project_id: 'p1', work_order_id: 'wo-2', milestone_id: null, name: 'Pump task', status: 'To Do', assignee_id: null, start_date: null, end_date: null, created_at: '', assignee: null, dependencies: [] },
+    ];
+    render$('/projects/p1/tasks?wo=wo-1');
+
+    const workOrderFilter = screen.getByRole('combobox', { name: 'Filter by work order' });
+    expect(workOrderFilter).toHaveValue('wo-1');
+    expect(screen.getByText('Bridge task')).toBeInTheDocument();
+    expect(screen.queryByText('Pump task')).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(workOrderFilter, 'wo-2');
+
+    expect(screen.getByTestId('route-search')).toHaveTextContent('wo=wo-2');
+    expect(screen.getByText('Pump task')).toBeInTheDocument();
+    expect(screen.queryByText('Bridge task')).not.toBeInTheDocument();
   });
 
   it('AC-DEL-010: T1,T2 render under an M1 heading; T3 under M2; T4 under a trailing "Ungrouped" section', () => {
