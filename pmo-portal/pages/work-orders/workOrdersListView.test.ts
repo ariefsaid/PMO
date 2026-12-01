@@ -6,6 +6,8 @@
  * the same functions.
  */
 import { describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
+import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import {
   EMPTY_WORK_ORDER_LIST_VIEW, LATE_VIEW, OVER_VIEW, WORK_ORDER_SORT_KEYS, WORK_ORDER_STATUSES,
@@ -14,7 +16,8 @@ import {
   workOrderSummaryFigures, workOrderViewPills,
 } from './workOrdersListView';
 
-const t = (key: string, defaultValue?: string) => defaultValue ?? key;
+const t = ((_key: string, defaultValue?: string) => defaultValue ?? _key) as unknown as TFunction;
+const tStatus: StatusTranslate = (_key, defaultValue) => defaultValue;
 
 const row = (overrides: Partial<DashboardRow> & { id: string }): DashboardRow => ({
   wo_number: `WO-${overrides.id}`,
@@ -82,9 +85,9 @@ describe('the chips and the pills', () => {
   });
 
   it('leads with Late, then Over budget only where cost is readable, then the four statuses', () => {
-    expect(workOrderViewPills(t, t, { costShown: true }).map((pill) => pill.value))
+    expect(workOrderViewPills(t, tStatus, { costShown: true }).map((pill) => pill.value))
       .toEqual([LATE_VIEW, OVER_VIEW, ...WORK_ORDER_STATUSES]);
-    expect(workOrderViewPills(t, t, { costShown: false }).map((pill) => pill.value))
+    expect(workOrderViewPills(t, tStatus, { costShown: false }).map((pill) => pill.value))
       .toEqual([LATE_VIEW, ...WORK_ORDER_STATUSES]);
   });
 

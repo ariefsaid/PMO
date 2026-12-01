@@ -5,14 +5,17 @@
  * assertions hold after the list block replaces the toolbar's controls.
  */
 import { describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
+import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import type { TaskWithRefs, TaskStatus } from '@/src/lib/db/tasks';
 import {
-  ASSIGNEE_UNASSIGNED, EMPTY_TASK_LIST_VIEW, FILTER_ALL, TASK_LAYOUT_ARIA_LABEL, TASK_SUMMARY_MIN, TASK_SUMMARY_STATUSES,
-  WORK_ORDER_NONE, applyTaskListView, compareTasks, taskFilterChips, taskGroupOptions, taskLayoutOptions,
-  taskListViewFromParams, taskListViewToParams, taskScopeOptions, taskSummaryFigures,
+  ASSIGNEE_UNASSIGNED, EMPTY_TASK_LIST_VIEW, FILTER_ALL, TASK_LAYOUT_ARIA_LABEL, TASK_SORT_KEYS, TASK_SUMMARY_MIN,
+  TASK_SUMMARY_STATUSES, WORK_ORDER_NONE, applyTaskListView, compareTasks, taskFilterChips, taskGroupOptions,
+  taskLayoutOptions, taskListViewFromParams, taskListViewToParams, taskScopeOptions, taskSummaryFigures,
 } from './tasksListView';
 
-const t = (key: string, defaultValue?: string) => defaultValue ?? key;
+const t = ((_key: string, defaultValue?: string) => defaultValue ?? _key) as unknown as TFunction;
+const tStatus: StatusTranslate = (_key, defaultValue) => defaultValue;
 
 const task = (overrides: Partial<TaskWithRefs> & { id: string }): TaskWithRefs => ({
   name: `Task ${overrides.id}`,
@@ -119,7 +122,7 @@ describe('the toolbar configuration', () => {
 
 describe('the summary strip', () => {
   it('counts the mix in the work\'s order, blocking before done, with Blocked the one accent', () => {
-    const figures = taskSummaryFigures(rows, t);
+    const figures = taskSummaryFigures(rows, tStatus);
     expect(figures.map((figure) => figure.status)).toEqual([...TASK_SUMMARY_STATUSES]);
     expect(figures.map((figure) => figure.count)).toEqual([0, 1, 1, 1]);
     expect(figures.filter((figure) => figure.accent).map((figure) => figure.status)).toEqual(['Blocked']);
@@ -127,13 +130,17 @@ describe('the summary strip', () => {
   });
 
   it('adds up to the tasks in scope, and only shows from three of them', () => {
-    const figures = taskSummaryFigures(rows, t);
+    const figures = taskSummaryFigures(rows, tStatus);
     expect(figures.reduce((total, figure) => total + figure.count, 0)).toBe(rows.length);
     expect(TASK_SUMMARY_MIN).toBe(3);
   });
 });
 
 describe('sorting a column', () => {
+  it('every column of the list is sortable', () => {
+    expect(TASK_SORT_KEYS).toEqual(['name', 'assignee', 'due', 'status']);
+  });
+
   it('sorts by name both ways', () => {
     expect([...rows].sort(compareTasks('name')).map((r) => r.id)).toEqual(['b', 'c', 'a']);
     expect([...rows].sort(compareTasks('name', 'desc')).map((r) => r.id)).toEqual(['a', 'c', 'b']);
