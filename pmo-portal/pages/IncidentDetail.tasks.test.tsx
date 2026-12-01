@@ -78,7 +78,7 @@ describe('IncidentDetail tasks and root cause (#2677)', () => {
     const user = userEvent.setup();
     renderPage('Project Manager', 'tasks');
     await user.click(screen.getByTestId('incident-add-task'));
-    await user.type(within(await screen.findByRole('dialog')).getByLabelText('Task'), 'Inspect the weld');
+    await user.type(within(await screen.findByRole('dialog')).getByLabelText(/Task/), 'Inspect the weld');
     await user.click(screen.getByRole('button', { name: 'Add a task', hidden: false }));
     expect(addTask).toHaveBeenCalledWith({ incidentId: 'i1', name: 'Inspect the weld', assigneeId: null, dueDate: null });
   });
@@ -141,7 +141,7 @@ describe('IncidentDetail tasks and root cause (#2677)', () => {
     detail.data = { ...base, incident_tasks: [] };
     renderPage('Project Manager', 'tasks');
     await user.click(screen.getByTestId('incident-add-task'));
-    await user.type(within(await screen.findByRole('dialog')).getByLabelText('Task'), 'Inspect the weld');
+    await user.type(within(await screen.findByRole('dialog')).getByLabelText(/Task/), 'Inspect the weld');
     await user.click(screen.getByRole('button', { name: 'Add a task', hidden: false }));
     expect(addTask).toHaveBeenCalledWith({ incidentId: 'i1', name: 'Inspect the weld', assigneeId: null, dueDate: null });
   });
