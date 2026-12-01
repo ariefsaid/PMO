@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import type { FinancePosition } from '@/src/lib/finance/financePosition';
 
 /**
  * #3286 role-job test — Payables, job role Finance Officer.
@@ -13,7 +12,12 @@ import type { FinancePosition } from '@/src/lib/finance/financePosition';
  */
 
 const state = vi.hoisted(() => ({
-  position: null as unknown,
+  /** The supplier invoices the payables position is built from (the same shape the page's own suite seeds). */
+  payables: [] as Array<{
+    procurement: Record<string, unknown>;
+    ageDays: number | null;
+    amount: number | null;
+  }>,
   exportXlsx: vi.fn(async () => undefined),
 }));
 
@@ -21,11 +25,21 @@ vi.mock('@/src/hooks/usePaymentChannels', () => ({
   usePaymentChannelsOn: () => ({ on: false }),
   usePaymentChannelNames: () => ({ data: undefined }),
 }));
-vi.mock('@/src/hooks/useFinancePosition', () => ({
-  useFinancePosition: () => ({ position: state.position, isPending: false, isError: false, retry: vi.fn() }),
-}));
 vi.mock('@/src/hooks/useProcurements', () => ({
-  useProcurements: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  // The page builds its payables position from the vendor-invoiced purchases this read returns.
+  useProcurements: () => ({
+    data: state.payables.map(({ procurement, ageDays, amount }) => ({
+      ...procurement,
+      procurement_invoices: [{
+        invoice_date: ageDays === null ? null : new Date(Date.parse('2026-07-19T00:00:00Z') - ageDays * 86_400_000).toISOString().slice(0, 10),
+        amount: amount === null ? null : amount / 100,
+        erp_outstanding_amount: amount === null ? null : amount / 100,
+      }],
+    })),
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({
   useFxOrgDay: () => ({ day: '2026-07-19', isPending: false, isError: false, retry: vi.fn() }),
@@ -54,7 +68,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 
 import PayablesPage from './PayablesPage';
 
-function payablesFixture(): FinancePosition {
+const payablesFixture = (): Array<{ procurement: Record<string, unknown>; ageDays: number | null; amount: number | null }> => {
   const payable = (id: string, title: string, code: string, supplier: string, ageDays: number) => ({
     procurement: {
       id, title, code, status: 'Vendor Invoiced', vendor_id: `supplier-${id}`, vendor: { name: supplier },
@@ -65,19 +79,11 @@ function payablesFixture(): FinancePosition {
     ageDays,
     amount: 6_240_000_000,
   });
-  return {
-    receivablesCount: 0, receivablesUnknownCount: 0, overdue: [], overdueTotals: {}, overdueUnknownCount: 0,
-    drafts: { canApprove: [], awaitingOther: [], all: [] }, toSend: [], unappliedPayments: [], unappliedTotals: {},
-    payables: [
-      payable('procurement-1', 'Equipment inspection', 'PR-104', 'Sinar Supplier', 100),
-      payable('procurement-2', 'Site fencing', 'PR-105', 'Garuda Fencing', 20),
-    ],
-    payablesTotals: { IDR: 12_480_000_000 },
-    payablesUnknownCount: 0,
-    receivablesAgeing: {},
-    payablesAgeing: { IDR: { d0_30: 6_240_000_000, d31_60: 0, d61_90: 0, over90: 6_240_000_000 } },
-  } as unknown as FinancePosition;
-}
+  return [
+    payable('procurement-1', 'Equipment inspection', 'PR-104', 'Sinar Supplier', 100),
+    payable('procurement-2', 'Site fencing', 'PR-105', 'Garuda Fencing', 20),
+  ];
+};
 
 const mount = (entry = '/finance/payables') => render(
   <MemoryRouter initialEntries={[entry]}>
@@ -91,7 +97,7 @@ const mount = (entry = '/finance/payables') => render(
 );
 
 beforeEach(() => {
-  state.position = payablesFixture();
+  state.payables = payablesFixture();
   state.exportXlsx.mockClear();
 });
 

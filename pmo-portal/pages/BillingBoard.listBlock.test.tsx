@@ -32,8 +32,6 @@ vi.mock('@/src/hooks/useBillingBoard', () => ({
     return { data: { rows: h.rows, truncated: h.truncated }, isPending: false, isError: false, isSuccess: true, refetch: vi.fn() };
   },
 }));
-vi.mock('@/src/hooks/useRoleOptions', () => ({ useRoleOptions: () => ({ label: (key: string) => key }) }));
-vi.mock('@/src/hooks/useBillingSteps', () => ({ useBillingSteps: () => ({ data: [] }) }));
 vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole: 'Finance', effectiveRole: 'Finance' }),
 }));
