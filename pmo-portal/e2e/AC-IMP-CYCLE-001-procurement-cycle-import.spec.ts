@@ -501,6 +501,44 @@ test.fixme(
 
     // ── Step 1: navigate to /procurement as admin ──────────────────────────────
     await login(page, 'admin@acme.test');
+    // TEMP DIAG-1201 (revert after diagnosis): record every history write, click and drawer
+    // insertion from before the app loads, drained to the console during the row-open wait.
+    await page.addInitScript(() => {
+      const log: unknown[] = [];
+      (window as unknown as { __urlLog1201: unknown[] }).__urlLog1201 = log;
+      const stamp = () => ({ t: Math.round(performance.now()), href: location.pathname + location.search });
+      for (const method of ['replaceState', 'pushState'] as const) {
+        const original = history[method].bind(history);
+        Object.defineProperty(history, method, {
+          value: (state: unknown, title: string, url?: string | URL) => {
+            log.push({
+              ...stamp(),
+              kind: method,
+              url: url === undefined ? null : String(url),
+              stack: (new Error().stack ?? '').split('\n').slice(2, 14).join(' | ').slice(0, 1200),
+            });
+            return original(state, title, url);
+          },
+        });
+      }
+      document.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        log.push({ ...stamp(), kind: 'click', target: target ? `${target.tagName}[${target.getAttribute('aria-label') ?? target.getAttribute('data-testid') ?? ''}]` : '?' });
+      }, true);
+      window.addEventListener('popstate', () => log.push({ ...stamp(), kind: 'popstate' }));
+      window.addEventListener('keydown', (event) => log.push({ ...stamp(), kind: 'keydown', url: event.key }), true);
+      new MutationObserver((mutations) => {
+        for (const mutation of mutations) for (const node of mutation.addedNodes) {
+          if (node instanceof Element && (node.matches('[data-drawer-panel]') || node.querySelector?.('[data-drawer-panel]'))) {
+            log.push({ ...stamp(), kind: 'drawer-panel-added' });
+          }
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+      document.addEventListener('focusin', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        log.push({ ...stamp(), kind: 'focusin', target: target ? `${target.tagName}[${target.getAttribute('aria-label') ?? ''}]` : '?' });
+      }, true);
+    });
     await page.goto('/procurement?view=table');
     await waitIndexReady(page);
 
@@ -590,6 +628,21 @@ test.fixme(
     // ── GOAL ORACLE 2 (F18): records actually landed — verify via detail page ─
     // Open this run's full case by clicking its row in the list.
     await page.getByRole('button', { name: `Open ${fullTitle}` }).click();
+    // TEMP DIAG-1201 (revert after diagnosis): drain the address-write log while waiting.
+    let diagSeen = 0;
+    const diagDrain = async () => {
+      const entries = JSON.parse(await page.evaluate(() => JSON.stringify((window as unknown as { __urlLog1201?: unknown[] }).__urlLog1201 ?? []))) as unknown[];
+      for (const entry of entries.slice(diagSeen)) console.log('[diag1201]', JSON.stringify(entry));
+      diagSeen = entries.length;
+    };
+    await diagDrain();
+    const diagDeadline = Date.now() + 190_000;
+    while (!(await page.getByRole('dialog').count()) && Date.now() < diagDeadline) {
+      await page.waitForTimeout(400);
+      await diagDrain();
+    }
+    await diagDrain();
+    console.log('[diag1201] final', await page.evaluate(() => location.pathname + location.search));
     await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
 
     // Wait for the detail page to load
