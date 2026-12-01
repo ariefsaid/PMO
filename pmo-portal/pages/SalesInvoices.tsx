@@ -55,7 +55,7 @@ import { useExternalDomainOwnership } from '@/src/hooks/useExternalDomainOwnersh
 import { useOdooRevenueCommandsForInvoices } from '@/src/hooks/useOdooRevenue';
 import { useOdooUnreachable } from '@/src/hooks/useOdooPurchase';
 
-import { ERP_STATUS_FILTERS, NATIVE_STATUS_FILTERS, matchesStatus, type StatusFilter } from './sales-invoices/salesInvoiceListModel';
+import { ERP_STATUS_FILTERS, NATIVE_STATUS_FILTERS, matchesStatus, salesInvoiceStatusLabel, type StatusFilter } from './sales-invoices/salesInvoiceListModel';
 
 type InvoiceGroupMode = 'none' | 'client' | 'project';
 
