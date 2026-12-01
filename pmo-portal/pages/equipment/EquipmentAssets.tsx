@@ -114,12 +114,13 @@ const EquipmentAssetsPage: React.FC = () => {
       columnsConfig={columnVisibility.columnsConfig}
       exportImport={{
         content: (
-          <CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
-            <span className="flex flex-col items-stretch gap-2">
+          <span className="flex flex-col items-stretch gap-2">
+            {/* Reading and exporting the register needs no write right; the import does (#3268). */}
+            <ExportButton rows={rows} columns={columns} entity={t('equipment:assets.title', 'Assets')} />
+            <CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
               <EquipmentAssetImport onImported={() => void refetch()} />
-              <ExportButton rows={rows} columns={columns} entity={t('equipment:assets.title', 'Assets')} />
-            </span>
-          </CanWrite>
+            </CanWrite>
+          </span>
         ),
       }}
       showing={{ shown: rows.length, total: total ?? rows.length }}

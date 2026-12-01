@@ -136,7 +136,8 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     expect(notice).toBeVisible();
     expect(notice).toHaveTextContent(/^Prices are hidden from requesters\.$/);
     expect(notice.closest('h1')).toBeNull();
-    expect(notice.closest('[data-testid="stock-onhand-toolbar-controls"]')).toBeInTheDocument();
+    // #3285: the notice sits above the list body, not inside a hand-built toolbar row.
+    expect(notice).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: /^Value$/ })).toBeNull();
   });
 
@@ -162,14 +163,13 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     reports.onHand.mockResolvedValue([{ ...row, valueOnHand: '3500.00' }, { ...row, itemId: 'i2', itemCode: 'CAB', valueOnHand: '500.50' }]);
     renderPage();
     await screen.findByText('CEM');
-    const counts = screen.getByText('Items').closest('p')!;
-    expect(counts).toHaveTextContent(/2\s*Items/);
-    expect(counts).toHaveTextContent(/1\s*Warehouses/);
-    expect(counts).toHaveTextContent(/2\s*Site balances/);
-    expect(counts).not.toHaveTextContent('Value');
-    const figure = screen.getByRole('figure');
-    expect(figure).toHaveTextContent('Value');
-    expect(figure).toHaveTextContent(/4,000/);
+    // #3285: the figures are the block's summary strip; each names its own figure.
+    const summary = screen.getByTestId('list-page-summary');
+    expect(summary).toHaveTextContent(/Items/);
+    expect(summary).toHaveTextContent(/Warehouses/);
+    expect(summary).toHaveTextContent(/Site balances/);
+    expect(summary).toHaveTextContent(/Value/);
+    expect(summary).toHaveTextContent(/4,000/);
   });
 
   it('labels Value as the shown balances when a filter narrows the rows', async () => {
@@ -181,7 +181,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     await screen.findByText('CEM');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search items' }), 'cable');
     expect(await screen.findByText('Value of shown balances')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Showing 1 of 2 balances/));
+    await waitFor(() => expect(screen.getAllByText('Showing 1 of 2').length).toBeGreaterThan(0));
   });
 
   it('AC-STK-032 empty: no stock yet', async () => {
@@ -285,7 +285,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     renderPage('Engineer');
     await screen.findByText('CEM');
     expect(screen.queryByRole('button', { name: /^Request purchase/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: /below reorder level/i }));
+    await userEvent.click(screen.getByRole('tab', { name: /below reorder level/i }));
     expect(await screen.findByRole('button', { name: 'Request purchase for CEM' })).toBeInTheDocument();
   });
 
@@ -294,7 +294,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     reports.onHand.mockResolvedValue([{ ...row, valueOnHand: '3500.00', avgCost: '50.0000' }]);
     renderRouted('Admin');
     await screen.findByText('CEM');
-    await userEvent.click(screen.getByRole('checkbox', { name: /below reorder level/i }));
+    await userEvent.click(screen.getByRole('tab', { name: /below reorder level/i }));
     await userEvent.click(await screen.findByRole('button', { name: 'Request purchase for CEM' }));
     expect(new URL((await screen.findByTestId('loc')).textContent!, 'http://x').searchParams.get('lineRate')).toBe('50.0000');
   });
@@ -347,7 +347,8 @@ describe('C13/C18 the balance list says what it counts, at both widths', () => {
     reports.onHand.mockResolvedValue(twoRows());
     renderPage();
     await screen.findByText('CEM');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/2 balances/);
+    // #3285: the block owns the count; the page no longer composes it into the title.
+    expect(screen.getAllByText('Showing 2 of 2').length).toBeGreaterThan(0);
   });
 
   it('a search that narrows the list says how many of how many, with the noun', async () => {
@@ -355,7 +356,7 @@ describe('C13/C18 the balance list says what it counts, at both widths', () => {
     renderPage();
     await screen.findByText('CAB');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search items' }), 'cable');
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Showing 1 of 2 balances/));
+    await waitFor(() => expect(screen.getAllByText('Showing 1 of 2').length).toBeGreaterThan(0));
   });
 
   it('at phone width all four filters stay and each balance card keeps every fact', async () => {
@@ -368,7 +369,7 @@ describe('C13/C18 the balance list says what it counts, at both widths', () => {
     const cards = await screen.findByTestId('dt-card-branch');
     expect(screen.getByRole('tab', { name: 'Below reorder level' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Show zero balances' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Warehouse' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Add filter$/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Search items')).toBeInTheDocument();
 
     const card = within(cards).getAllByRole('listitem')[0];

@@ -111,7 +111,7 @@ describe('stock on hand floor controls', () => {
     );
     await screen.findByText('CEM');
     // #3285: a warehouse is a chip in the URL working set, and the balances read follows it.
-    expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
     expect(screen.getByTestId('location')).toHaveAttribute('data-search', '?warehouse=w2');
     await waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ warehouseId: 'w2' }));
   });

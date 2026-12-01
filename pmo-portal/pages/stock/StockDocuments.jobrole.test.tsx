@@ -7,7 +7,7 @@
  * same journey; the config (`pages/stock/stockLists.ts`) already names them.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -37,12 +37,12 @@ const doc = (n: number, over: Record<string, unknown> = {}) => ({
   author: { full_name: 'Eka Engineer' }, ...over,
 });
 
-const renderPage = () => {
+const renderPageAt = (path: string) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <ToastProvider>
-        <MemoryRouter><StockDocuments /></MemoryRouter>
+        <MemoryRouter initialEntries={[path]}><StockDocuments /></MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,
   );
@@ -61,15 +61,11 @@ beforeEach(() => {
 
 describe('AC-3285 documents register — the Storekeeper’s job', () => {
   it('AC-3285 finds the document by its number, narrows the register to one kind, and opens it', async () => {
-    renderPage();
-    // Finds it: the register is on screen with both documents.
-    expect(await screen.findByText('ISS-1')).toBeInTheDocument();
-    expect(screen.getByText('GRN-2')).toBeInTheDocument();
-
-    // Narrows it to the goods receipts it keeps.
-    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'receive');
-    await waitFor(() => expect(screen.queryByText('ISS-1')).not.toBeInTheDocument());
-    expect(screen.getByText('GRN-2')).toBeInTheDocument();
+    // Narrows it to the goods receipts it keeps: the kind is a chip, and the link carries it.
+    renderPageAt('/stock/documents?kind=receive');
+    expect(await screen.findByText('GRN-2')).toBeInTheDocument();
+    expect(screen.queryByText('ISS-1')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
 
     // Does the job: the document opens from its number.
     expect(screen.getByRole('link', { name: 'GRN-2' })).toHaveAttribute('href', '/stock/documents/d2');

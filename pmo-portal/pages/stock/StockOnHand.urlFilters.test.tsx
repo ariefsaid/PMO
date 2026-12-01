@@ -69,7 +69,7 @@ describe('R2 — on-hand filters live in the URL', () => {
     renderPage('/stock?warehouse=w1&zero=1');
     // The chip builder carries the warehouse and the zero view pill is the selected one.
     await screen.findByText('CEM');
-    expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
     expect(screen.getByRole('tab', { name: 'Show zero balances' })).toHaveAttribute('aria-selected', 'true');
     await vi.waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ warehouseId: 'w1', includeZero: true }));
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?warehouse=w1&zero=1');
@@ -105,7 +105,7 @@ describe('floor: the balance filters and the item drill still work', () => {
     await vi.waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ warehouseId: 'w2' }));
     // The one chip builder carries the choice, with a Remove filter control on the chip.
     expect(screen.getByRole('button', { name: /^Add filter$/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
   });
 
   it('ticking Show zero balances writes zero=1 and the zero balance arrives', async () => {

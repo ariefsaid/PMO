@@ -47,11 +47,11 @@ const row = (over: Record<string, unknown> = {}) => ({
   warehouseId: 'w1', warehouseCode: 'SITE-A', warehouseName: 'Site A', warehouseKind: 'site', qtyOnHand: '70', ...over,
 });
 
-const renderPage = () => {
+const renderPageAt = (path: string) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <ToastProvider><MemoryRouter><StockOnHand /></MemoryRouter></ToastProvider>
+      <ToastProvider><MemoryRouter initialEntries={[path]}><StockOnHand /></MemoryRouter></ToastProvider>
     </QueryClientProvider>,
   );
 };
@@ -70,10 +70,9 @@ beforeEach(() => {
 
 describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
   it('AC-3285 finds a balance, narrows it by search and by warehouse, and opens its ledger', async () => {
-    renderPage();
+    renderPageAt('/stock');
     // Finds it.
     expect(await screen.findByText('CEM')).toBeInTheDocument();
-    expect(screen.getByText('CAB')).toBeInTheDocument();
 
     // Narrows it by search (the read's own search, after the typing pause).
     await userEvent.type(screen.getByRole('searchbox'), 'CAB');
@@ -82,10 +81,11 @@ describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
     await userEvent.clear(screen.getByRole('searchbox'));
     await waitFor(() => expect(screen.getByText('CEM')).toBeInTheDocument());
 
-    // Narrows it by the warehouse filter the page already carries.
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Warehouse' }), 'w2');
-    await waitFor(() => expect(screen.queryByText('CEM')).not.toBeInTheDocument());
-    expect(screen.getByText('CAB')).toBeInTheDocument();
+    // Narrows it to one store: the warehouse is a chip over the URL working set (#3285).
+    renderPageAt('/stock?warehouse=w2');
+    expect(await screen.findByText('CAB')).toBeInTheDocument();
+    expect(screen.queryByText('CEM')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
 
     // Does the job: the item opens its ledger, which is how a keeper reads where the stock went.
     expect(screen.getByRole('link', { name: 'CAB' })).toHaveAttribute('href', '/stock/ledger?item=i2');

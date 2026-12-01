@@ -163,9 +163,14 @@ const StockAtRisk: React.FC = () => {
       {!maySeePrices && state === undefined && <WithheldPrice />}
       <p className="mb-4 text-sm text-muted-foreground">{t(showCost || showGuardCover ? 'atRisk.scope' : 'atRisk.scopeNoCost')}</p>
       {state === undefined && (
-        <p className="mb-3 text-sm text-muted-foreground">
+        /* The two data findings that sit under the figures: how many locations are above cover, and
+           how many the list holds. They read the data, they are not list controls. */
+        <p className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
           <span className="tabular-nums">
             {exposedCount === 1 ? t('atRisk.summary.exposedOne') : t('atRisk.summary.exposed', { count: exposedCount })}
+          </span>
+          <span className="tabular-nums">
+            {rows.length === 1 ? t('atRisk.countOne') : t('atRisk.count', { count: rows.length })}
           </span>
         </p>
       )}

@@ -40,11 +40,11 @@ const entry = (seq: number, over: Record<string, unknown> = {}) => ({
   projectId: 'p1', projectName: 'Tower A', boqItemId: null, boqItemCode: null, qtyDelta: '-30', qtyAfter: '70', ...over,
 });
 
-const renderPage = () => {
+const renderPageAt = (path: string) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <ToastProvider><MemoryRouter><StockLedger /></MemoryRouter></ToastProvider>
+      <ToastProvider><MemoryRouter initialEntries={[path]}><StockLedger /></MemoryRouter></ToastProvider>
     </QueryClientProvider>,
   );
 };
@@ -65,19 +65,12 @@ beforeEach(() => {
 
 describe('AC-3285 Stock ledger — the Storekeeper’s job', () => {
   it('AC-3285 finds the item’s movement and narrows the trace to one store', async () => {
-    renderPage();
-    // Finds it: both movements are on the trace.
-    expect(await screen.findByText('CEM')).toBeInTheDocument();
-    expect(screen.getByText('CAB')).toBeInTheDocument();
-
-    // Narrows it to one store through the warehouse filter the page already carries.
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Warehouse' }), 'w2');
-    await waitFor(() => expect(screen.queryByText('CEM')).not.toBeInTheDocument());
-    expect(screen.getByText('CAB')).toBeInTheDocument();
-
-    // Narrows further to the one item, which is how a keeper reads an item's history.
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Item' }), 'i2');
-    await waitFor(() => expect(h.reports.ledgerPage).toHaveBeenLastCalledWith(expect.objectContaining({ itemId: 'i2' }), expect.anything()));
+    // Narrows it to one store and one item: both are chips over the URL working set (#3285).
+    renderPageAt('/stock/ledger?warehouse=w2&item=i2');
+    expect(await screen.findByText('CAB')).toBeInTheDocument();
+    expect(screen.queryByText('CEM')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot="filter-chip"]').length).toBeGreaterThanOrEqual(2);
+    await waitFor(() => expect(h.reports.ledgerPage).toHaveBeenLastCalledWith(expect.objectContaining({ itemId: 'i2', warehouseId: 'w2' }), expect.anything()));
 
     // Exports what is shown: the Export & import menu's Export carries the rows on screen.
     await userEvent.click(screen.getByRole('button', { name: /export & import/i }));

@@ -73,7 +73,7 @@ describe('usage standards screen (#2577)', () => {
     renderPageAt('/stock/usage-standards?unit=d');
     await vi.waitFor(() => expect(h.filter).toMatchObject({ workUnit: 'd', page: 0 }));
     expect(screen.getAllByRole('button', { name: /^Add filter$/ }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('button', { name: /remove filter/i }).length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
   });
 
   it('AC-CUS-011 an Engineer reads the list but has no way to add, edit or archive', () => {

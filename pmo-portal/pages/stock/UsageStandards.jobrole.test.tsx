@@ -44,7 +44,7 @@ const std = (over: Record<string, unknown> = {}) => ({
   id: 's1', itemId: 'i1', workUnit: 'dia-inch', boqCodePrefix: 'WLD', qtyPerUnit: '0.050000', marginPct: '10.00', archivedAt: null, ...over,
 });
 
-const renderPage = () => render(<MemoryRouter><ToastProvider><UsageStandards /></ToastProvider></MemoryRouter>);
+const renderPageAt = (path: string) => render(<MemoryRouter initialEntries={[path]}><ToastProvider><UsageStandards /></ToastProvider></MemoryRouter>);
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -62,10 +62,10 @@ describe('AC-3285 Usage standards — the Project Manager’s job', () => {
     expect(table.textContent).toContain('dia-inch');
     expect(table.textContent).toContain('m2');
 
-    // Narrows by the work unit chip: the list read is asked for that unit.
-    await userEvent.click(screen.getByRole('button', { name: /^Add filter$/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Work unit' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument());
+    // Narrows by the work unit: a chip over the URL working set, and the list read follows it.
+    renderPageAt('/stock/usage-standards?unit=m2');
+    await waitFor(() => expect(h.filter).toMatchObject({ workUnit: 'm2' }));
+    expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
 
     // Exports what is shown: the Export & import menu's Export carries the rows on screen.
     await userEvent.click(screen.getByRole('button', { name: /export & import/i }));

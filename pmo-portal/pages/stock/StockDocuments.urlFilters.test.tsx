@@ -54,18 +54,18 @@ beforeEach(() => {
 });
 
 describe('R2 — stock document filters live in the URL', () => {
-  it('a refresh of ?kind=receive reopens the receives-only list and asks the server for it', async () => {
+  it('a refresh of ?kind=receive reopens the receives-only list with its chip and asks the server for it', async () => {
     renderPage('/stock/documents?kind=receive');
-    expect(screen.getByLabelText('Kind')).toHaveValue('receive');
+    // #3285: the kind is a chip over the URL working set, so the link itself carries the narrowing.
+    expect(document.querySelector('[data-slot="filter-chip"]')).not.toBeNull();
     await vi.waitFor(() => expect(documents.list.mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'receive' }));
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?kind=receive');
   });
 
-  it('choosing a status writes it into the URL and the server filters', async () => {
-    const user = userEvent.setup();
-    renderPage('/stock/documents');
+  it('a status in the URL filters the read, and its view pill is the selected one', async () => {
+    renderPage('/stock/documents?status=Draft');
     await screen.findByText('ISS-1');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Draft');
+    expect(screen.getByRole('tab', { name: 'Draft' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?status=Draft');
     expect(documents.list.mock.calls.at(-1)?.[0]).toMatchObject({ status: 'Draft' });
   });
