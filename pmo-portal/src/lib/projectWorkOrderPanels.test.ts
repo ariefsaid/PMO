@@ -30,7 +30,7 @@ beforeEach(() => {
 
 it('seeds every panel key the panels read, so they issue no second request', async () => {
   const query = projectWorkOrderPanelsQuery(qc, ORG, PROJECT, { cost: true, discipline: true, revenue: true });
-  await query.queryFn();
+  await (query.queryFn as () => Promise<unknown>)();
   expect(h.rpc).toHaveBeenCalledTimes(1);
 
   expect(qc.getQueryData(['work-order-plan-vs-actual', ORG, PROJECT])).toMatchObject({
@@ -45,7 +45,7 @@ it('seeds every panel key the panels read, so they issue no second request', asy
 
 it('seeds nothing for a section the caller may not read', async () => {
   const query = projectWorkOrderPanelsQuery(qc, ORG, PROJECT, { cost: false, discipline: false, revenue: false });
-  await query.queryFn();
+  await (query.queryFn as () => Promise<unknown>)();
   expect(qc.getQueryData(['work-order-plan-vs-actual', ORG, PROJECT])).toBeUndefined();
   expect(qc.getQueryData(['cost-disciplines', ORG])).toBeUndefined();
   expect(qc.getQueryData(['org-setting', ORG, 'disciplineProfit'])).toBeUndefined();
