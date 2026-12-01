@@ -15,9 +15,13 @@ const h = vi.hoisted(() => ({
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: [], isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: false, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: h.tasks, isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useWorkOrderLists', () => ({
-  useWorkOrderListEntries: (kind: 'area' | 'group') => ({ data: kind === 'area' ? h.areas : h.groups, isPending: false, isError: false }),
-}));
+vi.mock('@/src/hooks/useWorkOrderLists', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/src/hooks/useWorkOrderLists')>();
+  return {
+    ...actual,
+    useWorkOrderListEntries: (kind: 'area' | 'group') => ({ data: kind === 'area' ? h.areas : h.groups, isPending: false, isError: false }),
+  };
+});
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false }) }));
@@ -34,7 +38,7 @@ const row = (id: string, title: string): DashboardRow => ({
 });
 const LocationProbe = () => <output data-testid="route-search">{useLocation().search}</output>;
 const renderBoard = (url = '/projects/p1/orders') => render(
-  <MemoryRouter initialEntries={[url]}><LocationProbe /><WorkOrdersBoard projectId="p1" projectName="Site" projectCurrency="USD" projectManagerId="pm-1" /></MemoryRouter>,
+  <MemoryRouter initialEntries={[url]}><LocationProbe /><WorkOrdersBoard projectId="p1" projectCurrency="USD" projectManagerId="pm-1" /></MemoryRouter>,
 );
 
 beforeEach(() => {
@@ -76,5 +80,14 @@ describe('project WorkOrdersBoard', () => {
       '/projects/p1/tasks?wo=wo-1',
       '/projects/p1/tasks?wo=wo-2',
     ]);
+  });
+
+  it('keeps work-order edits reachable from the project SPK list', async () => {
+    renderBoard();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for WO-1' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit work order' }));
+
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/contract?wo=wo-1&action=edit');
   });
 });
