@@ -45,7 +45,7 @@ describe('#3284 each delivery list states its whole floor in one set of builders
     expect(viewOptions[0]?.label).toBe('All reports');
     const defs = siteReportFilterDefs(t, [{ value: 'c1', label: 'Crew one' }]);
     expect(defs.map((f) => f.key)).toEqual(['crew']);
-    expect(defs[0]?.options.map((o) => o.value)).toEqual(['c1']);
+    expect(defs[0]?.options?.map((o) => o.value)).toEqual(['c1']);
     expect(siteReportGroupOptions(t).map((g) => g.value)).toEqual(['none', 'crew', 'status', 'workOrder']);
     // An organisation with no crews offers no crew chip.
     expect(siteReportFilterDefs(t, [])).toEqual([]);
@@ -62,7 +62,7 @@ describe('#3284 each delivery list states its whole floor in one set of builders
       categoryOptions: [{ value: 'materials', label: 'Materials' }],
     });
     expect(defs.map((f) => f.key)).toEqual(['status', 'project', 'supplier', 'raisedBy', 'category']);
-    expect(defs[0]?.options.map((o) => o.value)).toEqual(PROCUREMENT_STATUS_FILTERS.filter((f) => f !== 'All'));
+    expect(defs[0]?.options?.map((o) => o.value)).toEqual(PROCUREMENT_STATUS_FILTERS.filter((f) => f !== 'All'));
     // The whole list is loaded, so its export already covers every matching row.
     expect(keys(procurementExportColumns(t, statusName, true))).toEqual(['request', 'project', 'requester', 'value', 'value-currency', 'lifecycle', 'status', 'external-refs']);
   });
@@ -81,7 +81,7 @@ describe('#3284 each delivery list states its whole floor in one set of builders
     expect(keys(quantityChangeColumns(t))).toEqual(['workOrder', 'date', 'lines', 'author', 'status']);
     const viewOptions = quantityChangeViewOptions(t);
     expect(viewOptions.map((v) => v.value)).toEqual(['', ...QCR_STATUSES]);
-    expect(viewOptions[1].value).toBe('pending_approval');
+    expect(viewOptions[1]?.value).toBe('pending_approval');
     expect(quantityChangeFilterDefs(t, [{ value: 'pr1', label: 'Project One' }]).map((f) => f.key)).toEqual(['project']);
     expect(quantityChangeGroupOptions(t).map((g) => g.value)).toEqual(['none', 'status', 'workOrder', 'author']);
   });
@@ -91,7 +91,7 @@ describe('#3284 each delivery list states its whole floor in one set of builders
     expect(keys(certificateColumns(t, vendorName))).toEqual(['period', 'vendor', 'status', 'gross', 'backcharge', 'net']);
     const viewOptions = certificateViewOptions(t);
     expect(viewOptions.map((v) => v.value)).toEqual(['', ...CERTIFICATE_STATUSES]);
-    expect(viewOptions[1].label).toBe('Draft');
+    expect(viewOptions[1]?.label).toBe('Draft');
     expect(certificateGroupOptions(t).map((g) => g.value)).toEqual(['none', 'status', 'vendor']);
   });
 
@@ -113,11 +113,11 @@ describe('#3284 each delivery list states its whole floor in one set of builders
     expect(keys(meetingColumns(t, t))).toEqual(['title', 'occurred_at', 'project', 'location']);
     const viewOptions = meetingViewOptions(t, t);
     expect(viewOptions.map((v) => v.value)).toEqual(['', 'archived']);
-    expect(viewOptions[1].label).toBe('Archived');
+    expect(viewOptions[1]?.label).toBe('Archived');
     expect(meetingFilterDefs(t, [{ value: 'pr1', label: 'Project One' }], '', true).map((f) => f.key)).toEqual(['project']);
     expect(meetingGroupOptions(t).map((g) => g.value)).toEqual(['none', 'project', 'month']);
     // A ?project= naming no project stays the active choice: the chip offers it as unavailable.
     const gone = meetingFilterDefs(t, [], 'gone', true);
-    expect(gone[0]?.options.map((o) => o.label)).toEqual(['Unavailable project']);
+    expect(gone[0]?.options?.map((o) => o.label)).toEqual(['Unavailable project']);
   });
 });
