@@ -20,6 +20,7 @@ import {
   useUrlFilters,
   type Column,
 } from '@/src/components/ui';
+import { useUpdateQuery } from '@/src/components/ui/useUrlFilters';
 import { ExportButton, withCurrencyColumn } from '@/src/components/export';
 import { ImportWizard } from '@/src/components/import/ImportWizard';
 import { ProcurementCycleImportWizard } from '@/src/components/import/procurementCycle/ProcurementCycleImportWizard';
@@ -228,15 +229,9 @@ const ProcurementPage: React.FC = () => {
 
   const { workingSet, setWorkingSet } = useListWorkingSet('procurement', { sessionView: readProcurementView() });
   const urlFilters = useUrlFilters(['q', 'project', 'supplier', 'raisedBy', 'category', 'status', 'stage']);
-  const updateQuery = useCallback((updates: Record<string, string | null>) => {
-    const params = new URLSearchParams(location.search);
-    for (const [key, value] of Object.entries(updates)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    const next = params.toString();
-    navigate(`${location.pathname}${next ? `?${next}` : ''}`, { replace: true, state: location.state });
-  }, [location.pathname, location.search, location.state, navigate]);
+  // Live-address writer (1201): tab / view / stage changes must compose onto whatever the router
+  // has committed — a row click's `?open=` in particular — not onto this render's captured copy.
+  const updateQuery = useUpdateQuery();
   const search = urlFilters.values.q;
   const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
