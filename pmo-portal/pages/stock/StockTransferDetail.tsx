@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, DataTable, FormGrid, ListState, ReasonDialog, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, TextField, useToast, type Column } from '@/src/components/ui';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { BackBar } from '@/src/components/shell';
 import { FormErrorStrip } from '@/src/components/ui/FormFields';
 import { HandoverCapture } from '@/src/components/stock/HandoverCapture';
 import { HandoverPhotos } from '@/src/components/stock/HandoverPhotos';
@@ -39,6 +40,7 @@ const StockTransferDetail: React.FC = () => {
   const { t } = useTranslation(['stock', 'waitingList']);
   const { transferId } = useParams<{ transferId: string }>();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const errorText = useStockErrorText();
   const refresh = useTransferRefresh();
   const { realRole, effectiveRole } = useEffectiveRole();
@@ -171,6 +173,8 @@ const StockTransferDetail: React.FC = () => {
 
   return (
     <div className="pb-24 md:pb-0">
+      {/* The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (map #3277 rule 9). */}
+      <BackBar phoneOnly label={t('transfers.title')} onBack={() => navigate('/stock/transfers')} />
       <section aria-label={t('transfers.summary')}>
         <RecordHeader
           panelInset
