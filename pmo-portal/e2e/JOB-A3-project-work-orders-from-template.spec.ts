@@ -57,13 +57,14 @@ test('JOB-A3 a project manager groups Issues by SPK and imports the project\'s S
     await projectManager.signIn(page);
     await page.goto(`/projects/${projectId}/issues`);
     await page.getByLabel('Group by').selectOption('workOrder');
-    await expect(page).toHaveURL(/\/issues\?group=workOrder$/);
-    const issueGroup = page.getByRole('heading', { name: new RegExp(existingOrderNumber) });
+    await expect(page).toHaveURL(/\/issues\?groupBy=workOrder$/);
+    const issueGroup = page.getByRole('button', { name: new RegExp(existingOrderNumber) });
     await expect(issueGroup).toBeVisible();
-    await expect(issueGroup.locator('xpath=..').getByRole('row').filter({ hasText: 'Safety' })).toBeVisible();
+    await expect(issueGroup.locator('xpath=ancestor::tr').locator('xpath=following-sibling::tr[1]')).toContainText('Safety');
 
     // 2. The Project Manager opens the SPK area and chooses the import, including on an empty project.
     await page.goto(`/projects/${projectId}/orders`);
+    await page.getByRole('button', { name: 'Export & import' }).click();
     await page.getByRole('button', { name: 'Import work orders' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/choose an \.xlsx file/i).setInputFiles({
