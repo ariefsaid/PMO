@@ -3520,8 +3520,8 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "finance",
-      "first": 12,
-      "total": 34,
+      "first": 5,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3720,8 +3720,8 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "admin",
-      "first": 12,
-      "total": 34,
+      "first": 5,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3977,7 +3977,7 @@
       "route": "/projects/:projectId/orders",
       "role": "executive",
       "first": 6,
-      "total": 34,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4081,7 +4081,7 @@
       "route": "/projects/:projectId/orders",
       "role": "engineer",
       "first": 4,
-      "total": 24,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4320,8 +4320,8 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "pm",
-      "first": 12,
-      "total": 25,
+      "first": 7,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
