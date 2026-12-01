@@ -7,6 +7,7 @@
  * Read-only: every mock fulfils a GET/RPC read; nothing is written.
  */
 import type { Page, Route } from '@playwright/test';
+import { overrideShellOrg } from './support/profile-override';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const NAMES = [
@@ -221,6 +222,8 @@ export async function installIdrDashboardFixture(page: Page) {
   await page.route('**/rest/v1/rpc/get_win_rate*', json(winRate));
   await page.route('**/rest/v1/rpc/get_sales_pipeline*', json(pipeline));
   await page.route('**/rest/v1/rpc/get_pm_dashboard_projects*', json(pmProjects));
+  // The shell seeds the org currency from its start-up call (shell_bootstrap), not only from this read.
+  await overrideShellOrg(page, { default_currency: 'IDR' });
   await page.route('**/rest/v1/organizations?*', (route) => {
     if (route.request().method() !== 'GET' || !/default_currency/.test(route.request().url())) return route.fallback();
     return rewriteRead(route, (body) => Array.isArray(body)
