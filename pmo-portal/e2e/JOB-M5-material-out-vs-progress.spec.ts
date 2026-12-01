@@ -73,13 +73,13 @@ test('JOB-M5 the Project Manager sees the issued share against the progress shar
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}`));
     await page.goto(`/work-orders/${woId}`);
     await openWorkOrderArea(page, 'material');
-    const stock = page.getByRole('region', { name: 'Stock for this work order' });
-    await expect(stock.getByRole('status').filter({ hasText: 'Items issued ahead of progress: 1' })).toBeVisible();
+    const stockPanel = page.getByRole('region', { name: 'Stock for this work order' });
+    await expect(stockPanel.getByRole('status').filter({ hasText: 'Items issued ahead of progress: 1' })).toBeVisible();
     // The warning names the item with its issued share and its lead over progress (40%, stated once above the rows).
-    const warned = stock.getByRole('status').getByRole('row').filter({ hasText: item.name }).filter({ hasText: '40 points' });
+    const warned = stockPanel.getByRole('status').getByRole('row').filter({ hasText: item.name }).filter({ hasText: '40 points' });
     await expect(warned).toContainText('80%');
-    await expect(stock.getByRole('status').getByText(/progress \(40%\)/)).toBeVisible();
-    await expect(stock.getByRole('table', { name: 'Stock for this work order' }).getByRole('row').filter({ hasText: item.name })).toBeVisible();
+    await expect(stockPanel.getByRole('status').getByText(/progress \(40%\)/)).toBeVisible();
+    await expect(stockPanel.getByRole('table', { name: 'Stock for this work order' }).getByRole('row').filter({ hasText: item.name })).toBeVisible();
   } finally {
     try { await stock.rpc('set_work_order_issue_threshold', { p_threshold_pct: null }); } catch { /* the database is gone mid-run */ }
     const ids = { projectId, woId, boqId, acceptanceId, receiptId, issueId, itemId, siteId };
