@@ -221,6 +221,9 @@ export const DealPreview: React.FC<{ m: SalesModel; deal: PipelineProject | null
         title: deal.name,
         onBack: onClose,
         openFullPageHref: `/projects/${deal.id}`,
+        // Opened through the list's own return seam, so the project's Back comes back to this
+        // filtered pipeline (map #3277 rule 9: list filters are kept).
+        onOpenFullPage: () => { m.openRecord(`/projects/${deal.id}`, 'projects'); },
         backLabel: t('ui:recordShell.back', 'Back'),
       }}
     >

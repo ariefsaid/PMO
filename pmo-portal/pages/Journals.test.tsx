@@ -377,7 +377,8 @@ describe('Journal panel is addressable (?open=)', () => {
   it('JOB-FIN-OPEN ?open=<id> opens that journal, and closing it returns the list', async () => {
     renderPage('/journals?open=j1');
     const drawer = within(await screen.findByRole('dialog'));
-    expect(drawer.getByText('Bank fee November')).toBeInTheDocument();
+    // The panel's header names the journal; the body repeats it as the memo, so read the heading.
+    expect(drawer.getByRole('heading', { name: 'Bank fee November' })).toBeInTheDocument();
 
     await userEvent.click(drawer.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -388,6 +389,6 @@ describe('Journal panel is addressable (?open=)', () => {
     h.details = { j9: detail({ id: 'j9', memo: 'Older bank fee' }) };
     renderPage('/journals?open=j9');
     const drawer = within(await screen.findByRole('dialog'));
-    expect(await drawer.findByText('Older bank fee')).toBeInTheDocument();
+    expect(await drawer.findByRole('heading', { name: 'Older bank fee' })).toBeInTheDocument();
   });
 });

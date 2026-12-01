@@ -9,8 +9,9 @@ import { ToastProvider } from '@/src/components/ui';
 import { Breadcrumb } from '@/src/components/shell/Breadcrumb';
 import { resetActiveLocale, setActiveLocale } from '@/src/lib/locale/activeLocale';
 
-const { meetingState, attendeesState, grantsState, actionItemsState, profilesState, mutations, routeTaskWriteMock } =
+const { meetingState, attendeesState, grantsState, actionItemsState, profilesState, mutations, routeTaskWriteMock, tabState } =
   vi.hoisted(() => ({
+    tabState: { tab: undefined as string | undefined },
     meetingState: {
       data: null as unknown,
       isPending: false,
@@ -79,7 +80,8 @@ vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router')>();
   return {
     ...actual,
-    useParams: () => ({ meetingId: 'm1' }),
+    // The record's section lives in the address (map #3277 rule 10), so the pinned params carry it.
+    useParams: () => ({ meetingId: 'm1', tab: tabState.tab }),
   };
 });
 
@@ -217,9 +219,10 @@ const baseMeeting = {
 const withQuery = (ui: React.ReactElement) =>
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>;
 
-const renderPage = (role: Role = 'Engineer', tab?: string) => {
+const pageTree = (role: Role = 'Engineer', tab?: string) => {
   realRole = role;
-  return render(withQuery(
+  tabState.tab = tab;
+  return withQuery(
     <ToastProvider>
       <MemoryRouter initialEntries={[`/meetings/m1${tab ? `/${tab}` : ''}`]}>
         <Routes>
@@ -228,8 +231,10 @@ const renderPage = (role: Role = 'Engineer', tab?: string) => {
         </Routes>
       </MemoryRouter>
     </ToastProvider>,
-  ));
+  );
 };
+
+const renderPage = (role: Role = 'Engineer', tab?: string) => render(pageTree(role, tab));
 
 // list-working-set-return (#683): reads the URL a Meetings-index Route landed on, for the
 // AC-LRC-008 return-context tests below (a plain <MeetingDetail /> above has no Routes to land
@@ -330,7 +335,7 @@ describe('MeetingDetail — unsaved minutes navigation guard', () => {
     expect(await screen.findByTestId('stub-editor', {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(screen.getByTestId('minutes-save')).toBeDisabled();
 
-    await userEvent.click(screen.getByRole('link', { name: 'Meetings' }));
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Meetings' }));
 
     expect(await screen.findByTestId('meetings-index-probe')).toHaveTextContent('Meetings index');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -368,7 +373,7 @@ describe('MeetingDetail — unsaved minutes navigation guard', () => {
     window.dispatchEvent(dirtyEvent);
     expect(dirtyEvent.defaultPrevented).toBe(true);
 
-    await userEvent.click(screen.getByRole('link', { name: 'Meetings' }));
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Meetings' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
     expect(dialog).toHaveTextContent('What you typed here will be lost.');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
@@ -380,7 +385,7 @@ describe('MeetingDetail — unsaved minutes navigation guard', () => {
     await screen.findByTestId('stub-editor', {}, { timeout: 10_000 });
     await userEvent.click(screen.getByTestId('stub-type'));
 
-    await userEvent.click(screen.getByRole('link', { name: 'Meetings' }));
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Meetings' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
 
@@ -450,7 +455,7 @@ describe('MeetingDetail — unsaved minutes navigation guard', () => {
     await screen.findByTestId('stub-editor', {}, { timeout: 10_000 });
     await userEvent.click(screen.getByTestId('stub-type'));
 
-    await userEvent.click(screen.getByRole('link', { name: 'Meetings' }));
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Meetings' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
 
@@ -462,7 +467,7 @@ describe('MeetingDetail — unsaved minutes navigation guard', () => {
     await screen.findByTestId('stub-editor', {}, { timeout: 10_000 });
     await userEvent.click(screen.getByTestId('stub-type'));
 
-    await userEvent.click(screen.getByRole('link', { name: 'Meetings' }));
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Meetings' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Discard your changes?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
 
@@ -525,7 +530,8 @@ describe('MeetingDetail — author editing (OD-MTG-1: an Engineer author minutes
   });
 
   it('the author opens a blank action-item form from the visible section control without creating a task', async () => {
-    renderPage('Engineer');
+    // The action items are their own section of the record (map #3277 rule 6); its header carries the Add.
+    renderPage('Engineer', 'actionitems');
     await userEvent.click(await screen.findByRole('button', { name: 'Add action item' }));
     const dialog = await screen.findByRole('dialog', { name: /New action item/ });
     expect(within(dialog).getByLabelText(/Task name/)).toHaveValue('');
@@ -651,7 +657,7 @@ describe('MeetingDetail — the share panel (FR-MTG-032..034)', () => {
 
     attendeesState.data = [];
     attendeesState.isError = false;
-    view.rerender(withQuery(<ToastProvider><MemoryRouter initialEntries={['/meetings/m1']}><MeetingDetail /></MemoryRouter></ToastProvider>));
+    view.rerender(pageTree('Engineer'));
     expect(await screen.findByTestId('share-suggest-pm')).toBeInTheDocument();
   });
 
@@ -688,7 +694,7 @@ describe('MeetingDetail — the share panel (FR-MTG-032..034)', () => {
       granter: { id: 'author-1', full_name: 'Ari Author' },
     }];
     grantsState.isError = false;
-    view.rerender(withQuery(<ToastProvider><MemoryRouter initialEntries={['/meetings/m1']}><MeetingDetail /></MemoryRouter></ToastProvider>));
+    view.rerender(pageTree('Engineer'));
     expect(await within(screen.getByTestId('grants-list')).findByText('Paula PM')).toBeInTheDocument();
     expect(screen.queryByTestId('share-suggest-pm')).not.toBeInTheDocument();
   });
@@ -905,8 +911,9 @@ describe('MeetingDetail — states', () => {
 
   it('AC-MTG1-005: inline header edits show Save/Cancel only when dirty and Cancel restores values', async () => {
     renderPage('Engineer');
-    // Facts first: the title appears once and no form is open until the one Edit action.
-    expect(screen.getAllByText('Kickoff with Acme')).toHaveLength(1);
+    // Facts first: the record is named once in its header (the trail names it too), and no form is
+    // open until the one Edit action.
+    expect(screen.getByRole('heading', { level: 1, name: 'Kickoff with Acme' })).toBeInTheDocument();
     expect(screen.queryByLabelText(/Title/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('meeting-header-save')).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId('meeting-header-edit'));
@@ -926,7 +933,7 @@ describe('MeetingDetail — states', () => {
     await userEvent.clear(title);
     await userEvent.type(title, 'Typed title in progress');
     meetingState.data = { ...baseMeeting, title: 'Refetched server title' };
-    view.rerender(withQuery(<ToastProvider><MemoryRouter initialEntries={['/meetings/m1']}><MeetingDetail /></MemoryRouter></ToastProvider>));
+    view.rerender(pageTree('Engineer'));
     expect(screen.getByLabelText(/Title/)).toHaveValue('Typed title in progress');
   });
 

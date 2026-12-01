@@ -342,8 +342,8 @@ describe('IncidentDetail', () => {
 });
 
 // Role-job (owner 2026-11-24): the job — "an issue came in; give somebody a task to fix it, and open the
-// task later" — signed in as the Engineer who follows up, on the issue's own page.
-describe('JOB-INCIDENT-RECORD an Engineer works an issue’s tasks', () => {
+// task later" — signed in as the Project Manager who assigns it, on the issue's own page.
+describe('JOB-INCIDENT-RECORD a Project Manager works an issue’s tasks', () => {
   it('opens the issue, sees the task that fixes it, and adds the next task from the record', async () => {
     detailState.data = {
       ...incident,
@@ -353,13 +353,13 @@ describe('JOB-INCIDENT-RECORD an Engineer works an issue’s tasks', () => {
       ],
     };
     addTask.mockClear();
-    renderPage('Engineer');
+    renderPage('Project Manager');
 
     await userEvent.click(screen.getByRole('tab', { name: /Tasks/ }));
     expect(screen.getByRole('link', { name: 'Fix the scaffold' })).toHaveAttribute('href', '/projects/p1/tasks?open=t1');
 
     await userEvent.click(screen.getByTestId('incident-add-task'));
-    await userEvent.type(await screen.findByLabelText('Task'), 'Order the guard rail');
+    await userEvent.type(within(await screen.findByRole('dialog')).getByLabelText('Task'), 'Order the guard rail');
     await userEvent.click(screen.getByRole('button', { name: 'Add a task' }));
     expect(addTask).toHaveBeenCalledWith(expect.objectContaining({ incidentId: 'i1', name: 'Order the guard rail' }));
   });

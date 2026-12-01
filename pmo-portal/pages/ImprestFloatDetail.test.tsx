@@ -619,7 +619,8 @@ describe('JOB-SITECASH-RECORD a Finance person works the float', () => {
     });
     renderPage();
 
-    expect(screen.getByText('Site Alpha')).toBeInTheDocument();
+    // The project names the float in the header and in the trail.
+    expect(screen.getAllByText('Site Alpha').length).toBeGreaterThan(0);
     expect(screen.getByText(/Receipts waiting/)).toBeInTheDocument();
     const receipt = screen.getByRole('link', { name: 'EXP-1' });
     expect(receipt).toHaveAttribute('href', '/expenses/c1');

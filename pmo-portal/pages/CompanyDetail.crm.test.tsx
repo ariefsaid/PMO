@@ -417,7 +417,8 @@ describe('CompanyDetail — primary contact + related opportunities (AC-CRM-CD-0
     projectsState.data = [
       { id: 'p-1', name: 'Meridian Solar Phase 1', status: 'Ongoing Project' },
     ];
-    renderPage();
+    // The client's projects are the record's Projects section (map #3277 rule 6).
+    renderPage('Admin', '/companies/co1/projects');
     // Already rendered by RelatedProjects — verify the heading shows
     const headings = screen.getAllByText(/related projects/i);
     expect(headings.length).toBeGreaterThan(0);

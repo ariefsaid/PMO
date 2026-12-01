@@ -1150,7 +1150,8 @@ describe('SalesPipeline deal panel is addressable (?open=)', () => {
   it('JOB-SALES-OPEN ?open=<deal id> opens that deal’s panel, and closing it returns the list', async () => {
     renderPage('/sales?open=p2');
     const drawer = within(await screen.findByRole('dialog'));
-    expect(drawer.getByText('Northwind ERP Rollout')).toBeInTheDocument();
+    // The panel's header names the record (the trail names it too).
+    expect(drawer.getByRole('heading', { name: 'Northwind ERP Rollout' })).toBeInTheDocument();
 
     await userEvent.click(drawer.getByRole('button', { name: 'Back' }));
     expect(screen.queryByRole('dialog')).toBeNull();
