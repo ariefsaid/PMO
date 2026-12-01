@@ -33,8 +33,10 @@ export const FILE_THRESHOLD = 60;
 export const SHARD_FILE_THRESHOLD = 25;
 export const SHARDS = 8;
 
-// Run 45442245877 completed 736 of 1023 selected files in ~38.5 min before the 40-min
-// cap: ~19 files/min. 400 files leaves ~19 min for setup, coverage and slower runs.
+// Run 45442245877 completed 736 of 1023 selected files in ~38.5 min on ONE runner before the 40-min
+// cap: ~19 files/min. 400 files leaves ~19 min for setup, coverage and slower runs, so above it the
+// affected set is split across SHARDS runners (~170 files each at the observed 1,340 average) instead
+// of running the whole ~2,900-file suite (#3252). The push to dev still runs everything.
 export const AFFECTED_TEST_THRESHOLD = 400;
 
 const TEST_RE = /\.(test|spec)\.[cm]?[jt]sx?$/;
@@ -45,7 +47,10 @@ const UNIT_FULL = [
   /(^|\/)tsconfig[^/]*\.json$/,
   /^pmo-portal\/\.node-version$/,
   /(^|\/)__mocks__\//,
-  /^pmo-portal\/(src\/)?test\/(?!.*\.(test|spec)\.)/, // test helpers/fixtures/setup fan out to most tests
+  /^pmo-portal\/test\/(?!.*\.(test|spec)\.)/, // setup and the helpers it loads fan out to most tests
+  // src/test/ helpers are imported by tests (statically or inside a vi.mock factory), so the graph
+  // sees them: a probe edit of one listed all 18 importers. Fixtures may be read with fs: stay full.
+  /^pmo-portal\/src\/test\/fixtures\//,
   // NOT public/locales: catalogues are fetched JSON that no test imports, so the only readers are
   // fs-reading tests, and those always run (fsCoupledTests). A self-test pins that assumption.
   /^\.github\/workflows\/ci\.yml$/,
@@ -65,6 +70,8 @@ const PGTAP = [
   // idempotent, and the up migration re-applies the per-organization shape.
   /^scripts\/(test-watermarks-per-org-rollback\.sh|watermarks-per-org-rollback\.test\.sql)$/,
   /^scripts\/lib\/flock-run\.sh$/,
+  // The shard planner and the pgTAP durations it splits by (#3252).
+  /^scripts\/(shard-plan\.mjs|pgtap-shard-durations\.json)$/,
   /^\.github\/workflows\/ci\.yml$/,
   /^scripts\/ci-test-scope\.mjs$/,
 ];
@@ -98,17 +105,17 @@ export function scope(changes, { setupFiles = [], edgeImports = new Set(), thres
   if (gone) full(`${gone.path} deleted (importers leave the graph)`);
   if (paths.length > threshold) full(`${paths.length} files > ${threshold}`);
 
-  if (affectedTestCount > AFFECTED_TEST_THRESHOLD) full(`${affectedTestCount} affected tests > ${AFFECTED_TEST_THRESHOLD}`);
+  const broad = affectedTestCount > AFFECTED_TEST_THRESHOLD;
 
   const edge = paths.find((p) => edgeImports.has(p));
   const isFull = reasons.length > 0;
-  const sharded = !isFull && paths.length > shardThreshold;
+  const sharded = !isFull && (paths.length > shardThreshold || broad);
   return {
     unit: isFull ? 'full' : 'affected',
     shards: isFull || sharded ? SHARDS : 1,
     pgtap: paths.some((p) => any(PGTAP, p)),
     deno: paths.some((p) => any(DENO, p)) || Boolean(edge),
-    reason: reasons.join('; ') || `${paths.length} files, module graph covers them${sharded ? `; ${paths.length} > ${shardThreshold} files: sharded x${SHARDS}` : ''}`,
+    reason: reasons.join('; ') || `${paths.length} files, module graph covers them${broad ? `; ${affectedTestCount} affected tests > ${AFFECTED_TEST_THRESHOLD}: sharded x${SHARDS}` : sharded ? `; ${paths.length} > ${shardThreshold} files: sharded x${SHARDS}` : ''}`,
   };
 }
 
@@ -415,7 +422,7 @@ async function selfTest() {
   for (const p of [
     'pmo-portal/vite.config.ts', 'pmo-portal/vitest.eval.config.ts', 'pmo-portal/package.json', 'package-lock.json',
     'pmo-portal/package-lock.json', 'pmo-portal/tsconfig.json', 'pmo-portal/test/setup.ts', 'pmo-portal/test/postgrestFake.ts',
-    'pmo-portal/src/test/helper.ts', 'pmo-portal/src/lib/__mocks__/x.ts',
+    'pmo-portal/src/test/fixtures/rows.json', 'pmo-portal/src/lib/__mocks__/x.ts',
     'pmo-portal/.node-version', '.github/workflows/ci.yml', 'scripts/ci-test-scope.mjs',
   ]) {
     test(`unit full: ${p}`, () => assert.equal(s([p]).unit, 'full'));
@@ -438,12 +445,16 @@ async function selfTest() {
     assert.equal(s(many(FILE_THRESHOLD + 1)).unit, 'full');
     assert.equal(s(many(5), { threshold: 4 }).unit, 'full');
   });
-  test('actual affected count keeps 400 files unchanged and routes 401 to full x8', () => {
+  test('a src/test helper stays affected: its importers are in the module graph', () =>
+    assert.deepEqual([s(['pmo-portal/src/test/homeNeedsSnapshot.ts']).unit, s(['pmo-portal/src/test/homeNeedsSnapshot.ts']).shards], ['affected', 1]));
+  test('actual affected count keeps 400 files unchanged and routes 401 to the affected set x8', () => {
     const files = ['pmo-portal/src/lib/example.ts'];
     assert.deepEqual(s(files, { affectedTestCount: 400 }), s(files));
     const broad = s(files, { affectedTestCount: 401 });
-    assert.deepEqual([broad.unit, broad.shards], ['full', 8]);
-    assert.match(broad.reason, /401 affected tests > 400/);
+    assert.deepEqual([broad.unit, broad.shards], ['affected', 8]);
+    assert.match(broad.reason, /401 affected tests > 400: sharded x8/);
+    // A full trigger still wins over the count.
+    assert.equal(s(['pmo-portal/package.json'], { affectedTestCount: 401 }).unit, 'full');
     for (const affectedTestCount of [-1, NaN, 1.5]) {
       assert.throws(() => s(files, { affectedTestCount }), /non-negative integer/);
     }
@@ -463,7 +474,7 @@ async function selfTest() {
     assert.deepEqual([r.unit, r.shards], ['full', 8]);
   });
   test('shards: the shard threshold is injectable', () => assert.equal(s(['pmo-portal/src/lib/a.ts', 'pmo-portal/src/lib/b.ts'], { shardThreshold: 1 }).shards, 8));
-  for (const p of ['supabase/migrations/0400_x.sql', 'supabase/tests/x.sql', 'supabase/functions/a/index.ts', 'scripts/with-db-lock.sh',
+  for (const p of ['supabase/migrations/0400_x.sql', 'supabase/tests/x.sql', 'supabase/functions/a/index.ts', 'scripts/with-db-lock.sh', 'scripts/shard-plan.mjs', 'scripts/pgtap-shard-durations.json',
     'scripts/check-schema-registrations.sh', 'scripts/check-schema-registrations.mjs', 'scripts/check-schema-registrations.test.mjs',
     'scripts/check-isolation-denominator.mjs', 'scripts/isolation-probe-denominator.d/legacy.json', 'scripts/anon-definer-inventory.mjs', 'scripts/isolation-probe.sh', 'scripts/isolation-proof.sh', 'scripts/isolation-fixtures.sql', 'scripts/financial-statements-rollback.test.mjs',
     'scripts/financial-statements-nightly-intent-race.test.mjs', 'scripts/2195-journal-safety-rollback.test.mjs',
