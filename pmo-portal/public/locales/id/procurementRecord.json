@@ -8,6 +8,7 @@
     "supplierNotChosen": "Supplier belum dipilih"
   },
   "tabs": {
+    "overview": "Ikhtisar",
     "timeline": "Linimasa",
     "items": "Item baris",
     "quotes": "Penawaran",

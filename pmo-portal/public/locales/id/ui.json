@@ -17,5 +17,12 @@
   },
   "errorBoundary": {
     "more": "Pilihan pemulihan lain"
+  },
+  "recordShell": {
+    "trail": "Jejak catatan",
+    "back": "Kembali",
+    "overview": "Ikhtisar",
+    "openFullPage": "Buka halaman penuh",
+    "updated": "Diperbarui {{when}}"
   }
 }
