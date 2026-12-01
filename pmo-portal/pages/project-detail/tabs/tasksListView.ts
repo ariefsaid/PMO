@@ -1,23 +1,26 @@
 /**
- * The project Tasks tab's list view, as configuration (#3278 slice 2, map #3277).
+ * The project Tasks tab's block configuration (#3278 slice 2, map #3277).
  *
- * The shared list block owns the chrome: header, summary strip, toolbar (view pills + Add filter
- * chips + Group), body and pager. This module owns what only the Tasks tab knows — which filters it
- * offers, what each one means, how the chosen state reduces the rows, the view pills, the group
- * options, the layout switch, the summary figures and the sort order — so the page keeps only its
- * data and its permissions.
+ * The assembled `ListPage` block owns the chrome: header, summary strip, toolbar (view pills,
+ * + Add filter chips, Group, Columns), body and pager. This module produces what only the Tasks tab
+ * knows — which filters it offers, what each one means, how the chosen state reduces the rows, the
+ * view pills, the group options, the layout switch and the summary figures — so the page keeps only
+ * its data and its permissions. Nothing here duplicates the block's own types: filters are
+ * `FilterField`s, figures are `ListSummaryConfig` figures.
  *
- * Pure: no React, no hooks, no i18n instance. The caller passes its `t` (the page's own namespaces),
- * so the strings stay in the screen's catalogue.
+ * Pure: no React state, no hooks. The caller passes its `t`, so the words stay in the screen's
+ * catalogue.
  */
 import type { TFunction } from 'i18next';
+import type { FilterField, FilterQuery, FilterRule } from '@/src/components/reui/filters/filters-types';
+import type { ListSummaryConfig } from '@/src/components/ui/ListPageSummary';
+import type { StatusTranslate } from '@/src/lib/status/statusMap';
+import { statusLabel } from '@/src/lib/status/statusMap';
 import type { TaskStatus, TaskWithRefs } from '@/src/lib/db/tasks';
-import { statusLabel, type StatusTranslate } from '@/src/lib/status/statusMap';
 import { STATUSES, type GroupMode, type TaskScope, type ViewMode } from './taskViewModel';
 
-/** The URL parameters this list owns, beside `view` / `scope` / `group` / `open` it already used. */
-export const TASK_FILTER_KEYS = ['status', 'wo', 'assignee'] as const;
-export type TaskFilterKey = (typeof TASK_FILTER_KEYS)[number];
+/** Per-person, per-list key for the column chooser. */
+export const TASKS_LIST_ID = 'project-tasks';
 
 /** The work-order filter's two non-id choices, as in the select the tab shipped with. */
 export const WORK_ORDER_NONE = 'none';
@@ -79,19 +82,7 @@ export function applyTaskListView(
   });
 }
 
-/**
- * One Add-filter chip: a value picker with a name and its choices. Untouched it shows its own name;
- * once chosen it shows the choice (the shared filter bar's behaviour), so it carries no "All" label.
- */
-export interface TaskFilterChip {
-  key: TaskFilterKey;
-  label: string;
-  /** Always `select`: these are value pickers, never segmented status bars. */
-  kind: 'select';
-  options: { value: string; label: string }[];
-}
-
-export interface TaskFilterChipSources {
+export interface TaskFilterSources {
   /** The people who may be assigned, for the assignee chip. */
   assignees: readonly { id: string; full_name: string }[];
   /** The project's work orders, id → the label the grouped list already shows. */
@@ -100,52 +91,65 @@ export interface TaskFilterChipSources {
 
 /**
  * The three filters the tab offers today, in the order the toolbar showed them:
- * status, then the work order (SPK), then the assignee.
+ * status, the work order (SPK), the assignee. Each takes one value, as the selects did.
  */
-export function taskFilterChips(t: TFunction, sources: TaskFilterChipSources): TaskFilterChip[] {
+export function taskFilterFields(t: TFunction, sources: TaskFilterSources): FilterField<string>[] {
+  const single = (id: string, label: string, choices: { value: string; label: string }[]): FilterField<string> => ({
+    id, label, type: 'select', options: choices,
+    operators: [{ value: 'is', label: t('projects:filterBuilder.is', 'is'), arity: 'one' }],
+  });
   return [
-    {
-      key: 'status',
-      label: t('projectDetail.tasks.filter.status', 'Filter by status'),
-      kind: 'select',
-      options: STATUSES.map((status) => ({ value: status, label: status })),
-    },
-    {
-      key: 'wo',
-      label: t('tasks:workOrderFilter.label', 'Filter by work order'),
-      kind: 'select',
-      options: [
-        { value: WORK_ORDER_NONE, label: t('tasks:workOrderFilter.none', 'No work order') },
-        ...[...sources.workOrders].map(([value, label]) => ({ value, label })),
-      ],
-    },
-    {
-      key: 'assignee',
-      label: t('projectDetail.tasks.filter.assignee', 'Filter by assignee'),
-      kind: 'select',
-      options: [
-        { value: ASSIGNEE_UNASSIGNED, label: t('projectDetail.tasks.filter.unassigned', 'Unassigned') },
-        ...sources.assignees.map((profile) => ({ value: profile.id, label: profile.full_name })),
-      ],
-    },
+    single('status', t('project:projectDetail.tasks.filter.status', 'Filter by status'),
+      STATUSES.map((status) => ({ value: status, label: status }))),
+    single('wo', t('tasks:workOrderFilter.label', 'Filter by work order'), [
+      { value: WORK_ORDER_NONE, label: t('tasks:workOrderFilter.none', 'No work order') },
+      ...[...sources.workOrders].map(([value, label]) => ({ value, label })),
+    ]),
+    single('assignee', t('project:projectDetail.tasks.filter.assignee', 'Filter by assignee'), [
+      { value: ASSIGNEE_UNASSIGNED, label: t('project:projectDetail.tasks.filter.unassigned', 'Unassigned') },
+      ...sources.assignees.map((profile) => ({ value: profile.id, label: profile.full_name })),
+    ]),
   ];
+}
+
+/** The chip row's query for the filters in force. */
+export function taskFilterQuery(state: TaskListViewState): FilterQuery<string> {
+  const rules: FilterRule<string>[] = [];
+  if (state.status !== FILTER_ALL) rules.push({ id: 'status', type: 'rule', path: ['status'], operator: 'is', value: state.status });
+  if (state.workOrder !== FILTER_ALL) rules.push({ id: 'wo', type: 'rule', path: ['wo'], operator: 'is', value: state.workOrder });
+  if (state.assignee !== FILTER_ALL) rules.push({ id: 'assignee', type: 'rule', path: ['assignee'], operator: 'is', value: state.assignee });
+  return { id: 'tasks', type: 'group', combinator: 'and', rules };
+}
+
+/** The filters a chip row names, back in the address's three choices. */
+export function taskFilterStateOf(query: FilterQuery<string>): TaskListViewState {
+  const state: TaskListViewState = { ...EMPTY_TASK_LIST_VIEW };
+  for (const node of query.rules) {
+    if (node.type !== 'rule' || node.negated) continue;
+    const value = Array.isArray(node.value) ? node.value[0] : node.value;
+    if (typeof value !== 'string' || value === '') continue;
+    if (node.path[0] === 'status') state.status = asStatus(value);
+    else if (node.path[0] === 'wo') state.workOrder = value;
+    else if (node.path[0] === 'assignee') state.assignee = value;
+  }
+  return state;
 }
 
 /** The view pills. "Mine" always means the person signed in (map rule 4); Mine leads, as it shipped. */
 export function taskScopeOptions(t: TFunction): { value: TaskScope; label: string }[] {
   return [
-    { value: 'mine', label: t('projectDetail.tasks.scope.mine', 'Mine') },
-    { value: 'all', label: t('projectDetail.tasks.scope.all', 'All') },
+    { value: 'mine', label: t('project:projectDetail.tasks.scope.mine', 'Mine') },
+    { value: 'all', label: t('project:projectDetail.tasks.scope.all', 'All') },
   ];
 }
 
 /** The layout switch. The accessible name stays "Task view" — three e2e specs use it as their readiness oracle. */
 export function taskLayoutOptions(t: TFunction): { value: ViewMode; label: string }[] {
   return [
-    { value: 'list', label: t('projectDetail.tasks.view.list', 'List') },
-    { value: 'board', label: t('projectDetail.tasks.view.board', 'Board') },
-    { value: 'timeline', label: t('projectDetail.tasks.view.timeline', 'Timeline') },
-    { value: 'calendar', label: t('projectDetail.tasks.view.calendar', 'Calendar') },
+    { value: 'list', label: t('project:projectDetail.tasks.view.list', 'List') },
+    { value: 'board', label: t('project:projectDetail.tasks.view.board', 'Board') },
+    { value: 'timeline', label: t('project:projectDetail.tasks.view.timeline', 'Timeline') },
+    { value: 'calendar', label: t('project:projectDetail.tasks.view.calendar', 'Calendar') },
   ];
 }
 
@@ -154,66 +158,35 @@ export const TASK_LAYOUT_ARIA_LABEL = 'Task view';
 /** The Group control: the two ways the list sections tasks today. */
 export function taskGroupOptions(t: TFunction): { value: GroupMode; label: string }[] {
   return [
-    { value: 'phase', label: t('projectDetail.tasks.groupBy.phase', 'By phase') },
-    { value: 'workOrder', label: t('projectDetail.tasks.groupBy.workOrder', 'By work order') },
+    { value: 'phase', label: t('project:projectDetail.tasks.groupBy.phase', 'By phase') },
+    { value: 'workOrder', label: t('project:projectDetail.tasks.groupBy.workOrder', 'By work order') },
   ];
 }
 
 /** The order the status bar reads in: the work's own order, blocked before done. */
 export const TASK_SUMMARY_STATUSES: readonly TaskStatus[] = ['To Do', 'In Progress', 'Blocked', 'Done'];
 
-export interface TaskSummaryFigure {
-  status: TaskStatus;
-  label: string;
-  count: number;
-  /** The one accent the strip carries: what is stuck. */
-  accent: boolean;
-  /** The filter the figure applies when clicked (map: clicking a figure filters the list). */
-  filter: TaskStatus;
-}
-
-/**
- * The Done / To do bar as a summary strip: one figure per status, counted over the tasks in scope
- * (the scope pill and the archived disclosure, never the chips — a figure must not hide itself).
- */
-export function taskSummaryFigures(tasks: readonly TaskWithRefs[], tStatus: StatusTranslate): TaskSummaryFigure[] {
-  return TASK_SUMMARY_STATUSES.map((status) => ({
-    status,
-    label: statusLabel('task', status, tStatus),
-    count: tasks.filter((task) => task.status === status).length,
-    accent: status === 'Blocked',
-    filter: status,
-  }));
-}
-
 /** The strip appears only when the mix says something: three or more tasks in scope (as today). */
 export const TASK_SUMMARY_MIN = 3;
 
-export type TaskSortKey = 'name' | 'assignee' | 'due' | 'status';
-export type SortDirection = 'asc' | 'desc';
-
-/** Every column of the Tasks list is sortable (map: a column header sorts). */
-export const TASK_SORT_KEYS: readonly TaskSortKey[] = ['name', 'assignee', 'due', 'status'];
-
-const statusRank = (status: TaskStatus): number => STATUSES.indexOf(status);
-
 /**
- * Ascending order per column; `desc` flips it. A missing value (no assignee, no due date) sorts
- * last in BOTH directions, so "sort by due" never buries the dated work under the undated.
+ * The Done / To do bar as the block's summary strip: one clickable figure per status, counted over
+ * the tasks in scope (the scope pill and the archived disclosure, never the chips — a figure must
+ * not hide itself). Clicking a figure applies that status filter; the applied one reads as pressed.
  */
-export function compareTasks(
-  key: TaskSortKey,
-  direction: SortDirection = 'asc',
-): (a: TaskWithRefs, b: TaskWithRefs) => number {
-  const flip = direction === 'desc' ? -1 : 1;
-  return (a, b) => {
-    if (key === 'name') return flip * a.name.localeCompare(b.name);
-    if (key === 'status') return flip * (statusRank(a.status) - statusRank(b.status));
-    const left = key === 'assignee' ? a.assignee?.full_name ?? null : a.end_date ?? null;
-    const right = key === 'assignee' ? b.assignee?.full_name ?? null : b.end_date ?? null;
-    if (left === null && right === null) return 0;
-    if (left === null) return 1;
-    if (right === null) return -1;
-    return flip * left.localeCompare(right);
-  };
+export function taskSummaryConfig(
+  tasks: readonly TaskWithRefs[],
+  tStatus: StatusTranslate,
+  options: { activeStatus: TaskStatus | 'all'; onStatus: (status: TaskStatus | 'all') => void },
+): ListSummaryConfig {
+  const exceptions = TASK_SUMMARY_STATUSES.map((status) => ({
+    key: status,
+    label: statusLabel('task', status, tStatus),
+    value: tasks.filter((task) => task.status === status).length,
+    testId: `tasks-tile-${status.toLowerCase().replace(/\s+/g, '-')}`,
+    active: options.activeStatus === status,
+    ariaLabel: statusLabel('task', status, tStatus),
+    onClick: () => options.onStatus(options.activeStatus === status ? FILTER_ALL : status),
+  }));
+  return { exceptions, figures: [] };
 }

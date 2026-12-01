@@ -1,28 +1,36 @@
 /**
- * The SPK list's view, as configuration (#3278 slice 2, map #3277).
+ * The SPK list's block configuration (#3278 slice 2, map #3277).
  *
  * One component serves both places this list appears — the module list `/work-orders` and a
- * project's SPK tab (`/projects/:projectId/orders`) — so the view lives here, not in either page.
- * The shared list block owns the chrome; this module owns what only this list knows: its view
- * pills (the status pills it shipped with, plus the two exception views), its Add-filter chips,
- * the reduction, the summary strip's figures and the sort order of each column.
+ * project's SPK tab (`/projects/:projectId/orders`) — so its view lives here, not in either page.
+ * The assembled `ListPage` block owns the chrome; this module produces the props it takes: its view
+ * pills (the status bar the tab shipped with, plus the two exception views), its + Add filter
+ * chips, the reduction, the summary strip's figures and the import scope rule.
  *
- * Pure: no React, no hooks. Money is returned as a number and a currency; the page formats it with
- * the app's formatter, so a figure never re-implements money formatting.
+ * Pure: no React state, no hooks. Money is formatted here with the app's formatter so a figure never
+ * re-implements money formatting.
  */
 import type { TFunction } from 'i18next';
+import type { FilterField } from '@/src/components/reui/filters/filters-types';
+import type { ListSummaryConfig } from '@/src/components/ui/ListPageSummary';
 import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import { statusLabel } from '@/src/lib/status/statusMap';
 import type { WorkOrderStatus } from '@/src/lib/db/workOrders';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import { planVariance } from '@/src/lib/workOrderPlanVsActual';
 import type { ExactMoney } from '@/src/lib/projectFinances';
+import { formatTileMoney } from '@/src/lib/format';
+
+/** Per-person, per-list key for the column chooser (and the sort, once saved). */
+export const WORK_ORDERS_LIST_ID = 'work-orders';
 
 /** The status views, in the order the bar reads them: what is off track leads. */
 export const WORK_ORDER_STATUSES: readonly WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
 /** The two exception views. They are not statuses, so they carry no pill colour. */
 export const LATE_VIEW = 'late';
 export const OVER_VIEW = 'over';
+/** No view chosen: every row the reader may see. */
+export const ALL_VIEW = '';
 
 /** The URL parameters this list owns (`q` is the search). */
 export const WORK_ORDER_FILTER_KEYS = ['q', 'status', 'project', 'discipline'] as const;
@@ -62,7 +70,7 @@ export function applyWorkOrderListView(
   ));
 }
 
-/** The projects in view, named, for the Project chip and the scope rule below. */
+/** The projects in view, named, for the Project chip and the import scope rule below. */
 export function workOrderProjects(rows: readonly DashboardRow[]): [string, string][] {
   return [...new Map(rows.map((row) => [row.project_id, row.project_name ?? row.project_id])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1]));
@@ -78,114 +86,96 @@ export function workOrderDisciplines(
 }
 
 /**
- * The view pills: All (added by the block), Late, Over budget (only where cost is readable),
- * then the four statuses. The tab's status bar, as pills.
+ * The + Add filter chips: Project (module list only, and only where more than one is in view) and
+ * Discipline (only where some row carries one). One value each, as the selects they replace.
  */
-export function workOrderViewPills(
-  t: TFunction,
-  tStatus: StatusTranslate,
-  options: { costShown: boolean },
-): { value: string; label: string }[] {
-  return [
-    { value: LATE_VIEW, label: t('all.filter.late', 'Late') },
-    ...(options.costShown ? [{ value: OVER_VIEW, label: t('all.filter.over', 'Over budget') }] : []),
-    ...WORK_ORDER_STATUSES.map((status) => ({ value: status, label: statusLabel('workOrder', status, tStatus) })),
-  ];
-}
-
-/** One Add-filter chip: a value picker with a name and its choices (untouched, it shows its own name). */
-export interface WorkOrderFilterChip {
-  key: Exclude<WorkOrderFilterKey, 'q'>;
-  label: string;
-  kind: 'select';
-  options: { value: string; label: string }[];
-}
-
-/**
- * The chips: Project (module list only, and only where more than one is in view) and Discipline
- * (only where some row carries one).
- */
-export function workOrderFilterChips(
+export function workOrderFilterFields(
   t: TFunction,
   options: {
     projects: readonly [string, string][];
     disciplines: readonly { id: string; name: string }[];
     showProject: boolean;
   },
-): WorkOrderFilterChip[] {
+): FilterField<string>[] {
+  const single = (id: string, label: string, choices: { value: string; label: string }[]): FilterField<string> => ({
+    id, label, type: 'select', options: choices,
+    operators: [{ value: 'is', label: t('projects:filterBuilder.is', 'is'), arity: 'one' }],
+  });
   return [
-    ...(options.showProject && options.projects.length > 1 ? [{
-      key: 'project' as const,
-      label: t('all.filter.project', 'Project'),
-      kind: 'select' as const,
-      options: options.projects.map(([value, label]) => ({ value, label })),
-    }] : []),
-    ...(options.disciplines.length > 0 ? [{
-      key: 'discipline' as const,
-      label: t('all.filter.discipline', 'Discipline'),
-      kind: 'select' as const,
-      options: options.disciplines.map((discipline) => ({ value: discipline.id, label: discipline.name })),
-    }] : []),
+    ...(options.showProject && options.projects.length > 1
+      ? [single('project', t('workOrders:all.filter.project', 'Project'), options.projects.map(([value, label]) => ({ value, label })))]
+      : []),
+    ...(options.disciplines.length > 0
+      ? [single('discipline', t('workOrders:all.filter.discipline', 'Discipline'), options.disciplines.map((d) => ({ value: d.id, label: d.name })))]
+      : []),
   ];
 }
 
-export type WorkOrderSummaryFigure =
-  | {
-    /** A money figure: read-only, net of tax, one currency for the whole strip. */
-    key: 'orderValue' | 'billed' | 'toBill';
-    kind: 'money';
-    label: string;
-    amount: number;
-    currency: string;
-  }
-  | {
-    /** An exception count: clicking it filters the list (and clicking it again clears). */
-    key: 'late' | 'over';
-    kind: 'count';
-    label: string;
-    count: number;
-    /** The view the figure applies. */
-    filter: typeof LATE_VIEW | typeof OVER_VIEW;
-  };
+/**
+ * The view pills: All, then Late, Over budget (only where cost is readable) and the four statuses.
+ * The tab's status bar, as pills.
+ */
+export function workOrderViewOptions(
+  t: TFunction,
+  tStatus: StatusTranslate,
+  options: { costShown: boolean },
+): { value: string; label: string }[] {
+  return [
+    { value: ALL_VIEW, label: t('common:ui.filterBar.all', 'All') },
+    { value: LATE_VIEW, label: t('workOrders:all.filter.late', 'Late') },
+    ...(options.costShown ? [{ value: OVER_VIEW, label: t('workOrders:all.filter.over', 'Over budget') }] : []),
+    ...WORK_ORDER_STATUSES.map((status) => ({ value: status as string, label: statusLabel('workOrder', status, tStatus) })),
+  ];
+}
 
 /**
- * The summary strip's figures over the rows in view (the project scope, never the search — a figure
- * must not hide itself): the money the reader may see, then the two exception counts.
+ * The summary strip over the rows in view (the project scope, never the search — a figure must not
+ * hide itself): the money the reader may see, then the two exception counts that filter the list.
  * Money appears only when every billing figure in view is complete and in one currency; a second
- * currency would need a second line per figure, which the strip does not have.
+ * currency would need a second line per figure.
  */
-export function workOrderSummaryFigures(
+export function workOrderSummaryConfig(
   rows: readonly DashboardRow[],
   t: TFunction,
-  options: { canBilling: boolean; costShown: boolean },
-): WorkOrderSummaryFigure[] {
+  options: {
+    canBilling: boolean;
+    costShown: boolean;
+    /** The view in force, so the figure that is applied reads as pressed. */
+    activeView: string;
+    onView: (view: string) => void;
+  },
+): ListSummaryConfig {
   const billed = rows.map((row) => row.billing).filter((b): b is NonNullable<DashboardRow['billing']> => Boolean(b?.complete));
   const currency = billed[0]?.currency;
   const sum = (pick: (billing: NonNullable<DashboardRow['billing']>) => number) =>
     billed.reduce((total, billing) => total + pick(billing), 0);
 
-  const money: WorkOrderSummaryFigure[] = options.canBilling && currency && !billed.some((b) => b.currency !== currency)
+  const figures = options.canBilling && currency && !billed.some((b) => b.currency !== currency)
     ? [
-      { key: 'orderValue', kind: 'money', label: t('all.tile.orderValue', 'Order value'), amount: sum((b) => b.orderNet), currency },
-      { key: 'billed', kind: 'money', label: t('all.tile.billed', 'Billed'), amount: sum((b) => b.invoiced), currency },
-      { key: 'toBill', kind: 'money', label: t('all.tile.toBill', 'Left to bill'), amount: sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency },
+      { label: t('workOrders:all.tile.orderValue', 'Order value'), value: formatTileMoney(sum((b) => b.orderNet), currency) },
+      { label: t('workOrders:all.tile.billed', 'Billed'), value: formatTileMoney(sum((b) => b.invoiced), currency) },
+      { label: t('workOrders:all.tile.toBill', 'Left to bill'), value: formatTileMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency) },
     ]
     : [];
 
-  const late: WorkOrderSummaryFigure = {
-    key: 'late', kind: 'count', label: t('all.tile.late', 'Late'),
-    count: rows.filter((row) => row.late > 0).length, filter: LATE_VIEW,
-  };
-  const over: WorkOrderSummaryFigure = {
-    key: 'over', kind: 'count', label: t('all.tile.over', 'Over budget'),
-    count: rows.filter(isOverBudget).length, filter: OVER_VIEW,
-  };
-  return [...money, late, ...(options.costShown ? [over] : [])];
-}
+  const exceptions = [
+    { key: 'late', label: t('workOrders:all.tile.late', 'Late'), value: rows.filter((row) => row.late > 0).length, view: LATE_VIEW },
+    ...(options.costShown
+      ? [{ key: 'over', label: t('workOrders:all.tile.over', 'Over budget'), value: rows.filter(isOverBudget).length, view: OVER_VIEW }]
+      : []),
+  ].map((figure) => ({
+    key: figure.key,
+    label: figure.label,
+    value: figure.value,
+    testId: `work-orders-tile-${figure.key}`,
+    active: options.activeView === figure.view,
+    ariaLabel: figure.key === 'late'
+      ? t('workOrders:all.tile.lateShow', 'Show late work orders ({{count}})', { count: figure.value })
+      : t('workOrders:all.tile.overShow', 'Show work orders over budget ({{count}})', { count: figure.value }),
+    onClick: () => options.onView(options.activeView === figure.view ? ALL_VIEW : figure.view),
+  }));
 
-/** The strip earns its place when it carries money or an exception (as today). */
-export function hasWorkOrderSummary(figures: readonly WorkOrderSummaryFigure[]): boolean {
-  return figures.some((figure) => figure.kind === 'money' || figure.count > 0);
+  return { exceptions, figures };
 }
 
 /**
@@ -198,16 +188,6 @@ export function workOrderImportProject(projectId: string | undefined, state: Wor
   return projectId || state.project || null;
 }
 
-export type WorkOrderSortKey =
-  | 'number' | 'project' | 'status' | 'progress' | 'cost' | 'costBasis' | 'value' | 'billed' | 'missing' | 'end';
-export type SortDirection = 'asc' | 'desc';
-
-export const WORK_ORDER_SORT_KEYS: readonly WorkOrderSortKey[] = [
-  'number', 'project', 'status', 'progress', 'cost', 'costBasis', 'value', 'billed', 'missing', 'end',
-];
-
-const numberOrNull = (value: number | null | undefined): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
-
 /** An exact-money figure (`string` in this codebase) as a comparable number, or null when unread. */
 const unitsOrNull = (value: ExactMoney | null | undefined): number | null => {
   if (value === null || value === undefined) return null;
@@ -215,40 +195,26 @@ const unitsOrNull = (value: ExactMoney | null | undefined): number | null => {
   return Number.isFinite(units) ? units : null;
 };
 
-/** The comparable value of one row for one column: a string, a number, or null (unread → last). */
-export function workOrderSortValue(row: DashboardRow, key: WorkOrderSortKey): string | number | null {
+/**
+ * The value a column sorts by, for the block's `sortTableRows`: a string, a number, or null (an
+ * unread figure), which the block always sorts to the bottom.
+ */
+export function workOrderSortValue(row: DashboardRow, key: string): string | number | null {
   switch (key) {
     case 'number': return (row.wo_number ?? row.title).toLowerCase();
     case 'project': return (row.project_name ?? '').toLowerCase();
     case 'status': return WORK_ORDER_STATUSES.indexOf(row.status);
-    case 'progress': return numberOrNull(row.progress);
+    case 'progress': return typeof row.progress === 'number' ? row.progress : null;
     case 'cost': return unitsOrNull(row.cost?.direct);
     case 'costBasis': {
       if (!row.cost) return null;
       const variance = planVariance(row.cost.plan, row.cost.direct);
       return variance.state === 'over' ? unitsOrNull(variance.by) : unitsOrNull(row.cost.plan);
     }
-    case 'value': return numberOrNull(row.billing?.orderNet ?? null);
-    case 'billed': return numberOrNull(row.billing?.invoiced ?? null);
+    case 'value': return row.billing?.orderNet ?? null;
+    case 'billed': return row.billing?.invoiced ?? null;
     case 'missing': return row.openSteps + row.late;
     case 'end': return row.end_date;
     default: return null;
   }
-}
-
-/** Ascending per column; `desc` flips it. An unread value sorts last in both directions. */
-export function compareWorkOrders(
-  key: WorkOrderSortKey,
-  direction: SortDirection = 'asc',
-): (a: DashboardRow, b: DashboardRow) => number {
-  const flip = direction === 'desc' ? -1 : 1;
-  return (a, b) => {
-    const left = workOrderSortValue(a, key);
-    const right = workOrderSortValue(b, key);
-    if (left === null && right === null) return 0;
-    if (left === null) return 1;
-    if (right === null) return -1;
-    if (typeof left === 'number' && typeof right === 'number') return flip * (left - right);
-    return flip * String(left).localeCompare(String(right));
-  };
 }

@@ -1,5 +1,5 @@
 /**
- * The SPK list's view configuration (#3278 slice 2).
+ * The SPK list's block configuration (#3278 slice 2).
  *
  * Behaviour, not looks: what a view pill, a chip or a summary figure does to the rows and to the
  * figures. One component serves the module list and a project's SPK tab, so both are covered through
@@ -10,10 +10,9 @@ import type { TFunction } from 'i18next';
 import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import {
-  EMPTY_WORK_ORDER_LIST_VIEW, LATE_VIEW, OVER_VIEW, WORK_ORDER_SORT_KEYS, WORK_ORDER_STATUSES,
-  applyWorkOrderListView, compareWorkOrders, hasWorkOrderSummary, isOverBudget, workOrderDisciplines,
-  workOrderFilterChips, workOrderImportProject, workOrderProjects, workOrderSortValue,
-  workOrderSummaryFigures, workOrderViewPills,
+  ALL_VIEW, EMPTY_WORK_ORDER_LIST_VIEW, LATE_VIEW, OVER_VIEW, WORK_ORDER_STATUSES,
+  applyWorkOrderListView, isOverBudget, workOrderDisciplines, workOrderFilterFields, workOrderImportProject,
+  workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions,
 } from './workOrdersListView';
 
 const t = ((_key: string, defaultValue?: string) => defaultValue ?? _key) as unknown as TFunction;
@@ -76,7 +75,7 @@ describe('applyWorkOrderListView — the view pills, the chips and the search', 
   });
 });
 
-describe('the chips and the pills', () => {
+describe('the pills and the chips', () => {
   it('names the projects in view, sorted, and only the disciplines in use', () => {
     expect(workOrderProjects(rows)).toEqual([['p1', 'Tower A'], ['p2', 'Tower B']]);
     expect(workOrderDisciplines(rows, [
@@ -84,45 +83,54 @@ describe('the chips and the pills', () => {
     ])).toEqual([{ id: 'd1', name: 'Civil' }, { id: 'd2', name: 'Fit out' }]);
   });
 
-  it('leads with Late, then Over budget only where cost is readable, then the four statuses', () => {
-    expect(workOrderViewPills(t, tStatus, { costShown: true }).map((pill) => pill.value))
-      .toEqual([LATE_VIEW, OVER_VIEW, ...WORK_ORDER_STATUSES]);
-    expect(workOrderViewPills(t, tStatus, { costShown: false }).map((pill) => pill.value))
-      .toEqual([LATE_VIEW, ...WORK_ORDER_STATUSES]);
+  it('leads with All, then Late, Over budget only where cost is readable, then the four statuses', () => {
+    expect(workOrderViewOptions(t, tStatus, { costShown: true }).map((pill) => pill.value))
+      .toEqual([ALL_VIEW, LATE_VIEW, OVER_VIEW, ...WORK_ORDER_STATUSES]);
+    expect(workOrderViewOptions(t, tStatus, { costShown: false }).map((pill) => pill.value))
+      .toEqual([ALL_VIEW, LATE_VIEW, ...WORK_ORDER_STATUSES]);
   });
 
   it('offers Project on the module list only, and only where more than one is in view', () => {
-    const chips = workOrderFilterChips(t, {
+    const fields = workOrderFilterFields(t, {
       projects: workOrderProjects(rows),
       disciplines: [{ id: 'd1', name: 'Civil' }],
       showProject: true,
     });
-    expect(chips.map((chip) => chip.key)).toEqual(['project', 'discipline']);
-    expect(workOrderFilterChips(t, { projects: [['p1', 'Tower A']], disciplines: [], showProject: true })).toEqual([]);
-    expect(workOrderFilterChips(t, { projects: workOrderProjects(rows), disciplines: [], showProject: false }).map((chip) => chip.key))
-      .toEqual([]);
+    expect(fields.map((field) => field.id)).toEqual(['project', 'discipline']);
+    expect(workOrderFilterFields(t, { projects: [['p1', 'Tower A']], disciplines: [], showProject: true })).toEqual([]);
+    expect(workOrderFilterFields(t, { projects: workOrderProjects(rows), disciplines: [], showProject: false })).toEqual([]);
   });
 });
 
 describe('the summary strip', () => {
   it('reads the money once, in one currency, and counts the two exceptions that filter', () => {
-    const figures = workOrderSummaryFigures(rows, t, { canBilling: true, costShown: true });
-    expect(figures.map((figure) => figure.key)).toEqual(['orderValue', 'billed', 'toBill', 'late', 'over']);
-    const money = figures.filter((figure) => figure.kind === 'money');
-    expect(money.map((figure) => (figure.kind === 'money' ? figure.amount : null))).toEqual([800, 200, 600]);
-    expect(figures.find((figure) => figure.key === 'late')).toMatchObject({ kind: 'count', count: 1, filter: LATE_VIEW });
-    expect(figures.find((figure) => figure.key === 'over')).toMatchObject({ kind: 'count', count: 1, filter: OVER_VIEW });
+    const seen: string[] = [];
+    const config = workOrderSummaryConfig(rows, t, {
+      canBilling: true, costShown: true, activeView: ALL_VIEW, onView: (view) => seen.push(view),
+    });
+    expect((config.exceptions ?? []).map((figure) => figure.label)).toEqual(['Late', 'Over budget']);
+    expect((config.exceptions ?? []).map((figure) => figure.value)).toEqual([1, 1]);
+    expect((config.figures ?? []).map((figure) => figure.label)).toEqual(['Order value', 'Billed', 'Left to bill']);
+    (config.exceptions ?? [])[0].onClick?.();
+    expect(seen).toEqual([LATE_VIEW]);
+  });
+
+  it('clears the view when the exception in force is clicked again', () => {
+    const seen: string[] = [];
+    const config = workOrderSummaryConfig(rows, t, {
+      canBilling: false, costShown: true, activeView: LATE_VIEW, onView: (view) => seen.push(view),
+    });
+    const late = (config.exceptions ?? []).find((figure) => figure.key === 'late');
+    expect(late?.active).toBe(true);
+    late?.onClick?.();
+    expect(seen).toEqual([ALL_VIEW]);
   });
 
   it('hides the money when a billing figure is incomplete, and the over count when cost is unreadable', () => {
     const incomplete = [row({ id: '9', billing: { currency: 'IDR', invoiced: 0, orderNet: 0, complete: false } })];
-    expect(workOrderSummaryFigures(incomplete, t, { canBilling: true, costShown: true }).some((figure) => figure.kind === 'money')).toBe(false);
-    expect(workOrderSummaryFigures(rows, t, { canBilling: false, costShown: false }).map((figure) => figure.key)).toEqual(['late']);
-  });
-
-  it('is left out when it carries no money and no exception', () => {
-    const quiet = [row({ id: '5', billing: null, late: 0, cost: { currency: 'IDR', direct: '100', plan: '200' } })];
-    expect(hasWorkOrderSummary(workOrderSummaryFigures(quiet, t, { canBilling: true, costShown: true }))).toBe(false);
+    expect((workOrderSummaryConfig(incomplete, t, { canBilling: true, costShown: true, activeView: ALL_VIEW, onView: () => undefined }).figures ?? [])).toEqual([]);
+    expect(workOrderSummaryConfig(rows, t, { canBilling: false, costShown: false, activeView: ALL_VIEW, onView: () => undefined })
+      .exceptions?.map((figure) => figure.key)).toEqual(['late']);
   });
 });
 
@@ -134,24 +142,17 @@ describe('import needs one project', () => {
   });
 });
 
-describe('sorting a column', () => {
-  it('sorts every column, with an unread value last in both directions', () => {
-    // An unnumbered work order leads with its title, so it sorts among the numbers by that title.
-    expect([...rows].sort(compareWorkOrders('number')).map((r) => r.id)).toEqual(['3', '1', '2']);
-    expect([...rows].sort(compareWorkOrders('number', 'desc')).map((r) => r.id)).toEqual(['2', '1', '3']);
-    expect([...rows].sort(compareWorkOrders('progress')).map((r) => r.id)).toEqual(['1', '2', '3']);
-    expect([...rows].sort(compareWorkOrders('progress', 'desc')).map((r) => r.id)).toEqual(['1', '2', '3']);
-    expect([...rows].sort(compareWorkOrders('end', 'desc')).map((r) => r.id)).toEqual(['1', '2', '3']);
-  });
-
-  it('sorts the two exception columns by their own figure', () => {
+describe('the sort value of a column', () => {
+  it('sorts each column by its own figure, with an unread value blank', () => {
+    expect(workOrderSortValue(rows[0], 'number')).toBe('wo-001');
+    expect(workOrderSortValue(rows[2], 'number')).toBe('snag list');
+    expect(workOrderSortValue(rows[0], 'status')).toBe(WORK_ORDER_STATUSES.indexOf('Issued'));
+    expect(workOrderSortValue(rows[2], 'progress')).toBeNull();
+    expect(workOrderSortValue(rows[0], 'cost')).toBe(300);
+    expect(workOrderSortValue(rows[2], 'cost')).toBeNull();
+    expect(workOrderSortValue(rows[0], 'costBasis')).toBe(100);
+    expect(workOrderSortValue(rows[1], 'costBasis')).toBe(200);
     expect(workOrderSortValue(rows[0], 'missing')).toBe(2);
-    expect([...rows].sort(compareWorkOrders('missing', 'desc')).map((r) => r.id)[0]).toBe('1');
-    // Budget / overrun reads the same figure the column exports: the amount over plan, else the plan.
-    expect([...rows].sort(compareWorkOrders('costBasis', 'desc')).map((r) => r.id)).toEqual(['2', '1', '3']);
-  });
-
-  it('covers every column the table shows', () => {
-    expect(WORK_ORDER_SORT_KEYS).toEqual(['number', 'project', 'status', 'progress', 'cost', 'costBasis', 'value', 'billed', 'missing', 'end']);
+    expect(workOrderSortValue(rows[0], 'value')).toBe(400);
   });
 });

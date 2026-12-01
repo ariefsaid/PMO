@@ -1,17 +1,19 @@
 /**
- * The Tasks tab's list view configuration (#3278 slice 2).
+ * The Tasks tab's list-block configuration (#3278 slice 2).
  *
- * Behaviour, not looks: each test states what a person's choice does to the rows, so the same
- * assertions hold after the list block replaces the toolbar's controls.
+ * Behaviour, not looks: what a chip, a view pill or a summary figure does to the rows, and that the
+ * chips and the address say the same thing. The block renders the chrome, so the assertions hold
+ * however it draws them.
  */
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import type { StatusTranslate } from '@/src/lib/status/statusMap';
 import type { TaskWithRefs, TaskStatus } from '@/src/lib/db/tasks';
 import {
-  ASSIGNEE_UNASSIGNED, EMPTY_TASK_LIST_VIEW, FILTER_ALL, TASK_LAYOUT_ARIA_LABEL, TASK_SORT_KEYS, TASK_SUMMARY_MIN,
-  TASK_SUMMARY_STATUSES, WORK_ORDER_NONE, applyTaskListView, compareTasks, taskFilterChips, taskGroupOptions,
-  taskLayoutOptions, taskListViewFromParams, taskListViewToParams, taskScopeOptions, taskSummaryFigures,
+  ASSIGNEE_UNASSIGNED, EMPTY_TASK_LIST_VIEW, FILTER_ALL, TASK_LAYOUT_ARIA_LABEL, TASK_SUMMARY_MIN,
+  TASK_SUMMARY_STATUSES, WORK_ORDER_NONE, applyTaskListView, taskFilterFields, taskFilterQuery,
+  taskFilterStateOf, taskGroupOptions, taskLayoutOptions, taskListViewFromParams, taskListViewToParams,
+  taskScopeOptions, taskSummaryConfig,
 } from './tasksListView';
 
 const t = ((_key: string, defaultValue?: string) => defaultValue ?? _key) as unknown as TFunction;
@@ -29,9 +31,9 @@ const task = (overrides: Partial<TaskWithRefs> & { id: string }): TaskWithRefs =
 } as unknown as TaskWithRefs);
 
 const rows = [
-  task({ id: 'a', name: 'Slab pour', status: 'Blocked', work_order_id: 'wo-1', assignee_id: 'u1', assignee: { id: 'u1', full_name: 'Sam Member' }, end_date: '2026-12-05' }),
-  task({ id: 'b', name: 'Fit out lobby', status: 'Done', work_order_id: 'wo-2', assignee_id: 'u2', assignee: { id: 'u2', full_name: 'Ada Planner' }, end_date: '2026-12-01' }),
-  task({ id: 'c', name: 'Snag list', status: 'In Progress', work_order_id: null, assignee_id: null, assignee: null, end_date: null }),
+  task({ id: 'a', name: 'Slab pour', status: 'Blocked', work_order_id: 'wo-1', assignee_id: 'u1', assignee: { id: 'u1', full_name: 'Sam Member' } }),
+  task({ id: 'b', name: 'Fit out lobby', status: 'Done', work_order_id: 'wo-2', assignee_id: 'u2', assignee: { id: 'u2', full_name: 'Ada Planner' } }),
+  task({ id: 'c', name: 'Snag list', status: 'In Progress', work_order_id: null, assignee_id: null, assignee: null }),
 ];
 
 describe('applyTaskListView — the chips and the search reduce the rows', () => {
@@ -63,12 +65,11 @@ describe('applyTaskListView — the chips and the search reduce the rows', () =>
   });
 
   it('combines the chips: two filters narrow together, never widen', () => {
-    const filtered = applyTaskListView(rows, { status: FILTER_ALL, workOrder: 'wo-1', assignee: 'u2' });
-    expect(filtered).toEqual([]);
+    expect(applyTaskListView(rows, { status: FILTER_ALL, workOrder: 'wo-1', assignee: 'u2' })).toEqual([]);
   });
 });
 
-describe('the list view in the address', () => {
+describe('the chips and the address', () => {
   it('reads the three chips, treating an unknown status as no choice', () => {
     const state = taskListViewFromParams(new URLSearchParams('status=Nope&wo=none&assignee=u1'));
     expect(state).toEqual({ status: FILTER_ALL, workOrder: WORK_ORDER_NONE, assignee: 'u1' });
@@ -87,26 +88,32 @@ describe('the list view in the address', () => {
     expect(params.get('status')).toBeNull();
     expect(params.get('wo')).toBeNull();
   });
-});
 
-describe('the toolbar configuration', () => {
-  it('offers status, work order and assignee chips, in the order the toolbar showed them', () => {
-    const chips = taskFilterChips(t, {
+  it('turns the chips into a query and back, in the order the toolbar shows them', () => {
+    const state = { status: 'Blocked' as TaskStatus, workOrder: 'wo-1', assignee: ASSIGNEE_UNASSIGNED };
+    const query = taskFilterQuery(state);
+    expect(query.rules.map((rule) => (rule.type === 'rule' ? rule.path[0] : ''))).toEqual(['status', 'wo', 'assignee']);
+    expect(taskFilterStateOf(query)).toEqual(state);
+  });
+
+  it('offers status, work order and assignee chips, with "No work order" and "Unassigned"', () => {
+    const fields = taskFilterFields(t, {
       assignees: [{ id: 'u1', full_name: 'Sam Member' }],
       workOrders: new Map([['wo-1', 'WO-1 · Slab']]),
     });
-    expect(chips.map((chip) => chip.key)).toEqual(['status', 'wo', 'assignee']);
-    expect(chips.every((chip) => chip.kind === 'select')).toBe(true);
-    expect(chips[1].options).toEqual([
+    expect(fields.map((field) => field.id)).toEqual(['status', 'wo', 'assignee']);
+    expect(fields[1].options).toEqual([
       { value: WORK_ORDER_NONE, label: 'No work order' },
       { value: 'wo-1', label: 'WO-1 · Slab' },
     ]);
-    expect(chips[2].options).toEqual([
+    expect(fields[2].options).toEqual([
       { value: ASSIGNEE_UNASSIGNED, label: 'Unassigned' },
       { value: 'u1', label: 'Sam Member' },
     ]);
   });
+});
 
+describe('the view pills, the layouts and the groups', () => {
   it('offers Mine first, then All — the scope it shipped with', () => {
     expect(taskScopeOptions(t).map((option) => option.value)).toEqual(['mine', 'all']);
   });
@@ -122,39 +129,28 @@ describe('the toolbar configuration', () => {
 });
 
 describe('the summary strip', () => {
-  it('counts the mix in the work\'s order, blocking before done, with Blocked the one accent', () => {
-    const figures = taskSummaryFigures(rows, tStatus);
-    expect(figures.map((figure) => figure.status)).toEqual([...TASK_SUMMARY_STATUSES]);
-    expect(figures.map((figure) => figure.count)).toEqual([0, 1, 1, 1]);
-    expect(figures.filter((figure) => figure.accent).map((figure) => figure.status)).toEqual(['Blocked']);
-    expect(figures.find((figure) => figure.status === 'Done')?.filter).toBe('Done');
+  it('counts the mix in the work order, one clickable figure per status', () => {
+    const applied: (TaskStatus | 'all')[] = [];
+    const config = taskSummaryConfig(rows, tStatus, { activeStatus: 'all', onStatus: (status) => applied.push(status) });
+    const exceptions = config.exceptions ?? [];
+    expect(exceptions.map((figure) => figure.label)).toEqual([...TASK_SUMMARY_STATUSES]);
+    expect(exceptions.map((figure) => figure.value)).toEqual([0, 1, 1, 1]);
+    exceptions.find((figure) => figure.key === 'Done')?.onClick?.();
+    expect(applied).toEqual(['Done']);
+  });
+
+  it('clears the filter when the figure in force is clicked again', () => {
+    const applied: (TaskStatus | 'all')[] = [];
+    const config = taskSummaryConfig(rows, tStatus, { activeStatus: 'Blocked', onStatus: (status) => applied.push(status) });
+    const blocked = (config.exceptions ?? []).find((figure) => figure.key === 'Blocked');
+    expect(blocked?.active).toBe(true);
+    blocked?.onClick?.();
+    expect(applied).toEqual([FILTER_ALL]);
   });
 
   it('adds up to the tasks in scope, and only shows from three of them', () => {
-    const figures = taskSummaryFigures(rows, tStatus);
-    expect(figures.reduce((total, figure) => total + figure.count, 0)).toBe(rows.length);
+    const exceptions = taskSummaryConfig(rows, tStatus, { activeStatus: 'all', onStatus: () => undefined }).exceptions ?? [];
+    expect(exceptions.reduce((total, figure) => total + Number(figure.value), 0)).toBe(rows.length);
     expect(TASK_SUMMARY_MIN).toBe(3);
-  });
-});
-
-describe('sorting a column', () => {
-  it('every column of the list is sortable', () => {
-    expect(TASK_SORT_KEYS).toEqual(['name', 'assignee', 'due', 'status']);
-  });
-
-  it('sorts by name both ways', () => {
-    // Fit out lobby < Slab pour < Snag list (the second letter decides the last two).
-    expect([...rows].sort(compareTasks('name')).map((r) => r.id)).toEqual(['b', 'a', 'c']);
-    expect([...rows].sort(compareTasks('name', 'desc')).map((r) => r.id)).toEqual(['c', 'a', 'b']);
-  });
-
-  it('sorts by status in the workflow order', () => {
-    expect([...rows].sort(compareTasks('status')).map((r) => r.id)).toEqual(['c', 'b', 'a']);
-  });
-
-  it('leaves a missing due date or assignee last in both directions', () => {
-    expect([...rows].sort(compareTasks('due')).map((r) => r.id)).toEqual(['b', 'a', 'c']);
-    expect([...rows].sort(compareTasks('due', 'desc')).map((r) => r.id)).toEqual(['a', 'b', 'c']);
-    expect([...rows].sort(compareTasks('assignee')).map((r) => r.id)).toEqual(['b', 'a', 'c']);
   });
 });

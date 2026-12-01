@@ -16,8 +16,9 @@ import type { useProjectListModel } from './useProjectListModel';
 type Option = { value: string; label: string };
 const withoutAll = (options: Option[]): FilterOption[] => options.filter((o) => o.value !== 'All');
 
-/** The builder chrome in the viewer's language; the operator words ride in `operatorLabels` below. */
-function builderLabels(t: TFunction): Partial<FilterLabels> {
+/** The builder chrome in the viewer's language; the operator words ride in `operatorLabels` below.
+ *  Exported for the other list pages' filter builders (#3278), so one set of words serves every list. */
+export function builderLabels(t: TFunction): Partial<FilterLabels> {
   return {
     addFilter: t('projects:filterBuilder.addFilter', 'Add filter'),
     clearAll: t('projects:filterBuilder.clearAll', 'Clear all'),

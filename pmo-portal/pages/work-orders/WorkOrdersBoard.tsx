@@ -1,31 +1,32 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
+import { useAuth } from '@/src/auth/useAuth';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, buttonClasses, cn, DataTable, Icon, FilterBar, ListPage, ProgressBar, StatTiles, StatusPill, useUrlFilters,
-  type Column, type FilterBarFilter, type StatTile,
+  Button, Icon, DataTable, ListPage, ProgressBar, StatusPill, cycleSort, sortTableRows, useColumnVisibility, useUrlFilters,
+  type Column, type PaginationState, type SortState,
 } from '@/src/components/ui';
+import { Filters } from '@/src/components/reui/filters/filters';
 import { ExportButton } from '@/src/components/export/ExportButton';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import { formatDay, formatTableMoney, formatTileMoney } from '@/src/lib/format';
+import { formatDay, formatTableMoney } from '@/src/lib/format';
 import { planVariance } from '@/src/lib/workOrderPlanVsActual';
 import { useWorkOrderDashboard } from '@/src/hooks/useWorkOrderDashboard';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
-import type { WorkOrderStatus } from '@/src/lib/db/workOrders';
 import { WorkOrderProjectPanels } from './WorkOrderProjectPanels';
+import { WorkOrderImport } from '../project-detail/WorkOrderImport';
 import { NewWorkOrderModal } from './NewWorkOrderModal';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { dropBlankColumns } from '@/src/components/ui/dataTableColumns';
 import {
-  applyWorkOrderListView, hasWorkOrderSummary, workOrderProjects, workOrderSummaryFigures,
-  type WorkOrderSummaryFigure,
+  ALL_VIEW, WORK_ORDERS_LIST_ID, applyWorkOrderListView, workOrderDisciplines, workOrderFilterFields,
+  workOrderImportProject, workOrderProjects, workOrderSummaryConfig, workOrderViewOptions, EMPTY_WORK_ORDER_LIST_VIEW,
 } from './workOrdersListView';
+import { builderLabels } from '../projects/ProjectFilterBuilder';
 
-const STATUSES: WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
 const FILTER_KEYS = ['q', 'status', 'project', 'discipline'] as const;
 
 /**
@@ -43,10 +44,10 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
   const { t: ts } = useTranslation();
   const terms = useTerms();
   const navigate = useNavigate();
-  const isDesktop = useIsDesktop();
   const { values, setFilters, clear } = useUrlFilters(FILTER_KEYS);
   // Walk M8: work in hand (the company's order book in months) is reached from the work orders, for the roles its route admits.
   const may = usePermission();
+  const { currentUser } = useAuth();
   const revenueOn = useFeature('revenue');
   const workInHand = !projectId && revenueOn && may('view', 'workInHand')
     ? <Link to="/finance/work-in-hand" className={buttonClasses('outline')} data-testid="work-orders-work-in-hand">{t('all.workInHand', 'Work in hand')}</Link>
@@ -74,21 +75,10 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
   }), [rows, values.q, values.status, values.project, values.discipline]);
 
   const projects = useMemo(() => workOrderProjects(rows), [rows]);
-  const usedDisciplines = useMemo(() => {
-    const used = new Set(rows.flatMap((r) => r.disciplineIds));
-    return disciplines.filter((d) => used.has(d.id));
-  }, [rows, disciplines]);
+  const usedDisciplines = useMemo(() => workOrderDisciplines(rows, disciplines), [rows, disciplines]);
 
-  const filters: FilterBarFilter[] = [
-    { key: 'status', label: t('all.filter.status', 'Filter by status'), kind: 'segment', semantics: 'tabs',
-      // Late sits first: what is off track leads (screen rules); it is not a status, so it has no pill colour.
-      options: [{ value: 'late', label: t('all.filter.late', 'Late') },
-        ...(costState === 'shown' ? [{ value: 'over', label: t('all.filter.over', 'Over budget') }] : []), ...STATUSES.map((s) => ({ value: s, label: statusLabel('workOrder', s, ts) }))] },
-    ...(!projectId && projects.length > 1 ? [{ key: 'project', label: t('all.filter.project', 'Project'), kind: 'select' as const,
-      options: projects.map(([value, label]) => ({ value, label })) }] : []),
-    ...(usedDisciplines.length > 0 ? [{ key: 'discipline', label: t('all.filter.discipline', 'Discipline'), kind: 'select' as const,
-      options: usedDisciplines.map((d) => ({ value: d.id, label: d.name })) }] : []),
-  ];
+  const viewOptions = workOrderViewOptions(t, ts, { costShown: costState === 'shown' });
+  const filterFields = workOrderFilterFields(t, { projects, disciplines: usedDisciplines, showProject: !projectId });
 
   const pendingMark = all.figuresPending ? '…' : '—';
   const columns = useMemo<Column<DashboardRow>[]>(() => [
@@ -139,6 +129,14 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
   ], [t, ts, projectId, costState, canBilling, pendingMark]);
+  // #3278: every column header sorts and every column can be hidden; both read the column's own key,
+  // so a new column is sortable and choosable the moment it is declared.
+  const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
+    ...column,
+    label: column.label ?? (typeof column.header === 'string' ? column.header : column.key),
+    sortKey: column.key,
+    sortValue: (row: DashboardRow) => workOrderSortValue(row, column.key),
+  })), [columns]);
 
   // The dashboard's head: money for the work orders in scope (one currency only; a second would need a second line per
   // figure), then the two exceptions as counts that filter the table. Scope = the project (tab or filter), not the search.
@@ -148,65 +146,104 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
   const scoped = useMemo(() => (values.project ? rows.filter((r) => r.project_id === values.project) : rows), [rows, values.project]);
   // #3278: the strip's figures — the money the reader may see, then the two exceptions that filter the
   // table — are the list block's configuration (workOrdersListView), so the tab and the module list agree.
-  const figures = useMemo(
-    () => workOrderSummaryFigures(scoped, t, { canBilling, costShown: costState === 'shown' }),
-    [scoped, canBilling, costState, t],
-  );
-  const moneyFigures = figures.filter((figure): figure is Extract<WorkOrderSummaryFigure, { kind: 'money' }> => figure.kind === 'money');
-  const exceptionFigures = figures.filter((figure): figure is Extract<WorkOrderSummaryFigure, { kind: 'count' }> => figure.kind === 'count');
-  const positionTiles: StatTile[] = moneyFigures.map((figure) => ({ label: figure.label, value: formatTileMoney(figure.amount, figure.currency) }));
-  const hasSummary = hasWorkOrderSummary(figures);
-  const summary = (
-    <div className="space-y-4">
-      {exceptionFigures.some((figure) => figure.count > 0) && <div className="flex flex-wrap gap-x-8 gap-y-1 rounded-md border border-border bg-card px-4 py-1">
-        {exceptionFigures.map((figure) => <div key={figure.key} className="flex items-center gap-2 text-control">
-          <span>{figure.label}</span>
-          <button type="button" data-testid={`work-orders-tile-${figure.key}`} aria-pressed={values.status === figure.filter}
-            aria-label={figure.key === 'late'
-              ? t('all.tile.lateShow', 'Show late work orders ({{count}})', { count: figure.count })
-              : t('all.tile.overShow', 'Show work orders over budget ({{count}})', { count: figure.count })}
-            onClick={() => setFilters({ status: values.status === figure.filter ? '' : figure.filter })}
-            className={`-my-0.5 rounded-sm text-left leading-10 tabular-nums hover:underline focus-visible:outline-2 focus-visible:outline-ring ${figure.count > 0 ? 'text-warning-foreground' : ''}`}>
-            {figure.count}
-          </button>
-        </div>)}
-      </div>}
-      {positionTiles.length > 0 && <StatTiles tiles={positionTiles} columns={positionTiles.length} />}
-    </div>
-  );
+  // Import needs ONE project: this tab's, or the Project chip's on the module list (floor doc §3).
+  // The wizard is pinned to the project's currency, so the import appears only when the rows agree on one.
+  const importProject = workOrderImportProject(projectId, { ...EMPTY_WORK_ORDER_LIST_VIEW, project: values.project });
+  const importCurrency = useMemo(() => {
+    if (!importProject) return null;
+    const currencies = new Set(scoped.flatMap((row) => [row.cost?.currency, row.billing?.currency]).filter((c): c is string => Boolean(c)));
+    return currencies.size === 1 ? [...currencies][0] : null;
+  }, [importProject, scoped]);
+
+  const summary = useMemo(() => workOrderSummaryConfig(scoped, t, {
+    canBilling,
+    costShown: costState === 'shown',
+    activeView: values.status,
+    onView: (view) => setFilters({ status: view }),
+  }), [scoped, canBilling, costState, values.status, setFilters, t]);
+
+  // #3278: sort and column visibility are the block's, per person per list.
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const onSort = useCallback((key: string) => setSort((current) => cycleSort(current, key)), []);
+  const columnVisibility = useColumnVisibility(WORK_ORDERS_LIST_ID, tableColumns, currentUser?.id);
+  const sorted = useMemo(() => (sort ? sortTableRows(filtered, tableColumns, sort) : filtered), [filtered, sort, tableColumns]);
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(sorted.length / pageSize)));
+  const pageRows = sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const pagination: PaginationState = { page: currentPage, pageSize, onPageChange: setPage };
 
   const state = all.isPending ? 'loading' : all.isError ? 'error' : filtered.length === 0 ? 'empty' : undefined;
   return (
     <ListPage
+      embedded={Boolean(projectId)}
       title={terms.clientWorkOrder}
-      desktopToolbarClassName="max-sm:!grid-cols-[minmax(0,1fr)_auto] max-sm:[&_[data-testid=list-page-action-group]]:col-start-2"
-      hideHeader={Boolean(projectId)}
-      primaryAction={newButton || workInHand ? <div className="flex flex-wrap items-center gap-2">{workInHand}{newButton}</div> : undefined}
       headingLevel={projectId ? 2 : 1}
       count={all.isPending ? undefined : rows.length}
-      exportAction={<>{projectId && (all.isPending || rows.length > 0) && newButton}<ExportButton rows={filtered} columns={columns} entity="WorkOrders" /></>}
-      banner={rows.length > 0 && hasSummary ? (isDesktop
-        ? <div className={cn('mb-4', projectId && '[--space-content-inset:var(--panel-inset)]')}>{summary}</div>
-        : <details className="mb-4 rounded-md border border-border bg-card"><summary className="cursor-pointer px-4 py-3 text-control font-medium">{t('all.summary', 'Summary')}</summary><div className="px-4 pb-4">{summary}</div></details>) : undefined}
-      filters={(
-        <FilterBar
-          searchKey="q"
-          searchLabel={t('all.search', 'Search by number, title or project')}
-          searchPlaceholder={t('all.searchShort', 'Search')}
-          filters={filters}
-          values={values}
-          onChange={(key, value) => setFilters({ [key]: value })}
-          onClear={clear}
-          shown={filtered.length}
-          total={filtered.length < rows.length ? rows.length : undefined}
-          className="[&_[data-testid=status-filter-scroll]]:order-last [&_[data-testid=status-filter-scroll]]:!w-full [&_[role=tablist]]:!flex-nowrap [&_[role=tablist]]:!w-max [&_[role=tab]]:whitespace-nowrap"
-          module="work-orders"
-        />
+      primaryAction={newButton}
+      headerSecondaryActions={workInHand}
+      summary={rows.length > 0 ? summary : undefined}
+      exportImport={{
+        content: <>
+          <ExportButton rows={sorted} columns={tableColumns} entity="WorkOrders" />
+          {importProject && importCurrency && <WorkOrderImport projectId={importProject} currency={importCurrency} />}
+        </>,
+      }}
+      viewsConfig={{
+        options: viewOptions,
+        value: values.status,
+        onChange: (view) => setFilters({ status: view }),
+        ariaLabel: t('all.filter.status', 'Filter by status'),
+        semantics: 'tabs',
+      }}
+      searchConfig={{
+        value: values.q,
+        onChange: (value) => setFilters({ q: value }),
+        placeholder: t('all.searchShort', 'Search'),
+        ariaLabel: t('all.search', 'Search by number, title or project'),
+        searchSurface: 'work-orders-list',
+        module: 'work-orders',
+        resultCount: filtered.length,
+      }}
+      filterBuilder={filterFields.length === 0 ? undefined : (
+        <div data-testid="work-orders-filter-builder" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <Filters<string>
+            fields={filterFields}
+            size="sm"
+            labels={builderLabels(t)}
+            onQueryChange={(next) => {
+              const state = { project: ALL_VIEW, discipline: ALL_VIEW };
+              for (const node of next.rules) {
+                if (node.type !== 'rule' || node.negated) continue;
+                const value = Array.isArray(node.value) ? node.value[0] : node.value;
+                if (typeof value !== 'string') continue;
+                if (node.path[0] === 'project') state.project = value;
+                if (node.path[0] === 'discipline') state.discipline = value;
+              }
+              setFilters(state);
+            }}
+          />
+          {(values.project || values.discipline) && <button type="button" onClick={clear}
+            className="touch-target shrink-0 whitespace-nowrap text-sm font-semibold text-primary-text underline-offset-2 hover:underline">
+            {t('common:ui.filterBar.clear', 'Clear all')}
+          </button>}
+        </div>
       )}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={{ shown: filtered.length, total: rows.length }}
+      mobileOptionsLabel={t('ui:table.options', 'Options')}
+      mobileToolbarTestId="work-orders-mobile-toolbar"
+      desktopToolbarTestId="work-orders-toolbar-row"
+      mobileCountTestId="work-orders-mobile-count"
     >
       <DataTable<DashboardRow>
-        rows={filtered}
-        columns={columns}
+        rows={pageRows}
+        total={sorted.length}
+        pagination={pagination}
+        columns={tableColumns}
+        hiddenColumns={columnVisibility.hiddenColumns}
+        sort={sort}
+        onSort={onSort}
         mobileCardTitle={(row) => <div className="space-y-1.5">
           <span className="block font-semibold">{row.wo_number ?? row.title}</span>
           {row.wo_number && <span className="block text-control text-muted-foreground">{row.title}</span>}
