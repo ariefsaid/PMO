@@ -444,6 +444,11 @@ it('AC-PURCHASE-READ lets the procurement manager inspect another manager’s or
   expect(screen.getByRole('heading', { name: orderedProcurement.title })).toBeInTheDocument();
   expect(screen.getByText('PO-2601100001')).toBeInTheDocument();
   expect(screen.getAllByText('VQ-2601100001').length).toBeGreaterThan(0);
+  const trail = screen.getByRole('navigation', { name: 'Record trail' });
+  expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+  expect(within(trail).getByText('HQ Fit-Out')).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: /^Overview/ })).toBeInTheDocument();
+  expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /procurement sections/i }));
   expect(screen.getByText('GR-2601100001')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /edit|approve|order|record|add/i })).not.toBeInTheDocument();
 });

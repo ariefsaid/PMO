@@ -142,6 +142,15 @@ beforeEach(() => window.history.replaceState({}, '', '/'));
 afterEach(() => window.history.replaceState({}, '', '/'));
 
 describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
+  it('builds the record trail from the project data and mounts its sections in the record shell', async () => {
+    await renderAt('/projects/p1');
+    const trail = screen.getByRole('navigation', { name: 'Record trail' });
+    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+    expect(within(trail).getByText('Innovate HQ')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /project sections/i }));
+    expect(screen.getByTestId('project-detail-tabpanel-overview')).toHaveTextContent('Overview');
+  });
+
   it.each([
     ['/projects/p1', 'Overview'],
     ['/projects/p1/overview', 'Overview'],
