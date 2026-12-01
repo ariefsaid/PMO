@@ -164,16 +164,16 @@ below and in older plans. Production additionally retains its separate per-insta
 **Dev CI runs what a PR can affect (owner, 2026-10-31, #1584):** a PR to dev runs only the affected unit
 tests, pgTAP only for `supabase/**`, Deno only for edge functions (`scripts/ci-test-scope.mjs`; config,
 setup, deps, `ci.yml`, deletions or >60 files force full). Every push to dev runs everything; a red push run
-is fixed on dev first. **v0.23.0 throughput override (owner, 2026-10-18):** (Browser cadence: see the 2026-10-30 rule below.) Up to **two** browser dispatches may
-run concurrently through the logged shared wrapper; at most **two** heavy local runs on the Mac.
-Build the three approved UX lanes in parallel with statements and money fixes; statements take
-priority on shared resources. Rebase translation-file edits immediately before each PR (#1070).
-Dev remains the ceiling. This supersedes older per-slice browser and single-dispatch limits.
+is fixed on dev first. Up to **two** browser dispatches may run concurrently through the logged shared wrapper; at
+most **two** heavy local runs on the Mac. Build the three approved UX lanes in parallel with statements and
+money fixes; statements take priority on shared resources. Rebase translation-file edits immediately before
+each PR (#1070). Dev remains the ceiling.
 
-**Browser e2e runs on the PR to main, not on dev PRs (owner, 2026-10-30; replaces the 2026-10-23 and v0.23 browser cadences):**
-merge a PR to dev once its `verify`, `unit` and (when run) `pgtap` checks are green. CI's `integration` job runs the browser suite on the release PR
-to `main`; a red run there is fixed on `dev`. `scripts/ci-e2e.sh` on a dev branch only to diagnose.
-**Exception (owner, 2026-11-21):** a batch round's integration branch gets one manual browser run (`scripts/ci-e2e.sh <branch>`) per round, before its PR to dev.
+**Browser e2e runs on the PR to main, not on dev PRs (owner, 2026-10-30):** merge a PR to dev once its `verify`,
+`unit` and (when run) `pgtap` checks are green **and** every proof `docs/ci-push-rules.md` requires ran before
+the push. CI's `integration` job runs the browser suite on the release PR to `main`; a red run there is fixed on `dev`.
+**Integration branch (owner, 2026-12-01):** one dispatched full CI run (`scripts/ci-e2e.sh <branch> --full`) proves
+it before its PR to dev — CI confirms, it does not discover. Any other dev-branch run is only to diagnose.
 
 **Hotfixes to main (owner, 2026-11-04):** a hotfix with no frontend change (no `pmo-portal/**` app code) merges on `verify` + affected `unit` + `pgtap` (as a dev PR); admin-merge without waiting for `integration`. Frontend hotfixes keep the full run. The next release runs the full suite.
 
@@ -188,8 +188,9 @@ No scheduled CI runs: agent evals run manually and locally (the `agent-evals` wo
 - **CI is the merge gate, scoped per target (owner 2026-09-29/30; dev re-scoped 2026-10-31, #1584):** a PR to
   `dev` gates on `verify` + affected `unit` tests + `pgtap` when `supabase/**` changes (the top rule above); the push
   to `dev` runs the full suite as the backstop, so a break a narrowed PR missed is fixed on `dev` first.
-  PRs to `main` gate on CI's `verify` + `integration` (pgTAP, both e2e lanes, consent, visual, served-fn smoke). CI, not a local
-  green, decides the merge; don't repeat the full suite on the shared Mac. `scripts/ci-e2e.sh <branch>` (dev, to
+  PRs to `main` gate on CI's `verify` + `integration` (pgTAP, both e2e lanes, consent, visual, served-fn smoke). CI confirms
+  the proof already run and decides the merge; it does not discover — a push made to find out is the mistake
+  (`docs/ci-push-rules.md`). Don't repeat the full suite on the shared Mac. `scripts/ci-e2e.sh <branch>` (dev, to
   diagnose; caps, `--owner-ok` beyond them) and `scripts/verify-main-pr.sh` (reproduces CI's PR-to-`main` run, for a failure CI could not
   report) are diagnosis tools only.
   **Local final gate** (every builder and brief, before a PR; owner rule 2026-10-26): `npm run check:guards`,
