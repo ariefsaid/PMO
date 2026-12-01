@@ -1,6 +1,6 @@
 import { emitServerEvent } from './posthogServer.ts';
 
-export const JOB_NAMES = ['erpnext-sweep', 'clickup-sweep', 'clickup-webhook-worker', 'agent-dispatch', 'telegram-notify'] as const;
+export const JOB_NAMES = ['erpnext-sweep', 'clickup-sweep', 'clickup-webhook-worker', 'agent-dispatch', 'telegram-notify', 'ops-metrics'] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
 export interface JobSummary {

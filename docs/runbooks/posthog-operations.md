@@ -56,6 +56,20 @@ The edge health endpoint establishes runtime liveness. Database readiness, sign-
 journey availability need their own checks. Infrastructure saturation requires provider metrics
 or explicit instrumentation; browser event counts alone do not establish capacity or uptime.
 
+## Capacity: Supabase provider metrics → PostHog Application Metrics (#3304)
+
+What exists: the `ops-metrics` edge function (spec `docs/specs/ops-metrics-relay.spec.md`, branch `feat/1202-ph-db-metrics`) runs every minute (migration 2955; Vault-guarded tick, reversible via `rollback/2955_ops_metrics_relay_cron_down.sql`) and relays an ALLOWLIST of ~12 Supabase provider series to PostHog Application Metrics over OTLP/HTTP. No new vendor, no Grafana. Every run emits one `job_run` (S3 freshness contract); failures carry stable codes (`SOURCE_AUTH_FAILED`, `SCRAPE_FAILED`, `EXPORT_FAILED`, `MISSING_SERIES`) and never throw.
+
+**Alpha risk (verified 2026-12-01 against https://posthog.com/docs/metrics):** Metrics is an open alpha — **data is kept 30 days**, setup details **including the ingestion endpoint may change** before GA, and **no price is published** (the product is absent from https://posthog.com/pricing). Enabling it is an owner-acknowledged cost risk. A `200` from the ingestion endpoint proves nothing (an unknown project token also returns `200` — same doc): acceptance is a stored-sample check.
+
+**Acceptance (stored samples, not HTTP codes):** `node scripts/posthog/check-stored-metrics.mjs` (operator key with `query:read`, same env pattern as `check-quota.mjs`) queries `posthog.metrics` and requires a fresh sample for every allowlisted series. Exit 1 names missing/stale series; exit 2 = could-not-run (unrecognised shape fails closed). Run it after enabling the schedule in any environment.
+
+**Alerts:** ONE insight + ONE alert slot — `[PMO] Capacity — breached thresholds (alert source)`, any-row evaluation on `breach_margin > 0`, hourly check (the free cadence; 15-min needs Boost). Sustained = 30-minute averages/rates inside the SQL; recovery = receiver auto-resolve (insight alerts never send a resolve); freshness = a query row when the relay is quiet > 10 minutes. Click-path + drill: `docs/posthog-dashboards.md` § Capacity.
+
+**Fail-loud contract:** an allowlisted series that disappears (Supabase's beta "names and labels might evolve") turns the run `failed MISSING_SERIES` — never a charted zero. The fix is allowlist/selector tuning (`supabase/functions/ops-metrics/allowlist.ts`, lockstep-tested against `scripts/posthog/storedMetrics.mjs`), then re-deploy.
+
+**Remaining gate (owner/Director, not a builder):** ① owner enables Metrics (acknowledging the alpha/no-price risk); ② one read-only scrape of the privileged metrics endpoint to tune `select`/`pick` + thresholds on the real labels; ③ deploy the function + set env (`OPS_METRICS_SECRET`, optionally `SUPABASE_METRICS_API_KEY`, `OPS_METRICS_SERVICE_NAME`), create Vault rows `ops_metrics_fn_url` / `ops_metrics_fn_secret` — the tick no-ops until they exist; ④ run the stored-sample check; ⑤ provision the insight + alert and drill it once. Record evidence in the table below.
+
 ## Evidence table
 
 | AC | What was run | Date | Evidence location |

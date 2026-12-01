@@ -324,19 +324,23 @@ Super property `release` (7-char commit id, same as `__GIT_SHA__`) is registered
 
 ## S3 Jobs
 
-`job_run`, server event, one per scheduled run, emitted by `withJobRun` (`supabase/functions/_shared/jobRun.ts`) around the handler of the five jobs. No user id; distinct id `edge:<job>`. A wrong-secret request (401) and `OPTIONS` are not runs; a manual maintenance request to `erpnext-sweep` is not a run.
+`job_run`, server event, one per scheduled run, emitted by `withJobRun` (`supabase/functions/_shared/jobRun.ts`) around the handler of the six jobs. No user id; distinct id `edge:<job>`. A wrong-secret request (401) and `OPTIONS` are not runs; a manual maintenance request to `erpnext-sweep` is not a run.
 
 | Property | Meaning |
 |---|---|
-| `job` | `erpnext-sweep`, `clickup-sweep`, `clickup-webhook-worker`, `agent-dispatch`, `telegram-notify` |
-| `status` | `ok`, `failed`, or `skipped` (nothing to do by design: no ERP or ClickUp bound org, e.g. standalone) |
-| `items_processed` | work done this run (rows, orgs' applied changes, notifications) |
+| `job` | `erpnext-sweep`, `clickup-sweep`, `clickup-webhook-worker`, `agent-dispatch`, `telegram-notify`, `ops-metrics` |
+| `status` | `ok`, `failed`, or `skipped` (nothing to do by design: no ERP or ClickUp bound org, e.g. standalone; `ops-metrics` when its env is unset — relay off, not broken) |
+| `items_processed` | work done this run (rows, orgs' applied changes, notifications; `ops-metrics`: data points exported) |
 | `duration_ms` | handler time |
-| `error_code` | when `failed`: a stable upper-case code (`MISCONFIGURED`, `UNHANDLED_EXCEPTION`, `HTTP_<status>`, `ROWS_FAILED`, `ORG_SWEEP_FAILED`, `SEND_FAILED`, `SECRETS_UNSET`) |
+| `error_code` | when `failed`: a stable upper-case code (`MISCONFIGURED`, `UNHANDLED_EXCEPTION`, `HTTP_<status>`, `ROWS_FAILED`, `ORG_SWEEP_FAILED`, `SEND_FAILED`, `SECRETS_UNSET`; `ops-metrics`: `SOURCE_AUTH_FAILED`, `SCRAPE_FAILED`, `EXPORT_FAILED`, `MISSING_SERIES`) |
 | `org_count` | orgs looped (`erpnext-sweep`, `clickup-sweep`) |
 | `recovered`, `reconcile_errors`, `org_error_count` | `erpnext-sweep` only: outbox commands recovered, reconcile errors, orgs with an error |
 
 Held and quarantined counts are not here; they come from the `erp_push_outcome` stream (S4). `agent-dispatch` reports `items_processed: 0` (the tick returns no counts).
+
+### ops-metrics (#3304)
+
+`ops-metrics` (migration 2955, every minute) relays an allowlist of ~12 Supabase provider series to PostHog Application Metrics (open alpha) — these are **metrics, not events**; they live in `posthog.metrics`, not this catalog. Its `job_run` row is the freshness + failure signal: `skipped` = relay not configured; `SOURCE_AUTH_FAILED` = the source rejected the credentials; `SCRAPE_FAILED` = unreachable / oversized / unparsable / zero samples; `EXPORT_FAILED` = PostHog rejected or the 5 s deadline passed; `MISSING_SERIES` = an allowlisted series was absent or ambiguous (named in the response body only — the allowlist, not the event, is the contract; spec `docs/specs/ops-metrics-relay.spec.md`). No record ids, no org/user values, no query text ever leave in a label. Queue age is deliberately NOT here: the provider endpoint does not export it (queue health rides this stream and S4).
 
 ## S4 Push outcomes
 
