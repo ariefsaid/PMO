@@ -193,23 +193,23 @@ describe('ProcurementDetails — tabbed record shell (Slice 1)', () => {
   it('renders the Procurement tablist with Timeline · Line items · Quotations · Files · Details', () => {
     renderAt('/procurement/proc-001');
     const tablist = screen.getByRole('tablist', { name: /Procurement sections/i });
-    expect(within(tablist).getByRole('tab', { name: /Timeline/ })).toBeInTheDocument();
+    expect(within(tablist).getByRole('tab', { name: /Overview/ })).toBeInTheDocument();
     expect(within(tablist).getByRole('tab', { name: /Line items/ })).toBeInTheDocument();
     expect(within(tablist).getByRole('tab', { name: /Quotations/ })).toBeInTheDocument();
     expect(within(tablist).getByRole('tab', { name: /Files/ })).toBeInTheDocument();
     expect(within(tablist).getByRole('tab', { name: /Details/ })).toBeInTheDocument();
   });
 
-  it('defaults to the Timeline tab when no :tab param is present', () => {
+  it('defaults to the Overview tab when no :tab param is present', () => {
     renderAt('/procurement/proc-001');
-    expect(screen.getByRole('tab', { name: /Timeline/ })).toHaveAttribute('aria-selected', 'true');
-    // The Timeline panel renders the case timeline.
+    expect(screen.getByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
+    // The Overview panel keeps the existing case timeline content.
     expect(within(screen.getByRole('tabpanel')).getByRole('heading', { name: /Timeline/ })).toBeInTheDocument();
   });
 
-  it('an unknown :tab param falls back to Timeline', () => {
+  it('an unknown :tab param falls back to Overview', () => {
     renderAt('/procurement/proc-001/bogus');
-    expect(screen.getByRole('tab', { name: /Timeline/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('a legacy /procurement/:id/documents link (bill and slip deep links) lands on Files', () => {
@@ -221,9 +221,9 @@ describe('ProcurementDetails — tabbed record shell (Slice 1)', () => {
   it('deep-links to the Files tab via /procurement/:id/files', () => {
     renderAt('/procurement/proc-001/files');
     expect(screen.getByRole('tab', { name: /Files/ })).toHaveAttribute('aria-selected', 'true');
-    // The Timeline-only panel content is NOT rendered on the Files panel.
+    // The Overview-only panel content is NOT rendered on the Files panel.
     expect(screen.getByTestId('procurement-tabpanel-files')).toBeInTheDocument();
-    expect(screen.queryByTestId('procurement-tabpanel-timeline')).toBeNull();
+    expect(screen.queryByTestId('procurement-tabpanel-overview')).toBeNull();
   });
 
   it('routes an order intake handoff through the Files tab capture row', () => {
@@ -255,7 +255,7 @@ describe('ProcurementDetails — tabbed record shell (Slice 1)', () => {
 
   it('ArrowRight moves selection to the next tab (roving keyboard nav), forwarding location.state', async () => {
     renderAt('/procurement/proc-001');
-    const first = screen.getByRole('tab', { name: /Timeline/ });
+    const first = screen.getByRole('tab', { name: /Overview/ });
     first.focus();
     await userEvent.keyboard('{ArrowRight}');
     // #879: the navigation carries the tab-switch marker (AppShell route-focus exemption).
@@ -268,8 +268,8 @@ describe('ProcurementDetails — tabbed record shell (Slice 1)', () => {
   it('the active panel is a role=tabpanel labelled by the active tab (a11y wiring)', () => {
     renderAt('/procurement/proc-001');
     const panel = screen.getByRole('tabpanel');
-    expect(panel).toHaveAttribute('id', 'procurement-detail-tabpanel-timeline');
-    expect(panel).toHaveAttribute('aria-labelledby', 'procurement-detail-tab-timeline');
+    expect(panel).toHaveAttribute('id', 'procurement-detail-tabpanel-overview');
+    expect(panel).toHaveAttribute('aria-labelledby', 'procurement-detail-tab-overview');
   });
 
   it('the RecordHeader action area is rendered OUTSIDE the tabs (present on every tab)', () => {
