@@ -60,7 +60,7 @@ async function load(projectId: string, readBilling: () => Promise<WorkOrderBilli
   return assemble(unavailableProject ? [] : orders, unavailableProject ? null : billing, money, plans, split, unavailableProject ? null : projectFinances?.invoices ?? null);
 }
 
-function assemble(
+export function assemble(
   orders: Pick<import('@/src/lib/db/workOrders').WorkOrderRow, 'id' | 'wo_number' | 'title' | 'status' | 'currency'>[],
   billing: WorkOrderBillingRow[] | null, money: CostAmountLine[] | null, plans: PlanLine[], split: SplitPercent[] | null,
   projectRevenue: Parameters<typeof rollupProject>[0]['projectRevenue'],
