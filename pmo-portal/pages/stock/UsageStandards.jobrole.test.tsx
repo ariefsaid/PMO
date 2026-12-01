@@ -44,7 +44,7 @@ const std = (over: Record<string, unknown> = {}) => ({
   id: 's1', itemId: 'i1', workUnit: 'dia-inch', boqCodePrefix: 'WLD', qtyPerUnit: '0.050000', marginPct: '10.00', archivedAt: null, ...over,
 });
 
-const renderPageAt = (path: string) => render(<MemoryRouter initialEntries={[path]}><ToastProvider><UsageStandards /></ToastProvider></MemoryRouter>);
+const renderPageAt = (path = '/stock/usage-standards') => render(<MemoryRouter initialEntries={[path]}><ToastProvider><UsageStandards /></ToastProvider></MemoryRouter>);
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -55,7 +55,7 @@ beforeEach(async () => {
 
 describe('AC-3285 Usage standards — the Project Manager’s job', () => {
   it('AC-3285 finds a standard, narrows by work unit and opens its editor', async () => {
-    renderPage();
+    renderPageAt();
     // Finds it: both standards are on the screen, in the list this job keeps.
     const table = await screen.findByRole('table');
     expect(table.textContent).toContain('ROD');
