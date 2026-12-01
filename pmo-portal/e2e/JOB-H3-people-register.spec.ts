@@ -27,7 +27,7 @@ test('JOB-H3 HR officer adds a person and finds a former employee under the Form
 
     // 1. HR officer opens the register and adds a person with a job title.
     await hrOfficer.signIn(page);
-    await page.goto('/administration/people');
+    await page.goto('/people');
     await page.getByRole('button', { name: 'Add person' }).first().click();
     const form = page.getByRole('dialog');
     await form.getByLabel(/^Name/).fill(`${run} Dewi`);
@@ -43,7 +43,7 @@ test('JOB-H3 HR officer adds a person and finds a former employee under the Form
     await expect(page).toHaveURL(/\/equipment\/people\//);
 
     // 3. Former staff: the person who has left is out of the Active view and shows under Former staff.
-    await page.goto('/administration/people');
+    await page.goto('/people');
     await expect(page.getByRole('row', { name: new RegExp(`${run} Former Welder`) })).toHaveCount(0, { timeout: 15_000 });
     await page.getByRole('button', { name: 'Former staff' }).click();
     const former = page.getByRole('row', { name: new RegExp(`${run} Former Welder`) });
