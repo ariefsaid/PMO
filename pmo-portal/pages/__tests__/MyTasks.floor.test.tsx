@@ -96,21 +96,21 @@ describe('My tasks floor — doors out of the queue', () => {
     expect(probe().dataset.pathname).toBe('/projects/p1/tasks');
   });
 
-  it('floor: a task name opens the Tasks tab at that task’s row', async () => {
+  it('floor: a task name opens its drawer on My tasks via ?open=<id>', async () => {
     renderPage();
     await userEvent.click(screen.getByRole('link', { name: 'Review design specs' }));
-    expect(probe().dataset.pathname).toBe('/projects/p1/tasks');
-    expect(probe().dataset.hash).toBe('#task-t1');
+    expect(probe().dataset.pathname).toBe('/my-tasks');
+    expect(probe().dataset.search).toBe('?open=t1');
   });
 
-  it('floor: a meeting-born task opens the meeting at that task’s row', async () => {
+  it('floor: a meeting-born task also opens its drawer via ?open=<id>', async () => {
     h.tasks.data = [
       { ...projectTask, id: 't2', name: 'Send the minutes', project_id: null, project_name: null, meeting_id: 'mtg-9' },
     ];
     renderPage();
     await userEvent.click(screen.getByRole('link', { name: 'Send the minutes' }));
-    expect(probe().dataset.pathname).toBe('/meetings/mtg-9');
-    expect(probe().dataset.hash).toBe('#task-t2');
+    expect(probe().dataset.pathname).toBe('/my-tasks');
+    expect(probe().dataset.search).toBe('?open=t2');
   });
 
   it('floor: Log time opens Timesheets pre-filled with the task’s project', async () => {

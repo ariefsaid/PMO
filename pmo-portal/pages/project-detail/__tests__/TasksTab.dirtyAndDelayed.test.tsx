@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
@@ -166,13 +166,14 @@ const renderTab = (hash = '') => {
               </ToastProvider>
             }
           />
+          <Route path="/tasks/:id" element={<div data-testid="redirected-task-route" />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 };
 
-describe('TasksTab delayed scroll (PGB-024) and phase/parent dirty warnings (PGB-025)', () => {
+describe('TasksTab legacy hash redirect (#3281) and phase/parent dirty warnings (PGB-025)', () => {
   beforeEach(() => {
     // Unmount the previous case's tree first: TasksTab subscribes to the module-level ownership
     // cache via useSyncExternalStore, so clearing/reseeding under a still-mounted observer would
@@ -194,75 +195,11 @@ describe('TasksTab delayed scroll (PGB-024) and phase/parent dirty warnings (PGB
     realRole = 'Project Manager';
   });
 
-  it('PGB-024: scrolls once when delayed task data loads, and cancels RAF/timer on unmount', async () => {
-    const scrollIntoView = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-    const cancelRafSpy = vi.spyOn(window, 'cancelAnimationFrame');
-
-    // Initial render: tasks data is pending / empty
+  it('#3281: redirects legacy #task-task-1 deep links even while task list data is still loading', async () => {
     listState.data = undefined;
     listState.isPending = true;
-
-    const { unmount, rerender } = renderTab('#task-task-1');
-
-    expect(scrollIntoView).not.toHaveBeenCalled();
-
-    // Data resolves
-    listState.data = seedTasks;
-    listState.isPending = false;
-    rerender(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={['/projects/p1/tasks#task-task-1']}>
-          <Routes>
-            <Route
-              path="/projects/:projectId/tasks"
-              element={
-                <ToastProvider>
-                  <TasksTab projectId="p1" />
-                </ToastProvider>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
-    await waitFor(() => {
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    });
-
-    unmount();
-    expect(cancelRafSpy).toHaveBeenCalled();
-  });
-
-  it('clears the highlight after query data refresh without scrolling again', async () => {
-    const scrollIntoView = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-    const result = renderTab('#task-task-1');
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
-    expect(document.getElementById('task-task-1')).toHaveClass('task-highlight');
-    listState.data = [...seedTasks];
-    result.rerender(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/projects/p1/tasks#task-task-1']}><Routes><Route path="/projects/:projectId/tasks" element={<ToastProvider><Link to="/projects/p1/tasks">Clear hash</Link><Link to="/projects/p1/tasks#task-task-2">Second hash</Link><TasksTab projectId="p1" /></ToastProvider>} /></Routes></MemoryRouter></QueryClientProvider>);
-    await waitFor(() => expect(document.getElementById('task-task-1')).not.toHaveClass('task-highlight'), { timeout: 3000 });
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    result.unmount();
-  });
-
-  it('clears the previous highlight when the hash changes and clears the new one', async () => {
-    const scrollIntoView = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-    const result = renderTab('#task-task-1');
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
-    await userEvent.click(screen.getByRole('link', { name: 'Clear hash' }));
-    expect(document.getElementById('task-task-1')).not.toHaveClass('task-highlight');
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole('link', { name: 'Second hash' }));
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
-    expect(document.getElementById('task-task-1')).not.toHaveClass('task-highlight');
-    expect(document.getElementById('task-task-2')).toHaveClass('task-highlight');
-    await waitFor(() => expect(document.getElementById('task-task-2')).not.toHaveClass('task-highlight'), { timeout: 3000 });
-    expect(scrollIntoView).toHaveBeenCalledTimes(2);
-    result.unmount();
+    renderTab('#task-task-1');
+    expect(await screen.findByTestId('redirected-task-route')).toBeInTheDocument();
   });
 
   it('PGB-025: warns of unsaved changes when closing task dialog after only phase is changed', async () => {
