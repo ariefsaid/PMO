@@ -20,4 +20,15 @@ describe('ListFilterChips', () => {
 
     expect(onChange).toHaveBeenCalledWith({ from: '2026-12-01' });
   });
+
+  it('keeps the date field boundary supplied by a timesheet period filter', async () => {
+    const user = userEvent.setup();
+    render(<ListFilterChips defs={[{ key: 'from', label: 'From', kind: 'date', max: '2026-12-01' }]} values={{}} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
+    await user.click(await screen.findByRole('option', { name: 'From' }));
+    await user.click(await screen.findByRole('option', { name: 'is on or after' }));
+
+    expect(await screen.findByLabelText('From')).toHaveAttribute('max', '2026-12-01');
+  });
 });
