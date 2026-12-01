@@ -35,7 +35,8 @@ const fail = (error: { message: string; code?: string } | null): void => { if (e
 export const FLOAT_PAGE_SIZE = 50;
 /** The list's own columns (FR-PAGE-004): exactly what the Site cash screen reads. */
 const FLOAT_LIST_COLUMNS = 'id, currency, float_amount, created_at, project:projects(name), custodian:profiles!imprest_floats_custodian_id_fkey(full_name)';
-const FLOAT_SEARCH_COLUMNS = `${FLOAT_LIST_COLUMNS}, project_match:projects(), custodian_match:profiles!imprest_floats_custodian_id_fkey()`;
+const FLOAT_SEARCH_RELATIONS = 'project_match:projects(name), custodian_match:profiles!imprest_floats_custodian_id_fkey(full_name)';
+const FLOAT_SEARCH_COLUMNS = `${FLOAT_LIST_COLUMNS}, ${FLOAT_SEARCH_RELATIONS}`;
 export type ImprestFloatListRow = Pick<ImprestFloatRow, 'id' | 'currency' | 'float_amount' | 'created_at'>
   & { project: { name: string } | null; custodian: { full_name: string } | null };
 export interface ImprestFloatFilters {
@@ -56,8 +57,8 @@ function applyFloatFilters<Q extends {
   const term = filters.search?.trim();
   if (term) {
     const pattern = likeAny(term);
-    // Empty embeds let PostgREST apply one OR across the two joined resources without returning a
-    // partial embedded record. The displayed project/custodian embeds stay complete.
+    // The aliased relation projections carry the fields used by the search, while the displayed
+    // project/custodian embeds keep their independent names and the same row shape.
     out = out.ilike('project_match.name', pattern)
       .ilike('custodian_match.full_name', pattern)
       .or('project_match.not.is.null,custodian_match.not.is.null');
@@ -80,7 +81,7 @@ export async function listFloats(page = 1, filters: ImprestFloatFilters = {}): P
 /** Exact count of active floats — the "of y" in "Showing x of y" (#843). A head count: no rows are fetched. */
 export async function countFloats(filters: ImprestFloatFilters = {}): Promise<number | undefined> {
   const columns = filters.search?.trim()
-    ? `id, project_match:projects(), custodian_match:profiles!imprest_floats_custodian_id_fkey()`
+    ? `id, ${FLOAT_SEARCH_RELATIONS}`
     : 'id';
   const { count, error } = await applyFloatFilters(
     supabase.from('imprest_floats').select(columns, { count: 'exact', head: true }),
