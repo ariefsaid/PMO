@@ -31,6 +31,7 @@ import {
   CompanyNameLink,
   Icon,
   RecordMenu,
+  type IconName,
   MobileActionBar,
   type RecordMenuItem,
 } from '@/src/components/ui';
@@ -106,6 +107,29 @@ import {
   sortActions,
   stateMainAction,
 } from '@/src/lib/procurement/mainAction';
+
+/**
+ * #3270: the decorative header glyph for the one current-stage action. Keyed on the
+ * transition's target status (the same stable key the SoD/RPC gates use), never on a
+ * translated label. The label remains the accessible name; the icon is aria-hidden.
+ */
+const mainActionIcon = (to: ProcurementStatus): IconName => {
+  switch (to) {
+    case 'Requested': return 'arrow-up';
+    case 'Approved': return 'check';
+    case 'Vendor Quoted': return 'doc';
+    case 'Quote Selected': return 'check';
+    case 'Ordered': return 'cart';
+    case 'Received': return 'inbox';
+    case 'Vendor Invoiced': return 'doc';
+    case 'Paid': return 'dollar';
+    case 'Rejected': return 'back';
+    case 'Draft': return 'pencil';
+    case 'Cancelled': return 'x';
+    default: return 'chev';
+  }
+};
+
 // ---------------------------------------------------------------------------
 // Tabbed record shell (mirrors ProjectDetail's `/projects/:id/:tab`). Default tab =
 // Overview (status-at-a-glance: stepper above + the Overview bento). An absent/unknown
@@ -795,8 +819,8 @@ const ProcurementDetails: React.FC = () => {
       {approvalNote}
       {!isNarrow && mainAction && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" size="sm" onClick={clickMainAction}>{mainAction.label}</Button>
-          {returnAction && <Button variant="outline" size="sm" onClick={() => onActionClick(returnAction)}>{returnAction.label}</Button>}
+          <Button variant="primary" size="sm" onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
+          {returnAction && <Button variant="outline" size="sm" onClick={() => onActionClick(returnAction)}><Icon name="back" />{returnAction.label}</Button>}
         </div>
       )}
     </div>
@@ -896,7 +920,7 @@ const ProcurementDetails: React.FC = () => {
         // B4: below 640px the phone action bar owns the one filled main action and the menu.
         // When deciding an approval, Approve + Return sit directly under the approval note in the tinted decision band.
         primaryAction={mainAction && !isNarrow && !decidesHere ? (
-          <Button variant="primary" size="sm" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}>{mainAction.label}</Button>
+          <Button variant="primary" size="sm" disabled={mainAction.to === 'Requested' && p.items.length === 0} onClick={clickMainAction}><Icon name={mainActionIcon(mainAction.to)} />{mainAction.label}</Button>
         ) : undefined}
         menuItems={mainAction && isNarrow ? undefined : moreMenuItems}
         menuLabel={t('procurementRecord:moreActions', 'More procurement actions')}

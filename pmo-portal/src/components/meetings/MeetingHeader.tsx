@@ -193,7 +193,7 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
             data-testid="meeting-header-cancel"
             onClick={() => { setHeaderDraft(serverDraft); setSaveError(null); setEditing(false); }}
           >
-            {tMeetingCreate('cancel', 'Cancel')}
+            <Icon name="x" />{tMeetingCreate('cancel', 'Cancel')}
           </Button>
           </span>
           <FieldError id="meeting-header-save-error">{saveError}</FieldError>
@@ -215,6 +215,7 @@ const MeetingHeader: React.FC<MeetingHeaderProps> = ({
           disabled={restorePending}
           onClick={onRestore}
         >
+          <Icon name="refresh" />
           {restorePending
             ? tMeetings('actions.restoring', 'Restoring…')
             : tMeetings('actions.restore', 'Restore')}

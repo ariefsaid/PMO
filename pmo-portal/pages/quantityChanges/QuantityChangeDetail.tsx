@@ -2,8 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, DateField, EntityFormModal, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordStack, StatusPill, TextArea,
-  TextField, useToast, type MobileDecisionAction,
+  Button, DateField, EntityFormModal, Icon, ListState, MobileDecisionBar, ReasonDialog, RecordHeader, RecordSection, RecordStack, StatusPill, TextArea,
+  TextField, useToast, type IconName, type MobileDecisionAction,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
@@ -25,6 +25,26 @@ import { useRequestedQuantityErrorText } from './requestedQuantityError';
 import type { QcrDetail, QcrFileKind, QcrLine } from '@/src/lib/db/quantityChanges';
 
 type Dialog = 'return' | 'withdraw' | 'sent' | 'accepted' | 'declined' | null;
+
+/**
+ * #3270: decorative glyph for a header decision button. Keyed on `decisionActions[].key`,
+ * the action's existing stable identity — never on the translated label. The label stays
+ * the accessible name.
+ */
+const decisionIcon = (key: string): IconName => {
+  switch (key) {
+    case 'edit': return 'pencil';
+    case 'save': return 'check';
+    case 'submit': return 'arrow-up';
+    case 'return': return 'back';
+    case 'approve': return 'check';
+    case 'sent': return 'arrow-up';
+    case 'declined': return 'back';
+    case 'accepted': return 'check';
+    case 'withdraw': return 'back';
+    default: return 'chev';
+  }
+};
 
 /**
  * `/quantity-changes/:requestId` (#2578). Phone first: the lines, then who must act, with the decision bar in view. Shows only
@@ -161,7 +181,7 @@ const RequestRecord: React.FC<{ detail: QcrDetail }> = ({ detail }) => {
         stats={[{ label: t('lines.value', 'Value change'), value: <span data-testid="qcr-total-change">{money(totalChange)}</span> }]}
         actions={narrow ? undefined : (
           <div className="flex flex-wrap gap-2">
-            {decisionActions.map((a) => <Button key={a.key} variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}>{a.label}</Button>)}
+            {decisionActions.map((a) => <Button key={a.key} variant={a.variant ?? 'primary'} onClick={a.onSelect} loading={a.loading} disabled={a.disabled}><Icon name={decisionIcon(a.key)} />{a.label}</Button>)}
           </div>
         )}
       >
