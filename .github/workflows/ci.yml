@@ -137,7 +137,7 @@ jobs:
   # edge functions (and the pmo-portal files they import). On the full path, lint, typecheck, guards
   # and build always run. The release-please path skips those jobs after version validation.
   scope:
-    if: github.event_name != 'workflow_dispatch' || inputs.full_main_set
+    if: github.event_name != 'workflow_dispatch' || (inputs.full_main_set && github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # actions: read lets the tree-proof lookup list this repository's artifacts.
@@ -228,15 +228,16 @@ jobs:
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          lanes='' source_event=''
+          # pr_base: a pull_request voucher counts only with a GitHub-signed token naming this base.
+          lanes='' source_event='' pr_base=''
           if [ "$RELEASE_LIGHT" = true ]; then :
-          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/dev ]; then lanes=unit,checks,script-proofs,deno,pgtap
-          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then lanes=unit,checks; source_event=pull_request
-          elif [ "$EVENT" = pull_request ] && [ "$BASE_REF" = main ]; then lanes=script-proofs,deno,pgtap
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/dev ]; then lanes=unit,checks,script-proofs,deno,pgtap; pr_base=dev
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then lanes=unit,checks; source_event=pull_request; pr_base=main
+          elif [ "$EVENT" = pull_request ] && [ "$BASE_REF" = main ]; then lanes=script-proofs,deno,pgtap; pr_base=main
           fi
           found='{}'
           if [ -n "$lanes" ]; then
-            found=$(node scripts/ci-tree-proof.mjs lookup --tree "$tree" --lanes "$lanes" --exclude-run "$GITHUB_RUN_ID" ${source_event:+--source-event "$source_event"})
+            found=$(node scripts/ci-tree-proof.mjs lookup --tree "$tree" --lanes "$lanes" --exclude-run "$GITHUB_RUN_ID" ${pr_base:+--pr-base "$pr_base"} ${source_event:+--source-event "$source_event"})
           fi
           {
             echo "### Tree proofs"
@@ -610,15 +611,27 @@ jobs:
   # required check counts as passing, which would let a red unit test merge.
   verify:
     needs: [scope, checks, script-proofs, deno, unit, coverage]
-    # A dispatch on dev or main never reports `verify` (#3252): main's protection matches the required
-    # check by name on the head commit, and a dispatch skips the PR-only gates.
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || (inputs.full_main_set && github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main')) }}
+    # On a dispatch of dev or main it runs only to fail (first step, #3252).
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # id-token: the pull-request attestation below (#3252); nothing else here reads or writes.
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: .
     steps:
+      # #3252: a dispatch on dev or main FAILS this check rather than skipping it. Main's protection
+      # matches the required check by name on the head commit (dev's head is the release PR's head), a
+      # skipped check counts as passing, and a dispatch skips the PR-only gates. A red check here is
+      # harmless: re-running the PR's own run clears it.
+      - name: Refuse a dispatch on dev or main
+        if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        run: |
+          echo "::error title=Dispatch on ${{ github.ref_name }}::CI is never dispatched on dev or main; dispatch the feature or integration branch (scripts/ci-e2e.sh)."
+          exit 1
       - name: Release-please version check passed
         if: needs.scope.outputs.release_light == 'true'
         run: |
@@ -650,12 +663,22 @@ jobs:
       - name: Edge-function lane passed (when it ran)
         if: ${{ needs.scope.outputs.release_light != 'true' && needs.scope.outputs.deno == 'true' }}
         run: test "${{ needs.deno.result }}" = success || { test "${{ needs.deno.result }}" = skipped && test "${{ needs.scope.outputs.reuse_deno }}" = true; }
+      # #3252: a pull_request run's proofs carry GitHub's signed OIDC token for this run, which names the
+      # PR's base: the only trustworthy record of which ci.yml a merge-ref run executed. Without it (a
+      # fork, an outage) the proofs still upload and simply never vouch.
+      - name: Attest this run for its tree proofs
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=pmo-tree-proof" | jq -r .value > /tmp/oidc.txt
+          test -s /tmp/oidc.txt
       # Tree proofs (#3252): every lane that RAN and passed IN FULL on this tree is recorded so a later
       # run of the identical tree can skip it (scripts/ci-tree-proof.mjs). A lane this run skipped on a
       # proof records nothing; an affected-only unit run records nothing: the dev push runs it.
       - name: Record tree proof (unit)
         if: ${{ needs.scope.outputs.tree != '' && (needs.unit.result == 'success' && needs.scope.outputs.unit == 'full') }}
-        run: printf '{"tree":"%s","lane":"unit","run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-unit.json
+        run: |
+          jq -n --arg t "${{ needs.scope.outputs.tree }}" --arg r "$GITHUB_RUN_ID" --arg o "$(cat /tmp/oidc.txt 2>/dev/null || true)" '{tree: $t, lane: "unit", run: $r, oidc: $o}' > /tmp/tree-proof-unit.json
       - name: Upload tree proof (unit)
         if: ${{ needs.scope.outputs.tree != '' && (needs.unit.result == 'success' && needs.scope.outputs.unit == 'full') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -666,7 +689,8 @@ jobs:
           overwrite: true
       - name: Record tree proof (checks)
         if: ${{ needs.scope.outputs.tree != '' && (needs.checks.result == 'success') }}
-        run: printf '{"tree":"%s","lane":"checks","run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-checks.json
+        run: |
+          jq -n --arg t "${{ needs.scope.outputs.tree }}" --arg r "$GITHUB_RUN_ID" --arg o "$(cat /tmp/oidc.txt 2>/dev/null || true)" '{tree: $t, lane: "checks", run: $r, oidc: $o}' > /tmp/tree-proof-checks.json
       - name: Upload tree proof (checks)
         if: ${{ needs.scope.outputs.tree != '' && (needs.checks.result == 'success') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -677,7 +701,8 @@ jobs:
           overwrite: true
       - name: Record tree proof (script-proofs)
         if: ${{ needs.scope.outputs.tree != '' && (needs.script-proofs.result == 'success') }}
-        run: printf '{"tree":"%s","lane":"script-proofs","run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-script-proofs.json
+        run: |
+          jq -n --arg t "${{ needs.scope.outputs.tree }}" --arg r "$GITHUB_RUN_ID" --arg o "$(cat /tmp/oidc.txt 2>/dev/null || true)" '{tree: $t, lane: "script-proofs", run: $r, oidc: $o}' > /tmp/tree-proof-script-proofs.json
       - name: Upload tree proof (script-proofs)
         if: ${{ needs.scope.outputs.tree != '' && (needs.script-proofs.result == 'success') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -688,7 +713,8 @@ jobs:
           overwrite: true
       - name: Record tree proof (deno)
         if: ${{ needs.scope.outputs.tree != '' && (needs.deno.result == 'success') }}
-        run: printf '{"tree":"%s","lane":"deno","run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-deno.json
+        run: |
+          jq -n --arg t "${{ needs.scope.outputs.tree }}" --arg r "$GITHUB_RUN_ID" --arg o "$(cat /tmp/oidc.txt 2>/dev/null || true)" '{tree: $t, lane: "deno", run: $r, oidc: $o}' > /tmp/tree-proof-deno.json
       - name: Upload tree proof (deno)
         if: ${{ needs.scope.outputs.tree != '' && (needs.deno.result == 'success') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -728,6 +754,10 @@ jobs:
     # run it too (the integration-branch proof).
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.reuse_pgtap != 'true' && ((github.event_name == 'pull_request' && github.base_ref == 'dev' && needs.scope.outputs.pgtap == 'true') || (github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'workflow_dispatch' && inputs.full_main_set)) }}
+    # id-token: the pull-request attestation of this shard's tree proof (#3252).
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -947,9 +977,19 @@ jobs:
         if: matrix.shard == 1
         run: scripts/with-db-lock.sh node --test --test-concurrency=1 scripts/fiscal-year-ensure-mutation.test.mjs scripts/fiscal-year-ensure-race.test.mjs
 
+      # #3252: a pull_request run's proofs carry GitHub's signed OIDC token for this run, which names the
+      # PR's base: the only trustworthy record of which ci.yml a merge-ref run executed. Without it (a
+      # fork, an outage) the proofs still upload and simply never vouch.
+      - name: Attest this run for its tree proofs
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=pmo-tree-proof" | jq -r .value > /tmp/oidc.txt
+          test -s /tmp/oidc.txt
       # Tree proof (#3252): this shard passed on this tree.
       - name: Record tree proof (pgTAP shard ${{ matrix.shard }})
-        run: printf '{"tree":"%s","lane":"pgtap","shard":%s,"run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "${{ matrix.shard }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-pgtap.json
+        run: |
+          jq -n --arg t "${{ needs.scope.outputs.tree }}" --arg s "${{ matrix.shard }}" --arg r "$GITHUB_RUN_ID" --arg o "$(cat /tmp/oidc.txt 2>/dev/null || true)" '{tree: $t, lane: "pgtap", shard: $s, run: $r, oidc: $o}' > /tmp/tree-proof-pgtap.json
       - name: Upload tree proof (pgTAP shard ${{ matrix.shard }})
         if: ${{ needs.scope.outputs.tree != '' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -1844,14 +1884,23 @@ jobs:
   # confirms the heavy jobs were skipped; the normal lane fails closed on all full evidence.
   integration:
     needs: [scope, browser-chromium, integration-lanes, integration-serial, integration-smoke, integration-full, pgtap, read-budget]
-    # A dispatch on dev or main never reports `integration` (#3252, same reason as `verify`).
-    if: ${{ always() && !cancelled() && ((github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main')) }}
+    # On a dispatch of dev or main it runs only to fail (first step, #3252, same reason as `verify`).
+    if: ${{ always() && !cancelled() && ((github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
       run:
         working-directory: .
     steps:
+      # #3252: a dispatch on dev or main FAILS this check rather than skipping it. Main's protection
+      # matches the required check by name on the head commit (dev's head is the release PR's head), a
+      # skipped check counts as passing, and a dispatch skips the PR-only gates. A red check here is
+      # harmless: re-running the PR's own run clears it.
+      - name: Refuse a dispatch on dev or main
+        if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+        run: |
+          echo "::error title=Dispatch on ${{ github.ref_name }}::CI is never dispatched on dev or main; dispatch the feature or integration branch (scripts/ci-e2e.sh)."
+          exit 1
       - name: Release-please version check passed
         if: needs.scope.outputs.release_light == 'true'
         run: |

@@ -174,7 +174,7 @@ test('validated light path skips expensive jobs while required verify and integr
   }
 
   const verify = jobBlock('verify', 'pgtap');
-  assert.match(verify, /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| \(inputs\.full_main_set && github\.ref != 'refs\/heads\/dev' && github\.ref != 'refs\/heads\/main'\)\) \}\}/);
+  assert.match(verify, /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set \|\| github\.ref == 'refs\/heads\/dev' \|\| github\.ref == 'refs\/heads\/main'\) \}\}/);
   assert.match(verify, /Release-please version check passed[\s\S]*needs\.scope\.result[\s\S]*needs\.checks\.result[\s\S]*needs\.unit\.result[\s\S]*needs\.coverage\.result/);
   assert.match(verify, /Every verify-stage job passed\n {8}if: needs\.scope\.outputs\.release_light != 'true'/);
 
