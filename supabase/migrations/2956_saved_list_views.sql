@@ -1,4 +1,4 @@
--- 2914_saved_list_views.sql — #3280: personal saved views for every list (the list block's data
+-- 2956_saved_list_views.sql — #3280: personal saved views for every list (the list block's data
 -- layer, map #3277 rule 2/4). One person's named setups (filters, sort, group, columns, layout)
 -- per list key, stored per org and per person. `saved_list_views` is deliberately NOT the agent
 -- panel's `user_views` entity (0045, ADR-0036): that table holds agent-composed view definitions
@@ -11,7 +11,7 @@
 -- Admin override: views are personal even from Admin (map rule 4). Shared views are out of scope.
 -- Names are unique per person per list (a duplicated pill name would be unresolvable in the UI);
 -- the same name on a different list_key is fine.
--- Reverse: rollback/2914_saved_list_views_down.sql.
+-- Reverse: rollback/2956_saved_list_views_down.sql.
 
 create table public.saved_list_views (
   id         uuid primary key default gen_random_uuid(),

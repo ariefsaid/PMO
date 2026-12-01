@@ -7,7 +7,7 @@ import type { Json, Tables } from '@/src/lib/supabase/database.types';
  * (filters, sort, group, columns, layout) per list key. org_id and user_id are NEVER among the
  * fields the app sends — the column defaults (auth_org_id()/auth.uid()) and the RLS WITH CHECK
  * (owner + org) stamp and pin them server-side. Rows other than the caller's own are never
- * returned (RLS is the enforcement authority; pgTAP 2914 proves the wall).
+ * returned (RLS is the enforcement authority; pgTAP 2956 proves the wall).
  */
 
 /** The five dimensions a list block view restores, plus nothing else. */
