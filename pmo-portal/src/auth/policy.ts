@@ -153,6 +153,8 @@ export type Entity =
   | 'scheduledReport'
   | 'costAttribution'
   | 'workOrderPlan'
+  | 'workOrderMoney'
+  | 'workOrderRevenue'
   | 'workOrderSection'
   | 'workOrderPerformance'
   | 'orgPerformanceIndices'
@@ -1410,6 +1412,16 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // #2519 plan vs actual per work order. UX ONLY — work_order_plan_lines RLS (0997), set/clear_shared_cost_split (0998)
   // and work_order_cost_amounts (0999) are the authority (ADR-0016).
   workOrderPlan: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || (holds(ctx, 'engineer') && !ctx.record?.pricesHidden), manage: (role, ctx) => has(WORK_ORDER_MONEY, role) || (holds(ctx, 'engineer') && !ctx.record?.pricesHidden) },
+  // #3249: who `work_order_cost_amounts` returns money to (0999 gates the roles, not the plan right: an engineer holding the
+  // engineer job role reads the plan but not the cost amounts). The Orders tab's one-read bundle calls that function, so it
+  // asks this before it calls at all — bundling for a refused reader would be one request more, not fewer. UX ONLY.
+  workOrderMoney: { view: allow(WORK_ORDER_MONEY) },
+  // #3249: mirrors `dsr_may_see_revenue` (1041): the finance roles, the project's own manager, or the project-control-manager
+  // job role. The bundle's two discipline reads and its two revenue reads all gate on it, so the Orders tab asks the same
+  // question before it starts the one read. UX ONLY — the definer functions are the authority.
+  workOrderRevenue: { view: (role, ctx) =>
+    has(['Admin', 'Executive', 'Finance'], role) || holds(ctx, 'project_control_manager')
+    || (role === 'Project Manager' && ctx.record?.managesProject === true) },
   // #2597: cost and schedule indices. UX ONLY: get_work_order_performance refuses anyone who cannot read revenue and cost,
   // and the organisation setting is written by an Admin only (RLS on organizations).
   workOrderPerformance: { view: allow(WORK_ORDER_MONEY) },

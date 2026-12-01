@@ -14,7 +14,7 @@ const empty = {
 
 beforeEach(() => { h.rpc.mockReset(); h.rpc.mockResolvedValue({ data: empty, error: null }); });
 
-it('reads every panel in ONE call, passing the same flags the panels gate on (#3249)', async () => {
+it('AC-PERF-3249-C: reads every panel in ONE call, passing the same flags the panels gate on (#3249)', async () => {
   await readProjectWorkOrderPanels(PROJECT, { cost: true, discipline: true, revenue: true });
   expect(h.rpc).toHaveBeenCalledExactlyOnceWith('project_work_order_panels', {
     p_project_id: PROJECT, p_include_cost: true, p_include_discipline: true, p_include_revenue: true,
@@ -26,7 +26,7 @@ it('reads every panel in ONE call, passing the same flags the panels gate on (#3
   });
 });
 
-it('parses each section with the parser its own read uses', async () => {
+it('AC-PERF-3249-A: parses each section with the parser its own read uses', async () => {
   h.rpc.mockResolvedValue({
     data: {
       ...empty,
@@ -57,7 +57,7 @@ it('parses each section with the parser its own read uses', async () => {
   expect(read.revenueSettings).toEqual({ enabled: true, workingWeekdays: [1, 2] });
 });
 
-it('skips the sections a caller may not read instead of inventing empty figures', async () => {
+it('AC-PERF-3249-B: skips the sections a caller may not read instead of inventing empty figures', async () => {
   h.rpc.mockResolvedValue({ data: { ...empty, workOrders: null, billing: null, planLines: null, costAmounts: null, sharedSplit: null, disciplines: null }, error: null });
   const read = await readProjectWorkOrderPanels(PROJECT, { cost: false, discipline: false, revenue: false });
   expect(read.workOrders).toEqual([]);
@@ -70,7 +70,25 @@ it('skips the sections a caller may not read instead of inventing empty figures'
   expect(read.earnedBilled).toEqual([]);
 });
 
-it('preserves the database refusal rather than rendering zeros', async () => {
+it('AC-PERF-3249-A: orders the discipline list the way its own read does — names, then codes, not the database collation', async () => {
+  h.rpc.mockResolvedValue({
+    data: { ...empty, disciplines: [{ id: 'd2', code: 'Z', name: 'beta' }, { id: 'd1', code: 'CIV', name: 'Alpha' }] },
+    error: null,
+  });
+  const read = await readProjectWorkOrderPanels(PROJECT, { cost: false, discipline: true, revenue: false });
+  expect(read.disciplines.map((d) => d.name)).toEqual(['Alpha', 'beta']);
+});
+
+it('AC-PERF-3249-A: refuses a status outside work_orders.status instead of passing it to the roll-up', async () => {
+  h.rpc.mockResolvedValue({
+    data: { ...empty, workOrders: [{ id: WO, wo_number: null, title: 'Order', status: 'Approved', currency: 'USD' }] },
+    error: null,
+  });
+  await expect(readProjectWorkOrderPanels(PROJECT, { cost: true, discipline: false, revenue: false }))
+    .rejects.toMatchObject({ code: 'malformed-response' });
+});
+
+it('AC-PERF-3249-A: preserves the database refusal rather than rendering zeros', async () => {
   h.rpc.mockResolvedValue({ data: null, error: { message: 'you cannot see revenue on this project', code: '42501' } });
   await expect(readProjectWorkOrderPanels(PROJECT, { cost: true, discipline: true, revenue: true }))
     .rejects.toMatchObject({ code: '42501' });

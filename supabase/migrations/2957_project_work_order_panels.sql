@@ -1,18 +1,26 @@
--- 2955_project_work_order_panels.sql — one caller-scoped read for the money panels under a project's Orders table.
--- Reversal: rollback/2955_project_work_order_panels_down.sql.
+-- 2957_project_work_order_panels.sql — one caller-scoped read for the money panels under a project's Orders table.
+-- Reversal: rollback/2957_project_work_order_panels_down.sql.
+-- Acceptance: AC-PERF-3249-A (parity per role) · -B (flags) · -C (refusals/tenancy) · -D (invoker, grant) · -E (one read,
+-- fallback) · -F (fallback path) — owner: this file's pgTAP suite and the Orders-tab unit tests.
 --
 -- The Orders tab renders plan-versus-actual, profit per discipline, the revenue plan, earned-versus-billed and the daily
 -- target under its table. Each panel used to fan out for itself: plan versus actual alone read the work orders, the
 -- work-order billing view, the cost amounts function, the project finances function, the plan lines and the shared
 -- split, and the other panels added the discipline list, the discipline revenue, the earned/billed roll-up, the revenue
--- settings, the revenue plan and the daily target — nineteen data reads before a panel painted (#3249, "less work per
+-- settings, the revenue plan and the daily target — thirteen data reads before a panel painted (#3249, "less work per
 -- open"). This function answers them in ONE call.
 --
 -- Security: `security invoker`, no definer. Every section calls the SAME function or reads the SAME table/view the page
 -- reads today, under the caller's own role and RLS; nothing is re-implemented and no row is filtered that the source does
 -- not filter. A section whose inner function refuses the caller fails the whole call, and the client falls back to the
--- per-panel reads it made before, so a refused reader loses nothing. The flags only SKIP work the panels skip too, and
--- cannot widen access because every inner gate re-checks the caller. `org_id` is never taken from the client.
+-- per-panel reads it made before, so a refused reader loses nothing; the panels also ask the same right before they start
+-- this call, so a role the inner guards refuse is never one request worse. The flags only SKIP work the panels skip too,
+-- and cannot widen access because every inner gate re-checks the caller. `org_id` is never taken from the client.
+--
+-- The composition is only as narrow as its weakest inner gate, and this function adds no gate of its own: the money
+-- sections are exactly as narrow as `get_project_finances` (2894: `project_money_in_scope`) and the two discipline reads
+-- plus both revenue reads (`dsr_may_see_revenue`, 1041). A future restatement of either guard must be reviewed against
+-- this function, because it inherits their verdict by calling them and never by re-deriving it.
 
 create or replace function public.project_work_order_panels(
   p_project_id uuid,

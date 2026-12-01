@@ -28,7 +28,7 @@ beforeEach(() => {
   h.rpc.mockResolvedValue({ data: payload, error: null });
 });
 
-it('seeds every panel key the panels read, so they issue no second request', async () => {
+it('AC-PERF-3249-C: seeds every panel key the panels read, so they issue no second request', async () => {
   const query = projectWorkOrderPanelsQuery(qc, ORG, PROJECT, { cost: true, discipline: true, revenue: true });
   await (query.queryFn as () => Promise<unknown>)();
   expect(h.rpc).toHaveBeenCalledTimes(1);
@@ -43,7 +43,7 @@ it('seeds every panel key the panels read, so they issue no second request', asy
   expect(qc.getQueryData(['revenue-plan-settings', ORG])).toEqual({ enabled: true, workingWeekdays: [1, 2, 3, 4, 5] });
 });
 
-it('caches the revenue answers a null plan already gave instead of asking twice', async () => {
+it('AC-PERF-3249-C: caches the revenue answers a null plan already gave instead of asking twice', async () => {
   h.rpc.mockResolvedValue({ data: { ...payload, revenueSettings: null, revenuePlan: null, dailyTarget: null }, error: null });
   const query = projectWorkOrderPanelsQuery(qc, ORG, PROJECT, { cost: true, discipline: false, revenue: true });
   await (query.queryFn as () => Promise<unknown>)();
@@ -52,7 +52,7 @@ it('caches the revenue answers a null plan already gave instead of asking twice'
   expect(qc.getQueryData(['revenue-plan', ORG, 'daily-target', 'project', PROJECT])).toBeNull();
 });
 
-it('seeds nothing for a section the caller may not read', async () => {
+it('AC-PERF-3249-B: seeds nothing for a section the caller may not read', async () => {
   const query = projectWorkOrderPanelsQuery(qc, ORG, PROJECT, { cost: false, discipline: false, revenue: false });
   await (query.queryFn as () => Promise<unknown>)();
   expect(qc.getQueryData(['work-order-plan-vs-actual', ORG, PROJECT])).toBeUndefined();

@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { readProjectWorkOrderPanels } from '@/src/lib/db/projectWorkOrderPanels';
+import { DEFAULT_WORKING_WEEKDAYS } from '@/src/lib/db/workOrderRevenuePlan';
 import { assemble } from '@/src/lib/repositories/workOrderFinance';
 
 export interface ProjectPanelFlags {
@@ -31,7 +32,7 @@ export function projectWorkOrderPanelsQuery(
       const read = await readProjectWorkOrderPanels(projectId, flags);
       if (flags.cost) {
         qc.setQueryData(['work-order-plan-vs-actual', orgId, projectId], assemble(
-          read.workOrders as unknown as Parameters<typeof assemble>[0],
+          read.workOrders,
           read.billing,
           read.costAmounts,
           read.planLines,
@@ -48,7 +49,7 @@ export function projectWorkOrderPanelsQuery(
       if (flags.revenue) {
         // A null here is the read's own answer (no settings row means off with Monday to Friday; a project with no plan
         // has no figures), so the panels find it cached instead of asking the same two questions again.
-        qc.setQueryData(['revenue-plan-settings', orgId], read.revenueSettings ?? { enabled: false, workingWeekdays: [1, 2, 3, 4, 5] });
+        qc.setQueryData(['revenue-plan-settings', orgId], read.revenueSettings ?? { enabled: false, workingWeekdays: [...DEFAULT_WORKING_WEEKDAYS] });
         qc.setQueryData(['revenue-plan', orgId, 'project', projectId], read.revenuePlan);
         qc.setQueryData(['revenue-plan', orgId, 'daily-target', 'project', projectId], read.dailyTarget);
       }
