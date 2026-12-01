@@ -186,7 +186,7 @@ product". `scripts/posthog/check-quota.mjs` alarms (non-zero exit) when any reso
 free allowance, reading `GET /api/projects/:project_id/quota_limits/`:
 
 ```bash
-POSTHOG_API_KEY=$(op-get.sh posthog-personal-api AS credential) \
+POSTHOG_API_KEY=$(op-get.sh "<management-item>" "<vault>" "<field>") \
 POSTHOG_PROJECT_ID=465502 \
 node scripts/posthog/check-quota.mjs
 ```
@@ -275,13 +275,14 @@ freshly-provisioned dashboard never renders blank. Run it via `op-get.sh` (never
 API key):
 
 ```bash
-POSTHOG_API_KEY=$(op-get.sh posthog-personal-api AS credential) \
+POSTHOG_API_KEY=$(op-get.sh "<management-item>" "<vault>" "<field>") \
 POSTHOG_PROJECT_ID=465502 \
 node scripts/posthog/provision-dashboards.mjs
 ```
 
-For ad-hoc HogQL analysis outside the provisioned dashboards, use `scripts/posthog/query.mjs` (same auth:
-1Password `posthog-personal-api`, project 465502).
+For ad-hoc HogQL analysis outside the provisioned dashboards, use `scripts/posthog/query.mjs`.
+Resolve credential placeholders from the private operator access note and follow the
+[access and live verification procedure](runbooks/posthog-operations.md#access-and-live-verification).
 
 `scripts/check-dashboard-tiles.mjs` (wired into `npm run verify`, FR-PHG-013) fails the build if any
 provisioned tile depends on an event with no real call site (see `src/lib/analytics/eventCallSites.ts`)
