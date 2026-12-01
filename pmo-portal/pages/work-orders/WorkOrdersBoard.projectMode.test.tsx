@@ -8,13 +8,17 @@ import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 const h = vi.hoisted(() => ({
   rows: [] as DashboardRow[],
   orders: [] as Array<Record<string, unknown>>,
+  acceptances: [] as Array<Record<string, unknown>>,
   tasks: [] as Array<Record<string, unknown>>,
   areas: [{ id: 'north', code: 'N', name: 'North', archived_at: null }],
   groups: [],
 }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: [], isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: false, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false }) }));
+vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
+  useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false }),
+  useWorkOrderAcceptances: () => ({ data: h.acceptances, isPending: false, isError: false }),
+}));
 vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: h.tasks, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderLists', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/src/hooks/useWorkOrderLists')>();
@@ -52,6 +56,7 @@ beforeEach(() => {
     { id: 'wo-1', wo_number: 'WO-1', title: 'Bridge work', status: 'Issued', area_id: 'north', group_id: null, project_id: 'p1' },
     { id: 'wo-2', wo_number: 'WO-2', title: 'Pump work', status: 'Issued', area_id: null, group_id: null, project_id: 'p1' },
   ];
+  h.acceptances = [];
   h.tasks = [
     { id: 't1', work_order_id: 'wo-1', status: 'To Do' },
     { id: 't2', work_order_id: 'wo-1', status: 'Done' },
@@ -113,5 +118,25 @@ describe('project WorkOrdersBoard', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Issue work order' }));
 
     expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/contract?wo=wo-1&action=issue');
+  });
+
+  it('keeps editing a draft BAST reachable from the project SPK list', async () => {
+    h.acceptances = [{ id: 'bast-1', work_order_id: 'wo-1', status: 'Draft', prepared_by: 'pm-1', prepared_at: '2026-11-02T00:00:00Z', acceptance_date: '2026-11-01' }];
+    renderBoard();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Row actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit draft BAST' }));
+
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/contract?wo=wo-1&action=editAcceptance&acceptance=bast-1');
+  });
+
+  it('keeps starting a claim from a confirmed BAST reachable from the project SPK list', async () => {
+    h.acceptances = [{ id: 'bast-1', work_order_id: 'wo-1', status: 'Confirmed', prepared_by: 'pm-1', prepared_at: '2026-11-02T00:00:00Z', acceptance_date: '2026-11-01' }];
+    renderBoard();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Row actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Start a claim from this BAST' }));
+
+    expect(screen.getByTestId('route-search')).toHaveTextContent('/projects/p1/contract?wo=wo-1&action=claim');
   });
 });
