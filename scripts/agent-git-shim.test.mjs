@@ -16,17 +16,32 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const shimDir = fileURLToPath(new URL('./agent-git-shim', import.meta.url));
 
-const { ORCA_AGENT_SESSION_ID: _unused, ...humanEnv } = process.env; // eslint-disable-line no-unused-vars
-const agentEnv = { ...process.env, ORCA_AGENT_SESSION_ID: 'shim-selftest-session' };
+const { ORCA_AGENT_SESSION_ID: _unused, ...processEnv } = process.env; // eslint-disable-line no-unused-vars
+
+// Commit identity rides in the ENV, never in ~/.gitconfig: a fresh Linux box (or a runner
+// container) has no global identity, so `git commit` dies with "Author identity unknown" (exit
+// 128) and every case that asserts "the shim let this through" reads as a shim block — a false
+// red that looks like a guard bug.
+const gitIdentity = {
+  GIT_AUTHOR_NAME: 'Shim Selftest',
+  GIT_AUTHOR_EMAIL: 'shim-selftest@example.test',
+  GIT_COMMITTER_NAME: 'Shim Selftest',
+  GIT_COMMITTER_EMAIL: 'shim-selftest@example.test',
+};
+const humanEnv = { ...processEnv, ...gitIdentity };
+const agentEnv = { ...humanEnv, ORCA_AGENT_SESSION_ID: 'shim-selftest-session' };
 
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -36,19 +51,13 @@ function runShim(shimPath, args, env, cwd) {
 
 function makeTempGitRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'agent-shim-git-'));
-  const base = {
-    ...humanEnv,
-    GIT_AUTHOR_NAME: 'Dev',
-    GIT_AUTHOR_EMAIL: 'dev@example.test',
-    GIT_COMMITTER_NAME: 'Dev',
-    GIT_COMMITTER_EMAIL: 'dev@example.test',
-  };
-  const git = (args) => execFileSync('git', args, { cwd: dir, env: base, encoding: 'utf8' });
+  const env = { ...humanEnv }; // identity is already in humanEnv — never from the box's gitconfig
+  const git = (args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8' });
   git(['init', '-q', '-b', 'main']);
   writeFileSync(join(dir, 'f'), '0');
   git(['add', 'f']);
   git(['commit', '-q', '-m', 'base']);
-  return { dir, git, env: base };
+  return { dir, git, env };
 }
 
 const commitCount = (repo) => Number(repo.git(['rev-list', '--count', 'HEAD']).trim());
@@ -86,18 +95,42 @@ function spawnUniqueSleeper(dir) {
   throw new Error(`sleeper ${name} never started`);
 }
 
+// The real kill tool, resolved the way a shell does it (`command -v`) over the PATH minus this
+// shim's own folder — a global install puts the shim folder on PATH, and `command -v pkill` would
+// then answer with the shim itself. The path is asked for, never assumed: /usr/bin is where Debian
+// keeps psmisc and macOS keeps its own, but busybox images carry them in /bin.
+function realKillTool(name) {
+  const canonical = (dir) => {
+    try { return realpathSync(dir); } catch { return dir; }
+  };
+  const selfDir = canonical(shimDir);
+  const path = (processEnv.PATH ?? '')
+    .split(':')
+    .filter((dir) => dir && canonical(dir) !== selfDir)
+    .join(':');
+  const found = spawnSync('/bin/sh', ['-c', `command -v ${name}`], {
+    env: { ...processEnv, PATH: path }, encoding: 'utf8',
+  });
+  const bin = found.status === 0 ? found.stdout.trim() : '';
+  return bin && existsSync(bin) ? bin : null;
+}
+
 // Death/alive checks go through `pgrep -x <unique name>`, NOT through kill(pid, 0): a detached
-// child that dies while this test blocks the event loop waits as a zombie, and zombies answer
-// kill(pid, 0). pgrep skips zombies, and the unique name can only ever match our own instance.
+// child that dies before this process reaps it still answers kill(pid, 0). `died` awaits (see
+// there) so the child IS reaped, and the unique name can only ever match our own instance.
 const pgrepName = (name) => spawnSync('pgrep', ['-x', name], { encoding: 'utf8' });
 
 const alive = (name) => pgrepName(name).status === 0;
 
-const died = (name, withinMs = 5000) => {
+const died = async (name, withinMs = 5000) => {
   const end = Date.now() + withinMs;
   while (Date.now() < end) {
     if (!alive(name)) return true;
-    sleepSync(50);
+    // Await, never Atomics.wait: the signalled child stays a ZOMBIE until this process reaps it,
+    // and a zombie keeps its name in the process table. macOS pgrep hides zombies, Linux pgrep
+    // does not — so a blocked event loop read "still alive" only on Linux. Awaiting a timer lets
+    // libuv's SIGCHLD handler reap the child, and the name disappears on both platforms.
+    await delay(50);
   }
   return false;
 };
@@ -207,30 +240,32 @@ test('AC-SHIM-PKILL-002: -f full-command patterns are refused as name-based kill
   }
 });
 
-test('AC-SHIM-PKILL-003: a shell without ORCA_AGENT_SESSION_ID reaches the real pkill', () => {
+test('AC-SHIM-PKILL-003: a shell without ORCA_AGENT_SESSION_ID reaches the real pkill', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'agent-shim-pkill-'));
   const sleeper = spawnUniqueSleeper(dir);
   try {
     const result = runShim(join(shimDir, 'pkill'), ['-x', sleeper.name], humanEnv, dir);
     assert.equal(result.status, 0, `real pkill did not run: ${result.stderr}`);
-    assert.ok(died(sleeper.name), 'real pkill should have signalled the unique sleeper');
+    assert.ok(await died(sleeper.name), 'real pkill should have signalled the unique sleeper');
   } finally {
     killExactPid(sleeper.pid);
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('AC-SHIM-PKILL-004: mutation proof — a neutered pkill shim lets the name kill through', () => {
+test('AC-SHIM-PKILL-004: mutation proof — a neutered pkill shim lets the name kill through', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'agent-shim-pkill-'));
   const sleeper = spawnUniqueSleeper(dir);
   const mutated = join(dir, 'mutated-pkill');
   try {
+    const realPkill = realKillTool('pkill');
+    assert.ok(realPkill, 'no real pkill on PATH to prove the pass-through with');
     const source = readFileSync(join(shimDir, 'pkill'), 'utf8');
     assert.match(source, /exit 1/, 'pkill shim lost its block exit — update this test');
-    writeFileSync(mutated, source.replace('exit 1', 'exec /usr/bin/pkill "$@"'));
+    writeFileSync(mutated, source.replace('exit 1', `exec ${realPkill} "$@"`));
     chmodSync(mutated, 0o755);
     const result = runShim(mutated, [sleeper.name], agentEnv, dir);
-    assert.ok(died(sleeper.name), `mutated shim still blocked the kill (status ${result.status})`);
+    assert.ok(await died(sleeper.name), `mutated shim still blocked the kill (status ${result.status})`);
   } finally {
     killExactPid(sleeper.pid);
     rmSync(dir, { recursive: true, force: true });
@@ -408,32 +443,34 @@ test('AC-SHIM-KILLALL-001: an agent session cannot killall by name', () => {
   }
 });
 
-test('AC-SHIM-KILLALL-002: without the agent variable the real killall runs', () => {
+test('AC-SHIM-KILLALL-002: without the agent variable the real killall runs', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'agent-shim-killall-'));
   const sleeper = spawnUniqueSleeper(dir);
   try {
-    if (!existsSync('/usr/bin/killall')) return; // dependency check, not an environment check
+    const realKillall = realKillTool('killall');
+    if (!realKillall) return t.skip('killall not installed — dependency, not environment');
     const result = runShim(join(shimDir, 'killall'), [sleeper.name], humanEnv, dir);
     assert.equal(result.status, 0, `real killall did not run: ${result.stderr}`);
-    assert.ok(died(sleeper.name));
+    assert.ok(await died(sleeper.name), 'real killall should have signalled the unique sleeper');
   } finally {
     killExactPid(sleeper.pid);
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('AC-SHIM-KILLALL-003: mutation proof — a neutered killall shim lets the name kill through', () => {
+test('AC-SHIM-KILLALL-003: mutation proof — a neutered killall shim lets the name kill through', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'agent-shim-killall-'));
   const sleeper = spawnUniqueSleeper(dir);
   const mutated = join(dir, 'mutated-killall');
   try {
-    if (!existsSync('/usr/bin/killall')) return; // dependency check, not an environment check
+    const realKillall = realKillTool('killall');
+    if (!realKillall) return t.skip('killall not installed — dependency, not environment');
     const source = readFileSync(join(shimDir, 'killall'), 'utf8');
     assert.match(source, /exit 1/, 'killall shim lost its block exit — update this test');
-    writeFileSync(mutated, source.replace('exit 1', 'exec /usr/bin/killall "$@"'));
+    writeFileSync(mutated, source.replace('exit 1', `exec ${realKillall} "$@"`));
     chmodSync(mutated, 0o755);
     const result = runShim(mutated, [sleeper.name], agentEnv, dir);
-    assert.ok(died(sleeper.name), `mutated shim still blocked the kill (status ${result.status})`);
+    assert.ok(await died(sleeper.name), `mutated shim still blocked the kill (status ${result.status})`);
   } finally {
     killExactPid(sleeper.pid);
     rmSync(dir, { recursive: true, force: true });
