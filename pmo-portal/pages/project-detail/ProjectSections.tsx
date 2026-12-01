@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, MobileActionBar, SelectField, Tabs, Tooltip, tabId, tabPanelId, WhenNearViewport, type TabItem } from '@/src/components/ui';
+import { Button, ListState, MobileActionBar, RecordShell, Tooltip, tabId, tabPanelId, WhenNearViewport, type TabItem } from '@/src/components/ui';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
+import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { ProjectMoneyScopeContext, useMayViewProjectMoney } from '@/src/hooks/useProjectMoneyScope';
@@ -33,6 +34,7 @@ interface Props {
   setArea: (area: Area) => void;
   isPipeline: boolean;
   header: React.ReactNode;
+  back?: { label: string; onBack: () => void };
   /** The overview's shared read has not answered: the shell shows, the overview content loads. */
   overviewPending?: boolean;
 }
@@ -230,7 +232,7 @@ function useVisibleAreas(isPipeline: boolean): Area[] {
 }
 
 /** The project's areas as tabs under one header (owner pick A+C, #1402); activity opens from the Overview foot. */
-const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, overviewPending = false }) => {
+const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, header, back, overviewPending = false }) => {
   const { t } = useTranslation('project');
   const labels = useAreaLabels();
   const sectionsLabel = t('projectDetail.tabs.ariaLabel', 'Project sections');
@@ -280,38 +282,25 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     preloadProjectTab(next);
   };
   return (
-    <>
-      {header}
-      <div data-testid="mobile-project-area-select" className="sticky top-0 z-10 mb-4 bg-background py-2 md:hidden">
-        <SelectField
-          label={sectionsLabel}
-          hideLabel
-          value={panel}
-          onChange={(next) => setArea(next as Area)}
-          options={areas.map((a) => ({ value: a, label: labels[a] }))}
-          className="touch-target w-full"
-        />
-      </div>
-      <div
-        data-testid="project-section-tabs"
-        className="hidden md:block"
-        onPointerOver={preloadTab}
-        onPointerDown={preloadTab}
-        onFocusCapture={preloadTab}
+      <RecordShell<Area>
+        trail={[
+          { label: isPipeline ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), href: isPipeline ? '/sales' : '/projects' },
+          { label: projectDisplayName(project) },
+        ]}
+        header={header}
+        back={back}
+        items={items}
+        value={panel}
+        onChange={setArea}
+        ariaLabel={sectionsLabel}
+        idBase="project-detail"
+        mobileNavigation="select"
+        mobileSelectorTestId="mobile-project-area-select"
+        tabsTestId="project-section-tabs"
+        tabsInsetFirstTab="panel"
+        tabListClassName="mb-0! pr-8 max-md:[&_[role=tab]]:px-2.5 max-md:[&_[role=tab][aria-selected=true]]:scroll-mr-7"
+        onTabIntent={preloadTab}
       >
-        <Tabs<Area>
-          items={items}
-          value={panel}
-          onChange={setArea}
-          ariaLabel={t('projectDetail.tabs.ariaLabel', 'Project sections')}
-          idBase="project-detail"
-          insetFirstTab="panel"
-          // Tabs scrolls the active item with inline:nearest; this margin keeps its label clear of the right fade.
-          // The end padding lets the last tab scroll fully clear of the right fade, so no label is ever clipped (P5).
-          // P5: tighter phone padding lets the next tab peek into the fade, so the row reads as scrollable.
-          className="mb-0! pr-8 max-md:[&_[role=tab]]:px-2.5 max-md:[&_[role=tab][aria-selected=true]]:scroll-mr-7"
-        />
-      </div>
       <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} className="pt-4 md:pt-6">
         <Suspended>
           {panel === 'overview' && overviewPending
@@ -323,7 +312,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         </Suspended>
       </div>
       {/* Activity is about the project as a whole, so it lives on Overview only (owner, 2026-10-27), placed inside it. */}
-    </>
+      </RecordShell>
   );
 };
 
