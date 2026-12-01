@@ -130,10 +130,10 @@ test('JOB-3281 engineer opens task from filtered My Tasks, opens full page with 
 
   const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
   const spkLabel = woRow.wo_number ?? woRow.title;
-  await expect(breadcrumb.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
-  await expect(breadcrumb.getByRole('link', { name: projectRow.name })).toHaveAttribute('href', `/projects/${projectRow.id}`);
-  await expect(breadcrumb.getByRole('link', { name: spkLabel })).toHaveAttribute('href', `/work-orders/${woRow.id}`);
-  await expect(breadcrumb.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', `/work-orders/${woRow.id}/tasks`);
+  await expect(breadcrumb.getByRole('link', { name: 'Projects', exact: true })).toHaveAttribute('href', '/projects');
+  await expect(breadcrumb.getByRole('link', { name: projectRow.name, exact: true })).toHaveAttribute('href', `/projects/${projectRow.id}`);
+  await expect(breadcrumb.getByRole('link', { name: spkLabel, exact: true })).toHaveAttribute('href', `/work-orders/${woRow.id}`);
+  await expect(breadcrumb.getByRole('link', { name: 'Tasks', exact: true })).toHaveAttribute('href', `/work-orders/${woRow.id}/tasks`);
 
   await expect(page.getByRole('link', { name: depTaskName })).toHaveAttribute('href', `/tasks/${depTask.id}`);
   await expect(page.getByRole('link', { name: subTaskName })).toHaveAttribute('href', `/tasks/${subTask.id}`);
