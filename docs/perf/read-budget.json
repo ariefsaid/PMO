@@ -3505,15 +3505,15 @@
       "route": "/administration/people",
       "role": "engineer",
       "first": 2,
-      "total": 16,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/people",
       "role": "executive",
-      "first": 9,
-      "total": 16,
+      "first": 4,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3568,8 +3568,8 @@
     {
       "route": "/administration/people",
       "role": "admin",
-      "first": 9,
-      "total": 18,
+      "first": 2,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3593,7 +3593,7 @@
       "route": "/administration/people",
       "role": "pm",
       "first": 2,
-      "total": 16,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3800,8 +3800,8 @@
     {
       "route": "/administration/people",
       "role": "finance",
-      "first": 9,
-      "total": 16,
+      "first": 2,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },

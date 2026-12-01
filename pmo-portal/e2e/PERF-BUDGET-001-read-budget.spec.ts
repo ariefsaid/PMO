@@ -38,8 +38,7 @@ for (const ceiling of rows) {
       console.warn(notice);
       return;
     }
-    // ponytail: 180s covers the slowest walk (admin People renders all 3,220 rows: about 215 scroll steps, 53-60s on CI, over 120s on a Mac, 1 Dec); paging it (#3257) is the real fix.
-    test.setTimeout(180000);
+    test.setTimeout(60000);
     const context = await browser.newContext({ storageState: await session(browser, baseURL!, ceiling.role), viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', locale: 'en-US', timezoneId: 'UTC' });
     try {
     const page = await context.newPage();

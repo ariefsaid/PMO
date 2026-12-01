@@ -21,14 +21,15 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
 vi.mock('@/src/hooks/usePeople', () => ({
-  usePeople: (status: string = 'active') => {
+  usePeoplePage: ({ status }: { status: string }) => {
     h.statusCalls.push(status);
-    const data = status === 'active' ? h.rows.filter((r) => !(r as { archived_at: unknown }).archived_at)
+    const rows = status === 'active' ? h.rows.filter((r) => !(r as { archived_at: unknown }).archived_at)
       : status === 'former' ? h.rows.filter((r) => Boolean((r as { archived_at: unknown }).archived_at))
         : h.rows;
-    return { data, isPending: false, isError: false, refetch: vi.fn() };
+    return { data: { rows, total: rows.length }, isPending: false, isError: false, refetch: vi.fn() };
   },
   usePeopleMutations: () => ({ create: { mutateAsync: vi.fn() }, update: { mutateAsync: vi.fn() }, markLeft: { mutateAsync: h.markLeft, isPending: false } }),
+  locatePersonPage: vi.fn().mockResolvedValue(1),
 }));
 vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => () => Promise.resolve([]) }));
 
