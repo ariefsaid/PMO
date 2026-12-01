@@ -4,7 +4,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { clearanceRepository } from '@/src/lib/repositories/clearance';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
-import { orgSwitchKey, orgSwitchRepository } from '@/src/lib/repositories/orgSwitches';
+import { orgSwitchRepository } from '@/src/lib/repositories/orgSwitches';
+import { orgSwitchKey } from '@/src/lib/routeQueries/useOrgSwitch';
 import { SERVER_SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 
 /** Shared chrome renders without a session or a query provider (tests, cold chrome): there it reads nothing. */
