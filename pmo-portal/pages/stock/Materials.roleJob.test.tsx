@@ -96,7 +96,9 @@ describe('JOB-STK-MATERIALS: a storekeeper finds a material by its code', () => 
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole('row', { name: /CEM-50/ });
-    await user.click(screen.getByRole('button', { name: 'Quality check' }));
+    // The view pill, not the (also sortable) column header of the same name.
+    const views = screen.getByRole('group', { name: 'Quality check' });
+    await user.click(within(views).getByRole('button', { name: 'Quality check' }));
     await vi.waitFor(() => expect(h.master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ needsQualityCheck: true })));
   });
 

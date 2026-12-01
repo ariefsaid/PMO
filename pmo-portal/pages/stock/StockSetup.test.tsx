@@ -187,7 +187,7 @@ describe('StockSetup permissions (AC-STK-033)', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
     expect(await screen.findByRole('button', { name: 'New warehouse' })).toBeInTheDocument();
     await screen.findByText('Central store');
-    expect(screen.queryByRole('button', { name: /^Keepers/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Keepers ·/ })).not.toBeInTheDocument();
   });
 });
 
@@ -199,7 +199,7 @@ describe('StockSetup view-as and failed loads', () => {
     expect(screen.queryByRole('button', { name: /row actions/i })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Warehouses' }));
     await screen.findByText('Central store');
-    expect(screen.queryByRole('button', { name: /^Keepers/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Keepers ·/ })).not.toBeInTheDocument();
   });
 
   it('AC-STK-032 a failed keeper list is an error with retry, never "Keepers 0"', async () => {
@@ -207,10 +207,10 @@ describe('StockSetup view-as and failed loads', () => {
     renderPage('Admin');
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
     expect(await screen.findByText("Couldn't load stock setup")).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Keepers/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Keepers ·/ })).not.toBeInTheDocument();
     master.listKeepers.mockResolvedValue([]);
     await userEvent.click(screen.getByRole('button', { name: /retry/i }));
-    expect(await screen.findByRole('button', { name: /^Keepers/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Keepers ·/ })).toBeInTheDocument();
   });
 
 });
@@ -221,7 +221,7 @@ describe('C13 the keepers fact reaches the writer, not only the reader', () => {
     renderPage('Admin');
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
     const table = await screen.findByRole('table', { name: 'Warehouses' });
-    expect(within(table).getByRole('button', { name: /^Keepers/ })).toHaveTextContent(/Ayu Keeper/);
+    expect(within(table).getByRole('button', { name: /^Keepers ·/ })).toHaveTextContent(/Ayu Keeper/);
   });
 });
 
@@ -265,7 +265,7 @@ describe('StockSetup writes', () => {
     renderPage('Admin');
     await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
     await screen.findByText('Central store');
-    await userEvent.click(screen.getByRole('button', { name: /^Keepers/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Keepers ·/ }));
     const panel = await screen.findByRole('dialog');
     expect(await within(panel).findByText('Ayu Keeper')).toBeInTheDocument();
     expect(within(panel).queryByText('Bima Gone')).not.toBeInTheDocument();
