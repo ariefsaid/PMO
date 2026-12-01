@@ -253,7 +253,7 @@ describe('AC-A11Y-001 — axe-clean composed /administration surface', () => {
           expect(screen.getAllByRole('switch').length).toBeGreaterThan(0);
           break;
       }
-    });
+    }, { timeout: 3000 });
   };
 
   for (const [section, operator] of [
@@ -269,8 +269,10 @@ describe('AC-A11Y-001 — axe-clean composed /administration surface', () => {
         isOperatorState.value = operator;
         Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: width });
         const { container } = renderComposed(`/administration/${section}`);
-        await waitFor(() =>
-          expect(container.querySelector(`[data-testid="administration-panel-${section}"]`)).not.toBeNull(),
+        // The section's panel is its own chunk (#3243): it mounts after that import resolves.
+        await waitFor(
+          () => expect(container.querySelector(`[data-testid="administration-panel-${section}"]`)).not.toBeNull(),
+          { timeout: 3000 },
         );
         await settledPanel(section, container);
         await expectNoBlockingViolations(container);

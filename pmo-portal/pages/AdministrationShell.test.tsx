@@ -306,7 +306,7 @@ describe('Administration route-backed shell', () => {
     expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
     // Eleven organisation sections (People, Modules, Terminology, Document categories and Your plan (S3) included) + Cost attribution + All settings for an Admin viewer.
     expect(screen.getByRole('link', { name: 'Document types' })).toHaveAttribute('href', '/administration/document-types');
-    expect(screen.getByTestId('administration-panel-users')).toBeInTheDocument();
+    expect(await screen.findByTestId('administration-panel-users')).toBeInTheDocument();
     expect(screen.queryByTestId('administration-panel-integrations')).not.toBeInTheDocument();
     expect(screen.queryByTestId('administration-panel-accounting')).not.toBeInTheDocument();
     expect(screen.queryByTestId('administration-panel-credits')).not.toBeInTheDocument();
@@ -324,7 +324,7 @@ describe('Administration route-backed shell', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/administration/users'));
     await userEvent.click(screen.getByRole('link', { name: 'Usage' }));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/administration/usage'));
-    expect(screen.getByTestId('administration-panel-usage')).toBeInTheDocument();
+    expect(await screen.findByTestId('administration-panel-usage')).toBeInTheDocument();
   });
 
   it('AC-CAT-018: an Admin can open Cost attribution from the Administration section navigation', async () => {
@@ -332,19 +332,19 @@ describe('Administration route-backed shell', () => {
     const nav = await screen.findByRole('navigation', { name: 'Administration sections' });
     const link = within(nav).getByRole('link', { name: 'Cost attribution' });
     expect(link).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('administration-panel-cost-attribution')).toHaveTextContent('Cost attribution panel');
+    expect(await screen.findByTestId('administration-panel-cost-attribution')).toHaveTextContent('Cost attribution panel');
   });
 
   it('AC-CAT-019: an Executive sees Cost attribution as the current Administration destination', async () => {
     renderShell('/administration/cost-attribution', 'Executive');
     const nav = await screen.findByRole('navigation', { name: 'Administration sections' });
     expect(within(nav).getByRole('link', { name: 'Cost attribution' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('administration-panel-cost-attribution')).toHaveTextContent('Cost attribution panel');
+    expect(await screen.findByTestId('administration-panel-cost-attribution')).toHaveTextContent('Cost attribution panel');
   });
 
   it.each(['Finance', 'Project Manager'] as const)('AC-PPL-008 %s can open the People register', async (role) => {
     renderShell('/administration/people', role);
-    expect(await screen.findByTestId('administration-panel-people')).toBeInTheDocument();
+    expect(await screen.findByTestId('administration-panel-people', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -353,7 +353,7 @@ describe('Administration route-backed shell', () => {
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/administration/exchange-rates'));
     expect(screen.getByRole('link', { name: 'Exchange rates' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('administration-panel-exchange-rates')).toHaveTextContent('Exchange rates panel');
+    expect(await screen.findByTestId('administration-panel-exchange-rates')).toHaveTextContent('Exchange rates panel');
   });
 
   it('AC-CAT-017: Finance sees Cost attribution beside Exchange rates, can open it, and sees no other Accounting setup', async () => {
@@ -486,7 +486,8 @@ describe('Administration route-backed shell', () => {
       renderShell(path);
 
       expect(screen.getByRole('link', { name: 'Project setup' })).toHaveAttribute('aria-current', 'page');
-      await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'org-project-number-pattern'));
+      // The Project setup panel is its own chunk (#3243): the deep link's target mounts after that import.
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'org-project-number-pattern'), { timeout: 3000 });
       expect(screen.getByTestId('location')).toHaveTextContent('/administration/projects#org-project-number-pattern');
       expect(screen.getByTestId('administration-panel-projects')).toContainElement(
         screen.getByRole('region', { name: 'Project number pattern' }),
@@ -511,7 +512,7 @@ describe('Administration route-backed shell', () => {
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/administration/users'));
     expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('administration-panel-users')).toBeInTheDocument();
+    expect(await screen.findByTestId('administration-panel-users')).toBeInTheDocument();
   });
 
   it('AC-ADMIA-003: the historical budget-map fragment redirects to Accounting and preserves the target', async () => {
@@ -523,7 +524,7 @@ describe('Administration route-backed shell', () => {
       ),
     );
     expect(screen.getByRole('link', { name: 'Accounting setup' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('administration-panel-accounting')).toBeInTheDocument();
+    expect(await screen.findByTestId('administration-panel-accounting')).toBeInTheDocument();
     expect(screen.getByText('Budget account map panel')).toBeInTheDocument();
   });
 
@@ -534,17 +535,17 @@ describe('Administration route-backed shell', () => {
     await user.click(screen.getByRole('link', { name: 'Credits' }));
     expect(screen.getByTestId('location')).toHaveTextContent('/administration/credits');
     expect(screen.getByRole('link', { name: 'Credits' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('administration-panel-credits')).toBeInTheDocument();
+    expect(await screen.findByTestId('administration-panel-credits')).toBeInTheDocument();
     expect(screen.queryByTestId('administration-panel-users')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Browser back' }));
     expect(screen.getByTestId('location')).toHaveTextContent('/administration/users');
     expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('administration-panel-users')).toBeInTheDocument();
+    expect(await screen.findByTestId('administration-panel-users')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Browser forward' }));
     expect(screen.getByTestId('location')).toHaveTextContent('/administration/credits');
-    expect(screen.getByTestId('administration-panel-credits')).toBeInTheDocument();
+    expect(await screen.findByTestId('administration-panel-credits')).toBeInTheDocument();
   });
 
   it('AC-ADMIA-002: an Operator-only direct URL stays pending while membership resolves', async () => {
