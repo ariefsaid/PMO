@@ -64,7 +64,7 @@ import { OdooCaseStatus } from './procurement/OdooCaseStatus';
 import { useProcurementGates } from '@/src/hooks/useProcurementGates';
 import { usePurchaseOrderSettings } from '@/src/hooks/usePurchaseOrderSettings';
 import { itemsNetTotal } from '@/src/lib/itemsNet';
-import { hasPayableBill, purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
+import { hasPayableBill, invoicedById, purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
 import { formatCurrency } from '@/src/lib/format';
 import { recordableFirstKinds } from './procurement/firstDocument';
 import { useLinkedErpDocuments } from '@/src/hooks/useErpPurchaseLinks';
@@ -438,7 +438,7 @@ const ProcurementDetails: React.FC = () => {
   const isApprover = !!currentUser?.id && p.approved_by_id === currentUser.id;
   // 2912: the Project Administrator records an approved project purchase's receipt, supplier invoice and payment.
   const stepRecord = { project_id: p.project_id, status: p.status, approved_by_id: p.approved_by_id, requested_by_id: p.requested_by_id,
-    has_bill: hasPayableBill(p.invoices), viewOnly: effectiveRole !== realRole };
+    has_bill: hasPayableBill(p.invoices), invoiced_by_id: invoicedById(p.statusEvents), viewOnly: effectiveRole !== realRole };
   const recordsSteps = may('recordSteps', 'procurement', { record: stepRecord });
   const recordsPayment = may('recordPayment', 'procurement', { record: stepRecord, currentUserId: currentUser?.id });
   const invoicePays = mayPay || recordsSteps; // 2895: the Billing Officer never pays; 2912: the Project Administrator records the steps

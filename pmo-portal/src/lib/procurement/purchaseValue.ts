@@ -30,3 +30,8 @@ export function hasPayableBill(invoices: readonly {
 }[] | null | undefined): boolean {
   return (invoices ?? []).some((i) => i.amount != null && !i.voided_at && (i.erp_docstatus ?? 1) !== 2 && !i.erp_cancelled_at);
 }
+
+/** Who moved the purchase to Vendor Invoiced (recording the bill does it): the bill recorder the payment step refuses (2912 pa_recorder_pays). */
+export function invoicedById(events: readonly { to_status?: string | null; actor_id?: string | null }[] | null | undefined): string | null {
+  return (events ?? []).find((e) => e.to_status === 'Vendor Invoiced')?.actor_id ?? null;
+}

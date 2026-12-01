@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasPayableBill, purchaseHasValue } from './purchaseValue';
+import { hasPayableBill, invoicedById, purchaseHasValue } from './purchaseValue';
 
 const EMPTY = { items: [], purchase_requests: [], purchase_orders: [], invoices: [], payments: [], quotations: [] };
 
@@ -35,5 +35,13 @@ describe('hasPayableBill', () => {
     expect(hasPayableBill([{ amount: 450000, erp_cancelled_at: '2026-11-30' }])).toBe(false);
     expect(hasPayableBill([{ amount: null }, { amount: 0 }])).toBe(true);
     expect(hasPayableBill(undefined)).toBe(false);
+  });
+});
+
+describe('invoicedById', () => {
+  it('AC-PAR-013 the person who marked the purchase invoiced (recording its bill does it too) is the bill recorder the payment refuses', () => {
+    expect(invoicedById([{ to_status: 'Received', actor_id: 'a' }, { to_status: 'Vendor Invoiced', actor_id: 'pa' }])).toBe('pa');
+    expect(invoicedById([{ to_status: 'Received', actor_id: 'a' }])).toBeNull();
+    expect(invoicedById(undefined)).toBeNull();
   });
 });
