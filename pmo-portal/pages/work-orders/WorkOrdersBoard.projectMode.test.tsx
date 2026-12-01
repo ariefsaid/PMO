@@ -32,6 +32,9 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'pm-
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false }) }));
 vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/components/export/ExportButton', () => ({
+  ExportButton: ({ columns }: { columns: Array<{ header: string }> }) => <button type="button" data-testid="work-order-export-columns">{columns.map(({ header }) => header).join(' · ')}</button>,
+}));
 vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null }));
 vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
@@ -85,6 +88,12 @@ describe('project WorkOrdersBoard', () => {
     renderBoard();
 
     expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
+  });
+
+  it('keeps the order title in the project SPK export', () => {
+    renderBoard();
+
+    expect(screen.getByTestId('work-order-export-columns')).toHaveTextContent('Title');
   });
 
   it('groups project SPKs by area and links each open-task count to the SPK filter', async () => {
