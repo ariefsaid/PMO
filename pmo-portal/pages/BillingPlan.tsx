@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, ListState, PageHeader } from '@/src/components/ui';
+import { Button, ListState, PageHeader, Icon } from '@/src/components/ui';
 import { Checkbox } from '@/src/components/ui/Checkbox';
 import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
 import { StatusPill } from '@/src/components/ui/StatusPill';
@@ -130,7 +130,7 @@ const BillingPlan: React.FC = () => {
         title={t('billingPlan.title', 'Billing plan')}
         count={query.isSuccess ? rows.length : undefined}
         action={may('edit', 'billingStage') && settings
-          ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button">{t('billingPlan.settings.open', 'Plan settings')}</Button>
+          ? <Button variant="outline" onClick={() => setEditing(true)} data-testid="billing-plan-settings-button"><Icon name="admin" />{t('billingPlan.settings.open', 'Plan settings')}</Button>
           : undefined}
       />
       <p data-testid="billing-plan-statement" className="mb-4 text-control text-muted-foreground">

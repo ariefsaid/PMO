@@ -1,3 +1,4 @@
+import { Icon } from '@/src/components/ui';
 import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +21,7 @@ const Inner: React.FC = () => {
   if (!hasClaims) return null;
   return (
     <Link to="/finance/billing-board" data-testid="receivables-billing-board-link" className="inline-flex min-h-8 items-center text-control font-medium underline underline-offset-2">
-      {t('billingBoard.entryLink', 'Billing board')}
+      <Icon name="cols" className="mr-1.5" />{t('billingBoard.entryLink', 'Billing board')}
     </Link>
   );
 };

@@ -592,7 +592,7 @@ const ProjectDetailHeader: React.FC<ProjectDetailHeaderProps> = ({
   const editInMenu = canEdit && ((compact && !isDesktopHeader) || primaryRendered);
   const editButton = canEdit && !editInMenu ? (
     <Button variant={editIsPrimary && !primaryRendered ? "primary" : "outline"} size="sm" className="touch-target" onClick={onEditProject}>
-      {t('projectDetail.header.action.edit', 'Edit')}
+      <Icon name="pencil" />{t('projectDetail.header.action.edit', 'Edit')}
     </Button>
   ) : undefined;
   const primarySlot = primaryAction ? <span ref={primarySlotRef} className="inline-flex">{primaryAction}</span> : null;

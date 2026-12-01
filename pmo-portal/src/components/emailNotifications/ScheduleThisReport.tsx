@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, EntityFormModal, FormGrid, useToast } from '@/src/components/ui';
+import { Button, EntityFormModal, FormGrid, useToast, Icon } from '@/src/components/ui';
 import { isLightRoleKey } from '@/src/auth/lightAccount';
 import { useScheduledReportsAccess } from '@/src/hooks/useScheduledReportsAccess';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -45,7 +45,7 @@ const ScheduleThisReportDialog: React.FC<{ kind: ReportKind; isAdmin: boolean }>
     && (draft.frequency === 'daily' || draft.weekday !== null) && /^\d{2}:\d{2}$/.test(draft.sendTime);
   return (
     <>
-      <Button variant="outline" onClick={() => { setError(null); setDraft(blank); }}>{t('scheduled.sendEvery', 'Send this report every …')}</Button>
+      <Button variant="outline" onClick={() => { setError(null); setDraft(blank); }}><Icon name="bell" />{t('scheduled.sendEvery', 'Send this report every …')}</Button>
       {draft !== null && (
         <EntityFormModal open title={t('scheduled.sendEveryTitle', 'Email this report on a schedule')} submitLabel={t('scheduled.save', 'Save report')}
           onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(draft); }} onClose={() => { setDraft(null); setError(null); }}
