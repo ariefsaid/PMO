@@ -196,6 +196,63 @@ What exists: every fenced outbox transition (confirmed, failed, held, quarantine
 
 **Positive control (owner or Director, non-production):** two steps, one per path. (1) Alert A: push one budget that the ERP rejects (a validation reject on a non-production binding); confirm alert A arrives with `error_code = commit-rejected`. (2) Alert C: point the binding at an unreachable host, push one budget, wait past the claim lease and one sweep run; confirm alert C arrives with `outcome = quarantined`, `error_code = committing-lease-expired` (an unreachable ERP never produces `failed`). Restore the binding. Record the date and evidence location on a line below this paragraph.
 
+## S4b Availability probe
+
+_Owned by the #3306 slice. Spec: `docs/specs/ph-availability-probe.spec.md`; code: `workers/availability-probe/` (deploy runbook in its README)._ A Cloudflare Worker on a 15-minute cron (owner ruling — not GitHub Actions) checks frontend reachability, edge `health` liveness and a read-only sign-in/read journey as a least-privilege probe identity (role `Engineer`), and ingests four `probe_run` events per run (see `docs/analytics-events.md` § S4b). Events report every run; the ALARMS are the two conditions below, computed in the query so a single blip never pages. PostHog-down is covered independently (the probe itself calls Telegram when a configured ingestion fails) — recording "PostHog down" is never attempted through PostHog.
+
+### Alert click-path (owner account; one of the five free alert slots)
+
+Free tier: 5 alerts org-wide, finest check interval hourly (15-minute checks need Boost — verified https://posthog.com/docs/alerts, 2026-12-02). ONE composite alert covers both alarms:
+
+1. Create a **SQL insight** (New insight > SQL) with:
+
+```sql
+SELECT 'probe_stale_no_run_in_30m' AS label,
+       if(runs < 1, 1, 0) AS fire
+FROM (SELECT count() AS runs FROM events
+      WHERE event = 'probe_run' AND properties.check = 'run'
+        AND timestamp > now() - INTERVAL 35 MINUTE)
+UNION ALL
+SELECT 'probe_failed_3_consecutive_runs' AS label,
+       if(recent_runs = 3 AND failed_runs = 3, 1, 0) AS fire
+FROM (SELECT count() AS recent_runs,
+             countIf(ok = false) AS failed_runs
+      FROM (SELECT properties.ok AS ok
+            FROM events
+            WHERE event = 'probe_run' AND properties.check = 'run'
+              AND timestamp > now() - INTERVAL 24 HOUR
+            ORDER BY timestamp DESC
+            LIMIT 3))
+```
+
+   Verify the preview shows `fire = 0` for both rows (a healthy probe at 15-min cadence has ≥1 aggregate event in any 35-minute window — tolerating a single missed tick or ingestion lag — and <3 consecutive failed latest runs) BEFORE saving.
+2. On the saved insight: **Monitor > Alerts > New alert**. Condition: **has value**, **more than 0**. Result to check: **any row** (the composite's any-row mode fires when either labelled row crosses — the label names which). Check frequency: **hourly** (the free ceiling; Boost makes it 15-minute). Destination: the operator channel (same as S2/S3; webhook destination is Alertmanager-v2 JSON, https only).
+3. Fallback if any-row misbehaves on the union: save the two sub-selects as two separate SQL insights and alert them separately (stale `count()` over `INTERVAL 35 MINUTE` "less than 1"; 3-consecutive-fail subquery "more than 0") — costs a second slot.
+4. Insight alerts send on every check while firing, never a resolve, and AUTO-DISABLE when the insight changes shape (verified) — after any edit to this insight, re-check the alert's enabled state on Monitor > Alerts.
+
+### Drills (positive controls; an alert never proven to fire is a silent false signal)
+
+Record date + evidence location in the Evidence table below. Non-production first.
+
+1. **Stale alarm (AC-12):** pause the worker's cron (Cloudflare dashboard > Workers > pmo-availability-probe > Triggers) for 30+ minutes; the `probe_stale_no_run_in_30m` row must flip; then re-enable. (A cheaper partial: point `FRONTEND_URL` of a scratch deploy at a dead host — that exercises the failure alarm instead.)
+2. **Failure alarm (AC-13):** point a scratch deploy's `FRONTEND_URL` at a dead host for 3 consecutive runs (45 min) and confirm `probe_failed_3_consecutive_runs` fires; restore. A single deliberately broken run must NOT fire it (the blip-proof).
+3. **PostHog-down path (AC-14):** set `POSTHOG_HOST` to an unreachable host on the scratch deploy; after one run the operator chat receives the fixed-format Telegram message; restore. (Requires `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` Worker secrets — the same bot + chat as `telegram-notify`.)
+4. **Identity permission proof (AC-15):** once, at identity creation: with the probe identity's token, attempt one write (e.g. `POST /rest/v1/companies`) and confirm RLS refuses it (403/`42501`); record role, environment, date. The journey itself stays read-only by construction (GET-only after the auth grant).
+
+### Triage and recovery
+
+| Signal | First look | Recovery |
+|---|---|---|
+| `probe_stale_no_run_in_30m` | Cloudflare > Workers > pmo-availability-probe > Logs (is the cron firing at all?) | cron misconfigured → fix Triggers; deploy missing → `npx wrangler deploy`; account-level pause/billing → owner |
+| `probe_failed_3_consecutive_runs` with `fe` failing | is the Pages deployment up? | redeploy the SPA; check Pages build logs |
+| `api` failing (`HTTP_5xx`, `TIMEOUT`) | open `/functions/v1/health` in a browser — version string tells the deployed fn age | redeploy edge functions (`supabase functions deploy health`); Supabase status page if platform-wide |
+| `journey` failing `AUTH_REJECTED` | probe identity password rotated or account disabled | rotate `PROBE_PASSWORD` secret (`wrangler secret put`); re-invite the identity if deleted — never a real user's account |
+| `journey` failing `HTTP_4xx` on the read | RLS/policy change landed | check the policies on `companies`; the probe identity's org membership |
+| `NOT_CONFIGURED` journey | probe identity secrets unset at deploy | set `PROBE_EMAIL`/`PROBE_PASSWORD`; create alerts only after a green day |
+| Telegram messages (PostHog delivery failing) | PostHog status + ingestion host reachability | restore ingestion; the probe needs no action — it keeps reporting on schedule |
+
+Alert thresholds are reviewed against the first 7 days of live data (a healthy run is 4 events / 15 min; ~11.6k events/month, quota-trivial). The manual drill trigger is `GET https://<worker>/__probe/run` with `Authorization: Bearer <TRIGGER_SECRET>` (401 when unset) — it runs the identical path as the cron.
+
 ## S5 Business events
 
 _Owned by slice S5._

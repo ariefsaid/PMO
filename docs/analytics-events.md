@@ -361,6 +361,25 @@ Held and quarantined counts are not here; they come from the `erp_push_outcome` 
 
 No amounts, party names or ERP document ids, for any org.
 
+## S4b Availability probe
+
+`probe_run`, server event, emitted by the Cloudflare Worker availability probe (`workers/availability-probe/`, #3306) — NOT by an edge function: the probe runs outside the platform on a 15-minute cron so a platform outage cannot stop it. Four events per run: one per check (`check` = `fe`, `api`, `journey`) plus one aggregate (`check` = `run`, `ok` = every check green, `failed_checks` = how many failed, 0–3). Synthetic distinct id `probe:availability`; no user id; `$process_person_profile: false` (no person profile). The worker enforces its own strict property allowlist (`src/probeResult.ts` — the same discipline as `posthogServer.ts`, which it cannot import: Deno-only). PostHog is a REPORTER here, never the availability oracle.
+
+| Property | Meaning |
+|---|---|
+| `check` | `fe` (frontend 200 + SPA mount marker), `api` (edge `health` 200 + body shape), `journey` (probe-identity sign-in + one RLS-scoped read), `run` (aggregate) |
+| `ok` | the check passed; on `run`: all three checks passed |
+| `duration_ms` | check/request duration; on `run`: the slowest check |
+| `status_code` | the HTTP status when a response arrived |
+| `release` | `api` only: the deployed health fn's baked `version` |
+| `error_code` | stable codes only: `TIMEOUT`, `NETWORK`, `HTTP_<status>`, `MARKER_MISSING`, `SHAPE`, `AUTH_REJECTED`, `AUTH_NO_TOKEN`, `READ_SHAPE`, `NOT_CONFIGURED` |
+| `location` | where the probe ran: `cloudflare-worker` (prod), `test-box` / `local` (acceptance runs) |
+| `environment` | which deployment the probe watches (`prod`, `box`, `local`, …) |
+| `run_id` | opaque random id correlating one invocation's four events (ours, never a record id) |
+| `failed_checks` | aggregate only: 0–3 |
+
+The journey reads `companies` (`select=id&limit=1`) as the least-privilege `Engineer` probe identity created by the owner; no business write exists on the path, and no record id, content, email, name, URL or query string is ever a property. A run whose ingestion fails surfaces through the probe's own independent Telegram path, not through PostHog (that is the point).
+
 ## S5 Business events
 
 Four browser events record **observed use** (FR-PHO-040..045): best effort, never a record, and nothing
