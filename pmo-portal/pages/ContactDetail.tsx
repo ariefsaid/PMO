@@ -6,6 +6,9 @@ import { useParams, useNavigate, Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   RecordHeader,
+  RecordShell,
+  tabId,
+  tabPanelId,
   Card,
   CardHead,
   CardPad,
@@ -19,9 +22,10 @@ import {
 import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useListReturn } from '@/src/hooks/useListReturn';
-import { useContact, useContactMutations } from '@/src/hooks/useContacts';
+import { useContact, useContactMeetings, useContactMutations } from '@/src/hooks/useContacts';
 import { useCompanyOptions, useCompany } from '@/src/hooks/useCompanies';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { formatDay } from '@/src/lib/format';
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
 import { ContactActivityPanel } from './contact/ContactActivityPanel';
 import { ContactFormModal } from './contact/ContactFormModal';
@@ -40,12 +44,16 @@ const ContactDetail: React.FC = () => {
   const { t } = useTranslation();
   const ownership = useDomainOwnershipMode('companies');
   const ownershipReady = ownership.mode === 'pmo' || ownership.mode === 'external';
-  const { contactId } = useParams<{ contactId: string }>();
+  const { contactId, tab: tabParam } = useParams<{ contactId: string; tab?: string }>();
   const navigate = useNavigate();
   const may = usePermission();
   const { toast } = useToast();
 
   const query = useContact(contactId);
+  // The record's second collection (map #3277 rule 6): the minuted meetings this person attended. The
+  // read is the same one the activity feed unions in (DD-MTG-6), RLS-scoped to what the viewer may see.
+  const meetings = useContactMeetings(contactId);
+  const meetingRows = meetings.data ?? [];
   // PGA02-004: the company directory backs this page's company field and the edit form's company
   // select — its loading/error state is consumed, not discarded.
   const { data: companyData, isPending: companiesPending, isError: companiesError, refetch: refetchCompanies } = useCompanyOptions();
@@ -169,15 +177,22 @@ const ContactDetail: React.FC = () => {
     }
   };
 
-  return (
-    <div className="record-page">
-      <style>{`@media (max-width: 480px) { [data-testid="contact-archive"] { min-height: 44px; } }`}</style>
-      {/* Mobile escape route (rail collapses ≤920px). */}
-      <div data-testid="mobile-back-bar" className="hidden max-[920px]:block">
-        <BackBar label={t('contactDetail.backToContacts', 'Contacts')} onBack={goBack} />
-      </div>
+  // Two things people work here, so the record has two sections with their own address (rule 10).
+  type ContactTab = 'overview' | 'meetings';
+  const tabs: { value: ContactTab; label: string; count?: number }[] = [
+    { value: 'overview', label: t('contactDetail.tabs.overview', 'Overview') },
+    { value: 'meetings', label: t('contactDetail.meetings.title', 'Meetings'), count: meetingRows.length },
+  ];
+  const knownTab: ContactTab = tabs.some((item) => item.value === tabParam) ? (tabParam as ContactTab) : 'overview';
+  const goTab = (next: string) => navigate(`/contacts/${contact.id}${next === 'overview' ? '' : `/${next}`}`);
 
-      <RecordHeader
+  return (
+    <>
+      <style>{`@media (max-width: 480px) { [data-testid="contact-archive"] { min-height: 44px; } }`}</style>
+      <RecordShell
+        trail={[{ label: t('contactDetail.backToContacts', 'Contacts'), href: '/contacts' }, { label: contact.full_name }]}
+        back={{ label: t('contactDetail.backToContacts', 'Contacts'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
+        header={<RecordHeader
         panelInset
         name={contact.full_name}
         icon={(contact.full_name.trim().charAt(0) || '•').toUpperCase()}
@@ -245,9 +260,22 @@ const ContactDetail: React.FC = () => {
             testId: 'contact-archive',
           }] : []),
         ]}
-      />
+      />}
+        items={tabs}
+        value={knownTab}
+        onChange={goTab}
+        ariaLabel={t('contactDetail.tabs.label', 'Contact sections')}
+        idBase="contact-detail"
+      >
+        <div
+          role="tabpanel"
+          id={tabPanelId('contact-detail', knownTab)}
+          aria-labelledby={tabId('contact-detail', knownTab)}
+          data-testid={`contact-tabpanel-${knownTab}`}
+        className="pt-4 md:pt-6"
+        >
 
-      {contact.notes && (
+      {knownTab === 'overview' && contact.notes && (
         <Card variant="bare" className="mb-4">
           <CardHead>{t('contactDetail.sectionTitle', 'Contact detail')}</CardHead>
           <CardPad>
@@ -260,20 +288,61 @@ const ContactDetail: React.FC = () => {
 
       {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
 
-      {/* CRM activity timeline + Log-activity form — moved here off the retired drawer. */}
-      <Card variant="bare">
-        <CardHead>{t('contactDetail.activity.title', 'Activity')}</CardHead>
-        <CardPad>
-          <ContactActivityPanel
-            contactId={contact.id}
-            canLog={canLog}
-            logFormOpen={logFormOpen}
-            onLogFormOpenChange={setLogFormOpen}
-          />
-        </CardPad>
-      </Card>
+      {knownTab === 'overview' && (
+        /* CRM activity timeline + Log-activity form — moved here off the retired drawer. */
+        <Card variant="bare">
+          <CardHead>{t('contactDetail.activity.title', 'Activity')}</CardHead>
+          <CardPad>
+            <ContactActivityPanel
+              contactId={contact.id}
+              canLog={canLog}
+              logFormOpen={logFormOpen}
+              onLogFormOpenChange={setLogFormOpen}
+            />
+          </CardPad>
+        </Card>
+      )}
 
-      {/* #719 (spec D5): read-only change history — a collapsed Card section (this page has no tab bar). */}
+      {/* Rule 5: the meetings this person attended, worked where they are (on the record), each opening its page. */}
+      {knownTab === 'meetings' && (
+        <Card variant="bare" data-testid="contact-meetings">
+          <CardHead>
+            <Link to="/meetings" className="hover:underline">{t('contactDetail.meetings.title', 'Meetings')}</Link>
+          </CardHead>
+          <CardPad>
+            {meetings.isPending ? <ListState variant="loading" rows={2} />
+              : meetings.isError ? (
+                <ListState
+                  variant="error"
+                  title={t('contactDetail.meetings.error', "Couldn't load this person's meetings")}
+                  onRetry={() => void meetings.refetch()}
+                />
+              ) : meetingRows.length === 0 ? (
+                <p className="text-control text-muted-foreground">
+                  {t('contactDetail.meetings.empty', 'No minuted meetings you can see. A meeting shows here when this person was an attendee.')}
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1" aria-label={t('contactDetail.meetings.title', 'Meetings')}>
+                  {meetingRows.map((meeting) => (
+                    <li key={meeting.id}>
+                      <Link
+                        to={`/meetings/${meeting.id}`}
+                        className="flex w-full items-center justify-between gap-2 rounded-md py-1.5 text-left hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <span className="min-w-0 truncate text-[14px] font-medium text-foreground">{meeting.title}</span>
+                        <span className="shrink-0 text-control tabular-nums text-muted-foreground">{formatDay(meeting.occurred_at)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </CardPad>
+        </Card>
+      )}
+
+        </div>
+
+      {/* #719 (spec D5): read-only change history — record-wide, so it sits under the tabs on every one. */}
       <HistorySection entityType="contact" entityId={contact.id} />
 
       {/* Edit modal — the ONE shared contact form (PGA02-005/OE02R01-001): same fields,
@@ -312,7 +381,8 @@ const ContactDetail: React.FC = () => {
         onConfirm={onArchiveConfirm}
         onCancel={() => setArchiveOpen(false)}
       />
-    </div>
+      </RecordShell>
+    </>
   );
 };
 

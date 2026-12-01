@@ -217,12 +217,15 @@ const baseMeeting = {
 const withQuery = (ui: React.ReactElement) =>
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>;
 
-const renderPage = (role: Role = 'Engineer') => {
+const renderPage = (role: Role = 'Engineer', tab?: string) => {
   realRole = role;
   return render(withQuery(
     <ToastProvider>
-      <MemoryRouter initialEntries={['/meetings/m1']}>
-        <MeetingDetail />
+      <MemoryRouter initialEntries={[`/meetings/m1${tab ? `/${tab}` : ''}`]}>
+        <Routes>
+          <Route path="/meetings/:meetingId/:tab" element={<MeetingDetail />} />
+          <Route path="/meetings/:meetingId" element={<MeetingDetail />} />
+        </Routes>
       </MemoryRouter>
     </ToastProvider>,
   ));
@@ -242,6 +245,7 @@ const renderRouted = (initialEntry: string | { pathname: string; state?: unknown
     <ToastProvider>
       <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
+          <Route path="/meetings/:meetingId/:tab" element={<MeetingDetail />} />
           <Route path="/meetings/:meetingId" element={<MeetingDetail />} />
           <Route path="/meetings" element={<MeetingsIndexProbe />} />
         </Routes>
@@ -757,7 +761,7 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
   it('C1: the failed action-items read has its own retry', async () => {
     actionItemsState.data = undefined;
     actionItemsState.isError = true;
-    renderPage('Engineer');
+    renderPage('Engineer', 'actionitems');
 
     const errorTitle = await screen.findByText("Couldn't load this meeting's action items.");
     const error = errorTitle.closest('[role="alert"]') as HTMLElement | null;
@@ -777,7 +781,7 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
         dependencies: [],
       },
     ];
-    renderPage('Engineer');
+    renderPage('Engineer', 'actionitems');
     const list = screen.getByTestId('action-items-list');
     expect(within(list).getByText('Order the flange samples')).toBeInTheDocument();
     expect(within(list).getByRole('columnheader', { name: 'Owner' })).toBeInTheDocument();
@@ -789,7 +793,7 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
       { id: 't1', name: 'Project-less task', project_id: null, meeting_id: 'm1', status: 'To Do', assignee: null, end_date: null, dependencies: [] },
       { id: 't2', name: 'Project task', project_id: 'p1', meeting_id: 'm1', status: 'To Do', assignee: null, end_date: null, dependencies: [] },
     ];
-    renderPage('Engineer');
+    renderPage('Engineer', 'actionitems');
     const list = screen.getByTestId('action-items-list');
     expect(within(list).getByText('Project-less task').closest('a')).toBeNull();
     expect(within(list).getByRole('link', { name: 'Project task' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
@@ -1111,7 +1115,7 @@ describe('JOB-MEETING-RECORD an Engineer follows their action item', () => {
     actionItemsState.data = [
       { id: 't2', name: 'Order the flange samples', project_id: 'p1', meeting_id: 'm1', status: 'To Do', assignee: { id: 'peer-1', full_name: 'Putri Peer' }, end_date: '2026-03-20', dependencies: [] },
     ];
-    renderPage('Engineer');
+    renderPage('Engineer', 'actionitems');
     const list = screen.getByTestId('action-items-list');
     expect(within(list).getByRole('link', { name: 'Order the flange samples' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
     expect(within(list).getByText('Putri Peer')).toBeInTheDocument();

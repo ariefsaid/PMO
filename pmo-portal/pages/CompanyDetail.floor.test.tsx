@@ -88,6 +88,7 @@ function renderPage() {
     <ToastProvider>
       <MemoryRouter initialEntries={['/companies/co1']}>
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<div>Companies index</div>} />
           <Route path="/contacts/:contactId" element={<ContactDestination />} />

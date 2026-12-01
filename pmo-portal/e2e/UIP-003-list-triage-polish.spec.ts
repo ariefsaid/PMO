@@ -55,8 +55,8 @@ test('UIP-003: classify same-prefix records, open them, and retain classificatio
       }
       const narrowed = page.url();
       await intended.click();
-      // The pipeline row opens the deal preview first (#1426); the user continues with "Open deal".
-      if (route === 'sales') await page.getByRole('dialog').getByRole('button', { name: 'Open deal' }).click();
+      // The pipeline row opens the deal preview first (#1426); the user continues with "Open full page".
+      if (route === 'sales') await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
       await expect(page).toHaveURL(new RegExp(`/projects/${ids[route === 'projects' ? 1 : 3]}$`));
       await expect(page.getByTestId('record-header')).toContainText(names[1]);
       if (route === 'projects') await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Projects', exact: true }).click();

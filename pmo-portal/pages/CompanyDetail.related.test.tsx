@@ -144,11 +144,12 @@ const collectionsResult = (
   refetch: vi.fn(async () => undefined),
 });
 
-const renderPage = (companyId: string = 'co-client-1') => {
+const renderPage = (companyId: string = 'co-client-1', tab?: string) => {
   return render(
     <ToastProvider>
-      <MemoryRouter initialEntries={[`/companies/${companyId}`]}>
+      <MemoryRouter initialEntries={[`/companies/${companyId}${tab ? `/${tab}` : ''}`]}>
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<div>Companies index</div>} />
           <Route path="/projects/:id" element={<div>Project page</div>} />
@@ -183,7 +184,7 @@ beforeEach(() => {
 
 describe('CompanyDetail — related objects (AC-IFW-COMPANY-01)', () => {
   it('AC-IFW-COMPANY-01: renders a "Related projects" card for a Client company', () => {
-    renderPage('co-client-1');
+    renderPage('co-client-1', 'projects');
     // The section title is a semantic CardHead heading; the list's accessible label may also match.
     const headings = screen.getAllByText(/related projects/i);
     expect(headings.length).toBeGreaterThan(0);
@@ -199,7 +200,7 @@ describe('CompanyDetail — related objects (AC-IFW-COMPANY-01)', () => {
         pm: { full_name: 'Diego PM' },
       },
     ];
-    renderPage('co-client-1');
+    renderPage('co-client-1', 'projects');
     const link = screen.getByRole('link', { name: /Meridian Solar Phase 1/i });
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute('href', '/projects/p-1');
@@ -207,7 +208,7 @@ describe('CompanyDetail — related objects (AC-IFW-COMPANY-01)', () => {
 
   it('AC-IFW-COMPANY-01: shows empty state when no related projects', () => {
     projectsState.data = [];
-    renderPage('co-client-1');
+    renderPage('co-client-1', 'projects');
     expect(screen.getByText(/no related projects yet/i)).toBeInTheDocument();
   });
 
@@ -219,8 +220,9 @@ describe('CompanyDetail — related objects (AC-IFW-COMPANY-01)', () => {
 
   it('AC-IFW-COMPANY-01: renders a "Procurement" card for a Vendor company', () => {
     detailState.data = vendorCompany;
-    renderPage('co-vendor-1');
-    expect(screen.getByText(/^Procurement$/i)).toBeInTheDocument();
+    renderPage('co-vendor-1', 'procurement');
+    // Both the tab and the card head say the same word; the card is on the tab now.
+    expect(screen.getAllByText(/^Procurement$/i).length).toBeGreaterThan(0);
   });
 
   it('AC-IFW-COMPANY-01: lists vendor procurement as a link to /procurement/:id', () => {
@@ -237,7 +239,7 @@ describe('CompanyDetail — related objects (AC-IFW-COMPANY-01)', () => {
         requested_by: { full_name: 'Diego PM' },
       },
     ];
-    renderPage('co-vendor-1');
+    renderPage('co-vendor-1', 'procurement');
     const link = screen.getByRole('link', { name: /PV Module Supply/i });
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute('href', '/procurement/pr-1');
@@ -246,7 +248,7 @@ describe('CompanyDetail — related objects (AC-IFW-COMPANY-01)', () => {
   it('AC-IFW-COMPANY-01: shows empty state when no vendor procurement', () => {
     detailState.data = vendorCompany;
     procurementsState.data = [];
-    renderPage('co-vendor-1');
+    renderPage('co-vendor-1', 'procurement');
     expect(screen.getByText(/no procurement yet/i)).toBeInTheDocument();
   });
 });
@@ -262,7 +264,8 @@ describe('CompanyDetail — customer collections (AC-S36-003)', () => {
         <ToastProvider>
           <MemoryRouter initialEntries={['/companies/co-client-1#collections']}>
             <Routes>
-              <Route path="/companies/:companyId" element={<CompanyDetail />} />
+              <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
+          <Route path="/companies/:companyId" element={<CompanyDetail />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>,
@@ -311,7 +314,8 @@ describe('CompanyDetail — customer collections (AC-S36-003)', () => {
       <ToastProvider>
         <MemoryRouter initialEntries={['/companies/co-client-1']}>
           <Routes>
-            <Route path="/companies/:companyId" element={<CompanyDetail />} />
+            <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
+          <Route path="/companies/:companyId" element={<CompanyDetail />} />
           </Routes>
         </MemoryRouter>
       </ToastProvider>,

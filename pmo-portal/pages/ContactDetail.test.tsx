@@ -119,6 +119,7 @@ const renderPage = (role: Role = 'Admin') => {
     <ToastProvider>
       <MemoryRouter initialEntries={['/contacts/ct1']}>
         <Routes>
+          <Route path="/contacts/:contactId/:tab" element={<ContactDetail />} />
           <Route path="/contacts/:contactId" element={<ContactDetail />} />
           <Route path="/contacts" element={<IndexProbe label="Contacts index" />} />
           <Route path="/companies/:companyId" element={<IndexProbe label="Company record" />} />
@@ -147,6 +148,7 @@ const renderPageWithReturnContext = (role: Role = 'Admin') => {
         ]}
       >
         <Routes>
+          <Route path="/contacts/:contactId/:tab" element={<ContactDetail />} />
           <Route path="/contacts/:contactId" element={<ContactDetail />} />
           <Route path="/contacts" element={<IndexProbe label="Contacts index" />} />
           <Route path="/companies/:companyId" element={<IndexProbe label="Company record" />} />

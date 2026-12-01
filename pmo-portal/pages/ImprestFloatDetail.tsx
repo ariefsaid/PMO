@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  AccessDenied, Button, ConfirmDialog, DataTable, ListState, ReasonDialog, RecordHeader, RecordSection, RecordStack, StatusPill, TextArea, TextField, useToast, type Column,
+  AccessDenied, Button, ConfirmDialog, DataTable, ListState, ReasonDialog, RecordHeader, RecordSection, RecordShell, RecordStack, StatusPill, TextArea, TextField, useToast, type Column,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
 import { useAuth } from '@/src/auth/useAuth';
@@ -196,10 +196,12 @@ const ImprestFloatDetail: React.FC = () => {
 
   return (
     <RequesterRoutesScope asks={routeAsks}>
-    <div>
-      <div className="hidden max-[920px]:block"><BackBar label={backLabel} onBack={goBack} /></div>
-      {/* The project names the float; the short identifier is a muted second element (floats carry no human number). */}
-      <RecordHeader panelInset name={<>{flt.project?.name ?? '—'}<span className="ml-2 text-control font-normal text-muted-foreground">{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span></>}
+    {/* One record, one anatomy (map #3277 rule 10): the trail from its data, then the header, then its panels.
+        A float has one thing to work — its cash and the receipts behind it — so there are no tabs yet. */}
+    <RecordShell
+      trail={[{ label: t('imprest:list.title', 'Site cash'), href: '/imprest' }, { label: flt.project?.name ?? t('imprest:detail.unknownProject', 'Site cash') }]}
+      back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
+      header={<RecordHeader panelInset name={<>{flt.project?.name ?? '—'}<span className="ml-2 text-control font-normal text-muted-foreground">{t('imprest:detail.floatRef', 'Ref. {{id}}', { id: flt.id.slice(0, 8) })}</span></>}
         status={flt.archived_at
           ? <StatusPill variant="neutral">{t('imprest:detail.archived', 'Archived')}</StatusPill>
           : <StatusPill record="imprest" state="Active" />}
@@ -209,8 +211,13 @@ const ImprestFloatDetail: React.FC = () => {
         </span>}>
         {/* Nothing for a viewer who can bind it to act on: one muted line in the header, not a panel of its own. */}
         {!flt.erp_cash_account_ref && !mayBindCash && <p>{t('imprest:cash.unset', 'Not linked to an accounting cash account yet, so these movements stay in PMO.')}</p>}
-      </RecordHeader>
-
+      </RecordHeader>}
+      items={[{ value: 'overview', label: t('imprest:detail.overview', 'Overview') }]}
+      value="overview"
+      onChange={() => {}}
+      ariaLabel={t('imprest:detail.sections', 'Site cash sections')}
+      idBase="imprest-float"
+    >
       <RecordStack>
       {position.isPending && <ListState variant="loading" rows={3} />}
       {!position.isPending && (position.isError || !pos) && (
@@ -412,7 +419,7 @@ const ImprestFloatDetail: React.FC = () => {
         onConfirm={() => void run(() => recordCount.mutateAsync({ floatId: flt.id, counted: countedParsed as number, ...(notes.trim() ? { note: notes.trim() } : {}) }), t('imprest:toast.counted', 'Count recorded'))}
         onCancel={close}
       />
-    </div>
+    </RecordShell>
     </RequesterRoutesScope>
   );
 };

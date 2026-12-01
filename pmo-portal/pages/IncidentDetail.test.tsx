@@ -81,6 +81,7 @@ const renderPage = (role: Role = 'Admin') => {
     <ToastProvider>
       <MemoryRouter initialEntries={['/incidents/i1']}>
         <Routes>
+          <Route path="/incidents/:incidentId/:tab" element={<IncidentDetail />} />
           <Route path="/incidents/:incidentId" element={<IncidentDetail />} />
           <Route path="/incidents" element={<div>Incidents index</div>} />
         </Routes>
@@ -245,9 +246,11 @@ describe('IncidentDetail', () => {
     expect(screen.getByTestId('incident-task-linked')).toHaveAttribute('href', '/projects/p1/tasks?open=t1');
   });
 
-  it('permits a raise photo when close photos bring the total to ten', () => {
+  it('permits a raise photo when close photos bring the total to ten', async () => {
     evidenceState.data = Array.from({ length: 10 }, (_, n) => ({ id: `f${n}`, title: `photo${n}.jpg`, kind: n < 5 ? 'at_raise' : 'at_close' }));
     renderPage('Admin');
+    // The evidence lives on the record's Photos section (map #3277 rule 10).
+    await userEvent.click(screen.getByRole('tab', { name: /Photos/ }));
     expect(within(screen.getByTestId('incident-evidence')).getByRole('button', { name: /add photo/i })).toBeInTheDocument();
   });
 
@@ -352,6 +355,7 @@ describe('JOB-INCIDENT-RECORD an Engineer works an issue’s tasks', () => {
     addTask.mockClear();
     renderPage('Engineer');
 
+    await userEvent.click(screen.getByRole('tab', { name: /Tasks/ }));
     expect(screen.getByRole('link', { name: 'Fix the scaffold' })).toHaveAttribute('href', '/projects/p1/tasks?open=t1');
 
     await userEvent.click(screen.getByTestId('incident-add-task'));

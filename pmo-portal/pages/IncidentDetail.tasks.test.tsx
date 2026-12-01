@@ -48,8 +48,11 @@ const renderPage = (role: Role) => {
   realRole = role;
   return render(
     <ToastProvider>
-      <MemoryRouter initialEntries={['/incidents/i1']}>
-        <Routes><Route path="/incidents/:incidentId" element={<IncidentDetail />} /></Routes>
+      <MemoryRouter initialEntries={['/incidents/i1/tasks']}>
+        <Routes>
+          <Route path="/incidents/:incidentId/:tab" element={<IncidentDetail />} />
+          <Route path="/incidents/:incidentId" element={<IncidentDetail />} />
+        </Routes>
       </MemoryRouter>
     </ToastProvider>,
   );

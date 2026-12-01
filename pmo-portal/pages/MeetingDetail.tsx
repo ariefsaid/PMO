@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   Card,
@@ -9,6 +9,9 @@ import {
   ConfirmDialog,
   UnsavedChangesDialog,
   ListState,
+  RecordShell,
+  tabId,
+  tabPanelId,
   StatusPill,
   useToast,
 } from '@/src/components/ui';
@@ -43,7 +46,8 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 const MeetingDetail: React.FC = () => {
   const { t } = useTranslation(['common', 'meetings']);
   const { t: tMeetings } = useTranslation('meetings');
-  const { meetingId } = useParams<{ meetingId: string }>();
+  const { meetingId, tab: tabParam } = useParams<{ meetingId: string; tab?: string }>();
+  const navigate = useNavigate();
   const may = usePermission();
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -179,12 +183,20 @@ const MeetingDetail: React.FC = () => {
     setActionLine(null);
   };
 
-  return (
-    <div className="record-page">
-      <div data-testid="mobile-back-bar" className="hidden max-[920px]:block">
-        <BackBar label={backLabel} onBack={goBack} />
-      </div>
+  // The minutes and the action items are the two things people work here (rule 6, one per section).
+  type MeetingTab = 'minutes' | 'actionitems';
+  const tabs: { value: MeetingTab; label: string; count?: number }[] = [
+    { value: 'minutes', label: t('meetingDetail.tabs.minutes', 'Minutes') },
+    { value: 'actionitems', label: t('meetingDetail.actionItems.title', 'Action items'), count: actionItems.length },
+  ];
+  const knownTab: MeetingTab = tabs.some((item) => item.value === tabParam) ? (tabParam as MeetingTab) : 'minutes';
+  const goTab = (next: string) => navigate(`/meetings/${meeting.id}${next === 'minutes' ? '' : `/${next}`}`);
 
+  return (
+    <RecordShell
+      trail={[{ label: tMeetings('title', 'Meetings'), href: '/meetings' }, { label: meeting.title }]}
+      back={{ label: backLabel, onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
+      header={
       <MeetingHeader
         meeting={meeting}
         projects={projects ?? []}
@@ -197,18 +209,33 @@ const MeetingDetail: React.FC = () => {
         restorePending={restore.isPending}
         onDelete={() => { setDeleteError(null); setDeleteOpen(true); }}
         onDirtyChange={setHeaderDirty}
-      />
+      />}
+      items={tabs}
+      value={knownTab}
+      onChange={goTab}
+      ariaLabel={t('meetingDetail.tabs.label', 'Meeting sections')}
+      idBase="meeting-detail"
+    >
+      <div
+        role="tabpanel"
+        id={tabPanelId('meeting-detail', knownTab)}
+        aria-labelledby={tabId('meeting-detail', knownTab)}
+        data-testid={`meeting-tabpanel-${knownTab}`}
+        className="pt-4 md:pt-6"
+      >
+      {knownTab === 'minutes' && (
+        <MeetingMinutes
+          ref={minutesRef}
+          meeting={meeting}
+          canEdit={canEdit}
+          tasksExternal={tasksExternal}
+          additionalDirty={headerDirty}
+          onBlockedLeave={(leave) => setPendingLeave(() => leave)}
+          onRequestAction={setActionLine}
+        />
+      )}
 
-      <MeetingMinutes
-        ref={minutesRef}
-        meeting={meeting}
-        canEdit={canEdit}
-        tasksExternal={tasksExternal}
-        additionalDirty={headerDirty}
-        onBlockedLeave={(leave) => setPendingLeave(() => leave)}
-        onRequestAction={setActionLine}
-      />
-
+      {knownTab === 'actionitems' && (
       <Card variant="bare" className="mb-4">
         <CardHead actions={canEdit && !tasksExternal ? <Button variant="outline" size="sm" onClick={() => setActionLine('')}>{t('meetings:addActionItem', 'Add action item')}</Button> : undefined}>{t('meetingDetail.actionItems.title', 'Action items')}</CardHead>
         <CardPad>
@@ -256,13 +283,16 @@ const MeetingDetail: React.FC = () => {
           )}
         </CardPad>
       </Card>
+      )}
 
-      <MeetingAttendees
+      {knownTab === 'minutes' && <MeetingAttendees
         meetingId={meeting.id}
         canEdit={canEdit}
         attendeesQuery={attendeesQuery}
         onError={onMutationError}
-      />
+      />}
+      </div>
+
       <MeetingSharing
         meetingId={meeting.id}
         meetingAuthorId={meeting.created_by_id}
@@ -321,7 +351,7 @@ const MeetingDetail: React.FC = () => {
         }}
         onKeepEditing={() => setPendingLeave(null)}
       />
-    </div>
+    </RecordShell>
   );
 };
 

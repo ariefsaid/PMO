@@ -171,12 +171,13 @@ const activities = [
   },
 ];
 
-const renderPage = (role: Role = 'Admin') => {
+const renderPage = (role: Role = 'Admin', entry = '/companies/co1') => {
   realRole = role;
   return render(
     <ToastProvider>
-      <MemoryRouter initialEntries={['/companies/co1']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<div>Companies index</div>} />
           <Route path="/contacts/:contactId" element={<div>Contact page</div>} />
@@ -241,7 +242,7 @@ describe('CompanyDetail — contacts error state (AC-CRM-CD-01)', () => {
 
 describe('CompanyDetail — in-context Add contact (AC-CRM-CD-02, AC-CRM-CD-03)', () => {
   it('AC-CRM-CD-02: Admin sees "Add contact" button in the Contacts section', () => {
-    renderPage('Admin');
+    renderPage('Admin', '/companies/co1/contacts');
     // CD-4: when there are no contacts the cold-start Activity card also shows an "Add contact"
     // button — so there may be multiple. Asserting at least one is the correct intent here.
     const addBtns = screen.getAllByRole('button', { name: /add contact/i });
@@ -249,7 +250,7 @@ describe('CompanyDetail — in-context Add contact (AC-CRM-CD-02, AC-CRM-CD-03)'
   });
 
   it('AC-CRM-CD-02: Finance sees "Add contact" button (is a MASTER_DATA writer)', () => {
-    renderPage('Finance');
+    renderPage('Finance', '/companies/co1/contacts');
     const addBtns = screen.getAllByRole('button', { name: /add contact/i });
     expect(addBtns.length).toBeGreaterThan(0);
   });
@@ -271,7 +272,7 @@ describe('CompanyDetail — in-context Add contact (AC-CRM-CD-02, AC-CRM-CD-03)'
 
   it('AC-CRM-CD-03: clicking "Add contact" opens the contact create modal with company pre-filled and locked', async () => {
     contactsState.data = contacts; // Contacts exist — only the Contacts-section button appears
-    renderPage('Admin');
+    renderPage('Admin', '/companies/co1/contacts');
     await userEvent.click(screen.getByRole('button', { name: /add contact/i }));
     const dialog = await screen.findByRole('dialog', { name: /new contact/i });
     // Company field should be pre-selected and locked (disabled/read-only)
@@ -283,7 +284,7 @@ describe('CompanyDetail — in-context Add contact (AC-CRM-CD-02, AC-CRM-CD-03)'
 
   it('AC-CRM-CD-03: contact created via "Add contact" submits with the company_id pre-populated', async () => {
     contactsState.data = contacts; // Contacts exist — only the Contacts-section button appears
-    renderPage('Admin');
+    renderPage('Admin', '/companies/co1/contacts');
     await userEvent.click(screen.getByRole('button', { name: /add contact/i }));
     const dialog = await screen.findByRole('dialog', { name: /new contact/i });
     await userEvent.type(within(dialog).getByLabelText(/full name/i), 'Nina Park');

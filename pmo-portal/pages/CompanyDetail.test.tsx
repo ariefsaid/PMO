@@ -89,6 +89,7 @@ const renderPage = (role: Role = 'Admin') => {
     <ToastProvider>
       <MemoryRouter initialEntries={['/companies/co1']}>
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<CompaniesIndexProbe />} />
           <Route path="/contacts/:contactId" element={<div>Contact page</div>} />
@@ -113,6 +114,7 @@ const renderPageWithReturnContext = (role: Role = 'Admin') => {
         ]}
       >
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<CompaniesIndexProbe />} />
           <Route path="/contacts/:contactId" element={<div>Contact page</div>} />
@@ -314,7 +316,8 @@ describe('CompanyDetail — list-return context (AC-LRC-006)', () => {
           ]}
         >
           <Routes>
-            <Route path="/companies/:companyId" element={<CompanyDetail />} />
+            <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
+          <Route path="/companies/:companyId" element={<CompanyDetail />} />
             <Route path="/companies" element={<CompaniesIndexProbe />} />
           </Routes>
         </MemoryRouter>
@@ -386,7 +389,9 @@ describe('JOB-COMPANY-RECORD a Project Manager works the company record', () => 
     contactsState.data = [{ id: 'ct1', full_name: 'Rina Example', title: 'Procurement lead', email: 'rina@example.com', phone: null, company_id: 'co1', archived_at: null }];
     renderPage('Project Manager');
 
-    expect(screen.getByText('Cascade Port Authority')).toBeInTheDocument();
+    // The trail names the record and the tab carries its count.
+    expect(screen.getAllByText('Cascade Port Authority').length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('tab', { name: /Contacts/ }));
     expect(screen.getByText('Rina Example')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('link', { name: 'Open Rina Example' }));
