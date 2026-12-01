@@ -102,7 +102,7 @@ describe('the chips and the address', () => {
       assignees: [{ id: 'u1', full_name: 'Sam Member' }],
       workOrders: new Map([['wo-1', 'WO-1 · Slab']]),
     });
-    expect(fields.map((field) => field.id)).toEqual(['status', 'wo', 'assignee']);
+    expect(fields.map((field) => field.key)).toEqual(['status', 'wo', 'assignee']);
     expect(fields[1].options).toEqual([
       { value: WORK_ORDER_NONE, label: 'No work order' },
       { value: 'wo-1', label: 'WO-1 · Slab' },
