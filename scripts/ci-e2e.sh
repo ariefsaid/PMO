@@ -6,8 +6,7 @@
 # dispatched e2e run per PR/branch; a second only as --bugfix-proof (the first run found a real app
 # bug and app code changed — announce it); anything beyond that, or more than DAY_CAP dispatches in
 # this repo today, needs --owner-ok "<the owner's quoted words>".
-# Temporary cap: owner 2026-10-18, v0.23.0 only; revert to one after the release. Up to two dispatched
-# browser runs may be queued or running across PMO and MOS; at two, refuse even with --owner-ok. Every dispatch
+# Concurrency cap (enforced, CAPACITY=2): at most two dispatched browser runs queued or running across PMO and MOS; at two, refuse even with --owner-ok. Every dispatch
 # is appended to the shared log $HOME/.ci-e2e.log. The coordinator keeps its reservation ledger
 # beside that log. .claude/hooks/ci-e2e-gate.sh blocks raw `gh workflow run`.
 #
