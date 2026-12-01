@@ -59,7 +59,7 @@ test('verdict: absent, partial, wrong tree, malformed note, complete, empty-affe
 
 test('M1 countable: only a plain run counts; M3 passedSpecs: a skipped or failed test fails its file', () => {
   assert.ok(countable([])); assert.ok(countable(['--project=serial', '--workers=1', '--output=/x', 'AC-B', '--pass-with-no-tests']));
-  for (const bad of ['--only-changed=origin/dev', '--grep=x', '--grep-invert=x', '--test-list=f', '-c', '--config=x.ts', '--ui', '--shard=1/2', '--list', '--last-failed', '--reporter=dot', '--project=consent']) assert.equal(countable([bad]), false, bad);
+  for (const bad of ['--only-changed=origin/dev', '--grep=x', '--grep-invert=x', '--test-list=f', '-c', '--config=x.ts', '--ui', '--shard=1/2', '--list', '--last-failed', '--reporter=dot', '--project=consent', 'e2e/AC-A.spec.ts:12', 'AC-A:3:5']) assert.equal(countable([bad]), false, bad);
   const suite = (file, ...statuses) => ({ suites: [{ file, specs: [{ file, tests: statuses.map((status) => ({ status })) }] }] });
   assert.deepEqual(passedSpecs([suite('AC-A.spec.ts', 'expected', 'expected'), suite('AC-C.spec.ts', 'expected', 'skipped'), suite('AC-D.spec.ts', 'unexpected'), suite('AC-E.spec.ts')]), [A]);
 });
@@ -157,4 +157,12 @@ test('M3: a skipped spec is not stamped as passed (mutant: skipped counts)', () 
 test('M5: one notes ref per tree', () => {
   const fx = fixture(); write(fx);
   assert.match(sh(fx.clone, 'for-each-ref', '--format=%(refname)', 'refs/notes'), new RegExp(`^refs/notes/e2e-journeys/${fx.tree}$`));
+});
+
+test('N1: a file:line argument never counts (mutant: the line check removed)', async () => {
+  assert.equal(countable(['e2e/AC-A.spec.ts:12']), false);
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'jmut-')), 'mutant.mjs');
+  writeFileSync(file, mutate('journey-stamp.mjs', ": !/:\\d+(:\\d+)?$/.test(a));", ': true);'));
+  const mutant = await import(file);
+  assert.equal(mutant.countable(['e2e/AC-A.spec.ts:12']), true);
 });

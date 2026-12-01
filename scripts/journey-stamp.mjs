@@ -23,7 +23,8 @@ function affected() {
 
 // A run counts only if every flag is on this list: anything else may narrow or skip the run.
 const FLAGS = /^(--(workers|repeat-each|retries|output|trace|timeout|max-failures)=\S+|--headed|-x|--pass-with-no-tests|--project=(chromium|serial))$/;
-export const countable = (args) => args.every((a) => !a.startsWith('-') || FLAGS.test(a));
+// A `file:line` filter runs one test of a file, so it never counts either.
+export const countable = (args) => args.every((a) => a.startsWith('-') ? FLAGS.test(a) : !/:\d+(:\d+)?$/.test(a));
 
 // Spec files whose every test passed (a skipped, flaky or failed test fails the file). Input: Playwright JSON reports.
 export function passedSpecs(reports) {
