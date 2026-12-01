@@ -65,9 +65,11 @@ describe('the SPK list on the block', () => {
     for (const name of ['All', 'Late', 'Over budget', 'Draft', 'Issued', 'Closed', 'Cancelled']) {
       expect(screen.getByRole('tab', { name })).toBeInTheDocument();
     }
-    // The strip's money and the two exceptions.
-    expect(screen.getByText('Order value')).toBeInTheDocument();
-    expect(screen.getByTestId('work-orders-tile-late')).toBeInTheDocument();
+    // The strip's money and the two exceptions (the column of the same name lives in the table, so
+    // the strip is read through its own surface).
+    const summary = screen.getByTestId('list-page-summary');
+    expect(within(summary).getByText('Order value')).toBeInTheDocument();
+    expect(within(summary).getByTestId('work-orders-tile-late')).toBeInTheDocument();
   });
 
   it('narrows to the rows a view pill names, and keeps the view in the address', async () => {
