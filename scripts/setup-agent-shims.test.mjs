@@ -8,16 +8,17 @@
 // way a newly spawned Orca worker would see it, with and without ORCA_AGENT_SESSION_ID.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('./setup-agent-shims.sh', import.meta.url));
+const repoShimDir = fileURLToPath(new URL('./agent-git-shim', import.meta.url));
 const shimNames = ['git', 'pkill', 'killall'];
-const START = '# >>> agent-shims (scripts/setup-agent-shims.sh)';
-const END = '# <<< agent-shims (scripts/setup-agent-shims.sh)';
+const START = '# >>> agent-shims (scripts/setup-agent-shims.sh) — managed block, do not edit >>>';
+const END = '# <<< agent-shims (scripts/setup-agent-shims.sh) <<<';
 
 const { ORCA_AGENT_SESSION_ID: _dropped, ...envWithoutAgentVar } = process.env; // eslint-disable-line no-unused-vars
 
@@ -29,6 +30,25 @@ function runSetup(args, home, env = process.env) {
 
 function freshHome() {
   return mkdtempSync(join(tmpdir(), 'agent-shims-home-'));
+}
+
+// A mutated script needs the repo layout around it: it derives the shim source dir from its own
+// location, so a bare copy in the fake home cannot find scripts/agent-git-shim. Stage a real
+// scripts/ tree and drop the transformed script into it.
+function mutatedScript(home, transform) {
+  const root = mkdtempSync(join(tmpdir(), 'agent-shims-mut-'));
+  const scriptsDir = join(root, 'scripts');
+  mkdirSync(scriptsDir, { recursive: true });
+  cpSync(repoShimDir, join(scriptsDir, 'agent-git-shim'), { recursive: true });
+  const mutated = join(scriptsDir, 'setup-agent-shims.sh');
+  writeFileSync(mutated, transform(readFileSync(script, 'utf8')));
+  chmodSync(mutated, 0o755);
+  return {
+    mutated,
+    cleanup() {
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
 }
 
 const markers = (file) => {
@@ -152,6 +172,136 @@ test('AC-SETUP-007: the script --self-test passes inside an isolated HOME', () =
       encoding: 'utf8',
     });
     assert.equal(result.status, 0, `self-test failed: ${result.stdout}\n${result.stderr}`);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('AC-SETUP-008: --uninstall refuses an unterminated marker and changes nothing (F3)', () => {
+  const home = freshHome();
+  try {
+    const broken = `PRE\n\n${START}\nUSERLINE stays\n`;
+    writeFileSync(join(home, '.zshenv'), broken);
+    const before = readFileSync(join(home, '.zshenv'), 'utf8');
+    const result = runSetup(['--uninstall'], home);
+    assert.equal(result.status, 1, `uninstall must refuse: ${result.stdout}`);
+    assert.match(result.stderr, /refus/i);
+    assert.equal(readFileSync(join(home, '.zshenv'), 'utf8'), before, 'the file must be untouched');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('AC-SETUP-009: mutation proof — a refusal-less uninstall eats user lines after the marker (F3 detector)', () => {
+  const home = freshHome();
+  try {
+    const broken = `PRE\n\n${START}\nUSERLINE stays\n`;
+    writeFileSync(join(home, '.zshenv'), broken);
+    const { mutated, cleanup } = mutatedScript(home, (source) => {
+      assert.match(source, /if \[ "\$rc" -eq 0 \]; then return 0; fi\n  return 1/, 'uninstall lost its refusal gate — update this test');
+      // Neuter the refusal LOGIC (not the wording): validation always passes.
+      return source.replace('if [ "$rc" -eq 0 ]; then return 0; fi\n  return 1', 'return 0');
+    });
+    try {
+      spawnSync('bash', [mutated, '--uninstall'], {
+        env: { ...process.env, HOME: home },
+        encoding: 'utf8',
+      });
+      const after = readFileSync(join(home, '.zshenv'), 'utf8');
+      assert.ok(!after.includes('USERLINE stays'), 'mutated script must have eaten the user line (proves the refusal is detected)');
+    } finally {
+      cleanup();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('AC-SETUP-010: install with a broken marker aborts before syncing anything (F6)', () => {
+  const home = freshHome();
+  try {
+    writeFileSync(join(home, '.zshenv'), `PRE\n\n${START}\nno end marker\n`);
+    const result = runSetup([], home);
+    assert.equal(result.status, 1, `install must refuse: ${result.stdout}`);
+    assert.match(result.stderr, /refus/i);
+    assert.ok(!existsSync(shimDir(home)), 'no shim may be synced when a marker is broken (no partial state)');
+    assert.ok(!existsSync(join(home, '.zprofile')), 'the healthy rc file must stay untouched');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('AC-SETUP-011: mutation proof — validation-disabled install syncs despite the broken marker (F6 detector)', () => {
+  const home = freshHome();
+  try {
+    writeFileSync(join(home, '.zshenv'), `PRE\n\n${START}\nno end marker\n`);
+    const { mutated, cleanup } = mutatedScript(home, (source) => {
+      assert.match(source, /validate_rc_files \|\| return 1/, 'install lost its validation gate — update this test');
+      // Simulate "no validation anywhere": the gate AND ensure_block's own guard are both out.
+      return source
+        .replaceAll('validate_rc_files || return 1', 'true')
+        .replace(
+          /grep -qF "\$END" "\$file" \|\| \{ echo "✗ \$file has a start marker without its end marker[^}]*\}/,
+          'true',
+        );
+    });
+    try {
+      const result = spawnSync('bash', [mutated], {
+        env: { ...process.env, HOME: home },
+        encoding: 'utf8',
+      });
+      assert.equal(result.status, 0, `mutated install failed outright: ${result.stderr}`);
+      assert.ok(existsSync(shimDir(home)), 'mutated install must have synced (proves the gate is detected)');
+    } finally {
+      cleanup();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('AC-SETUP-012: --check reports in-sync, drift, and missing installs', () => {
+  const home = freshHome();
+  try {
+    const missing = runSetup(['--check'], home);
+    assert.equal(missing.status, 1);
+    assert.match(missing.stdout + missing.stderr, /not installed/i);
+
+    assert.equal(runSetup([], home).status, 0);
+    const inSync = runSetup(['--check'], home);
+    assert.equal(inSync.status, 0, inSync.stderr);
+    assert.match(inSync.stdout, /match/i);
+
+    const pkillCopy = join(shimDir(home), 'pkill');
+    writeFileSync(pkillCopy, readFileSync(pkillCopy, 'utf8') + '\n# drift\n');
+    const drifted = runSetup(['--check'], home);
+    assert.equal(drifted.status, 1, 'drift must be reported');
+    assert.match(drifted.stdout + drifted.stderr, /drift/i);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('AC-SETUP-013: mutation proof — a blind --check misses drift (drift detector)', () => {
+  const home = freshHome();
+  try {
+    assert.equal(runSetup([], home).status, 0);
+    const pkillCopy = join(shimDir(home), 'pkill');
+    writeFileSync(pkillCopy, readFileSync(pkillCopy, 'utf8') + '\n# drift\n');
+    const source = readFileSync(script, 'utf8');
+    assert.match(source, /cmp -s/, '--check lost its comparison — update this test');
+    const { mutated, cleanup } = mutatedScript(home, (src) =>
+      src.replace('cmp -s', 'true "$src_dir" "$shim_home"'),
+    );
+    try {
+      const result = spawnSync('bash', [mutated, '--check'], {
+        env: { ...process.env, HOME: home },
+        encoding: 'utf8',
+      });
+      assert.equal(result.status, 0, 'mutated --check must miss the drift (proves cmp is detected)');
+    } finally {
+      cleanup();
+    }
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

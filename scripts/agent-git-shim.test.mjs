@@ -160,13 +160,13 @@ test('AC-SHIM-GIT-004: a shell without ORCA_AGENT_SESSION_ID keeps the escape ha
   }
 });
 
-test('AC-SHIM-GIT-005: mutation proof — a neutered git shim lets the bypass through', () => {
+test('AC-SHIM-GIT-005: mutation proof — neutering the --no-v* case lets the bypass through', () => {
   const repo = makeTempGitRepo();
   const mutated = join(repo.dir, 'mutated-git');
   try {
     const source = readFileSync(join(shimDir, 'git'), 'utf8');
-    assert.match(source, /--no-verify\|-n\)/, 'shim no longer carries the block case — update this test');
-    writeFileSync(mutated, source.replace('--no-verify|-n)', '__mutation_never_matches__)'));
+    assert.match(source, /--no-v\*\)/, 'shim no longer carries the --no-v* case — update this test');
+    writeFileSync(mutated, source.replace('--no-v*)', '__mutation_never_matches__)'));
     chmodSync(mutated, 0o755);
     writeFileSync(join(repo.dir, 'f'), '1');
     repo.git(['add', 'f']);
@@ -260,6 +260,136 @@ test('AC-SHIM-PKILL-005: pass-through resolves the real binary by skipping the s
     assert.match(result.stdout, /FAKE-PKILL-RAN/, 'shim must skip its own directory and exec the next real pkill');
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-006: -n on subcommands other than commit passes through (F1)', () => {
+  const repo = makeTempGitRepo();
+  try {
+    for (const args of [
+      ['log', '-n', '1'],
+      ['clean', '-n'],
+      ['add', '-n', '.'],
+      ['diff', '-n'],
+      ['tag', '-n'],
+      ['cherry-pick', '-n'],
+      ['push', '-n'],
+    ]) {
+      const result = runShim(join(shimDir, 'git'), args, agentEnv, repo.dir);
+      assert.doesNotMatch(result.stderr, /blocked/i, `git ${args.join(' ')} must not be refused`);
+    }
+    const log = runShim(join(shimDir, 'git'), ['log', '-n', '1'], agentEnv, repo.dir);
+    assert.equal(log.status, 0, `git log -n 1 must succeed: ${log.stderr}`);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-007: clustered short flags containing n are refused on commit (F2)', () => {
+  const repo = makeTempGitRepo();
+  try {
+    for (const args of [['commit', '-nm', 'x'], ['commit', '-anm', 'x'], ['commit', '-mn']]) {
+      const result = runShim(join(shimDir, 'git'), args, agentEnv, repo.dir);
+      assert.equal(result.status, 1, `git ${args.join(' ')} must be refused`);
+      assert.match(result.stderr, /blocked/i);
+    }
+    assert.equal(commitCount(repo), 1);
+    writeFileSync(join(repo.dir, 'f'), '1');
+    repo.git(['add', 'f']);
+    const benign = runShim(join(shimDir, 'git'), ['commit', '-am', 'benign'], agentEnv, repo.dir);
+    assert.equal(benign.status, 0, `a cluster without n must pass: ${benign.stderr}`);
+    assert.equal(commitCount(repo), 2);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-008: --no-v* abbreviations are refused on any subcommand (F2)', () => {
+  const repo = makeTempGitRepo();
+  try {
+    for (const args of [['commit', '--no-verif', '-m', 'x'], ['commit', '--no-ver', '-m', 'x'], ['push', '--no-verify']]) {
+      const result = runShim(join(shimDir, 'git'), args, agentEnv, repo.dir);
+      assert.equal(result.status, 1, `git ${args.join(' ')} must be refused`);
+      assert.match(result.stderr, /blocked/i);
+    }
+    assert.equal(commitCount(repo), 1);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-009: core.hooksPath is refused anywhere; benign -c passes (F2)', () => {
+  const repo = makeTempGitRepo();
+  try {
+    for (const args of [
+      ['-c', 'core.hooksPath=/dev/null', 'commit', '-m', 'x'],
+      ['-c', 'core.hooksPath=/dev/null', 'push', 'origin'],
+      ['commit', '-c', 'core.hooksPath=/dev/null', '-m', 'x'],
+    ]) {
+      const result = runShim(join(shimDir, 'git'), args, agentEnv, repo.dir);
+      assert.equal(result.status, 1, `git ${args.join(' ')} must be refused`);
+      assert.match(result.stderr, /blocked/i);
+    }
+    assert.equal(commitCount(repo), 1);
+    writeFileSync(join(repo.dir, 'f'), '1');
+    repo.git(['add', 'f']);
+    const benign = runShim(join(shimDir, 'git'), ['-c', 'color.ui=auto', 'commit', '-m', 'benign'], agentEnv, repo.dir);
+    assert.equal(benign.status, 0, `a benign -c must pass: ${benign.stderr}`);
+    assert.equal(commitCount(repo), 2);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-010: mutation proof — removing the commit scope refuses routine -n (F1 detector)', () => {
+  const repo = makeTempGitRepo();
+  const mutated = join(repo.dir, 'mutated-git-scope');
+  try {
+    const source = readFileSync(join(shimDir, 'git'), 'utf8');
+    assert.match(source, /\[ "\$sub" = "commit" \]/, 'shim lost the commit scoping — update this test');
+    // Simulate the F1 regression: the refusal no longer scoped to commit, so routine -n is refused.
+    writeFileSync(mutated, source.replace('if [ "$sub" = "commit" ]; then', 'if true; then'));
+    chmodSync(mutated, 0o755);
+    const result = runShim(mutated, ['log', '-n', '1'], agentEnv, repo.dir);
+    assert.match(result.stderr, /blocked/i, 'mutated shim did not catch the un-scoped -n refusal');
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-011: mutation proof — removing the cluster case lets -nm through (F2 detector)', () => {
+  const repo = makeTempGitRepo();
+  const mutated = join(repo.dir, 'mutated-git-cluster');
+  try {
+    const source = readFileSync(join(shimDir, 'git'), 'utf8');
+    assert.match(source, /\*n\*\) refuse/, 'shim lost the cluster refusal — update this test');
+    writeFileSync(mutated, source.replace('*n*) refuse ;;', '__mutation_never*) ;;'));
+    chmodSync(mutated, 0o755);
+    writeFileSync(join(repo.dir, 'f'), '1');
+    repo.git(['add', 'f']);
+    const result = runShim(mutated, ['commit', '-nm', 'mutated'], agentEnv, repo.dir);
+    assert.equal(result.status, 0, `mutated shim still refused the cluster: ${result.stderr}`);
+    assert.equal(commitCount(repo), 2);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-012: mutation proof — removing the hooksPath case lets the redirect through (F2 detector)', () => {
+  const repo = makeTempGitRepo();
+  const mutated = join(repo.dir, 'mutated-git-hooks');
+  try {
+    const source = readFileSync(join(shimDir, 'git'), 'utf8');
+    assert.match(source, /\*core\.hooksPath\*\)/, 'shim lost the hooksPath case — update this test');
+    writeFileSync(mutated, source.replace('*core.hooksPath*)', '__mutation_never_hooks__)'));
+    chmodSync(mutated, 0o755);
+    writeFileSync(join(repo.dir, 'f'), '1');
+    repo.git(['add', 'f']);
+    const result = runShim(mutated, ['-c', 'core.hooksPath=/dev/null', 'commit', '-m', 'mutated'], agentEnv, repo.dir);
+    assert.equal(result.status, 0, `mutated shim still refused hooksPath: ${result.stderr}`);
+    assert.equal(commitCount(repo), 2);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
   }
 });
 

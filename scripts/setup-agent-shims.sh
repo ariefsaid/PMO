@@ -3,6 +3,8 @@
 #
 #   scripts/setup-agent-shims.sh              install (idempotent — run once per machine)
 #   scripts/setup-agent-shims.sh --uninstall  remove exactly what install added
+#   scripts/setup-agent-shims.sh --check      report drift between the repo copies and the
+#                                             installed copies (rc 1 on drift / not installed)
 #   scripts/setup-agent-shims.sh --self-test  prove install/idempotency/uninstall and fresh-shell
 #                                             resolution inside throwaway homes (never the real one)
 #
@@ -58,6 +60,21 @@ block_content() {
     "$END"
 }
 
+# F6/F3 gate: a start marker without its end marker (hand-edited or a truncated write) means a
+# block-removal would eat every user line after it. Refuse BEFORE touching anything.
+validate_rc_files() {
+  local file rc=0
+  for file in "$zshenv" "$zprofile"; do
+    [ -f "$file" ] || continue
+    if grep -qF "$START" "$file" && ! grep -qF "$END" "$file"; then
+      echo "✗ $file has a start marker without its end marker — refusing to remove; fix or remove the block by hand" >&2
+      rc=1
+    fi
+  done
+  if [ "$rc" -eq 0 ]; then return 0; fi
+  return 1
+}
+
 ensure_block() {
   local file=$1
   [ -f "$file" ] || : > "$file"
@@ -74,11 +91,18 @@ remove_block() {
   [ -f "$file" ] || return 0
   local tmp
   tmp=$(mktemp "${file}.shims-XXXXXX")
+  # Drop the block and the blank separator line install put in front of it (buffered prev-line
+  # pattern: awk cannot unprint, so hold one line back until the next line is known).
   awk -v start="$START" -v endmark="$END" '
-    index($0, start) == 1 { skip = 1; next }
-    index($0, endmark) == 1 { skip = 0; next }
-    skip { next }
-    { print }
+    BEGIN { skip = 0; haveprev = 0 }
+    function flushprev() { if (haveprev) print prev; haveprev = 0 }
+    index($0, start) == 1 {
+      if (haveprev && prev == "") { haveprev = 0 } else { flushprev() }
+      skip = 1; next
+    }
+    skip { if (index($0, endmark) == 1) skip = 0; next }
+    { flushprev(); prev = $0; haveprev = 1 }
+    END { flushprev() }
   ' "$file" > "$tmp"
   local content
   content=$(cat "$tmp")
@@ -91,6 +115,7 @@ remove_block() {
 }
 
 install_all() {
+  validate_rc_files || return 1 # F6: before ANY mutation, so a bad marker leaves no partial state
   sync_shims
   ensure_block "$zshenv"
   ensure_block "$zprofile"
@@ -100,10 +125,35 @@ install_all() {
 }
 
 uninstall_all() {
+  validate_rc_files || return 1 # F3: refuse before removing — a stray marker protects user lines
   remove_block "$zshenv"
   remove_block "$zprofile"
   rm -rf "$shim_home"
   echo "✓ removed the agent-shims PATH block from $zshenv and $zprofile and the shim dir"
+}
+
+# Report drift between the repo copies and the installed copies (the installed shims are copies,
+# not symlinks — a repo edit is not live until a reinstall). rc 1 on drift or on not-installed.
+check_all() {
+  if [ ! -d "$shim_home" ]; then
+    echo "✗ not installed: $shim_home is missing (run without --check to install)"
+    return 1
+  fi
+  local name bad=0
+  for name in git pkill killall; do
+    if [ ! -f "$shim_home/$name" ]; then
+      echo "✗ drift: $shim_home/$name is missing"
+      bad=1
+    elif ! cmp -s "$src_dir/$name" "$shim_home/$name"; then
+      echo "✗ drift: $shim_home/$name differs from $src_dir/$name — rerun install to resync"
+      bad=1
+    fi
+  done
+  if [ "$bad" -eq 0 ]; then
+    echo "✓ installed shims match the repo copies ($shim_home)"
+    return 0
+  fi
+  return 1
 }
 
 self_test() {
@@ -176,7 +226,8 @@ self_test() {
 
 case "${1:-}" in
   --uninstall) uninstall_all ;;
+  --check) check_all ;;
   --self-test) self_test ;;
   '') install_all ;;
-  *) echo "usage: $0 [--uninstall|--self-test]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--uninstall|--check|--self-test]" >&2; exit 2 ;;
 esac
