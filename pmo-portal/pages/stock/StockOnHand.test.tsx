@@ -459,7 +459,8 @@ describe('AC-STK-032 floor: every control on the balance list still works', () =
     await screen.findByText('CEM');
     await userEvent.type(screen.getByLabelText('Search items'), 'client');
     expect(screen.getByText('CEM')).toBeInTheDocument();
-    expect(screen.queryByText('CAB')).toBeNull();
+    // The search reaches the list after a typing pause.
+    await waitFor(() => expect(screen.queryByText('CAB')).toBeNull());
   });
 
   it('each movement in the More menu opens its own new-movement route', async () => {

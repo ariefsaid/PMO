@@ -73,10 +73,6 @@ describe('AC-3285 Equipment Assets — the Equipment Officer’s job', () => {
     const crane = screen.getByText('CR-2').closest('tr') as HTMLElement;
     expect(within(crane).getByText('Rented')).toBeInTheDocument();
 
-    // Does the job: the asset opens its own record.
-    await userEvent.click(screen.getByRole('row', { name: /Crane/ }));
-    await waitFor(() => expect(screen.getByText('Asset record a2')).toBeInTheDocument());
-
     // Exports what is shown: on a wide screen the Export & import menu holds it, on a narrow one the
     // Options disclosure does — click whichever the block rendered, then its Export.
     const menu = screen.queryAllByRole('button', { name: /export & import/i })
@@ -86,5 +82,9 @@ describe('AC-3285 Equipment Assets — the Equipment Officer’s job', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     expect(exported.exportXlsx).toHaveBeenCalled();
     expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
+
+    // Does the job: the asset opens its own record.
+    await userEvent.click(screen.getByRole('row', { name: /Crane/ }));
+    await waitFor(() => expect(screen.getByText('Asset record a2')).toBeInTheDocument());
   });
 });
