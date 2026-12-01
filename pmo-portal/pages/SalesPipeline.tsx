@@ -150,7 +150,10 @@ const SalesPipeline: React.FC = () => {
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {m.hasClassification && <ListFilterChips
             defs={filterDefs}
-            values={m.workingSet as Record<string, string>}
+            values={{
+              serviceLine: m.workingSet.serviceLine ?? '', sector: m.workingSet.sector ?? '', location: m.workingSet.location ?? '',
+              awardType: m.workingSet.awardType ?? '', biddingEntity: m.workingSet.biddingEntity ?? '',
+            }}
             onChange={(next) => m.setWorkingSet((ws) => ({
               ...ws,
               serviceLine: next.serviceLine ?? '', sector: next.sector ?? '', location: next.location ?? '',
