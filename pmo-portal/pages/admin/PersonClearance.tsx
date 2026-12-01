@@ -96,7 +96,7 @@ export default function PersonClearance() {
     // #3279: the same record anatomy as every other record — a trail read from data, the header
     // band, and (rule 10) no tab bar while the checklist is the record's only section.
     <RecordShell
-      trail={[{ label: t('clearance.navLabel', 'Clearance'), href: '/clearance' }, { label: person.data.name }]}
+      trail={[{ label: t('clearance.navLabel', 'Clearance'), href: '/clearance' }, { label: person.data.code || person.data.name }]}
       header={(
         <RecordHeader name={person.data.name}
           status={summary.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void summary.refetch()} /> : summary.isPending ? <ListState variant="loading" rows={1} /> : <StatusPill variant={cleared ? 'won' : 'warn'}>{cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>} />

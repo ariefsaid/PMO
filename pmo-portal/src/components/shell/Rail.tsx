@@ -9,7 +9,7 @@ import { UserRole } from '@/types';
 import { cn } from '@/src/components/ui/cn';
 import { Icon, type IconName } from '@/src/components/ui/icons';
 import { useLeaveEnabled } from '@/src/hooks/useLeave';
-import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
+import { useClearanceMenuOn } from '@/src/hooks/useClearance';
 import { useSafetyMenuOn } from '@/src/hooks/useSafetyDays';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
@@ -337,7 +337,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
   const leaveEnabled = useLeaveEnabled(afterFirstData);
   const safetyEnabled = useSafetyMenuOn(afterFirstData);
   // #3275: clearance joins the rail only where the organisation switched its checklist on.
-  const clearanceEnabled = useOrgSwitch('clearance', afterFirstData).data === true;
+  const clearanceEnabled = useClearanceMenuOn(afterFirstData);
   const terms = useTerms();
   // The person's function (HR, safety, stock…) orders the menu by what they do daily; absent for a legacy account.
   const authCtx = useContext(AuthContext);

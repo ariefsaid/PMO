@@ -16,7 +16,7 @@ import type { Role } from '@/src/auth/AuthContext';
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as Role,
   builtInRole: 'hr_officer' as string | null,
-  may: (_action: string, _entity: string) => true,
+  may: (_action: string, _entity: string): boolean => true,
   rows: [] as unknown[],
 }));
 
