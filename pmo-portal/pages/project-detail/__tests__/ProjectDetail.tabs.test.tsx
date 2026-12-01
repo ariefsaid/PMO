@@ -154,7 +154,9 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
     expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
     expect(within(trail).getByText('Innovate HQ')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /project sections/i }));
-    expect(screen.getByTestId('project-detail-tabpanel-overview')).toHaveTextContent('Overview');
+    // The overview panel mounts with the shell's tab wiring; its content is data-driven (no static
+    // "Overview" text lives inside the panel — that word is the tab's own label).
+    expect(screen.getByTestId('project-detail-tabpanel-overview')).toHaveAttribute('aria-labelledby', 'project-detail-tab-overview');
   });
 
   it('AC-NAV-007 returns from a full project page through browser history to the filtered list', async () => {
