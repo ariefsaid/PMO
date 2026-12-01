@@ -117,11 +117,12 @@ are not surfaced** (single `noFallback` call; only its spend is reported).
 - **AC-AIO-006 [D]** *(allowlist)* Given `attempt`, `repair_attempts` and `$ai_cost_passthrough`
   on `$ai_generation`, the allowlist accepts them; a key outside the allowlist is dropped in
   production mode and throws in strict (test) mode. *Owning test: `_shared/posthogAi.test.ts`.*
-- **AC-AIO-007 [D]** *(compose)* Given a compose whose first transport attempt fails and whose
+- **AC-AIO-007 [D/V]** *(compose)* Given a compose whose first transport attempt fails and whose
   spec needed one validation repair, when it succeeds, then the compose events carry the failed
   transport attempt as an error generation and `repair_attempts = 1` on the final generation,
-  all under one compose trace id, with no prompt/spec text. *Owning test:
-  `compose-view/composeSpec.attempts.test.ts` + `compose-view/handler.telemetry.test.ts`.*
+  all under one compose trace id, with no prompt/spec text. *Owning tests:
+  `pmo-portal/src/lib/agent/composeSpec.attempts.test.ts` (V, the shared loop) +
+  `compose-view/handler.telemetry.test.ts` (D, the shipped handler's emission).*
 - **AC-AIO-008 [G]** *(dashboard tile)* Given the provisioning fragments, when the tile/call-site
   gate runs, then the retries tile resolves to the registered `$ai_generation` producer.
   *Owning test: `node scripts/check-dashboard-tiles.mjs`.*
