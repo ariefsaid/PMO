@@ -10,11 +10,12 @@ const h = vi.hoisted(() => ({
   orders: [] as Array<Record<string, unknown>>,
   acceptances: [] as Array<Record<string, unknown>>,
   tasks: [] as Array<Record<string, unknown>>,
+  disciplines: [] as Array<{ id: string; name: string }>,
   canBilling: false,
   areas: [{ id: 'north', code: 'N', name: 'North', archived_at: null }],
   groups: [],
 }));
-vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: [], isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: 'hidden' }) }));
+vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: h.disciplines, isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
   useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false }),
@@ -41,10 +42,11 @@ vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
 
 import { WorkOrdersBoard } from './WorkOrdersBoard';
+import { addBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
 
 const row = (id: string, title: string): DashboardRow => ({
   id, wo_number: id.toUpperCase(), title, status: 'Issued', project_id: 'p1', project_name: 'Site', end_date: null,
-  disciplineIds: [], progress: null, billing: null, cost: null, openSteps: 0, late: 0,
+  disciplineIds: ['d-electrical'], progress: null, billing: null, cost: null, openSteps: 0, late: 0,
 });
 const LocationProbe = () => {
   const location = useLocation();
@@ -62,6 +64,7 @@ beforeEach(() => {
   ];
   h.acceptances = [];
   h.canBilling = false;
+  h.disciplines = [{ id: 'd-electrical', name: 'Electrical' }];
   h.tasks = [
     { id: 't1', work_order_id: 'wo-1', status: 'To Do' },
     { id: 't2', work_order_id: 'wo-1', status: 'Done' },
@@ -120,6 +123,20 @@ describe('project WorkOrdersBoard', () => {
       '/projects/p1/tasks?wo=wo-1',
       '/projects/p1/tasks?wo=wo-2',
     ]);
+  });
+
+  it('AC-3283: project SPKs filter through shared chips while keeping status views', async () => {
+    const user = userEvent.setup();
+    h.rows = [
+      row('wo-1', 'Bridge work'),
+      { ...row('wo-2', 'Pump work'), disciplineIds: [] },
+    ];
+    renderBoard();
+
+    expect(screen.getByRole('tab', { name: 'Issued' })).toBeInTheDocument();
+    await addBuilderFilter(user, 'Discipline', { value: 'Electrical' });
+    expect(screen.getByText('Bridge work')).toBeInTheDocument();
+    expect(screen.queryByText('Pump work')).not.toBeInTheDocument();
   });
 
   it('keeps work-order edits reachable from the project SPK list', async () => {

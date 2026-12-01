@@ -12,7 +12,7 @@ import { AppError } from '@/src/lib/appError';
 // ── Repository-seam-backed hooks are mocked; the page is the unit under test. ──
 const { listState, mutations, pageCalls, exportAll } = vi.hoisted(() => ({
   exportAll: vi.fn(),
-  pageCalls: [] as Array<{ page: number; pageSize: number; status?: string; search?: string; projectId?: string; workOrderId?: string }>,
+  pageCalls: [] as Array<{ page: number; pageSize: number; status?: string; search?: string; projectId?: string; workOrderId?: string; overdue?: boolean }>,
   listState: {
     data: [] as Array<Record<string, unknown>>,
     isPending: false,
@@ -30,7 +30,7 @@ const { listState, mutations, pageCalls, exportAll } = vi.hoisted(() => ({
 // #1991: the status filter + search + paging run on the server; this stub plays the server so the
 // page journeys assert the goal (the user sees the narrowed rows) and the args the page sends.
 vi.mock('@/src/hooks/useIncidents', () => ({
-  useIncidentsPage: (args: { page: number; pageSize: number; status?: string; search?: string; projectId?: string; workOrderId?: string }) => {
+  useIncidentsPage: (args: { page: number; pageSize: number; status?: string; search?: string; projectId?: string; workOrderId?: string; overdue?: boolean }) => {
     pageCalls.push(args);
     const all = listState.data;
     const q = args.search?.toLowerCase();
@@ -74,6 +74,7 @@ vi.mock('@/src/auth/impersonation', () => ({
 
 import Incidents from './Incidents';
 import { IncidentsList } from './incidents/IncidentsList';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { formatDayYear } from '@/src/lib/format';
 
 const seed = [
@@ -182,6 +183,22 @@ describe('Project Issues list (AC-3283)', () => {
     const spkGroup = screen.getByRole('button', { name: /SPK-1/ });
     expect(spkGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Near Miss');
     expect(screen.getByRole('link', { name: /open near miss/i })).toHaveAttribute('href', '/incidents/i1');
+  });
+
+  it('AC-3283: the project Issues collection filters through the shared filter chips', async () => {
+    const user = userEvent.setup();
+    listState.data = [{ ...seed[0], project_id: 'p1', work_order_id: 'wo-1' }];
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/projects/p1/issues']}>
+          <IncidentsList scope={{ projectId: 'p1' }} embedded />
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: /^Add filter$/i })).toBeInTheDocument();
+    await addBuilderFilter(user, 'Due time', { value: 'Overdue' });
+    await waitFor(() => expect(pageCalls.at(-1)?.overdue).toBe(true));
   });
 });
 
