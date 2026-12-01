@@ -139,6 +139,16 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     setSelectedTaskIds((current) => (current.size === 0 ? current : new Set()));
     setBulkAction(null);
   }, []);
+  /** #3283: the work-order (SPK) filter is part of the tab's address, so a link can arrive filtered. */
+  const setWorkOrderFilter = useCallback((value: string) => {
+    clearSelection();
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === 'all') next.delete('wo');
+      else next.set('wo', value);
+      return next;
+    }, { replace: true });
+  }, [clearSelection, setSearchParams]);
   const setTaskView = useCallback((nextView: ViewMode) => {
     clearSelection();
     const next = new URLSearchParams(searchParams);
@@ -195,7 +205,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const [showArchived, setShowArchived] = useState(false);
   const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
-  const [workOrderFilter, setWorkOrderFilter] = useState('all');
+  // #3283: the work-order filter reads the address, so `?wo=` from an SPK's task list arrives applied.
+  const workOrderFilter = searchParams.get('wo') ?? 'all';
   const [searchText, setSearchText] = useState('');
   const integrationsRef = useRef<HTMLDivElement>(null);
 
@@ -595,7 +606,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         groupMode={groupMode}
         onGroupMode={setGroupMode}
         workOrderFilter={workOrderFilter}
-        onWorkOrderFilter={(value) => { setWorkOrderFilter(value); clearSelection(); }}
+        onWorkOrderFilter={setWorkOrderFilter}
         workOrderOptions={[...workOrderLabels].map(([value, label]) => ({ value, label }))}
         statusFilter={statusFilter}
         onStatusFilter={(value) => { setStatusFilter(value); clearSelection(); }}

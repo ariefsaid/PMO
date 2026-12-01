@@ -58,7 +58,8 @@ describe('applyTaskListView — the chips and the search reduce the rows', () =>
 
   it('searches a task by its name or its id, in any case, after trimming', () => {
     expect(applyTaskListView(rows, EMPTY_TASK_LIST_VIEW, '  SLAB ').map((r) => r.id)).toEqual(['a']);
-    expect(applyTaskListView(rows, EMPTY_TASK_LIST_VIEW, 'b').map((r) => r.id)).toEqual(['b']);
+    // "c" appears in one task's id and in none of the names.
+    expect(applyTaskListView(rows, EMPTY_TASK_LIST_VIEW, 'c').map((r) => r.id)).toEqual(['c']);
   });
 
   it('combines the chips: two filters narrow together, never widen', () => {
@@ -142,8 +143,9 @@ describe('sorting a column', () => {
   });
 
   it('sorts by name both ways', () => {
-    expect([...rows].sort(compareTasks('name')).map((r) => r.id)).toEqual(['b', 'c', 'a']);
-    expect([...rows].sort(compareTasks('name', 'desc')).map((r) => r.id)).toEqual(['a', 'c', 'b']);
+    // Fit out lobby < Slab pour < Snag list (the second letter decides the last two).
+    expect([...rows].sort(compareTasks('name')).map((r) => r.id)).toEqual(['b', 'a', 'c']);
+    expect([...rows].sort(compareTasks('name', 'desc')).map((r) => r.id)).toEqual(['c', 'a', 'b']);
   });
 
   it('sorts by status in the workflow order', () => {

@@ -172,13 +172,15 @@ export function workOrderSummaryFigures(
     ]
     : [];
 
-  return [
-    ...money,
-    { key: 'late', kind: 'count', label: t('all.tile.late', 'Late'), count: rows.filter((row) => row.late > 0).length, filter: LATE_VIEW },
-    ...(options.costShown
-      ? [{ key: 'over' as const, kind: 'count' as const, label: t('all.tile.over', 'Over budget'), count: rows.filter(isOverBudget).length, filter: OVER_VIEW }]
-      : []),
-  ];
+  const late: WorkOrderSummaryFigure = {
+    key: 'late', kind: 'count', label: t('all.tile.late', 'Late'),
+    count: rows.filter((row) => row.late > 0).length, filter: LATE_VIEW,
+  };
+  const over: WorkOrderSummaryFigure = {
+    key: 'over', kind: 'count', label: t('all.tile.over', 'Over budget'),
+    count: rows.filter(isOverBudget).length, filter: OVER_VIEW,
+  };
+  return [...money, late, ...(options.costShown ? [over] : [])];
 }
 
 /** The strip earns its place when it carries money or an exception (as today). */
