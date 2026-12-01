@@ -27,14 +27,18 @@ scripts/test-box.sh <branch> run  <command...>        # anything else, from the 
 
 e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-script-tests.mjs`.
 
-- **One run at a time.** Runs queue on a lock on the box; a waiting run just waits. Don't open a second
-  checkout there to skip the queue: every run shares the box's one database.
+- **Slots.** Each box has four slots: own checkout, own Supabase stack, own DB lock. A run takes the
+  first free slot (stderr prints `[test-box] slot N`), or waits until one frees. Never open your own
+  checkout on a box to skip the queue, and never run `supabase` against another slot's stack.
+- **Use the script, not a copy.** A copied wrapper misses fixes; call the repo's `scripts/test-box.sh`
+  (it pipes `scripts/test-box-remote.sh` to the box).
+- **No whole unit suite on a box:** 90+ minutes there vs about 8 on CI's split run. Pass the test files.
 - **Gate on the printed result**, not the exit code of a pipe.
 - **Ssh access** is the alias `contabo-test` (override with `PMO_TEST_BOX`). No access from your harness?
   Ask the coordinator to run it.
 - **Never** open ports, change the firewall, or put secrets or a `.env` with real keys on the box. The local
   stack's keys are the public demo keys. Need a system package? Ask the Director.
-- Cancelled a run? The remote side may keep going; it releases the lock when it ends.
+- Cancelled a run? The box ends it within about five minutes (dead-connection check) and frees its slot.
 
 ### Second box (temporary)
 
