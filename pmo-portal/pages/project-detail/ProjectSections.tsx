@@ -10,7 +10,7 @@ import { useProjectFinances } from '@/src/hooks/useProjectFinances';
 import { useProjectBilling } from '@/src/hooks/useProgressBilling';
 import {
   BudgetTab, BillingTab, ContractCascade, DocumentsTab, MaterialsTab, OrdersTab,
-  ProcurementTab, ProjectSCurve, TasksTab, WorkOrdersTab, preloadProjectTab,
+  IssuesTab, ProcurementTab, ProjectSCurve, TasksTab, WorkOrdersTab, preloadProjectTab,
 } from './lazyProjectChunks';
 import { ProjectAttention } from './ProjectAttention';
 import { useOverdueReceivables, useProjectAttention } from '@/src/hooks/useProjectPosition';
@@ -37,7 +37,7 @@ interface Props {
   overviewPending?: boolean;
 }
 
-type CountedArea = 'procurement' | 'tasks' | 'documents';
+type CountedArea = 'procurement' | 'tasks' | 'issues' | 'documents';
 type ProjectTabCounts = Partial<Record<CountedArea, number>>;
 
 function useLens(): Lens {
@@ -173,6 +173,7 @@ const AreaContent: React.FC<{ project: ProjectWithRefs; area: Exclude<Area, 'ove
     case 'budget': return <BudgetTab projectId={project.id} />;
     case 'procurement': return <ProcurementTab projectId={project.id} onCountChange={onCountChange} />;
     case 'tasks': return <TasksTab projectId={project.id} projectName={project.name} onCountChange={onCountChange} />;
+    case 'issues': return <IssuesTab projectId={project.id} onCountChange={onCountChange} />;
     case 'materials': return <MaterialsTab projectId={project.id} />;
     case 'documents': return <DocumentsTab projectId={project.id} projectCode={project.code} onCountChange={onCountChange} />;
     case 'activity': return <ProjectActivity projectId={project.id} />;
@@ -206,6 +207,7 @@ function useAreaLabels(): Record<Area, string> {
     budget: t('projectDetail.tabs.budget', 'Budget'),
     procurement: t('projectDetail.tabs.procurement', 'Procurement'),
     tasks: t('projectDetail.tabs.tasks', 'Tasks'),
+    issues: t('projectDetail.tabs.issues', 'Issues'),
     contract: t('projectDetail.tabs.contract', 'Contract'),
     materials: t('projectDetail.tabs.materials', 'Materials'),
     documents: t('projectDetail.tabs.documents', 'Documents'),
@@ -249,6 +251,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
   }, [project.id]);
   const reportProcurementCount = useCallback((count: number | null) => updateCount('procurement', count), [updateCount]);
   const reportTaskCount = useCallback((count: number | null) => updateCount('tasks', count), [updateCount]);
+  const reportIssuesCount = useCallback((count: number | null) => updateCount('issues', count), [updateCount]);
   const reportDocumentCount = useCallback((count: number | null) => updateCount('documents', count), [updateCount]);
   const currentCounts = loadedCounts.projectId === project.id ? loadedCounts.values : {};
   // A deep link to an area this role or stage doesn't have lands on the Overview (AC-PB-008, SUB-A).
@@ -260,13 +263,14 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
     });
   }, [project.id, overviewPending, panel]);
   const items: TabItem<Area>[] = areas.map((a) => {
-    if (a === 'procurement' || a === 'tasks' || a === 'documents') {
+    if (a === 'procurement' || a === 'tasks' || a === 'issues' || a === 'documents') {
       return { value: a, label: labels[a], count: currentCounts[a] ?? null, countPresentation: 'inline' };
     }
     return { value: a, label: labels[a] };
   });
   const onCountChange = panel === 'procurement' ? reportProcurementCount
     : panel === 'tasks' ? reportTaskCount
+      : panel === 'issues' ? reportIssuesCount
       : panel === 'documents' ? reportDocumentCount : undefined;
   // #1834: a tab's chunk downloads on hover, focus and pointerdown — the same
   // intent-driven preload the rail nav links use — instead of only after the

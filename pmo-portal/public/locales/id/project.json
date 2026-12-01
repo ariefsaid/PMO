@@ -923,7 +923,8 @@
     "tabs": {
       "contract": "Kontrak",
       "activity": "Aktivitas",
-      "materials": "Material"
+      "materials": "Material",
+      "issues": "Isu"
     },
     "action": {
       "chasePayment": "Tindak lanjuti pembayaran",

@@ -923,7 +923,8 @@
     "tabs": {
       "contract": "Contract",
       "activity": "Activity",
-      "materials": "Materials"
+      "materials": "Materials",
+      "issues": "Issues"
     },
     "action": {
       "chasePayment": "Chase payment",
