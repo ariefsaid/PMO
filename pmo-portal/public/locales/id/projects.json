@@ -42,6 +42,14 @@
     "selectAllRows": "Pilih semua baris",
     "emptyDefault": "Belum ada data"
   },
+  "groupBy": {
+    "label": "Kelompokkan menurut",
+    "none": "Kelompok: Tidak ada",
+    "status": "Kelompok: Status",
+    "pm": "Kelompok: PM",
+    "client": "Kelompok: Klien",
+    "noClient": "Tanpa klien"
+  },
   "budgetUsedHelp": "Pengeluaran sebagai bagian dari anggaran, sebelum pajak",
   "budgetConsumption": "{{used}} dari anggaran Aktif {{budget}} sebelum pajak",
   "filterBuilder": {

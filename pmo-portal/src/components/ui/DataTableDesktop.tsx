@@ -113,16 +113,6 @@ function RowMenuSeam({ store }: { store: SeamStore }) {
   return visible ? <span aria-hidden data-dt-seam className={ROW_MENU_SEAM_CLASS} /> : null;
 }
 
-function TableOverflowControls({ store, scrollportRef }: { store: SeamStore; scrollportRef: React.RefObject<HTMLDivElement | null> }) {
-  const { t } = useTranslation('common');
-  const visible = React.useSyncExternalStore(store.subscribe, store.get, () => false);
-  if (!visible) return null;
-  return <div className="flex justify-end gap-1 border-b border-border bg-card px-2 py-1 print:hidden">
-      <button type="button" aria-label={t('ui:table.scrollLeft', 'Scroll table left')} className="grid size-8 place-items-center rounded border border-border hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" onClick={() => scrollportRef.current?.scrollBy({ left: -320, behavior: 'smooth' })}><Icon name="chev" className="size-4 rotate-180" /></button>
-      <button type="button" aria-label={t('ui:table.scrollRight', 'Scroll table right')} className="grid size-8 place-items-center rounded border border-border hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" onClick={() => scrollportRef.current?.scrollBy({ left: 320, behavior: 'smooth' })}><Icon name="chev" className="size-4" /></button>
-    </div>;
-}
-
 // Fitting read-only tables share their page's container watch. A side panel changes
 // <main>'s width without a window resize; observing it once avoids an observer per table.
 const pageResizeWatches = new WeakMap<Element, { listeners: Set<() => void>; dispose: () => void }>();
@@ -739,8 +729,6 @@ export function DataTableDesktop<Row>({
     // `relative` makes this scroller the containing block for the absolutely-positioned
     // `sr-only` "Actions" header (not sticky, so it is otherwise unpositioned) — without it the
     // header escapes the clip and the whole page scrolls sideways (AC-TBL-OVERFLOW-001).
-    <>
-    <TableOverflowControls store={seamStore} scrollportRef={tableBranchRef} />
     <div
       ref={tableBranchRef}
       tabIndex={0}
@@ -936,6 +924,5 @@ export function DataTableDesktop<Row>({
         </tfoot>}
       </table>
     </div>
-    </>
   );
 }
