@@ -758,21 +758,23 @@ export function breadcrumbForPath(
         ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
         : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }; // i18n-exempt: fallback label is replaced from i18nKey at render
     if (taskTrail?.projectId) {
+      const wo = taskTrail.workOrder;
       const tasksHref = taskTrail.workOrderId
         ? `/work-orders/${taskTrail.workOrderId}/tasks`
         : `/projects/${taskTrail.projectId}/tasks`;
       return [
         { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
         ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
-        ...(taskTrail.workOrder?.label ? [{ label: taskTrail.workOrder.label, href: `/work-orders/${taskTrail.workOrder.id}`, onClick: () => navigate?.(`/work-orders/${taskTrail.workOrder.id}`) }] : []),
+        ...(wo?.label ? [{ label: wo.label, href: `/work-orders/${wo.id}`, onClick: () => navigate?.(`/work-orders/${wo.id}`) }] : []),
         { label: 'Tasks', i18nKey: 'projectDetail.tabs.tasks', href: tasksHref, onClick: () => navigate?.(tasksHref) }, // i18n-exempt: translated at render
         taskCrumb,
       ];
     }
     if (taskTrail?.meetingId) {
+      const meeting = taskTrail.meeting;
       return [
         { label: MODULES.find((module) => module.path === '/meetings')?.label ?? 'Meetings', i18nKey: 'shell.nav.meetings', href: '/meetings', onClick: () => navigate?.('/meetings') }, // i18n-exempt: translated at render
-        ...(taskTrail.meeting ? [{ label: taskTrail.meeting.title, href: `/meetings/${taskTrail.meeting.id}`, onClick: () => navigate?.(`/meetings/${taskTrail.meeting.id}`) }] : []),
+        ...(meeting ? [{ label: meeting.title, href: `/meetings/${meeting.id}`, onClick: () => navigate?.(`/meetings/${meeting.id}`) }] : []),
         taskCrumb,
       ];
     }

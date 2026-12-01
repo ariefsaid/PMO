@@ -69,9 +69,9 @@ const TaskDetail: React.FC = () => {
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const { data: milestones } = useMilestones(projectId || undefined);
-  const { data: taskGroups } = useTaskGroups(projectId || undefined);
-  const { data: workOrders } = useProjectWorkOrders(projectId || undefined);
+  const { data: milestones } = useMilestones(projectId);
+  const { data: taskGroups } = useTaskGroups(projectId);
+  const { data: workOrders } = useProjectWorkOrders(projectId);
 
   const {
     create,

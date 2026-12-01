@@ -9,7 +9,7 @@ import { useMilestones } from '@/src/hooks/useMilestones';
 import { useTaskGroups } from '@/src/hooks/useTaskGroups';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useTask, useTaskMutations, useTasks } from '@/src/hooks/useTasks';
-import type { MyTaskRow } from '@/src/hooks/useMyTasks';
+import type { MyTask } from '@/src/hooks/useMyTasks';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import { recordLinkOf } from '@/src/lib/db/tasks';
 import { classifyExternalError, IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
@@ -20,7 +20,7 @@ import TaskRecordDrawer from '@/pages/project-detail/tabs/TaskRecordDrawer';
 
 export interface MyTasksDrawerHostProps {
   taskId: string;
-  fallbackRow?: MyTaskRow;
+  fallbackRow?: MyTask;
   sourceIssueId?: string | null;
   onSelectTask: (taskId: string) => void;
   onClose: () => void;
@@ -49,9 +49,9 @@ export const MyTasksDrawerHost: React.FC<MyTasksDrawerHostProps> = ({
   const projectId = task?.project_id ?? '';
 
   const projectTasksQuery = useTasks(projectId, { enabled: Boolean(projectId) });
-  const { data: milestones } = useMilestones(projectId || undefined);
-  const { data: taskGroups } = useTaskGroups(projectId || undefined);
-  const { data: workOrders } = useProjectWorkOrders(projectId || undefined);
+  const { data: milestones } = useMilestones(projectId);
+  const { data: taskGroups } = useTaskGroups(projectId);
+  const { data: workOrders } = useProjectWorkOrders(projectId);
 
   const route = useTaskRouteState(projectId);
   const routeKnown = route !== 'unknown';
