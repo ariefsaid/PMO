@@ -12,7 +12,7 @@
  *   The capture affordance moved from per-phase trigger buttons (old stacked layout)
  *   to the Files tab's LedgerCaptureRow (one capture row, pre-selects next type).
  *   System # and External ref are now columns in the ledger DataTable, not RecordCard fields.
- *   The activity timeline lives on the Timeline tab.
+ *   The activity timeline lives on the Overview tab.
  *
  * Cases used:
  *   CAPTURE: SP2401-004 "DC/AC Cabling & Balance of System" (id …000000000004).
@@ -28,7 +28,7 @@
  *
  * Goal-oracle per AC-PR-020 (unchanged):
  *   1. New record appears in the Files ledger with BOTH system number AND external reference.
- *   2. Activity timeline (Timeline tab) gains at least one new event after capture.
+ *   2. Activity timeline (Overview tab) gains at least one new event after capture.
  *   3. When an advance action is available and clicked, the case status updates — all on
  *      one page (no navigation).
  *
@@ -124,8 +124,8 @@ test('AC-PR-020 capture a record via Files-tab ledger — system # + external re
   await expect(ledger.getByText('System #')).toBeVisible({ timeout: 5_000 });
   await expect(ledger.getByText('External ref')).toBeVisible({ timeout: 5_000 });
 
-  // ── Step 6: Navigate back to Timeline tab — confirm activity grew ─────────────
-  const timelineTab = page.getByRole('tab', { name: /^Timeline/ });
+  // ── Step 6: Navigate back to Overview tab — confirm activity grew ─────────────
+  const timelineTab = page.getByRole('tab', { name: /^Overview/ });
   await timelineTab.click();
 
   // React Query cache is invalidated after capture → the detail bundle refetches

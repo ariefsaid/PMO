@@ -8,8 +8,12 @@
     "scrollRight": "Scroll tabs right"
   },
   "table": {
-    "scrollLeft": "Scroll table left",
-    "scrollRight": "Scroll table right"
+    "columns": "Columns",
+    "resetColumns": "Reset columns",
+    "group": "Group",
+    "exportImport": "Export & import",
+    "options": "Options",
+    "summary": "Summary"
   },
   "pageSave": {
     "save": "Save",
@@ -17,5 +21,12 @@
   },
   "errorBoundary": {
     "more": "More recovery options"
+  },
+  "recordShell": {
+    "trail": "Record trail",
+    "back": "Back",
+    "overview": "Overview",
+    "openFullPage": "Open full page",
+    "updated": "Updated {{when}}"
   }
 }
