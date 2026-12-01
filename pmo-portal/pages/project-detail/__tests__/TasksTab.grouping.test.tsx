@@ -129,6 +129,20 @@ describe('TasksTab grouping (AC-DEL-010)', () => {
     expect(screen.queryByText('Bridge task')).not.toBeInTheDocument();
   });
 
+  it('AC-3283: the open-task overview link filters mine to every non-Done task', () => {
+    tasksState.data = [
+      { id: 'open', project_id: 'p1', work_order_id: 'wo-1', milestone_id: null, name: 'Open SPK task', status: 'To Do', assignee_id: 'pm-1', start_date: null, end_date: null, created_at: '', assignee: null, dependencies: [] },
+      { id: 'done', project_id: 'p1', work_order_id: 'wo-1', milestone_id: null, name: 'Done SPK task', status: 'Done', assignee_id: 'pm-1', start_date: null, end_date: null, created_at: '', assignee: null, dependencies: [] },
+      { id: 'someone', project_id: 'p1', work_order_id: 'wo-2', milestone_id: null, name: 'Other assignee task', status: 'To Do', assignee_id: 'other', start_date: null, end_date: null, created_at: '', assignee: null, dependencies: [] },
+    ];
+    render$('/projects/p1/tasks?scope=mine&status=open');
+
+    expect(screen.getByRole('combobox', { name: 'Filter by status' })).toHaveValue('open');
+    expect(screen.getByText('Open SPK task')).toBeInTheDocument();
+    expect(screen.queryByText('Done SPK task')).not.toBeInTheDocument();
+    expect(screen.queryByText('Other assignee task')).not.toBeInTheDocument();
+  });
+
   it('AC-DEL-010: T1,T2 render under an M1 heading; T3 under M2; T4 under a trailing "Ungrouped" section', () => {
     const m1: MilestoneWithProgress = {
       id: 'm1', project_id: 'p1', name: 'Engineering design', sort_order: 0,

@@ -160,7 +160,7 @@ describe('work-order panel', () => {
 });
 
 describe('project panel', () => {
-  it('shows the ratio of sums, the counted line and each work order row', () => {
+  it('shows the ratio of sums, the counted line and a filtered SPK count', () => {
     const a = row({ workOrderId: 'a', woNumber: 'WO-A', ev: '200.00', ac: '100.00', pv: '100.00' });
     const b = row({ workOrderId: 'b', woNumber: 'WO-B', ev: '500.00', ac: '1000.00', pv: '1000.00' });
     const d = row({ workOrderId: 'd', woNumber: 'WO-D', status: 'Draft' });
@@ -168,7 +168,8 @@ describe('project panel', () => {
     wrap(<ProjectPerformance projectId="p" />);
     expect(screen.getByTestId('project-performance-cpi-value').textContent).toBe('0.64');
     expect(screen.getByTestId('project-performance-counted').textContent).toMatch(/^2 work orders counted, 1 left out/);
-    expect(screen.getByTestId('project-performance-row-a').textContent).toContain('2.00');
+    expect(screen.getByRole('link', { name: '2 SPKs in performance' })).toHaveAttribute('href', '/projects/p/orders?status=performance');
+    expect(screen.queryByTestId('project-performance-row-a')).toBeNull();
     expect(screen.queryByTestId('project-performance-row-d')).toBeNull();
     expect(screen.getByTestId('project-performance-asof')).toBeTruthy();
   });
