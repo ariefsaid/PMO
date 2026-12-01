@@ -133,7 +133,8 @@ describe('the summary strip', () => {
     const applied: (TaskStatus | 'all')[] = [];
     const config = taskSummaryConfig(rows, tStatus, { activeStatus: 'all', onStatus: (status) => applied.push(status) });
     const exceptions = config.exceptions ?? [];
-    expect(exceptions.map((figure) => figure.label)).toEqual([...TASK_SUMMARY_STATUSES]);
+    expect(exceptions.map((figure) => figure.key)).toEqual([...TASK_SUMMARY_STATUSES]);
+    expect(exceptions.every((figure) => Boolean(figure.label))).toBe(true);
     expect(exceptions.map((figure) => figure.value)).toEqual([0, 1, 1, 1]);
     exceptions.find((figure) => figure.key === 'Done')?.onClick?.();
     expect(applied).toEqual(['Done']);

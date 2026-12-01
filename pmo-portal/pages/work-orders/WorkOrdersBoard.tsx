@@ -1,13 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, Icon, DataTable, ListPage, ProgressBar, StatusPill, cycleSort, sortTableRows, useColumnVisibility, useUrlFilters,
-  type Column, type PaginationState, type SortState,
+  Button, buttonClasses, Icon, DataTable, ListPage, ProgressBar, StatusPill, cycleSort, sortTableRows,
+  useColumnVisibility, useUrlFilters,
+  type Column, type SortState,
 } from '@/src/components/ui';
+import type { PaginationState } from '@/src/components/ui/PaginationFooter';
 import { Filters } from '@/src/components/reui/filters/filters';
 import { ExportButton } from '@/src/components/export/ExportButton';
 import { useTerms } from '@/src/lib/i18n/terms';
@@ -23,7 +25,8 @@ import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoic
 import { dropBlankColumns } from '@/src/components/ui/dataTableColumns';
 import {
   ALL_VIEW, WORK_ORDERS_LIST_ID, applyWorkOrderListView, workOrderDisciplines, workOrderFilterFields,
-  workOrderImportProject, workOrderProjects, workOrderSummaryConfig, workOrderViewOptions, EMPTY_WORK_ORDER_LIST_VIEW,
+  workOrderImportProject, workOrderProjects, workOrderSortValue, workOrderSummaryConfig, workOrderViewOptions,
+  EMPTY_WORK_ORDER_LIST_VIEW,
 } from './workOrdersListView';
 import { builderLabels } from '../projects/ProjectFilterBuilder';
 
