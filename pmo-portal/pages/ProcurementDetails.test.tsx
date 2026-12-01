@@ -419,9 +419,9 @@ const paidProcurement = {
 // `tab` deep-links a panel so a test can land on the tab that owns the content it
 // asserts (line items / documents / supplier quotes). Goals unchanged — only the journey
 // step "land on the owning tab" is made explicit (the content moved behind a tab).
-const renderPage = (id = 'proc-001', tab?: string, query = '') =>
+const renderPage = (id = 'proc-001', tab?: string, query = '', initialEntries?: string[]) =>
   render(
-    <MemoryRouter initialEntries={[`/procurement/${id}${tab ? `/${tab}` : ''}${query}`]}>
+    <MemoryRouter initialEntries={initialEntries ?? [`/procurement/${id}${tab ? `/${tab}` : ''}${query}`]}>
       <Routes>
         <Route path="/procurement/:procurementId" element={<ProcurementDetails />} />
         <Route path="/procurement/:procurementId/:tab" element={<ProcurementDetails />} />
@@ -444,8 +444,20 @@ it('AC-PURCHASE-READ lets the procurement manager inspect another manager’s or
   expect(screen.getByRole('heading', { name: orderedProcurement.title })).toBeInTheDocument();
   expect(screen.getByText('PO-2601100001')).toBeInTheDocument();
   expect(screen.getAllByText('VQ-2601100001').length).toBeGreaterThan(0);
+  const trail = screen.getByRole('navigation', { name: 'Record trail' });
+  expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+  expect(within(trail).getByText('HQ Fit-Out')).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: /^Overview/ })).toBeInTheDocument();
+  expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /procurement sections/i }));
   expect(screen.getByText('GR-2601100001')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /edit|approve|order|record|add/i })).not.toBeInTheDocument();
+});
+
+it('AC-NAV-007 returns from a full procurement page through browser history', async () => {
+  navigate.mockClear();
+  renderPage('proc-001', undefined, '', ['/procurement?status=Requested&q=Workstations', '/procurement/proc-001']);
+  await userEvent.click(screen.getByRole('button', { name: /Back to Procurement/i }));
+  expect(navigate).toHaveBeenCalledWith(-1);
 });
 
 it.each(['Approved', 'Rejected', 'Ordered'] as const)('JOB-PU4-READ named decider retains status after %s without ordering rights', (status) => {
@@ -454,7 +466,7 @@ it.each(['Approved', 'Rejected', 'Ordered'] as const)('JOB-PU4-READ named decide
   detailState.data = { ...orderedProcurement, status, approved_by_id: status === 'Rejected' ? null : 'u-alice', statusEvents: status === 'Rejected' ? [{ id: 'decision', procurement_id: 'proc-001', from_status: 'Requested', to_status: 'Rejected', actor_id: 'u-alice', notes: null, created_at: '2026-06-05T00:00:00Z', org_id: 'org-1' }] : [], requested_by_id: 'other-requester', project: { ...baseProcurement.project, project_manager_id: 'other-manager' }, approvalRoute: { procurementId: 'proc-001', route: 'project', reason: 'within_budget', approvers: [{ id: 'u-alice', fullName: 'Alice' }], requestAmount: 50000, lineBudget: 100000, lineUsed: 50000 } };
   renderPage();
   expect(screen.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', status);
-  expect(screen.getByRole('tab', { name: /^Timeline/ })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: /^Overview/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /edit|approve|order|record|add/i })).not.toBeInTheDocument();
 });
 

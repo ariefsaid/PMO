@@ -176,7 +176,14 @@ const ProjectDetail: React.FC = () => {
   // breadcrumb reads the same context via App.tsx's `contextualListReturnNavigation`.
   const { returnToList } = useListReturn({ list: 'projects' });
   const { returnToList: returnToSales } = useListReturn({ list: 'sales' });
-  const goBack = () => isPipelineRecord ? returnToSales('sales') : returnToList('projects');
+  const goBack = () => {
+    if (location.key !== 'default') {
+      navigate(-1);
+      return;
+    }
+    if (isPipelineRecord) returnToSales('sales');
+    else returnToList('projects');
+  };
 
   const openEditProject = () => setEditOpen(true);
   const closeEditProject = () => setEditOpen(false);
@@ -262,10 +269,17 @@ const ProjectDetail: React.FC = () => {
     <ProjectMoneyScopeContext.Provider value={moneyInScope}>
     <div>
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
-      <BackBar label={isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects')} phoneOnly onBack={goBack} />
       {!isPipelineRecord && showsOverview && <ProjectPerformancePrefetch projectId={project.id} />}
       <ProjectStatementCatalogueProvider projectId={project.id} enabled={showsOverview && moneyInScope && may('view', 'salesInvoice')}>
-        <ProjectSections project={project} area={area} setArea={setArea} isPipeline={isPipelineRecord} header={header} overviewPending={overview.isLoading} />
+        <ProjectSections
+          project={project}
+          area={area}
+          setArea={setArea}
+          isPipeline={isPipelineRecord}
+          header={header}
+          back={{ label: isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects'), onBack: goBack }}
+          overviewPending={overview.isLoading}
+        />
       </ProjectStatementCatalogueProvider>
       {primaryActionAllowed && <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} mobileBar />}
       {editOpen && (
