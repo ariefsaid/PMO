@@ -9,6 +9,7 @@ import ExcelJS from 'exceljs';
 import { randomUUID } from 'node:crypto';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 import { need, ok, runId, serviceClient } from './support/jobFixtures';
+import { orgDay } from './support/orgDay';
 
 test.setTimeout(240_000);
 
@@ -45,7 +46,7 @@ test('JOB-A3 a project manager groups Issues by SPK and imports the project\'s S
       status: 'Issued', issued_at: new Date().toISOString(), order_value: 1000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD',
     }));
     incidentId = need('project incident', await svc.from('incident_reports').insert({
-      org_id: org.id, project_id: projectId, work_order_id: existingOrderId, incident_date: new Date().toISOString().slice(0, 10),
+      org_id: org.id, project_id: projectId, work_order_id: existingOrderId, incident_date: await orgDay(),
       type: 'Safety', severity: 'Low', status: 'Open', description: `${run} guardrail follow-up`,
     }).select('id').single()).id;
 
