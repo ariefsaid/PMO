@@ -21,6 +21,11 @@ const doc = (n: number, over: Record<string, unknown> = {}) => ({
   warehouse: { code: 'SITE-A', name: 'Site A' }, to_warehouse: null, project: { name: 'Tower A' }, author: { full_name: 'Eka Engineer' }, ...over,
 });
 
+const renderPageAt = (path: string) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter initialEntries={[path]}><StockDocuments /></MemoryRouter></ToastProvider></QueryClientProvider>);
+};
+
 const renderPage = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter><StockDocuments /></MemoryRouter></ToastProvider></QueryClientProvider>);
@@ -87,11 +92,14 @@ describe('StockDocuments (AC-STK-032)', () => {
     expect(screen.getByText('Showing 51 of 51')).toBeInTheDocument();
   });
 
-  it('the kind filter reaches the list call', async () => {
-    renderPage();
+  it('the kind chip reaches the list call (#3285: filters are chips and pills on the list block)', async () => {
+    // The URL is the working set: a chip writes this key, so a link that carries it narrows the same list.
+    renderPageAt('/stock/documents?kind=receive');
     await screen.findByText('ISS-1');
-    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'receive');
     await vi.waitFor(() => expect(documents.list.mock.calls.at(-1)?.[0]).toMatchObject({ kind: 'receive' }));
+    // The chip builder is the one control, and it shows the active chip.
+    expect(screen.getByRole('button', { name: /^Add filter$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument();
   });
 
   it('the register reads newest movement first, and same-day documents by number', async () => {

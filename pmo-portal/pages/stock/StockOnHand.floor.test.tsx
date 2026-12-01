@@ -102,7 +102,7 @@ describe('stock on hand floor controls', () => {
     render(
       <QueryClientProvider client={qc}>
         <ToastProvider>
-          <MemoryRouter initialEntries={['/stock']}>
+          <MemoryRouter initialEntries={['/stock?warehouse=w2']}>
             <LocationProbe />
             <Routes><Route path="/stock" element={<StockOnHand />} /></Routes>
           </MemoryRouter>
@@ -110,7 +110,8 @@ describe('stock on hand floor controls', () => {
       </QueryClientProvider>,
     );
     await screen.findByText('CEM');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Warehouse' }), 'w2');
+    // #3285: a warehouse is a chip in the URL working set, and the balances read follows it.
+    expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveAttribute('data-search', '?warehouse=w2');
     await waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ warehouseId: 'w2' }));
   });
@@ -131,7 +132,7 @@ describe('stock on hand floor controls', () => {
     );
     await screen.findByText('CEM');
     expect(screen.queryByText('CAB')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Show zero balances' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Show zero balances' }));
     expect(await screen.findByText('CAB')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveAttribute('data-search', '?zero=1');
     await waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ includeZero: true }));

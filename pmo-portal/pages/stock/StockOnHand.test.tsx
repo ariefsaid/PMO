@@ -37,6 +37,10 @@ const renderPage = (role: Role = 'Project Manager', viewAs: Role | null = null) 
   return render(<QueryClientProvider client={qc}><ToastProvider><MemoryRouter><StockOnHand /></MemoryRouter></ToastProvider></QueryClientProvider>);
 };
 
+/** The list opened on a working-set URL (the chips and view pills write these keys). */
+const renderAt = (path: string) =>
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ToastProvider><MemoryRouter initialEntries={[path]}><StockOnHand /></MemoryRouter></ToastProvider></QueryClientProvider>);
+
 /** The movement form's own route, reduced to the kind it opened for. */
 const NewMovementPage: React.FC = () => {
   const { kind } = useParams<{ kind: string }>();
@@ -242,7 +246,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     renderPage();
     await screen.findByText('CEM');
     expect(screen.getByText('CAB')).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText('Below reorder level'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Below reorder level' }));
     expect(screen.getByText('CAB')).toBeInTheDocument();
     expect(screen.queryByText('CEM')).not.toBeInTheDocument();
   });
@@ -251,7 +255,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     reorder.worklist.mockResolvedValue([{ itemId: 'i9', itemCode: 'NEW', itemName: 'Never stocked', unitCode: 'm', warehouseId: 'w1', warehouseCode: 'SITE-A', qtyOnHand: '0', reorderLevel: '10', reorderQuantity: null }]);
     renderPage();
     await screen.findByText('CEM');
-    await userEvent.click(screen.getByLabelText('Below reorder level'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Below reorder level' }));
     expect(await screen.findByText('NEW')).toBeInTheDocument();
     expect(screen.queryByText('CEM')).not.toBeInTheDocument();
   });
@@ -262,7 +266,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
     reports.onHand.mockResolvedValue([]);            // no balance rows: both lines are the synthetic worklist copy
     reorder.worklist.mockResolvedValue([tagged, plain]);
     renderPage();
-    await userEvent.click(screen.getByLabelText('Below reorder level'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Below reorder level' }));
     expect(await screen.findByText('NEW')).toBeInTheDocument();
     expect(screen.getByText('PLN')).toBeInTheDocument();
     // Both lines are the synthetic worklist copy; only the configured one carries the tag, as data.
@@ -304,7 +308,7 @@ describe('StockOnHand (AC-STK-032 states, AC-STK-020 cost by data)', () => {
   it('FR-STK-040 with nothing below its level the filter says so instead of showing every balance', async () => {
     renderPage();
     await screen.findByText('CEM');
-    await userEvent.click(screen.getByLabelText('Below reorder level'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Below reorder level' }));
     expect(screen.queryByText('CEM')).not.toBeInTheDocument();
     expect(screen.getByText('Nothing matches')).toBeInTheDocument();
   });
@@ -362,8 +366,8 @@ describe('C13/C18 the balance list says what it counts, at both widths', () => {
     })));
     renderPage();
     const cards = await screen.findByTestId('dt-card-branch');
-    expect(screen.getByRole('checkbox', { name: 'Below reorder level' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Show zero balances' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Below reorder level' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Show zero balances' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Warehouse' })).toBeInTheDocument();
     expect(screen.getByLabelText('Search items')).toBeInTheDocument();
 
@@ -443,12 +447,13 @@ describe('AC-STK-032 floor: every control on the balance list still works', () =
   it('PC25 filters the balances to one item tag, and the search also finds a tag by its name', async () => {
     const cable = { ...row, itemId: 'i2', itemCode: 'CAB', itemName: 'Cable 4mm' };
     reports.onHand.mockResolvedValue([{ ...row, tagName: 'Client supplied' }, cable]);
+    // #3285: the tag is a chip in the URL working set; the search still finds a tag by its name.
+    const tagged = renderAt('/stock?tag=Client%20supplied');
+    expect(await screen.findByText('CEM')).toBeInTheDocument();
+    expect(screen.queryByText('CAB')).toBeNull();
+    tagged.unmount();
     renderPage();
     await screen.findByText('CEM');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tag' }), 'Client supplied');
-    expect(screen.getByText('CEM')).toBeInTheDocument();
-    expect(screen.queryByText('CAB')).toBeNull();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tag' }), '');
     await userEvent.type(screen.getByLabelText('Search items'), 'client');
     expect(screen.getByText('CEM')).toBeInTheDocument();
     expect(screen.queryByText('CAB')).toBeNull();

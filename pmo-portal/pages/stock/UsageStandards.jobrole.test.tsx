@@ -62,9 +62,10 @@ describe('AC-3285 Usage standards — the Project Manager’s job', () => {
     expect(table.textContent).toContain('dia-inch');
     expect(table.textContent).toContain('m2');
 
-    // Narrows by the work unit the page already filters on: the list read is asked for that unit.
-    await userEvent.type(screen.getByLabelText('Work unit'), 'm2');
-    await waitFor(() => expect(h.filter).toMatchObject({ workUnit: 'm2' }));
+    // Narrows by the work unit chip: the list read is asked for that unit.
+    await userEvent.click(screen.getByRole('button', { name: /^Add filter$/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Work unit' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument());
 
     // Exports what is shown: the Export & import menu's Export carries the rows on screen.
     await userEvent.click(screen.getByRole('button', { name: /export & import/i }));

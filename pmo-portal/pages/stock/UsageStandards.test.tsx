@@ -29,6 +29,7 @@ import UsageStandards from './UsageStandards';
 
 const std = (over: Record<string, unknown> = {}) => ({ id: 's1', itemId: 'i1', workUnit: 'dia-inch', boqCodePrefix: 'WLD', qtyPerUnit: '0.050000', marginPct: '10.00', archivedAt: null, ...over });
 const renderPage = () => render(<MemoryRouter><ToastProvider><UsageStandards /></ToastProvider></MemoryRouter>);
+const renderPageAt = (path: string) => render(<MemoryRouter initialEntries={[path]}><ToastProvider><UsageStandards /></ToastProvider></MemoryRouter>);
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -65,11 +66,14 @@ describe('usage standards screen (#2577)', () => {
     expect(screen.queryByText('No lines')).not.toBeInTheDocument();
   });
 
-  it('FR-CUS-004 the filters feed the list query and start again at page one', async () => {
+  it('FR-CUS-004 the filters feed the list query and start again at page one (#3285: they are chips now)', async () => {
     renderPage();
     expect(h.filter).toMatchObject({ includeArchived: false, page: 0 });
-    await userEvent.type(screen.getByLabelText('Work unit'), 'd');
-    expect(h.filter).toMatchObject({ workUnit: 'd', page: 0 });
+    // A chip writes the page's URL working set, and the list read takes it from there.
+    renderPageAt('/stock/usage-standards?unit=d');
+    await vi.waitFor(() => expect(h.filter).toMatchObject({ workUnit: 'd', page: 0 }));
+    expect(screen.getAllByRole('button', { name: /^Add filter$/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /remove filter/i }).length).toBeGreaterThan(0);
   });
 
   it('AC-CUS-011 an Engineer reads the list but has no way to add, edit or archive', () => {

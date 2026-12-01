@@ -67,10 +67,10 @@ beforeEach(() => {
 describe('R2 — on-hand filters live in the URL', () => {
   it('a refresh of ?warehouse=w1&zero=1 reopens that warehouse with zero balances shown', async () => {
     renderPage('/stock?warehouse=w1&zero=1');
-    // The warehouse options arrive with the first read; the select shows w1 once they exist.
+    // The chip builder carries the warehouse and the zero view pill is the selected one.
     await screen.findByText('CEM');
-    expect(screen.getByRole('combobox', { name: 'Warehouse' })).toHaveValue('w1');
-    expect(screen.getByRole('checkbox', { name: 'Show zero balances' })).toBeChecked();
+    expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Show zero balances' })).toHaveAttribute('aria-selected', 'true');
     await vi.waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ warehouseId: 'w1', includeZero: true }));
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?warehouse=w1&zero=1');
   });
@@ -79,7 +79,7 @@ describe('R2 — on-hand filters live in the URL', () => {
     const user = userEvent.setup();
     renderPage('/stock');
     await screen.findByText('CEM');
-    await user.click(screen.getByRole('checkbox', { name: 'Below reorder level' }));
+    await user.click(screen.getByRole('tab', { name: 'Below reorder level' }));
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?belowReorder=1');
     expect(reorder.worklist).toHaveBeenCalled();
   });
@@ -94,17 +94,18 @@ describe('R2 — on-hand filters live in the URL', () => {
 });
 
 describe('floor: the balance filters and the item drill still work', () => {
-  it('choosing a warehouse writes it into the URL and the balances read', async () => {
+  it('a warehouse chip in the URL narrows the balances read (#3285: the chip is the control)', async () => {
     master.listWarehouses.mockResolvedValue([
       { id: 'w1', code: 'SITE-A', name: 'Site A', kind: 'site', archived_at: null },
       { id: 'w2', code: 'SITE-B', name: 'Site B', kind: 'site', archived_at: null },
     ]);
-    const user = userEvent.setup();
-    renderPage('/stock');
+    renderPage('/stock?warehouse=w2');
     await screen.findByText('CEM');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Warehouse' }), 'w2');
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?warehouse=w2');
     await vi.waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ warehouseId: 'w2' }));
+    // The one chip builder carries the choice, with a Remove filter control on the chip.
+    expect(screen.getByRole('button', { name: /^Add filter$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /remove filter/i })).toBeInTheDocument();
   });
 
   it('ticking Show zero balances writes zero=1 and the zero balance arrives', async () => {
@@ -114,7 +115,7 @@ describe('floor: the balance filters and the item drill still work', () => {
     renderPage('/stock');
     await screen.findByText('CEM');
     expect(screen.queryByText('CAB')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('checkbox', { name: 'Show zero balances' }));
+    await user.click(screen.getByRole('tab', { name: 'Show zero balances' }));
     expect(await screen.findByText('CAB')).toBeInTheDocument();
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?zero=1');
     await vi.waitFor(() => expect(reports.onHand.mock.calls.at(-1)?.[0]).toMatchObject({ includeZero: true }));
@@ -126,14 +127,15 @@ describe('floor: the balance filters and the item drill still work', () => {
     expect(link).toHaveAttribute('href', '/stock/ledger?item=i1');
   });
 
-  it('the filter words toggle their box, so the small box is not the only target', async () => {
+  it('the two named views are pills beside All, and each writes its own URL key (#3285)', async () => {
     const user = userEvent.setup();
     renderPage('/stock');
     await screen.findByText('CEM');
-    await user.click(screen.getByText('Below reorder level'));
-    expect(screen.getByRole('checkbox', { name: 'Below reorder level' })).toBeChecked();
+    await user.click(screen.getByRole('tab', { name: 'Below reorder level' }));
+    expect(screen.getByRole('tab', { name: 'Below reorder level' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?belowReorder=1');
-    await user.click(screen.getByText('Show zero balances'));
-    expect(screen.getByRole('checkbox', { name: 'Show zero balances' })).toBeChecked();
+    await user.click(screen.getByRole('tab', { name: 'Show zero balances' }));
+    expect(screen.getByRole('tab', { name: 'Show zero balances' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?zero=1');
   });
 });
