@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListState, PageHeader } from '@/src/components/ui';
+import { SearchMini } from '@/src/components/ui/TableControls';
 import { BillingPlanLink } from '@/src/components/finance/BillingPlanLink';
 import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
 import { StatusPill } from '@/src/components/ui/StatusPill';
@@ -89,8 +90,23 @@ const BillingBoard: React.FC = () => {
   const projectId = wantedProject && projectOptions.some((o) => o.value === wantedProject) ? wantedProject : null;
   const filtered = useBillingBoard(projectId, projectId !== null);
   const query = projectId ? filtered : all;
-  const columns = useMemo(() => groupBoard(query.data?.rows ?? []), [query.data]);
+  const search = params.get('q') ?? '';
+  const rows = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase();
+    const loaded = query.data?.rows ?? [];
+    if (!needle) return loaded;
+    return loaded.filter((row) =>
+      row.projectName.toLocaleLowerCase().includes(needle)
+      || (row.woNumber ?? '').toLocaleLowerCase().includes(needle));
+  }, [query.data, search]);
+  const columns = useMemo(() => groupBoard(rows), [rows]);
   const total = columns.reduce((n, c) => n + c.cards.length, 0);
+
+  const setSearch = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set('q', value); else next.delete('q');
+    setParams(next, { replace: true });
+  };
 
   const setProject = (value: string | null) => {
     const next = new URLSearchParams(params);
@@ -105,17 +121,29 @@ const BillingBoard: React.FC = () => {
         count={query.isSuccess ? total : undefined}
         action={<BillingPlanLink />}
       />
-      <div className="mb-4 max-w-sm">
-        <Combobox
-          label={t('billingBoard.filterProject', 'Project')}
-          value={projectId}
-          selectedOption={projectOptions.find((o) => o.value === projectId) ?? null}
-          onChange={(v) => setProject(v)}
-          loadOptions={() => Promise.resolve(projectOptions)}
-          placeholder={t('billingBoard.allProjects', 'All projects')}
-          noun={t('billingBoard.projectNoun', 'project')}
-          clearable
-          onClear={() => setProject(null)}
+      <div className="mb-4 flex max-w-2xl flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1 sm:max-w-sm">
+          <Combobox
+            label={t('billingBoard.filterProject', 'Project')}
+            value={projectId}
+            selectedOption={projectOptions.find((o) => o.value === projectId) ?? null}
+            onChange={(v) => setProject(v)}
+            loadOptions={() => Promise.resolve(projectOptions)}
+            placeholder={t('billingBoard.allProjects', 'All projects')}
+            noun={t('billingBoard.projectNoun', 'project')}
+            clearable
+            onClear={() => setProject(null)}
+          />
+        </div>
+        <SearchMini
+          placeholder={t('billingBoard.search', 'Search claims…')}
+          aria-label={t('billingBoard.searchAria', 'Search claims')}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          searchSurface="billing-board"
+          module="finance"
+          resultCount={total}
+          containerClassName="min-w-0 flex-1 sm:w-64"
         />
       </div>
       {query.isPending && <ListState variant="loading" shape="cards" rows={3} />}

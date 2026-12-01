@@ -1,4 +1,5 @@
 import type { Column } from '@/src/components/ui';
+import type React from 'react';
 
 /**
  * The list-block contract (#3277 rule 2–3, ticket #3286).
@@ -57,10 +58,14 @@ export interface ListBlockGroupDefinition<Row> {
   /** '' / 'none' = no grouping. */
   value: string;
   label: string;
+  /** True on the grouping the list is showing now (the block renders it as chosen). */
+  active?: boolean;
   /** The group a row belongs to, for a group that is computed from the row. */
   groupBy?: (row: Row) => string;
   /** A fixed order for group headings (e.g. board steps); every listed key gets a heading. */
   groupOrder?: readonly string[];
+  /** A line beside the group heading (e.g. the group's open balance), computed from its rows. */
+  summary?: (label: string, rows: Row[]) => React.ReactNode;
 }
 
 export interface ListBlockLayoutDefinition {
@@ -96,6 +101,11 @@ export interface ListBlockExportDefinition<Row> {
   rows: readonly Row[];
   /** Extra disabling beyond "no rows" (a pending read, an unavailable business day). */
   disabled?: boolean;
+  /**
+   * A list that shows one server page still exports the WHOLE matching set: the handler reads it at
+   * click time. When present it wins over `rows` and the file is never short of the filter.
+   */
+  fetchRows?: () => Promise<Row[]>;
 }
 
 /** A baseline control this list does without, and why — the map's rule 3 allows a stated exception. */

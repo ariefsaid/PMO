@@ -1162,6 +1162,8 @@
     "claimSteps": "Claim steps",
     "title": "Billing board",
     "filterProject": "Project",
+    "search": "Search claims…",
+    "searchAria": "Search claims",
     "allProjects": "All projects",
     "projectNoun": "project",
     "allDone": "All steps done",

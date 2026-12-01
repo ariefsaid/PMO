@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Badge, Button, DataTable, GateNotice, Icon, ListPage, ListState, SearchMini, StatusPill, type Column,
 } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -57,7 +58,8 @@ const JournalsPage: React.FC = () => {
       exportValue: (r) => r.memo ?? '' },
     { key: 'date', header: t('journals:list.date', 'Date'), cell: (r) => formatDay(r.date), exportValue: (r) => r.date },
     { key: 'kind', header: t('journals:form.kind', 'Kind'),
-      cell: (r) => (r.origin === 'outside-pmo' ? <Badge>{t('journals:list.outside', 'Outside PMO')}</Badge> : journalKindLabel(t, r.kind)) },
+      cell: (r) => (r.origin === 'outside-pmo' ? <Badge>{t('journals:list.outside', 'Outside PMO')}</Badge> : journalKindLabel(t, r.kind)),
+      exportValue: (r) => (r.origin === 'outside-pmo' ? t('journals:list.outside', 'Outside PMO') : journalKindLabel(t, r.kind)) },
     { key: 'ledger', header: t('journals:detail.ledgerRef', 'Ledger reference'), cell: (r) => (r.ledger_name ? <span className="tabular-nums">{r.ledger_name}</span> : '—'),
       exportValue: (r) => r.ledger_name ?? '' },
     { key: 'total', header: t('journals:list.total', 'Total'), align: 'num',
@@ -67,7 +69,7 @@ const JournalsPage: React.FC = () => {
         <StatusPill record="journal" state={r.status} />
         {r.status === 'held' && r.held_reason && <span className="mt-1 block text-muted-foreground">{r.held_reason}</span>}
       </span>
-    ) },
+    ), exportValue: (r) => r.status },
   ];
 
   return (
@@ -91,6 +93,7 @@ const JournalsPage: React.FC = () => {
         value={search} onChange={(e) => setSearch(e.target.value)}
         searchSurface="journals-list" module="journals" resultCount={rows.length}
         containerClassName="max-sm:basis-full max-sm:w-full max-sm:min-w-0 sm:ml-auto" />}
+      exportAction={data ? <ExportButton rows={rows} columns={columns} entity="Journals" label={t('journals:list.export', 'Export')} /> : undefined}
     >
       {setup?.needs_desk_journal && <GateNotice variant="blocked" className="mb-3">
         <Icon name="info" />
