@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, ConfirmDialog, ListState, useToast } from '@/src/components/ui';
 import { useRevenueMutations } from '@/src/hooks/useRevenue';
@@ -8,6 +8,9 @@ import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { nativeRevenueHeadlines } from '@/src/lib/revenue/nativeRevenueErrors';
 import type { SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { SalesInvoiceApprovalRow } from './SalesInvoiceApprovalRow';
+import { useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
+import { useApprovalSearch } from './ApprovalSearchContext';
+import { matchesApprovalSearch } from './approvalSearch';
 
 /**
  * "Customer invoices awaiting you" on /approvals (#784 FR-NAR-006, DD-NAR-12): PMO drafts the viewer may approve — never
@@ -19,6 +22,12 @@ export const SalesInvoiceApprovalSection: React.FC = () => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { rows, isPending, isError, refetch } = useInvoicesAwaitingViewer();
+  const search = useApprovalSearch();
+  const projectOptions = useInvoiceProjectOptions();
+  const projectNames = useMemo(() => new Map((projectOptions.data ?? []).map((project) => [project.value, project.contractualName])), [projectOptions.data]);
+  const visibleRows = useMemo(() => rows.filter((row) => matchesApprovalSearch(
+    search, row.si_number, row.customer_name, row.reference_number, projectNames.get(row.project_id ?? ''),
+  )), [rows, search, projectNames]);
   const { submitInvoice } = useRevenueMutations();
   const intents = useCommandIntentMap();
   const [target, setTarget] = useState<SalesInvoiceRow | null>(null);
@@ -32,7 +41,7 @@ export const SalesInvoiceApprovalSection: React.FC = () => {
       </div>
     );
   }
-  if (rows.length === 0) return null;
+  if (visibleRows.length === 0) return null;
 
   const onConfirm = async () => {
     if (!target) return;
@@ -53,11 +62,11 @@ export const SalesInvoiceApprovalSection: React.FC = () => {
     <section aria-label={t('approvals.salesInvoices.label', 'Customer invoices awaiting you')} className="mb-4">
       {/* M-8: the same overline heading as the other sections above the queue. */}
       <h2 className="mb-2 text-control font-semibold text-muted-foreground">
-        {t('approvals.salesInvoices.heading', 'Customer invoices awaiting you ({{count}})', { count: rows.length })}
+        {t('approvals.salesInvoices.heading', 'Customer invoices awaiting you ({{count}})', { count: visibleRows.length })}
       </h2>
       <Card>
         <ul className="divide-y divide-border">
-          {rows.map((inv) => (
+          {visibleRows.map((inv) => (
             <li key={inv.id}>
               <SalesInvoiceApprovalRow inv={inv} onApprove={setTarget} />
             </li>

@@ -288,7 +288,7 @@ export interface MaterialRequestPageFilter extends Omit<MaterialRequestFilter, '
 /** A request with its work order's number and title, read in the same request. */
 export type MaterialRequestListRow = MaterialRequestRow & { workOrder: { wo_number: string | null; title: string } | null };
 
-const WORK_ORDER_MATCH_EMBEDS = ', wo_number_match:work_orders(), wo_title_match:work_orders()';
+const WORK_ORDER_MATCH_EMBEDS = ', wo_number_match:work_orders(wo_number), wo_title_match:work_orders(title)';
 const WORK_ORDER_DISPLAY_EMBED = 'work_order:work_orders(wo_number, title)';
 
 function withListFilters<Q extends {
@@ -312,8 +312,8 @@ function withSearch<Q extends {
   const term = search?.trim();
   if (!term) return q;
   const pattern = likeAny(term);
-  // Empty embeds let PostgREST OR a request number against either work-order field while the real
-  // work_order embed remains complete for its displayed number and title.
+  // Search aliases project only their matching fields while the real work_order embed remains
+  // complete for its displayed number and title.
   return q.ilike('wo_number_match.wo_number', pattern)
     .ilike('wo_title_match.title', pattern)
     .or(`number.ilike.${pattern},wo_number_match.not.is.null,wo_title_match.not.is.null`);

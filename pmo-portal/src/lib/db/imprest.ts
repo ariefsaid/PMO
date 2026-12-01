@@ -67,15 +67,16 @@ function applyFloatFilters<Q extends {
 }
 
 const floatSelect = (search?: string) => search?.trim() ? FLOAT_SEARCH_COLUMNS : FLOAT_LIST_COLUMNS;
-
 /** One numbered page (1-based) of active floats, newest first (#843); no argument is page 1. */
 export async function listFloats(page = 1, filters: ImprestFloatFilters = {}): Promise<Bounded<ImprestFloatListRow>> {
   const offset = (Math.max(1, page) - 1) * FLOAT_PAGE_SIZE;
-  const { data, error } = await applyFloatFilters(supabase.from('imprest_floats').select(floatSelect(filters.search)), filters)
+  const { data, error } = await applyFloatFilters(supabase.from('imprest_floats')
+    .select(floatSelect(filters.search))
+    .overrideTypes<ImprestFloatListRow[], { merge: false }>(), filters)
     .order('created_at', { ascending: false }).order('id', { ascending: false })
     .range(offset, offset + FLOAT_PAGE_SIZE);
   fail(error);
-  const rows = (data ?? []) as unknown as ImprestFloatListRow[];
+  const rows = data ?? [];
   return { rows: rows.slice(0, FLOAT_PAGE_SIZE), truncated: rows.length > FLOAT_PAGE_SIZE };
 }
 /** Exact count of active floats — the "of y" in "Showing x of y" (#843). A head count: no rows are fetched. */
@@ -94,7 +95,9 @@ export async function countFloats(filters: ImprestFloatFilters = {}): Promise<nu
 /** Complete filtered set for the list's Export button; keyset on id avoids repeats/skips during a concurrent insert. */
 export async function listAllFloats(filters: ImprestFloatFilters = {}): Promise<ImprestFloatListRow[]> {
   const rows = await fetchAllRowsByKeyset<ImprestFloatListRow>(async (afterId, limit) => {
-    let q = applyFloatFilters(supabase.from('imprest_floats').select(floatSelect(filters.search)), filters)
+    let q = applyFloatFilters(supabase.from('imprest_floats')
+      .select(floatSelect(filters.search))
+      .overrideTypes<ImprestFloatListRow[], { merge: false }>(), filters)
       .order('id', { ascending: true });
     if (afterId !== null) q = q.gt('id', afterId);
     return q.limit(limit);

@@ -1061,11 +1061,7 @@
       "reference": "Referensi pembayaran"
     },
     "filters": {
-      "allCategories": "Semua kategori",
-      "allKinds": "Klaim dan uang muka",
-      "allStatuses": "Semua status",
       "category": "Kategori anggaran",
-      "kind": "Jenis",
       "status": "Status"
     },
     "form": {

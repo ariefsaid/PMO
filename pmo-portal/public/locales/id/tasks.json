@@ -1,10 +1,28 @@
 {
   "dueThisWeek": "Jatuh tempo minggu ini",
+  "thisWeek": "Minggu ini",
   "clearDueWeek": "Hapus filter jatuh tempo minggu ini",
   "myTasks": {
     "openTasksShort": "Aktif",
     "overdueShort": "Terlambat",
-    "nothingOverdue": "Tidak ada yang terlambat"
+    "nothingOverdue": "Tidak ada yang terlambat",
+    "actions": "Tindakan",
+    "clearFilters": "Hapus filter",
+    "columns": {
+      "due": "Tenggat",
+      "priority": "Prioritas",
+      "project": "Proyek",
+      "status": "Status",
+      "task": "Tugas",
+      "workOrder": "Perintah kerja"
+    },
+    "filters": {
+      "allPriorities": "Semua prioritas",
+      "allProjects": "Semua proyek",
+      "allStatuses": "Semua status",
+      "noPriority": "Belum diatur",
+      "project": "Proyek"
+    }
   },
   "push": {
     "pushing": "Mengirim…",

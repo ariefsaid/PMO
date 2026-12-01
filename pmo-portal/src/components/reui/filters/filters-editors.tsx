@@ -501,6 +501,7 @@ export function FilterNumberEditor<V, O>({
   const onKeyDown = useCommitKeys(() => commit(), cancel)
   // Local change: a field with `data: { input: "date" }` edits one ISO-day string.
   const isDate = (field.data as { input?: string } | undefined)?.input === "date"
+  const dateBounds = isDate ? field.data as { min?: string; max?: string } : undefined
   return (
     // Deliberately not the text editor's `w-72`: number values are short by
     // construction, and a wide box around "42" is the opposite defect.
@@ -509,6 +510,8 @@ export function FilterNumberEditor<V, O>({
         <Input
           {...autoFocusProps}
           type={isDate ? "date" : "number"}
+          min={dateBounds?.min}
+          max={dateBounds?.max}
           value={value === undefined || value === null ? "" : String(value)}
           placeholder={field.placeholder}
           aria-label={field.label}

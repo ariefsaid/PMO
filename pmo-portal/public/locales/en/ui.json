@@ -11,9 +11,14 @@
     "columns": "Columns",
     "resetColumns": "Reset columns",
     "group": "Group",
+    "export": "Export",
     "exportImport": "Export & import",
     "options": "Options",
     "summary": "Summary"
+  },
+  "listPage": {
+    "groupBy": "Group by",
+    "noGrouping": "No grouping"
   },
   "pageSave": {
     "save": "Save",

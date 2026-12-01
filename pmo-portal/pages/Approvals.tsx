@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { AccessDenied, Button, Card, ListState, PageHeader, SelectField, ViewToggle } from '@/src/components/ui';
+import { AccessDenied, Button, Card, ListState, PageHeader, SearchMini, SelectField, ViewToggle } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useTimesheetsAwaitingApproval, useReopenableApprovedTimesheets } from '@/src/hooks/useTimesheetApproval';
@@ -33,6 +33,8 @@ import { ProcurementApprovalPreview } from './approvals/ProcurementApprovalRow';
 import { pendingProcurementApprovals, type ApprovalPopulationEntry, type ApprovalScope } from '@/src/lib/selectors/approvals';
 import { useExpenseClaimsAwaitingDecision } from '@/src/hooks/useExpenseClaims';
 import { claimsAwaitingViewer } from '@/src/lib/expenses/expenseRules';
+import { ApprovalSearchProvider } from './approvals/ApprovalSearchProvider';
+import { matchesApprovalSearch } from './approvals/approvalSearch';
 
 /** `lg` breakpoint — the two-pane triage activates here. */
 const TRIAGE_QUERY = '(min-width: 1024px)';
@@ -65,6 +67,7 @@ const ApprovalsPageBody: React.FC = () => {
   const selfId = currentUser?.id;
   const { realRole } = useEffectiveRole();
   const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get('q') ?? '';
   const isLargeScreen = useIsLargeScreen();
 
   const canApproveProcurement = may('transition', 'procurement');
@@ -129,13 +132,22 @@ const ApprovalsPageBody: React.FC = () => {
   const databasePending = waiting.pendingKinds.includes('daily_report');
   const databaseError = waiting.failedKinds.includes('daily_report');
 
-  const procurementRows = useMemo(
+  const allProcurementRows = useMemo(
     () => pendingProcurementApprovals(procurements, selfId, realRole === 'Admin').sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
     ),
     [procurements, selfId, realRole],
   );
-  const timesheetRows = useMemo(() => tsError ? [] : timesheets ?? [], [timesheets, tsError]);
+  const procurementRows = useMemo(() => allProcurementRows.filter((row) => matchesApprovalSearch(
+    search, row.title, row.code, row.pr_number, row.requested_by?.full_name, row.project?.name,
+  )), [allProcurementRows, search]);
+  const allTimesheetRows = useMemo(() => tsError ? [] : timesheets ?? [], [timesheets, tsError]);
+  const timesheetRows = useMemo(() => allTimesheetRows.filter((sheet) => matchesApprovalSearch(
+    search,
+    sheet.owner?.full_name,
+    sheet.week_start_date,
+    ...(sheet.entries ?? []).flatMap((entry) => [entry.project?.name, entry.work_order?.wo_number, entry.work_order?.title]),
+  )), [allTimesheetRows, search]);
   const timesheetBulk = useTimesheetBulkApprove(timesheetRows, true);
   const procurementBulk = useProcurementBulkApprove(procurementRows);
 
@@ -164,6 +176,13 @@ const ApprovalsPageBody: React.FC = () => {
   const selectScope = (next: Scope) => {
     const params = new URLSearchParams(searchParams);
     params.set('scope', next);
+    setSearchParams(params, { replace: true });
+  };
+
+  const setSearch = (query: string) => {
+    const params = new URLSearchParams(searchParams);
+    if (query) params.set('q', query);
+    else params.delete('q');
     setSearchParams(params, { replace: true });
   };
 
@@ -343,6 +362,7 @@ const ApprovalsPageBody: React.FC = () => {
   })();
 
   return (
+    <ApprovalSearchProvider value={search}>
     <div>
       <PageHeader title={t('approvals.title', 'Approvals')} />
 
@@ -379,6 +399,18 @@ const ApprovalsPageBody: React.FC = () => {
               className="h-11 w-full text-[16px]"
             />
           )}
+        </div>
+      )}
+
+      {!allCaughtUp && (
+        <div className="mb-4 min-w-0">
+          <SearchMini
+            aria-label={t('approvalInbox:search.label', 'Search approvals')}
+            placeholder={t('approvalInbox:search.placeholder', 'Search approvals…')}
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+            containerClassName="w-full sm:max-w-[420px]"
+          />
         </div>
       )}
 
@@ -556,6 +588,7 @@ const ApprovalsPageBody: React.FC = () => {
       {hasTimesheetRole && <EmployeeLinkConfirmSection />}
       {canApproveTimesheets && <ReopenableApprovedSection hasPending={allPopulation.length > 0 || procPending || tsPending || (canApproveExpenses && expenseQuery.isPending) || invoices.isPending} />}
     </div>
+    </ApprovalSearchProvider>
   );
 };
 

@@ -1,10 +1,28 @@
 {
   "dueThisWeek": "Due this week",
+  "thisWeek": "This week",
   "clearDueWeek": "Clear the due-this-week filter",
   "myTasks": {
     "openTasksShort": "Open",
     "overdueShort": "Overdue",
-    "nothingOverdue": "Nothing is overdue"
+    "nothingOverdue": "Nothing is overdue",
+    "actions": "Actions",
+    "clearFilters": "Clear filters",
+    "columns": {
+      "due": "Due",
+      "priority": "Priority",
+      "project": "Project",
+      "status": "Status",
+      "task": "Task",
+      "workOrder": "Work order"
+    },
+    "filters": {
+      "allPriorities": "All priorities",
+      "allProjects": "All projects",
+      "allStatuses": "All statuses",
+      "noPriority": "Not set",
+      "project": "Project"
+    }
   },
   "push": {
     "pushing": "Pushing…",

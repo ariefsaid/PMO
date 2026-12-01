@@ -7,6 +7,8 @@ import type { MaterialRequestHeaderRow, WaitingStep } from '@/src/lib/repositori
 import { formatDay } from '@/src/lib/format';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { RequestWorkOrder } from '../materialRequests/shared';
+import { useApprovalSearch } from './ApprovalSearchContext';
+import { matchesApprovalSearch } from './approvalSearch';
 
 const Row: React.FC<{ step: WaitingStep; request: MaterialRequestHeaderRow | undefined }> = ({ step, request }) => {
   const { t } = useTranslation('materialRequests');
@@ -36,6 +38,7 @@ const Row: React.FC<{ step: WaitingStep; request: MaterialRequestHeaderRow | und
  */
 export const MaterialRequestApprovalSection: React.FC = () => {
   const { t } = useTranslation('materialRequests');
+  const search = useApprovalSearch();
   const { data, isPending, isError, refetch } = useWaitingForMe();
   // every row's header in one read (a step is per request and position; a request appears once)
   const ids = React.useMemo(() => [...new Set((data ?? []).map((s) => s.requestId))], [data]);
@@ -43,6 +46,10 @@ export const MaterialRequestApprovalSection: React.FC = () => {
   // Every row shows its project's name from this list. Asking once a step is waiting starts it with the headers, not after the rows have drawn.
   useProjectPickerOptions(ids.length > 0);
   const byId = React.useMemo(() => new Map((headers ?? []).map((h) => [h.id, h])), [headers]);
+  const visibleData = (data ?? []).filter((step) => {
+    const request = byId.get(step.requestId);
+    return matchesApprovalSearch(search, request?.number, request?.workOrder?.wo_number, request?.workOrder?.title, step.label, step.stepPosition);
+  });
   if (isPending) return <div className="mb-4"><ListState variant="loading" rows={3} /></div>;
   if (isError) {
     return (
@@ -52,12 +59,12 @@ export const MaterialRequestApprovalSection: React.FC = () => {
       </div>
     );
   }
-  if (!data || data.length === 0) return null;
+  if (visibleData.length === 0) return null;
   return (
     <section aria-label={t('inbox.label', 'Material requests awaiting you')} className="mb-4">
-      <h2 className="mb-2 text-control font-semibold text-muted-foreground">{t('inbox.heading', 'Material requests awaiting you ({{count}})', { count: data.length })}</h2>
+      <h2 className="mb-2 text-control font-semibold text-muted-foreground">{t('inbox.heading', 'Material requests awaiting you ({{count}})', { count: visibleData.length })}</h2>
       <Card>
-        <ul className="divide-y divide-border">{data.map((step) => <Row key={`${step.requestId}:${step.stepPosition}`} step={step} request={byId.get(step.requestId)} />)}</ul>
+        <ul className="divide-y divide-border">{visibleData.map((step) => <Row key={`${step.requestId}:${step.stepPosition}`} step={step} request={byId.get(step.requestId)} />)}</ul>
       </Card>
     </section>
   );

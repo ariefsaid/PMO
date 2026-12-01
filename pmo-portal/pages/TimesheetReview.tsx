@@ -7,18 +7,19 @@ import {
   Button,
   Card,
   DataTable,
-  DateField,
   Drawer,
+  Icon,
   ListPage,
   ListState,
-  SelectField,
   StatusPill,
   parsePageParam,
   useClampPage,
+  useColumnVisibility,
   useUrlFilters,
   type Column,
 } from '@/src/components/ui';
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
+import { ExportButton } from '@/src/components/export';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useTimesheetsForReview } from '@/src/hooks/useTimesheets';
 import type { TimesheetForReview } from '@/src/lib/db/timesheets';
@@ -26,6 +27,9 @@ import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { datesInWeek, entriesToGridRows, gridDaysForWeek } from './timesheets/timesheetWeekModel';
 import { WeekHoursTable } from './timesheets/WeekHoursTable';
+import { timesheetReviewSearchMatches, TIMESHEET_REVIEW_LIST_ID } from './my-work/timesheetReviewList';
+import type { TFunction } from 'i18next';
+import { ListFilterChips } from './lists/ListFilterChips';
 
 const REVIEW_PAGE_SIZE = 25;
 
@@ -51,12 +55,14 @@ const TimesheetReviewPage: React.FC = () => {
   const may = usePermission();
   const canReview = may('review', 'timesheet');
 
-  const { values, setFilters, clear: clearFilters } = useUrlFilters(['from', 'to', 'project', 'person', 'page']);
+  const { values, setFilters, clear: clearFilters } = useUrlFilters(['from', 'to', 'project', 'person', 'page', 'q']);
   const from = values.from;
   const to = values.to;
   const projectId = values.project;
   const personId = values.person;
-  const hasActiveFilters = Boolean(from || to || projectId || personId);
+  const search = values.q ?? '';
+  const setSearch = (next: string) => setFilters({ q: next, page: '' });
+  const hasActiveFilters = Boolean(from || to || projectId || personId || search.trim());
 
   const page = parsePageParam(values.page);
   const setPage = useCallback(
@@ -99,9 +105,9 @@ const TimesheetReviewPage: React.FC = () => {
       if (from && weekEnd < from) return false;
       if (to && sheet.week_start_date > to) return false;
       if (projectId && !sheet.entries.some((e) => e.project_id === projectId)) return false;
-      return true;
+      return timesheetReviewSearchMatches(sheet, search);
     });
-  }, [allSheets, personId, from, to, projectId]);
+  }, [allSheets, personId, from, to, projectId, search]);
 
   useClampPage(page, filtered.length, REVIEW_PAGE_SIZE, setPage);
 
@@ -110,7 +116,15 @@ const TimesheetReviewPage: React.FC = () => {
     () => filtered.slice(startIndex, startIndex + REVIEW_PAGE_SIZE),
     [filtered, startIndex],
   );
-  const pageCount = Math.max(1, Math.ceil(filtered.length / REVIEW_PAGE_SIZE));
+  const columns = useMemo(() => reviewColumns(t, projectId), [t, projectId]);
+  const columnVisibility = useColumnVisibility(TIMESHEET_REVIEW_LIST_ID, columns);
+  const [groupBy, setGroupBy] = useState<'none' | 'person' | 'project' | 'status'>('none');
+  const groupOptions = [
+    { value: 'none', label: t('ui:listPage.noGrouping', 'No grouping') },
+    { value: 'person', label: t('timesheets:review.person', 'Person') },
+    { value: 'project', label: t('timesheets:review.project', 'Project') },
+    { value: 'status', label: t('timesheets:review.status', 'Status') },
+  ];
 
   if (!canReview) {
     return (
@@ -127,62 +141,42 @@ const TimesheetReviewPage: React.FC = () => {
       title={t('timesheets:review.title', 'Timesheet review')}
       count={query.isPending ? undefined : filtered.length}
       total={hasActiveFilters && !query.isPending ? allSheets.length : undefined}
-      primaryAction={
+      headerSecondaryActions={
         <Link to="/timesheets" className={buttonClasses('outline')}>
+          <Icon name="clock" />
           {t('uxs28.nav.myTime', 'My time')}
         </Link>
       }
-      filters={
-        <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-end">
-          <DateField
-            id="ts-review-from"
-            compact
-            label={t('timesheets:review.from', 'From')}
-            value={from}
-            max={to || undefined}
-            onChange={(next) => setFilters({ from: next, page: '' })}
-            wrapperClassName="w-full sm:w-40"
-            fullWidth
-          />
-          <DateField
-            id="ts-review-to"
-            compact
-            label={t('timesheets:review.to', 'To')}
-            value={to}
-            min={from || undefined}
-            onChange={(next) => setFilters({ to: next, page: '' })}
-            wrapperClassName="w-full sm:w-40"
-            fullWidth
+      searchConfig={{
+        value: search,
+        onChange: setSearch,
+        placeholder: t('timesheets:review.searchPlaceholder', 'Search timesheets…'),
+        ariaLabel: t('timesheets:review.search', 'Search timesheets'),
+        searchSurface: 'timesheet-review-list',
+        module: 'timesheets',
+        resultCount: filtered.length,
+      }}
+      filterBuilder={
+        <>
+          <ListFilterChips
+            defs={[
+              { key: 'from', label: t('timesheets:review.from', 'From'), kind: 'date', max: to || undefined },
+              { key: 'to', label: t('timesheets:review.to', 'To'), kind: 'date', min: from || undefined },
+              { key: 'project', label: t('timesheets:review.project', 'Project'), kind: 'select', options: projectOptions.filter((option) => option.value).map((option) => ({ ...option, disabled: projectsQuery.isPending || projectsQuery.isError })) },
+              { key: 'person', label: t('timesheets:review.person', 'Person'), kind: 'select', options: personOptions.filter((option) => option.value) },
+            ]}
+            values={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(projectId ? { project: projectId } : {}), ...(personId ? { person: personId } : {}) }}
+            onChange={(next) => setFilters({ from: next.from ?? '', to: next.to ?? '', project: next.project ?? '', person: next.person ?? '', page: '' })}
           />
           {projectsQuery.isError && <ListState quiet variant="error" title={t('timesheets:review.projectsError')} onRetry={() => void projectsQuery.refetch()} />}
-          <SelectField
-            disabled={projectsQuery.isPending || projectsQuery.isError}
-            id="ts-review-project"
-            compact
-            label={t('timesheets:review.project', 'Project')}
-            value={projectId}
-            onChange={(next) => setFilters({ project: next, page: '' })}
-            options={projectOptions}
-            wrapperClassName="w-full sm:w-48"
-            fullWidth
-          />
-          <SelectField
-            id="ts-review-person"
-            compact
-            label={t('timesheets:review.person', 'Person')}
-            value={personId}
-            onChange={(next) => setFilters({ person: next, page: '' })}
-            options={personOptions}
-            wrapperClassName="w-full sm:w-48"
-            fullWidth
-          />
-          {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
-              {t('timesheets:review.clearFilters', 'Clear filters')}
-            </Button>
-          )}
-        </div>
+          {hasActiveFilters && <Button variant="ghost" size="sm" onClick={clearFilters}>{t('timesheets:review.clearFilters', 'Clear filters')}</Button>}
+        </>
       }
+      groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy,
+        onChange: (value) => setGroupBy(value as typeof groupBy), options: groupOptions }}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={!query.isPending && !query.isError ? { shown: pagedRows.length, total: filtered.length } : undefined}
+      exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={filtered} columns={columns} entity={t('timesheets:review.title', 'Timesheet review')} /> }}
     >
       {query.isPending ? (
         <ListState variant="loading" shape="table" columns={5} rows={5} />
@@ -220,30 +214,10 @@ const TimesheetReviewPage: React.FC = () => {
       ) : (
         <div className="space-y-3">
           <Card clip data-testid="timesheet-review-list">
-            <ReviewTable rows={pagedRows} projectFilterId={projectId} openId={openId} onOpen={setOpenId} />
+            <ReviewTable rows={pagedRows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} groupBy={groupBy}
+              projectFilterId={projectId} total={filtered.length} pagination={{ page, pageSize: REVIEW_PAGE_SIZE, onPageChange: setPage }}
+              openId={openId} onOpen={setOpenId} />
           </Card>
-          {pageCount > 1 && (
-            <nav
-              className="flex flex-wrap items-center justify-between gap-2 text-control text-muted-foreground"
-              aria-label={t('timesheets:review.pagination', 'Timesheet pages')}
-            >
-              <span>
-                {t('timesheets:review.showingRange', 'Showing {{from}}–{{to}} of {{total}}', {
-                  from: startIndex + 1,
-                  to: Math.min(startIndex + REVIEW_PAGE_SIZE, filtered.length),
-                  total: filtered.length,
-                })}
-              </span>
-              <span className="flex items-center gap-2">
-                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                  {t('timesheets:review.previous', 'Previous')}
-                </Button>
-                <Button variant="outline" size="sm" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
-                  {t('timesheets:review.next', 'Next')}
-                </Button>
-              </span>
-            </nav>
-          )}
         </div>
       )}
     </ListPage>
@@ -262,26 +236,49 @@ function sheetView(sheet: TimesheetForReview, projectFilterId: string) {
  * The review list as one table: a row scans person, week, projects, hours and status; the row opens the week's
  * entries in the side drawer (the list stays behind).
  */
+const reviewColumns = (t: TFunction, projectFilterId: string): Column<TimesheetForReview>[] => {
+  const personName = (sheet: TimesheetForReview) => sheet.owner?.full_name ?? t('timesheets:review.unknownPerson', 'Team member');
+  const week = (sheet: TimesheetForReview) => `${formatDay(sheet.week_start_date)} – ${formatDay(shiftIsoDays(sheet.week_start_date, 6))}`;
+  return [
+    { key: 'person', header: t('timesheets:review.person', 'Person'), kind: 'primary', rowHeader: true, cell: personName,
+      sortValue: (sheet) => personName(sheet), exportValue: (sheet) => personName(sheet) },
+    { key: 'week', header: t('timesheets:review.week', 'Week'), kind: 'date', size: 168, cell: week,
+      sortValue: (sheet) => sheet.week_start_date, exportValue: (sheet) => sheet.week_start_date, exportType: 'date' },
+    { key: 'projects', header: t('timesheets:review.projects', 'Projects'), kind: 'meta', cell: (sheet) => sheetView(sheet, projectFilterId).projects.join(', '),
+      sortValue: (sheet) => sheetView(sheet, projectFilterId).projects.join(', '), exportValue: (sheet) => sheetView(sheet, projectFilterId).projects.join(', ') },
+    { key: 'hours', header: t('timesheets:review.hours', 'Hours'), kind: 'number', size: 104, cell: (sheet) => formatNumberMax2(sheetView(sheet, projectFilterId).hours),
+      sortValue: (sheet) => sheetView(sheet, projectFilterId).hours, exportValue: (sheet) => sheetView(sheet, projectFilterId).hours },
+    { key: 'status', header: t('timesheets:review.status', 'Status'), kind: 'status', size: 128, cell: (sheet) => <StatusPill record="timesheet" state={sheet.status} />,
+      sortValue: (sheet) => sheet.status, exportValue: (sheet) => sheet.status },
+  ];
+};
+
 const ReviewTable: React.FC<{
   rows: TimesheetForReview[];
+  columns: Column<TimesheetForReview>[];
+  hiddenColumns: ReadonlySet<string>;
+  groupBy: 'none' | 'person' | 'project' | 'status';
   projectFilterId: string;
+  total: number;
+  pagination: { page: number; pageSize: number; onPageChange: (page: number) => void };
   openId: string | null;
   onOpen: (id: string | null) => void;
-}> = ({ rows, projectFilterId, openId, onOpen }) => {
+}> = ({ rows, columns, hiddenColumns, groupBy, projectFilterId, total, pagination, openId, onOpen }) => {
   const { t } = useTranslation(['common', 'timesheets']);
   const personName = (sheet: TimesheetForReview) => sheet.owner?.full_name ?? t('timesheets:review.unknownPerson', 'Team member');
   const week = (sheet: TimesheetForReview) => `${formatDay(sheet.week_start_date)} – ${formatDay(shiftIsoDays(sheet.week_start_date, 6))}`;
-  const columns: Column<TimesheetForReview>[] = [
-    { key: 'person', header: t('timesheets:review.person', 'Person'), kind: 'primary', rowHeader: true, cell: personName },
-    { key: 'week', header: t('timesheets:review.week', 'Week'), kind: 'date', size: 168, cell: week },
-    { key: 'projects', header: t('timesheets:review.projects', 'Projects'), kind: 'meta', cell: (s) => sheetView(s, projectFilterId).projects.join(', ') },
-    { key: 'hours', header: t('timesheets:review.hours', 'Hours'), kind: 'number', size: 104, cell: (s) => formatNumberMax2(sheetView(s, projectFilterId).hours) },
-    { key: 'status', header: t('timesheets:review.status', 'Status'), kind: 'status', size: 128, cell: (s) => <StatusPill record="timesheet" state={s.status} /> },
-  ];
   const open = rows.find((s) => s.id === openId) ?? null;
   return (
     <>
       <DataTable<TimesheetForReview> embedded rows={rows} columns={columns} rowKey={(s) => s.id} tableId="timesheet-review-table"
+        hiddenColumns={hiddenColumns}
+        defaultSort={{ key: 'week', dir: 'desc' }}
+        groupBy={groupBy === 'none' ? undefined : (sheet) => groupBy === 'person'
+          ? personName(sheet)
+          : groupBy === 'status'
+            ? sheet.status
+            : sheetView(sheet, projectFilterId).projects.join(', ') || t('timesheets:review.noProject', 'No project')}
+        total={total} pagination={pagination}
         onActivate={(s) => onOpen(s.id)} selectedKey={open?.id}
         rowLabel={(s) => t('timesheets:review.showEntriesFor', 'Show entries for {{name}}', { name: personName(s) })} />
       {open && <ReviewDrawer sheet={open} projectFilterId={projectFilterId} title={`${personName(open)} ·\u00a0${week(open)}`} onClose={() => onOpen(null)} />}

@@ -329,7 +329,7 @@ const PRELOAD_RULES: PreloadRule[] = [
   { path: '/timesheets/review', chunks: [TimesheetReviewPage], namespaces: ['timesheets'] },
   { path: '/timesheets', chunks: [TimesheetsPage], namespaces: ['timesheets'] },
   // The triage queue renders one section per approval domain; all four are static imports.
-  { path: '/approvals', chunks: [ApprovalsPage], namespaces: ['procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages'] },
+  { path: '/approvals', chunks: [ApprovalsPage], namespaces: ['approvalInbox', 'procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages'] },
   { path: '/companies', chunks: [CompaniesPage], namespaces: ['crm'] },
   { path: '/master-data/:kind', chunks: [MasterDataPage], namespaces: ['administration'] },
   { path: '/companies/:companyId', chunks: [CompanyDetailPage], namespaces: ['crm', 'supplyRisk', 'commonPages'] },
@@ -400,7 +400,7 @@ const PRELOAD_RULES: PreloadRule[] = [
   { path: '/integrations', chunks: [IntegrationsPage], namespaces: ['administration'] },
   // A view is user-composed from arbitrary panels: there is no fixed catalogue set to preload, and
   // each panel's own hook/deep key fetches its catalogue on mount.
-  { path: '/views', chunks: [MyViewsPage] },
+  { path: '/views', chunks: [MyViewsPage], namespaces: ['viewBuilder'] },
   { path: '/views/new', chunks: [ViewBuilderPage], namespaces: ['viewBuilder'] },
   { path: '/views/:viewId/edit', chunks: [ViewBuilderPage], namespaces: ['viewBuilder'] },
   { path: '/views/:viewId', chunks: [UserViewRenderer] },

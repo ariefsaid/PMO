@@ -22,6 +22,9 @@ export interface ListFilterDef {
   kind: ListFilterKind;
   /** A select's choices; omit for a text or date field. */
   options?: FilterOption[];
+  /** Optional date-input boundaries for an inclusive period filter. */
+  min?: string;
+  max?: string;
 }
 
 export type ListFilterValues = Record<string, string>;
@@ -36,7 +39,8 @@ function listFilterFields(defs: readonly ListFilterDef[], t: TFunction): FilterF
     const operator = operatorFor(def.kind, def.key);
     if (def.kind === 'date') {
       return {
-        id: def.key, label: def.label, type: 'text', data: { input: 'date' },
+        // The number editor owns the shared date input branch and understands ISO-day values.
+        id: def.key, label: def.label, type: 'number', data: { input: 'date', min: def.min, max: def.max },
         operators: [{ value: operator, label: operator === 'is_on_or_after' ? t('projects:filterBuilder.onOrAfter', 'is on or after') : t('projects:filterBuilder.onOrBefore', 'is on or before'), arity: 'one' }],
       };
     }
