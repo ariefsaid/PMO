@@ -145,12 +145,13 @@ describe('SectionsSection (#2576)', () => {
 
   it('AC-WOS-014 summarises the readiness counts derived from the roll-up, and says nothing with no live section', async () => {
     h.roll = ok([row({ readiness: 'ready' }), row({ sectionId: 's2', code: 'B', readiness: 'ready' }), row({ sectionId: 's3', code: 'C', readiness: 'blocked' })]);
-    const { unmount } = await mount();
+    const first = await mount();
     expect(screen.getByText('2 of 3 ready · 1 blocked')).toBeTruthy();
-    unmount();
+    first.unmount();
     h.roll = ok([row({ readiness: 'ready' }), row({ sectionId: 's2', code: 'B', readiness: 'ready' })]);
-    await mount();
+    const second = await mount();
     expect(screen.getByText('All 2 ready')).toBeTruthy();
+    second.unmount();
     // An archived section is not live: the counts match the server view, which counts live sections only.
     h.roll = ok([row({ readiness: 'ready' }), row({ sectionId: 's2', code: 'B', readiness: 'ready', archivedAt: '2026-11-01T00:00:00.000Z' })]);
     const archived = await mount();
