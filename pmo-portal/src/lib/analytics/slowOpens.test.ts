@@ -5,14 +5,17 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  MIN_PERCENTILE_SAMPLES,
   buildSlowRowsQuery,
   buildSummaryQuery,
   formatReport,
   parseSince,
+  releaseCoverage,
   summarizeOpens,
   summarizeReads,
   toObjects,
 } from '../../../../scripts/posthog/slowOpens.mjs';
+import slowOpensDashboard from '../../../../scripts/posthog/spec/slowOpens.mjs';
 
 describe('parseSince — a wrong window must never pass silently', () => {
   it('accepts the documented shapes and defaults to two hours', () => {
@@ -30,20 +33,29 @@ describe('parseSince — a wrong window must never pass silently', () => {
 });
 
 describe('the two HogQL statements', () => {
-  it('rolls up per release and page in the agreed hierarchy (nav group, module, page type, route)', () => {
+  it('rolls up per release, page hierarchy, and cohort axes with completed-only duration stats', () => {
     const sql = buildSummaryQuery('2h');
     expect(sql).toContain("event = 'route_first_data'");
     expect(sql).toContain('now() - interval 2 hour');
     expect(sql).toContain('>= 10000');
-    expect(sql).toContain("properties.timed_out");
+    expect(sql).toContain('properties.timed_out');
+    expect(sql).toContain('properties.abandoned');
     expect(sql).toContain('properties.nav_group');
     expect(sql).toContain('properties.module');
     expect(sql).toContain('properties.page_type');
-    expect(sql).toContain('group by release, nav_group, module, page_type, route');
-    expect(sql).toContain('quantile(0.9)');
+    expect(sql).toContain('properties.temperature');
+    expect(sql).toContain('properties.tab_hidden');
+    expect(sql).toContain('properties.network');
+    expect(sql).toContain('group by release, nav_group, module, page_type, route, temperature, tab_hidden, network');
+    expect(sql).toContain('as completed');
+    expect(sql).toContain('avgIf(');
+    expect(sql).toContain('quantileIf(0.9)');
+    // Duration stats must never mix timed_out or abandoned opens with completed loads.
+    expect(sql).not.toMatch(/round\(avg\(/);
+    expect(sql).not.toMatch(/round\(quantile\(0\.9\)\(/);
   });
 
-  it('pulls only the slow rows, bounded, with the attribution fields', () => {
+  it('pulls slow, timed-out, and fast failed rows, bounded, with the attribution fields', () => {
     const sql = buildSlowRowsQuery('30m');
     expect(sql).toContain('interval 30 minute');
     expect(sql).toContain('properties.module');
@@ -53,12 +65,39 @@ describe('the two HogQL statements', () => {
     expect(sql).toContain('properties.slow_reads');
     expect(sql).toContain('properties.failed_reads');
     expect(sql).toContain('limit 500');
-    // The slow-row filter must be parenthesised: a bare OR would drop the event/time filter.
-    expect(sql).toMatch(/and \(\s*.*timed_out.* or .*>= 10000\s*\)/s);
+    // The slow/failed-row filter must be parenthesised and include fast failed reads.
+    expect(sql).toMatch(/and \(\s*.*timed_out.* or .*>= 10000 or .*failed_reads.* != ''\s*\)/s);
   });
 
   it('never interpolates a caller string that parseSince rejected', () => {
     expect(() => buildSummaryQuery('2h; drop')).toThrow();
+  });
+});
+
+describe('dashboard spec tiles — completed-only timings + sample counts (AC-MC-009)', () => {
+  const insights = slowOpensDashboard[0].insights;
+
+  it('Tile 2 separates completed, timed-out, and abandoned opens and computes p90 over completed only', () => {
+    const tile2 = insights.find((i: { name: string }) => i.name.includes('Slow opens by release'));
+    if (!tile2) throw new Error('expected Tile 2 insight');
+    const sql = tile2.query.source.query;
+    expect(sql).toContain('as completed');
+    expect(sql).toContain('as timeouts');
+    expect(sql).toContain('as abandoned');
+    expect(sql).toContain('quantileIf(0.9)');
+    expect(sql).not.toMatch(/round\(quantile\(0\.9\)\(/);
+  });
+
+  it('Tile 5 computes network duration over completed opens only with sample counts', () => {
+    const tile5 = insights.find((i: { name: string }) => i.name.includes('by network'));
+    if (!tile5) throw new Error('expected Tile 5 insight');
+    expect(tile5.query.source.kind).toBe('HogQLQuery');
+    const sql = tile5.query.source.query;
+    expect(sql).toContain('as completed');
+    expect(sql).toContain('as timeouts');
+    expect(sql).toContain('as abandoned');
+    expect(sql).toContain('avgIf(');
+    expect(sql).toContain('quantileIf(0.9)');
   });
 });
 
@@ -100,6 +139,49 @@ describe('summarizeOpens — the number an operator reacts to', () => {
     const [row] = summarizeOpens([{ release: 'x', route: '/home', opens: '10', over_10s: '5' }]);
     expect(row.opens).toBe(10);
     expect(row.over_10s_pct).toBe(50);
+  });
+
+  it('suppresses p90_ms when completed opens < MIN_PERCENTILE_SAMPLES (30) and preserves it at >= 30', () => {
+    expect(MIN_PERCENTILE_SAMPLES).toBe(30);
+    const [low, high, zeroCompleted] = summarizeOpens([
+      { release: 'abc1234', route: '/a', opens: 35, completed: 29, timeouts: 4, abandoned: 2, avg_ms: 1500, p90_ms: 4200, temperature: 'cold', tab_hidden: false, network: '4g' },
+      { release: 'abc1234', route: '/b', opens: 35, completed: 30, timeouts: 3, abandoned: 2, avg_ms: 1400, p90_ms: 3900, temperature: 'warm', tab_hidden: true, network: '3g' },
+      { release: 'abc1234', route: '/c', opens: 5, completed: 0, timeouts: 5, abandoned: 0, avg_ms: 15000, p90_ms: 15000 },
+    ]);
+    const byRoute = Object.fromEntries([low, high, zeroCompleted].map((r) => [r.route, r]));
+    expect(byRoute['/a'].low_volume).toBe(true);
+    expect(byRoute['/a'].p90_ms).toBeNull();
+    expect(byRoute['/a'].avg_ms).toBe(1500);
+    expect(byRoute['/b'].low_volume).toBe(false);
+    expect(byRoute['/b'].p90_ms).toBe(3900);
+    expect(byRoute['/b'].temperature).toBe('warm');
+    expect(byRoute['/b'].tab_hidden).toBe(true);
+    expect(byRoute['/b'].network).toBe('3g');
+    expect(byRoute['/c'].avg_ms).toBeNull();
+    expect(byRoute['/c'].p90_ms).toBeNull();
+  });
+});
+
+describe('releaseCoverage — CP-5 / RS-4 release-claim gate', () => {
+  it('computes attributed vs missing release share and >= 90% gate', () => {
+    const cov = releaseCoverage(summarizeOpens([
+      { release: 'abc1234', route: '/a', opens: 90, completed: 90 },
+      { release: '', route: '/a', opens: 10, completed: 10 },
+    ]));
+    expect(cov).toEqual({
+      total_opens: 100,
+      with_release_opens: 90,
+      missing_release_opens: 10,
+      coverage_pct: 90,
+      meets_claim_gate: true,
+    });
+
+    const lowCov = releaseCoverage(summarizeOpens([
+      { release: 'abc1234', route: '/a', opens: 40, completed: 40 },
+      { release: '', route: '/a', opens: 21, completed: 21 },
+    ]));
+    expect(lowCov.coverage_pct).toBe(65.6);
+    expect(lowCov.meets_claim_gate).toBe(false);
   });
 });
 
@@ -156,21 +238,26 @@ const readsNames = (rows: Array<{ read: string }>) => rows.map((row) => row.read
 
 describe('formatReport — the console answer', () => {
   const summary = summarizeOpens([
-    { release: '', module: '', page_type: '', route: '/unknown', opens: 21, over_10s: 7, timeouts: 7, avg_ms: 9000, p90_ms: 15000 },
-    { release: 'abc1234', nav_group: 'delivery', module: 'dashboard', page_type: 'dashboard', route: '/home', opens: 40, over_10s: 1, timeouts: 0, avg_ms: 1200, p90_ms: 3000 },
+    { release: '', module: '', page_type: '', route: '/unknown', opens: 21, completed: 12, over_10s: 7, timeouts: 7, abandoned: 2, temperature: 'cold', tab_hidden: true, network: '3g', avg_ms: 9000, p90_ms: 15000 },
+    { release: 'abc1234', nav_group: 'delivery', module: 'dashboard', page_type: 'dashboard', route: '/home', opens: 40, completed: 38, over_10s: 1, timeouts: 0, abandoned: 2, temperature: 'warm', tab_hidden: false, network: '4g', avg_ms: 1200, p90_ms: 3000 },
   ]);
   const reads = summarizeReads([
     { slow_reads: 'home-reads:9000:pending', pending_reads: 'home-reads:9000', failed_reads: 'companies:auth' },
   ]);
 
-  it('prints opens, over-10 s and timeouts per release and page', () => {
+  it('prints release coverage, cohort axes, separate outcome buckets, and suppresses low-volume p90', () => {
     const text = formatReport({ summary, reads, since: '2h' });
+    expect(text).toContain('release coverage: 65.6%');
     expect(text).toContain('release');
     expect(text).toContain('nav group');
     expect(text).toContain('page');
+    expect(text).toContain('abnd');
+    expect(text).toContain('hidden');
     expect(text).toContain('/unknown');
     expect(text).toContain('(none)'); // an unattributed release is itself the finding
-    expect(text).toMatch(/21\s+7/);
+    // Low-volume row (completed=12 < 30) suppresses p90_ms (15000) to '—'; high-volume row (completed=38) keeps 3000.
+    expect(text).toContain('3000');
+    expect(text).not.toContain('15000');
   });
 
   it('prints the agreed hierarchy names, and a dash where the map gave none', () => {

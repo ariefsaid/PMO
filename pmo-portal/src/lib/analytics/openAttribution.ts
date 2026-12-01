@@ -25,6 +25,11 @@ const MAX_NAMES = 6;
  * `['550e8400-e29b-…']` (a raw id as the key) → null.
  */
 const SAFE_QUERY_NAME = /^[a-z][a-z0-9_-]{0,47}$/;
+/**
+ * Any UUID shape (dashed, underscored, or compact 32-hex) is rejected explicitly: a hex-leading
+ * UUID like `d0000000-0000-0000-0000-000000000001` otherwise passes `SAFE_QUERY_NAME`.
+ */
+const UUID_SHAPE = /^(?:[0-9a-f]{8}[_-][0-9a-f]{4}[_-][0-9a-f]{4}[_-][0-9a-f]{4}[_-][0-9a-f]{12}|[0-9a-f]{32})$/i;
 
 /**
  * Second key segments that name a KIND of read rather than a record — the only ones worth
@@ -45,7 +50,7 @@ export function queryName(queryKey: unknown): string | null {
   const head = queryKey[0];
   if (typeof head !== 'string') return null;
   const name = head.trim().toLowerCase();
-  if (!SAFE_QUERY_NAME.test(name)) return null;
+  if (UUID_SHAPE.test(name) || !SAFE_QUERY_NAME.test(name)) return null;
   const qualifier = queryKey[1];
   if (typeof qualifier === 'string') {
     const second = qualifier.trim().toLowerCase();
@@ -54,10 +59,11 @@ export function queryName(queryKey: unknown): string | null {
   return name;
 }
 
+// Checked first: HTTP 504 Gateway Timeout matches TIMEOUT_SHAPE and intentionally classifies as `timeout`.
 const TIMEOUT_SHAPE = /timeout|timed out|time out/i;
 const AUTH_MESSAGE = /jwt|token (?:has )?expired|invalid claim|not authenticated|no api key|unauthori[sz]ed/i;
 const RLS_MESSAGE = /permission denied|insufficient[ _]privilege|row-level security|row level security|violates row-level/i;
-const SERVER_MESSAGE = /database error|internal server error|bad gateway|service unavailable|gateway timeout/i;
+const SERVER_MESSAGE = /database error|internal server error|bad gateway|service unavailable/i;
 const NETWORK_MESSAGE = /failed to fetch|fetch failed|networkerror|network request failed|network error|load failed|err_internet|offline/i;
 
 /**
@@ -122,7 +128,7 @@ function bounded(entries: string[]): string {
     if (next.length > MAX_LIST_CHARS) break;
     out = next;
   }
-  return out.slice(0, MAX_LIST_CHARS);
+  return out;
 }
 
 /**

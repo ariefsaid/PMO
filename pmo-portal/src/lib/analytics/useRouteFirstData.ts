@@ -32,10 +32,25 @@ export function useRouteFirstData(): void {
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const navigations = useRef(0);
+  // Holds an unsettled cleanup's abandon callback across a single microtask so React StrictMode's
+  // synchronous mount -> cleanup -> remount on the SAME pathname cancels the synthetic abandon
+  // instead of emitting a duplicate event (AC-MC-006), while a real navigation or unmount flushes it.
+  const pendingAbandon = useRef<{
+    pathname: string;
+    flush: () => void;
+    cancelled: boolean;
+  } | null>(null);
 
   useEffect(() => {
+    const prior = pendingAbandon.current;
+    if (prior) {
+      prior.cancelled = true;
+      pendingAbandon.current = null;
+      if (prior.pathname !== pathname) prior.flush();
+    }
+
     const start = performance.now();
-    const temperature = navigations.current++ === 0 ? 'cold' : 'warm';
+    const temperature = navigations.current === 0 ? 'cold' : 'warm';
     const page = routeAnalyticsForPath(pathname);
     const { route } = page;
     // The page hierarchy in the owner's own words (map #3277): nav group, module, page type,
@@ -44,13 +59,14 @@ export function useRouteFirstData(): void {
     const tracker = new OpenReadTracker();
     let done = false;
     let sawFetch = false;
-    const send = (extra: { timed_out?: true; abandoned?: true } = {}) => {
+    const send = (extra: { timed_out?: true; abandoned?: true } = {}, at = performance.now()) => {
+      if (done) return;
       done = true;
+      navigations.current += 1;
       unsubscribe();
       clearTimeout(idle);
       clearTimeout(cap);
       safeTrack(() => analyticsClient.startLoad());
-      const at = performance.now();
       const reads = tracker.summary(at);
       const { tab_hidden, network } = readOpenEnvironment();
       safeTrack(() => analyticsClient.capture('route_first_data', {
@@ -73,13 +89,16 @@ export function useRouteFirstData(): void {
       }));
     };
     // In-flight queries are tracked from cache events (one Set operation per event) instead of
-    // rescanning every query with `isFetching()` on each event. Seeded once with what is already in flight.
+    // rescanning every query with `isFetching()` on each event. Seeded once with every non-idle
+    // query — including `paused` (offline) queries so an offline open never settles at 300 ms
+    // (FR-MC-009 / TM-6).
     const cache = queryClient.getQueryCache();
-    const inFlight = new Set<string>(cache.findAll({ fetchStatus: 'fetching' }).map((q) => q.queryHash));
-    // A read already running when this open began is part of this open's wait. `paused` (offline)
-    // counts: nothing is happening, and the cap is what should attribute it.
+    const inFlight = new Set<string>();
     for (const query of cache.getAll()) {
-      if (query.state.fetchStatus !== 'idle') tracker.seed(query.queryHash, observed(query), start);
+      if (query.state.fetchStatus !== 'idle') {
+        inFlight.add(query.queryHash);
+        safeTrack(() => tracker.seed(query.queryHash, observed(query), start));
+      }
     }
     const settle = (idleElapsed = false) => {
       if (done) return;
@@ -89,18 +108,34 @@ export function useRouteFirstData(): void {
     const unsubscribe = cache.subscribe((event) => {
       if (event.type === 'removed') {
         inFlight.delete(event.query.queryHash);
-        tracker.removed(event.query.queryHash, performance.now());
+        safeTrack(() => tracker.removed(event.query.queryHash, performance.now()));
       } else if (event.type === 'updated') {
         if (event.query.state.fetchStatus !== 'idle') inFlight.add(event.query.queryHash);
         else inFlight.delete(event.query.queryHash);
-        tracker.observe(event.query.queryHash, observed(event.query), performance.now());
+        safeTrack(() => tracker.observe(event.query.queryHash, observed(event.query), performance.now()));
       }
       settle();
     });
     const idle = setTimeout(() => settle(true), IDLE_MS);
     const cap = setTimeout(() => { if (!done) send({ timed_out: true }); }, CAP_MS);
     return () => {
-      if (!done) send({ abandoned: true });
+      unsubscribe();
+      clearTimeout(idle);
+      clearTimeout(cap);
+      if (!done) {
+        const abandonedAt = performance.now();
+        const entry = {
+          pathname,
+          cancelled: false,
+          flush: () => send({ abandoned: true }, abandonedAt),
+        };
+        pendingAbandon.current = entry;
+        queueMicrotask(() => {
+          if (entry.cancelled) return;
+          if (pendingAbandon.current === entry) pendingAbandon.current = null;
+          entry.flush();
+        });
+      }
     };
   }, [pathname, queryClient]);
 }

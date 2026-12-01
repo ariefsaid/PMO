@@ -8,7 +8,7 @@
 //
 // Proven against the REAL SDK, like client.currentUrlLeak.realSdk.test.ts: a mocked SDK would
 // happily keep a property the real one drops on reset(), which is precisely the bug.
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import posthog from 'posthog-js';
 import { analyticsClient } from './client';
 import type { AnalyticsConfig } from './config';
@@ -42,6 +42,15 @@ async function withStubbedNetwork<T>(run: () => Promise<T>): Promise<T> {
 
 const releaseOf = (event: ReturnType<typeof posthog.capture>) =>
   (event?.properties as Record<string, unknown>)?.release;
+
+beforeEach(() => {
+  if (posthog.__loaded) {
+    posthog.opt_in_capturing();
+    posthog.reset();
+  }
+  window.localStorage.clear();
+  analyticsClient.__resetForTests();
+});
 
 describe('release stamp on every event — the REAL SDK captured payload', () => {
   it('AC-PHO-012: an ordinary captured event carries the build stamp', async () => {
@@ -90,5 +99,45 @@ describe('release stamp on every event — the REAL SDK captured payload', () =>
       off();
     }
     expect(seen).toContain(__GIT_SHA__);
+  });
+
+  it('identify -> reset -> capture rotates distinct_id, drops prior person/org super properties, and keeps release', async () => {
+    const { beforeId, event } = await withStubbedNetwork(async () => {
+      analyticsClient.init(config);
+      await analyticsClient.ready();
+      analyticsClient.identify({ userId: 'user-abc-123', role: 'admin', orgId: 'org-xyz-999' });
+      const beforeId = posthog.get_distinct_id();
+      analyticsClient.reset();
+      const event = posthog.capture('route_first_data', { route: '/login' });
+      return { beforeId, event };
+    });
+    const props = (event?.properties ?? {}) as Record<string, unknown>;
+    expect(beforeId).toBe('user-abc-123');
+    expect(props.distinct_id).not.toBe('user-abc-123');
+    expect(props.role).toBeUndefined();
+    expect(props.org_id).toBeUndefined();
+    expect(props.release).toBe(__GIT_SHA__);
+  });
+
+  it('reset() for an opted-out user re-asserts opt-out first and does not write release to persistence', async () => {
+    await withStubbedNetwork(async () => {
+      analyticsClient.init(config);
+      await analyticsClient.ready();
+      analyticsClient.optOut();
+      expect(posthog.has_opted_out_capturing()).toBe(true);
+
+      const registerSpy = vi.spyOn(posthog, 'register');
+      const optOutSpy = vi.spyOn(posthog, 'opt_out_capturing');
+      try {
+        analyticsClient.reset();
+        expect(optOutSpy).toHaveBeenCalledTimes(1);
+        expect(registerSpy).not.toHaveBeenCalledWith(expect.objectContaining({ release: expect.anything() }));
+        expect(posthog.has_opted_out_capturing()).toBe(true);
+        expect(posthog.get_property('release')).toBeUndefined();
+      } finally {
+        registerSpy.mockRestore();
+        optOutSpy.mockRestore();
+      }
+    });
   });
 });

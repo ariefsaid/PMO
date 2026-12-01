@@ -7,7 +7,9 @@
  * the work-order worker, and this module never re-derives them. It only publishes what the map
  * gives, in the map's words, and refuses anything that is not one of the agreed values:
  *
- *   nav_group  Delivery | Sales | Finance | My work        → `delivery`, `sales`, `finance`, `my-work`
+ *   nav_group  Delivery | Sales | Finance | My work | HR | Administration | Auth
+ *              → `delivery`, `sales`, `finance`, `my-work`, `hr`, `administration`, `auth`
+ *              (measurement-contract.spec.md §4 MR-1 + `hr` for HR routes)
  *   module     the module (Projects, SPK, Stock, …)        → the module key that matches the address
  *   page_type  list | record | form | dashboard            → as-is
  *   section    a part of a page; a tab is a section with its own address → the section id
@@ -22,8 +24,8 @@
  */
 import type { SafeProperties } from './events';
 
-/** The agreed nav groups, as published. Keys match the address vocabulary (lowercase slugs). */
-const NAV_GROUPS = new Set(['delivery', 'sales', 'finance', 'my-work']);
+/** The agreed nav groups, as published (measurement-contract.spec.md §4 MR-1 + hr). */
+const NAV_GROUPS = new Set(['delivery', 'sales', 'finance', 'my-work', 'hr', 'administration', 'auth']);
 const PAGE_TYPES = new Set(['list', 'record', 'form', 'dashboard']);
 /** A module/section key: the address's own segment, never a record id or a person's name. */
 const SAFE_KEY = /^[a-z][a-z0-9-]{0,47}$/;

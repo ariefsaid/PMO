@@ -35,8 +35,22 @@ describe('queryName — stable, PII-safe read names', () => {
     expect(queryName(['integrations', 'org-1'])).toBe('integrations');
   });
 
-  it('refuses an unnamed key: a raw uuid, an email, a name, a number, an object', () => {
-    expect(queryName(['550e8400-e29b-41d4-a716-446655440000'])).toBeNull();
+  it('refuses every UUID shape (digit-leading, hex-leading, uppercase, underscored, compact 32-hex)', () => {
+    for (const uuid of [
+      '550e8400-e29b-41d4-a716-446655440000',
+      'd0000000-0000-0000-0000-000000000001',
+      'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+      'D0000000-0000-0000-0000-000000000001',
+      'A1B2C3D4-E5F6-7890-ABCD-EF1234567890',
+      'a1b2c3d4_e5f6_7890_abcd_ef1234567890',
+      'a1b2c3d4e5f67890abcdef1234567890',
+      'd0000000000000000000000000000001',
+    ]) {
+      expect(queryName([uuid]), uuid).toBeNull();
+    }
+  });
+
+  it('refuses an unnamed key: an email, a name, a number, an object', () => {
     expect(queryName(['alice@acme.test'])).toBeNull();
     expect(queryName(['Alice Manager'])).toBeNull();
     expect(queryName(['Petronas Carigali'])).toBeNull();
@@ -53,10 +67,11 @@ describe('queryName — stable, PII-safe read names', () => {
 });
 
 describe('classifyReadError — tells "hung" apart from "failed"', () => {
-  it('classifies an aborted / timed-out read as timeout', () => {
+  it('classifies an aborted / timed-out read (including HTTP 504 Gateway Timeout) as timeout', () => {
     expect(classifyReadError(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }))).toBe('timeout');
     expect(classifyReadError(Object.assign(new Error('x'), { name: 'TimeoutError' }))).toBe('timeout');
     expect(classifyReadError(new Error('canceling statement due to statement timeout'))).toBe('timeout');
+    expect(classifyReadError({ message: 'Gateway Timeout', status: 504 })).toBe('timeout');
   });
 
   it('classifies a dead session as auth (expired JWT / 401)', () => {
@@ -166,10 +181,13 @@ describe('OpenReadTracker — one bounded summary per open', () => {
     expect(summary.pending_reads).toBe('integrations.health:2000');
   });
 
-  it('names an unnameable key "unnamed" rather than publishing it', () => {
+  it('names an unnameable key (including a hex-leading uuid) "unnamed" rather than publishing it', () => {
     const tracker = new OpenReadTracker();
     tracker.observe('x', fetching(['550e8400-e29b-41d4-a716-446655440000']), 0);
-    expect(tracker.summary(10).slow_reads).toBe('unnamed:10:pending');
+    tracker.observe('y', fetching(['d0000000-0000-0000-0000-000000000001']), 0);
+    const summary = tracker.summary(10);
+    expect(summary.slow_reads).toBe('unnamed:10:pending,unnamed:10:pending');
+    expect(JSON.stringify(summary)).not.toMatch(/d0000000|550e8400/);
   });
 
   it('a read parked by an offline browser stays pending, never "cancelled"', () => {

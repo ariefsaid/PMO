@@ -10,12 +10,24 @@
 // section. The values come from the route map (route.ts) through `pageContext.ts` — never invented
 // here — so a tile groups by what the app actually calls the page.
 //
+// Duration stats follow docs/specs/measurement-contract.spec.md (TM-3, CP-2, CP-6, FR-MC-010,
+// AC-MC-009): completed opens only, with sample counts, and timed-out / abandoned shown separately.
+//
 // The tile events are `route_first_data` (producer: AnalyticsProvider — see eventCallSites.ts),
 // which scripts/check-dashboard-tiles.mjs verifies has a real producer. Properties come from
 // useRouteFirstData.ts / openAttribution.ts / pageContext.ts: route, nav_group, module, page_type,
-// section, release (super property), duration_ms, timed_out, abandoned, tab_hidden, network,
-// reads_started, pending_reads, slow_reads, failed_reads.
-import { hogql, trend, NS } from '../queryBuilders.mjs';
+// section, release (super property), duration_ms, temperature, timed_out, abandoned, tab_hidden,
+// network, reads_started, pending_reads, slow_reads, failed_reads.
+import { hogql, NS } from '../queryBuilders.mjs';
+import {
+  ABANDONED,
+  COMPLETED,
+  DURATION_MS,
+  MIN_PERCENTILE_SAMPLES,
+  OVER_10S,
+  TAB_HIDDEN,
+  TIMED_OUT,
+} from '../slowOpens.mjs';
 
 /**
  * Alert definition, ready to POST once the insight exists (the provision script's `--dry-run`
@@ -40,8 +52,6 @@ export const ALERT = {
   check_interval: 'hourly',
   calculation: 'total',
 };
-
-const OVER_10S = `toFloatOrZero(coalesce(properties.duration_ms, '0')) >= 10000`;
 
 export default [
   {
@@ -69,13 +79,18 @@ order by hour`),
   coalesce(nullIf(properties.module, ''), '—') as module,
   coalesce(nullIf(properties.page_type, ''), '—') as page_type,
   coalesce(nullIf(properties.route, ''), '—') as route,
+  coalesce(nullIf(properties.temperature, ''), '—') as temperature,
+  ${TAB_HIDDEN} as tab_hidden,
+  coalesce(nullIf(properties.network, ''), '—') as network,
   count() as opens,
+  countIf(${COMPLETED}) as completed,
   countIf(${OVER_10S}) as over_10s,
-  countIf(toString(coalesce(properties.timed_out, 'false')) = 'true') as timeouts,
-  round(quantile(0.9)(toFloatOrZero(coalesce(properties.duration_ms, '0')))) as p90_ms
+  countIf(${TIMED_OUT}) as timeouts,
+  countIf(${ABANDONED}) as abandoned,
+  if(countIf(${COMPLETED}) >= ${MIN_PERCENTILE_SAMPLES}, round(quantileIf(0.9)(${DURATION_MS}, ${COMPLETED})), null) as p90_ms
 from events
 where event = 'route_first_data'
-group by release, nav_group, module, page_type, route
+group by release, nav_group, module, page_type, route, temperature, tab_hidden, network
 order by over_10s desc, opens desc
 limit 200`),
       },
@@ -87,7 +102,7 @@ limit 200`),
   count() as opens
 from events
 where event = 'route_first_data'
-  and toString(coalesce(properties.timed_out, 'false')) = 'true'
+  and ${TIMED_OUT}
 group by read
 having read != ''
 order by opens desc
@@ -106,12 +121,21 @@ order by opens desc
 limit 25`),
       },
       {
-        // Ambient context: a slow open on a hidden tab or a 3G phone is not a defect to chase.
-        name: `${NS} Open duration by network — avg ms`,
-        query: trend(
-          [{ event: 'route_first_data', label: 'avg ms', math: 'avg', mathProperty: 'duration_ms' }],
-          { breakdown: 'network', interval: 'day' },
-        ),
+        // Ambient context: completed open timings by effective network, with sample counts and
+        // timeouts/abandonments kept separate (FR-MC-010 / CP-2 / CP-6).
+        name: `${NS} Completed open duration by network`,
+        query: hogql(`select
+  coalesce(nullIf(properties.network, ''), '(unknown)') as network,
+  count() as opens,
+  countIf(${COMPLETED}) as completed,
+  countIf(${TIMED_OUT}) as timeouts,
+  countIf(${ABANDONED}) as abandoned,
+  if(countIf(${COMPLETED}) > 0, round(avgIf(${DURATION_MS}, ${COMPLETED})), null) as avg_ms,
+  if(countIf(${COMPLETED}) >= ${MIN_PERCENTILE_SAMPLES}, round(quantileIf(0.9)(${DURATION_MS}, ${COMPLETED})), null) as p90_ms
+from events
+where event = 'route_first_data'
+group by network
+order by opens desc`),
       },
     ],
   },

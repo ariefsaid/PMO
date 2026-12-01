@@ -306,4 +306,59 @@ describe('useRouteFirstData', () => {
       routeOverride.value = null;
     }
   });
+
+  // ── AC-MC-006 & FR-MC-009: offline pre-paused, StrictMode double-mount, mid-open logout ────
+  it('FR-MC-009: a query already paused (offline) at navigation start does not settle at 300 ms', async () => {
+    const client = new QueryClient();
+    // Simulate a query already paused offline in the cache before the route mounts.
+    const cache = client.getQueryCache();
+    const q = cache.build(client, { queryKey: ['offline-work-orders'], queryFn: () => new Promise(() => {}) });
+    q.setState({ ...q.state, fetchStatus: 'paused', status: 'pending' });
+
+    mount(client);
+    await advance(400);
+    expect(capture).not.toHaveBeenCalled();
+
+    await advance(15_000);
+    expect(capture).toHaveBeenCalledTimes(1);
+    const props = capture.mock.calls[0][1];
+    expect(props).toMatchObject({ timed_out: true, reads_in_flight: 1 });
+    expect(props.pending_reads).toMatch(/^offline-work-orders:15000$/);
+  });
+
+  it('AC-MC-006: React StrictMode double-mount emits exactly one cold event and no synthetic abandoned event', async () => {
+    const client = new QueryClient();
+    render(
+      <React.StrictMode>
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/projects/9f1c2e3a-1111-2222-3333-444455556666']}>
+            <Probe />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </React.StrictMode>,
+    );
+    await advance(400);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls[0][1]).toMatchObject({
+      route: '/projects/:projectId',
+      temperature: 'cold',
+    });
+    expect(capture.mock.calls[0][1].abandoned).toBeUndefined();
+  });
+
+  it('AC-MC-006: mid-open logout (unmount while unsettled) emits one abandoned event with elapsed ms', async () => {
+    const client = new QueryClient();
+    pending(client, 'work-order-sections');
+    const view = mount(client);
+    await advance(1_200);
+    act(() => view.unmount());
+    await advance(10);
+
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls[0][1]).toMatchObject({
+      route: '/projects/:projectId',
+      abandoned: true,
+      duration_ms: 1_200,
+    });
+  });
 });

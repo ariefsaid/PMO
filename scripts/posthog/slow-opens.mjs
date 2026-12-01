@@ -9,13 +9,13 @@
  * then the reads that were still pending / slowest / failed. `--json` for a dashboard/cron payload.
  * `--print-sql` prints the two HogQL statements and exits — no key needed, for review before a run.
  *
- * Auth (never hard-code secrets) — env, same as query.mjs / provision-dashboards.mjs:
- *   POSTHOG_API_KEY     personal API key with query:read (phx_…), 1Password `posthog-personal-api`
- *   POSTHOG_PROJECT_ID  numeric project id (default 465502)
+ * Auth (never hard-code secrets) — read from environment variables:
+ *   POSTHOG_API_KEY     personal API key with query:read
+ *   POSTHOG_PROJECT_ID  numeric PostHog project id
  *   POSTHOG_HOST        default https://us.i.posthog.com
  *
- * Run (key never touches disk):
- *   POSTHOG_API_KEY=$(op-get.sh posthog-personal-api AS credential) \
+ * Run:
+ *   POSTHOG_API_KEY=... POSTHOG_PROJECT_ID=... \
  *     node scripts/posthog/slow-opens.mjs --since 2h
  *
  * ponytail: two queries, one screen of output. No paging, no caching: the window is hours, the
@@ -26,6 +26,7 @@ import {
   buildSummaryQuery,
   formatReport,
   parseSince,
+  releaseCoverage,
   summarizeOpens,
   summarizeReads,
   toObjects,
@@ -33,7 +34,7 @@ import {
 
 const HOST = (process.env.POSTHOG_HOST || 'https://us.i.posthog.com').replace(/\/$/, '');
 const KEY = process.env.POSTHOG_API_KEY;
-const PID = process.env.POSTHOG_PROJECT_ID || '465502';
+const PID = process.env.POSTHOG_PROJECT_ID || '';
 
 const args = process.argv.slice(2);
 const sinceFlag = args.find((a) => a.startsWith('--since='));
@@ -60,7 +61,11 @@ if (args.includes('--print-sql')) {
 }
 
 if (!KEY) {
-  console.error('Missing POSTHOG_API_KEY env (1Password item `posthog-personal-api`, vault AS).');
+  console.error('set POSTHOG_API_KEY');
+  process.exit(2);
+}
+if (!/^\d+$/.test(PID)) {
+  console.error('set numeric POSTHOG_PROJECT_ID');
   process.exit(2);
 }
 
@@ -82,7 +87,12 @@ const summary = summarizeOpens(summaryPayload);
 const reads = summarizeReads(toObjects(slowPayload));
 
 if (asJson) {
-  console.log(JSON.stringify({ since: sinceArg, summary, reads }, null, 2));
+  console.log(JSON.stringify({
+    since: sinceArg,
+    release_coverage: releaseCoverage(summary),
+    summary,
+    reads,
+  }, null, 2));
 } else {
   console.log(formatReport({ summary, reads, since: sinceArg }));
 }

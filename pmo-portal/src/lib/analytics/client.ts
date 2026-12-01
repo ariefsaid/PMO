@@ -599,14 +599,17 @@ export const analyticsClient = {
     if (!initialized) return;
     withSdk((ph) => {
       ph.reset();
+      // `posthog.reset()` DELETES the SDK's own consent key, so its internal state reads PENDING
+      // (i.e. "allowed") again and `is_capturing()`/captures resume for the rest of the session even
+      // though this browser is still opted out in OUR storage. Re-assert opt-out FIRST and skip
+      // registering `release` so an opted-out logout never writes super-property state to persistence.
+      if (readOptOut()) {
+        ph.opt_out_capturing();
+        return;
+      }
       // posthog.reset() clears super properties — including the release stamp — so every event
       // for the REST of the page load would report `release: null`. Re-apply it immediately.
       registerRelease(ph);
-      // `posthog.reset()` DELETES the SDK's own consent key, so its internal state reads PENDING
-      // (i.e. "allowed") again and `is_capturing()`/captures resume for the rest of the session even
-      // though this browser is still opted out in OUR storage. Log out → capture silently resumes —
-      // a privacy promise must not depend on SDK-internal state surviving a call we don't control.
-      if (readOptOut()) ph.opt_out_capturing();
     });
   },
 

@@ -13,8 +13,8 @@ describe('pageContextProperties — the agreed words, or nothing', () => {
     ).toEqual({ module: 'work-orders', page_type: 'record', section: 'claims' });
   });
 
-  it('publishes the ruled nav group names', () => {
-    for (const group of ['Delivery', 'Sales', 'Finance', 'My work']) {
+  it('publishes the ruled nav group names (measurement-contract.spec.md + hr, administration, auth)', () => {
+    for (const group of ['Delivery', 'Sales', 'Finance', 'My work', 'HR', 'Administration', 'Auth']) {
       expect(pageContextProperties({ nav_group: group }).nav_group).toBe(
         group.toLowerCase().replace(/\s+/g, '-'),
       );
