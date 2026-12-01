@@ -1,12 +1,9 @@
 /**
- * N10 (#3088): opening My tasks costs main-thread time, not reads. On the 50x organisation a reopen inside the
- * fresh window makes zero reads and still blocks the page while a 180-250 row queue is built and laid out in one
- * commit. The first screenful is drawn at once and the rest in idle slices until every row is in the page (find-in-page,
- * Tab and screen readers still reach all of them); a row below the first screen skips layout and paint until it nears
- * the viewport.
+ * #3115: My tasks uses numbered pages so a large personal queue opens with one bounded page and the URL owns navigation.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -32,26 +29,32 @@ const queue = (n: number) => Array.from({ length: n }, (_, i) => ({
   start_date: null, end_date: null, priority: null, archived_at: null,
 }));
 
-const renderPage = () => render(
+const renderPage = (initialEntry = '/my-tasks') => render(
   <QueryClientProvider client={new QueryClient()}>
     <ImpersonationProvider realRole="Engineer">
-      <MemoryRouter><ToastProvider><MyTasks /></ToastProvider></MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}><ToastProvider><MyTasks /></ToastProvider></MemoryRouter>
     </ImpersonationProvider>
   </QueryClientProvider>,
 );
 
 describe('My tasks long queue', () => {
-  it('N10: a long queue draws its first screenful at once, then the rest until every row is in the page', async () => {
-    h.tasks.data = queue(50);
+  it('JOB-3287 My tasks keeps a long queue on a numbered page and opens the next page', async () => {
+    h.tasks.data = queue(75);
     renderPage();
-    const first = screen.getAllByTestId(/^my-task-row-/).length;
-    expect(first).toBeGreaterThan(0);
-    expect(first).toBeLessThan(50);
-    await waitFor(() => expect(screen.getAllByTestId(/^my-task-row-/)).toHaveLength(50), { timeout: 50_000 });
+    expect(screen.getAllByTestId(/^my-task-row-/)).toHaveLength(50);
     expect(screen.getByRole('link', { name: 'Task 50' })).toBeInTheDocument();
-  }, 60_000);
+    expect(screen.queryByRole('link', { name: 'Task 51' })).not.toBeInTheDocument();
+    expect(screen.getByText('Showing 1–50 of 75')).toBeInTheDocument();
 
-  it('N10: a short queue is drawn whole at once', () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getAllByTestId(/^my-task-row-/)).toHaveLength(25);
+    expect(screen.getByRole('link', { name: 'Task 51' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Task 75' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Task 50' })).not.toBeInTheDocument();
+    expect(screen.getByText('Showing 51–75 of 75')).toBeInTheDocument();
+  });
+
+  it('JOB-3287 My tasks shows a short queue without a pager', () => {
     h.tasks.data = queue(10);
     renderPage();
     expect(screen.getAllByTestId(/^my-task-row-/)).toHaveLength(10);
