@@ -25,12 +25,10 @@ export function useModuleOn(module: OrgModuleKey | undefined, enabled = true): b
   return q.data !== false;
 }
 
-/** Read the stored switch when a server-side rule uses it directly. Shared chrome (the rail, the nav)
- *  renders without a session or a query provider: there it reads nothing and the switch stays unknown. */
+/** Read the stored switch when a server-side rule uses it directly. */
 export function useStoredOrgSwitch(key: OrgSwitchKey, enabled = true) {
-  const qc = useContext(QueryClientContext);
-  const orgId = useContext(AuthContext)?.currentUser?.org_id;
-  return useQuery(orgSwitchQuery(orgId, key, enabled && Boolean(qc)), qc ?? IDLE_CLIENT);
+  const orgId = useAuth().currentUser?.org_id;
+  return useQuery(orgSwitchQuery(orgId, key, enabled));
 }
 
 /** A switch that lives in a module (the registry's `module`) reads off while its module is off, or while an ERP owns the stock for a stock feature; the stored value is untouched. */
