@@ -185,6 +185,13 @@ export function catalogueBase(): string {
  * A failed fetch reports the error to i18next rather than throwing: a catalogue that 404s degrades
  * to FR-L10N-041's English source string, it does not white-screen the app.
  */
+const DEFAULT_CATALOGUE_READ_TIMEOUT_MS = 8000;
+let catalogueReadTimeoutMs = DEFAULT_CATALOGUE_READ_TIMEOUT_MS;
+/** Test-only: shorten (or, with no argument, restore) the time one catalogue read may take. */
+export function setCatalogueReadTimeoutForTests(ms: number = DEFAULT_CATALOGUE_READ_TIMEOUT_MS): void {
+  catalogueReadTimeoutMs = ms;
+}
+
 export const catalogueBackend: BackendModule = {
   type: 'backend',
   init: () => {},
@@ -194,10 +201,17 @@ export const catalogueBackend: BackendModule = {
       callback(new Error('Catalogue document departed'), false);
       return;
     }
-    const load = (base: string): Promise<ResourceKey> =>
-      fetch(`${base}/${language}/${namespace}.json`, { signal }).then((res) =>
-        res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`)),
-      );
+    // Each attempt also ends at a time limit: a request that never answers would hold i18next's language switch open
+    // forever, leaving the form in the previous language while the switch shows the new choice (#3267).
+    const load = (base: string): Promise<ResourceKey> => {
+      const attempt = new AbortController();
+      const stop = () => attempt.abort();
+      signal.addEventListener('abort', stop, { once: true });
+      const timer = setTimeout(stop, catalogueReadTimeoutMs);
+      return fetch(`${base}/${language}/${namespace}.json`, { signal: attempt.signal })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+        .finally(() => { clearTimeout(timer); signal.removeEventListener('abort', stop); });
+    };
     const base = catalogueBase();
     // A tab kept open across a release asks for the previous build's versioned address, which the
     // SPA fallback answers with HTML (invalid JSON) or the host no longer has: retry ONCE on the
