@@ -305,14 +305,19 @@ collection. Written down.
   to the block nor changes it.
 - Shared saved views (later, per the map); saved views here are personal.
 
-## Phase A artefacts
+## Where the config lives now
 
-- `pmo-portal/pages/stock/stockLists.ts` — the seven stock collections as data: search text and
-  whether it runs on the server, filters, sort keys, group options, column keys, export
-  entity, layout, stated exceptions.
-- `pmo-portal/pages/equipment/equipmentLists.ts` — the three equipment collections, same shape.
-- `pmo-portal/src/lib/lists/listDefinition.ts` — the shared shape both read, so the block takes
-  one config and the same floor test covers every page.
+Phase A expressed each page's floor as a page-side config module. Phase B replaced that with the
+list block's own props (#3278) — one config shape app-wide — so those modules and their duplicate
+types were deleted, and every page now passes plain values:
+
+- `pages/lists/ListFilterChips.tsx` — the shared `+ Add filter` chip builder (the reui `Filters`
+  component) that every migrated page hands to `ListPage.filterBuilder`; a page supplies its field
+  definitions as plain values and keeps the values in its own URL working set.
+- `pages/stock/*.tsx` and `pages/equipment/EquipmentAssets.tsx` — each page passes `searchConfig`,
+  `viewsConfig` (its named views), `filterBuilder` (its chip fields), `groupConfig`,
+  `columnsConfig` (`useColumnVisibility`), `exportImport` (its `Column<Row>[]`, which carry
+  `exportValue`), `showing`, and on Stock and Stock at risk a `summary` strip whose figures filter.
 - Role-job tests, one per page, per job role (`*.jobrole.test.tsx`). In Phase A each pins the job as
   the page serves it today (it finds the record, narrows with the control that exists — the page's own
   select, search field or grouping — and does the job's action: opens the record, the ledger, the
