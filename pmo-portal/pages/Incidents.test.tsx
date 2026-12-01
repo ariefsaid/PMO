@@ -179,7 +179,8 @@ describe('Project Issues list (AC-3283)', () => {
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'workOrder');
 
-    expect(screen.getByRole('heading', { name: /SPK-1/ })).toBeInTheDocument();
+    const spkGroup = screen.getByRole('button', { name: /SPK-1/ });
+    expect(spkGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Near Miss');
     expect(screen.getByRole('link', { name: /open near miss/i })).toHaveAttribute('href', '/incidents/i1');
   });
 });

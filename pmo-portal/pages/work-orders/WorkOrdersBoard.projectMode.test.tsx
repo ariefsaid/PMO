@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -111,8 +111,10 @@ describe('project WorkOrdersBoard', () => {
     renderBoard();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'area');
 
-    expect(within(screen.getByTestId('wo-group-north')).getByText('Bridge work')).toBeInTheDocument();
-    expect(within(screen.getByTestId('wo-group-none')).getByText('Pump work')).toBeInTheDocument();
+    const northGroup = screen.getByRole('button', { name: /North/ });
+    const noAreaGroup = screen.getByRole('button', { name: /No area/ });
+    expect(northGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Bridge work');
+    expect(noAreaGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Pump work');
     const taskLinks = screen.getAllByRole('link', { name: 'Open tasks · 1' });
     expect(taskLinks.map((link) => link.getAttribute('href'))).toEqual([
       '/projects/p1/tasks?wo=wo-1',
