@@ -36,6 +36,19 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
   stack's keys are the public demo keys. Need a system package? Ask the Director.
 - Cancelled a run? The remote side may keep going; it releases the lock when it ends.
 
+### Second box (temporary)
+
+A second identical box, alias `contabo-test2`, is available **until it is shut down without notice**
+(expected within about a week of 2026-12-01). Use it when the first box is queued. Check it first:
+
+```
+ssh -o BatchMode=yes -o ConnectTimeout=5 contabo-test2 true && echo up || echo gone
+PMO_TEST_BOX=contabo-test2 scripts/test-box.sh <branch> db
+```
+
+`gone` = it was shut down: use the first box, and delete this section. Never keep the only copy of
+anything on it.
+
 ## Locks (Mac and box)
 
 The local Supabase stack is **one shared database**. Concurrent `db reset` / `test db` / e2e corrupt each other.
