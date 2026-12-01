@@ -8,8 +8,6 @@
     "scrollRight": "Scroll tabs right"
   },
   "table": {
-    "scrollLeft": "Scroll table left",
-    "scrollRight": "Scroll table right",
     "columns": "Columns",
     "resetColumns": "Reset columns",
     "group": "Group",
