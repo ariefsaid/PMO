@@ -212,6 +212,11 @@ describe('ProcurementDetails — tabbed record shell (Slice 1)', () => {
     expect(screen.getByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('canonicalizes a legacy Timeline link without dropping its focused record hash', () => {
+    renderAt('/procurement/proc-001/timeline#cost-po-1');
+    expect(navigate).toHaveBeenCalledWith('/procurement/proc-001/overview#cost-po-1', expect.anything());
+  });
+
   it('a legacy /procurement/:id/documents link (bill and slip deep links) lands on Files', () => {
     renderAt('/procurement/proc-001/documents');
     expect(screen.getByRole('tab', { name: /Files/ })).toHaveAttribute('aria-selected', 'true');
