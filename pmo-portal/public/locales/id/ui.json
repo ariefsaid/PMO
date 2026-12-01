@@ -8,8 +8,12 @@
     "scrollRight": "Gulir tab ke kanan"
   },
   "table": {
-    "scrollLeft": "Gulir tabel ke kiri",
-    "scrollRight": "Gulir tabel ke kanan"
+    "columns": "Kolom",
+    "resetColumns": "Setel ulang kolom",
+    "group": "Kelompokkan",
+    "exportImport": "Ekspor & impor",
+    "options": "Opsi",
+    "summary": "Ringkasan"
   },
   "pageSave": {
     "save": "Simpan",
