@@ -54,7 +54,9 @@ export function projectWorkOrderPanelsQuery(
       }
       return read;
     },
-    enabled: Boolean(orgId && projectId) && (flags.cost || flags.discipline || flags.revenue),
+    // Only a caller whose work-order plan panel reads is served here. A caller with just the revenue-plan right keeps its
+    // own two reads: bundling them would add a request without replacing any, which is a read more, not fewer (#3249).
+    enabled: Boolean(orgId && projectId) && (flags.cost || flags.discipline),
     retry: false,
   };
 }

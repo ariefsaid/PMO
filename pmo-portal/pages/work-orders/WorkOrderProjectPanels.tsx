@@ -33,8 +33,9 @@ const WorkOrderProjectPanelsBody: React.FC<{ projectId: string }> = ({ projectId
   // for a caller whose panel would not read.
   const canPlan = moneyInScope && may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
   const canRevenue = may('view', 'workOrderRevenuePlan');
-  const panels = useProjectWorkOrderPanels(projectId, { cost: canPlan, discipline: canPlan, revenue: canRevenue });
-  const waiting = (canPlan || canRevenue) && panels.isPending;
+  // The revenue sections ride along only for a caller this read already serves; alone they would be one request more.
+  const panels = useProjectWorkOrderPanels(projectId, { cost: canPlan, discipline: canPlan, revenue: canPlan && canRevenue });
+  const waiting = canPlan && panels.isPending;
   return (
     <div className="mt-[var(--space-section)] flex min-w-0 flex-col gap-[var(--space-panel-gap)] empty:hidden" data-testid="work-order-project-panels">
       {waiting ? (
