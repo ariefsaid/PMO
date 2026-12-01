@@ -20,6 +20,9 @@ if [ "$k" = 1 ]; then cd ~/PMO; else
   cd ~/slots/s$k
   export PMO_DB_LOCK=~/.pmo-db-s$k.lock PMO_E2E_DB_CONTAINER=supabase_db_pmo-s$k PMO_E2E_SUPABASE_PORT=6${k}321
 fi
+# Each slot owns its app ports: e2e-local.sh picks a free port at start but binds it only after the build,
+# so two slots building at once both chose :3000. Slot 1 keeps :3000 (auth-email journeys need it).
+export E2E_PORT="${E2E_PORT:-$((3000 + (k - 1) * 10))}" E2E_CONSENT_PORT="${E2E_CONSENT_PORT:-$((3100 + (k - 1) * 10))}"
 echo "[test-box] slot $k ($(pwd))" >&2
 git fetch -q origin "$b"
 git checkout -q -f --detach FETCH_HEAD
