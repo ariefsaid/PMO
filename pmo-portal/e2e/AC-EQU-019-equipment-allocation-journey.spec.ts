@@ -109,10 +109,12 @@ test('AC-EQU-019 log on two projects, approve, set actual-cost basis, see both a
   await signIn(page, 'pm@acme.test');
   await page.goto(week);
   await page.getByRole('tab', { name: 'Approvals' }).click();
-  await page.getByRole('button', { name: 'Approve week' }).click();
+  // Other journeys' machines can wait in the same week's queue: approve this machine's week, not the page's (#3251).
+  const machineWeek = page.getByRole('region', { name: run, exact: true });
+  await machineWeek.getByRole('button', { name: 'Approve week' }).click();
   // C2: approving a submitted week now asks for confirmation first (deliberate confirm-before-write step).
   await page.getByRole('dialog', { name: 'Approve equipment usage week?' }).getByRole('button', { name: 'Approve week' }).click();
-  await expect(page.getByText('Nothing is waiting for approval this week')).toBeVisible({ timeout: 15_000 });
+  await expect(machineWeek).toHaveCount(0, { timeout: 15_000 });
 
   // 3. Finance costs the machine by actual cost, shared by logged hours, from the first of last month.
   await signIn(page, 'finance@acme.test');
