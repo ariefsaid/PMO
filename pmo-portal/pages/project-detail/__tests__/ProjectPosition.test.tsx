@@ -628,10 +628,14 @@ describe('pipeline overview blocks and engineer task links', () => {
     expect(screen.getByRole('button', { name: 'Update phases' })).not.toHaveClass('max-md:hidden');
   });
 
-  it('links an overdue task to its task anchor and uses destructive text for urgency', () => {
-    state.tasks = [{ id: 'task-17', name: 'Review drawings', status: 'In Progress', assignee_id: 'viewer-1', end_date: '2000-01-01' }];
+  it('links the open-task count to the filtered task tab and uses destructive text for urgency', () => {
+    state.tasks = [
+      { id: 'task-17', name: 'Review drawings', status: 'In Progress', assignee_id: 'viewer-1', end_date: '2000-01-01' },
+      { id: 'task-18', name: 'Archived review', status: 'In Progress', assignee_id: 'viewer-1', end_date: '2000-01-01', archived_at: '2026-10-01' },
+    ];
     renderWithQueryClient(<MemoryRouter><MyOpenTasks projectId="p1" /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: /Review drawings/i })).toHaveAttribute('href', '/projects/p1/tasks?open=task-17');
+    expect(screen.getByRole('link', { name: '1 open task' })).toHaveAttribute('href', '/projects/p1/tasks?scope=mine&status=open');
+    expect(screen.queryByText('Review drawings')).not.toBeInTheDocument();
     expect(screen.getByText(/Overdue ·/)).toHaveClass('text-destructive-text');
   });
 });
