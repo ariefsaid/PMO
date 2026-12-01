@@ -451,7 +451,9 @@ describe('AC-STK-032 floor: every control on the balance list still works', () =
     // #3285: the tag is a chip in the URL working set; the search still finds a tag by its name.
     const tagged = renderAt('/stock?tag=Client%20supplied');
     expect(await screen.findByText('CEM')).toBeInTheDocument();
-    expect(screen.queryByText('CAB')).toBeNull();
+    // The tag chip narrows the balances read: only the tagged balance's row is left (plus the header).
+    const taggedTable = await screen.findByRole('table');
+    expect(taggedTable.querySelectorAll('tbody tr')).toHaveLength(1);
     tagged.unmount();
     renderPage();
     await screen.findByText('CEM');

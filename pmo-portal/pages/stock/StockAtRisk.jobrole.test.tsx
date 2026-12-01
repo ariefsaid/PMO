@@ -62,8 +62,12 @@ describe('AC-3285 Stock at risk — the Material Coordinator’s job', () => {
     expect(text).toContain('SITE-C');
     expect(text.indexOf('SITE-A')).toBeLessThan(text.indexOf('SITE-C'));
 
-    // Exports what is shown: the Export & import menu's Export carries the rows on screen.
-    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    // Exports what is shown: on a wide screen the Export & import menu holds it, on a narrow one the
+    // Options disclosure does — click whichever the block rendered, then its Export.
+    const menu = screen.queryAllByRole('button', { name: /export & import/i })
+      .concat(screen.queryAllByRole('button', { name: /^options$/i }));
+    expect(menu.length).toBeGreaterThan(0);
+    await userEvent.click(menu[0]!);
     await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     expect(exported.exportXlsx).toHaveBeenCalled();
     expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);

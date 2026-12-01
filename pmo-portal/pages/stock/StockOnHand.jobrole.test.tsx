@@ -70,7 +70,7 @@ beforeEach(() => {
 
 describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
   it('AC-3285 finds a balance, narrows it by search and by warehouse, and opens its ledger', async () => {
-    renderPageAt('/stock');
+    const first = renderPageAt('/stock');
     // Finds it.
     expect(await screen.findByText('CEM')).toBeInTheDocument();
 
@@ -82,6 +82,7 @@ describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
     await waitFor(() => expect(screen.getByText('CEM')).toBeInTheDocument());
 
     // Narrows it to one store: the warehouse is a chip over the URL working set (#3285).
+    first.unmount();
     renderPageAt('/stock?warehouse=w2');
     expect(await screen.findByText('CAB')).toBeInTheDocument();
     expect(screen.queryByText('CEM')).not.toBeInTheDocument();
@@ -90,8 +91,12 @@ describe('AC-3285 Stock on hand — the Storekeeper’s job', () => {
     // Does the job: the item opens its ledger, which is how a keeper reads where the stock went.
     expect(screen.getByRole('link', { name: 'CAB' })).toHaveAttribute('href', '/stock/ledger?item=i2');
 
-    // Exports what is shown: the Export & import menu's Export carries the rows on screen.
-    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    // Exports what is shown: on a wide screen the Export & import menu holds it, on a narrow one the
+    // Options disclosure does — click whichever the block rendered, then its Export.
+    const menu = screen.queryAllByRole('button', { name: /export & import/i })
+      .concat(screen.queryAllByRole('button', { name: /^options$/i }));
+    expect(menu.length).toBeGreaterThan(0);
+    await userEvent.click(menu[0]!);
     await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     expect(exported.exportXlsx).toHaveBeenCalled();
     expect((exported.exportXlsx.mock.calls[0]?.[0] as unknown[]).length).toBeGreaterThan(0);
