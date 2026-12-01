@@ -179,7 +179,7 @@ describe('AC-S15-001 / M18 project billing start', () => {
 
     await user.click(screen.getByRole('button', { name: 'Raise invoice' }));
     await user.click(screen.getByRole('button', { name: /Customer work order/ }));
-    expect(screen.getByTestId('route')).toHaveTextContent('/projects/project-synthetic/work-orders');
+    expect(screen.getByTestId('route')).toHaveTextContent('/projects/project-synthetic/orders');
     expect(screen.queryByRole('dialog', { name: 'Start invoice' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Raise invoice' }));
