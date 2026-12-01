@@ -6,6 +6,7 @@
  */
 import { test, expect } from '@playwright/test';
 import ExcelJS from 'exceljs';
+import { randomUUID } from 'node:crypto';
 import { createJobRoleUser, removeJobOrganization } from './support/jobRoleUser';
 import { need, ok, runId, serviceClient } from './support/jobFixtures';
 
@@ -29,11 +30,23 @@ test('JOB-A3 a project manager groups Issues by SPK and imports the project\'s S
   }).select('id').single());
   const projectManager = await createJobRoleUser(svc, org.id, 'project_manager');
   let projectId = '';
+  let incidentId = '';
   try {
     // Enable the organisation's import workflow for this isolated role journey.
     ok('setup workflows', await svc.from('org_setup_workflow_settings').upsert({ org_id: org.id, enabled: true }));
     projectId = need('project', await svc.from('projects').insert({
       org_id: org.id, name: `${run} project`, status: 'Ongoing Project', currency: 'USD', project_manager_id: projectManager.id,
+    }).select('id').single()).id;
+
+    const existingOrderId = randomUUID();
+    const existingOrderNumber = `WO-${run}-existing`;
+    ok('existing SPK', await svc.from('work_orders').insert({
+      id: existingOrderId, org_id: org.id, project_id: projectId, title: `${run} existing yard work`, wo_number: existingOrderNumber,
+      status: 'Issued', issued_at: new Date().toISOString(), order_value: 1000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD',
+    }));
+    incidentId = need('project incident', await svc.from('incident_reports').insert({
+      org_id: org.id, project_id: projectId, work_order_id: existingOrderId, incident_date: new Date().toISOString().slice(0, 10),
+      type: 'Safety', severity: 'Low', status: 'Open', description: `${run} guardrail follow-up`,
     }).select('id').single()).id;
 
     const title = `${run} Yard pipe rack`;
@@ -44,6 +57,9 @@ test('JOB-A3 a project manager groups Issues by SPK and imports the project\'s S
     await page.goto(`/projects/${projectId}/issues`);
     await page.getByLabel('Group by').selectOption('workOrder');
     await expect(page).toHaveURL(/\/issues\?group=workOrder$/);
+    const issueGroup = page.getByRole('heading', { name: new RegExp(existingOrderNumber) });
+    await expect(issueGroup).toBeVisible();
+    await expect(issueGroup.locator('xpath=..').getByRole('row').filter({ hasText: 'Safety' })).toBeVisible();
 
     // 2. The Project Manager opens the SPK area and chooses the import, including on an empty project.
     await page.goto(`/projects/${projectId}/orders`);
@@ -66,6 +82,7 @@ test('JOB-A3 a project manager groups Issues by SPK and imports the project\'s S
     await expect(page.getByRole('row').filter({ hasText: title })).toBeVisible({ timeout: 20_000 });
   } finally {
     if (projectId) {
+      if (incidentId) ok('incident cleanup', await svc.from('incident_reports').delete().eq('id', incidentId));
       ok('work order cleanup', await svc.from('work_orders').delete().eq('project_id', projectId));
       ok('project cleanup', await svc.from('projects').delete().eq('id', projectId));
     }

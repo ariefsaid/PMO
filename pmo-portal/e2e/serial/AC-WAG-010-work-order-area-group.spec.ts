@@ -52,13 +52,13 @@ test('AC-WAG-010 grouping the work-order list by area shows each work order unde
 
     await signIn(page, 'finance@acme.test');
     await page.route('**/api/resource/**', (route) => route.abort());
-    await page.goto('/projects/' + projectId + '/contract');
+    await page.goto('/projects/' + projectId + '/orders');
     await page.getByRole('combobox', { name: 'Group by' }).selectOption('area');
 
     const grouped = page.getByTestId('wo-group-' + areaId);
     await expect(page.locator('#wo-group-h-' + areaId)).toContainText(areaName);
-    await expect(grouped.getByTestId('customer-order-' + woIds[0])).toBeVisible();
-    await expect(page.getByTestId('wo-group-none').getByTestId('customer-order-' + woIds[1])).toBeVisible();
+    await expect(grouped.getByRole('row').filter({ hasText: 'WO-One-' + suffix })).toBeVisible();
+    await expect(page.getByTestId('wo-group-none').getByRole('row').filter({ hasText: 'WO-Two-' + suffix })).toBeVisible();
     await expect(page.locator('#wo-group-h-none')).toContainText('No area');
   } catch (e) {
     failure = e;

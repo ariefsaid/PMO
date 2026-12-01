@@ -8,6 +8,7 @@ import { need, ok, runId, serviceClient, sqlAsOwner } from './support/jobFixture
 import { roleJobUser } from './support/roleJobUser';
 import { keeperOf, makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, SEED_PROJECT_NAME, userClient } from './support/stockFixture';
 import { label } from './support/jobStock';
+import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(180_000);
 
@@ -44,10 +45,10 @@ test('JOB-W10 site supervisor returns 4 leftover units and the warehouse reads 1
 
     // 0. The work order's own stock balance, before the return: 4 issued to it.
     const woBalance = async () => {
-      await page.goto(`/projects/${SEED_PROJECT_ID}/contract?wo=${workOrderId}`);
-      const card = page.getByTestId(`customer-order-${workOrderId}`);
-      await card.getByRole('button', { name: 'Stock for this work order' }).click();
-      return card.getByRole('row').filter({ hasText: site.code }).getByRole('cell').nth(4);
+      await page.goto(`/work-orders/${workOrderId}`);
+      await openWorkOrderArea(page, 'material');
+      return page.getByRole('region', { name: 'Stock for this work order' })
+        .getByRole('row').filter({ hasText: site.code }).getByRole('cell').nth(4);
     };
     await signIn(page, 'admin@acme.test');
     await expect(await woBalance()).toHaveText(/^4\b/, { timeout: 20_000 });
