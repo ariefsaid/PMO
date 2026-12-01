@@ -69,7 +69,8 @@ cd "$REPO"
 # Journey stamp inputs (owner 2026-12-01; scripts/journey-stamp.mjs): the tested tree is read at the START
 # (empty when the tree is dirty), and whether this run reset the database. Set here, never inherited.
 export E2E_JOURNEY_START_TREE="" E2E_JOURNEY_RESET=0 E2E_JOURNEY_ARGS_OK=0
-if [ -z "$(git status --porcelain --untracked-files=no)" ]; then E2E_JOURNEY_START_TREE="$(git rev-parse 'HEAD^{tree}')"; fi
+# (not a git repo, as in the lock-script test fixture: no tree, so no stamp)
+if _dirty="$(git status --porcelain --untracked-files=no 2>/dev/null)" && [ -z "$_dirty" ]; then E2E_JOURNEY_START_TREE="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || true)"; fi
 E2E_JOURNEY_JSON_DIR="$(mktemp -d)"; export E2E_JOURNEY_JSON_DIR
 # Seed-state preflight (#2638): every entry into Playwright assumes the seed org literal exists.
 # One read answers "did the seed actually land?" — empty output means the container did not answer
