@@ -120,8 +120,8 @@ describe('My Tasks — a task with no project (#525)', () => {
   it('AC-FCT-041 / #3281: a project-less task still never links to /projects/null and opens its own drawer', () => {
     renderPage();
     const link = screen.getByRole('link', { name: 'Chase the permit office' });
-    expect(link).toHaveAttribute('href', '/?open=t-without');
-    expect(screen.getByRole('link', { name: 'Wire the inverters' })).toHaveAttribute('href', '/?open=t-with');
+    expect(link).toHaveAttribute('href', '/my-tasks?open=t-without');
+    expect(screen.getByRole('link', { name: 'Wire the inverters' })).toHaveAttribute('href', '/my-tasks?open=t-with');
   });
 
   it('AC-CMT-001: a project-less task still has a comments surface', async () => {

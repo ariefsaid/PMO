@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -9,7 +8,6 @@ import {
   type PageStat,
   type RecordMenuItem,
 } from '@/src/components/ui';
-import type { BreadcrumbPart } from '@/src/components/shell/Breadcrumb';
 import type { PendingPushState } from '@/src/lib/adapterSeam/pendingPush';
 import type { TaskWithRefs } from '@/src/lib/db/tasks';
 import { formatDay } from '@/src/lib/format';
@@ -17,11 +15,6 @@ import { TaskPushBadge } from '@/src/components/tasks/TaskPushBadge';
 
 export interface TaskDetailHeaderProps {
   task: TaskWithRefs;
-  project?: { id: string; name: string; short_name?: string | null } | null;
-  workOrder?: { id: string; wo_number: string | null; title: string } | null;
-  meeting?: { id: string; title: string } | null;
-  /** Passed for future #3279 record-shell swap without changing TaskDetail callers. */
-  trail?: BreadcrumbPart[];
   externallyOwned: boolean;
   pendingPush: PendingPushState;
   canEdit: boolean;
@@ -38,10 +31,6 @@ export interface TaskDetailHeaderProps {
  */
 export const TaskDetailHeader: React.FC<TaskDetailHeaderProps> = ({
   task,
-  project,
-  workOrder,
-  meeting,
-  trail,
   externallyOwned,
   pendingPush,
   canEdit,
@@ -51,7 +40,6 @@ export const TaskDetailHeader: React.FC<TaskDetailHeaderProps> = ({
   onArchive,
   onDelete,
 }) => {
-  void trail;
   const { t } = useTranslation('project');
 
   const menuItems: RecordMenuItem[] = [
@@ -94,44 +82,13 @@ export const TaskDetailHeader: React.FC<TaskDetailHeaderProps> = ({
     },
   ];
 
-  const metaParts: React.ReactNode[] = [];
-  if (project) {
-    metaParts.push(
-      <Link key="project" to={`/projects/${project.id}/tasks`} className="hover:underline">
-        {project.short_name?.trim() || project.name}
-      </Link>,
-    );
-  }
-  if (workOrder) {
-    metaParts.push(
-      <Link key="wo" to={`/work-orders/${workOrder.id}/tasks`} className="hover:underline">
-        {workOrder.wo_number ?? workOrder.title}
-      </Link>,
-    );
-  }
-  if (meeting) {
-    metaParts.push(
-      <Link key="meeting" to={`/meetings/${meeting.id}`} className="hover:underline">
-        {meeting.title}
-      </Link>,
-    );
-  }
-
   return (
     <RecordHeader
       panelInset
       actionsOnTitleRow
-      statusBelowMetaOnMobile
       icon={<Icon name="tasks" aria-hidden />}
       name={task.name}
       status={<StatusPill record="task" state={task.status} />}
-      meta={
-        metaParts.length > 0 ? (
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {metaParts}
-          </span>
-        ) : undefined
-      }
       stats={stats}
       primaryAction={
         canEdit ? (

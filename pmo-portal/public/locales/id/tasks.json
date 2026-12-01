@@ -105,6 +105,8 @@
     "dependenciesCount_one": "{{count}} ketergantungan",
     "dependenciesCount_other": "{{count}} ketergantungan",
     "subtasksCount_one": "{{count}} subtugas",
-    "subtasksCount_other": "{{count}} subtugas"
+    "subtasksCount_other": "{{count}} subtugas",
+    "overview": "Ringkasan",
+    "sectionsLabel": "Bagian tugas"
   }
 }

@@ -77,7 +77,7 @@ describe('MyTasks — open-task navigation + shared status control (fix #6)', ()
     renderMyTasks();
     const link = screen.getByRole('link', { name: /Wire up the API endpoint/i });
     expect(link).toBeInTheDocument();
-    expect(link).toHaveAttribute('href', '/?open=t-1');
+    expect(link).toHaveAttribute('href', '/my-tasks?open=t-1');
   });
 
   it('AC-FIX6-NAV-02: status control has an accessible label (SelectField with hideLabel)', () => {

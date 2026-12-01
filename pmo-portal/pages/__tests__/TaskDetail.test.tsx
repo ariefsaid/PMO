@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   projectQuery: { data: null as { id: string; name: string; short_name?: string | null } | null | undefined, isPending: false, isError: false },
   workOrderQuery: { data: null as { id: string; wo_number: string | null; title: string } | null | undefined, isPending: false, isError: false },
   projectTasksQuery: { data: [] as TaskWithRefs[], isPending: false, isError: false, refetch: vi.fn() },
+  meetingQuery: { data: null as { id: string; title: string } | null | undefined, isPending: false, isError: false },
   sourceIssues: new Map<string, string>(),
   mutations: {
     create: { mutateAsync: vi.fn(), isPending: false },
@@ -50,6 +51,9 @@ vi.mock('@/src/hooks/useWorkOrderRecord', () => ({
 }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({
   useProjectWorkOrders: () => ({ data: [] }),
+}));
+vi.mock('@/src/hooks/useMeetings', () => ({
+  useMeeting: () => h.meetingQuery,
 }));
 vi.mock('@/src/hooks/useMilestones', () => ({
   useMilestones: () => ({ data: [] }),
@@ -118,7 +122,7 @@ const LocationProbe = () => {
   return <div data-testid="location-probe">{loc.pathname}{loc.search}</div>;
 };
 
-const renderPage = (initialEntry = '/tasks/t1') => {
+const renderPage = (initialEntry: string | { pathname: string; state?: unknown } = '/tasks/t1') => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -147,6 +151,7 @@ beforeEach(() => {
   h.projectQuery = { data: { id: 'p1', name: 'Harbour Upgrade' }, isPending: false, isError: false };
   h.workOrderQuery = { data: { id: 'wo1', wo_number: 'WO-007', title: 'Jetty pipe' }, isPending: false, isError: false };
   h.projectTasksQuery = { data: [mkTask()], isPending: false, isError: false, refetch: vi.fn() };
+  h.meetingQuery = { data: null, isPending: false, isError: false };
   h.sourceIssues = new Map();
   Object.values(h.mutations).forEach((m) => {
     if ('mutateAsync' in m) {
@@ -201,6 +206,46 @@ describe('/tasks/:id TaskDetail page (#3281)', () => {
     const editBtn = screen.getByRole('button', { name: 'Edit' });
     expect(editBtn.className).toContain('bg-primary');
     expect(editBtn.querySelector('svg')).not.toBeNull();
+  });
+
+  it('shows the trail from data — Projects › project › SPK › Tasks › task — each parent a link', () => {
+    renderPage();
+    const trail = screen.getByRole('navigation', { name: 'Record trail' });
+    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+    expect(within(trail).getByRole('link', { name: 'Harbour Upgrade' })).toHaveAttribute('href', '/projects/p1');
+    expect(within(trail).getByRole('link', { name: 'WO-007' })).toHaveAttribute('href', '/work-orders/wo1');
+    expect(within(trail).getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/work-orders/wo1/tasks');
+    expect(within(trail).getByText('Inspect manifold')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('links Tasks to the project Tasks tab when the task has no SPK', () => {
+    h.taskQuery.data = mkTask({ work_order_id: null });
+    h.workOrderQuery = { data: null, isPending: false, isError: false };
+    renderPage();
+    const trail = screen.getByRole('navigation', { name: 'Record trail' });
+    expect(within(trail).queryByRole('link', { name: /WO-/ })).toBeNull();
+    expect(within(trail).getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/projects/p1/tasks');
+  });
+
+  it('reads a meeting task’s trail from its meeting, and a standalone task’s from My tasks', () => {
+    h.taskQuery.data = mkTask({ project_id: null, work_order_id: null, meeting_id: 'mtg-1' });
+    h.meetingQuery = { data: { id: 'mtg-1', title: 'Weekly site meeting' }, isPending: false, isError: false };
+    const first = renderPage();
+    const meetingTrail = screen.getByRole('navigation', { name: 'Record trail' });
+    expect(within(meetingTrail).getByRole('link', { name: 'Meetings' })).toHaveAttribute('href', '/meetings');
+    expect(within(meetingTrail).getByRole('link', { name: 'Weekly site meeting' })).toHaveAttribute('href', '/meetings/mtg-1');
+    first.unmount();
+
+    h.taskQuery.data = mkTask({ project_id: null, work_order_id: null, meeting_id: null });
+    renderPage();
+    const soloTrail = screen.getByRole('navigation', { name: 'Record trail' });
+    expect(within(soloTrail).getByRole('link', { name: 'My Tasks' })).toHaveAttribute('href', '/my-tasks');
+  });
+
+  it('Back returns to the list it came from with its filters kept', async () => {
+    renderPage({ pathname: '/tasks/t1', state: { returnPath: '/my-tasks?q=manifold&wo=wo1' } });
+    await userEvent.click(screen.getByRole('button', { name: /my tasks/i }));
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('/my-tasks?q=manifold&wo=wo1');
   });
 
   it('lets a manager edit, archive, and delete the task', async () => {

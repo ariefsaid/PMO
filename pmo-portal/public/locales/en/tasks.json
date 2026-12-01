@@ -105,6 +105,8 @@
     "dependenciesCount_one": "{{count}} dependency",
     "dependenciesCount_other": "{{count}} dependencies",
     "subtasksCount_one": "{{count}} subtask",
-    "subtasksCount_other": "{{count}} subtasks"
+    "subtasksCount_other": "{{count}} subtasks",
+    "overview": "Overview",
+    "sectionsLabel": "Task sections"
   }
 }

@@ -465,7 +465,7 @@ const MyTasks: React.FC = () => {
                         {/* #3281: task name opens the shared ?open=<id> drawer preserving active filters;
                             from there Open full page goes to /tasks/<id>. */}
                         <Link
-                          to={{ search: taskOpenSearch(task.id) }}
+                          to={{ pathname: '/my-tasks', search: taskOpenSearch(task.id) }}
                           className="block min-w-0 basis-full break-words text-control font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
                           title={task.name}
                         >

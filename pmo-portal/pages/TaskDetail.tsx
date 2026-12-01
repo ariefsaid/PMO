@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import {
   ConfirmDialog,
   ListState,
+  RecordShell,
   useToast,
+  type RecordTrailPart,
 } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -23,6 +25,7 @@ import { type TaskWithRefs } from '@/src/lib/db/tasks';
 import { classifyExternalError, IDLE_PENDING_PUSH } from '@/src/lib/adapterSeam/pendingPush';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { statusLabel } from '@/src/lib/status/statusMap';
+import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { TaskRecordBody } from '@/src/components/tasks/TaskRecordBody';
 import TaskFormModal from '@/pages/project-detail/tabs/TaskFormModal';
 import { TaskDetailHeader } from './task-detail/TaskDetailHeader';
@@ -108,6 +111,41 @@ const TaskDetail: React.FC = () => {
 
   const classifyWriteError = (err: unknown) =>
     externallyOwned ? classifyExternalError(err) : classifyMutationError(err);
+
+  // Trail from data (#3277 rule 9): Projects › project › SPK (when the task has one) › Tasks › task;
+  // a meeting task without a project: Meetings › meeting › task; otherwise it lives on My tasks.
+  const trail = useMemo<RecordTrailPart[]>(() => {
+    const current: RecordTrailPart = { label: task?.name ?? '' };
+    if (!task) return [current];
+    if (projectId) {
+      const parts: RecordTrailPart[] = [
+        { label: tCommon('shell.nav.projects', 'Projects'), href: '/projects' },
+      ];
+      if (projectQuery.data) {
+        parts.push({ label: projectDisplayName(projectQuery.data), href: `/projects/${projectId}` });
+      }
+      if (workOrderId) {
+        const label = workOrderQuery.data
+          ? workOrderQuery.data.wo_number ?? workOrderQuery.data.title
+          : undefined;
+        if (label) parts.push({ label, href: `/work-orders/${workOrderId}` });
+        parts.push({ label: t('projectDetail.tabs.tasks', 'Tasks'), href: `/work-orders/${workOrderId}/tasks` });
+      } else {
+        parts.push({ label: t('projectDetail.tabs.tasks', 'Tasks'), href: `/projects/${projectId}/tasks` });
+      }
+      return [...parts, current];
+    }
+    if (meetingId) {
+      const parts: RecordTrailPart[] = [
+        { label: tCommon('shell.nav.meetings', 'Meetings'), href: '/meetings' },
+      ];
+      if (meetingQuery.data) {
+        parts.push({ label: meetingQuery.data.title, href: `/meetings/${meetingId}` });
+      }
+      return [...parts, current];
+    }
+    return [{ label: tCommon('shell.nav.myTasks', 'My Tasks'), href: '/my-tasks' }, current];
+  }, [meetingId, meetingQuery.data, projectId, projectQuery.data, t, tCommon, task, workOrderId, workOrderQuery.data]);
 
   if (taskQuery.isPending) {
     return (
@@ -242,40 +280,46 @@ const TaskDetail: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <BackBar label={backLabel} phoneOnly onBack={goBack} />
-
-      <TaskDetailHeader
-        task={task}
-        project={projectQuery.data ?? null}
-        workOrder={workOrderQuery.data ?? null}
-        meeting={meetingQuery.data ?? null}
-        externallyOwned={externallyOwned}
-        pendingPush={pendingPush}
-        canEdit={canEdit}
-        canArchive={canArchive}
-        canDelete={canDelete}
-        onEdit={() => setEditing(true)}
-        onArchive={() => void handleArchive()}
-        onDelete={() => setConfirmDelete(true)}
-      />
-
-      <TaskRecordBody
-        task={task}
-        allTasks={allTasks}
-        externallyOwned={externallyOwned}
-        pendingPush={pendingPush}
-        sourceIssueId={sourceIssueId}
-        layout="page"
-        taskHref={taskHref}
-        onUnlink={canLinkTask ? handleUnlink : undefined}
-        proof={{
-          canAttach: canEdit,
-          canSetStatus,
-          onMarkDone: handleMarkDone,
-        }}
-        relatedError={projectId ? projectTasksQuery.isError : false}
-        onRetryRelated={() => void projectTasksQuery.refetch()}
-      />
+      <RecordShell
+        trail={trail}
+        header={(
+          <TaskDetailHeader
+            task={task}
+            externallyOwned={externallyOwned}
+            pendingPush={pendingPush}
+            canEdit={canEdit}
+            canArchive={canArchive}
+            canDelete={canDelete}
+            onEdit={() => setEditing(true)}
+            onArchive={() => void handleArchive()}
+            onDelete={() => setConfirmDelete(true)}
+          />
+        )}
+        back={{ label: backLabel, onBack: goBack, testId: 'task-detail-back' }}
+        items={[{ value: 'overview', label: tTasks('detail.overview', 'Overview') }]}
+        value="overview"
+        onChange={() => {}}
+        ariaLabel={tTasks('detail.sectionsLabel', 'Task sections')}
+        idBase="task-detail"
+      >
+        <TaskRecordBody
+          task={task}
+          allTasks={allTasks}
+          externallyOwned={externallyOwned}
+          pendingPush={pendingPush}
+          sourceIssueId={sourceIssueId}
+          layout="page"
+          taskHref={taskHref}
+          onUnlink={canLinkTask ? handleUnlink : undefined}
+          proof={{
+            canAttach: canEdit,
+            canSetStatus,
+            onMarkDone: handleMarkDone,
+          }}
+          relatedError={projectId ? projectTasksQuery.isError : false}
+          onRetryRelated={() => void projectTasksQuery.refetch()}
+        />
+      </RecordShell>
 
       {editing && canEdit && (
         <TaskFormModal
