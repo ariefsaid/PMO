@@ -53,7 +53,7 @@ const StockAtRisk: React.FC = () => {
 
   const totalAtRisk = showCost ? sumDecimal(rows.flatMap((r) => (r.atRisk === undefined ? [] : [r.atRisk]))) : null;
   const totalHeld = showCost ? sumDecimal(rows.flatMap((r) => (r.stockValue === undefined ? [] : [r.stockValue]))) : null;
-  const exposedCount = rows.filter(exposed).length;
+  const exposedCount = rows.filter((r) => isNonZero(r.atRisk)).length;
 
   const columns: Column<StockAtRiskRow>[] = useMemo(() => {
     const cols: Column<StockAtRiskRow>[] = [
