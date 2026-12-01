@@ -109,7 +109,7 @@ describe('a Procurement Manager runs the companies directory', () => {
     await waitFor(() => expect(screen.queryByText('Atlas Energy')).not.toBeInTheDocument());
 
     await userEvent.clear(screen.getByLabelText('Search companies'));
-    await userEvent.click(screen.getByRole('button', { name: 'Supplier' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Supplier' }));
     await waitFor(() => expect(h.lastInput?.type).toBe('Vendor'));
     expect(screen.getByText('Beacon Plant Hire')).toBeInTheDocument();
     expect(screen.queryByText('PMS Internal')).not.toBeInTheDocument();

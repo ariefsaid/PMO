@@ -67,7 +67,7 @@ beforeEach(() => {
   h.list = {
     data: [
       journal(),
-      journal({ id: 'j2', kind: 'payroll', memo: 'Payroll run November', total: '900000.00', date: '2026-11-05', status: 'draft' }),
+      journal({ id: 'j2', kind: 'accrual', memo: 'Payroll run November', total: '900000.00', date: '2026-11-05', status: 'draft' }),
     ],
     isPending: false,
     isError: false,

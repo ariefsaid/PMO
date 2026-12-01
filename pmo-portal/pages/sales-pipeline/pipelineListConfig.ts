@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { Column } from '@/src/components/ui';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
-import { CLASSIFICATION_FILTER_KEYS, classificationValueLabel, type ProjectClassificationFilters } from '@/src/lib/projectClassification';
+import { AWARD_TYPES, BIDDING_ENTITIES, CLASSIFICATION_FILTER_KEYS, classificationValueLabel, type ProjectClassificationFilters } from '@/src/lib/projectClassification';
 import { weightedValue } from '../../components/salesPipeline';
 import { DEAL_SCOPES, matchesPipelineSearch, type DealScope } from './pipelineListModel';
 import { compareListBlockNumber, compareListBlockText, type ListBlockConfig } from '@/src/lib/listBlock/listBlockConfig';
@@ -63,7 +63,7 @@ export function pipelineListBlockConfig(input: PipelineListBlockInput): ListBloc
         server: true,
         value: (classification[key] ?? '') as string,
         ...(key === 'awardType' || key === 'biddingEntity'
-          ? { options: (['tender', 'direct'] as const).map((value) => ({ value, label: classificationValueLabel(t, value) })) }
+          ? { options: ((key === 'awardType' ? AWARD_TYPES : BIDDING_ENTITIES) as readonly string[]).map((value) => ({ value, label: classificationValueLabel(t, value) })) }
           : {}),
       })),
     ],

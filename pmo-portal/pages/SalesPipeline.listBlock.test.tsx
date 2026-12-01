@@ -93,7 +93,7 @@ describe('a Project Manager runs the sales pipeline list', () => {
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
 
     await userEvent.clear(screen.getByLabelText('Search projects'));
-    await userEvent.click(screen.getByRole('button', { name: 'Needs attention' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Needs attention' }));
     await waitFor(() => expect(url()).toContain('scope=Needs+attention'));
   });
 

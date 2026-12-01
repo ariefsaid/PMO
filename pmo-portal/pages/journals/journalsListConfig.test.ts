@@ -13,7 +13,7 @@ const journal = (over: Partial<JournalListRow> & { id: string }): JournalListRow
 
 const rows = [
   journal({ id: 'j1', kind: 'fee', memo: 'Bank fee November', total: '25000.00', status: 'submitted', date: '2026-11-10' }),
-  journal({ id: 'j2', kind: 'payroll', memo: 'Payroll run', total: '900000.00', status: 'draft', date: '2026-11-05' }),
+  journal({ id: 'j2', kind: 'accrual', memo: 'Payroll run', total: '900000.00', status: 'draft', date: '2026-11-05' }),
   journal({ id: 'j3', origin: 'outside-pmo', kind: null, ledger_name: 'ODOO-4711', total: '1000.00', status: 'posted', date: '2026-11-01' }),
 ];
 
@@ -50,7 +50,7 @@ describe('journals list config (floor)', () => {
 
   it('groups by kind (outside-PMO entries named as such) and by status', () => {
     const { groups } = config();
-    expect(groupListBlockRows(rows, groups, 'kind').map((group) => group.key)).toEqual(['Fees', 'Payroll', 'Outside PMO']);
+    expect(groupListBlockRows(rows, groups, 'kind').map((group) => group.key)).toEqual(['Fee', 'Accrual', 'Outside PMO']);
     expect(groupListBlockRows(rows, groups, 'status').map((group) => group.key)).toEqual(['submitted', 'draft', 'posted']);
   });
 

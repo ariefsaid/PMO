@@ -92,7 +92,7 @@ describe('a Finance Officer runs the payments-received list', () => {
 
     await userEvent.clear(screen.getByLabelText('Search incoming payments'));
     await waitFor(() => expect(screen.getAllByText('Northwind').length).toBeGreaterThan(0));
-    await userEvent.click(screen.getByRole('button', { name: 'Paid' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Paid' }));
     await waitFor(() => expect(screen.queryAllByText('Northwind')).toHaveLength(0));
     expect(screen.getAllByText('Acme Energy').length).toBeGreaterThan(0);
   });
