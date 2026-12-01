@@ -1,7 +1,7 @@
 /**
- * #2692 — the near-duplicate warning on a new stock item. It is advisory: the person is told, can see
- * the existing item, and is never stopped. The existing StockSetup.test.tsx stays untouched; this file
- * is the journey the ticket describes.
+ * #2692 — the near-duplicate warning on a new stock item, on the material list (#3275). It is
+ * advisory: the person is told, can see the existing item, and is never stopped. The item form moved
+ * from Stock setup to Stock › Materials with the list; the journey is unchanged.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -20,7 +20,7 @@ vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ isOwnershipCacheSynced:
 
 const { master, profile, project, reports, tags } = vi.hoisted(() => ({
   master: {
-    listUnits: vi.fn(), listItems: vi.fn(), listWarehouses: vi.fn(), listKeepers: vi.fn(),
+    listUnits: vi.fn(), listItems: vi.fn(), listItemsPage: vi.fn(), listMaterialCategories: vi.fn(), listWarehouses: vi.fn(), listKeepers: vi.fn(),
     createUnit: vi.fn(), updateUnit: vi.fn(), createItem: vi.fn(), updateItem: vi.fn(),
     createWarehouse: vi.fn(), updateWarehouse: vi.fn(), archive: vi.fn(), setKeeper: vi.fn(),
   },
@@ -34,19 +34,19 @@ vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, repo
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 
-import StockSetup from './StockSetup';
+import Materials from './Materials';
 
 const unit = { id: 'u1', org_id: 'org-1', code: 'bag', name: 'Bag', whole_only: true, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
-const cement = { id: 'i1', org_id: 'org-1', code: 'CEM-50', name: 'Cement 50 kg', description: null, unit_id: 'u1', lead_time_days: 7, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
-const mortar = { id: 'i2', org_id: 'org-1', code: 'MOR-10', name: 'Mortar 10 kg', description: null, unit_id: 'u1', lead_time_days: null, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
+const cement = { id: 'i1', org_id: 'org-1', code: 'CEM-50', name: 'Cement 50 kg', description: null, unit_id: 'u1', lead_time_days: 7, archived_at: null, created_at: '2026-01-01T00:00:00Z', consumable: false, needs_quality_check: false, tag_id: null, material_category_id: null };
+const mortar = { id: 'i2', org_id: 'org-1', code: 'MOR-10', name: 'Mortar 10 kg', description: null, unit_id: 'u1', lead_time_days: null, archived_at: null, created_at: '2026-01-01T00:00:00Z', consumable: false, needs_quality_check: false, tag_id: null, material_category_id: null };
 
 const renderPage = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <ToastProvider>
-        <MemoryRouter initialEntries={['/stock/setup?tab=items']}>
-          <StockSetup />
+        <MemoryRouter initialEntries={['/stock/materials']}>
+          <Materials />
         </MemoryRouter>
       </ToastProvider>
     </QueryClientProvider>,
@@ -68,6 +68,8 @@ beforeEach(() => {
   tags.list.mockResolvedValue([]);
   master.listUnits.mockResolvedValue([unit]);
   master.listItems.mockResolvedValue([cement, mortar]);
+  master.listItemsPage.mockResolvedValue({ rows: [cement, mortar], total: 2 });
+  master.listMaterialCategories.mockResolvedValue([]);
   master.listWarehouses.mockResolvedValue([]);
   master.listKeepers.mockResolvedValue([]);
   for (const k of ['createUnit', 'updateUnit', 'createItem', 'updateItem', 'createWarehouse', 'updateWarehouse', 'archive', 'setKeeper'] as const) master[k].mockResolvedValue(undefined);
@@ -162,8 +164,8 @@ describe('the warning reads in Bahasa Indonesia (AC-NDI-009)', () => {
       <QueryClientProvider client={qc}>
         <BahasaProvider>
           <ToastProvider>
-            <MemoryRouter initialEntries={['/stock/setup?tab=items']}>
-              <StockSetup />
+            <MemoryRouter initialEntries={['/stock/materials']}>
+              <Materials />
             </MemoryRouter>
           </ToastProvider>
         </BahasaProvider>

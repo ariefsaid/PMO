@@ -36,7 +36,6 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 import StockSetup from './StockSetup';
 
 const unit = { id: 'u1', org_id: 'org-1', code: 'bag', name: 'Bag', whole_only: true, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
-const item = { id: 'i1', org_id: 'org-1', code: 'CEM-50', name: 'Cement 50kg', description: null, unit_id: 'u1', lead_time_days: 7, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
 const wh = { id: 'w1', org_id: 'org-1', code: 'CENTRAL', name: 'Central store', kind: 'central', project_id: null, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
 const members = [
   { id: 'p1', full_name: 'Ayu Keeper', status: 'active' },
@@ -74,7 +73,6 @@ beforeEach(() => {
   tags.list.mockResolvedValue([]);
   tags.create.mockResolvedValue({});
   master.listUnits.mockResolvedValue([unit]);
-  master.listItems.mockResolvedValue([item]);
   master.listWarehouses.mockResolvedValue([wh]);
   master.listKeepers.mockResolvedValue([]);
   for (const k of ['createUnit', 'updateUnit', 'createItem', 'updateItem', 'createWarehouse', 'updateWarehouse', 'archive', 'setKeeper'] as const) master[k].mockResolvedValue(undefined);
@@ -117,15 +115,14 @@ describe('StockSetup screen states (AC-STK-032)', () => {
 });
 
 describe('StockSetup reads only the open tab', () => {
-  it('the Units tab reads the units once; items, locations, keepers, people and projects wait for their tab', async () => {
+  it('the Units tab reads the units once; locations, keepers, people and projects wait for their tab', async () => {
     renderPage();
     expect(await screen.findByText('Bag')).toBeInTheDocument();
     expect(master.listUnits).toHaveBeenCalledOnce();
-    for (const [name, read] of Object.entries({ items: master.listItems, locations: master.listWarehouses, keepers: master.listKeepers, people: profile.listOrgProfiles, projects: project.listIdentity, onHand: reports.onHand })) expect(read, name).not.toHaveBeenCalled();
+    for (const [name, read] of Object.entries({ locations: master.listWarehouses, keepers: master.listKeepers, people: profile.listOrgProfiles, projects: project.listIdentity })) expect(read, name).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('tab', { name: 'Warehouses' }));
     expect(await screen.findByText('Central store')).toBeInTheDocument();
     expect(master.listKeepers).toHaveBeenCalledOnce();
-    expect(master.listItems).not.toHaveBeenCalled();
   });
 });
 
@@ -142,19 +139,6 @@ describe('StockSetup section navigation', () => {
 });
 
 describe('StockSetup tabs a11y', () => {
-  it('C1: shows on-hand quantity beside an item before its archive rule is needed', async () => {
-    reports.onHand.mockResolvedValue([
-      { itemId: 'i1', itemCode: 'CEM-50', itemName: 'Cement 50kg', unitCode: 'bag', wholeOnly: true, warehouseId: 'w1', warehouseCode: 'CENTRAL', warehouseName: 'Central store', warehouseKind: 'central', qtyOnHand: '7' },
-      { itemId: 'i1', itemCode: 'CEM-50', itemName: 'Cement 50kg', unitCode: 'bag', wholeOnly: true, warehouseId: 'w2', warehouseCode: 'SITE', warehouseName: 'Site store', warehouseKind: 'site', qtyOnHand: '5' },
-    ]);
-    renderPage();
-    await userEvent.click(await screen.findByRole('tab', { name: 'Items' }));
-    const table = await screen.findByRole('table', { name: 'Items' });
-
-    expect(within(table).getByRole('columnheader', { name: 'On hand' })).toBeInTheDocument();
-    expect(within(table).getByRole('row', { name: /CEM-50/ })).toHaveTextContent('12');
-  });
-
   it('AC-STK-032 each tab points at a real tabpanel labelled by it (axe aria-valid-attr-value)', async () => {
     renderPage();
     await screen.findByText('Bag');
@@ -163,17 +147,17 @@ describe('StockSetup tabs a11y', () => {
     expect(panel).not.toBeNull();
     expect(panel).toHaveAttribute('role', 'tabpanel');
     expect(panel).toHaveAttribute('aria-labelledby', tab.id);
-    await userEvent.click(screen.getByRole('tab', { name: 'Items' }));
-    await screen.findByText('Cement 50kg');
-    expect(document.getElementById('stock-setup-tabpanel-items')).not.toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'Warehouses' }));
+    await screen.findByText('Central store');
+    expect(document.getElementById('stock-setup-tabpanel-warehouses')).not.toBeNull();
   });
 });
 
 describe('C10 StockSetup.tsx:45-46 URL-owned filters', () => {
   it('restores the selected tab and archived filter, then preserves unrelated URL state', async () => {
-    renderPage('Admin', 'Admin', '/stock/setup?keep=preserve&tab=items&archived=true');
-    await screen.findByText('Cement 50kg');
-    expect(screen.getByRole('tab', { name: 'Items' })).toHaveAttribute('aria-selected', 'true');
+    renderPage('Admin', 'Admin', '/stock/setup?keep=preserve&tab=warehouses&archived=true');
+    await screen.findByText('Central store');
+    expect(screen.getByRole('tab', { name: 'Warehouses' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('checkbox', { name: /show archived/i })).toBeChecked();
 
     await userEvent.click(screen.getByRole('tab', { name: 'Warehouses' }));
@@ -195,17 +179,13 @@ describe('StockSetup permissions (AC-STK-033)', () => {
     renderPage('Engineer');
     await screen.findByText('Bag');
     expect(screen.queryByRole('button', { name: 'New unit' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Items' }));
-    await screen.findByText('Cement 50kg');
-    expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument();
     expect(screen.getByText(/Finance, Project Managers, Executives, and Admins can change it/)).toBeInTheDocument();
   });
 
-  it('AC-STK-033 a Project Manager can add an item but sees no keepers control', async () => {
+  it('AC-STK-033 a Project Manager can add a location but sees no keepers control', async () => {
     renderPage('Project Manager');
-    await userEvent.click(await screen.findByRole('tab', { name: 'Items' }));
-    expect(await screen.findByRole('button', { name: 'New item' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Warehouses' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Warehouses' }));
+    expect(await screen.findByRole('button', { name: 'New location' })).toBeInTheDocument();
     await screen.findByText('Central store');
     expect(screen.queryByRole('button', { name: /^Keepers/ })).not.toBeInTheDocument();
   });
@@ -233,12 +213,6 @@ describe('StockSetup view-as and failed loads', () => {
     expect(await screen.findByRole('button', { name: /^Keepers/ })).toBeInTheDocument();
   });
 
-  it('AC-STK-032 a failed unit lookup on the Items tab is an error, never a blank unit', async () => {
-    master.listUnits.mockRejectedValue(new AppError('boom'));
-    renderPage('Project Manager');
-    await userEvent.click(await screen.findByRole('tab', { name: 'Items' }));
-    expect(await screen.findByText("Couldn't load stock setup")).toBeInTheDocument();
-  });
 });
 
 describe('C13 the keepers fact reaches the writer, not only the reader', () => {
@@ -324,14 +298,6 @@ it('does not offer tag management to a project manager', async () => {
   expect(screen.queryByRole('button', { name: 'Manage stock tags' })).not.toBeInTheDocument();
 });
 
-it('shows the organisation tag on the stock item list', async () => {
-  tags.list.mockResolvedValue([{ id: 't1', name: 'Client material', zero_cost: true, paper_required: false, archived_at: null }]);
-  master.listItems.mockResolvedValue([{ ...item, tag_id: 't1' }]);
-  renderPage();
-  await userEvent.click(await screen.findByRole('tab', { name: 'Items' }));
-  expect(await screen.findByText('Client material')).toBeInTheDocument();
-});
-
 it('asks before archiving a stock tag', async () => {
   tags.list.mockResolvedValue([{ id: 't1', name: 'Client material', zero_cost: true, paper_required: false, archived_at: null }]);
   tags.archive.mockResolvedValue(undefined);
@@ -363,9 +329,6 @@ it('explains that stock tags are unavailable when inventory is connected', async
   await screen.findByText('Bag');
   expect(screen.queryByRole('button', { name: 'Manage stock tags' })).not.toBeInTheDocument();
   expect(screen.getByText('Stock tags are unavailable while inventory is connected.')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('tab', { name: 'Items' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'New item' }));
-  expect(screen.queryByLabelText(/Stock tag/)).not.toBeInTheDocument();
 });
 
 it('explains why a moved tag cannot change its cost rule', async () => {
@@ -379,13 +342,6 @@ it('explains why a moved tag cannot change its cost rule', async () => {
   expect(await screen.findByText('This tag cannot be changed after stock has moved.')).toBeInTheDocument();
 });
 
-it('does not let an item be created while its stock tags cannot load', async () => {
-  tags.list.mockRejectedValue(new Error('offline'));
-  renderPage();
-  await userEvent.click(await screen.findByRole('tab', { name: 'Items' }));
-  expect(await screen.findByText("Couldn't load stock setup")).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'New item' })).not.toBeInTheDocument();
-});
 
 describe("the location's recorded cover (#2694)", () => {
   const openWarehouseEdit = async (whRow: Record<string, unknown> = wh) => {
