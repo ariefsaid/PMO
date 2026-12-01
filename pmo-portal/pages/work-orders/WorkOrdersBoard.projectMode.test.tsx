@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   disciplines: [] as Array<{ id: string; name: string }>,
   canBilling: false,
   areas: [{ id: 'north', code: 'N', name: 'North', archived_at: null }],
-  groups: [],
+  groups: [] as Array<{ id: string; code: string; name: string; archived_at: null }>,
 }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: h.disciplines, isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
