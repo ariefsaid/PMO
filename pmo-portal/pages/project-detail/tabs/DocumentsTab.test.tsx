@@ -735,6 +735,39 @@ describe('DocumentsTab — create / edit metadata form (AC-DOC-003 / AC-DOC-004)
   });
 });
 
+describe('DocumentsTab — a refused file pick says why (#3152)', () => {
+  it('#3152: a pick on a document that can no longer take a file says why and uploads nothing', async () => {
+    renderTab('Admin', 'admin-1');
+    const fileInput = screen.getByTestId('file-input') as HTMLInputElement;
+    const file = new File(['x'], 'drawing.pdf', { type: 'application/pdf' });
+    await userEvent.click(screen.getByRole('button', { name: 'View Site Plan' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Upload file for Site Plan/i }));
+    // the document left Draft while the OS chooser was open
+    listState.data = seed.map((doc) => (doc.id === 'd1' ? { ...doc, status: 'Issued' } : doc));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' })); // any re-render picks up the new status
+    await userEvent.upload(fileInput, file);
+    expect(fileUploadState.upload.mutate).not.toHaveBeenCalled();
+    expect(await findToastAnnouncement('alert', /can no longer take one/)).toBeTruthy();
+  });
+
+  it('#3152: the add form never drops its file silently when the destination is unknown — it says why', async () => {
+    mutations.create.mutateAsync.mockResolvedValueOnce({ id: 'new-1' });
+    fileUploadState.upload.mutate.mockClear();
+    destinationState.value = { kind: 'unknown' }; // the settings read failed before the create
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
+    const file = new File(['%PDF'], 'found.pdf', { type: 'application/pdf' });
+    await userEvent.upload(within(dialog).getByLabelText('File'), file);
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    await waitFor(() => expect(mutations.create.mutateAsync).toHaveBeenCalled());
+    // the row is created, but the file it carried is refused out loud, never dropped quietly
+    expect(fileUploadState.upload.mutate).not.toHaveBeenCalled();
+    expect(await findToastAnnouncement('alert', /Could not tell where to store files yet/)).toBeTruthy();
+  });
+});
+
 describe('DocumentsTab — status workflow (AC-DOC-005)', () => {
   it('AC-DOC-005: a Draft document shows an Issue action that transitions to Issued via a confirm', async () => {
     renderTab('Admin');
