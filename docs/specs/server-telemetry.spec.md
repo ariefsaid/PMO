@@ -39,7 +39,7 @@ pg_net bridge into a function — a production deploy (owner gate), deliberately
    span's `traceId`. A run is findable from its event and vice versa with one string.
 4. **No global run context.** Edge isolates serve concurrent requests, so a module-level "current
    trace" could parent one run's spans onto another's trace. The trace is created per invocation
-   inside `withJobRun` and handed to the handler explicitly via `opts.onTrace`; the sweep passes it
+   inside `withJobRun` and handed to the handler as its second argument; the sweep passes it
    into the outbox-recovery deps. No mutable shared state.
 5. **Spans ride the existing outcome seam.** The sweep's pass (1) outbox recovery drives each candidate
    through `createDbMoneyOutboxDeps`; when a run trace is supplied, `emitErpPushOutcome` records a
@@ -157,14 +157,20 @@ freshness marker):
   `job_run` event: `statement_status` (aggregate failed > progress > published > skipped > not-due),
   `statement_error_code` (the stable code from the `native-statement:<code>` error), and
   `statement_hours_since_publish` (max org age since the newest published snapshot; absent when an org
-  never published). Each field is emitted only when the tick produced it, so existing summaries stay
-  byte-for-byte.
+  never published). A field is emitted only when a tick that RAN the pass produced it — a money-only
+  tick, or a tick whose statement module is switched off, claims nothing (the response body's
+  `perOrg[].statement` cadence vocabulary is unchanged; the event is what stays silent).
 - **FR-SET-014:** When any org errors, the system SHALL emit `org_error_codes`: the deduped, validated
   (≤ 40-char token) LEADING tokens of the per-org error strings — never the free text after the token.
 - **FR-SET-015:** When the newest published snapshot for an org is older than 26 hours
   (`STALE_STATEMENT_PUBLISH_HOURS`) or the org has never published, the tick SHALL raise the DEDUPED
   operator action `erp-statements-not-publishing` (the database-durable record;
-  `surfaceActionRequired` dedupes against an unread row for the same reason).
+  `surfaceActionRequired` dedupes against an unread row for the same reason), and a publishing tick
+  SHALL raise nothing further (the action clears by staying un-re-raised; the raised row waits for its
+  reader). The freshness read MUST ignore NULL `published_at` rows (a legacy row must never read as
+  never-published), the check SHALL run only for organisations whose financial-statements module is
+  on, and a READ failure SHALL surface only as the stable `statement-freshness` token in
+  `org_error_codes` — never as an org error, a `failed` tick, or a deferred hourly run.
 - **FR-SET-016:** When the sweep's outbox recovery pass reports a money transition, the system SHALL
   record a `money.push` span on the run's trace and, for a non-confirmed outcome, an ERROR log; a
   foreground push (no trace) SHALL keep emitting the event only.
@@ -172,13 +178,16 @@ freshness marker):
 **AC-SET-015 [D]** fail: a statement-failed full tick reports `failed`/`ORG_SWEEP_FAILED` with
 `statement_status='failed'`, `statement_error_code`, and `org_error_codes` containing
 `native-statement`; free ERP text never rides the event. **AC-SET-016 [D]** no-run: a money-only tick
-emits no statement fields at all (absence is distinguishable from failure). **AC-SET-017 [D]**
-recovery: a publishing tick clears the failure fields, carries a small age, and the live freshness
-read raises nothing; the age is the max across orgs and an age of 0 survives. **AC-SET-018 [D]** the
-live freshness read raises the deduped action once for a stale (or never-published) org and reports
-the age; tests in `supabase/functions/erpnext-sweep/jobRun.test.ts`. **AC-SET-013 [G]** the alert
-definitions fragment `scripts/posthog/spec/alerts.mjs` self-test (fields allowlisted, the six jobs'
-windows present, the 26 h threshold equal to the shipped constant).
+emits no statement fields at all (absence is distinguishable from failure) — owned by a test on the
+SHIPPED cycle's own body (real `runErpSweepCycle` output through the real summarizer + wrapper), not
+a hand-built shape. **AC-SET-017 [D]** recovery: a publishing tick clears the failure fields, carries
+a small age, and the live freshness read raises nothing — including after a stale tick raised the
+action; the age is the max across orgs and an age of 0 survives; a legacy NULL `published_at` row
+never reads as never-published. **AC-SET-018 [D]** the live freshness read raises the deduped action
+once for a stale (or never-published) org and reports the age; tests in
+`supabase/functions/erpnext-sweep/jobRun.test.ts`. AC-SET-013's owning test is the fragment self-test
+itself (fields allowlisted, the six jobs' windows present, the 26 h threshold equal to the shipped
+constant) — one criterion, one id.
 
 Reversible decision recorded: the durable counter/findings' F2 ("2 consecutive full ticks") is
 implemented as the simpler stateless "publication older than 26 h" check — same intent, zero new
@@ -194,6 +203,7 @@ signals cannot drift.
 | AC-SET-010 | Deno unit | `supabase/functions/_shared/serverTelemetry.test.ts` + `adapter-dispatch/moneyOutboxDeps.pushOutcome.test.ts` |
 | AC-SET-011 | Mutation witness | `scripts/ph-money-telemetry-mutation.mjs` |
 | AC-SET-012 | Deno (existing suites, unmodified) | CI deno-test-edge-fns.sh |
-| AC-SET-013 | Script self-test | `scripts/posthog/spec/alerts.test.mjs` (node --test via run-script-tests) |
+| AC-SET-013 | Script self-test | `scripts/posthog/spec/alerts.test.mjs`, executed by `scripts/run-script-tests.mjs` (CI "Repository script tests"; in the runner's NESTED list) |
 | AC-SET-014 | Operator | `docs/runbooks/posthog-operations.md` S7 evidence row |
 | AC-SET-015..018 | Deno | `supabase/functions/erpnext-sweep/jobRun.test.ts` |
+| AC-SET-011 (sweep→deps wire) | Deno | `supabase/functions/erpnext-sweep/jobRun.test.ts` (real `buildErpSweepCycleDeps` wiring → one transition → span) |

@@ -429,7 +429,7 @@ export interface OrgLedgerFeedResult {
 
 export interface ErpSweepCycleResult {
   orgs: number;
-  perOrg: Array<{ orgId: string; cadence?: ErpSweepCadence; statement?: NativeStatementPassOutcome; reconcile: ReconcileOrgOutboxResult | null; sweep?: { applied: number }; ledger?: { gl: number; ple: number; glCaughtUp?: boolean; pleCaughtUp?: boolean; statementReady?: boolean }; errors: string[]; statementPublishAgeHours?: number | null }>;
+  perOrg: Array<{ orgId: string; cadence?: ErpSweepCadence; statement?: NativeStatementPassOutcome; /** The native statement pass EXECUTED for this org this tick (an outcome was produced): the tick's event claims statement fields only for such rows. */ ran?: boolean; reconcile: ReconcileOrgOutboxResult | null; sweep?: { applied: number }; ledger?: { gl: number; ple: number; glCaughtUp?: boolean; pleCaughtUp?: boolean; statementReady?: boolean }; errors: string[]; statementPublishAgeHours?: number | null }>;
 }
 
 /**
@@ -452,7 +452,13 @@ export const STALE_STATEMENT_PUBLISH_HOURS = 26;
  */
 export async function statementPublishAgeHoursLive(serviceClient: SupabaseClient, orgId: string): Promise<number | null> {
   const { data, error } = await serviceClient.from('erp_financial_statement_snapshot')
-    .select('published_at').eq('org_id', orgId).order('published_at', { ascending: false }).limit(1).maybeSingle();
+    .select('published_at').eq('org_id', orgId)
+    // S-2 (review): `published_at` is nullable and Postgres orders NULLS FIRST on DESC, so an org-wide
+    // newest-read without this filter reports a legacy NULL row (an org that changed its bound company
+    // keeps its pre-0685 rows forever) as "never published" — a false sticky operator action that also
+    // starves the PostHog freshness alert of its age. Filter, THEN order.
+    .not('published_at', 'is', null)
+    .order('published_at', { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error('publish-age-read-failed');
   const raw = (data as { published_at?: string | null } | null)?.published_at;
   const publishedAt = raw ? Date.parse(raw) : null;
@@ -460,11 +466,9 @@ export async function statementPublishAgeHoursLive(serviceClient: SupabaseClient
     ? null
     : Math.max(0, Math.floor((Date.now() - publishedAt) / 3_600_000));
   if (publishedAt === null || Date.now() - publishedAt > STALE_STATEMENT_PUBLISH_HOURS * 3_600_000) {
-    try {
-      await surfaceActionRequired(serviceClient as never, orgId, 'erp-statements-not-publishing', {});
-    } catch (err) {
-      throw new Error(`action-surface-failed:${err instanceof Error ? err.message : String(err)}`);
-    }
+    // surfaceActionRequired is best-effort BY CONTRACT (it swallows its own failures and logs them),
+    // so there is no error path to wrap — the old `action-surface-failed:*` rethrow was dead code.
+    await surfaceActionRequired(serviceClient as never, orgId, 'erp-statements-not-publishing', {});
   }
   return ageHours;
 }
@@ -555,7 +559,6 @@ export async function runErpSweepCycle(
       : statementDue ? 'skipped' : 'not-due';
     const runStatementPass = async (opts?: { bypassMarker?: boolean }): Promise<NativeStatementPassResult> => {
       if (!deps.refreshNativeStatements) return {};
-      statementRan = true; // the pass actually executed this tick: the freshness check reads the outcome
       let result: NativeStatementPassResult;
       try {
         result = await deps.refreshNativeStatements(org, opts);
@@ -563,6 +566,12 @@ export async function runErpSweepCycle(
         errors.push('native-statement:native-refresh-failed');
         result = { status: 'failed' };
       }
+      // The pass RAN only when it produced an outcome. A bare `{}` is the wiring's documented "the
+      // pass did nothing this tick" (the module is switched off, or the post-lease marker recheck
+      // lost a race) — the event's statement fields and the freshness read belong ONLY to a tick that
+      // ran the pass, so absence stays distinguishable from "ran and skipped" (AC-SET-016, review S-1)
+      // and a switched-off module raises no stale-publishing action (review S-3).
+      if (result.status !== undefined || result.errorCode !== undefined) statementRan = true;
       if (result.errorCode) errors.push(`native-statement:${result.errorCode}`);
       statement = result.status ?? 'skipped';
       // Only the lock holder can settle the marker (both RPCs re-check the lease), so a tick whose lease
@@ -812,7 +821,7 @@ export async function runErpSweepCycle(
         errors.push(`statement-freshness:${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    perOrg.push({ orgId: org.orgId, cadence: hourly ? 'full' : 'money-only', ...(statement ? { statement } : {}), ...(statementPublishAge !== undefined ? { statementPublishAgeHours: statementPublishAge } : {}), reconcile, sweep, ledger, errors });
+    perOrg.push({ orgId: org.orgId, cadence: hourly ? 'full' : 'money-only', ...(statement ? { statement } : {}), ...(statementRan ? { ran: true } : {}), ...(statementPublishAge !== undefined ? { statementPublishAgeHours: statementPublishAge } : {}), reconcile, sweep, ledger, errors });
     // #651 review (per-org cache scope): clear this org's entry so only the CURRENT org's pair is ever
     // resident. One org's refusal already never aborts the loop; deleting here also guarantees a
     // resolution failure can't leave a stale org resident for a later org's passes.
@@ -1502,7 +1511,10 @@ export function summarizeErpSweep(body: unknown): JobSummary | null {
     reconcileErrors += o.reconcile?.errors.length ?? 0;
     applied += o.sweep?.applied ?? 0;
     // `statement-lock-held` is the routine "another tick holds the lock" marker, not a failure.
-    if (o.errors.some((e) => e !== 'statement-lock-held')) orgErrors += 1;
+    // `statement-freshness:*` is the freshness READ faulting (a telemetry failure, review Q-4): it is
+    // a warning token (it still rides `org_error_codes`) but never counts as an org error — a read
+    // fault must not turn a healthy tick into ORG_SWEEP_FAILED.
+    if (o.errors.some((e) => e !== 'statement-lock-held' && !e.startsWith('statement-freshness:'))) orgErrors += 1;
     for (const e of o.errors) {
       const token = e.split(':', 1)[0];
       if (STABLE_TOKEN.test(token)) errorCodeTokens.add(token);
@@ -1511,8 +1523,11 @@ export function summarizeErpSweep(body: unknown): JobSummary | null {
         if (m) statementErrorCode = m[1];
       }
     }
-    if (o.statement) {
-      // Aggregate priority: the alert binds to the WORST outcome the tick produced.
+    if (o.statement && o.ran === true) {
+      // Aggregate priority: the alert binds to the WORST outcome the tick produced. The fields are
+      // claimed ONLY for rows where the pass ran (`ran`) — a money-only tick (or a switched-off
+      // module) carries `statement` on the response body but claims nothing on the event
+      // (AC-SET-016: absence is distinguishable from failure).
       statementStatus = statementStatus === undefined
         ? o.statement
         : statementStatus === 'failed' || o.statement === 'failed'
@@ -1549,88 +1564,29 @@ export function summarizeErpSweep(body: unknown): JobSummary | null {
   };
 }
 
-serveWithErrorReporting('erpnext-sweep', withJobRun('erpnext-sweep', async (req: Request, runTrace: ServerRunTrace): Promise<Response> => {
-  const handlerEntryMs = Date.now();
-  // ── 1. Authorization: the caller (the pg_cron job) must present the DEDICATED sweep secret (NOT the
-  //    master service_role key — least-privilege, mirroring clickup-sweep). The cron presents this same
-  //    secret from the Vault `erpnext_sweep_secret`; the master key never crosses into the DB. ──
-  const sweepSecret = Deno.env.get('ERPNEXT_SWEEP_SECRET') ?? '';
-  const authHeader = req.headers.get('Authorization') ?? '';
-  if (!sweepSecret || !(await constantTimeBearerEquals(authHeader, `Bearer ${sweepSecret}`))) {
-    return json({ error: 'UNAUTHORIZED' }, 401);
-  }
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' } });
-  }
+export interface ErpSweepCycleDepsArgs {
+  serviceClient: SupabaseClient;
+  erpAuth: ErpAuthPairCache;
+  tickBudget: { tickStartMs: number; tickMaxDocs: number; tickTimeBudgetMs: number };
+  forceFull: boolean;
+  handlerEntryMs: number;
+  /** The run's telemetry trace (withJobRun hands it to the handler): every outbox recovery transition
+   *  of this tick becomes a correlated `money.push` span. Absent in the fixtures. */
+  runTrace?: ServerRunTrace;
+  listCandidates: ListOutboxCandidates;
+}
 
-  let maintenanceRequest: { org_id: string; after_id: string | null } | null = null;
-  // `{"mode":"full"}` (behind the same sweep secret) forces the hourly work on this tick — for an
-  // operator or a test that cannot wait for the hour. The cron keeps posting `{}`.
-  let forceFull = false;
-  const requestBody = await req.text();
-  if (requestBody.trim()) {
-    let payload: unknown;
-    try { payload = JSON.parse(requestBody); } catch { return json({ error: 'INVALID_REQUEST' }, 400); }
-    const object = payload !== null && typeof payload === 'object' && !Array.isArray(payload)
-      ? payload as Record<string, unknown> : null;
-    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-    // The pg_cron tick (erpnext_sweep_tick) posts `{}` — an empty object is the normal sweep, not a maintenance request.
-    if (object && Object.keys(object).length === 1 && object.mode === 'full') {
-      forceFull = true;
-    } else if (!(object && Object.keys(object).length === 0)) {
-      if (!object || object.mode !== 'repair-invoice-projects' || typeof object.org_id !== 'string'
-          || !uuid.test(object.org_id) || !(object.after_id === null || (typeof object.after_id === 'string' && uuid.test(object.after_id)))) {
-        return json({ error: 'INVALID_REQUEST' }, 400);
-      }
-      maintenanceRequest = { org_id: object.org_id, after_id: object.after_id as string | null };
-    }
-  }
+/**
+ * The LIVE sweep deps — the served wiring, extracted verbatim from the handler so the trace hand-off
+ * to the money recovery pass is testable (review S-5: the sweep→deps wire was untested; dropping the
+ * trace at the reconcile call site left every span proof green while no recovery transition ever
+ * reached a trace). Nothing here interprets the trace: it is handed to `buildReconcileDepsLive` and
+ * nowhere else.
+ */
+export function buildErpSweepCycleDeps(args: ErpSweepCycleDepsArgs): ErpSweepCycleDeps {
+  const { serviceClient, erpAuth, tickBudget, forceFull, handlerEntryMs, runTrace, listCandidates } = args;
+  return {
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-  if (!supabaseUrl || !serviceRoleKey) return json({ error: 'MISCONFIGURED', message: 'missing Supabase configuration' }, 500);
-  const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  }) as unknown as SupabaseClient;
-
-  // #916: the whole invocation shares ONE elapsed-time budget for the doctype walk, stamped HERE (the
-  // env-int reader is the sanctioned "clock/env read" DI — a missing/invalid value falls back).
-  const tickStartMs = Date.now();
-  const envPositiveInt = (name: string, fallback: number): number => {
-    const raw = Deno.env.get(name);
-    if (!raw) return fallback;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-  };
-  const tickBudget = {
-    tickStartMs,
-    tickMaxDocs: envPositiveInt(SWEEP_TICK_MAX_DOCS_ENV, SWEEP_TICK_MAX_DOCS),
-    tickTimeBudgetMs: envPositiveInt(SWEEP_TICK_TIME_BUDGET_MS_ENV, SWEEP_TICK_TIME_BUDGET_MS),
-  };
-
-  // #651 / FR-ENA-019: ONE credential resolution per ORG per TICK. The cache is created HERE, inside the
-  // request/tick scope, and shared by every pass that resolves a pair — never module-level, so a shared
-  // isolate never holds one tenant's credential across ticks and a rotated credential never outlives the
-  // tick (ADR-0072 decision 5).
-  const erpAuth = createErpAuthPairCache();
-
-  if (maintenanceRequest) {
-    const orgs = await listEmployingOrgsLive(serviceClient);
-    const org = orgs.find((candidate) => candidate.orgId === maintenanceRequest!.org_id);
-    if (!org || !org.ownedDomains.includes('revenue')) return json({ error: 'ORG_NOT_ELIGIBLE' }, 404);
-    const result = await repairInvoiceProjectsLive(serviceClient, org, maintenanceRequest.after_id, erpAuth);
-    return json({ ok: result.failedIds.length === 0, ...result });
-  }
-
-  // #1212 keeps the expensive inbound/statement work hourly; the owner ruling of 2026-10-23 keeps the
-  // outbound money passes on every tick. A tick between the hourly windows is `money-only`, never a skip.
-  if (forceFull) console.info('[erpnext-sweep] full run requested explicitly ({"mode":"full"})');
-  const cadence: ErpSweepCadence = forceFull
-    ? 'full'
-    : await sweepCadenceAt(handlerEntryMs, () => allActiveBindingsHavePublishedStatementGeneration(serviceClient));
-
-  const listCandidates = listCandidatesLive(serviceClient);
-  const cycle = await runErpSweepCycle({
     listEmployingOrgs: () => listEmployingOrgsLive(serviceClient),
     claimStatementLock: async (orgId, holder) => {
       const { data, error } = await serviceClient.rpc('claim_erp_sweep_lock', {
@@ -1753,6 +1709,97 @@ serveWithErrorReporting('erpnext-sweep', withJobRun('erpnext-sweep', async (req:
       if (error) throw new Error(`full-run stamp failed: ${error.code ?? 'unknown'}`);
       if (data !== true) throw new Error('the sweep lock lapsed before the full run was stamped');
     },
-  }, erpAuth, cadence);
+  };
+}
+
+serveWithErrorReporting('erpnext-sweep', withJobRun('erpnext-sweep', async (req: Request, runTrace: ServerRunTrace): Promise<Response> => {
+  const handlerEntryMs = Date.now();
+  // ── 1. Authorization: the caller (the pg_cron job) must present the DEDICATED sweep secret (NOT the
+  //    master service_role key — least-privilege, mirroring clickup-sweep). The cron presents this same
+  //    secret from the Vault `erpnext_sweep_secret`; the master key never crosses into the DB. ──
+  const sweepSecret = Deno.env.get('ERPNEXT_SWEEP_SECRET') ?? '';
+  const authHeader = req.headers.get('Authorization') ?? '';
+  if (!sweepSecret || !(await constantTimeBearerEquals(authHeader, `Bearer ${sweepSecret}`))) {
+    return json({ error: 'UNAUTHORIZED' }, 401);
+  }
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' } });
+  }
+
+  let maintenanceRequest: { org_id: string; after_id: string | null } | null = null;
+  // `{"mode":"full"}` (behind the same sweep secret) forces the hourly work on this tick — for an
+  // operator or a test that cannot wait for the hour. The cron keeps posting `{}`.
+  let forceFull = false;
+  const requestBody = await req.text();
+  if (requestBody.trim()) {
+    let payload: unknown;
+    try { payload = JSON.parse(requestBody); } catch { return json({ error: 'INVALID_REQUEST' }, 400); }
+    const object = payload !== null && typeof payload === 'object' && !Array.isArray(payload)
+      ? payload as Record<string, unknown> : null;
+    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    // The pg_cron tick (erpnext_sweep_tick) posts `{}` — an empty object is the normal sweep, not a maintenance request.
+    if (object && Object.keys(object).length === 1 && object.mode === 'full') {
+      forceFull = true;
+    } else if (!(object && Object.keys(object).length === 0)) {
+      if (!object || object.mode !== 'repair-invoice-projects' || typeof object.org_id !== 'string'
+          || !uuid.test(object.org_id) || !(object.after_id === null || (typeof object.after_id === 'string' && uuid.test(object.after_id)))) {
+        return json({ error: 'INVALID_REQUEST' }, 400);
+      }
+      maintenanceRequest = { org_id: object.org_id, after_id: object.after_id as string | null };
+    }
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  if (!supabaseUrl || !serviceRoleKey) return json({ error: 'MISCONFIGURED', message: 'missing Supabase configuration' }, 500);
+  const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  }) as unknown as SupabaseClient;
+
+  // #916: the whole invocation shares ONE elapsed-time budget for the doctype walk, stamped HERE (the
+  // env-int reader is the sanctioned "clock/env read" DI — a missing/invalid value falls back).
+  const tickStartMs = Date.now();
+  const envPositiveInt = (name: string, fallback: number): number => {
+    const raw = Deno.env.get(name);
+    if (!raw) return fallback;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  };
+  const tickBudget = {
+    tickStartMs,
+    tickMaxDocs: envPositiveInt(SWEEP_TICK_MAX_DOCS_ENV, SWEEP_TICK_MAX_DOCS),
+    tickTimeBudgetMs: envPositiveInt(SWEEP_TICK_TIME_BUDGET_MS_ENV, SWEEP_TICK_TIME_BUDGET_MS),
+  };
+
+  // #651 / FR-ENA-019: ONE credential resolution per ORG per TICK. The cache is created HERE, inside the
+  // request/tick scope, and shared by every pass that resolves a pair — never module-level, so a shared
+  // isolate never holds one tenant's credential across ticks and a rotated credential never outlives the
+  // tick (ADR-0072 decision 5).
+  const erpAuth = createErpAuthPairCache();
+
+  if (maintenanceRequest) {
+    const orgs = await listEmployingOrgsLive(serviceClient);
+    const org = orgs.find((candidate) => candidate.orgId === maintenanceRequest!.org_id);
+    if (!org || !org.ownedDomains.includes('revenue')) return json({ error: 'ORG_NOT_ELIGIBLE' }, 404);
+    const result = await repairInvoiceProjectsLive(serviceClient, org, maintenanceRequest.after_id, erpAuth);
+    return json({ ok: result.failedIds.length === 0, ...result });
+  }
+
+  // #1212 keeps the expensive inbound/statement work hourly; the owner ruling of 2026-10-23 keeps the
+  // outbound money passes on every tick. A tick between the hourly windows is `money-only`, never a skip.
+  if (forceFull) console.info('[erpnext-sweep] full run requested explicitly ({"mode":"full"})');
+  const cadence: ErpSweepCadence = forceFull
+    ? 'full'
+    : await sweepCadenceAt(handlerEntryMs, () => allActiveBindingsHavePublishedStatementGeneration(serviceClient));
+
+  const listCandidates = listCandidatesLive(serviceClient);
+  // The wiring lives in the EXPORTED builder below so the trace hand-off to the money recovery
+  // pass has an owning test (AC-SET-011 wire, review S-5): `runTrace` flows ONLY into
+  // `reconcileOrgOutbox`'s `buildReconcileDepsLive` call.
+  const cycle = await runErpSweepCycle(
+    buildErpSweepCycleDeps({ serviceClient, erpAuth, tickBudget, forceFull, handlerEntryMs, runTrace, listCandidates }),
+    erpAuth,
+    cadence,
+  );
   return json({ ok: true, cadence: tickCadenceSummary(cadence, cycle), ...cycle });
 }, { summarize: summarizeErpSweep }));

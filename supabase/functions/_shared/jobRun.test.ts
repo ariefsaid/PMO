@@ -171,25 +171,6 @@ Deno.test('AC-SET-007 the exporter being down changes no event and no response',
   assertEquals(chain(c.sent).length, 2); // attempted anyway
 }, { reject: true }));
 
-Deno.test('onTrace hands the run trace to the handler before it executes', () => withKey(async (c) => {
-  let seen: string | undefined;
-  const h = withJobRun('clickup-sweep', () => jsonRes({ ok: true }), {
-    summarize: () => ({ items: 0 }),
-    onTrace: (t) => { seen = t.runId; },
-  });
-  await h(req());
-  assertEquals(seen, events(c.sent)[0].properties.run_id);
-}));
-
-Deno.test('a throwing onTrace callback never gates the run', () => withKey(async (c) => {
-  const h = withJobRun('clickup-sweep', () => jsonRes({ ok: true }), {
-    summarize: () => ({ items: 1 }),
-    onTrace: () => { throw new Error('callback fault'); },
-  });
-  assertEquals((await h(req())).status, 200);
-  assertEquals(events(c.sent).length, 1);
-}));
-
 function attr(o: Sent, key: string): Sent | undefined {
   return o.attributes?.find((a: Sent) => a.key === key);
 }
