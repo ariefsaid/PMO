@@ -48,6 +48,17 @@ describe('the page-owned baseline describes all collection controls', () => {
     expect(passes?.({ status: 'In Progress', end_date: '2026-12-07' } as MyTask, 'on')).toBe(false);
     expect(passes?.({ status: 'In Progress', end_date: null } as MyTask, 'on')).toBe(false);
   });
+
+  it('orders task project groups by worst overdue task, then soonest dated task, with undated last', () => {
+    const tasks = [
+      { project_id: 'p-a', project_name: 'Site A', end_date: '2026-11-30', status: 'In Progress' },
+      { project_id: 'p-b', project_name: 'Site B', end_date: '2026-11-29', status: 'To Do' },
+      { project_id: 'p-c', project_name: 'Site C', end_date: '2026-12-02', status: 'To Do' },
+      { project_id: 'p-d', project_name: 'Site D', end_date: null, status: 'To Do' },
+    ] as MyTask[];
+    const project = myTasksBaseline({ t, today: '2026-12-01', tasks }).groups.find((group) => group.key === 'project');
+    expect(project?.order).toEqual(['Site B', 'Site A', 'Site C', 'Site D']);
+  });
 });
 
 describe('page search matches the named fields', () => {
