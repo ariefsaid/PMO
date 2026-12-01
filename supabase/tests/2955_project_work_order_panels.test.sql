@@ -33,11 +33,11 @@ set local session_replication_role = origin;
 -- The legacy composition: every section is the source the panel's own read returns, filtered the same way.
 create function pg_temp.legacy_panels(p_project uuid, p_cost boolean, p_disc boolean, p_rev boolean) returns jsonb language sql stable as $$
   select jsonb_build_object(
-    'workOrders', (select coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'wo_number', w.wo_number, 'title', w.title,
-        'status', w.status, 'currency', w.currency) order by w.id), '[]'::jsonb)
-      from work_orders w where w.project_id = p_project),
-    'billing', (select coalesce(jsonb_agg(to_jsonb(b) order by b.work_order_id), '[]'::jsonb)
-      from work_order_billing b where b.project_id = p_project),
+    'workOrders', case when p_cost then (select coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'wo_number', w.wo_number,
+        'title', w.title, 'status', w.status, 'currency', w.currency) order by w.id), '[]'::jsonb)
+      from work_orders w where w.project_id = p_project) end,
+    'billing', case when p_cost then (select coalesce(jsonb_agg(to_jsonb(b) order by b.work_order_id), '[]'::jsonb)
+      from work_order_billing b where b.project_id = p_project) end,
     'costAmounts', case when p_cost then (select coalesce(jsonb_agg(to_jsonb(c) order by c.record_id, c.source), '[]'::jsonb)
       from work_order_cost_amounts(p_project) c) end,
     'planLines', case when p_cost then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'work_order_id', p.work_order_id,
@@ -74,6 +74,10 @@ select is(project_work_order_panels('29550000-0000-0000-0000-0000000000c1', fals
   pg_temp.legacy_panels('29550000-0000-0000-0000-0000000000c1', false, false, false), 'Admin: the flags skip exactly the sections they name');
 select is(project_work_order_panels('29550000-0000-0000-0000-0000000000c1', false, false, false)->'costAmounts', 'null'::jsonb,
   'flags off: no cost section');
+select is(project_work_order_panels('29550000-0000-0000-0000-0000000000c1', false, false, false)->'workOrders', 'null'::jsonb,
+  'flags off: no work-order rows');
+select is(project_work_order_panels('29550000-0000-0000-0000-0000000000c1', false, false, false)->'billing', 'null'::jsonb,
+  'flags off: no billing rows');
 select is(project_work_order_panels('29550000-0000-0000-0000-0000000000c1', false, false, false)->'disciplines', 'null'::jsonb,
   'flags off: no discipline section');
 select is(project_work_order_panels('29550000-0000-0000-0000-0000000000c1', false, false, false)->'revenuePlan', 'null'::jsonb,

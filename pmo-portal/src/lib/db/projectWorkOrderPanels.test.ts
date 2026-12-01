@@ -58,8 +58,10 @@ it('parses each section with the parser its own read uses', async () => {
 });
 
 it('skips the sections a caller may not read instead of inventing empty figures', async () => {
-  h.rpc.mockResolvedValue({ data: { ...empty, planLines: null, costAmounts: null, sharedSplit: null, disciplines: null }, error: null });
+  h.rpc.mockResolvedValue({ data: { ...empty, workOrders: null, billing: null, planLines: null, costAmounts: null, sharedSplit: null, disciplines: null }, error: null });
   const read = await readProjectWorkOrderPanels(PROJECT, { cost: false, discipline: false, revenue: false });
+  expect(read.workOrders).toEqual([]);
+  expect(read.billing).toEqual([]);
   expect(read.costAmounts).toBeNull();
   expect(read.planLines).toEqual([]);
   expect(read.split).toBeNull();

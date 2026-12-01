@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { AuthContext } from '@/src/auth/AuthContext';
 import { usePermission } from '@/src/auth/usePermission';
+import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
 import { useProjectWorkOrderPanels } from '@/src/hooks/useProjectWorkOrderPanels';
 import { ListState, WhenNearViewport } from '@/src/components/ui';
@@ -27,7 +28,10 @@ const WorkOrderProjectPanelsBody: React.FC<{ projectId: string }> = ({ projectId
   // The money panels follow the project's money scope (DD-R1125-14); the delivery panels stay.
   const moneyInScope = useContext(ProjectMoneyScopeContext);
   const may = usePermission();
-  const canPlan = moneyInScope && may('view', 'workOrderPlan');
+  const maySeePrices = useMaySeePrices();
+  // The same gate the plan panel itself applies, including the hide-prices record flag, so this read is never enabled
+  // for a caller whose panel would not read.
+  const canPlan = moneyInScope && may('view', 'workOrderPlan', { record: { pricesHidden: !maySeePrices } });
   const canRevenue = may('view', 'workOrderRevenuePlan');
   const panels = useProjectWorkOrderPanels(projectId, { cost: canPlan, discipline: canPlan, revenue: canRevenue });
   const waiting = (canPlan || canRevenue) && panels.isPending;

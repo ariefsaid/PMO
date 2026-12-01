@@ -59,7 +59,7 @@ export async function readProjectWorkOrderPanels(
   if (error) throw new AppError(error.message, error.code);
   const read = v.rec(data, 'panels');
 
-  const workOrders = v.arr(read.workOrders, 'workOrders').map((value) => {
+  const workOrders = flags.cost ? v.arr(read.workOrders, 'workOrders').map((value) => {
     const o = v.rec(value, 'workOrder');
     return {
       id: v.str(o.id, 'workOrder.id'),
@@ -68,9 +68,10 @@ export async function readProjectWorkOrderPanels(
       status: v.str(o.status, 'workOrder.status'),
       currency: v.str(o.currency, 'workOrder.currency'),
     };
-  });
-  const billingRows = v.arr(read.billing, 'billing').map((value) => v.rec(value, 'billingRow'));
-  const billing = await parseBillingRows(billingRows, false);
+  }) : [];
+  const billing = flags.cost
+    ? await parseBillingRows(v.arr(read.billing, 'billing').map((value) => v.rec(value, 'billingRow')), false)
+    : [];
   const costAmounts = flags.cost ? parseCostAmountRows(v.arr(read.costAmounts, 'costAmounts').map((value) => v.rec(value, 'costAmount')) as never) : null;
   const planLines = flags.cost ? parsePlanRows(v.arr(read.planLines, 'planLines').map((value) => v.rec(value, 'planLine')) as never) : [];
   const split = flags.cost ? parseSplitRows(v.arr(read.sharedSplit, 'sharedSplit').map((value) => v.rec(value, 'sharedSplitRow')) as never) : null;

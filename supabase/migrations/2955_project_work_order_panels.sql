@@ -35,20 +35,21 @@ begin
   end if;
 
   return jsonb_build_object(
-    -- The plan-versus-actual roll-up's own work-order rows: the same facts it reads off the record.
-    'workOrders', (
+    -- The plan-versus-actual roll-up's own work-order rows: the same facts it reads off the record. Only a caller the
+    -- plan panel reads for gets them (and the money rows below): every section here is money.
+    'workOrders', case when v_cost then (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', w.id, 'wo_number', w.wo_number, 'title', w.title, 'status', w.status, 'currency', w.currency
       ) order by w.id), '[]'::jsonb)
       from public.work_orders w
       where w.project_id = p_project_id
-    ),
+    ) end,
     -- The shipped per-work-order billing view (the page's own revenue read; the caller's RLS scopes it).
-    'billing', (
+    'billing', case when v_cost then (
       select coalesce(jsonb_agg(to_jsonb(b) order by b.work_order_id), '[]'::jsonb)
       from public.work_order_billing b
       where b.project_id = p_project_id
-    ),
+    ) end,
     'costAmounts', case when v_cost then (
       select coalesce(jsonb_agg(to_jsonb(c) order by c.record_id, c.source), '[]'::jsonb)
       from public.work_order_cost_amounts(p_project_id) c
