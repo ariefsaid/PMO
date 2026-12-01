@@ -27,3 +27,17 @@ export const workOrderQuery = (orgId: string | undefined, id: string | undefined
   queryFn: () => repositories.workOrder.get(id as string),
   enabled: Boolean(orgId) && Boolean(id),
 });
+
+/** The order's issues (incidents) — read when the Issues tab shows; its count rides the record read (#3249). */
+export const workOrderIssuesQuery = (orgId: string | undefined, id: string | undefined, enabled = true) => ({
+  queryKey: ['incidents', orgId, 'work-order', id],
+  queryFn: () => repositories.incident.list({ workOrderId: id as string }),
+  enabled: enabled && Boolean(orgId) && Boolean(id),
+});
+
+/** The order's open tasks — read when the Issues tab shows; its count rides the record read (#3249). */
+export const workOrderOpenTasksQuery = (orgId: string | undefined, id: string | undefined, enabled = true) => ({
+  queryKey: ['tasks', orgId, 'work-order', id],
+  queryFn: () => repositories.task.listOpenByWorkOrder(id as string),
+  enabled: enabled && Boolean(orgId) && Boolean(id),
+});

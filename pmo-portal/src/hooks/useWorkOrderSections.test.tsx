@@ -4,19 +4,19 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
-  rollup: vi.fn(), progress: vi.fn(), readiness: vi.fn(), events: vi.fn(),
+  rollup: vi.fn(), progress: vi.fn(), events: vi.fn(),
   create: vi.fn(), update: vi.fn(), setReadiness: vi.fn(), setArchived: vi.fn(), remove: vi.fn(), setPlan: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-1' } }) }));
 vi.mock('@/src/lib/repositories/workOrderSections', () => ({
   workOrderSectionRepository: {
-    rollup: h.rollup, progress: h.progress, readiness: h.readiness, events: h.events,
+    rollup: h.rollup, progress: h.progress, events: h.events,
     create: h.create, update: h.update, setReadiness: h.setReadiness, setArchived: h.setArchived, remove: h.remove, setPlan: h.setPlan,
   },
 }));
 import {
   useArchiveSection, useDeleteSection, useSaveSection, useSaveSectionPlan, useSectionReadinessEvents,
-  useSetSectionReadiness, useWorkOrderSectionProgress, useWorkOrderSectionReadiness, useWorkOrderSectionRollup,
+  useSetSectionReadiness, useWorkOrderSectionProgress, useWorkOrderSectionRollup,
 } from './useWorkOrderSections';
 
 const wrapper = () => {
@@ -36,13 +36,13 @@ it('reads the roll-up through the repository when the work order is known', asyn
   expect(result.current.data).toEqual([{ sectionId: 's1' }]);
 });
 
-it('progress and readiness are gated on the work order being known', async () => {
+it('progress is gated on the work order being known, and on the caller asking for it (#3249: no section, no read)', async () => {
   const a = renderHook(() => useWorkOrderSectionProgress(undefined), { wrapper: wrapper() });
   expect(a.result.current.fetchStatus).toBe('idle');
   expect(h.progress).not.toHaveBeenCalled();
-  const b = renderHook(() => useWorkOrderSectionReadiness('wo1'), { wrapper: wrapper() });
-  await waitFor(() => expect(b.result.current.isSuccess).toBe(true));
-  expect(h.readiness).toHaveBeenCalledWith('wo1');
+  const b = renderHook(() => useWorkOrderSectionProgress('wo1', false), { wrapper: wrapper() });
+  expect(b.result.current.fetchStatus).toBe('idle');
+  expect(h.progress).not.toHaveBeenCalled();
 });
 
 it('readiness events wait for a section to be chosen', async () => {

@@ -19,6 +19,8 @@ const h = vi.hoisted(() => {
     insert: [] as unknown[],
     update: [] as unknown[],
     eq: [] as unknown[],
+    neq: [] as unknown[],
+    is: [] as unknown[],
     order: [] as unknown[],
     in: [] as unknown[],
     limit: [] as unknown[],
@@ -39,6 +41,8 @@ const h = vi.hoisted(() => {
   };
   builder.select = chain('select');
   builder.eq = chain('eq');
+  builder.neq = chain('neq');
+  builder.is = chain('is');
   builder.order = chain('order');
   builder.gt = () => builder;
   builder.limit = chain('limit');
@@ -106,6 +110,40 @@ beforeEach(() => {
 });
 
 describe('reads', () => {
+  it('#3249 the record read carries its project and the three counts, in ONE request', async () => {
+    h.result.value = {
+      data: {
+        id: 'wo-1', status: 'Issued',
+        project: { id: 'p1', name: 'Refinery', project_manager_id: 'pm1', client: { id: 'c1', name: 'Acme' } },
+        tasks: [{ count: 3 }], incident_reports: [{ count: 2 }], material_installed_usage_alerts: [{ count: 1 }],
+      }, error: null,
+    };
+    await expect(getWorkOrder('wo-1')).resolves.toMatchObject({
+      id: 'wo-1',
+      project: { id: 'p1', name: 'Refinery', project_manager_id: 'pm1', client: { id: 'c1', name: 'Acme' } },
+      counts: { openTasks: 3, openIssues: 2, materialAlerts: 1 },
+    });
+    expect(h.calls.from.filter((table) => table === 'work_orders')).toHaveLength(1);
+    const select = h.calls.selectArgs.at(-1) as string;
+    expect(select).toContain('project:projects!work_orders_project_id_fkey');
+    expect(select).toContain('client:companies!projects_client_id_fkey');
+    expect(select).toContain('tasks(count)');
+    expect(select).toContain('incident_reports(count)');
+    expect(select).toContain('material_installed_usage_alerts(count)');
+  });
+
+  it('#3249 the three counts count exactly what the page lists: open tasks, the order’s incidents, open material alerts', async () => {
+    h.result.value = { data: { id: 'wo-1', status: 'Issued', project: null, tasks: [], incident_reports: [], material_installed_usage_alerts: [] }, error: null };
+    await expect(getWorkOrder('wo-1')).resolves.toMatchObject({ project: null, counts: { openTasks: 0, openIssues: 0, materialAlerts: 0 } });
+    expect(h.calls.neq).toContainEqual(['tasks.status', 'Done']);
+    expect(h.calls.is).toContainEqual(['tasks.archived_at', null]);
+    expect(h.calls.is).toContainEqual(['tasks.tombstoned_at', null]);
+    expect(h.calls.eq).toContainEqual(['material_installed_usage_alerts.kind', 'issued_ahead']);
+    expect(h.calls.is).toContainEqual(['material_installed_usage_alerts.resolved_at', null]);
+    // A count is a number even when the read answers no row.
+    expect(h.calls.from.filter((table) => table === 'work_orders')).toHaveLength(1);
+  });
+
   it('starts the eligibility read for a draft, but not for issued or missing orders', async () => {
     h.result.value = { data: { id: 'wo-1', status: 'Issued' }, error: null };
     await expect(getWorkOrder('wo-1')).resolves.toMatchObject({ status: 'Issued' });

@@ -30,9 +30,8 @@ const h = vi.hoisted(() => ({ orgId: undefined as string | undefined, wo: null a
   on: {} as Record<string, boolean>,
   reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[] } }));
 vi.mock('@/src/hooks/useWorkOrderRecord', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderOpenTasks: (id: string | undefined) => { h.reads.tasks.push(id); return h.tasks; } }));
+  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderOpenTasks: (id: string | undefined, enabled = true) => { h.reads.tasks.push([id, enabled]); return h.tasks; } }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: (f: string) => f === 'stock' ? h.stock : f === 'incidents' ? h.issuesOn : false }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => h.project }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: () => h.basts, useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-finance', org_id: h.orgId } }) }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_p: string, enabled = true) => { h.on.billing = enabled; return h.billing; }, useWorkOrderBilledMonths: (id: string | undefined, enabled: boolean) => { h.reads.billedMonths.push([id, enabled]); h.on.billedMonths = enabled; return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; } }));
@@ -87,7 +86,12 @@ const CurrentLocation: React.FC = () => {
   return <output data-testid="current-location">{pathname}{search}{hash}</output>;
 };
 
-const WO = { id: 'w1', project_id: 'p1', wo_number: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR', order_value: 1500000, client_po_number: 'PO-9' };
+const WO = {
+  id: 'w1', project_id: 'p1', wo_number: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR', order_value: 1500000, client_po_number: 'PO-9',
+  // #3249: the record read carries its project and the three counts.
+  project: { id: 'p1', name: 'Plant A', project_manager_id: 'pm-1', client: { id: 'c1', name: 'Acme' } },
+  counts: { openTasks: 0, openIssues: 0, materialAlerts: 0 },
+};
 const ln = (source: string, id: string, disciplineId: string | null) => ({ source, recordId: id, projectId: 'p1', workOrderId: 'w1', disciplineId, occurredOn: '2026-02-01', reference: id, quantity: null, quantityUnit: null });
 /** Opens the page, or one of its areas by its address (`#wo-cost`), as a shared link or Back does. */
 const renderPage = (area?: string) => render(<QueryClientProvider client={makeTestQueryClient()}><ToastProvider><MemoryRouter initialEntries={[`/work-orders/w1${area ? `#wo-${area}` : ''}`]}><Routes><Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /></>} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
@@ -100,7 +104,7 @@ beforeEach(async () => {
   h.canBilling = true;
   h.stock = false;
   h.pva = { data: undefined, isPending: true, isError: false, refetch: () => undefined };
-  h.wo = q(WO); h.project = q({ name: 'Plant A', client: { name: 'Acme' } });
+  h.wo = q(WO);
   h.alloc = q([{ id: 'l1', boq_item_id: 'b1', quantity: 10 }]);
   h.boq = q([{ id: 'b1', rate: 100, item_code: 'A1', unit: 'm', earning_basis: 'measured', description: 'Pipe' }]);
   h.basts = q([{ id: 'a1', work_order_id: 'w1', status: 'Confirmed', is_final: false, acceptance_date: '2026-03-01', document_id: 'd1', lines: [{ boq_item_id: 'b1', quantity: 5 }] },
@@ -206,8 +210,9 @@ describe('WorkOrderDetail', () => {
     expect(h.reads.steps).toEqual(['w1']);
     expect(h.reads.alloc).toEqual(['w1']);
     expect(h.reads.claimDocs).toEqual(['w1']);
-    expect(h.reads.tasks).toEqual(['w1']);
-    expect(h.reads.issues).toEqual([['w1', true]]);
+    // #3249: the tab count rides the record read, so its two lists stay off until the Issues tab shows
+    expect(h.reads.tasks).toEqual([['w1', false]]);
+    expect(h.reads.issues).toEqual([['w1', false]]);
     expect(h.reads.costLines).toEqual(['w1']);
     // the other tabs' reads carry the same id and no record dependency; #3079 keeps them off until their tab shows
     expect(h.reads.billedMonths).toEqual([['w1', false]]);
@@ -234,11 +239,18 @@ describe('WorkOrderDetail', () => {
     renderPage('cost');
     expect(Object.entries(h.on).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(['costLines', 'disciplines', 'pva']);
   });
-  it('#3079 the issues and tasks reads feeding the tab count stay on the first load, and the scope header figure is still drawn', () => {
+  it('#3249 the tab count costs the first load no list read, and the scope header figure is still drawn', () => {
     renderPage();
-    expect(h.reads.issues).toEqual([['w1', true]]);
-    expect(h.reads.tasks).toEqual(['w1']);
+    expect(h.reads.issues).toEqual([['w1', false]]);
+    expect(h.reads.tasks).toEqual([['w1', false]]);
     expect(screen.getByTestId('wo-complete')).toBeTruthy();
+  });
+
+  it('#3249 opening the Issues tab reads exactly its two lists, once', async () => {
+    renderPage();
+    await openArea(/Issues and tasks/);
+    expect(h.reads.issues).toContainEqual(['w1', true]);
+    expect(h.reads.tasks).toContainEqual(['w1', true]);
   });
 
   it('#3079 pointing at a tab starts its reads before it opens, and the tab already open prefetches nothing', async () => {
@@ -268,11 +280,13 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByRole('tab', { name: /Inspections and close-out/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('inspections-section')).toBeTruthy();
   });
-  it('#1126 the issues and tasks tab says how many are open before it is opened', () => {
-    h.tasks = q([{ id: 't1', name: 'Torque the bolts', assignee: null, end_date: null }]);
-    h.issues = q([{ id: 'i1', type: 'Leak', status: 'Open', severity: 'Low', due_at: null }]);
+  it('#1126 the issues and tasks tab says how many are open before it is opened, from the record read (#3249)', () => {
+    // Neither list has been read: the count rides the record read, so the tab counts before they land.
+    h.wo = q({ ...WO, counts: { openTasks: 1, openIssues: 1, materialAlerts: 0 } });
     renderPage();
     expect(screen.getByRole('tab', { name: /Issues and tasks 2/ })).toBeTruthy();
+    expect(h.reads.tasks).toEqual([['w1', false]]);
+    expect(h.reads.issues).toEqual([['w1', false]]);
   });
   it('AC-WOS-001 places the sections block for this work order', () => {
     renderPage();
@@ -280,7 +294,6 @@ describe('WorkOrderDetail', () => {
   });
   it('FR-CUS-014 the consumable plan section is mounted for a stock-enabled organisation, with the work order\'s PROJECT as the permission record', () => {
     h.stock = true;
-    h.project = q({ name: 'Plant A', client: { name: 'Acme' }, project_manager_id: 'pm-1' });
     renderPage('material');
     expect(screen.getByTestId('consumable-plan-stub').textContent).toBe('w1|Issued|pm-1');
   });

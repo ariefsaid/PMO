@@ -85,12 +85,6 @@ export async function listDayCheckpoints(workOrderId: string, date: string): Pro
   });
 }
 
-export async function getWorkOrderFlag(workOrderId: string, date?: string | null): Promise<boolean> {
-  const { data, error } = await supabase.rpc('work_order_checkpoint_flag', { p_work_order: workOrderId, p_date: nullableArg(date ?? null) });
-  if (error) fail(error);
-  return bool(data, 'flag');
-}
-
 export function buildCheckpointPhotoPath(c: { org_id: string; work_order_id: string; crew_id: string; work_date: string; id: string }, file: File): string {
   const ext = (file.name.includes('.') ? file.name.split('.').pop() ?? '' : '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5)
     || (file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg');
