@@ -6,11 +6,12 @@ const t = ((_k: string, d: unknown) => (typeof d === 'string' ? d : (d as { defa
 describe('tabFromParam', () => {
   it('maps legacy and unknown segments to the current tabs', () => {
     expect(tabFromParam('documents')).toBe('files');
-    expect(tabFromParam('overview')).toBe('timeline');
-    expect(tabFromParam('history')).toBe('timeline');
+    expect(tabFromParam('overview')).toBe('overview');
+    expect(tabFromParam('timeline')).toBe('overview');
+    expect(tabFromParam('history')).toBe('overview');
     expect(tabFromParam('quotes')).toBe('quotes');
-    expect(tabFromParam('nonsense')).toBe('timeline');
-    expect(tabFromParam(undefined)).toBe('timeline');
+    expect(tabFromParam('nonsense')).toBe('overview');
+    expect(tabFromParam(undefined)).toBe('overview');
   });
 });
 
@@ -20,7 +21,7 @@ describe('procurement detail projections', () => {
   it('shows a count only when the tab has rows', () => {
     const tabs = procurementTabs(p, t, 0, [{ fileCount: 2 }, { fileCount: 1 }] as never);
     expect(tabs.map((x) => [x.value, x.count ?? null])).toEqual([
-      ['timeline', null], ['items', 2], ['quotes', null], ['files', 3], ['details', null],
+      ['overview', null], ['items', 2], ['quotes', null], ['files', 3], ['details', null],
     ]);
   });
 
