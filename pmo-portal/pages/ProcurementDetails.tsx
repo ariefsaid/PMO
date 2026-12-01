@@ -22,7 +22,7 @@ import {
   ListState,
   ConfirmDialog,
   ReasonDialog,
-  Tabs,
+  RecordShell,
   tabId,
   tabPanelId,
   useToast,
@@ -64,7 +64,7 @@ import { useProcurementGates } from '@/src/hooks/useProcurementGates';
 import { usePurchaseOrderSettings } from '@/src/hooks/usePurchaseOrderSettings';
 import { itemsNetTotal } from '@/src/lib/itemsNet';
 import { purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
-import { formatCurrency } from '@/src/lib/format';
+import { formatCurrency, formatRelativeTime } from '@/src/lib/format';
 import { recordableFirstKinds } from './procurement/firstDocument';
 import { useLinkedErpDocuments } from '@/src/hooks/useErpPurchaseLinks';
 import { LinkedErpDocuments } from './procurement/LinkedErpDocuments';
@@ -301,7 +301,13 @@ const ProcurementDetails: React.FC = () => {
     setCaptureDirty(false);
     setCaptureKind(null);
   };
-  const goBack = () => guardCaptureLeave(() => returnToList('procurement'));
+  const goBack = () => guardCaptureLeave(() => {
+    if (location.key !== 'default') {
+      navigate(-1);
+      return;
+    }
+    returnToList('procurement');
+  });
 
   // Deep-linkable tab switch (mirrors ProjectDetail) — replace so tab changes don't
   // pile up in history. The shell route is `/procurement/:procurementId/:tab?`.
@@ -320,13 +326,13 @@ const ProcurementDetails: React.FC = () => {
       openSupplierPicker: () => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); },
     });
   useEffect(() => {
-    if (!tabParam || !['overview', 'documents', 'history'].includes(tabParam)) return;
+    if (!tabParam || !['documents', 'history', 'timeline'].includes(tabParam)) return;
     if (tabParam === 'history') setHistoryOpen(true);
-    navigate(`/procurement/${procurementId}/${tabParam === 'documents' ? 'files' : 'timeline'}${location.search}`, {
+    navigate(`/procurement/${procurementId}/${tabParam === 'documents' ? 'files' : 'overview'}${location.search}${location.hash}`, {
       replace: true,
       state: withTabSwitchNavState(location.state),
     });
-  }, [tabParam, procurementId, location.search, location.state, navigate]);
+  }, [tabParam, procurementId, location.search, location.hash, location.state, navigate]);
   useEffect(() => {
     if (!quoteAutoOpen.current || tabParam !== 'quotes') return;
     document.querySelector<HTMLButtonElement>('[data-testid="add-quotation"]')?.click();
@@ -625,6 +631,7 @@ const ProcurementDetails: React.FC = () => {
     !maySeePrices ? null : p.vendor?.name ? <CompanyNameLink key="supplier" companyId={p.vendor_id} name={p.vendor.name} /> : <span key="supplier-missing" className="inline-flex items-center gap-1.5">{t('procurementRecord:status.supplierNotChosen', 'Supplier not chosen yet')}
       {canSetVendorAsBuyer && <Button variant="outline" size="sm" data-testid="buyer-set-supplier" onClick={() => { setTab('files'); setSelectedVendorId(null); setVendorPickerOpen(true); }}>{t('bupot.setVendor', 'Set supplier')}</Button>}</span>,
     p.requested_by?.full_name ? <span key="req" className="inline-flex items-center gap-1.5"><Avatar name={p.requested_by.full_name} decorative /><span>{t('procurementRecord:meta.raisedBy', 'Raised by')} {p.requested_by.full_name}</span></span> : null,
+    <time key="updated" dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time>,
   ].filter((part): part is React.ReactElement => part !== null);
 
   const detailRows = procurementDetailRows(p, t, linkedDocs.length);
@@ -733,7 +740,7 @@ const ProcurementDetails: React.FC = () => {
     ...(isNarrow ? recordMenuItems : []),
     ...(canEditHeader ? [{ key: 'edit-header', testId: 'edit-header', label: t('procurementRecord:editDetails', 'Edit details'), onSelect: () => setHeaderEditOpen(true) }] : []),
     ...(poPrintEnabled && primaryPo ? [{ key: 'print-po', testId: 'print-purchase-order', label: t('procurement:purchaseOrderPrint.printAction', 'Print purchase order'), onSelect: () => navigate(`/procurement/${p.id}/purchase-orders/${primaryPo.id}/print`) }] : []),
-    { key: 'history', label: t('procurementRecord:timeline.fullHistory', 'Full history'), onSelect: () => { setHistoryOpen(true); setTab('timeline'); } },
+    { key: 'history', label: t('procurementRecord:timeline.fullHistory', 'Full history'), onSelect: () => { setHistoryOpen(true); setTab('overview'); } },
     ...secondaryTransitionActions.map((action) => ({ key: `to-${action.to}`, label: action.label, onSelect: () => onActionClick(action) })),
     { key: 'export', label: t('procurementRecord:export', 'Export'), onSelect: exportCurrentProcurement },
     ...(returnAction ? [{ key: 'reject', label: t('procurementRecord:action.return', 'Return'), onSelect: () => onActionClick(returnAction), danger: true }] : []),
@@ -793,30 +800,39 @@ const ProcurementDetails: React.FC = () => {
   if (linkedErpQuery.isError) return <ListState variant="error" title={t('procurement:linkedDocuments.error', "Couldn't load linked accounting documents")} onRetry={() => void linkedErpQuery.refetch()} />;
   if (linkedErpQuery.isPending) return <ListState variant="loading" rows={4} />;
 
-  if (inspectionOnly) return <FigureScope><RecordStack>
-    <BackBar label={t('procurementDetail.backToProcurement', 'Procurement')} onBack={goBack} />
-    <RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={maySeePrices ? p.vendor?.name : undefined}>
-      {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
-    </RecordHeader>
-    <TimelineWithOrders procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={false} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
-    {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
-  </RecordStack></FigureScope>;
+  const trail = p.project && p.project_id
+    ? [
+        { label: t('common:shell.nav.projects', 'Projects'), href: '/projects' },
+        { label: projectDisplayName(p.project), href: `/projects/${encodeURIComponent(p.project_id)}` },
+        { label: p.title },
+      ]
+    : [
+        { label: t('procurementDetail.backToProcurement', 'Procurement'), href: '/procurement' },
+        { label: p.title },
+      ];
 
-  return (
-    <FigureScope>
-    {/* The record frame (as on the project record): one header panel holding identity, status, the stage band, money,
-        actions and the notes that gate them; the tabs directly under it; every section a panel on the same inset. */}
-    <div>
-      {/* C-IMP-1 (AC-S6-3): BackBar on mobile success render ≤920px.
-          The top-bar breadcrumb owns desktop wayfinding (I7); on mobile the rail
-          is collapsed and the breadcrumb is not visible, so the BackBar is the
-          only in-content escape. CSS-only visibility: `hidden` on desktop,
-          `max-[920px]:block` on mobile — single DOM, no dual a11y tree. */}
-      <div data-testid="mobile-back-bar" className="hidden max-[920px]:block">
-        <BackBar label={t('procurementDetail.backToProcurement', 'Procurement')} onBack={goBack} />
-      </div>
+  if (inspectionOnly) return <FigureScope>
+    <RecordShell
+      trail={trail}
+      header={<RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={<>{maySeePrices ? p.vendor?.name : null}{' '}<time dateTime={p.updated_at}>{t('ui:recordShell.updated', 'Updated {{when}}', { when: formatRelativeTime(p.updated_at) })}</time></>}>
+        {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
+      </RecordHeader>}
+      items={[{ value: 'overview', label: t('procurementRecord:tabs.overview', 'Overview') }]}
+      value="overview"
+      onChange={() => {}}
+      ariaLabel={t('procurementDetail.tabsLabel', 'Procurement sections')}
+      idBase="procurement-detail"
+      back={{ label: t('procurementDetail.backToProcurement', 'Procurement'), onBack: goBack, phoneOnly: false }}
+    >
+      <RecordStack>
+        <TimelineWithOrders procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={false} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
+        {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
+      </RecordStack>
+    </RecordShell>
+  </FigureScope>;
 
-      {handoffTarget && <RunOnMount run={runHandoff} />}
+  const procurementHeader = (
+    <>
       {/* The record header carries the one current-stage action and document/menu actions. */}
       <RecordHeader
         panelInset
@@ -869,7 +885,27 @@ const ProcurementDetails: React.FC = () => {
         {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
         <div><FollowUpTaskButton type="procurement" recordId={p.id} projectId={p.project_id} defaultName={p.po_number ?? p.pr_number ?? p.title} finished={p.status === 'Paid' || p.status === 'Cancelled'} /></div>
       </RecordHeader>
+    </>
+  );
 
+  return (
+    <FigureScope>
+    {/* The record frame (as on the project record): one header panel holding identity, status, the stage band, money,
+        actions and the notes that gate them; the tabs directly under it; every section a panel on the same inset. */}
+    <RecordShell
+      trail={trail}
+      header={procurementHeader}
+      back={{ label: t('procurementDetail.backToProcurement', 'Procurement'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
+      items={procTabs}
+      value={tab}
+      onChange={setTab}
+      ariaLabel={t('procurementDetail.tabsLabel', 'Procurement sections')}
+      idBase="procurement-detail"
+      tabsInsetFirstTab
+      tabListClassName="mb-0!"
+      beforeTabs={(
+        <>
+          {handoffTarget && <RunOnMount run={runHandoff} />}
       {/* The header edit form opens as a panel under the header, before the tabs. */}
       <div className="mb-3 flex flex-col gap-3 empty:hidden [&>*]:mb-0!">
       {/* Draft-header edit (requester while Draft/Rejected) — opened from the header Edit action */}
@@ -907,18 +943,9 @@ const ProcurementDetails: React.FC = () => {
             lines={(p.items ?? []).map((i) => ({ id: i.id, name: i.name, description: i.description ?? null, quantity: Number(i.quantity), rate: i.rate === null ? null : Number(i.rate) }))} />
         </div>
       )}
-
-      {/* Deep-linkable detail sections, directly under the header (as on the project record). */}
-      <Tabs<ProcTab>
-        items={procTabs}
-        value={tab}
-        onChange={setTab}
-        ariaLabel={t('procurementDetail.tabsLabel', 'Procurement sections')}
-        idBase="procurement-detail"
-        insetFirstTab
-        className="mb-0!"
-      />
-
+        </>
+      )}
+    >
       <div
         role="tabpanel"
         id={tabPanelId('procurement-detail', tab)}
@@ -926,7 +953,7 @@ const ProcurementDetails: React.FC = () => {
         data-testid={`procurement-tabpanel-${tab}`}
         className="pt-4 md:pt-6"
       >
-        {tab === 'timeline' && <RecordStack>
+        {tab === 'overview' && <RecordStack>
           <TimelineWithOrders focusedRecordId={location.hash.startsWith("#cost-") ? location.hash.slice(6) : undefined} procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={canManageFiles} canWriteRequestFiles={!readOnlyDecision && isRequester} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
           {primaryPo && (
             <RecordSection data-testid="procurement-po-print" title={t('procurement:purchaseOrderPrint.section', 'Purchase order')}>
@@ -992,7 +1019,7 @@ const ProcurementDetails: React.FC = () => {
               vendorId={p.vendor_id}
               itemsNet={itemsNetTotal(p.items)}
               gates={gates}
-            /> : <TimelineWithOrders focusedRecordId={location.hash.startsWith("#cost-") ? location.hash.slice(6) : undefined} procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer canWriteFiles={canManageFiles} canWriteRequestFiles={!readOnlyDecision && isRequester} uploadedById={currentUserId} onFullHistory={() => { setHistoryOpen(true); setTab('timeline'); }} />}
+            /> : <TimelineWithOrders focusedRecordId={location.hash.startsWith("#cost-") ? location.hash.slice(6) : undefined} procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer canWriteFiles={canManageFiles} canWriteRequestFiles={!readOnlyDecision && isRequester} uploadedById={currentUserId} onFullHistory={() => { setHistoryOpen(true); setTab('overview'); }} />}
             {vendorPickerOpen && canSetVendor && (
               <div role="dialog" aria-label={t('bupot.setVendor', 'Set supplier')} className="panel-card flex flex-wrap items-end gap-3 p-[var(--panel-inset)]">
                 <Combobox
@@ -1202,7 +1229,7 @@ const ProcurementDetails: React.FC = () => {
         onCancel={() => setPendingCaptureLeave(null)}
       />
 
-    </div>
+    </RecordShell>
     </FigureScope>
   );
 };

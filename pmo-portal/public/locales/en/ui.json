@@ -17,5 +17,12 @@
   },
   "errorBoundary": {
     "more": "More recovery options"
+  },
+  "recordShell": {
+    "trail": "Record trail",
+    "back": "Back",
+    "overview": "Overview",
+    "openFullPage": "Open full page",
+    "updated": "Updated {{when}}"
   }
 }
