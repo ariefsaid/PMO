@@ -50,6 +50,13 @@ export function checkDistProblems(entries) {
   const withChunkId = chunks.filter((e) => e.text.includes('chunkId='));
   if (chunks.length > 0 && withChunkId.length === 0) {
     problems.push('no JS chunk carries a chunkId= reference — the sourcemap inject step did not run');
+  } else if (withChunkId.length < chunks.length) {
+    // A PARTLY injected dist must fail too (REV-errors 2.2b): a missed chunk's frames can never
+    // symbolicate, and "check-dist ok" on it would be a silent false pass at the O-gate.
+    problems.push(
+      `${chunks.length - withChunkId.length} of ${chunks.length} JS chunk(s) carry no chunkId= reference`
+      + ' — the inject step must cover every chunk (a missed chunk cannot symbolicate)',
+    );
   }
   return { problems, chunks: chunks.length, maps: maps.length, withChunkId: withChunkId.length };
 }

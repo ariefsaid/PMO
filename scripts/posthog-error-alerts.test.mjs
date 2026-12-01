@@ -13,6 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -40,7 +41,9 @@ import {
   checkServerEvents,
 } from './check-dashboard-tiles.mjs';
 
-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, '..');
+const PROVISION = resolve(HERE, 'posthog', 'provision-error-alerts.mjs');
 
 test('AC-PHO-102: the fragment tiles group exceptions by service, release and edge function', () => {
   const tiles = errors.flatMap((d) => d.insights);
@@ -194,4 +197,29 @@ test('AC-PHO-103: buildPlan skips clearly without credentials — never a partia
   assert.equal(ok.ok, true);
   assert.equal(ok.provisionable.length, 1); // the new-issue alert
   assert.equal(ok.checklists.length, 1); // the spike config stays a UI checklist (RC-6)
+});
+
+// ── AC-PHO-103: the CLI itself (REV-errors 1.2f — the dry-run default was planner-proven only) ──
+
+test('AC-PHO-103: the CLI defaults to DRY-RUN — exit 0 with no key, and with a key it plans but never touches the network', () => {
+  // No key: a clear skip, exit 0 (same posture as the source-map step).
+  const noKey = spawnSync('node', [PROVISION], {
+    env: { ...process.env, POSTHOG_API_KEY: '', POSTHOG_PROJECT_ID: '' },
+    encoding: 'utf8',
+  });
+  assert.equal(noKey.status, 0);
+  assert.match(noKey.stdout, /error alerts skipped: POSTHOG_API_KEY missing/);
+
+  // With a key but no --apply: the DRY-RUN plan. POSTHOG_HOST points at an unreachable host on
+  // purpose: dry-run performs no fetch, so the run still exits 0 — if a future edit made the
+  // default path touch the API, the failed fetch turns this red.
+  const KEY = 'phx_FAKE_SECRET_dry_run_probe';
+  const dry = spawnSync('node', [PROVISION], {
+    env: { ...process.env, POSTHOG_API_KEY: KEY, POSTHOG_PROJECT_ID: '465502', POSTHOG_HOST: 'https://dry-run-probe.invalid' },
+    encoding: 'utf8',
+  });
+  assert.equal(dry.status, 0);
+  assert.match(dry.stdout, /DRY-RUN/);
+  assert.match(dry.stdout, /no network performed/);
+  assert.ok(!dry.stdout.includes(KEY) && !dry.stderr.includes(KEY), 'the API key must never reach the output');
 });

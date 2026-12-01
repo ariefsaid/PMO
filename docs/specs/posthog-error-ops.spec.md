@@ -68,7 +68,7 @@ surface first and keep the insight sources as tested fallback tiles either way.
 | RC-2 | Edge `release` = `DEPLOY_VERSION` (the stamp `scripts/stamp-edge-fns.sh` bakes; `'dev'` locally/unstamped) | The seam exists; zero new plumbing; aligns edge errors with `health`'s version line and browser `release` | Delete the property |
 | RC-3 | Alert-source grouping uses `properties.$exception_fingerprint` (PostHog's own grouping id) + `properties.service` | PostHog already computes the fingerprint; no fragile HogQL array indexing into `$exception_list` | Swap the grouping expression in `scripts/posthog/spec/errors.mjs` |
 | RC-4 | Sustained-rate rule = the same fingerprint with **≥ `SUSTAINED_FLOOR` (10) events in each of the last `SUSTAINED_WINDOWS` (3) consecutive hourly buckets** | A single blip (one bucket) never pages; matches "sustained" honestly; constants tunable in one file | Change the constants |
-| RC-5 | New-error rule = a fingerprint with **no occurrence in the prior 30 days** (`NEW_ERROR_LOOKBACK_DAYS` = 30) appearing in the last 24 h | "New" means new to the system, not just to this release — a redeployed old error must not page as new | Change the constant / window |
+| RC-5 | New-error rule = a fingerprint with **no occurrence in the prior 30 days** (`NEW_ERROR_LOOKBACK_DAYS` = 30) appearing in the last 24 h. **Known gap (stated 2026-12-02):** the native `issue_created` alert cannot express this rule — PostHog issue creation has no prior-occurrence condition — so the 30-day look-back exists **only in the fallback SQL tile** (`buildNewErrorQuery`), which is the authoritative "new-error" signal. The native alert pages on ANY issue creation, including a redeployed old error that PostHog groups under a new fingerprint (changed message/type) — the exact case RC-5 says must not page — bounded only by its hourly throttle. The Director may narrow the native alert with property filters or park it in favour of the tile (which spends a 5-alert budget slot) at provisioning | "New" means new to the system, not just to this release — a redeployed old error must not page as new | Change the constant / window |
 | RC-6 | Definitions carry a **proposed** spike config (min threshold 5 / multiplier 10 / snooze 60 min) and `throttle_seconds: 3600` on the new-issue alert | Docs do not publish defaults; these are stated starting points for the Director to tune, not facts | Edit `ALERTS` metadata |
 | RC-7 | One dashboard `[PMO] Errors` whose last two tiles are the alert-source SQL insights; the native alerts ride PostHog's error-tracking config, not tiles | Errors need a daily-glance surface (by service/release) plus alert sources; matches the fragment convention (`jobs.mjs`, `pushes.mjs`) | Edit/remove the fragment |
 
@@ -100,7 +100,9 @@ surface first and keep the insight sources as tested fallback tiles either way.
 - **FR-PHO-104** — The **new-error alert** definition shall trigger on issue creation
   (`triggers: ['issue_created']`), carry `throttle_seconds` ≥ 3600 (a reopened/flapping issue cannot
   re-notify more than once an hour — noise rule), and a destination recorded as a named placeholder
-  (the operator webhook per OQ-1) that the Director fills at provisioning.
+  (the operator webhook per OQ-1) that the Director fills at provisioning. The native trigger cannot
+  carry RC-5's 30-day look-back (see §3); the rule is enforced by the fallback SQL tile, not by this
+  alert.
 - **FR-PHO-105** — The **sustained-rate rule** shall require `SUSTAINED_FLOOR` (10) events of the same
   `$exception_fingerprint` in **each** of the last `SUSTAINED_WINDOWS` (3) consecutive hourly buckets
   (noise rule: a single burst or a one-off never qualifies). Its insight-source query shall express the
@@ -120,12 +122,13 @@ surface first and keep the insight sources as tested fallback tiles either way.
 
 - **FR-PHO-108** — `scripts/posthog/error-drill.mjs` shall package the controlled non-production fault
   proof in three subcommands: `preflight` (report which steps will run or be skipped, and why),
-  `build` (deploy-shaped build: assert every JS chunk carries the injected chunk-id comment, no `.map`
-  survives in `dist`, and the upload step's skip/upload message is what the policy produced), and
-  `verify` (query the stored `$exception` for the drill release and assert the symbolication evidence:
-  ingestion attached the release, frames carry `chunk_id`, and a frame resolves to a source-style
-  file path with a line number). Steps needing credentials shall say so and exit 0 with a clear
-  message when they are absent.
+  `check-dist --dist <dir>` (judge a dist **built elsewhere** — the Mac never builds: no `.map` may
+  survive in `dist`, and **every** JS chunk must carry the injected `//# chunkId=` reference; a
+  partly-injected dist is a failure, because a missed chunk's frames can never symbolicate), and
+  `verify --release <sha7>` (query the stored `$exception` for the drill release and assert the
+  symbolication evidence: ingestion attached the release, frames carry `chunk_id`, and a frame
+  resolves to a source-style file path with a line number). Steps needing credentials shall say so
+  and exit 0 with a clear message when they are absent.
 - **FR-PHO-109** — Consent, redaction and sampling shall be unchanged: the browser opt-out/DNT gates,
   the `before_send` redaction hook and its key scope, and every existing test that proves them shall
   pass unmodified.
@@ -174,9 +177,9 @@ recorded evidence.
 - **AC-PHO-104 [G + O]** Given the drill script, when its pure verification logic runs against a
   fixture event, then a symbolicated event (ingestion release stamp matching, a `chunk_id` frame, a
   source-path frame with a line number) passes and a minified-only event fails with an explicit
-  message; when `build` runs locally on a deploy-shaped env without the upload secret, then the
-  upload step is skipped with its clear message, no `.map` remains, and chunks carry the chunk-id
-  comment. The **stored-event proof itself** (a real controlled fault resolving to source file and
+  message; and when `check-dist` judges fixture dists, then a surviving `.map`, a dist with no
+  chunk-id reference, and a **partly-injected dist** (1 of 2 chunks carries the reference) each fail
+  with an explicit message. The **stored-event proof itself** (a real controlled fault resolving to source file and
   line) is the remaining **O** gate: the Director's fire-drill (runbook § S2) with the upload secret
   and a read/write key. *(FR-PHO-108)*
 - **AC-PHO-105 [O]** The Director provisions the two native alerts (new-issue with throttle, spike
@@ -190,7 +193,8 @@ recorded evidence.
 |---|---|---|
 | AC-PHO-100 | Vitest | `pmo-portal/src/lib/analytics/client.test.ts` (extends AC-PHO-012's describe block) |
 | AC-PHO-101 | Deno | `supabase/functions/_shared/posthogError.test.ts` (new; imports the shipped emitter, mocks `globalThis.fetch`) |
-| AC-PHO-102, 103, 104 [G] | node:test | `scripts/posthog/spec/errors.test.mjs`, `scripts/posthog/provision-error-alerts.test.mjs`, `scripts/posthog/error-drill.test.mjs` |
+| AC-PHO-102, 103 [G] | node:test | `scripts/posthog-error-alerts.test.mjs` (definitions + planner + the CLI dry-run default) |
+| AC-PHO-104 [G] | node:test | `scripts/posthog-error-drill.test.mjs` |
 | AC-PHO-104 [O], 105 | Operator/Director | `docs/runbooks/posthog-operations.md` § S2 (evidence table rows) |
 
 ## 8. Out of scope here

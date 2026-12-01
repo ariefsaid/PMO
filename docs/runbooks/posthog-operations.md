@@ -147,10 +147,10 @@ In a scratch checkout: `CF_PAGES=1 CF_PAGES_BRANCH=production CF_PAGES_COMMIT_SH
 No non-production deploy has source maps (Cloudflare previews are off). In a scratch checkout:
 
 1. Add an uncommitted `throw new Error('fire-drill')` in a real route component's render path (a console-thrown error has no app frames and proves nothing).
-2. Build with the rehearsal environment above and `CF_PAGES_COMMIT_SHA=fire-drill-<date>` style sha (any 7+ chars). Check the build log: no `sourcemaps WARNING` line, and `uploaded N maps`.
+2. Build with the rehearsal environment above and a real hex sha: `CF_PAGES_COMMIT_SHA=$(git rev-parse HEAD)`. The build bakes and the upload registers exactly its first 7 hex chars (the 7-char slice, `vite.config.ts` / `upload-sourcemaps.mjs`), and `verify` accepts only `[0-9a-f]{7,40}` — so a `fire-drill-<date>` style value can never match: `verify` would reject it, and even a longer value would not be what the stored events carry. Check the build log: no `sourcemaps WARNING` line, and `uploaded N maps`.
 3. `node scripts/posthog/error-drill.mjs preflight` reports which steps can run where; `check-dist --dist <dist>` judges the build output (runs anywhere; no key needed).
 4. `npx vite preview`, load the route.
-5. `node scripts/posthog/error-drill.mjs verify --release <the drill sha>` (needs the read key `POSTHOG_API_KEY`, G-B): asserts the stored `$exception` carries the ingestion release stamp, chunk-id frames, and a frame resolving toward a source path with a line number. It skips with a message where the key is absent.
+5. `node scripts/posthog/error-drill.mjs verify --release $(git rev-parse HEAD | cut -c1-7)` (the 7-char slice the build baked; needs the read key `POSTHOG_API_KEY`, G-B): asserts the stored `$exception` carries the ingestion release stamp, chunk-id frames, and a frame resolving toward a source path with a line number. It skips with a message where the key is absent.
 6. Confirm in PostHog by eye: the issue shows original file names and lines, and (after step 3 of provisioning) the alert arrived on the chosen channel.
 7. Discard the checkout, resolve the drill issue, fill the AC-PHO-010 row of the Evidence table (evidence path in `docs/private/`).
 

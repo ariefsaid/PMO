@@ -84,6 +84,16 @@ test('AC-PHO-104: check-dist refuses surviving maps and chunks without the injec
   assert.match(empty.problems.join('; '), /no \.js files/);
 });
 
+test('AC-PHO-104: check-dist rejects a PARTLY injected dist — every chunk must carry chunkId= (REV-errors 2.2b)', () => {
+  const partial = checkDistProblems([
+    { path: 'assets/index-Ab12Cd34.js', text: '//# chunkId=0197e6db-9a73-7b91-9e80-4e1b7158db5c' },
+    { path: 'assets/vendor-1.js', text: 'console.log("no marker here")' },
+  ]);
+  assert.equal(partial.problems.length, 1, 'a partly-injected dist must fail, not pass with problems: []');
+  assert.match(partial.problems[0], /1 of 2 JS chunk/);
+  assert.match(partial.problems[0], /chunkId=/);
+});
+
 test('AC-PHO-104: the drill query targets the release and asserts the ingestion stamp column', () => {
   const q = drillQuery('abc1234');
   assert.match(q, /\$exception_release/);
