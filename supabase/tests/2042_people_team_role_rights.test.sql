@@ -13,7 +13,7 @@
 --   mut:rr_hrm_types ...... 'RR-HR-12 the HR Manager adds a person document type' and 'RR-HR-14 ... sets the warning days'
 begin;
 create extension if not exists pgtap;
-select plan(36);
+select plan(37);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled, leave_requests_enabled) values
   ('20420000-0000-0000-0000-00000000000a', 'RR HR Org', 'IDR', 'UTC', true, true);
