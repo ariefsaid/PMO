@@ -3,6 +3,7 @@ import {
   listExpenseClaims,
   listExpenseClaimsPage,
   countExpenseClaims,
+  listAllExpenseClaimRows,
   getExpenseClaim,
   listExpenseClaimLines,
   createExpenseClaim,
@@ -31,6 +32,7 @@ import type { ExpenseClaimRepository, ExpenseReceiptRepository } from './contrac
 export const expenseClaimRepository: ExpenseClaimRepository = {
   list: (filters) => wrap(() => listExpenseClaims(filters)),
   page: (filters, page) => wrap(() => listExpenseClaimsPage(filters, page)),
+  listAll: (filters) => wrap(() => listAllExpenseClaimRows(filters)),
   count: (filters) => wrap(() => countExpenseClaims(filters)),
   get: (id) => wrap(() => getExpenseClaim(id)),
   lines: (claimId) => wrap(() => listExpenseClaimLines(claimId)),
