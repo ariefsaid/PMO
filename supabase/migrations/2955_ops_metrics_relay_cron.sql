@@ -62,6 +62,7 @@ end;
 $$;
 
 revoke all on function public.ops_metrics_tick() from public;
+revoke all on function public.ops_metrics_tick() from authenticated;
 
 -- Schedule the tick (cron.schedule upserts by name) every minute — the Supabase Metrics API
 -- refreshes at 60 s (https://supabase.com/docs/guides/telemetry/metrics).
