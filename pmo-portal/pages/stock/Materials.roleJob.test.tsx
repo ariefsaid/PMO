@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/ui';
 import i18next from 'i18next';
@@ -42,13 +43,18 @@ const item = {
   needs_quality_check: true, tag_id: null, material_category_id: 'c1',
 };
 
-const renderPage = (url = '/stock/materials') => render(
-  <ToastProvider>
-    <MemoryRouter initialEntries={[url]}>
-      <Materials />
-    </MemoryRouter>
-  </ToastProvider>,
-);
+const renderPage = (url = '/stock/materials') => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[url]}>
+          <Materials />
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+};
 
 beforeAll(() => {
   i18next.addResourceBundle('en', 'stock', stockEn, true, true);

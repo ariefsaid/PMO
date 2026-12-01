@@ -554,6 +554,12 @@ const WorkInHandAccessRoute: React.FC<{ children: React.ReactNode }> = ({ childr
   return <>{children}</>;
 };
 
+/** #3275: the old Administration clearance record address keeps its person id when it redirects to HR. */
+const ClearancePersonRedirect: React.FC = () => {
+  const { personId } = useParams();
+  return <Navigate to={personId ? `/clearance/${personId}` : '/clearance'} replace />;
+};
+
 export const FinanceLegacyRedirect: React.FC<{ to: string; paymentsView?: boolean }> = ({ to, paymentsView = false }) => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -688,7 +694,7 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/administration/people', element: <AdministrationPage /> },
   // #3275: Clearance lives under HR now; the Administration address keeps working.
   { path: '/administration/clearance', element: <Navigate to="/clearance" replace /> },
-  { path: '/administration/clearance/:personId', element: <Navigate to="/clearance" replace /> },
+  { path: '/administration/clearance/:personId', element: <ClearancePersonRedirect /> },
   { path: '/administration/all-settings', element: <AllSettingsPage /> },
   { path: '/administration/integrations', element: <AdministrationPage /> },
   { path: '/administration/accounting', element: <AdministrationPage /> },

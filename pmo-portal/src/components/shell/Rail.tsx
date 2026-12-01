@@ -101,7 +101,7 @@ export const ALL_ITEMS: NavItem[] = [
   { to: '/leave', text: 'Leave', icon: 'clock', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // #2707/#3275: the cleared-for-site checklist, shown only where the organisation switched clearance on
   // (the org switch is applied in `visibleNavItems`, like Leave and Safety).
-  { to: '/clearance', text: 'Clearance', icon: 'lock', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
+  { to: '/clearance', text: 'Clearance', icon: 'lock', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // #2527: documents for people and equipment expiring in the next 30 days (and what already has).
   { to: '/expiring-documents', text: 'Expiring documents', icon: 'alert', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // Without CRM, PM and Finance keep their supplier doorway in the Delivery group.

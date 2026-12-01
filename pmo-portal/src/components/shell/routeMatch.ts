@@ -187,7 +187,9 @@ export const MODULES: ModuleDef[] = [
     labelKey: 'crews:leave.title', path: '/leave' },
   // #3275: clearance — the items and the people cleared for site; the org switch decides whether it is offered.
   { module: 'clearance', icon: 'lock', label: 'Clearance', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
-    labelKey: 'administration:clearance.navLabel', path: '/clearance' },
+    labelKey: 'administration:clearance.navLabel', path: '/clearance',
+    // Mirror Rail: all roles; the policy's `personClearance.view` decides who sees the entry.
+    roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // #3275: expiring documents for people and equipment, out of Equipment and into HR.
   { module: 'expiring-documents', icon: 'alert', label: 'Expiring documents', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
     labelKey: 'equipment:nav.expiring', path: '/expiring-documents' },
