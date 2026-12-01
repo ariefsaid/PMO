@@ -75,16 +75,11 @@ beforeEach(() => {
 describe('project WorkOrdersBoard', () => {
   it('keeps the selected SPK in the address and offers its import action', async () => {
     renderBoard('/projects/p1/orders?wo=wo-1');
-    const orderFilter = screen.getByRole('combobox', { name: 'Order' });
-    expect(orderFilter).toHaveValue('wo-1');
+    expect(screen.getByTestId('route-search')).toHaveTextContent('wo=wo-1');
     expect(screen.getByText('Bridge work')).toBeInTheDocument();
     expect(screen.queryByText('Pump work')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
     expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
-
-    await userEvent.selectOptions(orderFilter, 'wo-2');
-    expect(screen.getByTestId('route-search')).toHaveTextContent('wo=wo-2');
-    expect(screen.getByText('Pump work')).toBeInTheDocument();
-    expect(screen.queryByText('Bridge work')).not.toBeInTheDocument();
   });
 
   it('keeps the SPK import action available when the project has no SPKs yet', () => {
@@ -92,6 +87,7 @@ describe('project WorkOrdersBoard', () => {
     h.orders = [];
     renderBoard();
 
+    await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
     expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
   });
 
@@ -134,6 +130,8 @@ describe('project WorkOrdersBoard', () => {
     renderBoard();
 
     expect(screen.getByRole('tab', { name: 'Issued' })).toBeInTheDocument();
+    await addBuilderFilter(user, 'Order', { value: 'WO-1' });
+    expect(screen.getByTestId('route-search')).toHaveTextContent('wo=wo-1');
     await addBuilderFilter(user, 'Discipline', { value: 'Electrical' });
     expect(screen.getByText('Bridge work')).toBeInTheDocument();
     expect(screen.queryByText('Pump work')).not.toBeInTheDocument();
