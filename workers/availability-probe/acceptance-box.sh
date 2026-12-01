@@ -18,14 +18,27 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."   # repo root (the box checkout)
 
-echo "== [1/5] stack up + db reset =="
+echo "== [1/5] stack up + db state (reset only when needed; box slots are shared) =="
 supabase status >/dev/null 2>&1 || supabase start >/dev/null
-supabase db reset >/dev/null
-echo "== db reset done =="
-
 DB_CONTAINER="${PMO_E2E_DB_CONTAINER:-supabase_db_pmo-portal}"
 PROBE_EMAIL='availability-probe@acme.test'
 PROBE_PASSWORD='probe-local-throwaway'   # local-only; the box DB is rebuilt by every reset
+PROBE_ID='00000000-0000-0000-0000-00000000be11'
+seed_count() {
+  docker exec "$DB_CONTAINER" psql -U postgres -d postgres -XAtc \
+    "select count(*) from public.organizations where id = '00000000-0000-0000-0000-000000000001'" 2>/dev/null || true
+}
+probe_exists() {
+  docker exec "$DB_CONTAINER" psql -U postgres -d postgres -XAtc \
+    "select count(*) from public.profiles where id = '${PROBE_ID}'" 2>/dev/null || true
+}
+if [ "${PROBE_FORCE_RESET:-0}" = "1" ] || [ "$(seed_count)" != "1" ] || [ "$(probe_exists)" != "1" ]; then
+  echo "== db reset (branch migrations + seed) =="
+  supabase db reset >/dev/null
+else
+  echo "== db state ok (seed org + probe identity present); reset skipped (PROBE_FORCE_RESET=1 forces) =="
+fi
+echo "== db ready =="
 
 echo "== [2/5] probe identity ($DB_CONTAINER) =="
 docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q <<SQL
@@ -40,18 +53,20 @@ values
    crypt('${PROBE_PASSWORD}', gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(),
    '', '', '', '', '', '')
-on conflict (id) do nothing;
+on conflict (id) do update set encrypted_password = crypt('${PROBE_PASSWORD}', gen_salt('bf'));
 
 insert into public.profiles (id, org_id, full_name, email, role)
-values ('00000000-0000-0000-0000-00000000be11', '00000000-0000-0000-0000-000000000001',
+values ('${PROBE_ID}', '00000000-0000-0000-0000-000000000001',
         'Availability Probe (synthetic)', '${PROBE_EMAIL}', 'Engineer')
-on conflict (id) do nothing;
+on conflict (id) do update set role = 'Engineer';
 
-select 'probe identity ready: ' || email || ' role=' || role::text from public.profiles where id = '00000000-0000-0000-0000-00000000be11';
+select 'probe identity ready: ' || email || ' role=' || role::text from public.profiles where id = '${PROBE_ID}';
 SQL
 
 echo "== [3/5] build + serve the SPA =="
-(cd pmo-portal && npm run build >/dev/null 2>&1)
+if [ ! -f pmo-portal/dist/index.html ]; then
+  (cd pmo-portal && npm run build >/dev/null 2>&1)
+fi
 PROJECT_ID="$(grep '^project_id' supabase/config.toml | sed 's/.*= *"\([^"]*\)".*/\1/')"
 cleanup() {
   [ -n "$VITE_PID" ] && kill -- -"$VITE_PID" 2>/dev/null || true
