@@ -232,6 +232,13 @@ export interface CaptureExceptionInput {
 }
 
 /**
+ * AC-PHO-100 (#1532 S2 round 2, RC-1): every browser $exception names its tier so PostHog groups
+ * browser vs edge errors by `service` (the edge emits 'pmo-portal-edge'). A constant, not user data;
+ * the SDK merges it into the event alongside the registered `release` super property.
+ */
+const EXCEPTION_SERVICE = 'pmo-portal';
+
+/**
  * Redact query strings from captured network request URLs in session replay.
  * Accepts the full CapturedNetworkRequest shape from @posthog/types but only
  * touches `name` (the URL field) to strip query strings.
@@ -492,7 +499,7 @@ export const analyticsClient = {
       err.componentStack = input.componentStack;
     }
     withSdk((ph) => {
-      if (!readOptOut()) ph.captureException(err);
+      if (!readOptOut()) ph.captureException(err, { service: EXCEPTION_SERVICE });
     });
   },
 

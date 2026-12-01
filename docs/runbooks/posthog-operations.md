@@ -108,11 +108,24 @@ The judge runs inside `agent-chat` after the run completes, using the deployed (
 
 ## S2 Alerts and source maps
 
-**Verified 2026-11-01** against PostHog's Error tracking docs (alerts; source-map upload CLI).
+**Verified 2026-11-01** against PostHog's Error tracking docs (alerts; source-map upload CLI); re-verified **2026-12-01** (alerts REST API, spike detection, releases). Spec round 2: `docs/specs/posthog-error-ops.spec.md` (FR-PHO-100..109).
 
-- **Issue alerts** (error tracking > Configuration > **Alerting** > **New notification**): "issue created or reopened" and spike. Destinations: Slack, Discord, Teams, **HTTP webhook**. Email exists only for trend alerts. So the webhook route to the Telegram send call (OQ-1) is supported; if the Telegram call rejects the webhook body shape, fall back to email via a trend alert on `$exception` count.
-- **CLI**: `@posthog/cli`, pinned `0.19.0` in `scripts/upload-sourcemaps.mjs`. Steps: `sourcemap inject --directory <dist>`, then `sourcemap upload --directory <dist> --release-name <name> --release-version <sha7>`. It reads `POSTHOG_CLI_API_KEY` (personal key, scopes: error tracking write + organization read), `POSTHOG_CLI_PROJECT_ID`, optional `POSTHOG_CLI_HOST`. No other variables.
-- **How it joins up**: PostHog symbolicates by the chunk ids that `inject` writes into the JS, so the injected files must be what is served. The `release` property on browser exceptions (the 7-char commit id, `src/lib/analytics/client.ts`) only filters issues by release.
+- **Issue alerts** (error tracking > Configuration > **Alerting** > **New notification**): "issue created or reopened" and spike. Destinations: Slack, Discord, Teams, **HTTP webhook**. Email exists only for trend alerts. So the webhook route to the Telegram send call (OQ-1) is supported; if the Telegram call rejects the webhook body shape, fall back to email via a trend alert on `$exception` count. The alerts are also REST-manageable (`/api/projects/:id/error_tracking/alerts/`, scopes `error_tracking:read`/`write`, per https://posthog.com/docs/api/error-tracking) — the earlier live inventory read a 403 from this endpoint; the Director first re-reads it with the operator key (G-B) before treating the native surface as unavailable.
+- **Spike detection** (https://posthog.com/docs/error-tracking/spikes, verified 2026-12-01): per-issue rolling baseline over 5-minute buckets; configurable **minimum threshold** (noise floor for low-volume issues), **multiplier** and **snooze duration** (anti-fatigue spacing). Proposed starting values are recorded in the definitions; tune them at provisioning from 7 days of live data.
+- **CLI**: `@posthog/cli`, pinned `0.19.0` in `scripts/upload-sourcemaps.mjs`. Steps: `sourcemap inject --directory <dist>`, then `sourcemap upload --directory <dist> --release-name <name> --release-version <sha7>`. It reads `POSTHOG_CLI_API_KEY` (personal key, scopes: error tracking write + organization read), `POSTHOG_CLI_PROJECT_ID`, optional `POSTHOG_CLI_HOST`. No other variables. (Latest CLI is 0.20.2 as of 2026-12-01; the pin stays 0.19.0 until the deploy rehearsal below proves a bump on the real upload path.)
+- **How it joins up**: PostHog symbolicates by the chunk ids that `inject` writes into the JS (each served chunk carries `//# chunkId=…`; the SDK reads them and stamps `chunk_id` on captured frames), so the injected files must be what is served. The release metadata attaches to each stored exception at ingestion (`$exception_release`), and the `release` property (the 7-char commit id, registered in the browser and baked into edge bundles via `DEPLOY_VERSION`) filters issues by release.
+- **Grouping by release and service** (FR-PHO-100..102): browser `$exception` carries `service = 'pmo-portal'`; edge `$exception` carries `service = 'pmo-portal-edge'` plus `release` = the deploy-stamped `DEPLOY_VERSION` (`scripts/stamp-edge-fns.sh` bakes it; `'dev'` unstamped). The `[PMO] Errors` dashboard tiles (`scripts/posthog/spec/errors.mjs`) chart exceptions by service, release and edge function.
+
+### Alert definitions and provisioning (Director only; spec FR-PHO-103)
+
+The definitions live as data in `scripts/posthog/spec/errors.mjs` (`ALERTS`): a **new-error issue alert** (`issue_created`, `throttle_seconds: 3600` — a flapping issue re-notifies at most hourly) and a **volume spike** (project-level detection config, proposed minimum threshold 5 / multiplier 10 / snooze 60 min). Noise and recovery semantics are recorded on each definition; the insight-alert budget is NOT spent (errors ride the native surface; the 5-slot ledger of #3298 stands).
+
+Provision (never a builder/CI run):
+
+1. `node scripts/posthog/provision-error-alerts.mjs` — dry-run plan, no network. Without `POSTHOG_API_KEY` it prints a clear skip and exits 0.
+2. `node scripts/posthog/provision-error-alerts.mjs --apply` — upserts BY NAME (an existing alert is patched only when triggers/throttle differ; nothing is disabled or deleted). Idempotent; safe to re-run.
+3. The spike detection config and the alert destinations stay UI steps: set the spike values in error tracking configuration, attach the OQ-1 operator webhook to both alerts, **Test function**, **Create & enable**.
+4. An alert without a proven delivery is not operational: fire the drill below once and record the receipt privately.
 
 ### How the build behaves
 
@@ -127,17 +140,19 @@ The judge runs inside `agent-chat` after the run completes, using the deployed (
 
 ### Deploy rehearsal (Director, needs the credential)
 
-In a scratch checkout: `CF_PAGES=1 CF_PAGES_BRANCH=production CF_PAGES_COMMIT_SHA=<sha> POSTHOG_CLI_API_KEY=… POSTHOG_CLI_PROJECT_ID=… npm run build` (from `pmo-portal`). Confirm `dist` has no `.map` and the maps appear under the release in PostHog. Record in the Evidence table.
+In a scratch checkout: `CF_PAGES=1 CF_PAGES_BRANCH=production CF_PAGES_COMMIT_SHA=<sha> POSTHOG_CLI_API_KEY=… POSTHOG_CLI_PROJECT_ID=… npm run build` (from `pmo-portal`). Confirm `dist` has no `.map` and the maps appear under the release in PostHog. Then `node scripts/posthog/error-drill.mjs check-dist --dist <path-to-dist>` must print `check-dist ok` (no `.map` survived, every chunk carries the chunk-id reference). Record in the Evidence table.
 
-### Fire-drill (AC-PHO-010)
+### Fire-drill (AC-PHO-010 / AC-PHO-104)
 
 No non-production deploy has source maps (Cloudflare previews are off). In a scratch checkout:
 
 1. Add an uncommitted `throw new Error('fire-drill')` in a real route component's render path (a console-thrown error has no app frames and proves nothing).
 2. Build with the rehearsal environment above and `CF_PAGES_COMMIT_SHA=fire-drill-<date>` style sha (any 7+ chars). Check the build log: no `sourcemaps WARNING` line, and `uploaded N maps`.
-3. `npx vite preview`, load the route.
-4. Confirm in PostHog: (a) the issue shows original file names and lines, (b) the alert arrived on the chosen channel.
-5. Discard the checkout, resolve the drill issue, fill the AC-PHO-010 row of the Evidence table (evidence path in `docs/private/`).
+3. `node scripts/posthog/error-drill.mjs preflight` reports which steps can run where; `check-dist --dist <dist>` judges the build output (runs anywhere; no key needed).
+4. `npx vite preview`, load the route.
+5. `node scripts/posthog/error-drill.mjs verify --release <the drill sha>` (needs the read key `POSTHOG_API_KEY`, G-B): asserts the stored `$exception` carries the ingestion release stamp, chunk-id frames, and a frame resolving toward a source path with a line number. It skips with a message where the key is absent.
+6. Confirm in PostHog by eye: the issue shows original file names and lines, and (after step 3 of provisioning) the alert arrived on the chosen channel.
+7. Discard the checkout, resolve the drill issue, fill the AC-PHO-010 row of the Evidence table (evidence path in `docs/private/`).
 
 ## S3 Jobs
 

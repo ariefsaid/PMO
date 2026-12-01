@@ -320,7 +320,9 @@ _Owned by slice S1 (#1532)._ Emitted by `agent-chat` (`agent-chat/aiTelemetry.ts
 
 ## S2 Alerts and source maps
 
-Super property `release` (7-char commit id, same as `__GIT_SHA__`) is registered at init and rides every browser event, including `$exception`. It is not personal data. Server exception events are unchanged.
+Super property `release` (7-char commit id, same as `__GIT_SHA__`) is registered at init and rides every browser event, including `$exception`. Browser `$exception` also carries `service = 'pmo-portal'`; edge `$exception` carries `service = 'pmo-portal-edge'` and `release` = the deploy-stamped `DEPLOY_VERSION` — so PostHog groups errors by service (browser vs edge) and by release. Neither property carries user data. Nothing else about the edge exception payload changed: the key set stays `$exception_list`, `fn`, `error_code`, `release`, `service`, optional `context_id`/`org_id`.
+
+Spec for this slice: `docs/specs/posthog-error-ops.spec.md` (FR-PHO-100..109).
 
 ## S3 Jobs
 
