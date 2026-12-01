@@ -1,5 +1,5 @@
--- 2957_project_work_order_panels.sql — one caller-scoped read for the money panels under a project's Orders table.
--- Reversal: rollback/2957_project_work_order_panels_down.sql.
+-- 2959_project_work_order_panels.sql — one caller-scoped read for the money panels under a project's Orders table.
+-- Reversal: rollback/2959_project_work_order_panels_down.sql.
 -- Acceptance: AC-PERF-3249-A (parity per role) · -B (flags) · -C (refusals/tenancy) · -D (invoker, grant) · -E (one read,
 -- fallback) · -F (fallback path) — owner: this file's pgTAP suite and the Orders-tab unit tests.
 --
