@@ -8,10 +8,11 @@ import { requireServiceRoleKey, signIn } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
 import { orgToday } from './support/jobJourney';
+import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(180_000);
 
-test('AC-MVP-014 material issued ahead of progress tells the project manager, who follows it to the work order and its card, and nothing is blocked', async ({ page }) => {
+test('AC-MVP-014 material issued ahead of progress tells the project manager, who follows the SPK link to its stock record, and nothing is blocked', async ({ page }) => {
   const sfx = runSuffix();
   const number = `WO-MVP-${sfx}`;
   const workOrderId = randomUUID();
@@ -61,15 +62,16 @@ test('AC-MVP-014 material issued ahead of progress tells the project manager, wh
     await page.getByRole('button', { name: /Material issued ahead of progress/ }).filter({ hasText: number }).click();
     await expect(page).toHaveURL(new RegExp(`/work-orders/${workOrderId}`));
 
-    // The work-order page shows the count in its header, and it leads to the project's work-order card.
+    // The work-order page shows the count in its header, and it leads to the project's filtered SPK list.
     await page.getByTestId(`wo-ahead-badge-${workOrderId}`).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${SEED_PROJECT_ID}/work-orders`));
+    await expect(page).toHaveURL(new RegExp(`/projects/${SEED_PROJECT_ID}/orders\\?wo=${workOrderId}`));
 
-    // The card shows the count without opening the stock section; opening it shows the figures.
-    const card = page.getByTestId(`customer-order-${workOrderId}`);
-    await expect(card.getByRole('button', { name: /1 item ahead of progress/ })).toBeVisible();
-    await card.getByRole('button', { name: /1 item ahead of progress/ }).click();
-    const alert = card.getByRole('status');
+    // The filtered row opens the same work-order record; the material area retains the full stock warning.
+    const row = page.getByRole('row').filter({ hasText: number });
+    await expect(row).toBeVisible();
+    await row.getByRole('link', { name: new RegExp(`Open ${number}`) }).click();
+    await openWorkOrderArea(page, 'material');
+    const alert = page.getByRole('status');
     await expect(alert.getByText(/work order.s progress \(10%\)/)).toBeVisible();
     const aheadRow = alert.getByRole('row').filter({ has: page.getByRole('rowheader', { name: item.name, exact: true }) });
     await expect(aheadRow.getByRole('cell', { name: '60%', exact: true })).toBeVisible();

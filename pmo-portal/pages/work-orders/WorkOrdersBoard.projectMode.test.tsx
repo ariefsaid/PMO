@@ -10,10 +10,11 @@ const h = vi.hoisted(() => ({
   orders: [] as Array<Record<string, unknown>>,
   acceptances: [] as Array<Record<string, unknown>>,
   tasks: [] as Array<Record<string, unknown>>,
+  canBilling: false,
   areas: [{ id: 'north', code: 'N', name: 'North', archived_at: null }],
   groups: [],
 }));
-vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: [], isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: false, costState: 'hidden' }) }));
+vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: [], isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
   useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false }),
@@ -60,6 +61,7 @@ beforeEach(() => {
     { id: 'wo-2', wo_number: 'WO-2', title: 'Pump work', status: 'Issued', area_id: null, group_id: null, project_id: 'p1' },
   ];
   h.acceptances = [];
+  h.canBilling = false;
   h.tasks = [
     { id: 't1', work_order_id: 'wo-1', status: 'To Do' },
     { id: 't2', work_order_id: 'wo-1', status: 'Done' },
@@ -94,6 +96,15 @@ describe('project WorkOrdersBoard', () => {
     renderBoard();
 
     expect(screen.getByTestId('work-order-export-columns')).toHaveTextContent('Title');
+  });
+
+  it('shows the authoritative closing value for a closed SPK to billing readers', () => {
+    h.canBilling = true;
+    h.rows = [{ ...row('wo-1', 'Bridge work'), status: 'Closed' }];
+    h.orders = [{ ...h.orders[0], status: 'Closed', closing_value: 49_850_000 }];
+    renderBoard();
+
+    expect(screen.getByTestId('wo-closing-wo-1')).toHaveTextContent(/49[,.]850[,.]000/);
   });
 
   it('groups project SPKs by area and links each open-task count to the SPK filter', async () => {

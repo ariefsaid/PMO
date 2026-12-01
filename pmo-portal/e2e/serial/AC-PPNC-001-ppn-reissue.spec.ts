@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { dispatchCreateRevenue, dispatchTransitionRevenue, SAR_CURRENCY, seedSAR, signInAdmin, signInApprover } from './_sarHelpers';
 import { ownedContextOptions, pickComboboxOption, signIn, waitForFonts } from '../helpers';
 import { assertLocalBenchUrl } from './_benchGuard';
+import { openWorkOrderArea } from '../support/workOrderArea';
 
 const FUNCTIONS_URL = process.env.SUPABASE_FUNCTIONS_URL ?? '';
 const AUTH_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? FUNCTIONS_URL;
@@ -52,6 +53,7 @@ async function sendWithRetry(create: (key: string) => Promise<Response>, key: st
   return response;
 }
 const money = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'IDR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+const tableAmount = (amount: number) => new RegExp(amount.toLocaleString('en-US').replace(/,/g, '[,.\\s\\u00a0]'));
 async function openInvoices(page: Page, customerName: string) {
   await page.goto('/sales-invoices');
   await page.getByRole('searchbox', { name: 'Search sales invoices' }).fill(customerName);
@@ -157,13 +159,14 @@ test('AC-PPNC-001 Finance cancels and re-issues with fresh PPN and independent a
       await expect(revenueRow.getByRole('cell').nth(3)).toHaveText(money(ar));
       await expect(revenueRow.getByRole('cell').nth(4)).toHaveText('1');
     }
-    await page.goto(`/projects/${seeded.projectId}/work-orders`);
+    await page.goto(`/work-orders/${workOrderId}`);
+    await openWorkOrderArea(page, 'billing');
     await waitForFonts(page);
-    const billing = page.getByTestId(`wo-billing-${workOrderId}`);
-    await expect(billing).toContainText(`Still to invoice ${money(remaining)}`);
-    await expect(billing).toContainText(`Invoiced ${money(invoiced)} · paid ${money(0)}`);
-    if (pending) await expect(billing).toContainText(`Not yet submitted ${money(pending)}`);
-    else await expect(billing).not.toContainText('Not yet submitted');
+    const billing = page.getByTestId('wo-area-billing');
+    await expect(billing.getByTestId('billing-remaining')).toContainText(tableAmount(remaining));
+    await expect(billing.getByTestId('billing-invoiced')).toContainText(tableAmount(invoiced));
+    await expect(billing.getByTestId('billing-paid')).toContainText(tableAmount(0));
+    await expect(billing.getByTestId('billing-pending')).toContainText(tableAmount(pending));
   }
   try {
     const versions = await bench('method/frappe.utils.change_log.get_versions');

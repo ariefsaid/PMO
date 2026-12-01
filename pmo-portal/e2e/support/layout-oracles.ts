@@ -1085,36 +1085,22 @@ export async function assertProcurementViewToggle(page: Page) {
  *  page. `names` carries the locale-specific accessible names. */
 export async function assertWorkOrderInvoiceContainment(
   page: Page,
-  names: { invoice: string; region: string; billableDetail: string },
+  names: { invoice: string; workOrderNumber: string },
 ) {
-  const billableWorkOrder = page.getByRole('button', { name: names.billableDetail, exact: true });
-  await expect(billableWorkOrder).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('button', { name: names.invoice }).first()).toBeVisible();
+  const billableOrder = page.getByRole('row').filter({ hasText: names.workOrderNumber });
+  await expect(billableOrder).toBeVisible({ timeout: 60_000 });
+  await billableOrder.getByRole('button', { name: 'Row actions', exact: true }).click();
+  const invoiceAction = page.getByRole('menuitem', { name: names.invoice, exact: true });
+  await expect(invoiceAction).toBeVisible();
   await waitForFonts(page);
-
-  const orders = page.getByRole('region', { name: names.region });
-  await expect(orders).toBeVisible();
-  const buttons = orders.getByRole('button', { name: names.invoice, exact: true });
-  expect(await buttons.count(), 'expected Invoice on the billable work orders').toBeGreaterThanOrEqual(2);
-  const regionBox = await orders.boundingBox();
-  expect(regionBox).not.toBeNull();
-  const EPSILON = 1;
-  for (const button of await buttons.all()) {
-    await expect(button).toBeVisible();
-    const card = button.locator('xpath=ancestor::article');
-    const cardBox = await card.boundingBox();
-    const buttonBox = await button.boundingBox();
-    expect(cardBox).not.toBeNull();
-    expect(buttonBox).not.toBeNull();
-    expect(buttonBox!.x).toBeGreaterThanOrEqual(cardBox!.x - EPSILON);
-    expect(buttonBox!.x + buttonBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + EPSILON);
-    expect(cardBox!.x).toBeGreaterThanOrEqual(regionBox!.x - EPSILON);
-    expect(cardBox!.x + cardBox!.width).toBeLessThanOrEqual(regionBox!.x + regionBox!.width + EPSILON);
-    const cardOverflow = await card.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-    expect(cardOverflow.scroll, 'the work-order card scrolls sideways').toBeLessThanOrEqual(cardOverflow.client);
-  }
-  const regionOverflow = await orders.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-  expect(regionOverflow.scroll, 'the customer-orders region scrolls sideways').toBeLessThanOrEqual(regionOverflow.client);
+  const actionBox = await invoiceAction.boundingBox();
+  const viewport = page.viewportSize()!;
+  expect(actionBox).not.toBeNull();
+  expect(actionBox!.x).toBeGreaterThanOrEqual(0);
+  expect(actionBox!.x + actionBox!.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(actionBox!.y).toBeGreaterThanOrEqual(0);
+  expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(viewport.height + 1);
+  await page.keyboard.press('Escape');
   const pageOverflow = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
   expect(pageOverflow.scroll, 'the page scrolls sideways').toBeLessThanOrEqual(pageOverflow.client);
 }
