@@ -179,6 +179,17 @@ describe('AC-EXP-050 list', () => {
     expect(h.calls.select).toEqual([['id', { count: 'exact', head: true }]]);
     expect(h.calls.eq).toEqual([['kind', 'advance'], ['project_id', 'p1']]);
   });
+  it('AC-3287 searches claim number and title on the server before page and count', async () => {
+    h.result.value = { data: [], error: null };
+    await listExpenseClaimsPage({ search: '50%_off' }, 4);
+    expect(h.calls.or).toEqual(['claim_number.ilike."%50\\%\\_off%",title.ilike."%50\\%\\_off%"']);
+    expect(h.calls.range).toEqual([[150, 200]]);
+
+    h.calls.or.length = 0;
+    h.result.value = { count: 7, error: null } as never;
+    await expect(countExpenseClaims({ search: '50%_off' })).resolves.toBe(7);
+    expect(h.calls.or).toEqual(['claim_number.ilike."%50\\%\\_off%",title.ilike."%50\\%\\_off%"']);
+  });
   it('AC-PAGE-012 a failed count throws instead of reporting a total', async () => {
     h.result.value = { data: null, error: { message: 'permission denied', code: '42501' } };
     await expect(countExpenseClaims()).rejects.toThrow('permission denied');

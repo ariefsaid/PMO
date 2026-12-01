@@ -11,11 +11,11 @@ const h = vi.hoisted(() => {
   const result = { value: {} as { data: unknown; error: unknown } };
   const calls = {
     from: [] as string[], rpc: [] as Array<[string, unknown]>, select: [] as unknown[], eq: [] as unknown[], in: [] as unknown[],
-    gte: [] as unknown[], lte: [] as unknown[], order: [] as unknown[], lt: [] as unknown[], or: [] as unknown[], limit: [] as unknown[],
+    gte: [] as unknown[], lte: [] as unknown[], order: [] as unknown[], lt: [] as unknown[], or: [] as unknown[], ilike: [] as unknown[], limit: [] as unknown[], range: [] as unknown[],
   };
   const builder: Record<string, unknown> = {};
   const chain = (name: keyof typeof calls) => (...a: unknown[]) => { (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a); return builder; };
-  for (const k of ['select', 'eq', 'in', 'gte', 'lte', 'order', 'lt', 'or', 'limit'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'in', 'gte', 'lte', 'order', 'lt', 'or', 'ilike', 'limit', 'range'] as const) builder[k] = chain(k);
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(result.value); });
@@ -198,6 +198,32 @@ describe('FR-MRQ-019 list', () => {
     const page = await dal.listMaterialRequests({});
     expect(page.rows).toHaveLength(50);
     expect(page.nextCursor).toEqual({ createdAt: rows[49].created_at, id: 'r49' });
+  });
+  it('AC-3287 searches request number and joined work-order text before numbered page and count', async () => {
+    h.result.value = { data: [], error: null };
+    await dal.listMaterialRequestPage({ search: 'pump 50%_off' }, 3);
+    const select = String(h.calls.select[0]);
+    expect(select).toContain('wo_number_match:work_orders()');
+    expect(select).toContain('wo_title_match:work_orders()');
+    expect(h.calls.ilike).toEqual([
+      ['wo_number_match.wo_number', '"%pump 50\\%\\_off%"'],
+      ['wo_title_match.title', '"%pump 50\\%\\_off%"'],
+    ]);
+    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
+    expect(h.calls.range).toEqual([[100, 150]]);
+
+    h.calls.from.length = 0;
+    h.calls.select.length = 0;
+    h.calls.ilike.length = 0;
+    h.calls.or.length = 0;
+    h.result.value = { count: 9, error: null };
+    await expect(dal.countMaterialRequests({ search: 'pump 50%_off' })).resolves.toBe(9);
+    expect(h.calls.select).toContainEqual(['id', { count: 'exact', head: true }]);
+    expect(h.calls.ilike).toEqual([
+      ['wo_number_match.wo_number', '"%pump 50\\%\\_off%"'],
+      ['wo_title_match.title', '"%pump 50\\%\\_off%"'],
+    ]);
+    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
   });
 });
 
