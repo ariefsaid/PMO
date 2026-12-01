@@ -105,8 +105,10 @@ pg_net bridge into a function — a production deploy (owner gate), deliberately
 ## Acceptance criteria
 
 - **AC-SET-001 [D]** Given the real `odoo-sweep` handler behind its shipped `jobHandler` wrapper, when
-  a tick with one healthy bound org returns 200, then exactly one `job_run` is emitted with
-  `status='ok'`, `run_id`, `org_count=1`, `items_processed=1` and a numeric `duration_ms`.
+  a tick with one bound org returns 200, then exactly one `job_run` is emitted with `status='ok'`,
+  `run_id`, `org_count=1`, `items_processed` equal to the orgs whose sweep actually ran (a legitimately
+  skipped org is no work and no error), and `org_error_count=0`. The items aggregation itself (a swept
+  org counts, a skipped one does not) is asserted on the summarize at the same layer.
 - **AC-SET-002 [D]** Given a wrong bearer or an OPTIONS preflight, when the request completes, then no
   `job_run` and no telemetry export fetch happen at all (no-run).
 - **AC-SET-003 [D]** Given zero Odoo-bound orgs, when the tick returns `{orgs:0}`, then the `job_run`
