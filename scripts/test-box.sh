@@ -6,6 +6,7 @@
 #   scripts/test-box.sh <branch> run  <command...>        # any command from the repo root
 # Host: ssh alias in $PMO_TEST_BOX (default contabo-test).
 # ponytail: one checkout, one run at a time (flock on the box); add per-run worktrees if it queues.
+# `run` evals its %q-quoted argv: without it a multi-word command arrives as one word, and fails.
 set -euo pipefail
 [ $# -ge 2 ] || { sed -n '2,7p' "$0" >&2; exit 2; }
 b="$1"; kind="$2"; shift 2
@@ -18,6 +19,6 @@ ssh -o BatchMode=yes "${PMO_TEST_BOX:-contabo-test}" "flock \$HOME/run.lock bash
     unit) cd pmo-portal && npx vitest run $args ;;
     db)   scripts/with-db-lock.sh bash -c \"supabase db reset 2>&1 | tail -3 && supabase test db $args 2>&1 | tail -60\" ;;
     e2e)  E2E_WORKERS=\${E2E_WORKERS:-4} scripts/e2e-local.sh --reset $args ;;
-    run)  $args ;;
+    run)  eval $args ;;
     *)    echo \"unknown kind: $kind (unit|db|e2e|run)\" >&2; exit 2 ;;
   esac'"
