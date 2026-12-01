@@ -283,7 +283,8 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     mountReview('/timesheets/review', true);
     expect(await screen.findByRole('heading', { name: /Tinjauan/i })).toBeInTheDocument();
     const toolbar = screen.getByTestId('list-page-toolbar');
-    expect(within(toolbar).getByLabelText('Proyek')).toBeInTheDocument();
-    expect(within(toolbar).getByLabelText('Orang')).toBeInTheDocument();
+    await userEvent.click(within(toolbar).getByRole('button', { name: /Tambah filter/i }));
+    expect(await screen.findByRole('option', { name: 'Proyek' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Orang' })).toBeInTheDocument();
   });
 });
