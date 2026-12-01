@@ -40,7 +40,7 @@ const unit = { id: 'u1', org_id: 'org-1', code: 'pc', name: 'Piece', whole_only:
 const item = {
   id: 'i1', org_id: 'org-1', code: 'CEM-50', name: 'Cement 50 kg', description: null, unit_id: 'u1',
   lead_time_days: 7, archived_at: null, created_at: '2026-01-01T00:00:00Z', consumable: false,
-  needs_quality_check: true, tag_id: null, material_category_id: 'c1',
+  needs_quality_check: true, needs_heat_number: false, tag_id: null, material_category_id: 'c1',
 };
 
 const renderPage = (url = '/stock/materials') => {
@@ -67,6 +67,9 @@ beforeEach(() => {
   h.master.listMaterialCategories.mockResolvedValue([{ id: 'c1', code: 'CIVIL', name: 'Civil' }]);
   h.master.listItems.mockResolvedValue([item]);
   h.master.listUnits.mockResolvedValue([unit]);
+  h.master.updateItem.mockResolvedValue(undefined);
+  h.master.createItem.mockResolvedValue(undefined);
+  h.master.archive.mockResolvedValue(undefined);
 });
 
 describe('JOB-STK-MATERIALS: a storekeeper finds a material by its code', () => {
@@ -106,5 +109,23 @@ describe('JOB-STK-MATERIALS: a storekeeper finds a material by its code', () => 
     await screen.findByRole('row', { name: /CEM-50/ });
     expect(screen.queryByRole('button', { name: 'New item' })).toBeNull();
     expect(within(screen.getByRole('row', { name: /CEM-50/ })).queryByRole('button', { name: /row actions/i })).toBeNull();
+  });
+
+  it('marks a material as needing a heat number and filters the list by it (#3292)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole('row', { name: /CEM-50/ });
+
+    // The storekeeper opens the item, ticks the flag and saves it on the same screen.
+    await user.click(screen.getAllByRole('button', { name: /row actions/i })[0]);
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByLabelText(/Needs a heat number on receipt/));
+    await user.click(within(dialog).getByRole('button', { name: 'Save item' }));
+    await vi.waitFor(() => expect(h.master.updateItem).toHaveBeenCalledWith('i1', expect.objectContaining({ needsHeatNumber: true })));
+
+    // And the list narrows to the materials that need one, on the server.
+    await user.click(screen.getByLabelText('Needs heat number'));
+    await vi.waitFor(() => expect(h.master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ needsHeatNumber: true })));
   });
 });

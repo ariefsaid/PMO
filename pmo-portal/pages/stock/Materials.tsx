@@ -32,8 +32,8 @@ type QualityFilter = 'all' | 'qc';
  *
  * Stated gaps against the map's collection baseline (#3277 rule 3), for phase B or the stated
  * exceptions list: no saved views yet (#3280), no layout switch (a table is the only sensible
- * layout for this list), and no export until the list block brings its one Export & import menu.
- * The heat-number flag has no column in the database, so it is not offered here yet.
+ * layout for this list), and no export button until the list block brings its one Export & import
+ * menu — the columns already carry their export values, so that menu exports what is shown.
  */
 const Materials: React.FC = () => {
   const { t } = useTranslation('stock');
@@ -43,16 +43,17 @@ const Materials: React.FC = () => {
   const refusal = useRefusalText();
   const { toast } = useToast();
 
-  const { values: filters, setFilters } = useUrlFilters(['q', 'page', 'archived', 'category', 'qc']);
+  const { values: filters, setFilters } = useUrlFilters(['q', 'page', 'archived', 'category', 'qc', 'heat']);
   const page = Math.max(1, Number(filters.page) || 1);
   const includeArchived = filters.archived === 'true';
   const categoryId = filters.category;
   const quality: QualityFilter = filters.qc === 'qc' ? 'qc' : 'all';
+  const needsHeatNumber = filters.heat === 'true';
   const [search, setSearch] = useUrlSearchInput(filters.q, (q) => setFilters({ q, page: '' }, { replace: true }));
 
   const items = useStockItemsPage({
     search: filters.q, categoryId: categoryId || undefined, needsQualityCheck: quality === 'qc',
-    includeArchived, page, pageSize: PAGE_SIZE,
+    needsHeatNumber, includeArchived, page, pageSize: PAGE_SIZE,
   });
   const units = useStockUnits(true);
   // Tags are PMO-owned site-work data: read them only while PMO owns inventory (the setup page's rule).
@@ -86,7 +87,7 @@ const Materials: React.FC = () => {
 
   const rows = items.data?.rows ?? [];
   const total = items.data?.total ?? 0;
-  const filtered = Boolean(filters.q.trim() || categoryId || quality === 'qc');
+  const filtered = Boolean(filters.q.trim() || categoryId || quality === 'qc' || needsHeatNumber);
   const state: 'loading' | 'empty' | 'error' | undefined = items.isPending || (tagsEnabled && tags.isPending)
     ? 'loading'
     : items.isError || !items.data || (tagsEnabled && tags.isError)
@@ -124,6 +125,11 @@ const Materials: React.FC = () => {
     { key: 'unit', header: t('setup.columns.unit'), cell: (r) => <span>{unitName.get(r.unit_id) ?? ''}</span> },
     { key: 'category', header: t('materialList.columns.category', 'Category'), cell: (r) => (r.material_category_id ? <span>{categoryName.get(r.material_category_id) ?? '–'}</span> : <span className="text-muted-foreground">–</span>) },
     { key: 'quality', header: t('materialList.columns.qualityCheck', 'Quality check'), cell: (r) => (r.needs_quality_check ? <StatusPill variant="warn">{t('materialList.qcRequired', 'On receipt')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('materialList.qcNone', 'Not needed')}</span>) },
+    {
+      key: 'heat', header: t('materialList.columns.heatNumber', 'Heat number'),
+      cell: (r) => (r.needs_heat_number ? <StatusPill variant="warn">{t('materialList.heatRequired', 'Required')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('materialList.heatNone', 'Not needed')}</span>),
+      exportValue: (r) => (r.needs_heat_number ? 'yes' : 'no'),
+    },
     ...(tagsEnabled && tags.data && tags.data.length > 0 ? [{ key: 'tag', header: t('setup.form.item.tag'), cell: (r: StockItemPageRow) => <span>{tagName.get(r.tag_id ?? '') ?? '–'}</span> } as Column<StockItemPageRow>] : []),
     { key: 'onHand', header: t('setup.columns.onHand', 'On hand'), align: 'num', cell: (r) => <span className="tabular-nums">{formatQuantity(onHandByItem.get(r.id) ?? '0', getNumberLocale())}</span>, exportValue: (r) => onHandByItem.get(r.id) ?? '0' },
     { key: 'lead', header: t('setup.columns.leadTime'), align: 'num', cell: (r) => <span className="tabular-nums">{r.lead_time_days === null ? '–' : `${r.lead_time_days} ${t('setup.leadTimeDays')}`}</span> },
@@ -156,16 +162,23 @@ const Materials: React.FC = () => {
       title={t('materialList.title', 'Materials')}
       count={items.data ? total : undefined}
       filters={
-        <ViewToggle<QualityFilter>
-          semantics="toggle"
-          ariaLabel={t('materialList.filters.quality', 'Quality check')}
-          value={quality}
-          onChange={(next) => setFilters({ qc: next === 'qc' ? 'qc' : '', page: '' }, { replace: true })}
-          options={[
-            { value: 'all', label: t('materialList.filters.all', 'All items') },
-            { value: 'qc', label: t('materialList.filters.qc', 'Quality check') },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <ViewToggle<QualityFilter>
+            semantics="toggle"
+            ariaLabel={t('materialList.filters.quality', 'Quality check')}
+            value={quality}
+            onChange={(next) => setFilters({ qc: next === 'qc' ? 'qc' : '', page: '' }, { replace: true })}
+            options={[
+              { value: 'all', label: t('materialList.filters.all', 'All items') },
+              { value: 'qc', label: t('materialList.filters.qc', 'Quality check') },
+            ]}
+          />
+          <Checkbox
+            checked={needsHeatNumber}
+            onChange={(next) => setFilters({ heat: next ? 'true' : '', page: '' }, { replace: true })}
+            label={t('materialList.filters.heatNumber', 'Needs heat number')}
+          />
+        </div>
       }
       search={
         <SearchMini
@@ -226,7 +239,7 @@ const Materials: React.FC = () => {
             state={rows.length === 0 ? 'empty' : undefined}
             emptyTitle={t('materialList.table.emptyTitle', 'No materials match your filters')}
             emptyActionVariant="outline"
-            emptyAction={{ label: t('materialList.table.clear', 'Clear filters'), onClick: () => setFilters({ q: '', category: '', qc: '', archived: '', page: '' }, { replace: true }) }}
+            emptyAction={{ label: t('materialList.table.clear', 'Clear filters'), onClick: () => setFilters({ q: '', category: '', qc: '', heat: '', archived: '', page: '' }, { replace: true }) }}
           />
           {total > 0 && (
             <nav aria-label={t('materialList.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">

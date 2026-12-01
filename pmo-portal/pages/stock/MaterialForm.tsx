@@ -10,7 +10,7 @@ import { findNearDuplicateItems, indexStockItems } from '@/src/lib/stockSimilari
 import { useRefusalText } from '@/src/lib/refusals';
 import type { StockItemInput, StockItemRow } from '@/src/lib/db/stockMaster';
 
-interface Values { code: string; name: string; unitId: string; leadTime: string; tagId: string; consumable: boolean; needsQualityCheck: boolean; description: string }
+interface Values { code: string; name: string; unitId: string; leadTime: string; tagId: string; consumable: boolean; needsQualityCheck: boolean; needsHeatNumber: boolean; description: string }
 
 /**
  * Add or edit one material (#3275, moved out of Stock setup with the item list). The near-duplicate
@@ -45,6 +45,7 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
       code: item?.code ?? '', name: item?.name ?? '', unitId: item?.unit_id ?? '',
       leadTime: item?.lead_time_days == null ? '' : String(item.lead_time_days), tagId: item?.tag_id ?? '',
       consumable: item?.consumable === true, needsQualityCheck: item?.needs_quality_check === true,
+      needsHeatNumber: item?.needs_heat_number === true,
       description: item?.description ?? '',
     },
     validate,
@@ -71,7 +72,7 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
         code: v.code, name: v.name, description: v.description || null, unitId: v.unitId,
         leadTimeDays: v.leadTime.trim() ? Number(v.leadTime) : null,
         ...(tagsEnabled ? { tagId: v.tagId || null } : {}),
-        consumable: v.consumable, needsQualityCheck: v.needsQualityCheck,
+        consumable: v.consumable, needsQualityCheck: v.needsQualityCheck, needsHeatNumber: v.needsHeatNumber,
       };
       try {
         if (item) await m.updateItem.mutateAsync({ id: item.id, input });
@@ -114,6 +115,8 @@ const MaterialForm: React.FC<{ item?: StockItemRow | null; tagsEnabled: boolean;
         <p className="-mt-2 text-sm text-muted-foreground">{t('setup.form.item.consumableHelp')}</p>
         <Checkbox checked={form.values.needsQualityCheck} onChange={(v) => form.setValue('needsQualityCheck', v)} label={t('setup.form.item.qualityCheck', 'Needs a quality check on receipt')} />
         <p className="-mt-2 text-sm text-muted-foreground">{t('setup.form.item.qualityCheckHelp', 'A receipt of this item records a quality result before the stock is accepted.')}</p>
+        <Checkbox checked={form.values.needsHeatNumber} onChange={(v) => form.setValue('needsHeatNumber', v)} label={t('setup.form.item.needsHeatNumber', 'Needs a heat number on receipt')} />
+        <p className="-mt-2 text-sm text-muted-foreground">{t('setup.form.item.needsHeatNumberHelp', 'A receipt of this item records the heat number from its mill certificate before the stock is accepted.')}</p>
         <TextArea id={description.id} label={t('setup.form.item.description')} value={description.value} onChange={description.onChange} onBlur={description.onBlur} fullWidth />
       </FormGrid>
     </EntityFormModal>

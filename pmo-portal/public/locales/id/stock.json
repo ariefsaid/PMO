@@ -91,7 +91,9 @@
         "consumable": "Barang habis pakai (terpakai di lapangan, mis. kawat las atau paku)",
         "consumableHelp": "Barang habis pakai dikeluarkan dari gudang lokasi sesuai pemakaian di laporan harian lokasi.",
         "qualityCheck": "Perlu pemeriksaan mutu saat penerimaan",
-        "qualityCheckHelp": "Penerimaan item ini mencatat hasil pemeriksaan mutu sebelum stok diterima."
+        "qualityCheckHelp": "Penerimaan item ini mencatat hasil pemeriksaan mutu sebelum stok diterima.",
+        "needsHeatNumber": "Perlu nomor heat saat penerimaan",
+        "needsHeatNumberHelp": "Penerimaan item ini mencatat nomor heat dari sertifikat pabriknya sebelum stok diterima."
       },
       "warehouse": {
         "newTitle": "Gudang baru",
@@ -1195,14 +1197,18 @@
     "title": "Bahan",
     "columns": {
       "category": "Kategori",
-      "qualityCheck": "Pemeriksaan mutu"
+      "qualityCheck": "Pemeriksaan mutu",
+      "heatNumber": "Nomor heat"
     },
     "qcRequired": "Saat penerimaan",
     "qcNone": "Tidak perlu",
+    "heatRequired": "Wajib",
+    "heatNone": "Tidak perlu",
     "filters": {
       "quality": "Pemeriksaan mutu",
       "all": "Semua bahan",
       "qc": "Periksa mutu",
+      "heatNumber": "Perlu nomor heat",
       "category": "Kategori",
       "allCategories": "Semua kategori"
     },

@@ -151,15 +151,15 @@ describe('localized template human sample rows (#fix1122 defect 6)', () => {
     const dId = makeStockItemImportDescriptor(units, async () => [], tId);
 
     const sheetEn = await parseWorkbook(await buildTemplateWorkbook(dEn));
-    expect(sheetEn.headers).toEqual(['Item code', 'Name', 'Description', 'Unit', 'Lead time (days)']);
-    expect(sheetEn.rows).toEqual([['CEM-50', 'Cement 50 kg bag', '', 'EA', '7']]);
+    expect(sheetEn.headers).toEqual(['Item code', 'Name', 'Description', 'Unit', 'Lead time (days)', 'Needs heat number']);
+    expect(sheetEn.rows).toEqual([['CEM-50', 'Cement 50 kg bag', '', 'EA', '7', 'No']]);
     expect(checkTemplateMarker(dEn, sheetEn.templateMarker)).toBe('ok');
     const mapEn = autoMap(sheetEn.headers, dEn.fields);
     expect(validateRows(sheetEn.rows, dEn.fields, mapEn, dEn.validateRow)[0].valid).toBe(true);
 
     const sheetId = await parseWorkbook(await buildTemplateWorkbook(dId));
-    expect(sheetId.headers).toEqual(['Kode item', 'Nama', 'Deskripsi', 'Satuan', 'Waktu tunggu (hari)']);
-    expect(sheetId.rows).toEqual([['CEM-50', 'Semen sak 50 kg', '', 'EA', '7']]);
+    expect(sheetId.headers).toEqual(['Kode item', 'Nama', 'Deskripsi', 'Satuan', 'Waktu tunggu (hari)', 'Perlu nomor heat']);
+    expect(sheetId.rows).toEqual([['CEM-50', 'Semen sak 50 kg', '', 'EA', '7', 'No']]);
     expect(checkTemplateMarker(dId, sheetId.templateMarker)).toBe('ok');
     const mapId = autoMap(sheetId.headers, dId.fields);
     expect(validateRows(sheetId.rows, dId.fields, mapId, dId.validateRow)[0].valid).toBe(true);
@@ -199,7 +199,7 @@ describe('localized template human sample rows (#fix1122 defect 6)', () => {
 
     const dStock = makeStockItemImportDescriptor([{ id: 'u1', code: 'EA' }], async () => []);
     expect(dStock.template?.example).toEqual({
-      code: 'CEM-50', name: 'Cement 50 kg bag', description: '', unit: 'EA', leadTimeDays: '7',
+      code: 'CEM-50', name: 'Cement 50 kg bag', description: '', unit: 'EA', leadTimeDays: '7', needsHeatNumber: 'No',
     });
 
     const dLocation = makeStockLocationImportDescriptor([{ id: 'p1', name: 'Alpha' }], async () => []);

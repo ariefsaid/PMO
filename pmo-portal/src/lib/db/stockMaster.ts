@@ -8,7 +8,7 @@ export type StockItemRow = Tables<'stock_items'> & { tag?: { name: string } | nu
 export type StockWarehouseRow = Tables<'stock_warehouses'>;
 export type StockKeeperRow = Tables<'stock_warehouse_keepers'>;
 export interface StockUnitInput { code: string; name: string; wholeOnly: boolean }
-export interface StockItemInput { code: string; name: string; description: string | null; unitId: string; leadTimeDays: number | null; tagId?: string | null; consumable?: boolean; needsQualityCheck?: boolean }
+export interface StockItemInput { code: string; name: string; description: string | null; unitId: string; leadTimeDays: number | null; tagId?: string | null; consumable?: boolean; needsQualityCheck?: boolean; needsHeatNumber?: boolean }
 export interface StockWarehouseInput { code: string; name: string; kind: 'central' | 'site' | 'yard' | 'staging' | 'vendor'; projectId: string | null; coverValue: string | null; vendorCompanyId?: string | null }
 export interface StockItemFilters { includeArchived?: boolean; tagId?: string; tagIds?: string[]; limit?: number }
 
@@ -20,6 +20,8 @@ export interface StockItemPageFilter {
   categoryId?: string;
   /** Only items whose receipt needs a quality check. */
   needsQualityCheck?: boolean;
+  /** Only items whose receipt needs a heat number (#3292). */
+  needsHeatNumber?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -82,6 +84,7 @@ export async function listStockItemsPage(f: StockItemPageFilter = {}): Promise<S
   if (!f.includeArchived) q = q.is('archived_at', null);
   if (f.categoryId) q = q.eq('material_category_id', f.categoryId);
   if (f.needsQualityCheck) q = q.eq('needs_quality_check', true);
+  if (f.needsHeatNumber) q = q.eq('needs_heat_number', true);
   // PostgREST `or` takes its own syntax: strip the separators a typed term could smuggle in.
   const term = (f.search ?? '').trim().replace(/[,()%]/g, ' ').trim();
   if (term) q = q.or(`code.ilike.%${term}%,name.ilike.%${term}%`);
@@ -166,6 +169,7 @@ export async function createStockItem(i: StockItemInput): Promise<StockItemRow> 
     code: i.code.trim(), name: i.name.trim(), description: i.description?.trim() || null, unit_id: i.unitId, lead_time_days: i.leadTimeDays,
     ...(i.tagId !== undefined ? { tag_id: i.tagId } : {}),
     ...(i.needsQualityCheck !== undefined ? { needs_quality_check: i.needsQualityCheck } : {}),
+    ...(i.needsHeatNumber !== undefined ? { needs_heat_number: i.needsHeatNumber } : {}),
     ...consumableColumn(i),
   }).select('*').single();
   if (error) throw toAppError(error);
@@ -176,6 +180,7 @@ export async function updateStockItem(id: string, i: StockItemInput): Promise<vo
     code: i.code.trim(), name: i.name.trim(), description: i.description?.trim() || null, unit_id: i.unitId, lead_time_days: i.leadTimeDays,
     ...(i.tagId !== undefined ? { tag_id: i.tagId } : {}),
     ...(i.needsQualityCheck !== undefined ? { needs_quality_check: i.needsQualityCheck } : {}),
+    ...(i.needsHeatNumber !== undefined ? { needs_heat_number: i.needsHeatNumber } : {}),
     ...consumableColumn(i),
   }).eq('id', id).select('id');
   if (error) throw toAppError(error);
