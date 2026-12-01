@@ -11,7 +11,15 @@
 #
 # Humans keep the escape hatch (don't put this on your interactive PATH) — it exists to hold agents to
 # the rule they've broken repeatedly, not to make a mid-rebase impossible.
+#
+# Enforcement scope: shells carrying ORCA_AGENT_SESSION_ID (every Orca worker, sub-worker and the
+# Director) are held; shells without it — the owner's own terminal — pass straight through, so the
+# folder can sit on PATH globally (agent-shims setup) without taking the owner's escape hatch.
 set -uo pipefail
+
+if [ -z "${ORCA_AGENT_SESSION_ID:-}" ]; then
+  exec /usr/bin/git "$@"
+fi
 
 for arg in "$@"; do
   case "$arg" in

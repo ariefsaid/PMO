@@ -1,0 +1,285 @@
+// Self-tests for scripts/agent-git-shim/ — the dispatch guard binaries.
+//
+// Two mechanical rules live in this folder (AUDIT-rules-report.md rows 11 and 12):
+//   - `git` refuses `git commit --no-verify` / `-n` (hook bypass) for Orca agent sessions;
+//   - `pkill` / `killall` refuse name-based kills — kill by exact PID only (7 Oct killed 15
+//     vite/vitest across projects; 25 Nov a worker pkill'ed by name again).
+//
+// Enforcement scope: the shims hold only shells that carry ORCA_AGENT_SESSION_ID (every Orca
+// worker, sub-worker and the Director). Shells without it — the owner's own terminal — keep the
+// escape hatch the git shim documents in its header, so wiring the folder onto PATH globally is
+// safe.
+//
+// Each guard carries a mutation proof: a copy of the shim with the block neutered must let the
+// forbidden action through, which is what proves these tests actually detect a broken guard
+// (a suite that stays green while the guard is out is not a suite).
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const shimDir = fileURLToPath(new URL('./agent-git-shim', import.meta.url));
+
+const { ORCA_AGENT_SESSION_ID: _unused, ...humanEnv } = process.env; // eslint-disable-line no-unused-vars
+const agentEnv = { ...process.env, ORCA_AGENT_SESSION_ID: 'shim-selftest-session' };
+
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function runShim(shimPath, args, env, cwd) {
+  return spawnSync(shimPath, args, { env, cwd, encoding: 'utf8' });
+}
+
+function makeTempGitRepo() {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-shim-git-'));
+  const base = {
+    ...humanEnv,
+    GIT_AUTHOR_NAME: 'Dev',
+    GIT_AUTHOR_EMAIL: 'dev@example.test',
+    GIT_COMMITTER_NAME: 'Dev',
+    GIT_COMMITTER_EMAIL: 'dev@example.test',
+  };
+  const git = (args) => execFileSync('git', args, { cwd: dir, env: base, encoding: 'utf8' });
+  git(['init', '-q', '-b', 'main']);
+  writeFileSync(join(dir, 'f'), '0');
+  git(['add', 'f']);
+  git(['commit', '-q', '-m', 'base']);
+  return { dir, git, env: base };
+}
+
+const commitCount = (repo) => Number(repo.git(['rev-list', '--count', 'HEAD']).trim());
+
+// A uniquely named killable process: name-based kill tests must only ever be able to match THIS
+// process, never another session's (that is the very incident the shim exists for). A copied
+// /bin/sleep gets SIGKILLed by macOS code-signing enforcement, so each instance is a copy of a
+// tiny compiled sleeper, named uniquely — its kernel process name (p_comm) is the file name.
+function compileSleeperTemplate(dir) {
+  const c = join(dir, 'sleeper.c');
+  writeFileSync(c, '#include <unistd.h>\nint main(void){for(;;){sleep(5);}return 0;}\n');
+  const bin = join(dir, 'sleeper-template');
+  for (const compiler of ['cc', 'gcc']) {
+    const result = spawnSync(compiler, ['-o', bin, c], { encoding: 'utf8' });
+    if (result.status === 0 && existsSync(bin)) return bin;
+  }
+  throw new Error('no C compiler (cc/gcc) available to build the unique sleeper process');
+}
+
+function spawnUniqueSleeper(dir) {
+  const name = `pshim-${randomBytes(3).toString('hex')}`; // ≤15 chars: p_comm truncates at 15
+  const bin = join(dir, name);
+  const template = compileSleeperTemplate(dir);
+  copyFileSync(template, bin);
+  const proc = spawn(bin, [], { detached: true, stdio: 'ignore' });
+  proc.unref();
+  for (let i = 0; i < 100; i += 1) {
+    try {
+      process.kill(proc.pid, 0);
+      return { name, pid: proc.pid };
+    } catch {
+      sleepSync(20);
+    }
+  }
+  throw new Error(`sleeper ${name} never started`);
+}
+
+// Death/alive checks go through `pgrep -x <unique name>`, NOT through kill(pid, 0): a detached
+// child that dies while this test blocks the event loop waits as a zombie, and zombies answer
+// kill(pid, 0). pgrep skips zombies, and the unique name can only ever match our own instance.
+const pgrepName = (name) => spawnSync('pgrep', ['-x', name], { encoding: 'utf8' });
+
+const alive = (name) => pgrepName(name).status === 0;
+
+const died = (name, withinMs = 5000) => {
+  const end = Date.now() + withinMs;
+  while (Date.now() < end) {
+    if (!alive(name)) return true;
+    sleepSync(50);
+  }
+  return false;
+};
+
+const killExactPid = (pid) => {
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch {
+    /* already gone */
+  }
+};
+
+test('AC-SHIM-GIT-001: an agent session cannot commit with --no-verify', () => {
+  const repo = makeTempGitRepo();
+  try {
+    const result = runShim(join(shimDir, 'git'), ['commit', '--no-verify', '-m', 'x'], agentEnv, repo.dir);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /no-verify/);
+    assert.match(result.stderr, /blocked/i);
+    assert.equal(commitCount(repo), 1);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-002: the short -n form is refused too', () => {
+  const repo = makeTempGitRepo();
+  try {
+    const result = runShim(join(shimDir, 'git'), ['commit', '-n', '-m', 'x'], agentEnv, repo.dir);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /blocked/i);
+    assert.equal(commitCount(repo), 1);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-003: benign git commands pass through to the real binary', () => {
+  const repo = makeTempGitRepo();
+  try {
+    const result = runShim(join(shimDir, 'git'), ['status', '--porcelain'], agentEnv, repo.dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, '');
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-004: a shell without ORCA_AGENT_SESSION_ID keeps the escape hatch', () => {
+  const repo = makeTempGitRepo();
+  try {
+    writeFileSync(join(repo.dir, 'f'), '1');
+    repo.git(['add', 'f']);
+    const result = runShim(join(shimDir, 'git'), ['commit', '--no-verify', '-m', 'human'], humanEnv, repo.dir);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /blocked/i);
+    assert.equal(commitCount(repo), 2);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-GIT-005: mutation proof — a neutered git shim lets the bypass through', () => {
+  const repo = makeTempGitRepo();
+  const mutated = join(repo.dir, 'mutated-git');
+  try {
+    const source = readFileSync(join(shimDir, 'git'), 'utf8');
+    assert.match(source, /--no-verify\|-n\)/, 'shim no longer carries the block case — update this test');
+    writeFileSync(mutated, source.replace('--no-verify|-n)', '__mutation_never_matches__)'));
+    chmodSync(mutated, 0o755);
+    writeFileSync(join(repo.dir, 'f'), '1');
+    repo.git(['add', 'f']);
+    const result = runShim(mutated, ['commit', '--no-verify', '-m', 'mutated'], agentEnv, repo.dir);
+    assert.equal(result.status, 0, `mutated shim still blocked: ${result.stderr}`);
+    assert.equal(commitCount(repo), 2);
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-PKILL-001: an agent session cannot pkill by name', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-shim-pkill-'));
+  const sleeper = spawnUniqueSleeper(dir);
+  try {
+    const result = runShim(join(shimDir, 'pkill'), [sleeper.name], agentEnv, dir);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /blocked/i);
+    assert.match(result.stderr, /kill/);
+    assert.ok(alive(sleeper.name), 'the shim must not have signalled the process');
+  } finally {
+    killExactPid(sleeper.pid);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-PKILL-002: -f full-command patterns are refused as name-based kills', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-shim-pkill-'));
+  const sleeper = spawnUniqueSleeper(dir);
+  try {
+    const result = runShim(join(shimDir, 'pkill'), ['-f', sleeper.name], agentEnv, dir);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /blocked/i);
+    assert.ok(alive(sleeper.name));
+  } finally {
+    killExactPid(sleeper.pid);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-PKILL-003: a shell without ORCA_AGENT_SESSION_ID reaches the real pkill', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-shim-pkill-'));
+  const sleeper = spawnUniqueSleeper(dir);
+  try {
+    const result = runShim(join(shimDir, 'pkill'), ['-x', sleeper.name], humanEnv, dir);
+    assert.equal(result.status, 0, `real pkill did not run: ${result.stderr}`);
+    assert.ok(died(sleeper.name), 'real pkill should have signalled the unique sleeper');
+  } finally {
+    killExactPid(sleeper.pid);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-PKILL-004: mutation proof — a neutered pkill shim lets the name kill through', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-shim-pkill-'));
+  const sleeper = spawnUniqueSleeper(dir);
+  const mutated = join(dir, 'mutated-pkill');
+  try {
+    const source = readFileSync(join(shimDir, 'pkill'), 'utf8');
+    assert.match(source, /exit 1/, 'pkill shim lost its block exit — update this test');
+    writeFileSync(mutated, source.replace('exit 1', 'exec /usr/bin/pkill "$@"'));
+    chmodSync(mutated, 0o755);
+    const result = runShim(mutated, [sleeper.name], agentEnv, dir);
+    assert.ok(died(sleeper.name), `mutated shim still blocked the kill (status ${result.status})`);
+  } finally {
+    killExactPid(sleeper.pid);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-KILLALL-001: an agent session cannot killall by name', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-shim-killall-'));
+  const sleeper = spawnUniqueSleeper(dir);
+  try {
+    const result = runShim(join(shimDir, 'killall'), [sleeper.name], agentEnv, dir);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /blocked/i);
+    assert.match(result.stderr, /kill/);
+    assert.ok(alive(sleeper.name));
+  } finally {
+    killExactPid(sleeper.pid);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-KILLALL-002: without the agent variable the real killall runs', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-shim-killall-'));
+  const sleeper = spawnUniqueSleeper(dir);
+  try {
+    if (!existsSync('/usr/bin/killall')) return; // dependency check, not an environment check
+    const result = runShim(join(shimDir, 'killall'), [sleeper.name], humanEnv, dir);
+    assert.equal(result.status, 0, `real killall did not run: ${result.stderr}`);
+    assert.ok(died(sleeper.name));
+  } finally {
+    killExactPid(sleeper.pid);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('AC-SHIM-KILLALL-003: mutation proof — a neutered killall shim lets the name kill through', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-shim-killall-'));
+  const sleeper = spawnUniqueSleeper(dir);
+  const mutated = join(dir, 'mutated-killall');
+  try {
+    if (!existsSync('/usr/bin/killall')) return; // dependency check, not an environment check
+    const source = readFileSync(join(shimDir, 'killall'), 'utf8');
+    assert.match(source, /exit 1/, 'killall shim lost its block exit — update this test');
+    writeFileSync(mutated, source.replace('exit 1', 'exec /usr/bin/killall "$@"'));
+    chmodSync(mutated, 0o755);
+    const result = runShim(mutated, [sleeper.name], agentEnv, dir);
+    assert.ok(died(sleeper.name), `mutated shim still blocked the kill (status ${result.status})`);
+  } finally {
+    killExactPid(sleeper.pid);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# A `killall` shim for ORCA AGENT SESSIONS: name-based kills are refused — kill exact PIDs only.
+# Same rule and scope as the `pkill` shim in this folder (AUDIT-rules-report.md row 12): killall
+# is name-only by design, so an agent session never gets it. The owner's shell keeps the real one.
+set -uo pipefail
+
+if [ -n "${ORCA_AGENT_SESSION_ID:-}" ]; then
+  cat >&2 <<'MSG'
+✗ blocked: `killall` matches process NAMES — it killed other sessions' vite/vitest runs (7 Oct, 25 Nov).
+Kill by exact PID only: find it with `pgrep -f '<pattern>'`, verify with `ps -p <pid>`, then `kill <pid>`.
+MSG
+  exit 1
+fi
+
+exec /usr/bin/killall "$@"

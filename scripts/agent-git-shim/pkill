@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# A `pkill` shim for ORCA AGENT SESSIONS: name-based kills are refused — kill exact PIDs only.
+#
+# Why: `pkill`/`killall` match process NAMES, so one worker's "cleanup" kills every session's
+# matching processes (7 Oct: 15 vite/vitest across projects; 25 Nov: a worker pkill'ed by name
+# again). AUDIT-rules-report.md row 12.
+#
+# Enforcement scope: only shells carrying ORCA_AGENT_SESSION_ID (every Orca worker, sub-worker
+# and the Director). Shells without it — the owner's own terminal — keep the real pkill.
+# Wired onto PATH ahead of /usr/bin by the agent-shims setup; the per-dispatch form is
+#   PATH="$PWD/scripts/agent-git-shim:$PATH"
+set -uo pipefail
+
+if [ -n "${ORCA_AGENT_SESSION_ID:-}" ]; then
+  cat >&2 <<'MSG'
+✗ blocked: `pkill` matches process NAMES — it killed other sessions' vite/vitest runs (7 Oct, 25 Nov).
+Kill by exact PID only: find it with `pgrep -f '<pattern>'`, verify with `ps -p <pid>`, then `kill <pid>`.
+MSG
+  exit 1
+fi
+
+exec /usr/bin/pkill "$@"
