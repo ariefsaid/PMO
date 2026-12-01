@@ -402,9 +402,9 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
       { id: 'c2', claim_number: 'EXP-2', kind: 'claim', title: 'Tyres', amount: 200000, status: 'Paid', imprest_replenishment_id: null, is_plan_exception: false, currency: 'IDR' },
     ], truncated: false });
     renderPage();
-    expect(within(screen.getByText('EXP-1').closest('li') as HTMLElement).getByText('Paid, topped up')).toBeInTheDocument();
-    expect(within(screen.getByText('EXP-3').closest('li') as HTMLElement).getByText('Paid, in a top-up request')).toBeInTheDocument();
-    expect(within(screen.getByText('EXP-2').closest('li') as HTMLElement).getByText('Paid, waiting for top-up')).toBeInTheDocument();
+    expect(within(screen.getByText('EXP-1').closest('tr') as HTMLElement).getByText('Paid, topped up')).toBeInTheDocument();
+    expect(within(screen.getByText('EXP-3').closest('tr') as HTMLElement).getByText('Paid, in a top-up request')).toBeInTheDocument();
+    expect(within(screen.getByText('EXP-2').closest('tr') as HTMLElement).getByText('Paid, waiting for top-up')).toBeInTheDocument();
   });
 
   it('C16 a receipt in an open replenishment names the request it sits in', () => {
@@ -413,7 +413,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
       { id: 'c3', claim_number: 'EXP-3', kind: 'claim', title: 'Oil', amount: 100000, status: 'Paid', imprest_replenishment_id: 'r5', is_plan_exception: false, currency: 'IDR' },
     ], truncated: false });
     renderPage();
-    const li = screen.getByText('EXP-3').closest('li') as HTMLElement;
+    const li = screen.getByText('EXP-3').closest('tr') as HTMLElement;
     expect(within(li).getByText('Paid, in a top-up request')).toBeInTheDocument();
     expect(li).toHaveTextContent('REP-5');
   });
@@ -425,8 +425,8 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
       { id: 'c2', claim_number: 'EXP-2', kind: 'claim', title: 'Tyres', amount: 200000, status: 'Paid', imprest_replenishment_id: null, is_plan_exception: false, currency: 'IDR' },
     ], truncated: false });
     renderPage();
-    expect(within(screen.getByText('EXP-1').closest('li') as HTMLElement).getByText('Paid, topped up')).toBeInTheDocument();
-    expect(within(screen.getByText('EXP-2').closest('li') as HTMLElement).getByText('Paid, waiting for top-up')).toBeInTheDocument();
+    expect(within(screen.getByText('EXP-1').closest('tr') as HTMLElement).getByText('Paid, topped up')).toBeInTheDocument();
+    expect(within(screen.getByText('EXP-2').closest('tr') as HTMLElement).getByText('Paid, waiting for top-up')).toBeInTheDocument();
   });
 
   it('AC-IMP-082 a float the viewer cannot see is not found', () => {
@@ -454,7 +454,7 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     h.claims = ok({ rows: [{ id: 'c1', claim_number: 'EXP-1', title: 'Fuel', amount: 100000, status: 'Paid', kind: 'claim', is_plan_exception: false, imprest_replenishment_id: null }], truncated: false });
     h.postings = ok({ rows: [{ movementId: 'c1', kind: 'record', state: 'failed' }], truncated: false });
     renderPage();
-    expect(within(screen.getByText('EXP-1').closest('li') as HTMLElement).getByText('ERP posting failed')).toBeInTheDocument();
+    expect(within(screen.getByText('EXP-1').closest('tr') as HTMLElement).getByText('ERP posting failed')).toBeInTheDocument();
   });
 
   it('AC-IMP-072 an unreadable posting status says so rather than implying everything posted', () => {
