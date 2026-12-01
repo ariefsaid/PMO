@@ -135,7 +135,7 @@ describe('ProcurementTab floor', () => {
     expect(screen.getByText('Inverters')).toBeInTheDocument();
     expect(screen.queryByText('Other project request')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
     expect(screen.getByRole('button', { name: 'Export list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import procurements' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import cycle data' })).toBeInTheDocument();

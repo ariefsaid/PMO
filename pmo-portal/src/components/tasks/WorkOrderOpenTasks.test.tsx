@@ -8,7 +8,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 const h = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('@/src/lib/repositories', () => ({ repositories: { task: { listOpenByWorkOrder: h.list } } }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string, options?: { count?: number }) => options?.count == null ? k : `${options.count} open tasks` }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string, _fallback?: string, options?: { count?: number }) => options?.count == null ? k : `${options.count} open tasks` }) }));
 
 import { WorkOrderOpenTasks } from './WorkOrderOpenTasks';
 

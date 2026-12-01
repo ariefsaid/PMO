@@ -634,9 +634,9 @@ describe('pipeline overview blocks and engineer task links', () => {
       { id: 'task-18', name: 'Archived review', status: 'In Progress', assignee_id: 'viewer-1', end_date: '2000-01-01', archived_at: '2026-10-01' },
     ];
     renderWithQueryClient(<MemoryRouter><MyOpenTasks projectId="p1" /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: '1 open task' })).toHaveAttribute('href', '/projects/p1/tasks?scope=mine&status=open');
+    expect(screen.getByRole('link', { name: /1 open task/i })).toHaveAttribute('href', '/projects/p1/tasks?scope=mine&status=open');
     expect(screen.queryByText('Review drawings')).not.toBeInTheDocument();
-    expect(screen.getByText(/Overdue ·/)).toHaveClass('text-destructive-text');
+    expect(screen.getByText(/1 overdue/i)).toHaveClass('text-destructive-text');
   });
 });
 

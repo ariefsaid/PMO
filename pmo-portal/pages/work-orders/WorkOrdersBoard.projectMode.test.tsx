@@ -91,9 +91,10 @@ describe('project WorkOrdersBoard', () => {
     expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
   });
 
-  it('keeps the order title in the project SPK export', () => {
+  it('keeps the order title in the project SPK export', async () => {
     renderBoard();
 
+    await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
     expect(screen.getByTestId('work-order-export-columns')).toHaveTextContent('Title');
   });
 
@@ -138,6 +139,8 @@ describe('project WorkOrdersBoard', () => {
   });
 
   it('keeps work-order edits reachable from the project SPK list', async () => {
+    h.rows = [{ ...row('wo-1', 'Bridge work'), status: 'Draft' }];
+    h.orders = [{ ...h.orders[0], status: 'Draft' }];
     renderBoard();
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Row actions' })[0]);

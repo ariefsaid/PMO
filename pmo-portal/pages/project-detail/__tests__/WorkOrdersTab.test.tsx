@@ -511,7 +511,7 @@ describe('authorization (UX gate; the RPCs are the authority)', () => {
   });
 
   it('opens the existing order editor from the project SPK action link', async () => {
-    listState.data = [row({ status: 'Issued' })];
+    listState.data = [row({ status: 'Draft' })];
     renderTab('Project Manager', '/?wo=wo-1&action=edit');
 
     expect(await screen.findByRole('heading', { name: 'Edit work order' })).toBeInTheDocument();

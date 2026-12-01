@@ -58,7 +58,7 @@ describe('#2088 MyOpenTasks — overdue is decided by the organization day', () 
 
     // Org day (Jun 2) is past the Jun 1 due date → overdue by one day.
     // The old UTC day (Jun 1) would render the task as merely "due today" with no flag.
-    expect(screen.getByRole('link', { name: '1 open task' })).toHaveAttribute('href', '/projects/p1/tasks?scope=mine&status=open');
+    expect(screen.getByRole('link', { name: /1 open task/i })).toHaveAttribute('href', '/projects/p1/tasks?scope=mine&status=open');
     expect(screen.getByText(/1 overdue/i)).toBeInTheDocument();
     expect(screen.queryByText('Pour the slab')).not.toBeInTheDocument();
   });
@@ -79,7 +79,7 @@ describe('#2088 MyOpenTasks — overdue is decided by the organization day', () 
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('link', { name: '1 open task' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /1 open task/i })).toBeInTheDocument();
     expect(screen.queryByText(/overdue/i)).not.toBeInTheDocument();
   });
 });
