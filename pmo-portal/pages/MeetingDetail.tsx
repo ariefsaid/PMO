@@ -240,7 +240,7 @@ const MeetingDetail: React.FC = () => {
                     <tr id={`task-${task.id}`} key={task.id} className="h-[54px] border-b border-border last:border-0">
                       <td className="break-words px-2 py-3">
                         {task.project_id ? (
-                          <Link to={`/projects/${task.project_id}/tasks#task-${task.id}`} className="rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          <Link to={`/projects/${task.project_id}/tasks?open=${encodeURIComponent(task.id)}`} className="rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             {task.name}
                           </Link>
                         ) : task.name}
