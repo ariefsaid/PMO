@@ -26,9 +26,12 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { usePermission } from '@/src/auth/usePermission';
 import { useProjectMutations } from '@/src/hooks/useProjects';
 import { usePrefetchProject } from '@/src/hooks/usePrefetchProject';
+import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { useAuth } from '@/src/auth/useAuth';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
+import { companyDisplayName } from '@/src/lib/companyDisplayName';
+import { projectManagerLabel } from '@/src/lib/projects/projectManagerLabel';
 import { trackProjectDetailOpened } from '@/src/lib/analytics';
 import type { ProjectWithRefs } from '@/src/lib/db/projects';
 import ProjectCard from '../components/ProjectCard';
@@ -51,8 +54,11 @@ const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to:
  * Ongoing / Completed / at-risk (AC-IXD-DASH-W5-C2A: drill destination from dashboard KPIs).
  */
 
+type ProjectGroupBy = 'none' | 'status' | 'pm' | 'client';
+
 const Projects: React.FC = () => {
   const { t } = useTranslation();
+  const statusLabel = useProjectStatusLabel();
   const { effectiveRole, realRole } = useEffectiveRole();
   const may = usePermission();
   const { toast } = useToast();
@@ -83,6 +89,7 @@ const Projects: React.FC = () => {
     : null;
   const displayFiltered = secondaryReadUnavailable && cachedFiltered ? cachedFiltered : filtered;
   const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const [groupByMode, setGroupByMode] = useState<ProjectGroupBy>('none');
   const handleSort = (key: string) => setSort((current) => cycleSort(current, key));
   // Keep the table's controls and headings visible while the risk read decides which rows belong.
   const tableShellLoading = riskScopeRead && moneyPending && cachedFiltered === null && view === 'table';
@@ -169,6 +176,22 @@ const Projects: React.FC = () => {
     () => (sort ? sortTableRows(displayFiltered, tableColumns, sort) : displayFiltered),
     [displayFiltered, tableColumns, sort],
   );
+  const groupByFn = useMemo<((p: ProjectWithRefs) => string) | undefined>(() => {
+    if (groupByMode === 'status') return (p) => statusLabel(p.status);
+    if (groupByMode === 'pm') {
+      return (p) =>
+        projectManagerLabel({
+          managerId: p.project_manager_id,
+          fullName: p.pm?.full_name,
+          unassignedLabel: t('projects.unassigned', 'Unassigned'),
+          unnamedUserLabel: t('projects.unnamedUser', 'Unnamed user'),
+        });
+    }
+    if (groupByMode === 'client') {
+      return (p) => (p.client ? companyDisplayName(p.client) : t('projects:groupBy.noClient', 'No client'));
+    }
+    return undefined;
+  }, [groupByMode, statusLabel, t]);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(sortedFiltered.length / pageSize)));
   const pageRows = sortedFiltered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const prepareExport = async () => {
@@ -269,6 +292,18 @@ const Projects: React.FC = () => {
       toolbarBreakpoint={1280}
       banner={<ProjectsFinding health={health} filter={filter} t={t}
         onFilter={(next) => model.setWorkingSet((ws) => ({ ...ws, filter: next }))} />}
+      groupConfig={{
+        label: t('projects:groupBy.label', 'Group by'),
+        value: groupByMode,
+        onChange: (next) => setGroupByMode(next as ProjectGroupBy),
+        hidden: view !== 'table',
+        options: [
+          { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
+          { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
+          { value: 'pm', label: t('projects:groupBy.pm', 'Group: PM') },
+          { value: 'client', label: t('projects:groupBy.client', 'Group: Client') },
+        ],
+      }}
       columnsConfig={view === 'table' ? columnVisibility.columnsConfig : undefined}
       pagination={view === 'cards' && displayFiltered.length > 0 && !secondaryReadUnavailable
         ? { page: currentPage, pageSize, onPageChange: setPage }
@@ -338,6 +373,7 @@ const Projects: React.FC = () => {
             pagination={{ page: currentPage, pageSize, onPageChange: setPage }}
             columns={tableColumns}
             hiddenColumns={columnVisibility.hiddenColumns}
+            groupBy={groupByFn}
             sort={sort}
             onSort={handleSort}
             // A shared contract basis hangs under its header: the head row makes room for that second line.
