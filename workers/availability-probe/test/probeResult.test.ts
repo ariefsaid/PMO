@@ -63,10 +63,23 @@ test('AC-1: unknown keys are dropped (not thrown) in non-strict mode', () => {
   assert.ok(!JSON.stringify(e).includes('secret.example'));
 });
 
-test('AC-1: strings are capped at 64 chars; release truncates instead of failing', () => {
+test('AC-1: strings are capped at 64 chars; release and ctx dimensions truncate instead of failing', () => {
   const long = 'x'.repeat(500);
-  const e = buildProbeRunEvent({ ...OK_FE, release: long }, CTX);
+  const e = buildProbeRunEvent(
+    { ...OK_FE, release: long },
+    { location: long, environment: long, run_id: long },
+  );
   assert.equal((e.properties.release as string).length, 64);
+  assert.equal((e.properties.location as string).length, 64);
+  assert.equal((e.properties.environment as string).length, 64);
+  assert.equal((e.properties.run_id as string).length, 64);
+});
+
+test('Q-3: non-strict mode drops failed_checks on non-run events and omits unknown check names', () => {
+  const e1 = buildProbeRunEvent(OK_FE, { ...CTX, failed_checks: 1 }, { strict: false });
+  assert.equal(e1.properties.failed_checks, undefined);
+  const e2 = buildProbeRunEvent({ ...OK_FE, check: 'db' } as unknown as CheckOutcome, CTX, { strict: false });
+  assert.equal(e2.properties.check, undefined);
 });
 
 test('AC-1: error_code must be a stable code; free text throws', () => {

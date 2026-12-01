@@ -55,7 +55,7 @@ owner configures its secrets.
 | Timeouts | 10 s per outbound request (bounded fetch via `AbortController`); the whole run is bounded by 3 checks × 10 s + ingestion 3 s ×3 + notify 5 s |
 | Ingestion | One `probe_run` event per check per run (3 events) **plus one aggregate event per run** (`check = "run"`, `ok` = all checks ok, `failed_checks` = count) via `POST {POSTHOG_HOST}/i/v0/e/`, project token (`phc_…`) as Worker secret. `distinct_id = "probe:availability"` (synthetic, no person profile: `$process_person_profile: false`) |
 | Event properties (strict allowlist) | `check` (`fe`\|`api`\|`journey`\|`run`), `ok` (bool), `duration_ms` (number), `status_code` (number, optional), `release` (string ≤64, optional), `location` (`cloudflare-worker`\|`test-box`\|`local`), `error_code` (string ≤64, optional), `environment` (`local`\|`box`\|`prod`\|`dev`), `failed_checks` (aggregate only, 0–3), `run_id` (opaque random id correlating one invocation's 4 events). **Never**: URLs, query strings, record ids, record contents, emails, names, page text, credentials |
-| Stale detection | PostHog alert: `probe_run` `check = "run"` count **< 2 in the last 30 minutes** → the probe (or its ingestion) is dead. 30 min = 2 missed cron periods; tolerates Cloudflare's documented missed invocations/propagation. The absence alarm is the most important one: a dead probe otherwise reads as "all healthy" |
+| Stale detection | PostHog alert: `probe_run` `check = "run"` count **< 1 in the last 35 minutes** (2 missed 15-min cron periods + 5-min ingestion-lag margin) → the probe (or its ingestion) is dead. Tolerates Cloudflare's documented missed invocations/propagation without false-firing on a healthy probe. The absence alarm is the most important one: a dead probe otherwise reads as "all healthy" |
 | Repeated failure | Report every run (an event per run whatever the outcome); alarm only on **3 consecutive failed runs** — computed in the PostHog query over the aggregate events so a single blip never pages. "Failed run" = the aggregate's `ok = false` (any check failed) |
 | PostHog-down path | If a configured ingestion endpoint fails (non-2xx or transport error) the worker calls the independent notification path directly — Telegram `sendMessage` with the existing approved bot (bot token + operator chat id as Worker secrets, reused from `telegram-notify`'s seam, ADR-0047). **Never** through PostHog. Unconfigured = no-op (packaged, off). Every-run cadence (≤4 msgs/hour) accepted for v1; a KV cooldown is a deploy-time option, recorded not built |
 | Missing-key posture | `POSTHOG_PROJECT_KEY` unset → ingestion skipped (reported in the run log as `ingest: skipped`), **no** Telegram spam: an unconfigured deployment is a deploy defect, not an outage; the stale alarm cannot exist yet either |
@@ -111,27 +111,33 @@ via a composite SQL insight (any-row mode). Save the SQL insight first, then Mon
 
 ```sql
 SELECT 'probe_stale_no_run_in_30m' AS label,
-       if(runs30m < 2, 1, 0) AS fire
-FROM (SELECT count() AS runs30m FROM events
+       if(runs < 1, 1, 0) AS fire
+FROM (SELECT count() AS runs FROM events
       WHERE event = 'probe_run' AND properties.check = 'run'
-        AND timestamp > now() - INTERVAL 30 MINUTE)
+        AND timestamp > now() - INTERVAL 35 MINUTE)
 UNION ALL
 SELECT 'probe_failed_3_consecutive_runs' AS label,
-       if(failed_runs >= 3 AND ok_runs = 0, 1, 0) AS fire
-FROM (SELECT countIf(properties.ok = false) AS failed_runs,
-             countIf(properties.ok = true)  AS ok_runs
-      FROM events
-      WHERE event = 'probe_run' AND properties.check = 'run'
-        AND timestamp > now() - INTERVAL 46 MINUTE)
+       if(recent_runs = 3 AND failed_runs = 3, 1, 0) AS fire
+FROM (SELECT count() AS recent_runs,
+             countIf(ok = false) AS failed_runs
+      FROM (SELECT properties.ok AS ok
+            FROM events
+            WHERE event = 'probe_run' AND properties.check = 'run'
+              AND timestamp > now() - INTERVAL 24 HOUR
+            ORDER BY timestamp DESC
+            LIMIT 3))
 ```
 
    Alert: **any row**, value column `fire`, label column `label`, condition "has value" **more
    than 0**, check **hourly** (15-min checks need Boost — owner decision), destination = the
    operator channel (same as S2; webhook/Telegram per the existing alert-channel setup).
    Verify the preview shows `fire = 0` on both rows before saving.
-2. Fallback (if any-row misbehaves): two SQL insights — `count() WHERE check='run' AND timestamp
-   > now() - INTERVAL 30 MINUTE` alerted "less than 2", and `countIf(ok = false) WHERE check='run'
-   AND timestamp > now() - INTERVAL 46 MINUTE` alerted "more than 2". Two slots.
+2. Fallback (if any-row misbehaves): two SQL insights — `SELECT count() FROM events WHERE event =
+   'probe_run' AND properties.check = 'run' AND timestamp > now() - INTERVAL 35 MINUTE` alerted
+   "less than 1", and `SELECT if(count() = 3 AND countIf(ok = false) = 3, 1, 0) FROM (SELECT
+   properties.ok AS ok FROM events WHERE event = 'probe_run' AND properties.check = 'run' AND
+   timestamp > now() - INTERVAL 24 HOUR ORDER BY timestamp DESC LIMIT 3)` alerted "more than 0".
+   Two slots.
 3. Because insight alerts **never resolve** and **auto-disable** on insight edits, the runbook's
    drill must re-check alert enabled-state after any re-provisioning.
 
@@ -178,7 +184,7 @@ injected `fetch`). Live-environment proof: one acceptance run against the test-b
 - **AC-10 (FR-9, owner: `wranglerConfig.test.mjs`)** — Given the committed `wrangler.toml`, Then
   the cron is exactly `*/15 * * * *`, and the file contains no credential-shaped assignment
   (`password`, `token = "…"`, `secret` literal values), and every referenced source file exists.
-- **AC-11 (FR-1..FR-4 live, owner: box-stack acceptance run, scripted `probe-local.mjs`)** — Given
+- **AC-11 (FR-1..FR-4 live, owner: box-stack acceptance run, scripted `probe-local.ts`)** — Given
   the test-box local stack (migrations + seed + a dedicated `role='Engineer'` probe identity +
   served health fn + served SPA), When the probe runs in `location = test-box` mode, Then all
   three checks pass, four `probe_run` events are captured by a local receiver with the allowlisted

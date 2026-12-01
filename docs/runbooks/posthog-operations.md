@@ -179,23 +179,26 @@ Free tier: 5 alerts org-wide, finest check interval hourly (15-minute checks nee
 
 ```sql
 SELECT 'probe_stale_no_run_in_30m' AS label,
-       if(runs30m < 2, 1, 0) AS fire
-FROM (SELECT count() AS runs30m FROM events
+       if(runs < 1, 1, 0) AS fire
+FROM (SELECT count() AS runs FROM events
       WHERE event = 'probe_run' AND properties.check = 'run'
-        AND timestamp > now() - INTERVAL 30 MINUTE)
+        AND timestamp > now() - INTERVAL 35 MINUTE)
 UNION ALL
 SELECT 'probe_failed_3_consecutive_runs' AS label,
-       if(failed_runs >= 3 AND ok_runs = 0, 1, 0) AS fire
-FROM (SELECT countIf(properties.ok = false) AS failed_runs,
-             countIf(properties.ok = true)  AS ok_runs
-      FROM events
-      WHERE event = 'probe_run' AND properties.check = 'run'
-        AND timestamp > now() - INTERVAL 46 MINUTE)
+       if(recent_runs = 3 AND failed_runs = 3, 1, 0) AS fire
+FROM (SELECT count() AS recent_runs,
+             countIf(ok = false) AS failed_runs
+      FROM (SELECT properties.ok AS ok
+            FROM events
+            WHERE event = 'probe_run' AND properties.check = 'run'
+              AND timestamp > now() - INTERVAL 24 HOUR
+            ORDER BY timestamp DESC
+            LIMIT 3))
 ```
 
-   Verify the preview shows `fire = 0` for both rows (a healthy probe at 15-min cadence has ≥2 aggregate events in any 30-minute window) BEFORE saving.
+   Verify the preview shows `fire = 0` for both rows (a healthy probe at 15-min cadence has ≥1 aggregate event in any 35-minute window — tolerating a single missed tick or ingestion lag — and <3 consecutive failed latest runs) BEFORE saving.
 2. On the saved insight: **Monitor > Alerts > New alert**. Condition: **has value**, **more than 0**. Result to check: **any row** (the composite's any-row mode fires when either labelled row crosses — the label names which). Check frequency: **hourly** (the free ceiling; Boost makes it 15-minute). Destination: the operator channel (same as S2/S3; webhook destination is Alertmanager-v2 JSON, https only).
-3. Fallback if any-row misbehaves on the union: save the two sub-selects as two separate SQL insights and alert them separately ("less than 2" / "more than 2") — costs a second slot.
+3. Fallback if any-row misbehaves on the union: save the two sub-selects as two separate SQL insights and alert them separately (stale `count()` over `INTERVAL 35 MINUTE` "less than 1"; 3-consecutive-fail subquery "more than 0") — costs a second slot.
 4. Insight alerts send on every check while firing, never a resolve, and AUTO-DISABLE when the insight changes shape (verified) — after any edit to this insight, re-check the alert's enabled state on Monitor > Alerts.
 
 ### Drills (positive controls; an alert never proven to fire is a silent false signal)

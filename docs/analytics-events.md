@@ -365,7 +365,7 @@ No amounts, party names or ERP document ids, for any org.
 | `ok` | the check passed; on `run`: all three checks passed |
 | `duration_ms` | check/request duration; on `run`: the slowest check |
 | `status_code` | the HTTP status when a response arrived |
-| `release` | `api`/`run` only: the deployed health fn's baked `version` |
+| `release` | `api` only: the deployed health fn's baked `version` |
 | `error_code` | stable codes only: `TIMEOUT`, `NETWORK`, `HTTP_<status>`, `MARKER_MISSING`, `SHAPE`, `AUTH_REJECTED`, `AUTH_NO_TOKEN`, `READ_SHAPE`, `NOT_CONFIGURED` |
 | `location` | where the probe ran: `cloudflare-worker` (prod), `test-box` / `local` (acceptance runs) |
 | `environment` | which deployment the probe watches (`prod`, `box`, `local`, …) |

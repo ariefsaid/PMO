@@ -68,6 +68,7 @@ if [ ! -f pmo-portal/dist/index.html ]; then
   (cd pmo-portal && npm run build >/dev/null 2>&1)
 fi
 PROJECT_ID="$(grep '^project_id' supabase/config.toml | sed 's/.*= *"\([^"]*\)".*/\1/')"
+VITE_PID=""
 cleanup() {
   [ -n "$VITE_PID" ] && kill -- -"$VITE_PID" 2>/dev/null || true
   # Scoped to THIS slot's runtime container only (other slots' containers belong to other runs).

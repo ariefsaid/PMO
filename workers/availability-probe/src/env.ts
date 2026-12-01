@@ -47,13 +47,19 @@ export const DEFAULT_LOCATION = 'cloudflare-worker';
 export const DEFAULT_ENVIRONMENT = 'prod';
 
 const MAX_STRING = 64; // codes, slugs, dimension values — anything longer is not a code.
+const MAX_FREE_TEXT = 256; // free-text config strings (e.g. HTML marker); NEVER applied to secrets/keys/URLs.
 
-/** Bounded string from the env: trimmed, length-capped, undefined when empty. */
-function envStr(env: ProbeEnv, key: string): string | undefined {
+/**
+ * Trimmed non-empty string from the env. Only caps length when `maxLen` is explicitly passed
+ * (for free-text / event dimensions). Secrets, JWTs (such as SUPABASE_ANON_KEY), tokens and
+ * URLs are never silently truncated.
+ */
+function envStr(env: ProbeEnv, key: string, maxLen?: number): string | undefined {
   const v = env[key];
   if (typeof v !== 'string') return undefined;
   const t = v.trim();
-  return t.length > 0 ? t.slice(0, 256) : undefined;
+  if (t.length === 0) return undefined;
+  return maxLen !== undefined ? t.slice(0, maxLen) : t;
 }
 
 /** True when `s` parses as an http(s) URL. Local stacks are http — required for box proofs. */
@@ -96,10 +102,12 @@ export function parseConfig(env: ProbeEnv): ParseResult {
       posthogProjectKey: envStr(env, 'POSTHOG_PROJECT_KEY'),
       probeEmail: envStr(env, 'PROBE_EMAIL'),
       probePassword: envStr(env, 'PROBE_PASSWORD'),
-      location: (envStr(env, 'PROBE_LOCATION') ?? DEFAULT_LOCATION).slice(0, MAX_STRING),
-      environment: (envStr(env, 'PROBE_ENVIRONMENT') ?? DEFAULT_ENVIRONMENT).slice(0, MAX_STRING),
-      frontendMarker: envStr(env, 'FRONTEND_MARKER') ?? DEFAULT_FRONTEND_MARKER,
-      journeyTable: (envStr(env, 'JOURNEY_TABLE') ?? DEFAULT_JOURNEY_TABLE).replace(/[^a-zA-Z0-9_]/g, ''),
+      location: envStr(env, 'PROBE_LOCATION', MAX_STRING) ?? DEFAULT_LOCATION,
+      environment: envStr(env, 'PROBE_ENVIRONMENT', MAX_STRING) ?? DEFAULT_ENVIRONMENT,
+      frontendMarker: envStr(env, 'FRONTEND_MARKER', MAX_FREE_TEXT) ?? DEFAULT_FRONTEND_MARKER,
+      journeyTable:
+        (envStr(env, 'JOURNEY_TABLE', MAX_STRING) ?? DEFAULT_JOURNEY_TABLE).replace(/[^a-zA-Z0-9_]/g, '') ||
+        DEFAULT_JOURNEY_TABLE,
       telegramBotToken: envStr(env, 'TELEGRAM_BOT_TOKEN'),
       telegramChatId: envStr(env, 'TELEGRAM_CHAT_ID'),
       triggerSecret: envStr(env, 'TRIGGER_SECRET'),

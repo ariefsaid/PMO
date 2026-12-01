@@ -23,9 +23,10 @@ test('AC-10: main points at an existing source file; no deploy target secrets', 
 });
 
 test('AC-10: no credential-shaped literal value is committed', () => {
-  // Any `KEY = "value"` line whose key looks like a secret AND whose value is non-empty fails.
-  const assignments = [...toml.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"([^"]*)"\s*$/gm)];
-  for (const [, key, value] of assignments) {
+  // Any `KEY = "value"` or `KEY = 'value'` line whose key looks like a secret AND whose value is non-empty fails.
+  const assignments = [...toml.matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:"([^"]*)"|'([^']*)')\s*$/gm)];
+  for (const [, key, dq, sq] of assignments) {
+    const value = dq ?? sq ?? '';
     const looksSecret = /TOKEN|PASSWORD|SECRET|ANON_KEY|PROJECT_KEY|BOT/i.test(key);
     if (looksSecret) {
       assert.equal(value, '', `${key} must not carry a literal value in the committed config`);

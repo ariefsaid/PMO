@@ -32,29 +32,88 @@ export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface HttpResult {
   res?: Response;
-  /** 'timeout' => the deadline aborted the request; 'network' => any other transport error. */
+  /** Response body text when `readText` was requested and status matched (if constrained). */
+  text?: string;
+  /** 'timeout' => the deadline aborted headers or body read; 'network' => any other transport error. */
   err?: 'timeout' | 'network';
+}
+
+export interface FetchBoundedOptions {
+  /** When true, read the response body as text under the same abort deadline. */
+  readText?: boolean;
+  /** When set alongside `readText`, only read the body if `res.status === expectedStatus`. */
+  expectedStatus?: number;
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
+}
+
+function abortError(): Error {
+  const e = new Error('The operation was aborted');
+  e.name = 'AbortError';
+  return e;
+}
+
+function cancelBodyQuietly(res: Response | undefined): void {
+  try {
+    void res?.body?.cancel().catch(() => {});
+  } catch {
+    // Already locked or disturbed — ignore.
+  }
+}
+
+/** Reads `res.text()` while honouring `signal` even if the underlying stream ignores it. */
+function readTextBounded(res: Response, signal: AbortSignal): Promise<string> {
+  if (signal.aborted) return Promise.reject(abortError());
+  return new Promise<string>((resolve, reject) => {
+    const onAbort = () => reject(abortError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    res.text().then(
+      (text) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(text);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
 }
 
 /**
  * fetchBounded — one outbound request with a hard deadline via AbortController (portable:
- * same code path under workerd and node --test). The deadline covers status + body read.
- * Never throws; a transport error becomes a classified result.
+ * same code path under workerd and node --test). The deadline stays armed across BOTH
+ * response headers AND body read (`finally` clears the timer only after the body settles or
+ * is cancelled). Never throws; a transport or body-read abort becomes a classified result.
  */
 export async function fetchBounded(
   fetchImpl: FetchLike,
   url: string,
   init: RequestInit,
   deadlineMs: number,
+  opts: FetchBoundedOptions = {},
 ): Promise<HttpResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deadlineMs);
+  let res: Response | undefined;
   try {
-    const res = await fetchImpl(url, { ...init, signal: controller.signal });
+    res = await fetchImpl(url, { ...init, signal: controller.signal });
+    const shouldRead =
+      opts.readText === true &&
+      (opts.expectedStatus === undefined || res.status === opts.expectedStatus);
+    if (shouldRead) {
+      const text = await readTextBounded(res, controller.signal);
+      return { res, text };
+    }
+    // Release unread sockets promptly (Cloudflare Workers 6-connection limit).
+    cancelBodyQuietly(res);
     return { res };
   } catch (err) {
-    const aborted = err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
-    return { err: aborted ? 'timeout' : 'network' };
+    cancelBodyQuietly(res);
+    const timedOut = controller.signal.aborted || isAbortError(err);
+    return { err: timedOut ? 'timeout' : 'network' };
   } finally {
     clearTimeout(timer);
   }
@@ -79,16 +138,17 @@ export async function checkFrontend(
   deadlineMs = REQUEST_DEADLINE_MS,
 ): Promise<CheckOutcome> {
   const t0 = now();
-  const { res, err } = await fetchBounded(fetchImpl, cfg.frontendUrl, { method: 'GET' }, deadlineMs);
+  const { res, text, err } = await fetchBounded(
+    fetchImpl,
+    cfg.frontendUrl,
+    { method: 'GET' },
+    deadlineMs,
+    { readText: true, expectedStatus: 200 },
+  );
   if (err === 'timeout') return outcome('fe', t0, now, { error_code: CODES.TIMEOUT });
   if (err === 'network' || !res) return outcome('fe', t0, now, { error_code: CODES.NETWORK });
   if (res.status !== 200) return outcome('fe', t0, now, { status_code: res.status, error_code: `HTTP_${res.status}` });
-  let html = '';
-  try {
-    html = (await res.text()).slice(0, MARKER_WINDOW);
-  } catch {
-    return outcome('fe', t0, now, { status_code: res.status, error_code: CODES.NETWORK });
-  }
+  const html = (text ?? '').slice(0, MARKER_WINDOW);
   if (!html.includes(cfg.frontendMarker)) {
     return outcome('fe', t0, now, { status_code: res.status, error_code: CODES.MARKER_MISSING });
   }
@@ -104,13 +164,19 @@ export async function checkApi(
 ): Promise<CheckOutcome> {
   const t0 = now();
   const url = `${cfg.supabaseUrl}/functions/v1/health`;
-  const { res, err } = await fetchBounded(fetchImpl, url, { method: 'GET' }, deadlineMs);
+  const { res, text, err } = await fetchBounded(
+    fetchImpl,
+    url,
+    { method: 'GET' },
+    deadlineMs,
+    { readText: true, expectedStatus: 200 },
+  );
   if (err === 'timeout') return outcome('api', t0, now, { error_code: CODES.TIMEOUT });
   if (err === 'network' || !res) return outcome('api', t0, now, { error_code: CODES.NETWORK });
   if (res.status !== 200) return outcome('api', t0, now, { status_code: res.status, error_code: `HTTP_${res.status}` });
   let body: { ok?: unknown; service?: unknown; version?: unknown } | null = null;
   try {
-    body = (await res.json()) as typeof body;
+    body = JSON.parse(text ?? '') as typeof body;
   } catch {
     return outcome('api', t0, now, { status_code: res.status, error_code: CODES.SHAPE });
   }
@@ -148,6 +214,7 @@ export async function runJourney(
       body: JSON.stringify({ email: cfg.probeEmail, password: cfg.probePassword }),
     },
     deadlineMs,
+    { readText: true, expectedStatus: 200 },
   );
   if (auth.err === 'timeout') return outcome('journey', t0, now, { error_code: CODES.TIMEOUT });
   if (auth.err === 'network' || !auth.res) return outcome('journey', t0, now, { error_code: CODES.NETWORK });
@@ -156,7 +223,7 @@ export async function runJourney(
   }
   let token: unknown;
   try {
-    token = ((await auth.res.json()) as { access_token?: unknown })?.access_token;
+    token = (JSON.parse(auth.text ?? '') as { access_token?: unknown })?.access_token;
   } catch {
     return outcome('journey', t0, now, { status_code: auth.res.status, error_code: CODES.SHAPE });
   }
@@ -174,6 +241,7 @@ export async function runJourney(
       headers: { apikey: cfg.anonKey, Authorization: `Bearer ${token}`, Accept: 'application/json' },
     },
     deadlineMs,
+    { readText: true, expectedStatus: 200 },
   );
   if (read.err === 'timeout') return outcome('journey', t0, now, { error_code: CODES.TIMEOUT });
   if (read.err === 'network' || !read.res) return outcome('journey', t0, now, { error_code: CODES.NETWORK });
@@ -182,7 +250,7 @@ export async function runJourney(
   }
   let rows: unknown;
   try {
-    rows = await read.res.json();
+    rows = JSON.parse(read.text ?? '');
   } catch {
     return outcome('journey', t0, now, { status_code: read.res.status, error_code: CODES.READ_SHAPE });
   }

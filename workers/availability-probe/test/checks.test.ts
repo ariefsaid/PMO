@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkFrontend, checkApi, runJourney, CODES } from '../src/checks.ts';
+import { checkFrontend, checkApi, runJourney, fetchBounded, CODES } from '../src/checks.ts';
 import type { ProbeConfig } from '../src/env.ts';
 import type { FetchLike } from '../src/checks.ts';
 
@@ -161,4 +161,47 @@ test('AC-5: a transport error (DNS/refused) classifies as NETWORK, not a crash',
   const o = await checkApi(CFG, broken);
   assert.equal(o.ok, false);
   assert.equal(o.error_code, CODES.NETWORK);
+});
+
+test('Q-1: fetchBounded keeps its abort timer armed until the response body is read (stalling body times out)', async () => {
+  let signalAbortedDuringBody = false;
+  const stallingBodyFetch: FetchLike = async (_url, init) => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('<html><body>partial...'));
+        init?.signal?.addEventListener('abort', () => {
+          signalAbortedDuringBody = true;
+          controller.error(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        });
+      },
+    });
+    return new Response(stream, { status: 200 });
+  };
+
+  const res = await fetchBounded(stallingBodyFetch, CFG.frontendUrl, { method: 'GET' }, 30, {
+    readText: true,
+    expectedStatus: 200,
+  });
+  assert.equal(res.err, 'timeout');
+  assert.equal(signalAbortedDuringBody, true, 'abort signal must still fire while reading the body');
+});
+
+test('Q-1: checkFrontend and checkApi classify a 200 response whose body stalls as TIMEOUT (not NETWORK/SHAPE)', async () => {
+  const stallingStreamFetch: FetchLike = async () => {
+    // A stream that never closes and does not listen to signal itself — fetchBounded must still abort it.
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"ok":true'));
+      },
+    });
+    return new Response(stream, { status: 200 });
+  };
+
+  const fe = await checkFrontend(CFG, stallingStreamFetch, Date.now, 30);
+  assert.equal(fe.ok, false);
+  assert.equal(fe.error_code, CODES.TIMEOUT);
+
+  const api = await checkApi(CFG, stallingStreamFetch, Date.now, 30);
+  assert.equal(api.ok, false);
+  assert.equal(api.error_code, CODES.TIMEOUT);
 });

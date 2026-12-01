@@ -89,15 +89,18 @@ export function buildProbeRunEvent(
   }
 
   const props: Record<string, string | number | boolean> = {
-    check: outcome.check,
     ok: outcome.ok === true,
     duration_ms: finiteMs(outcome.duration_ms, 'duration_ms'),
-    location: ctx.location,
-    environment: ctx.environment,
-    run_id: ctx.run_id,
+    location: String(ctx.location).slice(0, MAX_STRING),
+    environment: String(ctx.environment).slice(0, MAX_STRING),
+    run_id: String(ctx.run_id).slice(0, MAX_STRING),
   };
 
-  if (!CHECK_NAMES.has(String(props.check))) dropOrThrow(`unknown check name: ${String(props.check)}`);
+  if (!CHECK_NAMES.has(String(outcome.check))) {
+    dropOrThrow(`unknown check name: ${String(outcome.check)}`);
+  } else {
+    props.check = outcome.check;
+  }
 
   if (outcome.status_code !== undefined) {
     const sc = outcome.status_code;
@@ -119,8 +122,11 @@ export function buildProbeRunEvent(
     }
   }
   if (ctx.failed_checks !== undefined) {
-    if (outcome.check !== 'run') dropOrThrow('failed_checks is allowed only on the aggregate (check = run)');
-    props.failed_checks = finiteMs(ctx.failed_checks, 'failed_checks');
+    if (outcome.check !== 'run') {
+      dropOrThrow('failed_checks is allowed only on the aggregate (check = run)');
+    } else {
+      props.failed_checks = finiteMs(ctx.failed_checks, 'failed_checks');
+    }
   }
 
   return {

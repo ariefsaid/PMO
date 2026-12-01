@@ -125,8 +125,12 @@ test('summarizeForLog is log-safe: no URL, no credential, codes and counts only'
 // ── AC-9: the guarded manual trigger (the worker's real fetch handler; the handler uses the
 // global fetch exactly as workerd does, so the tests stub globalThis.fetch) ──
 
-function stubGlobalFetch(impl: FetchLike): void {
+function withGlobalFetch<T>(impl: FetchLike, fn: () => Promise<T>): Promise<T> {
+  const orig = globalThis.fetch;
   (globalThis as { fetch: typeof fetch }).fetch = impl as typeof fetch;
+  return fn().finally(() => {
+    (globalThis as { fetch: typeof fetch }).fetch = orig;
+  });
 }
 
 function req(path: string, headers: Record<string, string> = {}): Request {
@@ -137,47 +141,53 @@ const CTX_OK = { waitUntil: (_p: Promise<unknown>) => {} };
 
 test('AC-9: /__probe/run without TRIGGER_SECRET answers 401 and runs nothing', async () => {
   let calls = 0;
-  stubGlobalFetch(async () => {
-    calls += 1;
-    return new Response('', { status: 200 });
-  });
-  const res = await workerDefault.fetch(req('/__probe/run'), GOOD_ENV, CTX_OK);
-  assert.equal(res.status, 401);
-  assert.equal(calls, 0, 'no probe request made on an unauthorized trigger');
+  await withGlobalFetch(
+    async () => {
+      calls += 1;
+      return new Response('', { status: 200 });
+    },
+    async () => {
+      const res = await workerDefault.fetch(req('/__probe/run'), GOOD_ENV, CTX_OK);
+      assert.equal(res.status, 401);
+      assert.equal(calls, 0, 'no probe request made on an unauthorized trigger');
+    },
+  );
 });
 
 test('AC-9: /__probe/run with the correct bearer runs the identical probe path once', async () => {
   const { impl, calls } = happyFetch();
-  stubGlobalFetch(impl);
-  const env: ProbeEnv = { ...GOOD_ENV, TRIGGER_SECRET: 'drill-secret' };
-  const res = await workerDefault.fetch(
-    req('/__probe/run', { Authorization: 'Bearer drill-secret' }),
-    env,
-    CTX_OK,
-  );
-  assert.equal(res.status, 200);
-  const body = (await res.json()) as { checks?: unknown[] };
-  assert.equal(body.checks?.length, 3);
-  const ingests = calls.filter((c) => c.url.endsWith('/i/v0/e/'));
-  assert.equal(ingests.length, 4);
+  await withGlobalFetch(impl, async () => {
+    const env: ProbeEnv = { ...GOOD_ENV, TRIGGER_SECRET: 'drill-secret' };
+    const res = await workerDefault.fetch(
+      req('/__probe/run', { Authorization: 'Bearer drill-secret' }),
+      env,
+      CTX_OK,
+    );
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { checks?: unknown[] };
+    assert.equal(body.checks?.length, 3);
+    const ingests = calls.filter((c) => c.url.endsWith('/i/v0/e/'));
+    assert.equal(ingests.length, 4);
+  });
 });
 
 test('AC-9: wrong bearer and non-GET on /__probe/run are refused', async () => {
   const { impl } = happyFetch();
-  stubGlobalFetch(impl);
-  const env: ProbeEnv = { ...GOOD_ENV, TRIGGER_SECRET: 'drill-secret' };
-  const wrong = await workerDefault.fetch(
-    req('/__probe/run', { Authorization: 'Bearer nope' }),
-    env,
-    CTX_OK,
-  );
-  assert.equal(wrong.status, 401);
-  const post = await workerDefault.fetch(
-    new Request('https://probe.worker.dev/__probe/run', { method: 'POST' }),
-    env,
-    CTX_OK,
-  );
-  assert.equal(post.status, 405);
+  await withGlobalFetch(impl, async () => {
+    const env: ProbeEnv = { ...GOOD_ENV, TRIGGER_SECRET: 'drill-secret' };
+    const wrong = await workerDefault.fetch(
+      req('/__probe/run', { Authorization: 'Bearer nope' }),
+      env,
+      CTX_OK,
+    );
+    assert.equal(wrong.status, 401);
+    const post = await workerDefault.fetch(
+      new Request('https://probe.worker.dev/__probe/run', { method: 'POST' }),
+      env,
+      CTX_OK,
+    );
+    assert.equal(post.status, 405);
+  });
 });
 
 test('the worker root stays a plain liveness body', async () => {

@@ -9,7 +9,7 @@
  *  - Ingestion configured but failing => exactly one Telegram attempt per run (if configured).
  *  - Probe identity unset => the journey reports NOT_CONFIGURED and the run continues.
  */
-import { parseConfig, journeyConfigured, type ProbeConfig, type ProbeEnv } from './env.ts';
+import { parseConfig, type ProbeConfig, type ProbeEnv } from './env.ts';
 import { checkFrontend, checkApi, runJourney, REQUEST_DEADLINE_MS, type FetchLike } from './checks.ts';
 import { buildRunEvents, type CheckOutcome, type ProbeRunEvent } from './probeResult.ts';
 import { ingestProbeEvents, type IngestResult } from './posthog.ts';
