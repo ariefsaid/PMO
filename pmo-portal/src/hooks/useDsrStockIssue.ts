@@ -30,11 +30,6 @@ export function useSiteLocations(projectId: string, enabled: boolean) {
   const qc = useClient();
   return useQuery({ queryKey: key(orgId, 'locations', projectId), queryFn: () => dal.listSiteLocations(projectId), enabled: Boolean(orgId) && enabled, retry: false }, qc);
 }
-export function useWorkOrderSiteLocation(workOrderId: string, enabled: boolean) {
-  const orgId = useOrg();
-  const qc = useClient();
-  return useQuery({ queryKey: key(orgId, 'wo-location', workOrderId), queryFn: () => dal.getWorkOrderSiteLocation(workOrderId), enabled: Boolean(orgId) && enabled, retry: false }, qc);
-}
 export function useConsumableFlags(enabled: boolean) {
   const orgId = useOrg();
   const qc = useClient();
