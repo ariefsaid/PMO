@@ -1143,3 +1143,27 @@ describe('SalesPipeline floor: phone figures, the attention rows, the won-deal r
     expect(within(drawer).getByRole('status')).toHaveTextContent('Untouched for 40 days');
   });
 });
+
+// JOB-SALES-OPEN: the deal quick view is a side panel over the same record (map #3277 rule 8), so the
+// address carries it: `?open=<deal id>` opens it, a card click writes it, and closing returns the list.
+describe('SalesPipeline deal panel is addressable (?open=)', () => {
+  it('JOB-SALES-OPEN ?open=<deal id> opens that deal’s panel, and closing it returns the list', async () => {
+    renderPage('/sales?open=p2');
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(drawer.getByText('Northwind ERP Rollout')).toBeInTheDocument();
+
+    await userEvent.click(drawer.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('location-probe').getAttribute('data-search')).not.toContain('open=');
+  });
+
+  it('JOB-SALES-OPEN opening a deal from the board writes it into the address, so a reload shows the same panel', async () => {
+    const user = userEvent.setup();
+    renderPage('/sales');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getAllByRole('button', { name: /Northwind ERP Rollout/ })[0]);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('location-probe').getAttribute('data-search')).toContain('open=p2');
+  });
+});

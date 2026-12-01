@@ -378,3 +378,18 @@ it('holds a pending legal-name edit if ownership changes while editing', async (
   act(() => setTaskOwnership([{ domain: 'companies', externalTier: 'erpnext' }]));
   expect(within(dialog).getByRole('button', { name: /save company/i })).toBeDisabled();
 });
+
+// Role-job (owner 2026-11-24): the job, in the customer's words — "open the client and see who there is
+// to talk to". Signed in as the Project Manager who does it, on the screen, not as an Admin proving a rule.
+describe('JOB-COMPANY-RECORD a Project Manager works the company record', () => {
+  it('opens the client, finds its person and follows that person to their contact record', async () => {
+    contactsState.data = [{ id: 'ct1', full_name: 'Rina Example', title: 'Procurement lead', email: 'rina@example.com', phone: null, company_id: 'co1', archived_at: null }];
+    renderPage('Project Manager');
+
+    expect(screen.getByText('Cascade Port Authority')).toBeInTheDocument();
+    expect(screen.getByText('Rina Example')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Open Rina Example' }));
+    expect(screen.getByText('Contact page')).toBeInTheDocument();
+  });
+});

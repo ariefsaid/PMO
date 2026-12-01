@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -279,5 +279,33 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     const toolbar = screen.getByTestId('list-page-toolbar');
     expect(within(toolbar).getByLabelText('Proyek')).toBeInTheDocument();
     expect(within(toolbar).getByLabelText('Orang')).toBeInTheDocument();
+  });
+});
+
+// JOB-HR-OPEN: one week's entries are a side panel over the same record (map #3277 rule 8), so the
+// address carries it — `?open=<sheet id>` opens that week, even when a filter hides its row.
+describe('Timesheet review week panel is addressable (?open=)', () => {
+  beforeEach(() => {
+    h.projectsError = false; h.role = 'Engineer';
+    h.builtInRole = 'hr_officer';
+    h.sheets = sampleSheets;
+    h.listForReview.mockReset().mockImplementation(async () => h.sheets);
+  });
+
+  it('JOB-HR-OPEN ?open=<id> opens that week’s entries, and closing it returns the list', async () => {
+    mountReview('/timesheets/review?open=ts-1');
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(drawer.getAllByText(/Alpha Jetty/).length).toBeGreaterThan(0);
+
+    await userEvent.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('url-search').textContent).not.toContain('open=');
+  });
+
+  it('JOB-HR-OPEN a filtered list still opens the linked week, and keeps the filter in the address', async () => {
+    mountReview('/timesheets/review?person=u-budi&open=ts-1');
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(drawer.getAllByText(/Alpha Jetty/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('url-search').textContent).toContain('person=u-budi');
   });
 });
