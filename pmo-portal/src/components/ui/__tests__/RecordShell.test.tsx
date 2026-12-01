@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { RecordHeader } from '../RecordHeader';
 import { RecordShell } from '../RecordShell';
 
-const sections = [
+// A mutable array, because a record's sections are a list the page passes in (TS4104 with `as const`).
+const sections: Array<{ value: 'overview' | 'documents'; label: string; count?: number }> = [
   { value: 'overview', label: 'Overview' },
   { value: 'documents', label: 'Documents', count: 0 },
 ];
@@ -19,7 +20,7 @@ describe('RecordShell', () => {
     const onChange = vi.fn();
     render(
       <MemoryRouter initialEntries={['/projects/project-1/budget']}>
-        <RecordShell
+        <RecordShell<'overview' | 'documents'>
           trail={[
             { label: 'Projects', href: '/projects' },
             { label: 'Northwind Platform' },

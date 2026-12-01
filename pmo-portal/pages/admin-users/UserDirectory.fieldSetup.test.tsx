@@ -41,7 +41,7 @@ describe('field-role setup flags in the Users directory', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     render(<MemoryRouter><UserDirectory {...(props([user('u1', 'foreman'), user('u2', 'field_user'), user('u3', 'foreman'), user('u4', 'storekeeper')]) as any)} /></MemoryRouter>);
     expect(screen.getByTestId('setup-gap-u1')).toHaveTextContent('Login not linked to a person');
-    expect(screen.getByRole('link', { name: 'Link them to a person' })).toHaveAttribute('href', '/administration/people');
+    expect(screen.getByRole('link', { name: 'Link them to a person' })).toHaveAttribute('href', '/people');
     expect(screen.getByTestId('setup-gap-u2')).toHaveTextContent('Not in any crew');
     expect(screen.getByRole('link', { name: 'Add them to a crew' })).toHaveAttribute('href', '/crews');
     expect(screen.queryByTestId('setup-gap-u3')).toBeNull();

@@ -40,7 +40,7 @@ async function upload(page: Page, rows: string[][]) {
 
 test('AC-PIU-002 an upload updates the matched person, adds the new one, leaves the absent one, and a repeat changes nothing', async ({ page }) => {
   await signIn(page, 'admin@acme.test');
-  await page.goto('/administration/people');
+  await page.goto('/people');
   const rows = [[codes.changed, `${run} Ana Putri`, 'Foreman'], [codes.added, `${run} Budi`, '']];
 
   let dialog = await upload(page, rows);

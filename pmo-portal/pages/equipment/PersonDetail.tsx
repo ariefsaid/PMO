@@ -41,7 +41,7 @@ const PersonDetail: React.FC = () => {
       {showClearance && (
         <RecordSection data-testid="person-clearance-section"
           title={t('administration:clearance.person.link', 'Cleared-for-site checklist')}
-          actions={<Link to={`/administration/clearance/${q.data.id}`} className={buttonClasses('outline', 'sm')}>{t('administration:clearance.person.open', 'Open checklist')}</Link>}>
+          actions={<Link to={`/clearance/${q.data.id}`} className={buttonClasses('outline', 'sm')}>{t('administration:clearance.person.open', 'Open checklist')}</Link>}>
           <p className="text-control text-muted-foreground">
             {checklist.isPending ? t('common:ui.listState.loading', 'Loading…')
               : checklist.isError ? t('administration:clearance.person.loadError', 'Couldn’t load this checklist')

@@ -1048,7 +1048,20 @@
     "leftOn": "First day off crew roster",
     "leftOnHelp": "From this date onward, this person will no longer appear on crew rosters.",
     "markedLeft": "{{name}} is now former staff",
-    "expiring": "Expiring documents"
+    "expiring": "Expiring documents",
+    "listMoved": "The people register is its own list now, under HR in the menu.",
+    "openList": "Open the people list",
+    "navGroup": "HR",
+    "searchPlaceholder": "Search people…",
+    "searchLabel": "Search people",
+    "noMatch": "No people match your search",
+    "linkedYes": "Linked to a person",
+    "linkedNo": "Not linked",
+    "noJobTitle": "No job title",
+    "groupBy": "Group by",
+    "groupNone": "Group: None",
+    "groupStaff": "Group: Staff status",
+    "groupJob": "Group: Job title"
   },
   "roleNames": {
     "title": "Role names",
@@ -1382,7 +1395,9 @@
       "expired": "Expired",
       "missing": "Not done"
     },
-    "navLabel": "Clearance"
+    "navLabel": "Clearance",
+    "title": "Clearance",
+    "denied": "Clearance is kept by the people team and the approvers. You do not have access."
   },
   "stockIssueCost": {
     "title": "Stock issue costing",

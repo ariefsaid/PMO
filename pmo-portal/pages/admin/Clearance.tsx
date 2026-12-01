@@ -155,7 +155,7 @@ const PeopleSection: React.FC = () => {
                 const overdue = overdueByPerson.get(p.id) ?? 0;
                 return (
                   <li key={p.id}>
-                    <Link to={`/administration/clearance/${p.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                    <Link to={`/clearance/${p.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3 py-2 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                       <span className="min-w-0 break-words"><span className="font-medium">{p.name}</span> <span className="record-id">{p.code}</span></span>
                       <span className="flex items-center gap-2 text-control text-muted-foreground">
                         {s && s.required_count > 0 && <span>{t('clearance.people.progress', '{{done}} of {{total}} required', { done: s.satisfied_count, total: s.required_count })}</span>}

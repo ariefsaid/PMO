@@ -693,7 +693,8 @@ describe('AC-805: role-gated transition actions (FR-PROC-006, UI gate)', () => {
     // The request's total sits in the budget impact, beside the budget it is measured against.
     const money = budgetEvidence.closest('section') as HTMLElement;
     const header = screen.getByTestId('record-header');
-    expect(screen.getByText('Workstations for HQ')).toBeInTheDocument();
+    // The record trail (shell spec) repeats the record's name after its project, so the header's own instance is the one asserted here.
+    expect(within(header).getByText('Workstations for HQ')).toBeInTheDocument();
     expect(screen.getByText('PROC-2026-001')).toBeInTheDocument();
     expect(within(money).getAllByText('$50,000').length).toBeGreaterThan(0);
     expect(within(header).getByRole('button', { name: 'Approve' }).className).toContain('bg-primary');
