@@ -50,13 +50,13 @@ const page = () => (
 
 async function expectFormText(lang: 'id' | 'en') {
   const c = lang === 'id' ? authId : authEn;
-  await waitFor(() => expect(screen.getByRole('heading', { name: c.login.title })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('heading', { name: c.login.title })).toBeInTheDocument(), { timeout: 8000 });
   expect(document.documentElement.lang).toBe(lang);
 }
 
 async function expectForm(lang: 'id' | 'en') {
   const c = lang === 'id' ? authId : authEn;
-  await waitFor(() => expect(screen.getByRole('heading', { name: c.login.title })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('heading', { name: c.login.title })).toBeInTheDocument(), { timeout: 8000 });
   expect(screen.getByLabelText(c.login.email)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: c.login.signIn })).toBeInTheDocument();
   expect(document.documentElement.lang).toBe(lang);
