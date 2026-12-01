@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button, Checkbox, ConfirmDialog, DataTable, Icon, ListPage, ListState, SearchMini, SelectField,
@@ -18,12 +18,12 @@ import { formatQuantity, sumDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { useRefusalText } from '@/src/lib/refusals';
 import { StockTabs } from '@/src/components/stock/StockTabs';
+import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import MaterialForm from './MaterialForm';
 import type { StockItemPageRow } from '@/src/lib/db/stockMaster';
 
 const PAGE_SIZE = 50;
-const QUALITY_FILTERS = ['all', 'qc'] as const;
-type QualityFilter = (typeof QUALITY_FILTERS)[number];
+type QualityFilter = 'all' | 'qc';
 
 /**
  * Stock › Materials (#3275): the material master list — every item a request, order or stock
@@ -55,8 +55,11 @@ const Materials: React.FC = () => {
     includeArchived, page, pageSize: PAGE_SIZE,
   });
   const units = useStockUnits(true);
-  // Tags belong to the site-work module; read them only where the organisation has it on.
-  const tags = useStockTags(true);
+  // Tags are PMO-owned site-work data: read them only while PMO owns inventory (the setup page's rule).
+  const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
+  const tagsEnabled = ownership === 'pmo';
+  const tags = useStockTags(true, tagsEnabled);
+  const tagsReady = !tagsEnabled || tags.isSuccess;
   const categories = useStockMaterialCategories();
   const onHand = useStockOnHand({ includeZero: true });
   const m = useStockMasterMutations();
@@ -84,9 +87,9 @@ const Materials: React.FC = () => {
   const rows = items.data?.rows ?? [];
   const total = items.data?.total ?? 0;
   const filtered = Boolean(filters.q.trim() || categoryId || quality === 'qc');
-  const state: 'loading' | 'empty' | 'error' | undefined = items.isPending
+  const state: 'loading' | 'empty' | 'error' | undefined = items.isPending || (tagsEnabled && tags.isPending)
     ? 'loading'
-    : items.isError || !items.data
+    : items.isError || !items.data || (tagsEnabled && tags.isError)
       ? 'error'
       : total === 0 && !includeArchived && !filtered
         ? 'empty'
@@ -121,12 +124,13 @@ const Materials: React.FC = () => {
     { key: 'unit', header: t('setup.columns.unit'), cell: (r) => <span>{unitName.get(r.unit_id) ?? ''}</span> },
     { key: 'category', header: t('materialList.columns.category', 'Category'), cell: (r) => (r.material_category_id ? <span>{categoryName.get(r.material_category_id) ?? '–'}</span> : <span className="text-muted-foreground">–</span>) },
     { key: 'quality', header: t('materialList.columns.qualityCheck', 'Quality check'), cell: (r) => (r.needs_quality_check ? <StatusPill variant="warn">{t('materialList.qcRequired', 'On receipt')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('materialList.qcNone', 'Not needed')}</span>) },
-    ...(tags.data && tags.data.length > 0 ? [{ key: 'tag', header: t('setup.form.item.tag'), cell: (r: StockItemPageRow) => <span>{tagName.get(r.tag_id ?? '') ?? '–'}</span> } as Column<StockItemPageRow>] : []),
+    ...(tagsEnabled && tags.data && tags.data.length > 0 ? [{ key: 'tag', header: t('setup.form.item.tag'), cell: (r: StockItemPageRow) => <span>{tagName.get(r.tag_id ?? '') ?? '–'}</span> } as Column<StockItemPageRow>] : []),
     { key: 'onHand', header: t('setup.columns.onHand', 'On hand'), align: 'num', cell: (r) => <span className="tabular-nums">{formatQuantity(onHandByItem.get(r.id) ?? '0', getNumberLocale())}</span>, exportValue: (r) => onHandByItem.get(r.id) ?? '0' },
     { key: 'lead', header: t('setup.columns.leadTime'), align: 'num', cell: (r) => <span className="tabular-nums">{r.lead_time_days === null ? '–' : `${r.lead_time_days} ${t('setup.leadTimeDays')}`}</span> },
     { key: 'description', header: t('setup.columns.description'), colClassName: 'hidden xl:table-cell', cell: (r) => <span className="line-clamp-1 text-sm text-muted-foreground">{r.description ?? ''}</span> },
     { key: 'status', header: t('setup.columns.status'), cell: (r) => archivedPill(r) ?? <span className="text-sm text-muted-foreground">{t('setup.active')}</span> },
-  ], [t, unitName, categoryName, tagName, tags.data, onHandByItem]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- archivedPill reads only `t`, already in this list
+  ], [t, unitName, categoryName, tagName, tagsEnabled, tags.data, onHandByItem]);
 
   const rowMenu = (r: StockItemPageRow): RowMenuItem[] => {
     const out: RowMenuItem[] = [];
@@ -192,7 +196,7 @@ const Materials: React.FC = () => {
         />
       }
       importAction={canCreate && <ImportButton entity="stockItem" descriptor={itemImport} onImported={() => void items.refetch()} />}
-      primaryAction={canCreate && (
+      primaryAction={canCreate && tagsReady && (
         <Button variant="primary" onClick={() => setForm({ item: null })}><Icon name="plus" />{t('setup.actions.newItem')}</Button>
       )}
     >
@@ -249,7 +253,7 @@ const Materials: React.FC = () => {
       {form && (
         <MaterialForm
           item={form.item}
-          tagsEnabled={Boolean(tags.data && tags.data.length > 0)}
+          tagsEnabled={tagsEnabled}
           onClose={() => setForm(null)}
           onDone={(isEdit) => {
             toast(isEdit ? t('setup.toast.updated') : t('setup.toast.created'), undefined, 'success');
