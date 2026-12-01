@@ -66,6 +66,11 @@ if [ "${_E2E_LOCAL_LOCKED:-}" != "1" ] && [ -z "${PMO_DB_LOCK_HELD:-}" ]; then
 fi
 
 cd "$REPO"
+# Journey stamp inputs (owner 2026-12-01; scripts/journey-stamp.mjs): the tested tree is read at the START
+# (empty when the tree is dirty), and whether this run reset the database. Set here, never inherited.
+export E2E_JOURNEY_START_TREE="" E2E_JOURNEY_RESET=0 E2E_JOURNEY_ARGS_OK=0
+if [ -z "$(git status --porcelain --untracked-files=no)" ]; then E2E_JOURNEY_START_TREE="$(git rev-parse 'HEAD^{tree}')"; fi
+E2E_JOURNEY_JSON_DIR="$(mktemp -d)"; export E2E_JOURNEY_JSON_DIR
 # Seed-state preflight (#2638): every entry into Playwright assumes the seed org literal exists.
 # One read answers "did the seed actually land?" — empty output means the container did not answer
 # (stack down), anything but 1 means the org is absent or was moved away.
@@ -80,6 +85,7 @@ seed_org=""
 if [ "$reset" -eq 1 ]; then
   echo "[e2e-local] db reset (branch: $(git branch --show-current))"
   supabase db reset >/dev/null
+  E2E_JOURNEY_RESET=1
   seed_org="$(seed_count)"   # #2638: a reset that reports success may still not have seeded
 else
   echo "[e2e-local] no db reset (pass --reset if your branch adds/changes a migration or seed)"
@@ -92,6 +98,7 @@ else
   if [ "$seed_org" != 1 ]; then
     echo "[e2e-local] seed org $seed_org_id not found in $seed_where — resetting inside this lock hold (#2638)" >&2
     supabase db reset >/dev/null
+    E2E_JOURNEY_RESET=1
     seed_org="$(seed_count)"
   fi
 fi
@@ -147,9 +154,23 @@ export SUPABASE_URL="${API_URL}" \
        VITE_SUPABASE_ANON_KEY="${ANON_KEY}"
 echo "[e2e-local] env ready (service key: ${SUPABASE_SERVICE_ROLE_KEY:+set})"
 
-# Journey stamp (owner 2026-12-01): called only after every lane passed. Absent helper (the lock-script
-# test copies only part of scripts/) means no stamp, never a failed run.
-stamp_journeys() { if [ -f "$REPO/scripts/journey-stamp.mjs" ]; then node "$REPO/scripts/journey-stamp.mjs" write -- "$@"; fi; }
+# Journey stamp: every playwright run also writes a JSON report (the stamp counts only specs whose tests all
+# PASSED, skips do not count). Called only after every lane passed. An absent helper (the lock-script test
+# copies only part of scripts/) means no stamp, never a failed run.
+npx() {
+  if [ "$1" = playwright ] && [ "${2:-}" = test ]; then
+    shift 2; E2E_JOURNEY_N=$((${E2E_JOURNEY_N:-0} + 1))
+    PLAYWRIGHT_JSON_OUTPUT_FILE="$E2E_JOURNEY_JSON_DIR/$E2E_JOURNEY_N.json" PLAYWRIGHT_HTML_OPEN=never \
+      command npx playwright test --reporter=list,html,json "$@"
+  else command npx "$@"; fi
+}
+stamp_journeys() {
+  if [ -f "$REPO/scripts/journey-stamp.mjs" ]; then
+    if node "$REPO/scripts/journey-stamp.mjs" countable "$@"; then E2E_JOURNEY_ARGS_OK=1; fi
+    node "$REPO/scripts/journey-stamp.mjs" write || echo "[e2e-local] journey stamp failed (the run itself passed)" >&2
+  fi
+  rm -rf "$E2E_JOURNEY_JSON_DIR"
+}
 
 cd pmo-portal
 # #1862: keep :3000 (local GoTrue only allows redirects to localhost:3000, so auth-email journeys such as

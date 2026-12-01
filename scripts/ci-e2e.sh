@@ -86,7 +86,7 @@ done
 # --- journey guard (own block) ---
 if [ -n "$nojourneys" ]; then
   echo "ci-e2e: journey guard overridden by owner: $nojourneys" >&2
-  printf '%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$branch" "$nojourneys" >> "$LOG.journey-overrides"
+  [ "$dry" -eq 1 ] || printf '%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$branch" "$nojourneys" >> "$LOG.journey-overrides"
 else
   node "$SCRIPT_DIR/journey-stamp.mjs" check "$branch" || exit 1
 fi

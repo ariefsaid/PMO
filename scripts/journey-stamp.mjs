@@ -1,89 +1,98 @@
 #!/usr/bin/env node
 // journey-stamp.mjs — the "journeys ran outside CI first" stamp (owner 2026-12-01; docs/ci-push-rules.md).
-//   write -- <e2e-local args>   after a GREEN e2e-local run: record which affected specs passed on HEAD
+//   write -- <e2e-local args>   after a GREEN e2e-local run: record which affected specs passed on the tested tree
 //   check <branch>              ci-e2e.sh: exit 1 + one line unless a stamp covers origin/<branch>'s tree
-// Stamp = git note (refs/notes/e2e-journeys) on the tested commit: {tree, affected, passed, date, host}.
-// A cloud session pushes the notes ref; `check` also reads origin's copy. Affected = affected-e2e.mjs vs origin/dev.
+// Stamp = git note on the TREE object, one ref per tree (refs/notes/e2e-journeys/<tree>, so pushes never collide):
+// {tree, affected, passed, date}. Affected = affected-e2e.mjs vs origin/dev. Guards against drift, not forgery:
+// writing a note by hand is forging the owner's gate. Every git call runs in THIS script's repo, never the caller's cwd.
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REF = 'e2e-journeys', ORIGIN_REF = 'refs/notes/origin/e2e-journeys';
-const git = (args, o = {}) => spawnSync('git', args, { encoding: 'utf8', cwd: o.cwd ?? process.cwd() });
+const git = (args) => spawnSync('git', args, { encoding: 'utf8', cwd: root });
 const out = (args) => { const r = git(args); return r.status === 0 ? r.stdout.trim() : null; };
+const ref = (tree) => `e2e-journeys/${tree}`;
 
-// Specs `affected-e2e` selects for this checkout against origin/dev (app-relative paths).
+// Specs `affected-e2e` selects for this checkout against origin/dev (app-relative paths); null = could not tell.
 function affected() {
-  if (process.env.E2E_JOURNEY_AFFECTED !== undefined) return process.env.E2E_JOURNEY_AFFECTED.split('\n').filter(Boolean); // test seam
-  const r = spawnSync('node', [path.join(root, 'scripts/affected-e2e.mjs'), '--base', 'origin/dev'], { encoding: 'utf8', cwd: process.cwd() });
-  if (r.status !== 0) return null;
-  return r.stdout.split('\n').filter((l) => /^e2e\/.*\.spec\.ts$/.test(l));
+  const r = spawnSync('node', [path.join(root, 'scripts/affected-e2e.mjs'), '--base', 'origin/dev'], { encoding: 'utf8', cwd: root });
+  return r.status === 0 ? r.stdout.split('\n').filter((l) => /^e2e\/.*\.spec\.ts$/.test(l)) : null;
 }
 
-// Which affected specs does this e2e-local invocation cover? null = narrowed run, counts for nothing.
-export function covered(args, specs, isSerial = () => false) {
-  if (args.some((a) => /^(-g|--grep|--grep-invert|--last-failed|--only-changed|--shard|--list|--project)$|^--(grep|shard)=/.test(a))) return null;
-  const projects = args.filter((a) => a.startsWith('--project=')).map((a) => a.slice(10));
-  const tokens = args.filter((a) => !a.startsWith('-')).map((a) => a.replace(/^pmo-portal\//, ''));
-  return specs.filter((s) => (!projects.length || projects.some((p) => (p === 'serial') === isSerial(s) && (p === 'serial' || p === 'chromium')))
-    && (!tokens.length || tokens.some((t) => s.includes(t))));
+// A run counts only if every flag is on this list: anything else may narrow or skip the run.
+const FLAGS = /^(--(workers|repeat-each|retries|output|trace|timeout|max-failures)=\S+|--headed|-x|--pass-with-no-tests|--project=(chromium|serial))$/;
+export const countable = (args) => args.every((a) => !a.startsWith('-') || FLAGS.test(a));
+
+// Spec files whose every test passed (a skipped, flaky or failed test fails the file). Input: Playwright JSON reports.
+export function passedSpecs(reports) {
+  const ok = new Map();
+  const walk = (suite) => {
+    for (const spec of suite.specs ?? []) {
+      const file = `e2e/${spec.file}`;
+      const good = (spec.tests ?? []).length > 0 && spec.tests.every((t) => t.status === 'expected');
+      ok.set(file, (ok.get(file) ?? true) && good);
+    }
+    (suite.suites ?? []).forEach(walk);
+  };
+  reports.forEach((r) => (r.suites ?? []).forEach(walk));
+  return [...ok].filter(([, v]) => v).map(([k]) => k).sort();
 }
 
-function write(args) {
-  if (git(['status', '--porcelain', '--untracked-files=no']).stdout.trim()) return console.log('[journey-stamp] dirty tree, not stamping');
+const readNote = (r, tree) => { try { return JSON.parse(out(['notes', `--ref=${r}`, 'show', tree]) ?? ''); } catch { return null; } };
+
+function write() {
+  const treeNow = out(['rev-parse', 'HEAD^{tree}']), dirty = git(['status', '--porcelain', '--untracked-files=no']).stdout.trim();
+  const skip = (why) => console.log(`[journey-stamp] not stamping: ${why}`);
+  const start = process.env.E2E_JOURNEY_START_TREE;
+  if (!start) return skip('no start-of-run tree (only e2e-local.sh stamps)');
+  if (start !== treeNow || dirty) return skip('the code changed during the run');
+  if (process.env.E2E_JOURNEY_ARGS_OK !== '1') return skip('narrowed or unlisted playwright flags');
+  const dir = process.env.E2E_JOURNEY_JSON_DIR;
+  const reports = [];
+  for (const f of dir && fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith('.json')) : []) {
+    try { reports.push(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))); } catch { /* unreadable report */ }
+  }
+  if (!reports.length) return skip('no playwright report');
+  if (git(['diff', '--quiet', 'origin/dev...HEAD', '--', 'supabase/']).status !== 0 && process.env.E2E_JOURNEY_RESET !== '1') {
+    return skip('the branch changes supabase/ and this run did not reset the database');
+  }
   const list = affected();
-  if (!list) return console.log('[journey-stamp] affected-e2e failed, not stamping');
-  let isSerial = () => false;
-  if (args.some((a) => a.startsWith('--project='))) {
-    const m = spawnSync('node', ['-e', `import('${path.join(root, 'scripts/affected-e2e.mjs')}').then(m=>{const x=m.serialTestMatch();console.log(JSON.stringify(process.argv.slice(1).map(f=>m.isSerialSpec(f,x))))})`, ...list], { encoding: 'utf8' });
-    const flags = m.status === 0 ? JSON.parse(m.stdout) : null;
-    if (!flags) return console.log('[journey-stamp] cannot read serial lane, not stamping');
-    isSerial = (s) => flags[list.indexOf(s)];
-  }
-  const got = covered(args, list, isSerial);
-  if (got === null) return console.log('[journey-stamp] narrowed run (grep/shard/project filter), not stamping');
-  const head = out(['rev-parse', 'HEAD']), tree = out(['rev-parse', 'HEAD^{tree}']);
-  let prev = {}; try { prev = JSON.parse(out(['notes', `--ref=${REF}`, 'show', head]) ?? '{}'); } catch { /* new note */ }
-  const same = prev.tree === tree;
-  const passed = [...new Set([...(same ? prev.passed ?? [] : []), ...got])].sort();
-  const note = { tree, affected: list, passed, date: new Date().toISOString(), host: process.env.E2E_JOURNEY_HOST ?? 'local' };
-  git(['notes', `--ref=${REF}`, 'add', '-f', '-m', JSON.stringify(note), head]);
-  console.log(`[journey-stamp] ${passed.length}/${list.length} affected specs passed on ${head.slice(0, 9)}${passed.length < list.length ? ' (partial, not counting yet)' : ''}`);
+  if (!list) return skip('affected-e2e failed');
+  const prev = readNote(ref(treeNow), treeNow);
+  const passed = [...new Set([...(prev?.passed ?? []), ...passedSpecs(reports)])].filter((s) => list.includes(s)).sort();
+  git(['notes', `--ref=${ref(treeNow)}`, 'add', '-f', '-m', JSON.stringify({ tree: treeNow, affected: list, passed, date: new Date().toISOString() }), treeNow]);
+  console.log(`[journey-stamp] ${passed.length}/${list.length} affected specs passed on tree ${treeNow.slice(0, 9)}${passed.length < list.length ? ' (partial, not counting yet)' : ''}`);
 }
 
-// -> null when the tree is covered, else the one-line refusal.
+// -> null when the tree is covered, else the one-line refusal. Notes for other trees or without lists are ignored.
 export function verdict(tipTree, notes, localAffected) {
-  const mine = notes.filter((n) => n && n.tree === tipTree);
+  const mine = notes.filter((n) => n && n.tree === tipTree && Array.isArray(n.affected) && Array.isArray(n.passed));
   if (!mine.length) {
-    if (localAffected && !localAffected.length) return null; // checkout is the tip and nothing is affected
-    return `no journey stamp for tree ${tipTree.slice(0, 9)}: on that exact commit run \`node scripts/affected-e2e.mjs --run\` (or scripts/e2e-local.sh), then push refs/notes/e2e-journeys if it ran in the cloud`;
+    if (localAffected && !localAffected.length) return null; // this checkout is the tip and nothing is affected
+    return `no journey stamp for tree ${tipTree.slice(0, 9)}: on that exact commit run \`node scripts/affected-e2e.mjs --run\` (or scripts/e2e-local.sh), then push refs/notes/e2e-journeys/* if it ran in the cloud`;
   }
-  const missing = mine.map((n) => n.affected.filter((s) => !n.passed.includes(s)));
-  if (missing.some((m) => !m.length)) return null;
-  const least = missing.sort((a, b) => a.length - b.length)[0];
-  return `journeys not yet passed outside CI on this code (${least.length}): ${least.join(' ')}`;
+  const passed = new Set(mine.flatMap((n) => n.passed));
+  const missing = [...new Set(mine.flatMap((n) => n.affected))].filter((s) => !passed.has(s));
+  return missing.length ? `journeys not yet passed outside CI on this code (${missing.length}): ${missing.join(' ')}` : null;
 }
 
 function check(branch) {
-  git(['fetch', '-q', 'origin', `+refs/notes/${REF}:${ORIGIN_REF}`]); // none yet is fine
   if (git(['fetch', '-q', 'origin', branch]).status !== 0) return fail(`cannot fetch origin/${branch}`);
   const tipTree = out(['rev-parse', 'FETCH_HEAD^{tree}']);
-  const notes = [];
-  for (const ref of [`refs/notes/${REF}`, ORIGIN_REF]) {
-    for (const line of (out(['notes', `--ref=${ref}`, 'list']) ?? '').split('\n').filter(Boolean)) {
-      try { notes.push(JSON.parse(out(['cat-file', 'blob', line.split(' ')[0]]))); } catch { /* skip unreadable */ }
-    }
-  }
+  git(['fetch', '-q', 'origin', `+refs/notes/${ref(tipTree)}:refs/notes/origin/${ref(tipTree)}`]); // none yet is fine
+  const notes = [ref(tipTree), `origin/${ref(tipTree)}`].map((r) => readNote(r, tipTree));
   const here = out(['rev-parse', 'HEAD^{tree}']) === tipTree ? affected() : null;
   const msg = verdict(tipTree, notes, here);
   if (msg) fail(msg);
 }
 const fail = (m) => { console.error(`ci-e2e: ${m}. Only bypass: --no-local-journeys "<the owner's words, for this run>"`); process.exitCode = 1; };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [cmd, ...rest] = process.argv.slice(2);
-  if (cmd === 'write') write(rest[0] === '--' ? rest.slice(1) : rest);
-  else if (cmd === 'check' && rest[0]) check(rest[0]);
-  else { console.error('usage: journey-stamp.mjs write -- <args> | check <branch>'); process.exitCode = 2; }
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) { // realpath: /var vs /private/var
+  const [cmd, arg] = process.argv.slice(2);
+  if (cmd === 'write') write();
+  else if (cmd === 'check' && arg) check(arg);
+  else if (cmd === 'countable') process.exitCode = countable(process.argv.slice(3)) ? 0 : 1;
+  else { console.error('usage: journey-stamp.mjs write | check <branch> | countable <e2e-local args>'); process.exitCode = 2; }
 }
