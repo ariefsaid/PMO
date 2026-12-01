@@ -432,7 +432,7 @@ test('non-browser repo guards run in CI verify early', async () => {
   );
   assert.match(
     verifyJob,
-    /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set\) \}\}\n/,
+    /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| \(inputs\.full_main_set && github\.ref != 'refs\/heads\/dev' && github\.ref != 'refs\/heads\/main'\)\) \}\}\n/,
     'verify must run (and fail) when a shard failed — a skipped required check passes',
   );
 
@@ -507,7 +507,7 @@ test('AC-CI-002/003/004: scope narrows only a PR to dev; dev pushes run everythi
 
 test('a dispatched e2e run skips verify and pgTAP unless full_main_set; PR-to-main integration-lanes keeps pgTAP', () => {
   const verifyJob = workflow.slice(workflow.indexOf('\n  verify:'), workflow.indexOf('\n  pgtap:'));
-  assert.match(verifyJob, /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set\) \}\}\n/);
+  assert.match(verifyJob, /\n {4}if: \$\{\{ !cancelled\(\) && \(github\.event_name != 'workflow_dispatch' \|\| \(inputs\.full_main_set && github\.ref != 'refs\/heads\/dev' && github\.ref != 'refs\/heads\/main'\)\) \}\}\n/);
   const unitJob = workflow.slice(workflow.indexOf('\n  unit:'), workflow.indexOf('\n  script-proofs:'));
   assert.match(unitJob, /\n {4}if: \$\{\{ \(github\.event_name != 'workflow_dispatch' \|\| inputs\.full_main_set\) && needs\.scope\.outputs\.release_light != 'true' && needs\.scope\.outputs\.reuse_unit != 'true' \}\}\n/);
   const integrationLanes = workflow.slice(workflow.indexOf('\n  integration-lanes:'), workflow.indexOf('\n  integration-full:'));
@@ -769,6 +769,7 @@ test('#3252 scope looks up only the lanes each event may reuse, and names every 
   const outFile = path.join(mkdtempSync(path.join(tmpdir(), 'reuse-')), 'out');
   const run = (env, found) => {
     writeFileSync(outFile, '');
+    assert.match(body, /lookup --tree "\$tree" --lanes "\$lanes" --exclude-run "\$GITHUB_RUN_ID"/, 'a re-run must not trust its own earlier attempt');
     const script = body.replace(/found=\$\(node scripts\/ci-tree-proof\.mjs lookup [^\n]*\)/, `found='${found}'; echo "LANES=$lanes SOURCE=$source_event" >&2`);
     assert.notEqual(script, body, 'the lookup call moved: update this test');
     const r = spawnSync('bash', ['-e', '-c', script], {
@@ -779,7 +780,8 @@ test('#3252 scope looks up only the lanes each event may reuse, and names every 
     return { lookedUp: (r.stderr.match(/LANES=(\S*) SOURCE=(\S*)/) ?? []).slice(1), out: readFileSync(outFile, 'utf8') };
   };
   assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/dev' }, '{}').lookedUp, ['unit,checks,script-proofs,deno,pgtap', '']);
-  assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/main' }, '{}').lookedUp, ['unit,checks,script-proofs,deno', 'pull_request']);
+  // The release PR runs unit and checks itself; a reused lane records no proof, so main reuses only those.
+  assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/main' }, '{}').lookedUp, ['unit,checks', 'pull_request']);
   assert.deepEqual(run({ EVENT: 'pull_request', BASE_REF: 'main' }, '{}').lookedUp, ['script-proofs,deno,pgtap', '']);
   assert.deepEqual(run({ EVENT: 'pull_request', BASE_REF: 'dev' }, '{}').lookedUp, [], 'a PR to dev never reuses');
   assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/dev', RELEASE_LIGHT: 'true' }, '{}').lookedUp, []);
@@ -796,14 +798,43 @@ test('#3252 pgTAP shards: one plan, extra proofs on shard 1 only, a proof per sh
   assert.ok(shards, 'pgtap must be a shard matrix');
   assert.equal(shards[1].split(',').length, PGTAP_SHARDS, 'matrix size and PGTAP_SHARDS must agree');
   assert.match(pgtap, /node scripts\/shard-plan\.mjs --durations scripts\/pgtap-shard-durations\.json --files \/tmp\/pgtap-all\.txt/);
+  // The plan is the first step after checkout, and checks that all plans hold every file exactly once.
+  const firstSteps = pgtap.split('\n      - ').slice(1, 3).map((st) => st.split('\n')[0]);
+  assert.match(firstSteps[0], /^uses: actions\/checkout/);
+  assert.match(firstSteps[1], /^name: Plan pgTAP shard/);
+  assert.match(pgtap, /cmp \/tmp\/pgtap-all\.txt \/tmp\/pgtap-planned\.txt/);
   assert.match(pgtap, /supabase test db "\$\{files\[@\]\}"/);
   assert.match(pgtap, /name: tree-proof-\$\{\{ needs\.scope\.outputs\.tree \}\}-pgtap-\$\{\{ matrix\.shard \}\}of\$\{\{ strategy\.job-total \}\}/);
   assert.equal(artifactNames('a'.repeat(40), 'pgtap')[0], `tree-proof-${'a'.repeat(40)}-pgtap-1of${PGTAP_SHARDS}`);
-  const everyShard = /^(uses: |name: (Migration prefix collision check|Use Docker Hub|Start local Supabase stack|Reset DB|Diagnose reset failure|Upload reset diagnostics|Anon-definer inventory include|pgTAP integration tests|Record tree proof|Upload tree proof|Name the merged change))/;
+  const everyShard = /^(uses: |name: (Plan pgTAP shard|Migration prefix collision check|Use Docker Hub|Start local Supabase stack|Reset DB|Diagnose reset failure|Upload reset diagnostics|Anon-definer inventory include|pgTAP integration tests|Record tree proof|Upload tree proof|Name the merged change))/;
   const steps = pgtap.split('\n      - ').slice(1);
   assert.ok(steps.length > 20);
   for (const st of steps) {
     if (everyShard.test(st)) continue;
     assert.match(st, /\n {8}if: matrix\.shard == 1\n/, `${st.split('\n')[0]} must run once, on shard 1`);
+  }
+});
+
+test('#3252 M1/M2: a full dispatch reports pgTAP and the read budget; no dispatch reports on dev or main', () => {
+  const integration = workflow.slice(workflow.indexOf('\n  integration:'), workflow.indexOf('\n  read-budget:'));
+  assert.match(integration, /needs: \[scope, browser-chromium, integration-lanes, integration-serial, integration-smoke, integration-full, pgtap, read-budget\]/);
+  assert.match(integration, /- name: Full-set pgTAP and read budget passed\n {8}if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.full_main_set \}\}\n {8}run: \|\n {10}test "\$\{\{ needs\.pgtap\.result \}\}" = success\n {10}test "\$\{\{ needs\.read-budget\.result \}\}" = success/);
+  assert.match(integration, /github\.event_name == 'workflow_dispatch' && github\.ref != 'refs\/heads\/dev' && github\.ref != 'refs\/heads\/main'/);
+  const readBudget = workflow.slice(workflow.indexOf('\n  read-budget:'));
+  assert.match(readBudget, /inputs\.read_budget_full \|\| inputs\.full_main_set/);
+  for (const branch of ['dev', 'main', 'production']) {
+    const r = spawnSync('bash', [new URL('./ci-e2e.sh', import.meta.url).pathname, branch, '--full', '--dry-run'], { encoding: 'utf8', env: { ...process.env, CI_E2E_LOCK_HELD: '1' } });
+    assert.equal(r.status, 2, `ci-e2e.sh must refuse ${branch}`);
+    assert.match(r.stderr, /never dispatch on/);
+  }
+});
+
+test('#3252 L3: only a lane that ran records a tree proof', () => {
+  const verify = workflow.slice(workflow.indexOf('\n  verify:'), workflow.indexOf('\n  pgtap:'));
+  const conds = [...verify.matchAll(/- name: (?:Record|Upload) tree proof \([\w-]+\)\n {8}if: (.*)\n/g)].map((m) => m[1]);
+  assert.equal(conds.length, 8);
+  for (const c of conds) {
+    assert.doesNotMatch(c, /reuse_/, 'a reused lane must not re-record a proof');
+    assert.match(c, /result == 'success'/);
   }
 });

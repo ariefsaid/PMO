@@ -38,7 +38,14 @@ decide() {
   echo ok
 }
 
+# protected_branch <branch> → exit 0 for a branch a dispatch must never run on. A dispatch posts its
+# `verify`/`integration` statuses on the branch head, and on dev that is the release PR's head commit:
+# main's protection could read them in place of the PR's own run (#3252).
+protected_branch() { case $1 in dev|main|production|refs/heads/dev|refs/heads/main|refs/heads/production) return 0 ;; *) return 1 ;; esac; }
+
 if [ "${1:-}" = --self-test ]; then
+  for b in dev main production refs/heads/dev; do protected_branch "$b" || { echo "FAIL protected_branch $b"; exit 1; }; done
+  for b in batch/1201-x chore/dev feature/main-menu devx; do ! protected_branch "$b" || { echo "FAIL protected_branch $b"; exit 1; }; done
   t() { [ "$(decide "$1" "$2" "$3" "$4")" = ok ] && r=ok || r=no; [ "$r" = "$5" ] || { echo "FAIL decide $*"; exit 1; }; }
   t 0 0 0 normal ok;       t 1 0 0 normal ok;      t 1 0 0 owner-ok ok
   t 2 0 0 normal no;       t 2 0 0 owner-ok no;    t 3 0 0 normal no; t 3 0 0 owner-ok no
@@ -59,6 +66,7 @@ fi
 usage() { echo "usage: $0 <branch> [--bugfix-proof \"<why>\" | --owner-ok \"<quote>\"] [--full] [--dry-run]" >&2; exit 2; }
 [ $# -ge 1 ] || usage
 branch=$1; shift
+if protected_branch "$branch"; then echo "ci-e2e: refused: never dispatch on $branch (its statuses would land on the release PR's head); dispatch the feature or integration branch" >&2; exit 2; fi
 kind=normal; quote=""; dry=0; full=0
 while [ $# -gt 0 ]; do
   case $1 in

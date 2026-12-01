@@ -112,10 +112,13 @@ defaults:
 #               (ci-e2e.sh --full): every job a PR to main runs, plus the sharded `pgtap` job.
 #
 # ─── TREE PROOFS (#3252) ────────────────────────────────────────────────────────
-# A green lane run in FULL records `tree-proof-<git tree>-<lane>` (scripts/ci-tree-proof.mjs). A later
-# run of the IDENTICAL tree skips that lane and names the run it trusts in the `scope` summary:
-#   push dev     → unit · checks · script-proofs · deno · pgtap, from any green run of this tree;
-#   push main    → unit · checks · script-proofs · deno, only from the release PR's green run;
+# A lane that RAN green in FULL records `tree-proof-<git tree>-<lane>` (scripts/ci-tree-proof.mjs); a
+# reused lane records nothing, so a proof never outlives the run that earned it. A later run of the
+# IDENTICAL tree skips that lane and names the run it trusts in the `scope` summary. Only a run of
+# HEAD or a parent of HEAD vouches (a push or dispatch run must also have tested this tree), never a
+# re-run's own earlier attempt:
+#   push dev     → unit · checks · script-proofs · deno · pgtap, from the PR head's or this commit's run;
+#   push main    → unit · checks, only from the release PR's green run;
 #   PR → main    → script-proofs · deno · pgTAP (the dev push proved them); unit and checks still
 #                  run there (the changed-lines coverage gate and the release-only pin check need them).
 # A narrowed lane (affected unit tests; pgTAP or Deno scoped out) never records a proof, so the push
@@ -228,12 +231,12 @@ jobs:
           lanes='' source_event=''
           if [ "$RELEASE_LIGHT" = true ]; then :
           elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/dev ]; then lanes=unit,checks,script-proofs,deno,pgtap
-          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then lanes=unit,checks,script-proofs,deno; source_event=pull_request
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then lanes=unit,checks; source_event=pull_request
           elif [ "$EVENT" = pull_request ] && [ "$BASE_REF" = main ]; then lanes=script-proofs,deno,pgtap
           fi
           found='{}'
           if [ -n "$lanes" ]; then
-            found=$(node scripts/ci-tree-proof.mjs lookup --tree "$tree" --lanes "$lanes" ${source_event:+--source-event "$source_event"})
+            found=$(node scripts/ci-tree-proof.mjs lookup --tree "$tree" --lanes "$lanes" --exclude-run "$GITHUB_RUN_ID" ${source_event:+--source-event "$source_event"})
           fi
           {
             echo "### Tree proofs"
@@ -607,7 +610,9 @@ jobs:
   # required check counts as passing, which would let a red unit test merge.
   verify:
     needs: [scope, checks, script-proofs, deno, unit, coverage]
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.full_main_set) }}
+    # A dispatch on dev or main never reports `verify` (#3252): main's protection matches the required
+    # check by name on the head commit, and a dispatch skips the PR-only gates.
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || (inputs.full_main_set && github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -645,14 +650,14 @@ jobs:
       - name: Edge-function lane passed (when it ran)
         if: ${{ needs.scope.outputs.release_light != 'true' && needs.scope.outputs.deno == 'true' }}
         run: test "${{ needs.deno.result }}" = success || { test "${{ needs.deno.result }}" = skipped && test "${{ needs.scope.outputs.reuse_deno }}" = true; }
-      # Tree proofs (#3252): every lane that passed IN FULL on this tree, or that this run accepted from
-      # an earlier proof of the same tree, is recorded so a later run of the identical tree can skip it
-      # (scripts/ci-tree-proof.mjs). An affected-only unit run records nothing: the dev push runs it.
+      # Tree proofs (#3252): every lane that RAN and passed IN FULL on this tree is recorded so a later
+      # run of the identical tree can skip it (scripts/ci-tree-proof.mjs). A lane this run skipped on a
+      # proof records nothing; an affected-only unit run records nothing: the dev push runs it.
       - name: Record tree proof (unit)
-        if: ${{ needs.scope.outputs.tree != '' && ((needs.unit.result == 'success' && needs.scope.outputs.unit == 'full') || needs.scope.outputs.reuse_unit == 'true') }}
-        run: printf '{"tree":"%s","lane":"unit","run":"%s","reused":%s}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" "${{ needs.scope.outputs.reuse_unit == 'true' }}" > /tmp/tree-proof-unit.json
+        if: ${{ needs.scope.outputs.tree != '' && (needs.unit.result == 'success' && needs.scope.outputs.unit == 'full') }}
+        run: printf '{"tree":"%s","lane":"unit","run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-unit.json
       - name: Upload tree proof (unit)
-        if: ${{ needs.scope.outputs.tree != '' && ((needs.unit.result == 'success' && needs.scope.outputs.unit == 'full') || needs.scope.outputs.reuse_unit == 'true') }}
+        if: ${{ needs.scope.outputs.tree != '' && (needs.unit.result == 'success' && needs.scope.outputs.unit == 'full') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: tree-proof-${{ needs.scope.outputs.tree }}-unit
@@ -660,10 +665,10 @@ jobs:
           retention-days: 14
           overwrite: true
       - name: Record tree proof (checks)
-        if: ${{ needs.scope.outputs.tree != '' && (needs.checks.result == 'success' || needs.scope.outputs.reuse_checks == 'true') }}
-        run: printf '{"tree":"%s","lane":"checks","run":"%s","reused":%s}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" "${{ needs.scope.outputs.reuse_checks == 'true' }}" > /tmp/tree-proof-checks.json
+        if: ${{ needs.scope.outputs.tree != '' && (needs.checks.result == 'success') }}
+        run: printf '{"tree":"%s","lane":"checks","run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-checks.json
       - name: Upload tree proof (checks)
-        if: ${{ needs.scope.outputs.tree != '' && (needs.checks.result == 'success' || needs.scope.outputs.reuse_checks == 'true') }}
+        if: ${{ needs.scope.outputs.tree != '' && (needs.checks.result == 'success') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: tree-proof-${{ needs.scope.outputs.tree }}-checks
@@ -671,10 +676,10 @@ jobs:
           retention-days: 14
           overwrite: true
       - name: Record tree proof (script-proofs)
-        if: ${{ needs.scope.outputs.tree != '' && (needs.script-proofs.result == 'success' || needs.scope.outputs.reuse_script_proofs == 'true') }}
-        run: printf '{"tree":"%s","lane":"script-proofs","run":"%s","reused":%s}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" "${{ needs.scope.outputs.reuse_script_proofs == 'true' }}" > /tmp/tree-proof-script-proofs.json
+        if: ${{ needs.scope.outputs.tree != '' && (needs.script-proofs.result == 'success') }}
+        run: printf '{"tree":"%s","lane":"script-proofs","run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-script-proofs.json
       - name: Upload tree proof (script-proofs)
-        if: ${{ needs.scope.outputs.tree != '' && (needs.script-proofs.result == 'success' || needs.scope.outputs.reuse_script_proofs == 'true') }}
+        if: ${{ needs.scope.outputs.tree != '' && (needs.script-proofs.result == 'success') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: tree-proof-${{ needs.scope.outputs.tree }}-script-proofs
@@ -682,10 +687,10 @@ jobs:
           retention-days: 14
           overwrite: true
       - name: Record tree proof (deno)
-        if: ${{ needs.scope.outputs.tree != '' && (needs.deno.result == 'success' || needs.scope.outputs.reuse_deno == 'true') }}
-        run: printf '{"tree":"%s","lane":"deno","run":"%s","reused":%s}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" "${{ needs.scope.outputs.reuse_deno == 'true' }}" > /tmp/tree-proof-deno.json
+        if: ${{ needs.scope.outputs.tree != '' && (needs.deno.result == 'success') }}
+        run: printf '{"tree":"%s","lane":"deno","run":"%s"}\n' "${{ needs.scope.outputs.tree }}" "$GITHUB_RUN_ID" > /tmp/tree-proof-deno.json
       - name: Upload tree proof (deno)
-        if: ${{ needs.scope.outputs.tree != '' && (needs.deno.result == 'success' || needs.scope.outputs.reuse_deno == 'true') }}
+        if: ${{ needs.scope.outputs.tree != '' && (needs.deno.result == 'success') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: tree-proof-${{ needs.scope.outputs.tree }}-deno
@@ -736,6 +741,24 @@ jobs:
         working-directory: .
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # #3252: plan first, from the checked-out tree, before any step can add a file: every shard plans
+      # from the same list. Each shard computes all the plans and fails unless together they hold every
+      # pgTAP file exactly once, so no file can fall between shards.
+      - name: Plan pgTAP shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          find supabase/tests -name '*.sql' | LC_ALL=C sort > /tmp/pgtap-all.txt
+          test -s /tmp/pgtap-all.txt
+          for k in $(seq 1 ${{ strategy.job-total }}); do
+            # 250 s: what shard 1's other proofs took on the 30 Nov dev push.
+            node scripts/shard-plan.mjs --durations scripts/pgtap-shard-durations.json --files /tmp/pgtap-all.txt \
+              --shard "$k" --total ${{ strategy.job-total }} --head-start 250 > "/tmp/pgtap-plan-$k.txt"
+          done
+          cat /tmp/pgtap-plan-*.txt | LC_ALL=C sort > /tmp/pgtap-planned.txt
+          cmp /tmp/pgtap-all.txt /tmp/pgtap-planned.txt || { echo "::error::pgTAP shard plans do not hold every file exactly once"; exit 1; }
+          cp "/tmp/pgtap-plan-${{ matrix.shard }}.txt" /tmp/pgtap-shard.txt
 
       # Fail fast on duplicate migration prefixes — the clear one-liner version of
       # the confusing `supabase db reset`/pgTAP failure a collision causes below.
@@ -838,10 +861,6 @@ jobs:
           node scripts/anon-definer-inventory.mjs
       - name: pgTAP integration tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
         run: |
-          find supabase/tests -name '*.sql' | sort > /tmp/pgtap-all.txt
-          # 250 s: what shard 1's other proofs took on the 30 Nov dev push.
-          node scripts/shard-plan.mjs --durations scripts/pgtap-shard-durations.json --files /tmp/pgtap-all.txt \
-            --shard ${{ matrix.shard }} --total ${{ strategy.job-total }} --head-start 250 > /tmp/pgtap-shard.txt
           mapfile -t files < /tmp/pgtap-shard.txt
           supabase test db "${files[@]}"
 
@@ -1824,8 +1843,9 @@ jobs:
   # always reports for a main PR. The light lane proves scope validated every version source and
   # confirms the heavy jobs were skipped; the normal lane fails closed on all full evidence.
   integration:
-    needs: [scope, browser-chromium, integration-lanes, integration-serial, integration-smoke, integration-full]
-    if: ${{ always() && !cancelled() && ((github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'workflow_dispatch') }}
+    needs: [scope, browser-chromium, integration-lanes, integration-serial, integration-smoke, integration-full, pgtap, read-budget]
+    # A dispatch on dev or main never reports `integration` (#3252, same reason as `verify`).
+    if: ${{ always() && !cancelled() && ((github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -1849,6 +1869,13 @@ jobs:
           test "${{ needs.integration-serial.result }}" = success
           test "${{ needs.integration-smoke.result }}" = success
           test "${{ needs.integration-full.result }}" = success
+      # #3252: a full_main_set dispatch is the integration branch's one proof, so the sharded pgTAP job
+      # and the read budget it runs must be green here too (no other check reports them).
+      - name: Full-set pgTAP and read budget passed
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_main_set }}
+        run: |
+          test "${{ needs.pgtap.result }}" = success
+          test "${{ needs.read-budget.result }}" = success
 
   read-budget:
     if: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'workflow_dispatch' && (inputs.read_budget_full || inputs.full_main_set)) }}
