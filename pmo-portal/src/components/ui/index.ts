@@ -30,6 +30,13 @@ export {
   type DataTableSelection,
   type DataTableProps,
 } from './DataTable';
+export { sortTableRows, cycleSort } from './dataTableSort';
+export {
+  useColumnVisibility,
+  type ColumnChooserItem,
+  type ListColumnsConfig,
+} from './useColumnVisibility';
+export { ColumnChooser, type ColumnChooserProps } from './ColumnChooser';
 export { ViewToggle, type ViewOption, type ViewToggleProps } from './ViewToggle';
 export { ProgressBar, type ProgressBarProps, type ProgressTone } from './ProgressBar';
 export { ListState, type ListStateProps } from './ListState';
@@ -69,6 +76,7 @@ export { GateNotice, type GateNoticeProps } from './GateNotice';
 export { AccessDenied, type AccessDeniedProps } from './AccessDenied';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { RecordHeader, type RecordHeaderProps, type PageStat } from './RecordHeader';
+export { RecordShell, type RecordShellProps, type RecordTrailPart, type RecordPanelOptions } from './RecordShell';
 export { RecordSection, RecordStack, type RecordSectionProps } from './RecordSection';
 export { ReasonDialog, type ReasonDialogProps, type ReasonKind } from './ReasonDialog';
 export { FigureScope, FigureHiddenLine, FigureHelpList } from './FigureScope';
@@ -76,7 +84,19 @@ export { HelpPopover, type HelpPopoverProps } from './HelpPopover';
 export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from './useFigureScope';
 export { RecordMenu, type RecordMenuItem, type RecordMenuProps } from './RecordMenu';
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
-export { ListPage, type ListPageProps } from './ListPage';
+export {
+  ListPage,
+  type ListPageProps,
+  type ListLayoutConfig,
+  type ListSearchConfig,
+  type ListViewPreset,
+  type ListViewsConfig,
+  type ListGroupConfig,
+  type ListExportImportConfig,
+  type ListShowingConfig,
+  type ListSummaryConfig,
+  type ListSummaryFigure,
+} from './ListPage';
 export { MobileToolbarDisclosure, type MobileToolbarDisclosureProps } from './MobileToolbarDisclosure';
 export { tabId, tabPanelId } from './tabIds';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
