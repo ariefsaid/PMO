@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext, type AuthContextValue } from '@/src/auth/AuthContext';
+import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { WorkOrderProjectPanels } from './WorkOrderProjectPanels';
 
 const reads = vi.hoisted(() => vi.fn());
@@ -19,7 +20,9 @@ function renderPanels() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <AuthContext.Provider value={{} as AuthContextValue}><WorkOrderProjectPanels projectId="p1" /></AuthContext.Provider>
+      <AuthContext.Provider value={{} as AuthContextValue}>
+        <ImpersonationProvider realRole="Engineer"><WorkOrderProjectPanels projectId="p1" /></ImpersonationProvider>
+      </AuthContext.Provider>
     </QueryClientProvider>,
   );
 }
