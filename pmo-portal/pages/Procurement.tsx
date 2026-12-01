@@ -362,13 +362,6 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     return counts;
   }, [filtered, groupByValue, procurementGroupLabel]);
   const procurementGroupOrder = useMemo(() => [...procurementGroupCounts.keys()].sort((a, b) => a.localeCompare(b)), [procurementGroupCounts]);
-  const procurementGroupOptions = useMemo(() => [
-    { value: 'none', label: t('view.groupNone', 'None') },
-    { value: 'status', label: t('filter.status', 'Status') },
-    ...(categoryFilters.length > 0 ? [{ value: 'category', label: tProcurement('projectDetail.procurement.table.category', 'Category') }] : []),
-    { value: 'owner', label: t('filter.raisedBy', 'Raised by') },
-  ], [categoryFilters.length, t, tProcurement]);
-
   const setProcurementGroupBy = useCallback((value: string) => {
     urlFilters.setFilter('groupBy', value === 'none' ? '' : value);
   }, [urlFilters]);
@@ -432,6 +425,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       ? [{ value: UNCATEGORIZED, label: tProcurement('projectDetail.procurement.uncategorized', 'Uncategorized') }, ...named]
       : named;
   }, [all, tProcurement]);
+  const procurementGroupOptions = useMemo(() => [
+    { value: 'none', label: t('view.groupNone', 'None') },
+    { value: 'status', label: t('filter.status', 'Status') },
+    ...(categoryFilters.length > 0 ? [{ value: 'category', label: tProcurement('projectDetail.procurement.table.category', 'Category') }] : []),
+    { value: 'owner', label: t('filter.raisedBy', 'Raised by') },
+  ], [categoryFilters.length, t, tProcurement]);
   const procurementFilters = useMemo<FilterBarFilter[]>(() => [
     { key: 'status', label: t('filter.status', 'Status'), kind: 'select', options: statusOptions.filter((option) => option.value !== 'All') },
     ...(!fixedProjectId ? [{ key: 'project', label: t('filter.project', 'Project'), kind: 'select' as const, options: projectFilters }] : []),
