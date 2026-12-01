@@ -64,6 +64,7 @@ or explicit instrumentation; browser event counts alone do not establish capacit
 | AC-PHO-010 | | | |
 | AC-PHO-023 | | | |
 | AC-PHO-051 | | | |
+| AC-SET-014 (stored log chain + span, non-production) | | | |
 
 ## S1 AI
 
@@ -143,11 +144,13 @@ No non-production deploy has source maps (Cloudflare previews are off). In a scr
 
 What exists: every scheduled job emits one `job_run` per run (see `docs/analytics-events.md` S3); the `[PMO] Jobs` dashboard recipe charts them once provisioned; a CI check fails a registered job that lacks the wrapper (`scripts/check-edge-fn-error-reporting.mjs`, `JOB_FUNCTIONS`).
 
-**Cadences** (from the cron migrations at build time; confirm against the live schedule before setting alert windows): `erpnext-sweep` every minute, `clickup-webhook-worker` every minute, `clickup-sweep` every 5 minutes, `agent-dispatch` hourly, `telegram-notify` hourly.
+**Cadences** (from the cron migrations at build time; confirm against the live schedule before setting alert windows): `erpnext-sweep` every minute, `clickup-webhook-worker` every 5 minutes (migration 0563 — an earlier "every minute" row here was stale), `clickup-sweep` every 5 minutes, `odoo-sweep` every 5 minutes (migration 0421), `agent-dispatch` hourly, `telegram-notify` hourly, `error-events-purge` daily. `m365-pkce-sweep` (0112) is a pure SQL cron with no edge function: no `job_run`, freshness from Postgres's own `cron.job_run_details`.
 
-**Alerts** (click-path in `docs/posthog-dashboards.md` S3): a missing-run trend alert per job on `job_run` count by `job` "less than 1" over 3x its cadence (minute jobs 5 min, `clickup-sweep` 20 min, hourly jobs 3 h), plus one `status = failed` alert. The absence alert is the point: it fires when the tick never reaches the function.
+**Alerts** (click-path in `docs/posthog-dashboards.md` S3; definitions in `scripts/posthog/spec/alerts.mjs`): a missing-run trend alert per job on `job_run` count by `job` "less than 1" over 3x its cadence (minute jobs 5 min, 5-minute jobs 20 min, hourly jobs 3 h), plus one `status = failed` alert, plus `erpnext-sweep`'s `org_error_count > 0` (partial org failure) and the statement-freshness alert (`max statement_hours_since_publish > 26`). The absence alert is the point: it fires when the tick never reaches the function.
 
-**Statuses.** `failed` carries a stable `error_code`; a job that returns 200 but skipped its work (missing Telegram secrets) is `failed`. A job with nothing to do by design (zero ERP-bound orgs, i.e. standalone, ADR-0094) is `skipped`, never `failed`. Do not create the `erpnext-sweep` absence alert on an environment without an ERP binding.
+**Statuses.** `failed` carries a stable `error_code`; a job that returns 200 but skipped its work (missing Telegram secrets) is `failed`. A job with nothing to do by design (zero ERP- or Odoo-bound orgs, i.e. standalone, ADR-0094) is `skipped`, never `failed`. That distinction is the freshness contract (spec `server-telemetry.spec.md`): **no event at all** = the tick never ran (the missing-run alarm's job); **`skipped`** = an empty success (a run happened, nothing to do). Do not create the `erpnext-sweep` absence alert on an environment without an ERP binding.
+
+**Why the code survives the response loss (#3307).** The cron posts through pg_net with a 5 s response wait while a full tick can take 25 s, so the tick body (with its per-org error text) is discarded on exactly the runs that fail. The durable signals are therefore ON THE EVENT AND IN THE DATABASE, not the body: `org_error_codes` (stable step tokens), `statement_error_code` (the native statement pass's stable code), `statement_hours_since_publish` (max org age since the newest published snapshot) on `job_run`, and a deduped `erp-statements-not-publishing` operator action raised from the tick once no snapshot has published for 26 h (`STALE_STATEMENT_PUBLISH_HOURS`, `statementPublishAgeHoursLive`). Diagnosis detail: `docs/private/build-1215/overnight-1129/OBS-erp-sweep-findings.md` (private).
 
 **Positive control (AC-PHO-023, owner or Director, non-production):** an alert never proven to fire is a silent false signal. Disable one job's cron (a database write, run by the owner or Director, not a builder), wait past that job's window, confirm the alert arrives, re-enable the cron. Record the date and the evidence location in the Evidence table row AC-PHO-023.
 
@@ -218,9 +221,35 @@ Scripted pass as the demo personas through project, budget, purchase and invoice
 the reached steps in the Evidence table above (evidence location in `docs/private/`). Not automatable against a
 third-party SaaS.
 
-## S7 Logs (conditional)
+## S7 Logs and traces (server telemetry)
 
-_Owned by slice S7 (only if the Logs allowance check keeps it)._
+The seam is built (`_shared/serverTelemetry.ts`; spec `server-telemetry.spec.md`, doc
+`docs/analytics-events.md` § S7). Nothing flows until `POSTHOG_PROJECT_KEY` exists on the functions
+environment; until then every export is a no-op and this section is the remaining gate, owned by the
+owner (G-C/G-D):
+
+1. **Enable:** `supabase secrets set ENVIRONMENT=staging` on the non-production environment (the
+   `deployment.environment` resource attribute; `release` is the baked per-bundle sha). The events
+   token enables the chain on the next tick.
+2. **Prove storage, not delivery:** filter PostHog Logs by `service.name = pmo-edge` and confirm a
+   `job.start` → `job.finish` chain sharing one trace id with that tick's `job_run.run_id`, then one
+   trace waterfall (root `job.<job>`) in Tracing. A `200` from the endpoints proves nothing — an
+   unknown project token also returns `200`, and OTLP/JSON acceptance is an assumption this build
+   states explicitly (the fix, if needed, is contained to the two encoders in `serverTelemetry.ts`).
+3. **Log alerts:** create the two definitions in `scripts/posthog/spec/alerts.mjs` (job-finish ERROR,
+   money.push ERROR; 15-minute rolling window). Log alerts resolve automatically; confirm the
+   five-alert budget interaction before adding more.
+4. **Volume check:** one day after enablement, compare the Logs+Traces GB meter against the sizing in
+   the spec (low single-digit MB/month at the default sample of 100). Tune `SERVER_TELEMETRY_SAMPLE`
+   down before paying anything.
+5. **Evidence:** record the drill date, environment and the stored chain (private, `docs/private/`)
+   on the AC-SET-014 row of the Evidence table.
+
+**Overhead.** Per run: two bounded POSTs (≤ 2 s deadline, awaited, also `EdgeRuntime.waitUntil`-ed);
+exporter faults change no response, no rethrow and no event (Deno tests `serverTelemetry.test.ts`,
+`jobRun.test.ts`). The money path's transitions additionally report a `money.push` span on the sweep's
+run trace; the mutation witness `scripts/ph-money-telemetry-mutation.mjs` proves that disabling the
+signal turns the span tests red while every write-back stays green.
 
 ## S9 Feedback and surveys
 

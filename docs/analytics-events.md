@@ -324,19 +324,24 @@ Super property `release` (7-char commit id, same as `__GIT_SHA__`) is registered
 
 ## S3 Jobs
 
-`job_run`, server event, one per scheduled run, emitted by `withJobRun` (`supabase/functions/_shared/jobRun.ts`) around the handler of the five jobs. No user id; distinct id `edge:<job>`. A wrong-secret request (401) and `OPTIONS` are not runs; a manual maintenance request to `erpnext-sweep` is not a run.
+`job_run`, server event, one per scheduled run, emitted by `withJobRun` (`supabase/functions/_shared/jobRun.ts`) around the handler of the six jobs. No user id; distinct id `edge:<job>`. A wrong-secret request (401) and `OPTIONS` are not runs; a manual maintenance request to `erpnext-sweep` is not a run.
 
 | Property | Meaning |
 |---|---|
-| `job` | `erpnext-sweep`, `clickup-sweep`, `clickup-webhook-worker`, `agent-dispatch`, `telegram-notify` |
-| `status` | `ok`, `failed`, or `skipped` (nothing to do by design: no ERP or ClickUp bound org, e.g. standalone) |
-| `items_processed` | work done this run (rows, orgs' applied changes, notifications) |
+| `job` | `erpnext-sweep`, `clickup-sweep`, `clickup-webhook-worker`, `agent-dispatch`, `telegram-notify`, `odoo-sweep` |
+| `status` | `ok`, `failed`, or `skipped` (nothing to do by design: no ERP/ClickUp/Odoo bound org, e.g. standalone) |
+| `items_processed` | work done this run (rows, orgs' applied changes, notifications, orgs swept) |
 | `duration_ms` | handler time |
-| `error_code` | when `failed`: a stable upper-case code (`MISCONFIGURED`, `UNHANDLED_EXCEPTION`, `HTTP_<status>`, `ROWS_FAILED`, `ORG_SWEEP_FAILED`, `SEND_FAILED`, `SECRETS_UNSET`) |
-| `org_count` | orgs looped (`erpnext-sweep`, `clickup-sweep`) |
+| `error_code` | when `failed`: a stable upper-case code (`MISCONFIGURED`, `UNHANDLED_EXCEPTION`, `HTTP_<status>`, `ROWS_FAILED`, `ORG_SWEEP_FAILED`, `ODOO_SWEEP_FAILED`, `SEND_FAILED`, `SECRETS_UNSET`) |
+| `org_count` | orgs looped (`erpnext-sweep`, `clickup-sweep`, `odoo-sweep`) |
 | `recovered`, `reconcile_errors`, `org_error_count` | `erpnext-sweep` only: outbox commands recovered, reconcile errors, orgs with an error |
+| `run_id` | the run's correlation id — the SAME value is the trace id of the run's OTLP log chain and root span (`_shared/serverTelemetry.ts`), so one string joins the event, its logs and its spans |
+| `org_error_codes` | `erpnext-sweep` only, when any org errored: comma-joined STABLE leading tokens of the per-org error strings (`reconcile`, `native-statement`, `sweep`, …). Never the free text after the token (an error message can carry ERP text) |
+| `statement_status`, `statement_error_code`, `statement_hours_since_publish` | `erpnext-sweep` only, when the tick ran the native statement pass: the aggregate outcome (failed > progress > published > skipped > not-due), the stable code behind a failure (`native-context-unavailable`, `native-batch-invalid-response`, …), and the max org age in hours since the newest published snapshot (#3307: statements were 19 days stale while every status signal looked green) |
 
 Held and quarantined counts are not here; they come from the `erp_push_outcome` stream (S4). `agent-dispatch` reports `items_processed: 0` (the tick returns no counts).
+
+Cadences (from the cron migrations at build time; confirm against the live schedule before setting alert windows): `erpnext-sweep` every minute, `clickup-webhook-worker` every 5 minutes (migration 0563), `clickup-sweep` every 5 minutes, `odoo-sweep` every 5 minutes (migration 0421), `agent-dispatch` and `telegram-notify` hourly, `error-events-purge` daily. `m365-pkce-sweep` (migration 0112) is a pure SQL cron (an expired-state DELETE) with NO edge function, so it cannot emit `job_run`; its freshness record is Postgres's own `cron.job_run_details` — wiring it into this stream would need a pg_net bridge (owner-gated production deploy, deliberately not built).
 
 ## S4 Push outcomes
 
@@ -354,6 +359,12 @@ Held and quarantined counts are not here; they come from the `erp_push_outcome` 
 | `org_id`, `outbox_id` | opaque ids; the outbox row is the record to open |
 
 No amounts, party names or ERP document ids, for any org.
+
+**Trace correlation (#3305):** when a transition is reported by the sweep's outbox recovery pass, the same
+props are ALSO recorded as a `money.push` child span (claim→transition) on that run's trace, plus an ERROR
+log for a non-confirmed outcome — so a recovery waterfall shows which outbox row was slow or failed inside
+the tick. A foreground `adapter-dispatch` push emits the event only (no trace crosses that seam yet; a
+follow-up threads the request's trace through the dispatch context).
 
 ## S5 Business events
 
@@ -384,9 +395,40 @@ to the event property `demo_audience = prospect` and broken down by `demo_accoun
 registered on every event in demo mode, see `AnalyticsProvider.tsx`). Defined in `scripts/posthog/spec/demo.mjs`;
 `node scripts/check-dashboard-tiles.mjs` fails if any of the four events loses its call site.
 
-## S7 Logs (conditional)
+## S7 Logs and traces (server telemetry)
 
-_Owned by slice S7 (#1532)._
+_Owned by the server-telemetry slice (spec `server-telemetry.spec.md`). One seam:
+`supabase/functions/_shared/serverTelemetry.ts`._
+
+Every `withJobRun` job buffers, per run, an OTLP log chain (`job.start` INFO → `job.finish` INFO or
+ERROR, plus one ERROR `money.push` record per non-confirmed sweep-recovery transition) and a
+root span `job.<job>` with `money.push` child spans. Exported as OTLP/JSON **before the function
+returns** (bounded 2 s, awaited, additionally registered with `EdgeRuntime.waitUntil`) to:
+
+- `<POSTHOG_HOST>/i/v1/logs` and `<POSTHOG_HOST>/i/v1/traces` (verified against
+  https://posthog.com/docs/logs/installation and
+  https://posthog.com/docs/distributed-tracing/installation/nodejs, 2026-12-02),
+  `Authorization: Bearer $POSTHOG_PROJECT_KEY` — the same `phc_` project token the events pipeline uses.
+- ⚑ **Assumed, not verifiable from a build:** that PostHog accepts OTLP/**JSON** on those endpoints
+  (their docs point every language at an OTLP SDK/exporter, typically protobuf) and that the wire
+  format survives ingestion. The endpoint also returns `200` for an UNKNOWN token, so **a `200`
+  proves nothing** — the only acceptance is a stored-record check (see the runbook S7 gate).
+
+Privacy (enforced by `SERVER_TELEMETRY_ALLOWLIST`, same contract as `posthogServer.ts`): a log/span
+attribute key outside the per-name allowlist is dropped on the edge and THROWN under Vitest; strings
+are capped at 64 characters. Codes, counts, durations and the already-shipped opaque ids (`org_id`,
+`outbox_id`) only — never amounts, record contents, names, emails, ERP error text, URLs, prompts or
+responses. Resource attributes: `service.name = pmo-edge`, `deployment.environment` (env `ENVIRONMENT`,
+`unknown` until set via secrets at enablement), `release` (the baked per-bundle `DEPLOY_VERSION` sha).
+
+Correlation: one id everywhere — `job_run.run_id` == the OTLP `traceId` of the run's chain. A run is
+findable from its event and vice versa.
+
+Knobs (env, all optional): `POSTHOG_PROJECT_KEY` unset ⇒ pure no-op (no fetch of any kind);
+`SERVER_TELEMETRY_SAMPLE` (percent of OK runs exported, default 100, deterministic per run; a FAILED run
+exports even when sampled out) — freshness never depends on the chain, `job_run` is always emitted;
+`POSTHOG_HOST` (the events pipeline's host override). Exporter faults (reject, throw, hang, any status)
+are swallowed: the response, the rethrow and the event are unchanged.
 
 ## S9 Feedback and surveys
 

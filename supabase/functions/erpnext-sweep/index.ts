@@ -117,6 +117,7 @@ export {
 import { ERPNEXT_BUDGET_DOMAIN, ERPNEXT_EXPENSES_DOMAIN, ERPNEXT_TIMESHEETS_DOMAIN } from '../../../pmo-portal/src/lib/adapterSeam/erpnext/adapter.ts';
 import { serveWithErrorReporting } from '../_shared/serveWithErrorReporting.ts';
 import { withJobRun, type JobSummary } from '../_shared/jobRun.ts';
+import type { ServerRunTrace } from '../_shared/serverTelemetry.ts';
 // The passes extracted beside this file (#1643), and the names this file re-exports from them.
 import { type ListOutboxCandidates, DOMAIN_FEATURE_KEY, featureDisabled, type OrgBinding, erpClientForBinding, listCandidatesLive, moneyRowsStopped, sweepTryFits, type SweepBudget } from './sweepShared.ts';
 import { repairInvoiceProjectsLive, repairOrgLinksLive } from './linkRepair.ts';
@@ -383,6 +384,11 @@ export interface ErpSweepCycleDeps {
   deferStatementPass?: (org: OrgBinding, dueInSeconds: number) => Promise<void>;
   /** 0642: an explicit full-mode request (the documented operator refresh) runs the pass inside its interval. */
   forceStatementPass?: boolean;
+  /** Statement publish freshness (#3307): hours since this org's last published snapshot, or `null`
+   *  when the org has never published one. The LIVE wiring also raises the deduped operator action
+   *  when the age exceeds STALE_STATEMENT_PUBLISH_HOURS; the cycle only records the age on the tick's
+   *  result. Optional so every existing cycle fixture stays byte-for-byte; the live wiring supplies it. */
+  checkStatementFreshness?: (org: OrgBinding) => Promise<number | null>;
   /** 0358: stamp a completed full run — only after the hourly passes ran, and only by the lock holder. */
   markFullSweepDone?: (org: OrgBinding) => Promise<void>;
   /** THEME-BACK-07: an unfinished or failed full run is deferred, not stamped: due again in `dueInSeconds`. */
@@ -423,7 +429,44 @@ export interface OrgLedgerFeedResult {
 
 export interface ErpSweepCycleResult {
   orgs: number;
-  perOrg: Array<{ orgId: string; cadence?: ErpSweepCadence; statement?: NativeStatementPassOutcome; reconcile: ReconcileOrgOutboxResult | null; sweep?: { applied: number }; ledger?: { gl: number; ple: number; glCaughtUp?: boolean; pleCaughtUp?: boolean; statementReady?: boolean }; errors: string[] }>;
+  perOrg: Array<{ orgId: string; cadence?: ErpSweepCadence; statement?: NativeStatementPassOutcome; reconcile: ReconcileOrgOutboxResult | null; sweep?: { applied: number }; ledger?: { gl: number; ple: number; glCaughtUp?: boolean; pleCaughtUp?: boolean; statementReady?: boolean }; errors: string[]; statementPublishAgeHours?: number | null }>;
+}
+
+/**
+ * Statement publish freshness (#3307, spec server-telemetry.spec.md): an org whose newest published
+ * snapshot is older than this (or that has NEVER published) has missed a full day of hourly passes —
+ * the tick raises the deduped operator action (`erp-statements-not-publishing`) and the job signal
+ * carries `statement_hours_since_publish` so the PostHog alert can bind to the user-visible outcome.
+ * Matches the findings' "max(published_at) older than 26 h" alarm. Observability only: nothing about
+ * what the statement pass computes or publishes changes.
+ */
+export const STALE_STATEMENT_PUBLISH_HOURS = 26;
+
+/**
+ * The LIVE statement-freshness read (#3307): hours since the org's newest published snapshot, `null`
+ * when it never published one. Past STALE_STATEMENT_PUBLISH_HOURS (or never), raises the DEDUPED
+ * operator action `erp-statements-not-publishing` — the database-durable record that statements
+ * stopped publishing (surfaceActionRequired dedupes against an unread row for the same reason, so a
+ * repeat tick cannot flood the inbox). Read-only apart from that one notification row: nothing about
+ * what the statement pass computes or publishes changes. Exported for its own Deno test.
+ */
+export async function statementPublishAgeHoursLive(serviceClient: SupabaseClient, orgId: string): Promise<number | null> {
+  const { data, error } = await serviceClient.from('erp_financial_statement_snapshot')
+    .select('published_at').eq('org_id', orgId).order('published_at', { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error('publish-age-read-failed');
+  const raw = (data as { published_at?: string | null } | null)?.published_at;
+  const publishedAt = raw ? Date.parse(raw) : null;
+  const ageHours = publishedAt === null || Number.isNaN(publishedAt)
+    ? null
+    : Math.max(0, Math.floor((Date.now() - publishedAt) / 3_600_000));
+  if (publishedAt === null || Date.now() - publishedAt > STALE_STATEMENT_PUBLISH_HOURS * 3_600_000) {
+    try {
+      await surfaceActionRequired(serviceClient as never, orgId, 'erp-statements-not-publishing', {});
+    } catch (err) {
+      throw new Error(`action-surface-failed:${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  return ageHours;
 }
 
 /**
@@ -506,11 +549,13 @@ export async function runErpSweepCycle(
     // documented operator refresh) still bypasses the interval.
     const statementDue = deps.refreshNativeStatements !== undefined &&
       (deps.forceStatementPass === true || (deps.isStatementPassDue?.(org) ?? true));
+    let statementRan = false;
     let statement: NativeStatementPassOutcome | undefined = deps.refreshNativeStatements === undefined
       ? undefined
       : statementDue ? 'skipped' : 'not-due';
     const runStatementPass = async (opts?: { bypassMarker?: boolean }): Promise<NativeStatementPassResult> => {
       if (!deps.refreshNativeStatements) return {};
+      statementRan = true; // the pass actually executed this tick: the freshness check reads the outcome
       let result: NativeStatementPassResult;
       try {
         result = await deps.refreshNativeStatements(org, opts);
@@ -756,7 +801,18 @@ export async function runErpSweepCycle(
         errors.push(`full-run-mark:${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    perOrg.push({ orgId: org.orgId, cadence: hourly ? 'full' : 'money-only', ...(statement ? { statement } : {}), reconcile, sweep, ledger, errors });
+    // Statement publish freshness (#3307): read the age AFTER the pass settled so the tick's job signal
+    // reflects what this tick actually produced. Purely observational: a read failure is recorded like
+    // any other pass error and never changes the tick's outcome.
+    let statementPublishAge: number | null | undefined;
+    if (statementRan && deps.checkStatementFreshness) {
+      try {
+        statementPublishAge = await deps.checkStatementFreshness(org);
+      } catch (err) {
+        errors.push(`statement-freshness:${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    perOrg.push({ orgId: org.orgId, cadence: hourly ? 'full' : 'money-only', ...(statement ? { statement } : {}), ...(statementPublishAge !== undefined ? { statementPublishAgeHours: statementPublishAge } : {}), reconcile, sweep, ledger, errors });
     // #651 review (per-org cache scope): clear this org's entry so only the CURRENT org's pair is ever
     // resident. One org's refusal already never aborts the loop; deleting here also guarantees a
     // resolution failure can't leave a stale org resident for a later org's passes.
@@ -1412,6 +1468,20 @@ export async function refreshOrgAccountingLive(serviceClient: SupabaseClient, or
  * `perOrg`). Zero bound orgs is `skipped`: a standalone deployment legitimately has none (ADR-0094).
  * Every org erroring is `failed` ORG_SWEEP_FAILED (FR-PHO-022).
  * Held / quarantined counts come from the erp_push_outcome stream (S4), not from here.
+ *
+ * Server telemetry additions (#3307, spec server-telemetry.spec.md), each emitted ONLY when the tick
+ * produced it, so existing summaries stay byte-for-byte:
+ * - `org_error_codes` — the deduped STABLE leading tokens of the per-org error strings
+ *   (`reconcile`, `native-statement`, `sweep`, …). Never the free text after the token: an error
+ *   message can carry ERP text, so only the validated token leaves.
+ * - `statement_status` — the aggregate outcome of the native statement pass across orgs
+ *   (failed > progress > published > skipped > not-due).
+ * - `statement_error_code` — the stable code behind a failed native statement pass
+ *   (`native-statement:<code>` in the per-org errors), the code the tick body used to lose
+ *   (the pg_net 5 s response wait discards a 25 s tick's body — the diagnosis in
+ *   docs/private/build-1215/overnight-1129/OBS-erp-sweep-findings.md).
+ * - `statement_hours_since_publish` — the MAX org age (hours) since the newest published snapshot;
+ *   absent when no org reported an age (never published is covered by the operator action row).
  */
 export function summarizeErpSweep(body: unknown): JobSummary | null {
   const b = body as { orgs?: unknown; perOrg?: unknown } | null;
@@ -1421,12 +1491,43 @@ export function summarizeErpSweep(body: unknown): JobSummary | null {
   let applied = 0;
   let reconcileErrors = 0;
   let orgErrors = 0;
+  let statementStatus: NativeStatementPassOutcome | undefined;
+  let statementErrorCode: string | undefined;
+  let statementAgeHours: number | undefined;
+  const errorCodeTokens = new Set<string>();
+  const STABLE_TOKEN = /^[a-z][a-z0-9_-]{2,40}$/;
+  const statementCode = /^native-statement:([a-z][a-z0-9-]{2,48})$/;
   for (const o of perOrg) {
     recovered += o.reconcile?.reconciled ?? 0;
     reconcileErrors += o.reconcile?.errors.length ?? 0;
     applied += o.sweep?.applied ?? 0;
     // `statement-lock-held` is the routine "another tick holds the lock" marker, not a failure.
     if (o.errors.some((e) => e !== 'statement-lock-held')) orgErrors += 1;
+    for (const e of o.errors) {
+      const token = e.split(':', 1)[0];
+      if (STABLE_TOKEN.test(token)) errorCodeTokens.add(token);
+      if (statementErrorCode === undefined) {
+        const m = statementCode.exec(e);
+        if (m) statementErrorCode = m[1];
+      }
+    }
+    if (o.statement) {
+      // Aggregate priority: the alert binds to the WORST outcome the tick produced.
+      statementStatus = statementStatus === undefined
+        ? o.statement
+        : statementStatus === 'failed' || o.statement === 'failed'
+          ? 'failed'
+          : statementStatus === 'progress' || o.statement === 'progress'
+            ? 'progress'
+            : statementStatus === 'published' || o.statement === 'published'
+              ? 'published'
+              : statementStatus === 'skipped' || o.statement === 'skipped' ? 'skipped' : 'not-due';
+    }
+    if (o.statementPublishAgeHours !== undefined && typeof o.statementPublishAgeHours === 'number') {
+      statementAgeHours = statementAgeHours === undefined
+        ? o.statementPublishAgeHours
+        : Math.max(statementAgeHours, o.statementPublishAgeHours);
+    }
   }
   const orgs = typeof b.orgs === 'number' ? b.orgs : perOrg.length;
   return {
@@ -1435,11 +1536,20 @@ export function summarizeErpSweep(body: unknown): JobSummary | null {
     // Every bound org erroring = the tick did nothing useful (ERP down, credentials expired): failed, not ok.
     // A partial failure stays ok; `org_error_count` carries it (sustained-count alert, docs/posthog-dashboards.md).
     ...(orgs === 0 ? { skipped: true } : perOrg.length > 0 && orgErrors === perOrg.length ? { failedCode: 'ORG_SWEEP_FAILED' } : {}),
-    extra: { recovered, reconcile_errors: reconcileErrors, org_error_count: orgErrors },
+    extra: {
+      recovered,
+      reconcile_errors: reconcileErrors,
+      org_error_count: orgErrors,
+      // Bounded: 8 stable tokens, comma-joined (the event's own 64-char string bound applies).
+      ...(errorCodeTokens.size > 0 ? { org_error_codes: [...errorCodeTokens].slice(0, 8).join(',') } : {}),
+      ...(statementStatus ? { statement_status: statementStatus } : {}),
+      ...(statementErrorCode ? { statement_error_code: statementErrorCode } : {}),
+      ...(statementAgeHours !== undefined ? { statement_hours_since_publish: statementAgeHours } : {}),
+    },
   };
 }
 
-serveWithErrorReporting('erpnext-sweep', withJobRun('erpnext-sweep', async (req: Request): Promise<Response> => {
+serveWithErrorReporting('erpnext-sweep', withJobRun('erpnext-sweep', async (req: Request, runTrace: ServerRunTrace): Promise<Response> => {
   const handlerEntryMs = Date.now();
   // ── 1. Authorization: the caller (the pg_cron job) must present the DEDICATED sweep secret (NOT the
   //    master service_role key — least-privilege, mirroring clickup-sweep). The cron presents this same
@@ -1588,7 +1698,11 @@ serveWithErrorReporting('erpnext-sweep', withJobRun('erpnext-sweep', async (req:
         return { errorCode: 'native-refresh-failed', status: 'failed' as const };
       }
     },
-    reconcileOrgOutbox: (org) => reconcileOrgOutbox(listCandidates, org, (row) => buildReconcileDepsLive(serviceClient, org, row, erpAuth)),
+    // Statement publish freshness (#3307): the age feeds `statement_hours_since_publish` on the tick's
+    // job_run and, past STALE_STATEMENT_PUBLISH_HOURS (or never published), raises the DEDUPED operator
+    // action — the database-durable record that statements stopped publishing. Observability only.
+    checkStatementFreshness: (org) => statementPublishAgeHoursLive(serviceClient, org.orgId),
+    reconcileOrgOutbox: (org) => reconcileOrgOutbox(listCandidates, org, (row) => buildReconcileDepsLive(serviceClient, org, row, erpAuth, runTrace)),
     sweepOrgDoctypes: (org) => sweepOrgDoctypesLive(serviceClient, org, erpAuth, tickBudget),
     repairOrgLinks: (org) => repairOrgLinksLive(serviceClient, org, erpAuth),
     feedOrgLedgers: (org) => feedOrgLedgersLive(serviceClient, org, erpAuth),

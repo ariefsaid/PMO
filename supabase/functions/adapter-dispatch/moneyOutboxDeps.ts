@@ -18,6 +18,7 @@ import { AppError } from '../../../pmo-portal/src/lib/appError.ts';
 import type { DispatchMoneyOutboxDeps, ExternalRefMapping, OutboxRow } from '../../../pmo-portal/src/lib/adapterSeam/dispatch.ts';
 import type { PmoRecord } from '../../../pmo-portal/src/lib/adapterSeam/contract.ts';
 import { emitErpPushOutcome, stableOutcomeCode } from '../_shared/erpPushOutcome.ts';
+import type { ServerRunTrace } from '../_shared/serverTelemetry.ts';
 
 /** Structural service-role client seam this module needs: `.from(t).{select,insert,update}` +
  *  `.rpc(fn,args)`. The real supabase-js client satisfies this at runtime but is not nominally
@@ -188,6 +189,10 @@ export interface DbMoneyOutboxDepsOpts {
    *  posted. The synchronous dispatch path leaves it undefined — its gate already ran fresh for the
    *  current caller (see `dispatch.ts` `reauthorizeRecoveryReissue`). */
   reauthorizeRecoveryReissue?: () => Promise<{ ok: boolean; message: string }>;
+  /** Server telemetry (#3305): the sweep run's trace. When present, each transition THIS deps instance
+   *  made is recorded on it as a `money.push` child span (+ a failure log), parented to the run root.
+   *  Purely observational: the write-backs are byte-for-byte unchanged without it. */
+  trace?: ServerRunTrace;
 }
 
 /** attempt number + claim time from a raw outbox row, for erp_push_outcome on the recovery paths. */
@@ -203,6 +208,7 @@ export function createDbMoneyOutboxDeps(opts: DbMoneyOutboxDepsOpts): DispatchMo
 
   // #1532 S4: erp_push_outcome, emitted only when a fenced write-back reports THIS call transitioned the row
   // (count 1 / a quarantined row). Fire-and-forget after the write returned: never gates, retries or alters it.
+  // #3305: opts.trace (the sweep run's telemetry) additionally records the transition as a correlated span.
   const meta = new Map<string, { domain: string; attempt?: number; claimedAtMs?: number }>();
   const outcome = (id: string, kind: 'confirmed' | 'failed' | 'quarantined' | 'held', code?: string): void => {
     const m = meta.get(id);
@@ -212,7 +218,7 @@ export function createDbMoneyOutboxDeps(opts: DbMoneyOutboxDepsOpts): DispatchMo
         tier: externalTier, domain: m.domain, operation, outcome: kind, errorCode: code,
         attemptCount: m.attempt, durationMs: m.claimedAtMs ? Date.now() - m.claimedAtMs : undefined,
         orgId, outboxId: id,
-      }).catch(() => undefined);
+      }, opts.trace).catch(() => undefined); // mut:ph-money-telemetry
     } catch { /* NFR-PHO-REL-001: a telemetry fault never touches the outbox */ }
   };
 
