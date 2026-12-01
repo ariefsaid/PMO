@@ -4,14 +4,13 @@ import { StatusPill } from '@/src/components/ui';
 import { formatDay } from '@/src/lib/format';
 import type { QcrListRow } from '@/src/lib/db/quantityChanges';
 import type { RequestStatus } from '@/src/lib/quantityChangeRules';
-import type { DeliveryListConfig, ListFilterOption, ListSortDef } from '@/src/lib/listBlockConfig';
+import type { ListFilterDef } from '../../lists/ListFilterChips';
 
 /**
- * `/quantity-changes`' half of the list block (#3277 rule 2, #3284 phase A).
- *
- * The requests table is the page's one collection; the Over-contract table is a line list (#3277 rule 1) and
- * keeps the table only. This module is the collection's single description: columns (table and export),
- * filters, sort keys, group options, views, and the stated exceptions.
+ * `/quantity-changes`' half of the list block (#3277 rule 2, #3284 phase B). The requests table is the page's
+ * one collection; the Over-contract table is a line list (#3277 rule 1) and keeps the table only. This module
+ * is the collection's single description: columns (table and export), the view pills, the chip fields and the
+ * group options — so the block's toolbar and the table cannot drift.
  */
 
 /** The request states, in the order the page offers them. */
@@ -77,62 +76,52 @@ export function quantityChangeColumns(t: TFunction): Column<QcrListRow>[] {
       size: 180,
       minSize: 180,
       sortKey: 'status',
+      // The states move through the request lifecycle, not alphabetically.
+      sortValue: (r) => QCR_STATUSES.indexOf(r.status),
       cell: (r) => <StatusPill record="quantityChange" state={r.status} />,
       exportValue: (r) => qcrStatusLabel(t, r.status),
     },
   ];
 }
 
-export function quantityChangeSortKeys(t: TFunction): ListSortDef<QcrListRow>[] {
-  const text = (a: string, b: string) => a.localeCompare(b);
+/** The view pills: every request state, with "All requests" first and "Awaiting approval" leading the states. */
+export function quantityChangeViewOptions(t: TFunction): Array<{ value: string; label: string }> {
+  const statuses = QCR_STATUSES.map((s) => ({ value: s, label: qcrStatusLabel(t, s) }));
+  const awaiting = statuses.find((s) => s.value === 'pending_approval')!;
   return [
-    { key: 'date', label: t('list.date', 'Date'), compare: (a, b) => a.created_at.localeCompare(b.created_at) },
-    { key: 'workOrder', label: t('detail.workOrder', 'Work order'), compare: (a, b) => text(a.work_order_label, b.work_order_label) },
-    { key: 'lines', label: t('lines.title', 'Lines'), compare: (a, b) => a.line_count - b.line_count },
-    { key: 'author', label: t('list.author', 'Author'), compare: (a, b) => text(a.author_name ?? '', b.author_name ?? '') },
-    { key: 'status', label: t('list.status', 'Status'), compare: (a, b) => QCR_STATUSES.indexOf(a.status) - QCR_STATUSES.indexOf(b.status) },
+    { value: '', label: t('list.allRequests', { defaultValue: 'All requests' }) },
+    awaiting,
+    ...statuses.filter((s) => s.value !== 'pending_approval'),
   ];
 }
 
-export function quantityChangeListConfig(input: {
-  t: TFunction;
-  projectOptions: ListFilterOption[];
-}): DeliveryListConfig<QcrListRow> {
-  const { t, projectOptions } = input;
-  return {
-    key: 'quantityChanges',
-    title: t('list.title', 'Requests'),
-    columns: quantityChangeColumns(t),
-    filters: [
-      { key: 'status', label: t('list.status', 'Status'), kind: 'pills', options: QCR_STATUSES.map((s) => ({ value: s, label: qcrStatusLabel(t, s) })) },
-      { key: 'project', label: t('list.project', 'Project'), kind: 'select', options: projectOptions },
-    ],
-    sortKeys: quantityChangeSortKeys(t),
-    groupBy: [
-      { key: 'status', label: t('list.status', 'Status'), of: (r) => qcrStatusLabel(t, r.status) },
-      { key: 'workOrder', label: t('detail.workOrder', 'Work order'), of: (r) => r.work_order_label },
-      { key: 'author', label: t('list.author', 'Author'), of: (r) => r.author_name },
-    ],
-    views: [
-      { key: 'all', label: t('list.allRequests', { defaultValue: 'All requests' }), params: {} },
-      { key: 'pending', label: t('list.awaitingApproval', { defaultValue: 'Awaiting approval' }), params: { status: 'pending_approval' } },
-    ],
-    export: {
-      entity: t('title', 'Quantity change requests'),
-      columns: quantityChangeColumns(t),
-      // The read is one page with `hasMore`: there is no export-everything read yet (exception 2).
-      scope: 'loaded',
-    },
-    search: {
-      server: false,
-      missingRead: 'useQuantityChangeRequests filters on status and project only; it must take a text term (work order label, author) before search can reach beyond the loaded page',
-    },
-    exceptions: [
-      'Import: a request is raised from New request; there is no bulk format.',
-      'Export covers the rows in view: the read is paged and has no export-everything variant.',
-      'Search filters the loaded page until the read takes a text term.',
-      'The Over-contract table is a line list (rule 1): table only, no search, group or columns.',
-      'Request limit and Who may review requests are page settings, not collections; they stay below the list.',
-    ],
-  };
+/** The group options: none, or one of the three facts a section of requests shares. */
+export function quantityChangeGroupOptions(t: TFunction): Array<{ value: string; label: string }> {
+  return [
+    { value: 'none', label: t('list.groupNone', { defaultValue: 'Group: None' }) },
+    { value: 'status', label: t('list.groupStatus', { defaultValue: 'Group: Status' }) },
+    { value: 'workOrder', label: t('list.groupWorkOrder', { defaultValue: 'Group: Work order' }) },
+    { value: 'author', label: t('list.groupAuthor', { defaultValue: 'Group: Author' }) },
+  ];
+}
+
+/** A row's group label for `DataTable.groupBy`; null stays ungrouped. */
+export function quantityChangeGroupOf(mode: string, r: QcrListRow, t: TFunction): string | null {
+  if (mode === 'status') return qcrStatusLabel(t, r.status);
+  if (mode === 'workOrder') return r.work_order_label;
+  if (mode === 'author') return r.author_name;
+  return null;
+}
+
+/**
+ * The chip fields behind `+ Add filter`. The status pills sit in the strip (above); the project scope
+ * is an ordinary chip, cleared like any other.
+ */
+export function quantityChangeFilterDefs(
+  t: TFunction,
+  projectOptions: Array<{ value: string; label: string }>,
+): ListFilterDef[] {
+  return [
+    { key: 'project', label: t('list.project', 'Project'), kind: 'select', options: projectOptions },
+  ];
 }

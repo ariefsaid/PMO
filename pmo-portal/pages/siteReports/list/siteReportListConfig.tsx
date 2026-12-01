@@ -2,17 +2,20 @@ import type { TFunction } from 'i18next';
 import type { Column } from '@/src/components/ui';
 import { StatusPill } from '@/src/components/ui';
 import { formatDay } from '@/src/lib/format';
-import type { DeliveryListConfig, ListSortDef } from '@/src/lib/listBlockConfig';
+import type { ListFilterDef } from '../../lists/ListFilterChips';
 import type { DsrReportListRow, DsrStatus } from '@/src/lib/db/dailySiteReports';
+
+/**
+ * `/site-reports`' half of the list block (#3277 rule 2, #3284 phase B). The block (`ListPage`) owns the
+ * header, toolbar, body and pager; this module carries what only the page knows: its columns (table and
+ * export), the view pills, the chip fields and the group options — ONE description, so the toolbar and the
+ * table cannot drift.
+ */
 
 /** The status a report can be in, in the order the list offers them (draft → validated). */
 export const SITE_REPORT_STATUSES: DsrStatus[] = ['draft', 'submitted', 'returned', 'validated'];
 
 const day = (value: string) => formatDay(value);
-
-const compareDay = (a: string, b: string) => a.localeCompare(b);
-
-const text = (a: string | null, b: string | null) => (a ?? '').localeCompare(b ?? '');
 
 /**
  * The report list's columns. `stockFlags` marks a validated report whose stock lines were flagged by the
@@ -64,6 +67,8 @@ export function siteReportColumns(t: TFunction, stockFlags: Set<string> | undefi
       size: 180,
       minSize: 180,
       sortKey: 'status',
+      // The reports move draft → validated, not alphabetically.
+      sortValue: (r) => SITE_REPORT_STATUSES.indexOf(r.status),
       cell: (r) => (
         <div className="flex flex-wrap gap-2">
           {stockFlags?.has(r.id) && <StatusPill variant="warn" data-testid="dsr-stock-flag">{t('stock.flag', 'Stock flagged')}</StatusPill>}
@@ -75,61 +80,45 @@ export function siteReportColumns(t: TFunction, stockFlags: Set<string> | undefi
   ];
 }
 
-/** The sort keys the block's header offers (rule 3): today's order is newest first, kept as the default. */
-export function siteReportSortKeys(t: TFunction): ListSortDef<DsrReportListRow>[] {
+/** The view pills: every report state, with "All reports" first and "To validate" leading the states. */
+export function siteReportViewOptions(t: TFunction): Array<{ value: string; label: string }> {
+  const statuses = SITE_REPORT_STATUSES.map((s) => ({ value: s, label: t(`status:siteReport.${s}`) }));
+  const toValidate = statuses.find((s) => s.value === 'submitted')!;
   return [
-    { key: 'date', label: t('new.date', 'Work date'), compare: (a, b) => compareDay(a.work_date, b.work_date) },
-    { key: 'workOrder', label: t('new.workOrder', 'Work order'), compare: (a, b) => text(a.work_order_label, b.work_order_label) },
-    { key: 'crew', label: t('list.crewPerson', 'Crew / person'), compare: (a, b) => text(a.crew_name ?? a.person_name, b.crew_name ?? b.person_name) },
-    { key: 'author', label: t('list.author', 'Author'), compare: (a, b) => text(a.author_name, b.author_name) },
-    { key: 'status', label: t('list.status', 'Status'), compare: (a, b) => SITE_REPORT_STATUSES.indexOf(a.status) - SITE_REPORT_STATUSES.indexOf(b.status) },
+    { value: '', label: t('list.allReports', { defaultValue: 'All reports' }) },
+    toValidate,
+    ...statuses.filter((s) => s.value !== 'submitted'),
   ];
 }
 
-/** The page's list description: what the block needs and what only this page knows. */
-export function siteReportListConfig(t: TFunction, stockFlags: Set<string> | undefined, crewOptions: Array<{ value: string; label: string }>): DeliveryListConfig<DsrReportListRow> {
-  return {
-    key: 'siteReports',
-    title: t('list.title', 'Reports'),
-    columns: siteReportColumns(t, stockFlags),
-    filters: [
-      {
-        key: 'status',
-        label: t('list.status', 'Status'),
-        kind: 'pills',
-        options: SITE_REPORT_STATUSES.map((s) => ({ value: s, label: t(`status:siteReport.${s}`) })),
-      },
-      {
-        key: 'crew',
-        label: t('list.crew', 'Crew'),
-        kind: 'select',
-        options: crewOptions,
-      },
-    ],
-    sortKeys: siteReportSortKeys(t),
-    groupBy: [
-      { key: 'crew', label: t('list.crew', 'Crew'), of: (r) => r.crew_name },
-      { key: 'status', label: t('list.status', 'Status'), of: (r) => r.status },
-      { key: 'workOrder', label: t('new.workOrder', 'Work order'), of: (r) => r.work_order_label },
-    ],
-    views: [
-      { key: 'all', label: t('list.allReports', { defaultValue: 'All reports' }), params: {} },
-      { key: 'submitted', label: t('queue.viewToValidate', { defaultValue: 'To validate' }), params: { status: 'submitted' } },
-    ],
-    export: {
-      entity: t('title', 'Site reports'),
-      columns: siteReportColumns(t, stockFlags),
-      // The read is one bounded page with `hasMore`: there is no export-everything read yet (exception 2).
-      scope: 'loaded',
-    },
-    search: {
-      server: false,
-      missingRead: 'useDailySiteReports must take a text term (work order label, author, crew) — the filter is status/crew only today',
-    },
-    exceptions: [
-      'Import: a report is entered in the field form; there is no bulk format.',
-      'Export covers the rows in view: the read is paged with `hasMore` and has no export-everything variant.',
-      'Search filters the loaded page until the read takes a text term.',
-    ],
-  };
+/** The group options: none, or one of the three facts a section of reports shares. */
+export function siteReportGroupOptions(t: TFunction): Array<{ value: string; label: string }> {
+  return [
+    { value: 'none', label: t('list.groupNone', { defaultValue: 'Group: None' }) },
+    { value: 'crew', label: t('list.groupCrew', { defaultValue: 'Group: Crew' }) },
+    { value: 'status', label: t('list.groupStatus', { defaultValue: 'Group: Status' }) },
+    { value: 'workOrder', label: t('list.groupWorkOrder', { defaultValue: 'Group: Work order' }) },
+  ];
+}
+
+/** A row's group label for `DataTable.groupBy`; null stays ungrouped. */
+export function siteReportGroupOf(mode: string, r: DsrReportListRow, t: TFunction): string | null {
+  if (mode === 'crew') return r.crew_name;
+  if (mode === 'status') return t(`status:siteReport.${r.status}`);
+  if (mode === 'workOrder') return r.work_order_label;
+  return null;
+}
+
+/**
+ * The chip fields behind `+ Add filter`. The status pills sit in the strip (above); the crew scope is an
+ * ordinary chip, cleared like any other, offered only once the organisation has crews.
+ */
+export function siteReportFilterDefs(
+  t: TFunction,
+  crewOptions: Array<{ value: string; label: string }>,
+): ListFilterDef[] {
+  if (crewOptions.length === 0) return [];
+  return [
+    { key: 'crew', label: t('list.crew', 'Crew'), kind: 'select', options: crewOptions },
+  ];
 }

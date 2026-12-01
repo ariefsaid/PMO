@@ -1211,7 +1211,6 @@
       "deleteTitleNamed": "Hapus {{title}}?"
     },
     "filters": {
-      "allProjects": "Semua proyek",
       "projectLabel": "Filter berdasarkan proyek",
       "unavailableProject": "Proyek tidak tersedia"
     },

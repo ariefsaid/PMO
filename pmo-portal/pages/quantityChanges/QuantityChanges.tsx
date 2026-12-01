@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, DataTable, EntityFormModal, ListState, PageHeader, RecordSection, SelectField, StatusPill, TextArea, TextField, useToast } from '@/src/components/ui';
+import { Button, Checkbox, DataTable, EntityFormModal, ListPage, ListState, RecordSection, StatusPill, TextArea, TextField, useToast } from '@/src/components/ui';
+import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
 import { ExportButton } from '@/src/components/export';
+import { ListFilterChips } from '../lists/ListFilterChips';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -16,14 +18,17 @@ import { ORG_SETTINGS } from '@/src/lib/orgSettingsCatalogue';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import type { OverContractRow } from '@/src/lib/db/quantityChanges';
 import type { RequestStatus } from '@/src/lib/quantityChangeRules';
-import { QCR_STATUSES, quantityChangeListConfig } from './list/quantityChangeListConfig';
+import {
+  QCR_STATUSES, quantityChangeColumns, quantityChangeFilterDefs, quantityChangeGroupOf,
+  quantityChangeGroupOptions, quantityChangeViewOptions,
+} from './list/quantityChangeListConfig';
 import { RaiseQuantityChangeDialog } from './RaiseQuantityChangeDialog';
 
-const STATUSES: RequestStatus[] = QCR_STATUSES;
-
 /**
- * `/quantity-changes` (#2578): what is over its contract quantity on a project, the requests on it, and the organisation's
- * request limit. Reads are RLS-scoped; every action mirrors a qcr_* function (can() is UX only).
+ * `/quantity-changes` (#2578) on the assembled list block (#3278, #3284 phase B): the block draws the header,
+ * the view pills, the chips, the Group control, the Columns chooser, the Export & import menu and "Showing n
+ * of N"; the Over-contract line list (rule 1), the request-limit and reviewer-role settings, and the dialogs
+ * stay page content below. Reads are RLS-scoped; every action mirrors a qcr_* function (can() is UX only).
  */
 const QuantityChanges: React.FC = () => {
   const { t } = useTranslation(['quantityChanges', 'status']);
@@ -31,11 +36,12 @@ const QuantityChanges: React.FC = () => {
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
   const [params, setParams] = useSearchParams();
-  const status = (STATUSES as string[]).includes(params.get('status') ?? '') ? (params.get('status') as RequestStatus) : undefined;
+  const status = (QCR_STATUSES as string[]).includes(params.get('status') ?? '') ? (params.get('status') as RequestStatus) : undefined;
   const projectId = params.get('project') ?? '';
   const page = Math.max(0, Number(params.get('page') ?? '0') || 0);
   const [raiseOpen, setRaiseOpen] = useState(false);
   const [forecastFor, setForecastFor] = useState<OverContractRow | null>(null);
+  const [groupMode, setGroupMode] = useState('none');
 
   const mayRaise = can('create', 'quantityChange', { realRole, currentUserId: userId });
   const mayLimit = can('manage', 'quantityChange', { realRole });
@@ -48,9 +54,10 @@ const QuantityChanges: React.FC = () => {
   const filter = useMemo(() => ({ ...(status ? { status } : {}), ...(projectId ? { projectId } : {}) }), [status, projectId]);
   const list = useQuantityChangeRequests(filter, page);
   const over = useOverContract(projectId || undefined, true);
-  // The list's own description (columns, filters, sort keys, group options, views, export) lives in one module
-  // so the list block (#3278) and this table read the same definition (#3284 phase A).
-  const listConfig = useMemo(() => quantityChangeListConfig({ t, projectOptions }), [t, projectOptions]);
+  // The list's one description (columns, view pills, chip fields, group options) lives in one module so the
+  // block's toolbar and this table read the same definition (#3284).
+  const columns = useMemo(() => quantityChangeColumns(t), [t]);
+  const columnVisibility = useColumnVisibility('quantityChanges', columns, userId ?? undefined);
 
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
@@ -59,29 +66,46 @@ const QuantityChanges: React.FC = () => {
     setParams(next);
   };
 
+  // The read is one page with `hasMore` and no exact total, so "Showing n of N" only speaks when
+  // the page in hand IS the whole list; while more pages exist the pager carries the continuation.
+  const completeOnOnePage = !list.isPending && !list.isError && !!list.data && !list.data.hasMore;
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={t('quantityChanges:title', 'Quantity change requests')}
-        action={(
-          <div className="flex flex-wrap items-center gap-2">
-            <ExportButton
-              rows={list.data?.rows ?? []}
-              columns={listConfig.export.columns}
-              entity={listConfig.export.entity}
-            />
-            {mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
-          </div>
-        )}
-      />
-
-      <div className="flex flex-wrap items-end gap-3">
-        <SelectField compact label={t('quantityChanges:list.project', 'Project')} value={projectId} onChange={(v) => setParam('project', v)}
-          options={[{ value: '', label: t('quantityChanges:list.allProjects', 'All projects') }, ...projectOptions]} />
-        <SelectField compact label={t('quantityChanges:list.status', 'Status')} value={status ?? ''} onChange={(v) => setParam('status', v)}
-          options={[{ value: '', label: t('quantityChanges:list.allStatuses', 'All statuses') }, ...STATUSES.map((s) => ({ value: s, label: t(`status:quantityChange.${s}`) }))]} />
-      </div>
-
+    <ListPage
+      title={t('quantityChanges:title', 'Quantity change requests')}
+      primaryAction={mayRaise ? <Button variant="primary" onClick={() => setRaiseOpen(true)}>{t('quantityChanges:newRequest', 'New request')}</Button> : null}
+      // The read is one page with `hasMore`: there is no export-everything read yet (exception 2).
+      exportImport={{
+        content: <ExportButton rows={list.data?.rows ?? []} columns={columns} entity={t('quantityChanges:title', 'Quantity change requests')} />,
+      }}
+      viewsConfig={{
+        options: quantityChangeViewOptions(t),
+        value: status ?? '',
+        onChange: (next) => setParam('status', next || null),
+        ariaLabel: t('quantityChanges:list.status', 'Status'),
+        semantics: 'toggle',
+      }}
+      filterBuilder={(
+        <ListFilterChips
+          defs={quantityChangeFilterDefs(t, projectOptions)}
+          values={{ project: projectId }}
+          onChange={(next) => setParam('project', next.project || null)}
+          testId="qcr-filter-chips"
+        />
+      )}
+      groupConfig={{
+        label: t('quantityChanges:list.groupBy', { defaultValue: 'Group by' }),
+        value: groupMode,
+        onChange: (next) => setGroupMode(next),
+        options: quantityChangeGroupOptions(t),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={completeOnOnePage && list.data ? { shown: list.data.rows.length, total: list.data.rows.length } : undefined}
+      mobileToolbarTestId="qcr-mobile-toolbar"
+      desktopToolbarTestId="qcr-toolbar-row"
+      mobileCountTestId="qcr-mobile-count"
+    >
+      <div className="space-y-6">
       <RecordSection title={t('quantityChanges:over.title', 'Over contract')} data-testid="qcr-over">
         {!projectId ? (
           <p className="text-muted-foreground">{t('quantityChanges:over.pickProject', 'Choose a project to see its contract lines')}</p>
@@ -146,7 +170,9 @@ const QuantityChanges: React.FC = () => {
                 rowHref={(r) => `/quantity-changes/${r.id}`}
                 onActivate={(r) => navigate(`/quantity-changes/${r.id}`)}
                 rowLabel={(r) => r.work_order_label}
-                columns={listConfig.columns}
+                columns={columns}
+                hiddenColumns={columnVisibility.hiddenColumns}
+                groupBy={groupMode === 'none' ? undefined : (r) => quantityChangeGroupOf(groupMode, r, t) ?? ''}
               />
             </div>
             {(page > 0 || list.data.hasMore) && (
@@ -163,7 +189,8 @@ const QuantityChanges: React.FC = () => {
       {mayLimit && <ApproverRolesSection />}
       {raiseOpen && <RaiseQuantityChangeDialog presetProjectId={projectId || undefined} onClose={() => setRaiseOpen(false)} onCreated={(id) => navigate(`/quantity-changes/${id}`)} />}
       {forecastFor && <ForecastDialog row={forecastFor} onClose={() => setForecastFor(null)} />}
-    </div>
+      </div>
+    </ListPage>
   );
 };
 

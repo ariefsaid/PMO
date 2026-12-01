@@ -3,22 +3,17 @@ import { usePurchaseCaseRead } from '@/src/hooks/usePurchaseCaseRead';
 import { useMayOrderPurchases } from '@/src/hooks/useOrderJobRoles';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ListPage,
-  ViewToggle,
+import { ListPage,
   ListState,
   Button,
   Icon,
-  MobileToolbarDisclosure,
   Card,
   Tabs,
-  Toolbar,
   FigureScope,
   FigureHiddenLine,
-  FilterBar,
-  type FilterBarFilter,
   useUrlFilters,
 } from '@/src/components/ui';
+import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
 import { ExportButton } from '@/src/components/export';
 import { ImportWizard } from '@/src/components/import/ImportWizard';
 import { ProcurementCycleImportWizard } from '@/src/components/import/procurementCycle/ProcurementCycleImportWizard';
@@ -38,8 +33,8 @@ import { useProjects } from '@/src/hooks/useProjects';
 import { trackProcurementDetailOpened, trackFilterApplied, trackEmptyStateSeen } from '@/src/lib/analytics';
 import { useProcurementListScope } from '@/src/hooks/useProcurementListScope';
 import { ProcurementBlock } from '@/src/components/procurement';
-import { COMPANY_LIST_PAGE_SIZE } from '@/src/components/procurement/ProcurementBlock';
 import { ProcurementKpiRow, type ProcurementTab } from './procurement/list/ProcurementKpiRow';
+import { procurementFilterDefs, procurementExportColumns } from './procurement/list/procurementListConfig';
 import { formatDay, formatMoneyLines } from '@/src/lib/format';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
@@ -48,7 +43,6 @@ import ProcurementBoard from '../components/ProcurementBoard';
 import { readProcurementView, writeProcurementView } from '@/src/hooks/useProcurementView';
 import type { ProcurementView } from '@/src/hooks/useProcurementView';
 import { useListWorkingSet } from '@/src/hooks/useListWorkingSet';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { useListReturn } from '@/src/hooks/useListReturn';
 import { ErpOrphansSection } from './procurement/ErpOrphansSection';
 import { needsYou, type NeedsYouResult } from './procurement/blocks/needsYou';
@@ -56,7 +50,6 @@ import type { StageKey } from '@/src/lib/procurement/stage';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { matchesSearch, matchesStage, orphanTotals, shownAmount, totalsByCurrency, type CurrencyTotal, type ProcurementListRole } from '@/src/lib/procurement/listModel';
 import { ProcurementGroupedView } from './procurement/list/ProcurementGroupedView';
-import { procurementListConfig } from './procurement/list/procurementListConfig';
 import { tabId, tabPanelId } from '@/src/components/ui/tabIds';
 
 type StatusFilter = 'All' | 'Needs approval' | 'Open' | 'Ordered' | 'Vendor Invoiced' | 'Paid';
@@ -320,11 +313,12 @@ const ProcurementPage: React.FC = () => {
   }, [openRecord]);
 
   // The list itself renders through ProcurementBlock (which owns the table's columns); this module owns the
-  // page's description of the collection — the export columns, filters, views, sort keys and groups.
+  // page's description of the collection — the export's columns, the chips' fields and the view switch.
   const maySeePrices = useMaySeePrices();
-  const listConfig = useMemo(() => procurementListConfig({
-    t, tProcurement, statusName: statusLabel, rows: all, canApprove, maySeePrices, currentUserId: userId ?? null,
-  }), [t, tProcurement, statusLabel, all, canApprove, maySeePrices, userId]);
+  const exportColumns = useMemo(
+    () => procurementExportColumns(t, statusLabel, maySeePrices),
+    [t, statusLabel, maySeePrices],
+  );
 
   const projectFilters = useMemo(() => distinctOptions(all.map((row) => ({ value: row.project_id, label: row.project ? projectDisplayName(row.project) : null }))), [all]);
   const supplierFilters = useMemo(() => distinctOptions(all.map((row) => ({ value: row.vendor_id, label: row.vendor?.name }))), [all]);
@@ -366,13 +360,11 @@ const ProcurementPage: React.FC = () => {
       ? [{ value: UNCATEGORIZED, label: tProcurement('projectDetail.procurement.uncategorized', 'Uncategorized') }, ...named]
       : named;
   }, [all, tProcurement]);
-  const procurementFilters = useMemo<FilterBarFilter[]>(() => [
-    { key: 'status', label: t('filter.status', 'Status'), kind: 'select', options: statusOptions.filter((option) => option.value !== 'All') },
-    { key: 'project', label: t('filter.project', 'Project'), kind: 'select', options: projectFilters },
-    { key: 'supplier', label: t('filter.supplier', 'Supplier'), kind: 'select', options: supplierFilters },
-    { key: 'raisedBy', label: t('filter.raisedBy', 'Raised by'), kind: 'select', options: raisedByFilters },
-    ...(categoryFilters.length > 0 ? [{ key: 'category', label: tProcurement('projectDetail.procurement.table.category', 'Category'), kind: 'select' as const, options: categoryFilters }] : []),
-  ], [categoryFilters, projectFilters, raisedByFilters, statusOptions, supplierFilters, t, tProcurement]);
+  const filterDefs = useMemo<ListFilterDef[]>(() => procurementFilterDefs({
+    t, tProcurement, statusOptions: statusOptions.filter((option) => option.value !== 'All'),
+    projectOptions: projectFilters, supplierOptions: supplierFilters, raisedByOptions: raisedByFilters,
+    categoryOptions: categoryFilters,
+  }), [categoryFilters, projectFilters, raisedByFilters, statusOptions, supplierFilters, t, tProcurement]);
 
   const filterValues = useMemo(() => ({
     q: urlFilters.values.q,
@@ -383,13 +375,19 @@ const ProcurementPage: React.FC = () => {
     status: statusValue,
   }), [urlFilters.values.category, urlFilters.values.project, urlFilters.values.q, urlFilters.values.raisedBy, urlFilters.values.supplier, statusValue]);
 
-  const handleFilterChange = useCallback((key: string, value: string) => {
-    if (key === 'status') {
-      changeStatusFilter(value);
-    } else {
-      urlFilters.setFilter(key, value);
+  const setMoreOpen = useCallback((open: boolean) => {
+    // The import wizards' project and supplier lists are read when the Export & import menu (their
+    // only entry) first opens.
+    if (open) setReferencesWanted(true);
+  }, []);
+  const onChipChange = useCallback((next: Record<string, string>) => {
+    const status = next.status ?? '';
+    if (status !== statusValue) changeStatusFilter(status);
+    for (const key of ['project', 'supplier', 'raisedBy', 'category'] as const) {
+      const value = next[key] ?? '';
+      if ((urlFilters.values[key] ?? '') !== value) urlFilters.setFilter(key, value);
     }
-  }, [changeStatusFilter, urlFilters]);
+  }, [changeStatusFilter, statusValue, urlFilters]);
   const orphanQuery = useErpOrphans(undefined, { enabled: canViewOrphans });
   const projectQueryForOrphans = useProjects({ enabled: canViewOrphans && tab === 'orphans' });
   const projectNames = useMemo(() => new Map((projectQueryForOrphans.data ?? []).map((project) => [project.id, project.name])), [projectQueryForOrphans.data]);
@@ -411,31 +409,14 @@ const ProcurementPage: React.FC = () => {
   );
   const linkedReady = isEngineer || (!linkedDocuments.isPending && !linkedDocuments.isError && linkedDocuments.data !== undefined);
   const ready = !isPending && !isError && data !== undefined && (tab === 'orphans' || linkedReady);
-  const isDesktop = useIsDesktop();
   const routeViewOptions: Array<{ value: ProcurementRouteView; label: string; icon: 'table' | 'cols' | 'grid' }> = useMemo(() => [
     { value: 'table', label: t('view.table', 'Table'), icon: 'table' },
     { value: 'grouped', label: t('view.grouped', 'Grouped'), icon: 'grid' },
     { value: 'board', label: t('view.board', 'Board'), icon: 'cols' },
   ], [t]);
-  const primaryAction = (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-      {tab !== 'orphans' && ready && isDesktop && <ViewToggle<ProcurementRouteView> options={routeViewOptions} value={currentView} onChange={onViewChange} ariaLabel={t('view.label', 'Procurement view')} />}
-      <MobileToolbarDisclosure
-        label={t('more', 'More')}
-        onOpenChange={(open) => { if (open) setReferencesWanted(true); }}
-        className="relative shrink-0"
-        panelClassName="absolute left-0 right-auto top-full z-30 sm:left-auto sm:right-0 mt-1 flex w-auto min-w-56 flex-col gap-1 rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-md"
-      >
-        {tab !== 'orphans' && <ExportButton rows={filtered} columns={listConfig.export.columns} entity={listConfig.export.entity} label={t('moreTools.exportList', 'Export list')} className="w-full justify-start" />}
-        {canSeeCertificates && <Button variant="outline" onClick={() => navigate('/subcontract-certificates')} className="w-full justify-start"><Icon name="reports" />{t('moreTools.subcontractCertificates', 'Subcontract certificates')}</Button>}
-        {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('bulk')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importProcurements', 'Import procurements')}</Button>}
-        {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('cycle')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importCycle', 'Import cycle data')}</Button>}
-        {userId && canCreate && referencesPending && <div role="status">{t('references.loading', 'Loading references…')}</div>}
-        {userId && canCreate && !referencesPending && referencesError && <div role="status">{t('references.error', "Couldn't refresh references.")} <Button variant="outline" onClick={() => void refreshReferences()}>{t('references.retry', 'Retry references')}</Button></div>}
-      </MobileToolbarDisclosure>
-      {canCreate && <span><Button variant="primary" onClick={() => navigate('/procurement/new')}><Icon name="plus" />{t('newProcurement', 'New procurement')}</Button></span>}
-    </div>
-  );
+  const primaryAction = canCreate ? (
+    <Button variant="primary" onClick={() => navigate('/procurement/new')}><Icon name="plus" />{t('newProcurement', 'New procurement')}</Button>
+  ) : undefined;
 
   useEffect(() => {
     if (ready && all.length === 0 && realRole) {
@@ -464,6 +445,49 @@ const ProcurementPage: React.FC = () => {
       total={ready && tab === 'orphans' ? orphanRows.length : undefined}
       help={help}
       primaryAction={primaryAction}
+      // The whole list is loaded (the block pages it in the browser), so Export list is already complete.
+      exportImport={tab !== 'orphans' ? {
+        icon: 'export' as const,
+        onOpenChange: setMoreOpen,
+        content: (
+          <>
+            <ExportButton rows={filtered} columns={exportColumns} entity="Procurement" label={t('moreTools.exportList', 'Export list')} className="w-full justify-start" />
+            {canSeeCertificates && <Button variant="outline" onClick={() => navigate('/subcontract-certificates')} className="w-full justify-start"><Icon name="reports" />{t('moreTools.subcontractCertificates', 'Subcontract certificates')}</Button>}
+            {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('bulk')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importProcurements', 'Import procurements')}</Button>}
+            {userId && canCreate && <Button variant="outline" disabled={referencesPending || referencesError} onClick={() => void beginImport('cycle')} className="w-full justify-start"><Icon name="upload" />{t('moreTools.importCycle', 'Import cycle data')}</Button>}
+            {userId && canCreate && referencesPending && <div role="status">{t('references.loading', 'Loading references…')}</div>}
+            {userId && canCreate && !referencesPending && referencesError && <div role="status">{t('references.error', "Couldn't refresh references.")} <Button variant="outline" onClick={() => void refreshReferences()}>{t('references.retry', 'Retry references')}</Button></div>}
+          </>
+        ),
+      } : undefined}
+      layouts={tab !== 'orphans' && ready ? {
+        options: routeViewOptions,
+        value: currentView,
+        onChange: onViewChange,
+        ariaLabel: t('view.label', 'Procurement view'),
+      } : undefined}
+      headerSecondaryActions={undefined}
+      searchConfig={tab !== 'orphans' && ready ? {
+        value: search,
+        onChange: (value) => updateQuery({ q: value }),
+        placeholder: t('search.label', 'Search procurements'),
+        ariaLabel: t('search.label', 'Search procurements'),
+        searchSurface: 'procurement-list',
+        module: 'procurement',
+        resultCount: filtered.length,
+      } : undefined}
+      filterBuilder={tab !== 'orphans' && ready ? (
+        <ListFilterChips
+          defs={filterDefs}
+          values={filterValues}
+          onChange={onChipChange}
+          testId="procurement-filter-chips"
+        />
+      ) : undefined}
+      showing={tab !== 'orphans' ? { shown: filtered.length, total: tabRows.length } : undefined}
+      mobileToolbarTestId="procurement-mobile-toolbar"
+      desktopToolbarTestId="procurement-toolbar-row"
+      mobileCountTestId="procurement-mobile-count"
     >
       <div className="space-y-4">
         <FigureHiddenLine />
@@ -484,30 +508,7 @@ const ProcurementPage: React.FC = () => {
           className="mb-0 min-w-0 gap-5"
         />
 
-        {/* #2497: one filter bar, in one place, for all three views (and the same frame as the Projects list). */}
-        {tab !== 'orphans' && ready && (
-          <Toolbar standalone data-testid="list-page-toolbar" className="mb-0">
-            {/* Phone: the header has room only for its actions, so the switcher leads the filter row. */}
-            {!isDesktop && <div className="w-full"><ViewToggle<ProcurementRouteView> options={routeViewOptions} value={currentView} onChange={onViewChange} ariaLabel={t('view.label', 'Procurement view')} /></div>}
-            <FilterBar
-              searchKey="q"
-              searchLabel={t('search.label', 'Search procurements')}
-              searchSurface="procurement-list"
-              module="procurement"
-              filters={procurementFilters}
-              values={filterValues}
-              onChange={handleFilterChange}
-              onClear={clearFilters}
-              shown={filtered.length}
-              // Past one page the table's own foot carries the count ("Showing a–b of n"): one count line.
-              total={currentView === 'table' && filtered.length > COMPANY_LIST_PAGE_SIZE ? undefined : tabRows.length}
-              labels={{
-                all: t('tab.all', 'All'),
-                filters: t('filter.filters', 'Filters'),
-              }}
-            />
-          </Toolbar>
-        )}
+        {/* #2497: one filter row for all three views — now the block's own toolbar above. */}
         {tab !== 'orphans' && ready && selectedStageLabel && currentView !== 'table' && (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">{t('stage.filterActive', { stage: selectedStageLabel, defaultValue: '{{stage}} stage' })}<Button variant="ghost" size="sm" onClick={() => updateQuery({ stage: null })}>{t('clear', 'Clear')}</Button></div>
         )}

@@ -112,7 +112,7 @@ describe('#3284 the Buyer finds, filters and exports on /procurement', () => {
   it('exports the list from the Export & import menu, with the columns the list shows', async () => {
     h.rows = [row()];
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
     const exportItem = await screen.findByRole('button', { name: 'Export list' });
     await userEvent.click(exportItem);
     expect(h.exportXlsx).toHaveBeenCalledTimes(1);

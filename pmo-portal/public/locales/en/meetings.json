@@ -24,6 +24,9 @@
     "clear": "Clear all",
     "showArchived": "Show archived"
   },
+  "group": {
+    "label": "Group by"
+  },
   "list": {
     "loadMore": "Load more",
     "mayBeMissing": "Some matches may be missing. Search again to retry."

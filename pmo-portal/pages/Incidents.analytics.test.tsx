@@ -90,8 +90,8 @@ afterEach(() => {
 describe('Incidents: filter_applied fires on the status SegFilter', () => {
   it('AC: switching to Closed fires filter_applied with the option-set size', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: /^Closed$/ }));
-    expect(analytics.trackFilterApplied).toHaveBeenCalledWith('status', 4, 'incidents');
+    fireEvent.click(screen.getByRole('button', { name: /^Closed$/ }));
+    expect(analytics.trackFilterApplied).toHaveBeenCalledWith('status', 5, 'incidents');
   });
 });
 

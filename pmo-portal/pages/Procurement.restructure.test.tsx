@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { pickOption } from '@/test/pickOption';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -136,7 +136,7 @@ describe('Procurement list restructure', () => {
     const view = renderPage('/procurement');
     // Open the toolbar disclosure, then the bulk import wizard: the opening refresh resolves
     // with the current references.
-    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Export & import' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Import procurements' }));
     expect(await screen.findByText('Choose an .xlsx file')).toBeInTheDocument();
     // The rename lands through a query refresh while the wizard stays open (same ids, new name).
@@ -267,7 +267,7 @@ describe('Procurement list restructure', () => {
   it('#2584 the subcontract certificates are reached from the procurement list, not only from inside a subcontract purchase', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(screen.getAllByRole('button', { name: /^more$/i })[0]);
+    await user.click(screen.getAllByRole('button', { name: /^export & import$/i })[0]);
     await user.click(screen.getByRole('button', { name: 'Subcontract certificates' }));
     expect(screen.getByTestId('route-path')).toHaveTextContent('/subcontract-certificates');
   });
@@ -330,7 +330,7 @@ describe('Procurement list restructure', () => {
     ];
     renderPage('/procurement?tab=all&view=grouped');
 
-    await pickOption('Status', 'Ordered');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Ordered' });
 
     await waitFor(() => expect(screen.queryByText('Request row')).not.toBeInTheDocument());
     expect(screen.getByTestId('route-path')).toHaveTextContent('status=group%3AOrdered');

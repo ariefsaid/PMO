@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -87,17 +87,21 @@ describe('#3284 the Project Manager finds, filters and exports on /meetings', ()
   it('narrows the list by project, and the read follows the choice', async () => {
     h.rows = [meeting('m1', 'Kickoff with Acme'), meeting('m2', 'Supplier dispute call')];
     h.total = 2;
-    renderPage();
-    await userEvent.click(screen.getByRole('combobox', { name: /Filter by project/i }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Harbour Upgrade' }));
+    // The project chip is the block's URL-backed field: the choice rides ?project= and its Clear
+    // all removes it (the popover pick itself is the e2e layer's surface).
+    renderPage('/meetings?project=p1');
     await waitFor(() => expect(h.calls.some((call) => call.projectId === 'p1')).toBe(true));
+    await userEvent.click(within(screen.getByTestId('meetings-filter-chips')).getByRole('button', { name: /Clear all/i }));
+    await waitFor(() => expect(h.calls.at(-1)).not.toMatchObject({ projectId: 'p1' }));
   });
 
   it('exports the meetings on screen as a spreadsheet, carrying the columns the list shows', async () => {
     h.rows = [meeting('m1', 'Kickoff with Acme')];
     h.total = 1;
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    // One Export & import menu in the header; the loaded-rows Export lives inside it.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Export$/ }));
     expect(h.exportXlsx).toHaveBeenCalledTimes(1);
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0] as [unknown[], Array<{ key: string; exportValue?: (r: unknown) => unknown }>, string];
     expect(rows).toHaveLength(1);

@@ -1,17 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
-import { siteReportListConfig, SITE_REPORT_STATUSES } from '../siteReports/list/siteReportListConfig';
-import { procurementListConfig, procurementExportColumns, PROCUREMENT_STATUS_FILTERS } from '../procurement/list/procurementListConfig';
-import { quantityChangeListConfig, QCR_STATUSES } from '../quantityChanges/list/quantityChangeListConfig';
-import { certificateListConfig } from '../subcontractCertificates/list/certificateListConfig';
-import { incidentListConfig, INCIDENT_STATUSES } from '../incidents/list/incidentListConfig';
-import { meetingListConfig } from '../meetings/list/meetingListConfig';
+import {
+  siteReportColumns, siteReportFilterDefs, siteReportGroupOptions, siteReportViewOptions, SITE_REPORT_STATUSES,
+} from '../siteReports/list/siteReportListConfig';
+import { procurementExportColumns, procurementFilterDefs, PROCUREMENT_STATUS_FILTERS } from '../procurement/list/procurementListConfig';
+import {
+  quantityChangeColumns, quantityChangeFilterDefs, quantityChangeGroupOptions, quantityChangeViewOptions, QCR_STATUSES,
+} from '../quantityChanges/list/quantityChangeListConfig';
+import {
+  certificateColumns, certificateGroupOptions, certificateViewOptions, STATUSES as CERTIFICATE_STATUSES,
+} from '../subcontractCertificates/list/certificateListConfig';
+import {
+  incidentColumns, incidentFilterDefs, incidentGroupOptions, incidentViewOptions, INCIDENT_STATUSES,
+} from '../incidents/list/incidentListConfig';
+import {
+  meetingColumns, meetingFilterDefs, meetingGroupOptions, meetingViewOptions,
+} from '../meetings/list/meetingListConfig';
 
 /**
- * #3284 phase A floor: each Delivery list hands the block ONE description of its collection, and that
+ * #3284 phase B floor: each Delivery list hands the block ONE description of its collection, and that
  * description carries everything the page does today (#3277 rule 3). These assertions are the mechanical
- * "nothing is dropped" check — a filter, a view or a column that leaves the config without a stated exception
- * fails here, before the block is wired in phase B.
+ * "nothing is dropped" check — a view pill, a chip field or a column that leaves the page's builders without
+ * a home fails here. (Phase A asserted the same floor against the provisional `DeliveryListConfig`; phase B
+ * holds it against the block's own prop shapes.)
  */
 const t = ((key: string, second?: unknown) => {
   if (typeof second === 'string') return second;
@@ -23,98 +34,88 @@ const t = ((key: string, second?: unknown) => {
 
 const statusName = (status: string) => status;
 
-const procurementRows = [
-  {
-    id: 'p1', title: 'Pumps', status: 'Ordered', total_value: 100, currency: 'USD', project_id: 'pr1',
-    requested_by_id: 'u1', vendor_id: 'v1', created_at: '2026-03-01', updated_at: '2026-03-02',
-    budget_category: null, project: { name: 'Project One' }, vendor: { name: 'Vendor One' },
-    requested_by: { full_name: 'Buyer One' }, purchase_requests: [], purchase_orders: [], procurement_invoices: [], payments: [],
-  },
-] as never[];
+const keys = (columns: Array<{ key: string }>) => columns.map((c) => c.key);
 
-describe('#3284 each delivery list states its whole floor in one config', () => {
-  it('/site-reports keeps its status pills, crew filter, views and loaded export', () => {
-    const config = siteReportListConfig(t, undefined, [{ value: 'c1', label: 'Crew one' }]);
-    expect(config.columns.map((c) => c.key)).toEqual(['workOrder', 'date', 'crew', 'author', 'status']);
-    expect(config.filters.map((f) => f.key)).toEqual(['status', 'crew']);
-    expect(config.filters[0].options.map((o) => o.value)).toEqual(SITE_REPORT_STATUSES);
-    expect(config.views.map((v) => v.key)).toContain('submitted');
-    expect(config.sortKeys.map((s) => s.key)).toEqual(['date', 'workOrder', 'crew', 'author', 'status']);
-    expect(config.groupBy.map((g) => g.key)).toEqual(['crew', 'status', 'workOrder']);
-    expect(config.export.scope).toBe('loaded');
-    expect(config.search.server).toBe(false);
-    expect(config.exceptions.length).toBeGreaterThan(0);
+describe('#3284 each delivery list states its whole floor in one set of builders', () => {
+  it('/site-reports keeps its status pills, crew chip, group options and loaded export columns', () => {
+    expect(keys(siteReportColumns(t, undefined))).toEqual(['workOrder', 'date', 'crew', 'author', 'status']);
+    const viewOptions = siteReportViewOptions(t);
+    expect(viewOptions.map((v) => v.value)).toEqual(['', 'submitted', 'draft', 'returned', 'validated']);
+    expect(viewOptions[0].label).toBe('All reports');
+    const defs = siteReportFilterDefs(t, [{ value: 'c1', label: 'Crew one' }]);
+    expect(defs.map((f) => f.key)).toEqual(['crew']);
+    expect(defs[0].options.map((o) => o.value)).toEqual(['c1']);
+    expect(siteReportGroupOptions(t).map((g) => g.value)).toEqual(['none', 'crew', 'status', 'workOrder']);
+    // An organisation with no crews offers no crew chip.
+    expect(siteReportFilterDefs(t, [])).toEqual([]);
+    expect(SITE_REPORT_STATUSES).toEqual(['draft', 'submitted', 'returned', 'validated']);
   });
 
-  it('/procurement keeps its status segments, four data filters, three layouts of grouping and its complete export', () => {
-    const config = procurementListConfig({
-      t, tProcurement: t, statusName, rows: procurementRows, canApprove: true, maySeePrices: true, currentUserId: 'u1',
+  it('/procurement keeps its five chip fields, the segment-gated status options and its complete export', () => {
+    const defs = procurementFilterDefs({
+      t, tProcurement: t,
+      statusOptions: PROCUREMENT_STATUS_FILTERS.filter((f) => f !== 'All').map((value) => ({ value, label: value })),
+      projectOptions: [{ value: 'pr1', label: 'Project One' }],
+      supplierOptions: [{ value: 'v1', label: 'Vendor One' }],
+      raisedByOptions: [{ value: 'u1', label: 'Buyer One' }],
+      categoryOptions: [{ value: 'materials', label: 'Materials' }],
     });
-    expect(config.filters.map((f) => f.key)).toEqual(['status', 'project', 'supplier', 'raisedBy']);
-    expect(config.filters[0].options.map((o) => o.value)).toEqual(PROCUREMENT_STATUS_FILTERS.filter((f) => f !== 'All'));
-    expect(config.groupBy.map((g) => g.key)).toEqual(['stage', 'vendor', 'project', 'category']);
-    expect(config.views.map((v) => v.key)).toEqual(['all', 'needs-you', 'my-requests']);
+    expect(defs.map((f) => f.key)).toEqual(['status', 'project', 'supplier', 'raisedBy', 'category']);
+    expect(defs[0].options.map((o) => o.value)).toEqual(PROCUREMENT_STATUS_FILTERS.filter((f) => f !== 'All'));
     // The whole list is loaded, so its export already covers every matching row.
-    expect(config.export.scope).toBe('all');
-    expect(config.search.server).toBe(false);
-    expect(procurementExportColumns(t, statusName, true).map((c) => c.key)).toEqual(['request', 'project', 'requester', 'value', 'value-currency', 'lifecycle', 'status', 'external-refs']);
+    expect(keys(procurementExportColumns(t, statusName, true))).toEqual(['request', 'project', 'requester', 'value', 'value-currency', 'lifecycle', 'status', 'external-refs']);
   });
 
-  it('/procurement hides the approver-only segment and the money column from a role that may not see them', () => {
-    const config = procurementListConfig({
-      t, tProcurement: t, statusName, rows: procurementRows, canApprove: false, maySeePrices: false, currentUserId: null,
+  it('/procurement hides the money column from a role that may not see it, and an empty category set adds no field', () => {
+    const defs = procurementFilterDefs({
+      t, tProcurement: t,
+      statusOptions: [{ value: 'Open', label: 'Open' }],
+      projectOptions: [], supplierOptions: [], raisedByOptions: [], categoryOptions: [],
     });
-    expect(config.filters[0].options.map((o) => o.value)).not.toContain('Needs approval');
-    expect(config.views.map((v) => v.key)).toEqual(['all', 'needs-you']);
-    expect(procurementExportColumns(t, statusName, false).map((c) => c.key)).not.toContain('value');
+    expect(defs.map((f) => f.key)).toEqual(['status', 'project', 'supplier', 'raisedBy']);
+    expect(keys(procurementExportColumns(t, statusName, false))).not.toContain('value');
   });
 
-  it('/quantity-changes keeps all eight states, the project filter and the paged export', () => {
-    const config = quantityChangeListConfig({ t, projectOptions: [{ value: 'pr1', label: 'Project One' }] });
-    expect(config.columns.map((c) => c.key)).toEqual(['workOrder', 'date', 'lines', 'author', 'status']);
-    expect(config.filters.map((f) => f.key)).toEqual(['status', 'project']);
-    expect(config.filters[0].options.map((o) => o.value)).toEqual(QCR_STATUSES);
-    expect(config.groupBy.map((g) => g.key)).toEqual(['status', 'workOrder', 'author']);
-    expect(config.export.scope).toBe('loaded');
-    expect(config.search.server).toBe(false);
-    // The Over-contract table is a line list (rule 1) and the two Admin sections are settings, both stated.
-    expect(config.exceptions.join(' ')).toContain('line list');
-    expect(config.exceptions.join(' ')).toContain('settings');
+  it('/quantity-changes keeps all eight states, the project chip, the groups and the loaded export', () => {
+    expect(keys(quantityChangeColumns(t))).toEqual(['workOrder', 'date', 'lines', 'author', 'status']);
+    const viewOptions = quantityChangeViewOptions(t);
+    expect(viewOptions.map((v) => v.value)).toEqual(['', ...QCR_STATUSES]);
+    expect(viewOptions[1].value).toBe('pending_approval');
+    expect(quantityChangeFilterDefs(t, [{ value: 'pr1', label: 'Project One' }]).map((f) => f.key)).toEqual(['project']);
+    expect(quantityChangeGroupOptions(t).map((g) => g.value)).toEqual(['none', 'status', 'workOrder', 'author']);
   });
 
-  it('/subcontract-certificates keeps the six columns and its seven states', () => {
+  it('/subcontract-certificates keeps the six columns, its six states and the two groups', () => {
     const vendorName = new Map([['v1', 'Sub One']]);
-    const config = certificateListConfig(t, vendorName);
-    expect(config.columns.map((c) => c.key)).toEqual(['period', 'vendor', 'status', 'gross', 'backcharge', 'net']);
-    expect(config.filters.map((f) => f.key)).toEqual(['status']);
-    expect(config.groupBy.map((g) => g.key)).toEqual(['status', 'vendor']);
-    expect(config.views.map((v) => v.key)).toEqual(['all', 'to-prepare', 'waiting-approval']);
-    expect(config.export.scope).toBe('loaded');
-    expect(config.exceptions.join(' ')).toContain('rate card is a line list');
+    expect(keys(certificateColumns(t, vendorName))).toEqual(['period', 'vendor', 'status', 'gross', 'backcharge', 'net']);
+    const viewOptions = certificateViewOptions(t);
+    expect(viewOptions.map((v) => v.value)).toEqual(['', ...CERTIFICATE_STATUSES]);
+    expect(viewOptions[1].label).toBe('Draft');
+    expect(certificateGroupOptions(t).map((g) => g.value)).toEqual(['none', 'status', 'vendor']);
   });
 
-  it('/incidents keeps server search and the export of every matching row', () => {
-    const config = incidentListConfig({ t, tStatus: t, assigneeName: new Map([['u1', 'Ana']]), currentUserId: 'u1' });
-    expect(config.columns.map((c) => c.key)).toEqual(['type', 'severity', 'status', 'assignee', 'incident_date', 'location']);
-    expect(config.filters.map((f) => f.key)).toEqual(['status', 'due', 'project']);
-    expect(config.filters[0].options.map((o) => o.value)).toEqual(INCIDENT_STATUSES);
-    expect(config.views.map((v) => v.key)).toEqual(['all', 'mine', 'overdue', 'closed']);
-    expect(config.search.server).toBe(true);
-    expect(config.export.scope).toBe('all');
+  it('/incidents keeps the server search surface, the overdue pill, the project chip and the workflow-order sorts', () => {
+    const assigneeName = new Map([['u1', 'Ana']]);
+    expect(keys(incidentColumns({ t, tStatus: t, assigneeName }))).toEqual(['type', 'severity', 'status', 'assignee', 'incident_date', 'location']);
+    const viewOptions = incidentViewOptions(t, t);
+    expect(viewOptions.map((v) => v.value)).toEqual(['', ...INCIDENT_STATUSES, 'overdue']);
+    expect(viewOptions[4].label).toBe('Overdue');
+    expect(incidentFilterDefs(t, [{ value: 'pr1', label: 'Project One' }]).map((f) => f.key)).toEqual(['project']);
+    expect(incidentGroupOptions(t).map((g) => g.value)).toEqual(['none', 'status', 'severity', 'assignee']);
+    // The severity and status headers sort by the workflow's own order, not alphabetically.
+    const severity = incidentColumns({ t, tStatus: t, assigneeName }).find((c) => c.key === 'severity');
+    expect(severity?.sortValue?.({ severity: 'Critical' })).toBeGreaterThan(severity?.sortValue?.({ severity: 'Low' }) ?? 0);
   });
 
-  it('/meetings keeps its server search, the archived dataset switch and the loaded export', () => {
-    const config = meetingListConfig({
-      t, tMeetings: t, projectOptions: [{ value: 'pr1', label: 'Project One' }], currentUserId: 'u1',
-    });
-    expect(config.columns.map((c) => c.key)).toEqual(['title', 'occurred_at', 'project', 'location']);
-    expect(config.filters.map((f) => f.key)).toEqual(['project', 'archived']);
-    expect(config.filters[1].options.map((o) => o.value)).toEqual(['1']);
-    expect(config.groupBy.map((g) => g.key)).toEqual(['project', 'month']);
-    expect(config.views.map((v) => v.key)).toEqual(['all', 'mine', 'archived']);
-    expect(config.search.server).toBe(true);
-    // The read is cursor-paged: export covers the rows loaded, and that is stated.
-    expect(config.export.scope).toBe('loaded');
-    expect(config.exceptions.join(' ')).toContain('cursor-paged');
+  it('/meetings keeps its server search surface, the archived dataset pill, the project chip and the groups', () => {
+    expect(keys(meetingColumns(t, t))).toEqual(['title', 'occurred_at', 'project', 'location']);
+    const viewOptions = meetingViewOptions(t, t);
+    expect(viewOptions.map((v) => v.value)).toEqual(['', 'archived']);
+    expect(viewOptions[1].label).toBe('Archived');
+    expect(meetingFilterDefs(t, [{ value: 'pr1', label: 'Project One' }], '', true).map((f) => f.key)).toEqual(['project']);
+    expect(meetingGroupOptions(t).map((g) => g.value)).toEqual(['none', 'project', 'month']);
+    // A ?project= naming no project stays the active choice: the chip offers it as unavailable.
+    const gone = meetingFilterDefs(t, [], 'gone', true);
+    expect(gone[0].options.map((o) => o.label)).toEqual(['Unavailable project']);
   });
 });

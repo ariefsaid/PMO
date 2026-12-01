@@ -67,20 +67,24 @@ describe('#3284 the Finance Officer finds, filters and exports on /subcontract-c
     renderPage();
     expect(screen.getAllByRole('link', { name: 'Mar 2026' })).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'New certificate' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    // One Export & import menu in the page header (the certificates tab's own export).
+    expect(screen.getByRole('button', { name: /export & import/i })).toBeInTheDocument();
   });
 
   it('narrows the list by status, and the read follows the choice', async () => {
     h.rows = [row('c1', 'draft')];
     renderPage();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'submitted');
+    // The status pills are the block's toggle strip on the certificates tab.
+    await userEvent.click(screen.getByRole('button', { name: 'Submitted' }));
     await waitFor(() => expect(h.certificateArgs).toMatchObject({ status: 'submitted', offset: 0 }));
   });
 
   it('exports the certificates on screen as a spreadsheet, carrying the columns the list shows', async () => {
     h.rows = [row('c1', 'draft')];
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    // One Export & import menu in the header; the loaded-rows Export lives inside it.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Export$/ }));
     expect(h.exportXlsx).toHaveBeenCalledTimes(1);
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0] as [unknown[], Array<{ key: string; exportValue?: (r: unknown) => unknown }>, string];
     expect(rows).toHaveLength(1);

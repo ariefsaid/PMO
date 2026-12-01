@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { pickOption } from '@/test/pickOption';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/ui';
 import Procurement from './Procurement';
@@ -103,7 +104,7 @@ describe('Procurement: filter_applied fires on the grouped-view status filter', 
   it('AC: switching to Paid fires filter_applied with the option-set size', async () => {
     vi.useRealTimers();
     renderPage();
-    await pickOption('Status', 'Paid');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Paid' });
     expect(analytics.trackFilterApplied).toHaveBeenCalledWith('status', expect.any(Number), 'procurement');
   });
 });

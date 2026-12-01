@@ -1,49 +1,50 @@
 import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   ListPage,
-  FilterBar,
   ListState,
   DataTable,
-  StatusPill,
   ConfirmDialog,
   useToast,
   Button,
   Icon,
-  type Column,
   type RowMenuItem,
-  type FilterBarFilter,
 } from '@/src/components/ui';
+import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
 import { ExportAllButton } from '@/src/components/export';
+import { ListFilterChips } from './lists/ListFilterChips';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { useAuth } from '@/src/auth/useAuth';
 import { useIncidentsPage, useIncidentsExportAll, useIncidentMutations, useAssigneeOptions } from '@/src/hooks/useIncidents';
+import { useProjectOptions } from '@/src/hooks/useFkOptions';
 import { useIssueClosingReportSettings } from '@/src/hooks/useIssueClosingReport';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { trackFilterApplied } from '@/src/lib/analytics';
-import { INCIDENTS_PAGE_SIZE, type IncidentRow, type IncidentStatus } from '@/src/lib/db/incidents';
-import { formatDay } from '@/src/lib/format';
-import { severityVariant } from '@/src/lib/status/statusVariants';
-import { statusLabel } from '@/src/lib/status/statusMap';
-import { NEXT_STATUS, transitionCopy as getTransitionCopy, severityLabel, type AdvanceStatus } from '@/src/lib/incidents/transitions';
-import { isIncidentOverdue, needsCloseProof } from '@/src/lib/incidents/overdue';
+import { INCIDENTS_PAGE_SIZE, type IncidentRow } from '@/src/lib/db/incidents';
+import { NEXT_STATUS, transitionCopy as getTransitionCopy, type AdvanceStatus } from '@/src/lib/incidents/transitions';
+import { needsCloseProof } from '@/src/lib/incidents/overdue';
 import { IncidentFormModal } from '@/components/IncidentFormModal';
+import {
+  incidentColumns, incidentFilterDefs, incidentGroupOf, incidentGroupOptions, incidentViewOptions,
+} from './incidents/list/incidentListConfig';
 
-/** Status filter segments: All + the three incident_status enum values. */
-type StatusFilter = 'All' | IncidentStatus;
-const STATUS_FILTERS: StatusFilter[] = ['All', 'Open', 'Investigating', 'Closed'];
+/**
+ * `/incidents` on the assembled list block (#3278, #3284 phase B): the block draws the header, the search, the
+ * view pills, the chips, the Group control, the Columns chooser, "Showing n of N" and the pager; this module
+ * keeps the page's own reads, row actions and states. RLS scopes the row set; `can()` is UX only.
+ */
 
-// Severity (`severityVariant`) and workflow status (`workflowVariant`) tints come
-// from the single status registry (`src/lib/status/statusVariants.ts`). Per the
-// Freed-Blue Status Rule, Low = neutral, Medium/High = amber `warn`, Critical = red
-// `lost`; Open = neutral grey `progress` (NOT the action-blue), Investigating =
-// `progress`, Closed = neutral. The distinct LABEL carries identity (never colour-only).
+// Severity (`severityVariant`) tints come from the single status registry (`src/lib/status/statusVariants.ts`).
+// Per the Freed-Blue Status Rule, Low = neutral, Medium/High = amber `warn`, Critical = red `lost`; Open =
+// neutral grey `progress` (NOT the action-blue), Investigating = `progress`, Closed = neutral. The distinct
+// LABEL carries identity (never colour-only).
 //
 // The workflow transition machinery (NEXT_STATUS / TRANSITION_COPY) lives in the shared
-// `src/lib/incidents/transitions.ts` so the list and the `/incidents/:id` detail page (CW-4a)
-// advance the lifecycle the same way; the File/Edit form is the shared `IncidentFormModal`.
+// `src/lib/incidents/transitions.ts` so the list and the `/incidents/:id` detail page (CW-4a) advance the
+// lifecycle the same way; the File/Edit form is the shared `IncidentFormModal`.
 
 /** Pending status transition (drives the confirm dialog). */
 interface TransitionTarget {
@@ -51,11 +52,15 @@ interface TransitionTarget {
   to: AdvanceStatus;
 }
 
+/** The pill strip's option count, for the `filter_applied` analytics payload (2026-07-13 wiring plan). */
+const VIEW_PILL_COUNT = 5;
+
 const Incidents: React.FC = () => {
   const { t: tStatus } = useTranslation('status');
   const { t } = useTranslation('incidents');
   const may = usePermission();
   const { realRole } = useEffectiveRole();
+  const { currentUser } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { create, update, transition, remove } = useIncidentMutations();
@@ -66,13 +71,13 @@ const Incidents: React.FC = () => {
   // R2: page joins q/status in the URL so Back/refresh return to the same page; page 1 (the
   // default) stays out of the URL. Filter resets ride the filter's own history entry (replace)
   // and batch with the filter write — react-router 8 does not queue same-tick param writes.
-  const { values, setFilter, setFilters, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'status', 'due', 'page', 'project'], { page: '' });
-  const statusFilter = values.status as IncidentStatus | '';
+  const { values, setFilters, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'status', 'due', 'page', 'project'], { page: '' });
+  const statusFilter = values.status as IncidentRow['status'] | '';
   const search = values.q;
   const overdueOnly = values.due === 'overdue';
   const page = Math.max(1, Number.parseInt(values.page || '1', 10) || 1);
-  const setPage = (next: number, options?: { replace?: boolean }) =>
-    setFilter('page', next > 1 ? String(next) : '', options);
+  const setPage = useCallback((next: number, options?: { replace?: boolean }) =>
+    setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
 
   const { list, allTotal } = useIncidentsPage({
     page,
@@ -99,6 +104,7 @@ const Incidents: React.FC = () => {
   const [formTarget, setFormTarget] = useState<{ incident: IncidentRow | null } | null>(null);
   const [transitionTarget, setTransitionTarget] = useState<TransitionTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IncidentRow | null>(null);
+  const [groupMode, setGroupMode] = useState('none');
 
   // ANY member may file (reporter server-stamped). Manager-only investigate/close + edit.
   const canCreate = may('create', 'incident');
@@ -116,63 +122,29 @@ const Incidents: React.FC = () => {
         ? 'empty'
         : undefined;
 
-  const columns: Column<IncidentRow>[] = [
-    {
-      key: 'type',
-      header: t('col.incident', 'Incident'),
-      cell: (i) => (
-        <span className="truncate font-semibold" title={i.description ?? i.type}>
-          {t(`type.${i.type}`, i.type)}
-        </span>
-      ),
-      exportValue: (i) => i.type,
-    },
-    {
-      key: 'severity',
-      header: t('col.severity', 'Severity'),
-      cell: (i) => <StatusPill variant={severityVariant(i.severity)}>{severityLabel(t, i.severity)}</StatusPill>,
-      exportValue: (i) => i.severity,
-    },
-    {
-      key: 'status',
-      header: t('col.status', 'Status'),
-      cell: (i) => (
-        <span className="flex flex-wrap items-center gap-1">
-          <StatusPill record="incident" state={i.status} />
-          {isIncidentOverdue(i) && <StatusPill variant="lost">{t('overdue', 'Overdue')}</StatusPill>}
-        </span>
-      ),
-      exportValue: (i) => i.status,
-    },
-    {
-      key: 'assignee',
-      header: t('col.assignee', 'Person in charge'),
-      cell: (i) => <span className="truncate text-muted-foreground">{i.assignee_id ? assigneeOptions?.find((o) => o.value === i.assignee_id)?.label ?? '…' : '—'}</span>,
-      exportValue: (i) => assigneeOptions?.find((o) => o.value === i.assignee_id)?.label ?? '',
-      colClassName: 'hidden md:table-cell',
-    },
-    {
-      key: 'incident_date',
-      header: t('col.date', 'Date'),
-      kind: 'date',
-      cell: (i) => <span className="tabular text-muted-foreground">{formatDay(i.incident_date)}</span>,
-      exportValue: (i) => i.incident_date,
-      colClassName: 'hidden sm:table-cell',
-    },
-    {
-      key: 'location',
-      header: t('col.location', 'Location'),
-      cell: (i) => (
-        <span className="truncate text-muted-foreground" title={i.location ?? ''}>
-          {i.location || '—'}
-        </span>
-      ),
-      exportValue: (i) => i.location ?? '',
-      colClassName: 'hidden lg:table-cell',
-    },
-  ];
+  const assigneeName = useMemo(
+    () => new Map((assigneeOptions ?? []).map((option) => [option.value, option.label])),
+    [assigneeOptions],
+  );
+  const columns = useMemo(() => incidentColumns({ t, tStatus, assigneeName }), [t, tStatus, assigneeName]);
+  const columnVisibility = useColumnVisibility('incidents', columns, currentUser?.id);
 
-  const rowMenu = (i: IncidentRow): RowMenuItem[] => {
+  const projectOptions = useProjectOptions();
+  const filterDefs = useMemo(() => incidentFilterDefs(t, projectOptions.data ?? []), [t, projectOptions.data]);
+
+  // One active view: a workflow state, the overdue segment, or the whole list. The strip's pill
+  // writes its own URL key and clears the others — the read carries one narrowing at a time.
+  const viewValue = statusFilter || (overdueOnly ? 'overdue' : '');
+  const onViewChange = useCallback((next: string) => {
+    const status = next === 'overdue' ? '' : next;
+    const due = next === 'overdue' ? 'overdue' : '';
+    // One batched write (react-router 8 does not queue same-tick setSearchParams calls): the
+    // new pill pushes its own history entry and the reset to page 1 rides along.
+    setFilters({ status, due, page: '' });
+    trackFilterApplied('status', VIEW_PILL_COUNT, 'incidents');
+  }, [setFilters]);
+
+  const rowMenu = useCallback((i: IncidentRow): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
     const next = NEXT_STATUS[i.status];
     if (canTransition && next) {
@@ -185,14 +157,14 @@ const Incidents: React.FC = () => {
     if (canEdit) items.push({ label: t('action.edit', 'Edit'), onClick: () => setFormTarget({ incident: i }) });
     if (canDelete) items.push({ label: t('action.delete', 'Delete'), onClick: () => setDeleteTarget(i), danger: true });
     return items;
-  };
+  }, [canTransition, canEdit, canDelete, navigate, t]);
 
   // A row only carries a menu when THIS row has at least one permitted action;
   // a Closed incident for a non-Admin manager has none → no empty `⋯`.
-  const rowMenuOrNone = (i: IncidentRow): RowMenuItem[] | undefined => {
+  const rowMenuOrNone = useCallback((i: IncidentRow): RowMenuItem[] | undefined => {
     const items = rowMenu(i);
     return items.length ? items : undefined;
-  };
+  }, [rowMenu]);
 
   const onTransitionConfirm = async () => {
     if (!transitionTarget) return;
@@ -227,38 +199,10 @@ const Incidents: React.FC = () => {
 
   const transitionCopy = transitionTarget ? getTransitionCopy(t, transitionTarget.to) : null;
 
-  const filters: FilterBarFilter[] = useMemo(() => [
-    {
-      key: 'status',
-      label: t('filterByStatus', 'Filter by status'),
-      kind: 'segment',
-      semantics: 'tabs',
-      options: ['Open', 'Investigating', 'Closed'].map((s) => ({
-        value: s,
-        label: statusLabel('incident', s as IncidentStatus, tStatus),
-      })),
-    },
-    {
-      key: 'due',
-      label: t('filterByDue', 'Filter by due time'),
-      kind: 'segment',
-      semantics: 'toggle',
-      options: [{ value: 'overdue', label: t('overdue', 'Overdue') }],
-    },
-  ], [tStatus, t]);
-
-  const handleFilterChange = (key: string, value: string) => {
-    // One batched write (react-router 8 does not queue same-tick setSearchParams calls): the
-    // new filter value pushes its own history entry and the reset to page 1 rides along.
-    setFilters({ [key]: value, page: '' });
-    if (key === 'status') {
-      trackFilterApplied('status', STATUS_FILTERS.length, 'incidents');
-    }
-  };
-
   return (
     <ListPage
       title={t('title', 'Incidents')}
+      count={allTotal}
       primaryAction={
         closingReportSettings?.enabled ? (
           <div className="flex items-center gap-2">
@@ -284,48 +228,55 @@ const Incidents: React.FC = () => {
           </Button>
         ) : null
       }
-      filters={
-        state !== 'loading' && (
-          <FilterBar
-            searchKey="q"
-            searchLabel={t('search', 'Search incidents')}
-            // search_used analytics (2026-07-13 wiring plan): c002a54a4's FilterBar adoption
-            // dropped these two props; restored so the incidents search reports again.
-            searchSurface="incidents-list"
-            module="incidents"
-            filters={filters}
-            values={{ ...values, q: searchInput }}
-            onChange={(key, value) => key === 'q' ? setSearch(value) : handleFilterChange(key, value)}
-            onClear={() => {
-              // clear() removes every URL key including `page`, so the reset is implied.
-              clear();
-            }}
-            shown={data ? total : 0}
-            total={data ? (allTotal ?? total) : 0}
-          />
-        )
-      }
-      exportAction={
-        state !== 'loading' && (
-          // #1991: the page holds ONE server page; Export still delivers EVERY incident matching
-          // the current status/search, read at click time.
+      // #1991: the page holds ONE server page; Export still delivers EVERY incident matching
+      // the current status/search, read at click time.
+      exportImport={{
+        content: (
           <ExportAllButton
             entity="Incidents"
             columns={columns}
             hasRows={total > 0}
             fetchRows={() => exportAll.mutateAsync({ status: statusFilter || undefined, search: searchInput.trim() || undefined, overdue: overdueOnly || undefined, projectId: values.project || undefined })}
           />
-        )
-      }
-    >
-      {values.project && (
-        <div className="mb-4 flex items-center justify-between gap-3 text-control">
-          <span>{t('projectScope', 'Project incidents')}</span>
-          <Button variant="ghost" size="sm" onClick={() => setFilters({ project: '', page: '' })}>
-            {t('allIncidents', 'All incidents')}
-          </Button>
-        </div>
+        ),
+      }}
+      searchConfig={{
+        value: searchInput,
+        onChange: setSearch,
+        placeholder: t('search', 'Search incidents'),
+        ariaLabel: t('search', 'Search incidents'),
+        // search_used analytics (2026-07-13 wiring plan): the SearchMini reports through the block.
+        searchSurface: 'incidents-list',
+        module: 'incidents',
+        resultCount: total,
+      }}
+      viewsConfig={{
+        options: incidentViewOptions(t, tStatus),
+        value: viewValue,
+        onChange: onViewChange,
+        ariaLabel: t('filterByStatus', 'Filter by status'),
+        semantics: 'toggle',
+      }}
+      filterBuilder={(
+        <ListFilterChips
+          defs={filterDefs}
+          values={{ project: values.project }}
+          onChange={(next) => setFilters({ project: next.project ?? '', page: '' })}
+          testId="incidents-filter-chips"
+        />
       )}
+      groupConfig={{
+        label: t('groupBy.label', { defaultValue: 'Group by' }),
+        value: groupMode,
+        onChange: (next) => setGroupMode(next),
+        options: incidentGroupOptions(t),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={{ shown: total, total: allTotal }}
+      mobileToolbarTestId="incidents-mobile-toolbar"
+      desktopToolbarTestId="incidents-toolbar-row"
+      mobileCountTestId="incidents-mobile-count"
+    >
       {/* Body */}
       {state === 'loading' && (
         <div className="rounded-lg border border-border bg-card">
@@ -363,7 +314,8 @@ const Incidents: React.FC = () => {
         <DataTable<IncidentRow>
           rows={rows ?? []}
           columns={columns}
-          rowKey={(i) => i.id}
+          hiddenColumns={columnVisibility.hiddenColumns}
+          groupBy={groupMode === 'none' ? undefined : (i) => incidentGroupOf(groupMode, i, tStatus, assigneeName) ?? ''}
           // CW-4a: rows now OPEN the routable `/incidents/:id` detail page (they were inert — a
           // functional dead-end). Create/edit-in-modal are unchanged; only the row-open behavior
           // is added. RLS scopes which records the detail page can read.
@@ -371,25 +323,14 @@ const Incidents: React.FC = () => {
           rowHref={(i) => `/incidents/${i.id}`}
           rowLabel={(i) => t('openRow', 'Open {{type}}', { type: i.type })}
           rowMenu={canRowWrite ? rowMenuOrNone : undefined}
+          pagination={total > INCIDENTS_PAGE_SIZE ? { page, pageSize: INCIDENTS_PAGE_SIZE, onPageChange: setPage } : undefined}
+          total={total > INCIDENTS_PAGE_SIZE ? total : undefined}
           state={(rows ?? []).length === 0 ? 'empty' : undefined}
           emptyTitle={t('empty.noMatchTitle', 'No incidents match your filters')}
           emptySub={t('empty.noMatchSub', 'Try a different status or clear the search.')}
           emptyAction={{ label: t('action.clearFilters', 'Clear filters'), onClick: () => clear() }}
-        tableId="incidents-table" />
-      )}
-
-      {state === undefined && total > INCIDENTS_PAGE_SIZE && (
-        <nav aria-label={t('pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">
-          <span>{t('pager.range', '{{from}}–{{to}} of {{total}}', { from: (page - 1) * INCIDENTS_PAGE_SIZE + 1, to: Math.min(page * INCIDENTS_PAGE_SIZE, total), total })}</span>
-          <span className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label={t('pager.prev', 'Previous page')}>
-              <Icon name="back" aria-hidden="true" />
-            </Button>
-            <Button variant="outline" size="sm" disabled={page >= lastPage} onClick={() => setPage(page + 1)} aria-label={t('pager.next', 'Next page')}>
-              <Icon name="chev" aria-hidden="true" />
-            </Button>
-          </span>
-        </nav>
+          tableId="incidents"
+        />
       )}
 
       {/* File / edit incident modal */}

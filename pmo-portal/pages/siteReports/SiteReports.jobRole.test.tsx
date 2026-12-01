@@ -76,17 +76,18 @@ describe('#3284 the Quantity Surveyor finds, filters and exports on /site-report
 
   it('narrows the list by status and by crew, and the read follows the choice', async () => {
     h.rows = [row('a', 'submitted', 'Pipe crew'), row('b', 'draft')];
-    renderPage();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'submitted');
-    await waitFor(() => expect(h.calls.at(-1)).toEqual([{ status: 'submitted' }, 0]));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Crew' }), 'c1');
+    renderPage('/site-reports?crew=c1');
+    // The status pills are the block's toggle strip; the crew chip rides the address.
+    await userEvent.click(screen.getByRole('button', { name: 'Waiting to validate' }));
     await waitFor(() => expect(h.calls.at(-1)).toEqual([{ status: 'submitted', crewId: 'c1' }, 0]));
   });
 
   it('exports the reports on screen as a spreadsheet, carrying the columns the list shows', async () => {
     h.rows = [row('a', 'submitted', 'Pipe crew'), row('b', 'draft')];
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    // One Export & import menu in the header; the loaded-rows Export lives inside it.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Export$/ }));
     expect(h.exportXlsx).toHaveBeenCalledTimes(1);
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0] as [unknown[], Array<{ key: string; exportValue?: (r: unknown) => unknown }>, string];
     expect(rows).toHaveLength(2);

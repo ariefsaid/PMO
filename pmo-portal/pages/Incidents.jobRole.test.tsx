@@ -85,7 +85,8 @@ describe('#3284 the Safety Officer finds, filters and exports on /incidents', ()
   it('narrows the list by status and by overdue, and the read follows the choice', async () => {
     h.rows = [incident('i1', 'Open')];
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: 'Open' }));
+    // The block's view pills are toggle buttons (no tabpanel behind them).
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() => expect(h.pageCalls.at(-1)).toMatchObject({ status: 'Open' }));
     await userEvent.click(screen.getByRole('button', { name: 'Overdue' }));
     await waitFor(() => expect(h.pageCalls.at(-1)).toMatchObject({ overdue: true }));
@@ -94,7 +95,9 @@ describe('#3284 the Safety Officer finds, filters and exports on /incidents', ()
   it('exports every matching incident (not just the page on screen), with the columns the list shows', async () => {
     h.rows = [incident('i1', 'Open')];
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    // One Export & import menu in the header; the server-side Export lives inside it.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Export$/ }));
     // The server-side read carries the current filters; the export then writes every row it returned.
     await waitFor(() => expect(h.exportAll).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
