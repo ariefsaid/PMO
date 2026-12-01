@@ -63,6 +63,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   h.role = 'Engineer';
+  h.may = () => true;
   h.master.listItemsPage.mockResolvedValue({ rows: [item], total: 1 });
   h.master.listMaterialCategories.mockResolvedValue([{ id: 'c1', code: 'CIVIL', name: 'Civil' }]);
   h.master.listItems.mockResolvedValue([item]);
