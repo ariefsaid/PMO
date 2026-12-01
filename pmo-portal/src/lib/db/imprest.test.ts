@@ -157,6 +157,19 @@ describe('AC-IMP-080 reads', () => {
     expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
     expect(h.calls.eq).toContainEqual(['custodian_id', 'u1']);
   });
+  it('AC-3287 selects the related text fields used by project and custodian search', async () => {
+    h.result.value = { data: [], error: null };
+    await dal.listFloats(1, { search: 'Harbour' });
+    expect(String(h.calls.select[0])).toContain('project_match:projects(name)');
+    expect(String(h.calls.select[0])).toContain('custodian_match:profiles!imprest_floats_custodian_id_fkey(full_name)');
+
+    h.calls.select.length = 0;
+    h.result.value = { count: 0, error: null } as never;
+    await dal.countFloats({ search: 'Harbour' });
+    const countColumns = (h.calls.select[0] as unknown[])[0];
+    expect(String(countColumns)).toContain('project_match:projects(name)');
+    expect(String(countColumns)).toContain('custodian_match:profiles!imprest_floats_custodian_id_fkey(full_name)');
+  });
   it('AC-3287 reads the full filtered export by a stable id keyset and returns newest rows first', async () => {
     h.result.value = { data: [
       { id: 'f1', created_at: '2026-11-01T00:00:00Z' },
