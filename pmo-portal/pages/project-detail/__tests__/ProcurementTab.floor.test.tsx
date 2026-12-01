@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
 import ProcurementTab from '../tabs/ProcurementTab';
 
@@ -48,9 +48,14 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: auth
 
 const renderTab = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
-    <MemoryRouter><ToastProvider><ProcurementTab projectId="p1" /></ToastProvider></MemoryRouter>
+    <MemoryRouter><ToastProvider><ProcurementTab projectId="p1" /><RouteProbe /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );
+
+const RouteProbe: React.FC = () => {
+  const location = useLocation();
+  return <output data-testid="route">{`${location.pathname}${location.search}`}</output>;
+};
 
 beforeEach(() => {
   procState.data = [
@@ -110,5 +115,14 @@ describe('ProcurementTab floor', () => {
     expect(screen.getByRole('button', { name: 'Export list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import procurements' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Import cycle data' })).toBeInTheDocument();
+  });
+
+  it('AC-3283 keeps the project on the empty-state create action', async () => {
+    procState.data = [];
+    renderTab();
+
+    await userEvent.click(screen.getByRole('button', { name: 'New procurement' }));
+
+    expect(screen.getByTestId('route')).toHaveTextContent('/procurement/new?project=p1');
   });
 });
