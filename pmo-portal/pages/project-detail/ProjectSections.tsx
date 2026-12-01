@@ -171,7 +171,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
 /** One area's working surface, identical in every layout. */
 const AreaContent: React.FC<{ project: ProjectWithRefs; area: Exclude<Area, 'overview'>; onCountChange?: (count: number | null) => void }> = ({ project, area, onCountChange }) => {
   switch (area) {
-    case 'orders': return <OrdersTab projectId={project.id} projectCurrency={project.currency} projectManagerId={project.project_manager_id} />;
+    case 'orders': return <OrdersTab projectId={project.id} />;
     case 'budget': return <BudgetTab projectId={project.id} />;
     case 'procurement': return <ProcurementTab projectId={project.id} projectName={project.name} onCountChange={onCountChange} />;
     case 'tasks': return <TasksTab projectId={project.id} projectName={project.name} onCountChange={onCountChange} />;

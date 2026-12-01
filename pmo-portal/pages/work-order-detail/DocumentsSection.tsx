@@ -66,7 +66,7 @@ const DocumentsBlock: React.FC<Omit<Props, 'workOrderId' | 'projectId' | 'folder
   }, [viewer]);
 
   const categories = useMemo(() => [...new Set(documents.map((d) => d.category).filter((c): c is string => Boolean(c)))].sort(), [documents]);
-  const statuses = useMemo(() => [...new Set(documents.map((d) => d.status).filter((s): s is string => Boolean(s)))].sort(), [documents]);
+  const statuses = useMemo(() => [...new Set(documents.map((d) => d.status))].sort(), [documents]);
 
   const defs: ListFilterDef[] = useMemo(() => [
     ...(categories.length > 0 ? [{
