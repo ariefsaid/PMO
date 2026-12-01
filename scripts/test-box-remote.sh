@@ -32,7 +32,8 @@ h=$(sha1sum pmo-portal/package-lock.json | cut -c1-40)
 case "$kind" in
   unit) cd pmo-portal && npx vitest run "$@" ;;
   db)   scripts/with-db-lock.sh bash -o pipefail -c 'supabase db reset 2>&1 | tail -3 && supabase test db "$@" 2>&1 | tail -60' _ "$@" ;;
-  e2e)  E2E_WORKERS="${E2E_WORKERS:-4}" scripts/e2e-local.sh --reset "$@" ;;
+  # Built app by default, as CI runs it: a cold dev server's first compile missed a 30 s setup timeout (1 Dec).
+  e2e)  E2E_SERVER="${E2E_SERVER:-build}" E2E_WORKERS="${E2E_WORKERS:-4}" scripts/e2e-local.sh --reset "$@" ;;
   run)  "$@" ;;
   *)    echo "unknown kind: $kind (unit|db|e2e|run)" >&2; exit 2 ;;
 esac
