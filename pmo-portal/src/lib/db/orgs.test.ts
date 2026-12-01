@@ -38,8 +38,10 @@ const h = vi.hoisted(() => {
 
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, auth: h.auth } }));
 
-beforeEach(() => h.authChange()); // each case starts without a shared org-settings read
+beforeEach(() => { h.authChange(); invalidateOrgReads(); }); // each case starts without a shared org-settings read
 
+import { queryClient } from '@/src/lib/queryClient';
+import { invalidateOrgReads } from './orgSettingsBatch';
 import { getOrgDefaultCurrency, getOrgLocaleDefaults, getOrgProjectNumberPattern, getOrgProjectNumberTimezone, setOrgProjectNumberPattern } from './orgs';
 
 describe('getOrgDefaultCurrency — org operating currency for rowless figures (FR-L10N-020, OD-CR-5)', () => {
@@ -57,8 +59,8 @@ describe('getOrgDefaultCurrency — org operating currency for rowless figures (
     h.result.value = { data: [{ default_currency: 'IDR' }], error: null };
     await expect(getOrgDefaultCurrency()).resolves.toBe('IDR');
     expect(h.calls.from).toEqual(['organizations']);
-    expect(h.calls.select).toEqual(['default_currency,default_locale,default_number_locale,default_timezone']);
-    expect(h.calls.limit).toEqual([1]);
+    expect(String(h.calls.select[0]).split(',')).toEqual(expect.arrayContaining(['default_currency', 'default_locale', 'default_number_locale', 'default_timezone']));
+    expect(h.calls.select).toHaveLength(1);
   });
 
   it('falls back to USD (0187 column default posture) when no org row is visible', async () => {
@@ -86,12 +88,26 @@ describe('#2111 the org settings the app reads on load are one request', () => {
     expect(h.calls.from).toEqual(['organizations']);
   });
 
-  it('reads again once the share window has passed, and after a failed read', async () => {
+  it('shares settings for the session and reads the new currency after an Admin settings mutation', async () => {
     vi.useFakeTimers();
     try {
-      await getOrgDefaultCurrency();
-      vi.advanceTimersByTime(6_000);
-      await getOrgDefaultCurrency();
+      const first = getOrgDefaultCurrency();
+      await vi.advanceTimersByTimeAsync(10);
+      await first;
+      await vi.advanceTimersByTimeAsync(6_000);
+      const second = getOrgDefaultCurrency();
+      await vi.advanceTimersByTimeAsync(10);
+      await second;
+      expect(h.calls.from).toEqual(['organizations']);
+      const mutation = queryClient.getMutationCache().build(queryClient, {
+        mutationFn: async () => {
+          h.result.value = { data: [{ default_currency: 'USD' }], error: null };
+        },
+      });
+      await mutation.execute(undefined);
+      const updated = getOrgDefaultCurrency();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(await updated).toBe('USD');
       expect(h.calls.from).toEqual(['organizations', 'organizations']);
     } finally {
       vi.useRealTimers();

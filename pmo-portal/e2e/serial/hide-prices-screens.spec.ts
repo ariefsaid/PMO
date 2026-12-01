@@ -179,8 +179,12 @@ test('Admin hides purchase and stock prices from a requester while a procurement
     await expect(requesterPage.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested');
     await requesterPage.goto(`/procurement/${authoredRequestId}/timeline`);
     const attachInput = requesterPage.getByLabel('Attach a file', { exact: true });
-    await requesterPage.getByTestId('procurement-timeline-row').filter({ has: attachInput }).locator('summary').click();
-    await attachInput.setInputFiles({ name: 'requester-proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 requester proof') });
+    const requestRow = requesterPage.getByTestId('procurement-timeline-row').filter({ has: attachInput });
+    await requestRow.locator('summary').click();
+    // The requester presses the visible Attach control, as a person does: it is enabled once the entry knows where files go.
+    const chooser = requesterPage.waitForEvent('filechooser');
+    await requestRow.getByRole('button', { name: 'Attach file', exact: true }).click();
+    await (await chooser).setFiles({ name: 'requester-proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 requester proof') });
     await expect(requesterPage.getByTestId('procurement-timeline').getByText('requester-proof.pdf', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expectNoPriceFigures(requesterPage);
     await expect(requesterPage.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested');

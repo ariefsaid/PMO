@@ -46,6 +46,7 @@ const ALL_ROUTES = MIX ? MIX_ROUTES : [
   { key: 'dashboard-pm', email: 'pm@acme.test', path: '/' },
   { key: 'dashboard-admin', email: 'admin@acme.test', path: '/' },
   { key: 'dashboard-finance', email: 'finance@acme.test', path: '/' },
+  { key: 'dashboard-engineer', email: 'engineer@acme.test', path: '/' },
   { key: 'project', email: 'exec@acme.test', path: '/projects/:id' },
   { key: 'procurement', email: 'exec@acme.test', path: '/procurement' },
   { key: 'receivables', email: 'exec@acme.test', path: '/finance/receivables' },

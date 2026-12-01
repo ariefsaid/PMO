@@ -51,8 +51,12 @@ vi.mock('@/src/hooks/useMeetings', () => ({
   useMeetingMutations: () => mutations,
 }));
 
+const projectPickerRead = vi.hoisted(() => vi.fn());
 vi.mock('@/src/hooks/useProjects', () => ({
-  useProjectPickerOptions: () => ({ data: [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }], isPending: false }),
+  useProjectPickerOptions: (enabled: boolean) => {
+    projectPickerRead(enabled);
+    return { data: [{ id: 'p1', name: 'Harbour Upgrade', short_name: 'North Terminal' }], isPending: false };
+  },
 }));
 
 vi.mock('@/src/hooks/useTasks', () => ({
@@ -276,6 +280,7 @@ const renderRoutedWithBreadcrumb = (role: Role = 'Engineer') => {
 };
 
 beforeEach(() => {
+  projectPickerRead.mockClear();
   meetingState.data = { ...baseMeeting };
   meetingState.isPending = false;
   meetingState.isError = false;
@@ -306,6 +311,13 @@ beforeEach(() => {
   routeTaskWriteMock.mockReturnValue('pmo');
   currentUserId = 'author-1';
   realRole = 'Engineer';
+});
+
+it('keeps project choices idle until the author opens Edit details', async () => {
+  renderPage('Engineer');
+  expect(projectPickerRead).toHaveBeenLastCalledWith(false);
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit details' }));
+  expect(projectPickerRead).toHaveBeenLastCalledWith(true);
 });
 
 describe('MeetingDetail — unsaved minutes navigation guard', () => {

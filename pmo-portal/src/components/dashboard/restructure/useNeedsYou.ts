@@ -1,19 +1,16 @@
 import { createElement, Fragment, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { useAuth } from '@/src/auth/useAuth';
-import { isLightAccount } from '@/src/auth/lightAccount';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useSupplierPayablesTotals } from '@/src/hooks/useProcurements';
 import { useOverdueInvoiceFacts } from '@/src/hooks/useRevenue';
 import { useUnbilledWorkOrders } from '@/src/hooks/useWorkOrderBilling';
-import { useWaitingForYou } from '@/src/hooks/useWaitingForYou';
+import { useHomeNeedsSnapshot, type HomeNeedsReader } from '@/src/hooks/useHomeNeedsSnapshot';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
 import { useTimesheets } from '@/src/hooks/useTimesheets';
-import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { usePMDashboardProjects } from '@/src/hooks/useDashboard';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import { clientInvoiceDueNowCents, clientInvoiceOverdueDays } from '@/src/lib/repositories/revenueDisplay';
@@ -344,6 +341,8 @@ export function supplierInvoicesFromTotals(rows: SupplierPayablesTotal[] | undef
 const isCompanyRole = (role: Role | null): boolean => role === 'Executive' || role === 'Admin' || role === 'Finance';
 
 export interface NeedsYouResult {
+  /** The home figures reuse the snapshot's already-read sources. */
+  sourceRead?: HomeNeedsReader;
   items: NeedsItem[];
   /** Role queues reused by layout C to place each exception beside its owning area. */
   areaItems: NeedsItem[];
@@ -377,66 +376,32 @@ export function useNeedsYou(role: Role | null): NeedsYouResult {
   const { t } = useTranslation('dashboard');
   const { currentUser } = useAuth();
   const { realRole } = useEffectiveRole();
-  const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
   const companyRole = isCompanyRole(role);
   const procurementApprovalRole = can('transition', 'procurement', { realRole });
-  const organizationDay = useFxOrgDay(true);
 
-  const dashboardQuery = useQuery({
-    queryKey: ['dashboard', orgId],
-    queryFn: getExecutiveDashboard,
-    enabled: Boolean(orgId && companyRole),
-  });
-  const salesInvoiceQuery = useOverdueInvoiceFacts(Boolean(orgId && companyRole));
-  const supplierTotalsQuery = useSupplierPayablesTotals(organizationDay.day, Boolean(orgId && companyRole));
-  const workOrdersQuery = useUnbilledWorkOrders(Boolean(orgId && companyRole));
-  const budgetReviewQuery = useQuery({
-    queryKey: ['finance-budget-review', orgId],
-    queryFn: getFinanceBudgetReview,
-    enabled: Boolean(orgId && companyRole),
-  });
-  const pmProjectsQuery = useQuery({
-    queryKey: ['pm-dashboard-projects', orgId, userId],
-    queryFn: getPMDashboardProjects,
-    enabled: Boolean(orgId && userId && role === 'Project Manager'),
-  });
-  const pmProjectIds = (pmProjectsQuery.data ?? []).map((project) => project.id);
-  const pmRiskProjectIds = (pmProjectsQuery.data ?? []).filter((project) =>
-    ON_HAND_STATUSES.includes(project.status) || INTERNAL_STATUSES.includes(project.status as never),
-  ).map((project) => project.id);
-  const pmBudgetPositionsQuery = useProjectBudgetPositions(role === 'Project Manager' ? pmRiskProjectIds : []);
-  // A disabled, empty-ID query remains pending by TanStack Query convention; it is not a pending read.
-  const pmBudgetPositionsPending = pmBudgetPositionsQuery.isPending && pmBudgetPositionsQuery.fetchStatus !== 'idle';
-  // One batched read for every project's tasks (was one list per project).
-  const projectTasks = useQuery({
-    queryKey: ['pm-overdue-tasks', orgId, pmProjectIds],
-    queryFn: () => repositories.task.listDueRows(pmProjectIds),
-    enabled: Boolean(orgId && role === 'Project Manager' && pmProjectsQuery.data),
-  });
-  // Disabled until the projects read lands (never, when it fails): a read that cannot start is not pending.
-  const projectTasksPending = projectTasks.isPending && projectTasks.fetchStatus !== 'idle';
-  // PERF-DASH-1: own timesheets and tasks feed the Engineer view only.
-  const timesheetsQuery = useTimesheets(role === 'Engineer');
-  const myTasksQuery = useMyTasks(role === 'Engineer');
-  const expenseClaimsQuery = useQuery({
-    queryKey: ['expense-claims', orgId, { status: 'Rejected' }],
-    queryFn: () => repositories.expenseClaim.list({ status: 'Rejected' }),
-    enabled: Boolean(orgId && userId && role === 'Engineer'),
-  });
-  // fix-waiting item 1: the approvals the viewer can decide come from the ONE shared list the badge and the inbox read.
-  const waiting = useWaitingForYou();
-  // #2680: steps waiting on the viewer's role. Additive: a failed or unread query adds no item and never blocks the list.
-  const waitingStepsQuery = useWaitingSteps(Boolean(orgId && role && role !== 'Engineer'));
-  // Manpower needs to fill: additive like the billing steps; the database answers only for those who may fill, so no role test here.
-  const manpowerToFillQuery = useManpowerToFill(Boolean(orgId && role));
-  // Work-order billing steps waiting for the viewer (any role: the database returns only what they may see and act on).
-  const waitingWoStepsQuery = useWaitingWorkOrderSteps(Boolean(orgId && role));
-  // Close-out items waiting on the viewer's job role (#2907): additive like the billing steps; a light (field) account
-  // cannot open the item, so none is asked (the database skips them too).
-  const waitingCloseoutQuery = useWaitingCloseoutItems(Boolean(orgId && role) && !isLightAccount(currentUser));
-  // material-vs-progress: open alerts on work orders the viewer controls. The responsible person can hold any role; the database returns none to everyone else and refuses a light account, so none is asked.
-  const waitingAlertsQuery = useWaitingMaterialAlerts(Boolean(orgId && role) && !isLightAccount(currentUser));
+  const snapshot = useHomeNeedsSnapshot(role);
+  const { read, waiting } = snapshot;
+  const dashboardQuery = read<Awaited<ReturnType<typeof getExecutiveDashboard>>>("dashboard");
+  const salesInvoiceQuery = read<ReturnType<typeof useOverdueInvoiceFacts>["data"]>("salesInvoices");
+  const supplierTotalsQuery = read<ReturnType<typeof useSupplierPayablesTotals>["data"]>("supplierTotals");
+  const workOrdersQuery = read<ReturnType<typeof useUnbilledWorkOrders>["data"]>("workOrders");
+  const budgetReviewQuery = read<Awaited<ReturnType<typeof getFinanceBudgetReview>>>("budgetReview");
+  const pmProjectsQuery = read<Awaited<ReturnType<typeof getPMDashboardProjects>>>("pmProjects");
+  const pmBudgetPositionsQuery = read<ReturnType<typeof useProjectBudgetPositions>["data"]>("pmBudgetPositions");
+  const pmBudgetPositionsPending = pmBudgetPositionsQuery.isPending && pmBudgetPositionsQuery.fetchStatus !== "idle";
+  const projectTasks = read<Awaited<ReturnType<typeof repositories.task.listDueRows>>>("projectTasks");
+  const projectTasksPending = projectTasks.isPending && projectTasks.fetchStatus !== "idle";
+  const timesheetsQuery = read<ReturnType<typeof useTimesheets>["data"]>("ownTimesheets");
+  const myTasksQuery = read<ReturnType<typeof useMyTasks>["data"]>("myTasks");
+  const expenseClaimsQuery = read<Awaited<ReturnType<typeof repositories.expenseClaim.list>>>("expenseClaims");
+  const waitingStepsQuery = read<ReturnType<typeof useWaitingSteps>["data"]>("billingSteps");
+  const manpowerToFillQuery = read<ReturnType<typeof useManpowerToFill>["data"]>("manpower");
+  const waitingWoStepsQuery = read<ReturnType<typeof useWaitingWorkOrderSteps>["data"]>("woSteps");
+  const waitingCloseoutQuery = read<ReturnType<typeof useWaitingCloseoutItems>["data"]>("closeout");
+  const waitingAlertsQuery = read<ReturnType<typeof useWaitingMaterialAlerts>["data"]>("materialAlerts");
+  const day = read<string>("organizationDay");
+  const organizationDay = { day: day.data ?? null, isPending: day.isPending, isError: day.isError };
 
   const approvalSourcesPending = waiting.isPending;
   const approvalSourcesError = waiting.isError;
@@ -525,24 +490,10 @@ export function useNeedsYou(role: Role | null): NeedsYouResult {
     project.id,
     selectOverdueTaskCount(projectTasks.data ?? [], organizationDay.day, project.id) ?? 0,
   ]));
-  const refetch = () => {
-    void dashboardQuery.refetch();
-    void salesInvoiceQuery.refetch();
-    void supplierTotalsQuery.refetch();
-    void workOrdersQuery.refetch();
-    void budgetReviewQuery.refetch();
-    void pmProjectsQuery.refetch();
-    void pmBudgetPositionsQuery.refetch();
-    void projectTasks.refetch();
-    void timesheetsQuery.refetch();
-    void myTasksQuery.refetch();
-    void expenseClaimsQuery.refetch();
-    waiting.refetch();
-    void waitingCloseoutQuery.refetch();
-    organizationDay.retry();
-  };
+  const refetch = waiting.refetch;
 
   return {
+    sourceRead: read,
     items,
     areaItems,
     availableApprovals: approvalPopulation,

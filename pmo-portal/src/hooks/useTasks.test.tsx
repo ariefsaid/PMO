@@ -6,6 +6,7 @@ import React from 'react';
 // The hooks consume the repository seam (ADR-0017), not the DAL directly.
 const { task, profile } = vi.hoisted(() => ({
   task: {
+    listTab: vi.fn(),
     list: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -31,6 +32,17 @@ const wrap = (client: QueryClient) =>
   };
 
 const freshClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+it('reads the Tasks tab rows and related options through one repository call', async () => {
+  task.listTab.mockResolvedValue({ tasks: [{ id: 'task' }], groups: [{ id: 'empty-group' }], orders: [] });
+  task.list.mockClear();
+  const { result } = renderHook(() => useTasks('p-tab', { tab: true }), { wrapper: wrap(freshClient()) });
+  await waitFor(() => expect(result.current.data).toEqual([{ id: 'task' }]));
+  expect(task.listTab).toHaveBeenCalledWith('p-tab');
+  expect(result.current.related?.groups).toEqual([{ id: 'empty-group' }]);
+  expect(result.current.related?.orders).toEqual([]);
+  expect(task.list).not.toHaveBeenCalled();
+});
 
 const seed = [
   {

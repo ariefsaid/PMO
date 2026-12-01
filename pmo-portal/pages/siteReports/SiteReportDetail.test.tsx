@@ -49,6 +49,7 @@ const h = vi.hoisted(() => ({
   route: null as unknown,
   routeError: false,
   routeIdCalls: [] as (string | null | undefined)[],
+  sectionReads: [] as (string | undefined)[],
   m: {
     save: { mutateAsync: vi.fn(), isPending: false }, submit: { mutateAsync: vi.fn(), isPending: false },
     validate: { mutateAsync: vi.fn(), isPending: false }, returnReport: { mutateAsync: vi.fn(), isPending: false },
@@ -57,7 +58,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/src/hooks/useWorkOrderSections', () => ({
-  useWorkOrderSectionRollup: () => ({ data: [{ sectionId: 'section-a', code: 'A', name: 'Front A', archivedAt: null }] }),
+  useWorkOrderSectionRollup: (id: string | undefined) => { h.sectionReads.push(id); return { data: [{ sectionId: 'section-a', code: 'A', name: 'Front A', archivedAt: null }] }; },
 }));
 vi.mock('@/src/hooks/useDailySiteReports', () => ({
   useDailySiteReport: () => ({ data: h.detail, isPending: false, isError: false, refetch: vi.fn() }),
@@ -134,11 +135,21 @@ beforeEach(() => {
   h.route = { routeKind: 'finance_admin', approvers: [] };
   h.routeError = false;
   h.routeIdCalls = [];
+  h.sectionReads = [];
   h.revenue = [{ line_id: 'pl1', rate: 5, rate_source: 'catalogue', amount: 50, frozen: false }, { line_id: 'pl2', rate: null, rate_source: null, amount: null, frozen: false }];
   Object.values(h.m).forEach((x) => x.mutateAsync.mockReset());
 });
 
 describe('site report record — walk fixes', () => {
+  it('skips section choices for an empty read-only report and keeps them for an empty editable draft', () => {
+    h.detail = { ...make('validated'), progress: [] };
+    const view = renderPage();
+    expect(h.sectionReads.at(-1)).toBeUndefined();
+    view.unmount();
+    h.detail = { ...make('draft'), progress: [] };
+    renderPage();
+    expect(h.sectionReads.at(-1)).toBe('w1');
+  });
   it('JOB-DSR-EMPTY: sending an empty report says what is missing, in words, and no database text', async () => {
     h.detail = make('draft');
     h.m.save.mutateAsync.mockResolvedValue('r1');

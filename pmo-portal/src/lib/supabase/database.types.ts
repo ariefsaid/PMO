@@ -30384,6 +30384,7 @@ export type Database = {
         Returns: number
       }
       apply_org_switch_defaults: { Args: { p_org: string }; Returns: undefined }
+      approvals_inbox: { Args: { p_view_role?: Database["public"]["Enums"]["user_role"] }; Returns: Json }
       approve_bill_match_exception: {
         Args: { p_invoice_id: string; p_reason: string }
         Returns: Json
@@ -30753,6 +30754,14 @@ export type Database = {
         }[]
       }
       billing_claim_invoiced: { Args: { p_claim: string }; Returns: boolean }
+      billing_entry_links: {
+        Args: never
+        Returns: {
+          has_board_claims: boolean
+          has_plan_candidates: boolean
+          has_plan_settings: boolean
+        }[]
+      }
       billing_plan_candidates: {
         Args: { p_project?: string }
         Returns: {
@@ -30906,6 +30915,10 @@ export type Database = {
           p_treatment: string
         }
         Returns: number
+      }
+      calendar_tasks: {
+        Args: { p_from: string; p_project_id?: string; p_to: string }
+        Returns: Json
       }
       can_add_incident_evidence: {
         Args: { p_incident: string }
@@ -33271,6 +33284,14 @@ export type Database = {
         Args: { p_kind: string; p_record_id: string }
         Returns: Json
       }
+      get_imprest_requester_routes: {
+        Args: { p_ids: string[]; p_kinds: string[] }
+        Returns: {
+          kind: string
+          record_id: string
+          route: Json
+        }[]
+      }
       get_invoice_approval_route: {
         Args: { p_invoice_id: string }
         Returns: Json
@@ -33525,6 +33546,17 @@ export type Database = {
         Args: {
           p_include_zero?: boolean
           p_item_id?: string
+          p_warehouse_id?: string
+        }
+        Returns: Json
+      }
+      get_stock_on_hand_page: {
+        Args: {
+          p_include_zero?: boolean
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+          p_tag?: string
           p_warehouse_id?: string
         }
         Returns: Json
@@ -35391,6 +35423,7 @@ export type Database = {
           title: string
         }[]
       }
+      my_home_needs: { Args: { p_home_role?: Database["public"]["Enums"]["user_role"]; p_waits_only?: boolean }; Returns: Json }
       my_waiting_for_you_count: { Args: never; Returns: number }
       my_waiting_work_order_steps: {
         Args: never
@@ -40076,6 +40109,8 @@ export type Database = {
           status: string
         }[]
       }
+      work_order_board_progress: { Args: never; Returns: Json }
+      project_orders_table: { Args: { p_project_id: string; p_billing?: boolean; p_cost?: boolean }; Returns: Json }
       work_order_checkpoint_flag: {
         Args: { p_date?: string; p_work_order: string }
         Returns: boolean

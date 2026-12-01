@@ -8,7 +8,7 @@ import { DataTable, ListPage, ListState, SelectField, StatusPill, type Column } 
 import { StockFilters, StockTabs } from '@/src/components/stock/StockTabs';
 import { StockItemTag } from '@/src/components/stock/StockItemTag';
 import { useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
-import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
+import { useStockCurrency } from '@/src/hooks/useStockCurrency';
 import { formatQuantity, formatStockValue } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatDay } from '@/src/lib/format';
@@ -123,7 +123,7 @@ export function buildLedgerColumns({ t, loc, currency, showCost }: {
 const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ projectId: fixedProject, embedded }) => {
   const { t } = useTranslation('stock');
   const maySeePrices = useMaySeePrices();
-  const currency = useOrgCurrency();
+  const currency = useStockCurrency();
   const loc = getNumberLocale();
   const [params, setParams] = useSearchParams();
   const itemId = params.get('item') ?? '';

@@ -1,3 +1,5 @@
+import { usePermission } from '@/src/auth/usePermission';
+import { ProjectStatementCatalogueProvider } from './ProjectStatementCatalogue';
 import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import { pickClassification } from '@/src/lib/projectClassification';
 import React, { useCallback, useLayoutEffect, useState } from 'react';
@@ -123,6 +125,7 @@ const SalesHistoryDisclosure: React.FC<{ projectId: string; className: string }>
  * A pipeline deal gets the deal banner above the tabs. Activity opens in a drawer from the Overview foot.
  */
 const ProjectDetail: React.FC = () => {
+  const may = usePermission();
   const { projectId = '', tab: tabParam } = useParams<{ projectId: string; tab?: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -136,7 +139,8 @@ const ProjectDetail: React.FC = () => {
   const area = areaFromParam(tabParam);
   // AC-PERF-007/008: the Overview's summaries arrive in one request, in parallel with the project; leaf hooks mount
   // only after it settles (success or error), so they find seeded data or fall back to their own reads.
-  const overview = useProjectOverviewRead(projectId, true);
+  const showsOverview = area === 'overview' || area === 'activity';
+  const overview = useProjectOverviewRead(projectId, showsOverview);
   // Start the shared budget read with the project and overview reads, before their responses arrive.
   useProjectBudgetPositions(projectId ? [projectId] : []);
   const { updateHeader } = useProjectMutations();
@@ -243,7 +247,7 @@ const ProjectDetail: React.FC = () => {
     <>
       <ProjectDetailHeader project={project} onEditProject={openEditProject} editIsPrimary={area === 'overview'} compact
         primaryAction={primaryActionAllowed ? <span className="hidden md:inline-flex"><PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} /></span> : undefined}
-        facts={overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
+        facts={showsOverview && overview.isPending ? undefined : <><ProjectHeaderFacts project={project} showBudgetFigures />{!isPipelineRecord && <ProjectIssuesLink projectId={project.id} />}</>}
         menuContent={(
           <>
             <ProjectDetailRail project={project} detailsOnly />
@@ -259,8 +263,10 @@ const ProjectDetail: React.FC = () => {
     <div>
       {/* #735: the top-bar breadcrumb hides its parent crumbs at <= 920px, so the record shows the in-page BackBar there. */}
       <BackBar label={isPipelineRecord ? t('common:shell.nav.sales', 'Sales Pipeline') : t('projectDetail.backToProjects', 'Projects')} phoneOnly onBack={goBack} />
-      {!isPipelineRecord && (area === 'overview' || area === 'activity') && <ProjectPerformancePrefetch projectId={project.id} />}
-      <ProjectSections project={project} area={area} setArea={setArea} isPipeline={isPipelineRecord} header={header} overviewPending={overview.isLoading} />
+      {!isPipelineRecord && showsOverview && <ProjectPerformancePrefetch projectId={project.id} />}
+      <ProjectStatementCatalogueProvider projectId={project.id} enabled={showsOverview && moneyInScope && may('view', 'salesInvoice')}>
+        <ProjectSections project={project} area={area} setArea={setArea} isPipeline={isPipelineRecord} header={header} overviewPending={overview.isLoading} />
+      </ProjectStatementCatalogueProvider>
       {primaryActionAllowed && <PrimaryProjectAction project={project} isPipeline={isPipelineRecord} chaseOnly={chaseOnly} mobileBar />}
       {editOpen && (
         <ProjectFormModal

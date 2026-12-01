@@ -7,6 +7,7 @@
  * Read-only: every mock fulfils a GET/RPC read; nothing is written.
  */
 import type { Page, Route } from '@playwright/test';
+import { overrideShellOrg } from './support/profile-override';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const NAMES = [
@@ -207,10 +208,22 @@ function financeHubFiguresFixture(): unknown {
 /** Route-mock the dashboard reads with the IDR-billions fixture (org default currency IDR). */
 export async function installIdrDashboardFixture(page: Page) {
   await page.route('**/rest/v1/rpc/get_executive_dashboard*', json(executive));
+  // The home snapshot calls the same dashboard function; preserve its other queue sources.
+  await page.route('**/rest/v1/rpc/my_home_needs*', (route) => rewriteRead(route, (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
+    const snapshot = body as { sources?: Record<string, unknown> };
+    if (!snapshot.sources) return body;
+    // The PM home reads its projects from the snapshot, not get_pm_dashboard_projects: same IDR fixture; no budget positions exist for it.
+    if ('pmProjects' in snapshot.sources) return { ...snapshot, sources: { ...snapshot.sources, pmProjects, pmBudgetPositions: {} } };
+    if (!('dashboard' in snapshot.sources)) return body;
+    return { ...snapshot, sources: { ...snapshot.sources, dashboard: executive } };
+  }));
   await page.route('**/rest/v1/rpc/get_finance_hub_figures*', json(financeHubFiguresFixture()));
   await page.route('**/rest/v1/rpc/get_win_rate*', json(winRate));
   await page.route('**/rest/v1/rpc/get_sales_pipeline*', json(pipeline));
   await page.route('**/rest/v1/rpc/get_pm_dashboard_projects*', json(pmProjects));
+  // The shell seeds the org currency from its start-up call (shell_bootstrap), not only from this read.
+  await overrideShellOrg(page, { default_currency: 'IDR' });
   await page.route('**/rest/v1/organizations?*', (route) => {
     if (route.request().method() !== 'GET' || !/default_currency/.test(route.request().url())) return route.fallback();
     return rewriteRead(route, (body) => Array.isArray(body)

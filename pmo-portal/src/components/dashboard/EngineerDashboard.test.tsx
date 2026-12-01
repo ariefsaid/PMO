@@ -31,7 +31,7 @@ vi.mock('@/src/hooks/useMyTasks', () => ({ useMyTasks: () => state.tasks }));
 vi.mock('@/src/hooks/useOrgToday', () => ({ useOrgToday: () => state.orgDay.day ?? '2026-06-03' }));
 vi.mock('@/src/hooks/useExpenseClaims', () => ({ useExpenseClaims: (filters: unknown) => { state.claimFilters.push(filters); return state.expenses; } }));
 vi.mock('@/src/components/dashboard/restructure/useNeedsYou', () => ({ useNeedsYou: () => state.needs }));
-vi.mock('@/src/hooks/useWaitingForYou', () => ({ useWaitingForYou: () => state.waiting }));
+vi.mock('@/src/hooks/useHomeNeedsSnapshot', () => ({ useHomeNeedsSnapshot: () => ({ waiting: state.waiting }) }));
 vi.mock('@/src/hooks/useFxOrgDay', () => ({ useFxOrgDay: () => state.orgDay }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: state.userId, org_id: 'org-1' } }) }));
 

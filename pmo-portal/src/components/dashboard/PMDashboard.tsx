@@ -1,3 +1,4 @@
+import { HomeSection } from './HomeSection';
 import React, { useCallback, useMemo } from 'react';
 import { WorkOrdersTile } from './WorkOrdersTile';
 import { WorkInHandSummary } from '@/src/components/workInHand/WorkInHandSummary';
@@ -7,6 +8,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { usePMDashboardProjects } from '@/src/hooks/useDashboard';
+import type { PMDashboardProject } from '@/src/lib/repositories';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useProjectsDelivery } from '@/src/hooks/useProjectsDelivery';
@@ -50,11 +52,13 @@ export const PMDashboard: React.FC = () => {
   const { realRole } = useEffectiveRole();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
-  const projectsQuery = usePMDashboardProjects();
+  const needs = useNeedsYou('Project Manager');
+  // The home snapshot already carries this person's projects and their budget positions (the same database functions): read once, from it.
+  const standaloneProjects = usePMDashboardProjects(!needs.sourceRead);
+  const projectsQuery = needs.sourceRead ? needs.sourceRead<PMDashboardProject[]>('pmProjects') : standaloneProjects;
   const deliveryQuery = useProjectsDelivery((projectsQuery.data ?? []).map((project) => project.id));
   const timesheetsQuery = useTimesheetsAwaitingApproval();
   const procurementsQuery = useProcurements({ status: 'Requested' });
-  const needs = useNeedsYou('Project Manager');
   const orgCurrency = useOrgCurrency();
   const overview = useHomeLayout().homeLayout === 'overview';
 
@@ -62,7 +66,10 @@ export const PMDashboard: React.FC = () => {
     () => (projectsQuery.data ?? []).filter((project) => DELIVERY_PROJECT_STATUSES.has(project.status)),
     [projectsQuery.data],
   );
-  const budgetPositionsQuery = useProjectBudgetPositions(projects.map((project) => project.id));
+  const standaloneBudgetPositions = useProjectBudgetPositions(needs.sourceRead ? [] : projects.map((project) => project.id));
+  const budgetPositionsQuery = needs.sourceRead
+    ? needs.sourceRead<ReturnType<typeof useProjectBudgetPositions>['data']>('pmBudgetPositions')
+    : standaloneBudgetPositions;
   const budgetPositions = useMemo(() => budgetPositionsQuery.data ?? {}, [budgetPositionsQuery.data]);
   const budgetPositionsPending = budgetPositionsQuery.isPending && budgetPositionsQuery.fetchStatus !== 'idle';
   const projectIds = useMemo(() => new Set(projects.map((project) => project.id)), [projects]);
@@ -233,8 +240,8 @@ export const PMDashboard: React.FC = () => {
             <div className="min-w-0 min-[900px]:col-span-12 min-[900px]:row-start-2">{projectsEl}</div>
             {/* Read after My projects (and drawn there on a phone); on a wide screen it sits beside Waits on you. */}
             {contractRow('grid-cols-1 min-[900px]:col-span-3 min-[900px]:col-start-10 min-[900px]:row-start-1')}
-            <div className="min-w-0 min-[900px]:col-span-12"><WorkInHandSummary testId="dashboard-work-in-hand" /></div>
-            <div className="min-w-0 min-[900px]:col-span-12"><WorkOrdersTile /></div>
+            <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection></div>
+            <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection></div>
           </div>
           <Card>
             <CardHead level={2}>{planTitle}</CardHead>
@@ -256,8 +263,8 @@ export const PMDashboard: React.FC = () => {
         {waitsEl}
         {projectsEl}
         {contractRow('grid-cols-1 min-[900px]:max-w-sm')}
-        <WorkInHandSummary testId="dashboard-work-in-hand" />
-        <WorkOrdersTile />
+        <HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection>
+        <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
       </div>
     </FigureScope>
   );

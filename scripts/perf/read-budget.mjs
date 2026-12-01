@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+// LOCAL ONLY. Run under with-db-lock.sh against a production preview.
+import { createRequire } from 'node:module';
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { compareBudget, budgetWarnings, lowerBudget, measureReads, measurePairs, expectedOutcome, isUnsettled } from './read-budget-core.mjs';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const budgetPath = `${root}docs/perf/read-budget.json`;
+const budget = JSON.parse(readFileSync(budgetPath, 'utf8'));
+const base = process.env.PERF_URL ?? 'http://127.0.0.1:4173';
+if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/u.test(base)) throw new Error('local preview only');
+if (!process.env.PMO_DB_LOCK_HELD) throw new Error('Run under scripts/with-db-lock.sh');
+process.env.PERF_OUTPUT ??= '/tmp/pmo-read-budget';
+mkdirSync(process.env.PERF_OUTPUT, { recursive: true });
+const { buildRoutes, resolveIds } = await import('./read-budget-routes.mjs');
+const routes = buildRoutes(resolveIds());
+writeFileSync(`${process.env.PERF_OUTPUT}/routes.json`, JSON.stringify(routes));
+if (process.argv.includes('--prepare')) process.exit(0);
+const { chromium } = createRequire(`${root}pmo-portal/package.json`)('@playwright/test');
+const browser = await chromium.launch();
+export const accounts = { admin: 'admin@acme.test', executive: 'exec@acme.test', finance: 'finance@acme.test', pm: 'pm@acme.test', engineer: 'engineer@acme.test', field: 'lf-field_user-1@perf.test' };
+try {
+  const sessions = {};
+  const sessionErrors = {};
+  for (const [role, email] of Object.entries(accounts)) {
+    const ctx = await browser.newContext();
+    try {
+      const page = await ctx.newPage();
+      await page.goto(`${base}/login`);
+      await page.getByLabel(/email/i).fill(email);
+      await page.getByLabel(/password/i).fill(process.env.PERF_PASSWORD ?? 'Passw0rd!dev');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+      await page.waitForLoadState('networkidle');
+      sessions[role] = await ctx.storageState();
+    } catch (error) { sessionErrors[role] = error.message; } finally { await ctx.close(); }
+  }
+  const initialize = process.argv.includes('--initialize');
+  if (initialize && (budget.baseline || process.env.PERF_ROUTE)) throw new Error('initialization requires a complete, previously unmeasured baseline');
+  const selected = budget.routes.filter((row) => !process.env.PERF_ROUTE || row.route.includes(process.env.PERF_ROUTE));
+  const { results, failures: loadFailures } = await measurePairs(selected, async (ceiling) => {
+    const route = routes.find((row) => row.label === ceiling.route);
+    const url = `${base}${route?.path ?? ceiling.route}`;
+    try {
+      if (!route || route.missing) throw new Error('missing seed fixture');
+      if (sessionErrors[ceiling.role]) throw new Error(`sign-in failed: ${sessionErrors[ceiling.role]}`);
+      if (ceiling.expectedOutcome !== expectedOutcome(ceiling.route, ceiling.role)) throw new Error('catalogue outcome disagrees with access contract');
+      const ctx = await browser.newContext({ storageState: sessions[ceiling.role], viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', timezoneId: 'UTC', locale: 'en-US' });
+      try {
+        const page = await ctx.newPage();
+        const cdp = await ctx.newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+        const actual = await measureReads(page, url, 'http://127.0.0.1:54321', ceiling.expectedOutcome);
+        appendFileSync(`${process.env.PERF_OUTPUT}/measurements.jsonl`, `${JSON.stringify({ route: ceiling.route, role: ceiling.role, expectedOutcome: ceiling.expectedOutcome, ...actual })}\n`);
+        console.log(`${ceiling.role} ${ceiling.route} first=${actual.first} total=${actual.total} outcome=${ceiling.expectedOutcome}`);
+        return { expectedOutcome: ceiling.expectedOutcome, ...actual };
+      } finally { await ctx.close(); }
+    } catch (error) {
+      if (isUnsettled(ceiling)) {
+        console.warn(`UNSETTLED ${ceiling.role} ${url}: ${ceiling.issue}: ${error.message}`);
+        return { first: null, total: null, status: 'unsettled', issue: ceiling.issue, url, failureReason: error.message, walkSteps: error.walkSteps ?? 0, expectedOutcome: ceiling.expectedOutcome, names: [] };
+      }
+      throw new Error(`${url}: walkSteps=${error.walkSteps ?? 0}: ${error.message}`, { cause: error });
+    }
+  });
+  writeFileSync(`${process.env.PERF_OUTPUT}/measurements.json`, JSON.stringify(results, null, 2));
+  writeFileSync(`${process.env.PERF_OUTPUT}/failures.json`, JSON.stringify(loadFailures, null, 2));
+  const table = ['| Route | Role | Outcome | First | Total | Gap to 8 | Gap to 15 |', '|---|---|---|---:|---:|---:|---:|', ...results.map((r) => `| ${r.route} | ${r.role} | ${r.expectedOutcome} | ${r.first} | ${r.total} | ${Math.max(0, r.first - 8)} | ${Math.max(0, r.total - 15)} |`)];
+  writeFileSync(`${process.env.PERF_OUTPUT}/table.md`, `${table.join('\n')}\n`);
+  if (loadFailures.length && initialize) throw new Error(`${loadFailures.length} pairs failed after measuring all ${selected.length}:\n${loadFailures.join('\n')}`);
+  const failures = [...loadFailures];
+  budget.routes = budget.routes.map((ceiling) => {
+    const actual = results.find((r) => r.route === ceiling.route && r.role === ceiling.role);
+    if (!actual || actual.status === 'unsettled') return ceiling;
+    if (initialize) return { ...ceiling, first: actual.first, total: actual.total };
+    for (const warning of budgetWarnings(actual, ceiling)) console.warn(`READ BUDGET WARNING ${ceiling.route} ${ceiling.role}: ${warning}`);
+    failures.push(...compareBudget(actual, ceiling).map((f) => `${ceiling.route} ${ceiling.role}: ${f}`));
+    return process.argv.includes('--write') ? lowerBudget(ceiling, actual) : ceiling;
+  });
+  if (initialize) budget.baseline = process.env.PERF_BASE_SHA ?? 'origin/dev';
+  if (initialize || process.argv.includes('--write')) writeFileSync(budgetPath, `${JSON.stringify(budget, null, 2)}\n`);
+  if (failures.length) throw new Error(failures.join('\n'));
+} finally { await browser.close(); }

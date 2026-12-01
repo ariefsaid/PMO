@@ -17,7 +17,7 @@ export function StockTagsPanel() {
   const [paperRequired, setPaperRequired] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<StockTagRow | null>(null);
   const [error, setError] = useState('');
-  const refresh = () => qc.invalidateQueries({ queryKey: ['stock-tags'] });
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['stock-tags'] }), qc.invalidateQueries({ queryKey: ['stock-items'] })]); // item rows carry their tag's name
   const save = useMutation({ mutationFn: async () => {
     const input = { name: name.trim(), zeroCost, paperRequired: zeroCost && paperRequired };
     if (editing) await stockSiteWorkRepository.tags.update(editing.id, input);

@@ -36,10 +36,10 @@ export function useProcurementFiles(
   uploadedById: string | null,
   /** `list: false` skips the per-row file-list query — for callers that already hold the files
    *  (the procurement detail query embeds them) and only need the upload/archive mutations. */
-  opts?: { list?: boolean },
+  opts?: { list?: boolean; /** `false`: the upload destination is not read yet (the caller's entry is closed); `uploadDisabled` holds until it is. */ destination?: boolean },
 ) {
   const qc = useQueryClient();
-  const destination = useUploadDestination();
+  const destination = useUploadDestination({ enabled: opts?.destination !== false });
   const failureText = useUploadFailureText();
   const queryKey = ['procurement-files', phase, parentId] as const;
   const invalidate = () => {

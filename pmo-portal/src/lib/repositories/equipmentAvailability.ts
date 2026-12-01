@@ -9,7 +9,6 @@ export interface EquipmentAvailabilityRepository {
   rentalCheck: typeof dal.rentalCheck;
   proofUrl: typeof dal.proofUrl;
   createRentedAsset: typeof dal.createRentedAsset;
-  listStatusDays: typeof dal.listStatusDays;
   listLatestStatusDays: typeof dal.listLatestStatusDays;
   listEquipmentProofs: typeof dal.listEquipmentProofs;
   setStatusBulk: typeof dal.setStatusBulk;
@@ -34,7 +33,6 @@ export const equipmentAvailabilityRepository: EquipmentAvailabilityRepository = 
   hourlyRentalCheck: (v) => wrap(() => dal.hourlyRentalCheck(v)),
   rentalCheck: (a, f, t, i, r) => wrap(() => dal.rentalCheck(a, f, t, i, r)),
   proofUrl: (path) => wrap(() => dal.proofUrl(path)),
-  listStatusDays: (from, to, ids) => wrap(() => dal.listStatusDays(from, to, ids)),
   listLatestStatusDays: (ids, asOf) => wrap(() => dal.listLatestStatusDays(ids, asOf)),
   listEquipmentProofs: (ids, date) => wrap(() => dal.listEquipmentProofs(ids, date)),
   createRentedAsset: (input) => wrap(() => dal.createRentedAsset(input)),

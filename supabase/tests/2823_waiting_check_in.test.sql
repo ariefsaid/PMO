@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(5);
+select plan(7);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled, phone_check_in_supervisor_role)
 values ('28230000-0000-0000-0000-000000000001', 'Check-In Decisions', 'USD', 'UTC', true, 'site_supervisor');
@@ -29,6 +29,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"28230000-0000-0000-0000-000000000011","role":"authenticated"}', true);
 select is_empty($$ select record_id from public.my_waiting_decisions() where kind = 'check_in' $$,
   'AC-WAIT-2823 the requester sees no decision for their own check-in');
+select is_empty($$ select e from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'kind' = 'check_in' $$, 'AC-S21 requester sees no own check-in through the home snapshot');
 select throws_ok(
   $$ select public.phone_check_in_decide('28230000-0000-0000-0000-000000000024', false, 'Outside the assigned area') $$,
   '42501', 'PCI_SELF: you cannot decide your own check-in',
@@ -38,6 +39,7 @@ select results_eq(
   $$ select record_id from public.my_waiting_decisions() where kind = 'check_in' $$,
   $$ values ('28230000-0000-0000-0000-000000000024'::uuid) $$,
   'AC-WAIT-2823 the configured supervisor sees the waiting request');
+select is((public.my_home_needs()->'counts'->>'check_in')::int, 1, 'AC-S21 job-role supervisor sees the same check-in in the home snapshot');
 select is(public.phone_check_in_decide('28230000-0000-0000-0000-000000000024', false, 'Outside the assigned area')->>'status',
   'rejected', 'AC-WAIT-2823 the configured supervisor can decide the listed request');
 select is_empty($$ select record_id from public.my_waiting_decisions() where kind = 'check_in' $$,

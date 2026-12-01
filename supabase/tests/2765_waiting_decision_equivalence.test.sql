@@ -50,12 +50,14 @@ create function pg_temp.writeoff_outcome(p_actor uuid, p_label text, p_expected 
 declare
   v_id constant uuid := '27650000-0000-0000-0000-000000000024';
   v_listed boolean;
+  v_home_listed boolean;
   v_accepted boolean;
 begin
   perform set_config('request.jwt.claims', jsonb_build_object('sub', p_actor, 'role', 'authenticated')::text, true);
   select exists (select from public.my_waiting_decisions() where kind = 'stock_writeoff' and record_id = v_id) into v_listed;
+  select exists (select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' = 'stock_writeoff:' || v_id) into v_home_listed;
   v_accepted := pg_temp.can_post_writeoff(v_id);
-  return is(array[v_listed, v_accepted], array[p_expected, p_expected], 'AC-WD-2765 stock write-off appears exactly when the gate accepts ' || p_label);
+  return is(array[v_listed, v_home_listed, v_accepted], array[p_expected, p_expected, p_expected], 'AC-WD-2765 stock write-off appears exactly when the gate accepts ' || p_label);
 end $$;
 
 insert into projects (id, org_id, name, status, currency, contract_value, tax_treatment, tax_amount) values
@@ -190,12 +192,14 @@ create function pg_temp.decision_outcome(p_actor uuid, p_label text, p_kind text
   returns text language plpgsql as $$
 declare
   v_listed boolean;
+  v_home_listed boolean;
   v_accepted boolean;
 begin
   perform set_config('request.jwt.claims', jsonb_build_object('sub', p_actor, 'role', 'authenticated')::text, true);
   select exists (select from public.my_waiting_decisions() where kind = p_kind and record_id = p_id) into v_listed;
+  select exists (select from jsonb_array_elements(public.my_home_needs()->'sources'->'approvals') e where e->>'key' = p_kind || ':' || p_id) into v_home_listed;
   v_accepted := pg_temp.can_decide(p_command);
-  return is(array[v_listed, v_accepted], array[p_expected, p_expected],
+  return is(array[v_listed, v_home_listed, v_accepted], array[p_expected, p_expected, p_expected],
             'AC-WD-2765 ' || p_kind || ' appears exactly when the gate accepts ' || p_label);
 end $$;
 

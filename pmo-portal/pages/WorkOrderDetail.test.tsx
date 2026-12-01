@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -48,7 +48,8 @@ vi.mock('./work-order-detail/QuantityChangesSection', () => ({ QuantityChangesSe
 vi.mock('./work-order-detail/WorkOrderChecksSection', () => ({ WorkOrderChecksSection: (p: { workOrderId: string }) => <div data-testid="wo-checks-stub">{p.workOrderId}</div> }));
 vi.mock('./work-order-detail/WorkOrderDecision', () => ({ useWorkOrderDecision: () => ({ primaryAction: undefined, menuItems: [], dialogs: null }) }));
 vi.mock('./work-order-detail/MissingSection', () => ({ MissingSection: () => null }));
-vi.mock('./work-order-detail/SiteReportsSection', () => ({ SiteReportsSection: () => null }));
+vi.mock('./work-order-detail/SiteReportsSection', () => ({ SiteReportsSection: () => <div data-testid="site-reports-stub" /> }));
+vi.mock('./work-order-detail/WorkOrderCrewLink', () => ({ WorkOrderCrewLink: () => <div data-testid="crew-stub" /> }));
 vi.mock('@/src/hooks/useBillingSteps', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useBillingSteps')>(), useWorkOrderSteps: vi.fn((workOrderId: string | undefined, enabled = true) => { h.reads.steps.push(workOrderId); h.on.steps = enabled; return { data: [], isLoading: false, isError: false, refetch: vi.fn() }; }) }));
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useBuiltInRoleName: () => (k: string) => k }));
@@ -118,6 +119,46 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  it('retries the shared scope read once, alongside acceptances', async () => {
+    const allocations = q(undefined, { isError: true });
+    const boq = q(undefined, { isError: true });
+    const acceptances = q(undefined, { isError: true });
+    h.alloc = allocations; h.boq = boq; h.basts = acceptances;
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(allocations.refetch).toHaveBeenCalledTimes(1);
+    expect(boq.refetch).not.toHaveBeenCalled();
+    expect(acceptances.refetch).toHaveBeenCalledTimes(1);
+  });
+  it('starts each lower section read only when its section is shown', () => {
+    const observers: Array<() => void> = [];
+    const margins: string[] = [];
+    class Observer {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        margins.push(options?.rootMargin ?? '');
+        observers.push(() => callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
+      }
+      observe() {} disconnect() {} unobserve() {} takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      renderPage();
+      expect(screen.queryByTestId('sections-stub')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
+      expect(observers).toHaveLength(3);
+      expect(margins).toEqual(['0px', '0px', '0px']);
+      act(() => observers[0]());
+      expect(screen.getByTestId('sections-stub')).toHaveTextContent('w1');
+      expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
+      act(() => observers[1]());
+      expect(screen.getByTestId('crew-stub')).toBeInTheDocument();
+      act(() => observers[2]());
+      expect(screen.getByTestId('site-reports-stub')).toBeInTheDocument();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('#2919 every route prefetch is also read by the work order page on its first render', async () => {
     const record = await vi.importActual<typeof import('@/src/hooks/useWorkOrderRecord')>('@/src/hooks/useWorkOrderRecord');
     vi.mocked(useWorkOrder).mockImplementationOnce(record.useWorkOrder);
@@ -142,8 +183,8 @@ describe('WorkOrderDetail', () => {
       try {
         const prefetchedKeys = prefetch.mock.calls.map(([options]) => options.queryKey);
         // #3063: the record, its allocations and this order's contract lines start from the route.
-        expect(prefetchedKeys).toHaveLength(3);
-        expect(prefetchedKeys).toContainEqual(['work-order-lines', 'o1', 'wo', 'w1', 'boq']);
+        expect(prefetchedKeys).toHaveLength(2);
+        expect(prefetchedKeys).toContainEqual(['work-order-lines', 'o1', 'wo', 'w1', 'scope']);
         expect(client.getQueryCache().getAll().map((query) => query.queryKey)).toEqual(expect.arrayContaining(prefetchedKeys));
       } finally {
         page.unmount();

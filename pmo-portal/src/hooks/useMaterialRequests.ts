@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { materialRequestRepository as repo } from '@/src/lib/repositories/materialRequests';
 import type {
-  ChainStepInput, MaterialRequestFilter, MaterialRequestHeader, MaterialRequestLineInput, StepDecision,
+  ChainStepInput, MaterialRequestFilter, MaterialRequestHeader, MaterialRequestLineInput, MaterialRequestSettings, StepDecision,
 } from '@/src/lib/repositories/materialRequests';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useEnabledOffWhenModuleOff } from '@/src/hooks/moduleGate';
+import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequestSettings';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { waitingStepsOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Material requests (#2524) over the repository seam (ADR-0017). Keys carry org_id (tenant scope); every write refreshes the whole root. */
 export const MATERIAL_REQUEST_QUERY_ROOT = 'material-requests';
@@ -29,7 +32,8 @@ export function useMaterialRequestHeaders(ids: string[]) {
 /** FR-MRQ-017: the caller's open steps. The server already applies role, stand-in window and one-step-per-person. */
 export function useWaitingForMe(enabled = true) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'waiting'], queryFn: () => repo.waitingForMe(), enabled: enabled && Boolean(orgId) });
+  const queryFn = useInboxQueryFn(() => repo.waitingForMe(), waitingStepsOf);
+  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'waiting'], queryFn, enabled: enabled && Boolean(orgId) });
 }
 
 /** FR-MRQ-002: plan and already-requested figures for the lines being drafted. */
@@ -57,27 +61,23 @@ export function useApprovalChain() {
   const orgId = useOrgId();
   return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'chain'], queryFn: () => repo.chain(), enabled: Boolean(orgId) });
 }
+const pickCutoff = (s: MaterialRequestSettings) => s.cutoff;
+const pickDeliveryNote = (s: MaterialRequestSettings) => s.deliveryNote;
+const pickUsageInstalledSource = (s: MaterialRequestSettings) => s.usageInstalledSource;
 export function useMaterialRequestCutoff() {
-  const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'cutoff'], queryFn: () => repo.cutoff(), enabled: Boolean(orgId) });
+  return useMaterialRequestSetting(pickCutoff);
 }
 export function useDeliveryNoteSettings() {
-  const orgId = useOrgId();
-  return useEnabledOffWhenModuleOff('modulePurchasingExtras', useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'delivery-note-settings'], queryFn: () => repo.deliveryNoteSettings(), enabled: Boolean(orgId) }));
+  return useEnabledOffWhenModuleOff('modulePurchasingExtras', useMaterialRequestSetting(pickDeliveryNote));
 }
 
-export function useUsageThresholds() {
-  const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'usage-thresholds'], queryFn: () => repo.usageThresholds(), enabled: Boolean(orgId) });
-}
 /** Installed-material warnings recorded on a work order, for its card. */
-export function useInstalledUsageWarnings(workOrderId: string | undefined) {
+export function useInstalledUsageWarnings(workOrderId: string | undefined, enabled = true) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'installed-usage-warnings', workOrderId], queryFn: () => repo.installedUsageWarnings(workOrderId as string), enabled: Boolean(orgId) && Boolean(workOrderId) });
+  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'installed-usage-warnings', workOrderId], queryFn: () => repo.installedUsageWarnings(workOrderId as string), enabled: enabled && Boolean(orgId) && Boolean(workOrderId) });
 }
 export function useUsageInstalledSource() {
-  const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'usage-installed-source'], queryFn: () => repo.usageInstalledSource(), enabled: Boolean(orgId) });
+  return useMaterialRequestSetting(pickUsageInstalledSource);
 }
 export function useStandIns() {
   const orgId = useOrgId();

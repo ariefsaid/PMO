@@ -2,13 +2,21 @@ import { projectWorkOrdersQuery, type ProjectOrdersViewer } from './routeQueries
 import { billingReconciliationQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
 import { projectClaimsQuery } from './routeQueries/useProgressBilling';
 import { projectQuery } from './routeQueries/useProjects';
-import { workOrderAcceptancesQuery, workOrderAllocationsQuery, workOrderBoqQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
+import { workOrderAcceptancesQuery, workOrderAllocationsQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewFlags, type ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
 import type { QueryClient } from '@tanstack/react-query';
 import { projectBudgetPositionsQuery, projectOverviewQuery } from './projectRouteQueries';
 
 /** Navigation uses the hooks' query factories and resolved real-role policy. */
+export function preloadProjectHeader(client: QueryClient, orgId: string, projectId: string, access?: ProjectOverviewAccess): void {
+  if (!orgId || !projectId || !access?.realRole || !isPriceVisibilityResolved()) return;
+  void client.prefetchQuery(projectQuery(orgId, projectId));
+  if (access.may("view", "salesInvoice")) {
+    void client.prefetchQuery(projectBudgetPositionsQuery(orgId, [projectId]));
+  }
+}
+
 export function preloadProjectOverview(client: QueryClient, orgId: string, projectId: string, access?: ProjectOverviewAccess): void {
   if (!orgId || !projectId || !access?.realRole || !isPriceVisibilityResolved()) return;
   void client.prefetchQuery(projectQuery(orgId, projectId));
@@ -20,12 +28,11 @@ export function preloadProjectOverview(client: QueryClient, orgId: string, proje
 
 export function preloadWorkOrder(client: QueryClient, orgId: string, id: string): void {
   // #3063: the page's own reads start WITH the navigation, not behind its mounts — the record, its
-  // allocations and this order's contract lines together; the record names the project, so the project row
+  // allocations with their contract lines in one read; the record names the project, so the project row
   // and the BAST list start the moment it lands (still ahead of the page chunk), not one render behind the
   // mounted page. Mounted queries dedupe onto these cache entries.
   void client.prefetchQuery(workOrderQuery(orgId, id));
   void client.prefetchQuery(workOrderAllocationsQuery(orgId, id));
-  void client.prefetchQuery(workOrderBoqQuery(orgId, id));
   void client.fetchQuery(workOrderQuery(orgId, id)).then((row) => {
     if (!row) return;
     void client.prefetchQuery(projectQuery(orgId, row.project_id));

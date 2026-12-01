@@ -67,6 +67,11 @@ vi.mock('@/src/hooks/useRevenue', async (importOriginal) => ({
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrencyState: () => ({ currency: state.currency, isResolved: true, isError: false }) }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [] }) }));
 
+vi.mock('@/src/hooks/useHomeNeedsSnapshot', async () => {
+  const { homeNeedsSnapshot, homeNeedsHookFixture } = await import('@/src/test/homeNeedsSnapshot');
+  return { useHomeNeedsSnapshot: () => homeNeedsHookFixture(homeNeedsSnapshot()) };
+});
+
 import FinanceHub from './FinanceHub';
 
 function CurrentLocation() {

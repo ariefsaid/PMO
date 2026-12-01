@@ -49,7 +49,7 @@ const StockTransferSend: React.FC = () => {
   // FR-SKD-005: one guard before the consequential post, naming the items, their quantities and both locations.
   const [confirming, setConfirming] = useState(false);
   const isAdmin = realRole === 'Admin';
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   const sources = useMemo(() => (warehouses.data ?? []).filter((w) => w.kind !== 'transit' && (isAdmin || mine.keeps(w.id))), [warehouses.data, isAdmin, mine]);
   const destinations = useMemo(() => (warehouses.data ?? []).filter((w) => w.kind !== 'transit' && w.id !== from), [warehouses.data, from]);
   const whole = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.whole_only])), [units.data]);

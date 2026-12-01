@@ -28,7 +28,7 @@ vi.mock('@/src/components/kanban/BoardDnd', () => ({
 
 const { taskRepo, taskState } = vi.hoisted(() => ({
   taskRepo: {
-    list: vi.fn(), updateStatus: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(),
+    listTab: vi.fn(), list: vi.fn(), updateStatus: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(),
     addDependency: vi.fn(), removeDependency: vi.fn(),
   },
   taskState: { current: [] as Array<Record<string, unknown>> },
@@ -78,7 +78,8 @@ beforeEach(() => {
   taskState.current = [{ ...seedTask }];
   for (const [k, m] of Object.entries(taskRepo)) {
     (m as ReturnType<typeof vi.fn>).mockReset();
-    if (k === 'list') (m as ReturnType<typeof vi.fn>).mockImplementation(async () => taskState.current);
+    if (k === 'listTab') (m as ReturnType<typeof vi.fn>).mockImplementation(async () => ({ tasks: await taskRepo.list(), groups: [], orders: [] }));
+    else if (k === 'list') (m as ReturnType<typeof vi.fn>).mockImplementation(async () => taskState.current);
     else (m as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
   }
 });

@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { chromium } = createRequire(path.join(ROOT, 'pmo-portal/package.json'))('@playwright/test');
 const base = process.env.PERF_URL ?? 'http://127.0.0.1:4173';
 if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname)) throw new Error('local server only: this types the seeded password');
-const EMAILS = { admin: 'admin@acme.test', exec: 'exec@acme.test', finance: 'finance@acme.test', pm: 'pm@acme.test' };
+const EMAILS = { admin: 'admin@acme.test', exec: 'exec@acme.test', finance: 'finance@acme.test', pm: 'pm@acme.test', engineer: 'engineer@acme.test' };
 const roles = (process.env.PERF_ROLES ?? 'admin,exec,finance').split(',');
 const runs = Number(process.env.PERF_RUNS ?? 5);
 const phone = process.env.PERF_PHONE === '1';

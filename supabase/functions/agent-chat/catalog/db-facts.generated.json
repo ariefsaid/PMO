@@ -41015,6 +41015,15 @@
     },
     {
       "schema": "public",
+      "name": "approvals_inbox",
+      "arguments": "p_view_role user_role DEFAULT NULL::user_role",
+      "argumentNames": [
+        "p_view_role"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "approve_bill_match_exception",
       "arguments": "p_invoice_id uuid, p_reason text",
       "argumentNames": [
@@ -42418,6 +42427,17 @@
     },
     {
       "schema": "public",
+      "name": "billing_entry_links",
+      "arguments": "",
+      "argumentNames": [
+        "has_plan_candidates",
+        "has_board_claims",
+        "has_plan_settings"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "billing_plan_candidates",
       "arguments": "p_project uuid DEFAULT NULL::uuid",
       "argumentNames": [
@@ -42770,6 +42790,17 @@
         "p_rate",
         "p_numerator",
         "p_denominator"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "calendar_tasks",
+      "arguments": "p_from date, p_to date, p_project_id uuid DEFAULT NULL::uuid",
+      "argumentNames": [
+        "p_from",
+        "p_to",
+        "p_project_id"
       ],
       "execute": true
     },
@@ -46793,6 +46824,19 @@
     },
     {
       "schema": "public",
+      "name": "get_imprest_requester_routes",
+      "arguments": "p_kinds text[], p_ids text[]",
+      "argumentNames": [
+        "p_kinds",
+        "p_ids",
+        "kind",
+        "record_id",
+        "route"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "get_invoice_approval_route",
       "arguments": "p_invoice_id uuid",
       "argumentNames": [
@@ -47282,6 +47326,20 @@
         "p_warehouse_id",
         "p_item_id",
         "p_include_zero"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "get_stock_on_hand_page",
+      "arguments": "p_warehouse_id uuid DEFAULT NULL::uuid, p_include_zero boolean DEFAULT false, p_search text DEFAULT NULL::text, p_tag text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 25",
+      "argumentNames": [
+        "p_warehouse_id",
+        "p_include_zero",
+        "p_search",
+        "p_tag",
+        "p_page",
+        "p_page_size"
       ],
       "execute": true
     },
@@ -51277,6 +51335,16 @@
     },
     {
       "schema": "public",
+      "name": "my_home_needs",
+      "arguments": "p_home_role user_role DEFAULT NULL::user_role, p_waits_only boolean DEFAULT false",
+      "argumentNames": [
+        "p_home_role",
+        "p_waits_only"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "my_manpower_to_fill",
       "arguments": "",
       "argumentNames": [
@@ -54091,6 +54159,17 @@
       "name": "project_number_null_insert_default",
       "arguments": "",
       "argumentNames": null,
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "project_orders_table",
+      "arguments": "p_project_id uuid, p_billing boolean DEFAULT true, p_cost boolean DEFAULT true",
+      "argumentNames": [
+        "p_project_id",
+        "p_billing",
+        "p_cost"
+      ],
       "execute": true
     },
     {
@@ -60669,6 +60748,13 @@
         "month",
         "billed"
       ],
+      "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "work_order_board_progress",
+      "arguments": "",
+      "argumentNames": null,
       "execute": true
     },
     {

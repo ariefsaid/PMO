@@ -41,6 +41,11 @@ const attn = (id: string, name: string, over: Record<string, unknown> = {}) => (
   status: 'Ongoing Project', attention_signals: 0, overdue_items: 0, overdue_tasks: 0, overdue_milestones: 0, overdue_invoices: 0, waiting_approvals: 0, over_budget: false, budget_used_ratio: null, ...over,
 });
 
+vi.mock("@/src/hooks/useHomeNeedsSnapshot", async () => {
+  const { homeNeedsSnapshot, homeNeedsHookFixture } = await import("@/src/test/homeNeedsSnapshot");
+  return { useHomeNeedsSnapshot: () => homeNeedsHookFixture(homeNeedsSnapshot({ dashboard: h.dash, salesInvoices: h.invoices }), h.budgetReviewHangs ? ["budgetReview"] : []) };
+});
+
 // Ready to pay / payables ageing read linked accounting documents (L12); none linked here.
 vi.mock('@/src/hooks/useErpPurchases', () => ({ useErpPurchases: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({

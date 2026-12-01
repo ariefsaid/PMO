@@ -43,6 +43,24 @@ export async function overrideProfile(page: Page, source: ProfilePatchSource): P
   });
 
   // 2. The start-up call: the profile arrives as its `profile` section.
+  (await shellPatches(page)).profile.push(source);
+}
+
+/**
+ * Rewrite the org row the start-up call carries (its `org` section, e.g. `default_currency`). The shell seeds the org
+ * currency from it, so a fixture that pins only the plain `organizations` read leaves the real org row to win.
+ */
+export async function overrideShellOrg(page: Page, patch: ProfilePatch): Promise<void> {
+  (await shellPatches(page)).org.push(patch);
+}
+
+// ponytail: ONE start-up handler per page applies every patch; two handlers would each fetch and the later one would drop the other's.
+const shellState = new WeakMap<Page, { profile: ProfilePatchSource[]; org: ProfilePatch[] }>();
+async function shellPatches(page: Page) {
+  const existing = shellState.get(page);
+  if (existing) return existing;
+  const created = { profile: [] as ProfilePatchSource[], org: [] as ProfilePatch[] };
+  shellState.set(page, created);
   await page.route('**/rest/v1/rpc/shell_bootstrap*', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     const response = await route.fetch({ maxRetries: 2 });
@@ -52,9 +70,11 @@ export async function overrideProfile(page: Page, source: ProfilePatchSource): P
     } catch {
       return route.fulfill({ response });
     }
-    if (isRow(body) && isRow(body.profile)) {
-      return route.fulfill({ response, json: { ...body, profile: { ...body.profile, ...resolve(source) } } });
-    }
-    return route.fulfill({ response, json: body });
+    if (!isRow(body)) return route.fulfill({ response, json: body });
+    const next: Record<string, unknown> = { ...body };
+    if (isRow(body.profile)) next.profile = Object.assign({}, body.profile, ...created.profile.map(resolve));
+    if (isRow(body.org)) next.org = Object.assign({}, body.org, ...created.org);
+    return route.fulfill({ response, json: next });
   });
+  return created;
 }

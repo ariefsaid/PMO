@@ -190,8 +190,15 @@ const SubcontractCertificatesPage: React.FC = () => {
   const userId = currentUser?.id ?? null;
   const viewOnly = realRole !== effectiveRole;
 
+  const canPrepareRole = can('prepare', 'subcontractCertificate', {
+    realRole,
+    currentUserId: userId,
+    record: { viewOnly },
+  });
   const posQuery = useSubcontractPos();
-  const projectsQuery = useProjectPickerOptions();
+  // The project list only decides a per-project right (a Project Manager's own projects); a role that may prepare for every
+  // purchase order never needs it.
+  const projectsQuery = useProjectPickerOptions(!canPrepareRole);
 
   const projectManagerByProjectId = useMemo(() => {
     const map = new Map<string, string | null>();
@@ -200,12 +207,6 @@ const SubcontractCertificatesPage: React.FC = () => {
     }
     return map;
   }, [projectsQuery.data]);
-
-  const canPrepareRole = can('prepare', 'subcontractCertificate', {
-    realRole,
-    currentUserId: userId,
-    record: { viewOnly },
-  });
 
   const canPrepareForProject = useCallback((projectManagerId: string | null | undefined): boolean => {
     return can('prepare', 'subcontractCertificate', {

@@ -10,7 +10,7 @@ export type {
   MaterialRequestStatus, StepStatus, StepDecision, MaterialRequestHeader, MaterialRequestLineInput, MaterialRequestRow, MaterialRequestHeaderRow, MaterialRequestListRow,
   MaterialRequestLine, MaterialRequestStep, MaterialRequestEvent, MaterialRequestDetail, WaitingStep, ChainStep,
   ChainStepInput, StandIn, StepPin, LinePlan, PlanSource, UsageThresholds, UsageWarning, MaterialRequestFilter, MaterialRequestRefusal, DraftLineError,
-  DeliveryNoteSettings, PriorRequestLine,
+  DeliveryNoteSettings, PriorRequestLine, MaterialRequestSettings,
 } from '@/src/lib/db/materialRequests';
 export { hasNoPlan, linePlanStatus, lineUsageWarning, parseUsageThresholds, draftLineErrors, materialRequestRefusal, MATERIAL_REQUEST_PAGE_SIZE, DEFAULT_DELIVERY_NOTE_SIGNATURE_BLOCKS } from '@/src/lib/db/materialRequests';
 
@@ -32,6 +32,7 @@ export const materialRequestRepository = {
   retryTransfer: (id: string, sourceWarehouseId: string) => wrap(() => dal.retryMaterialRequestTransfer(id, sourceWarehouseId)),
   chain: () => wrap(() => dal.listApprovalChain()),
   setChain: (steps: dal.ChainStepInput[]) => wrap(() => dal.setApprovalChain(steps)),
+  settings: () => wrap(() => dal.getMaterialRequestSettings()),
   cutoff: () => wrap(() => dal.getMaterialRequestCutoff()),
   setCutoff: (cutoff: string | null) => wrap(() => dal.setMaterialRequestCutoff(cutoff)),
   deliveryNoteSettings: () => wrap(() => dal.getDeliveryNoteSettings()),

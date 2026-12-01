@@ -108,8 +108,9 @@ export const procurementRepository: ProcurementRepository = {
   setNeededBy: (id, neededBy, lines) => wrap(() => setProcurementNeededBy(id, neededBy, lines)),
   captureVendorInvoice: (input) => wrap(() => captureVendorInvoice(input)),
   listByVendor: (vendorId) => wrap(() => listProcurementsByVendor(vendorId)),
-  get: (id) =>
+  get: (id, opts) =>
     wrap(async () => {
+      if (opts?.lean) return getProcurementDetail(id, { lean: true });
       // Only an employing org needs the flag (it labels the pre-connection purchase's records, FR-ECA-030).
       // It needs only the id, so it runs beside the detail read (#2107); preCutover never rejects.
       const pre = routeDomainWrite('procurement') === 'external' ? preCutover(id) : null;

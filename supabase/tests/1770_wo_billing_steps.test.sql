@@ -13,7 +13,7 @@
 --   (1936) same in notify_wo_step_opened (mut:notify) ............................... 'AC-WBS-011 ... is told when it opens'
 begin;
 create extension if not exists pgtap;
-select plan(95);
+select plan(96);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled) values
   ('17700000-0000-0000-0000-0000000000a1', 'WBS Org A', 'IDR', 'UTC', true),
@@ -217,6 +217,7 @@ reset role;
 update work_orders set status = 'Issued', issued_at = now() where id = '17700000-0000-0000-0000-000000000033';
 select pg_temp.as_user('b4');
 select is((select count(*)::int from my_waiting_work_order_steps()), 1, 'AC-WBS-009 the survey holder sees the step waiting for them');
+select is(jsonb_array_length(public.my_home_needs()->'sources'->'woSteps'), 1, 'AC-S21 home snapshot includes the same nonempty woSteps queue');
 select is(pg_temp.err(format('select complete_work_order_step(%L, %L)', pg_temp.step('17700000-0000-0000-0000-000000000033', 1), pg_temp.today())), 'ok', 'AC-WBS-009 completing it');
 select is((select count(*)::int from my_waiting_work_order_steps()), 0, 'AC-WBS-009 the step leaves the waiting list when done');
 select pg_temp.as_user('b6');

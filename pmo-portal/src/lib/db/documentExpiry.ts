@@ -52,6 +52,8 @@ export interface ExpiryDocumentRow {
   medical_status: 'fit' | 'unfit' | null;
   is_medical: boolean;
   archived_at: string | null;
+  /** The live type's name, read with the document on a record's own list (null when the type is archived or unreadable). */
+  type_name?: string | null;
 }
 /** The editable columns (the 0970 update grant). Type and subject are fixed once created. */
 export interface ExpiryDocumentFields {
@@ -76,10 +78,12 @@ const DOC_COLUMNS = 'id, subject_kind, person_id, asset_id, type_id, number, iss
 
 export async function listSubjectDocuments(kind: SubjectKind, subjectId: string): Promise<ExpiryDocumentRow[]> {
   const col = kind === 'person' ? 'person_id' : 'asset_id';
-  const { data, error } = await table('expiry_documents').select(DOC_COLUMNS)
+  // The type's name comes with the document, so a record's card needs no second read of the type list.
+  const { data, error } = await table('expiry_documents').select(`${DOC_COLUMNS}, type:document_types(name, archived_at)`)
     .eq(col, subjectId).is('archived_at', null).order('expires_on', { ascending: true }).order('id', { ascending: true });
   if (error) fail(error);
-  return (data ?? []) as ExpiryDocumentRow[];
+  return ((data ?? []) as Array<ExpiryDocumentRow & { type: { name: string; archived_at: string | null } | null }>)
+    .map(({ type, ...doc }) => ({ ...doc, type_name: type && !type.archived_at ? type.name : null }));
 }
 
 /** Every live person document the caller may read (RLS decides): the people document import's match source. */

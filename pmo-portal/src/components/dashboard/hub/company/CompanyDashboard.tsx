@@ -20,8 +20,9 @@ import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { can } from '@/src/auth/policy';
 import { useFinanceBudgetReview, useSalesPipeline } from '@/src/hooks/useDashboard';
 import { useProcurements } from '@/src/hooks/useProcurements';
+import type { BudgetReviewRow } from '@/src/lib/repositories';
 import { useProjects } from '@/src/hooks/useProjects';
-import { useNearViewport, whenBrowserIdle } from '@/src/hooks/useNearViewport';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { useProjectManagementOverview, useProjectsDelivery, useProjectsDeliverySummary } from '@/src/hooks/useProjectsDelivery';
 import { useFinancePosition } from '@/src/hooks/useFinancePosition';
 import { useErpPurchases } from '@/src/hooks/useErpPurchases';
@@ -88,23 +89,13 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const [workInHandRef, workInHandNear] = useNearViewport();
   const [portfolioRef, portfolioNear] = useNearViewport();
   const [readyRef, readyNear] = useNearViewport();
-  // Sections below the first screen also start once the first screen has settled and the browser is idle, so the page
-  // settles without a scroll; the burst stays in two parts (first screen, then the rest).
-  const [afterFirstScreen, setAfterFirstScreen] = React.useState(false);
-  const near = (seen: boolean) => !overview || seen || afterFirstScreen;
+  const near = (seen: boolean) => !overview || seen;
   // Each section enables the reads its own figures need when it comes near (the portfolio's contract value and billed come from the pack).
-  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) });
+  const needs = useNeedsYou(role);
+  const figures = useCompanyFigures(periodState.period, { figures: near(bandNear || billingNear || portfolioNear), trend: near(billingNear), sales: near(salesNear) }, needs.sourceRead);
   // An organisation that may be empty settles every read at once (the empty page needs them), so nothing is held back there.
   const financeNear = near(billingNear) || figures.mayBeEmpty;
   const salesReads = (near(salesNear) || figures.mayBeEmpty) && figures.periodKnown;
-  const needs = useNeedsYou(role);
-  // The executive dashboard read and the waits-on-you reads are the first screen's on any size of screen. Waiting on them, not on
-  // every read in flight: shell reads and polling may never all be idle at once, which would hold the rest back for good.
-  const firstScreenSettled = !figures.dashboardPending && !needs.isPending;
-  React.useEffect(() => {
-    if (!overview || afterFirstScreen || !firstScreenSettled) return;
-    return whenBrowserIdle(() => setAfterFirstScreen(true));
-  }, [overview, afterFirstScreen, firstScreenSettled]);
   // The portfolio table is the only overview reader of the project list, and only with management views on.
   const projectsWanted = managementViewsEnabled && (near(portfolioNear) || figures.mayBeEmpty) || !overview;
   const projects = useProjects({ enabled: projectsWanted });
@@ -121,7 +112,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   const purchaseReads = finance && (near(readyNear) || figures.mayBeEmpty);
   const procurements = useProcurements({ homeReadyToPay: true, enabled: purchaseReads });
   const pipeline = useSalesPipeline({ enabled: near(salesNear) || figures.mayBeEmpty });
-  const budgetReview = useFinanceBudgetReview();
+  // The home snapshot already carries the budget review (the same database function): one read, never a second call of it.
+  const standaloneBudgetReview = useFinanceBudgetReview(!needs.sourceRead);
+  const budgetReview = needs.sourceRead ? needs.sourceRead<BudgetReviewRow[]>('budgetReview') : standaloneBudgetReview;
   const orgCurrency = useOrgCurrency();
   const data = figures.dashboard;
   // Finance's billing chart grows to the ageing list beside it on a wide screen; on a phone it is the usual chart height.

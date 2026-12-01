@@ -1,3 +1,4 @@
+import { HomeSection } from './HomeSection';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/auth/useAuth';
@@ -6,7 +7,7 @@ import { useExpenseClaims } from '@/src/hooks/useExpenseClaims';
 import { useFxOrgDay } from '@/src/hooks/useFxOrgDay';
 import { useMyTasks } from '@/src/hooks/useMyTasks';
 import { useTimesheets } from '@/src/hooks/useTimesheets';
-import { useWaitingForYou } from '@/src/hooks/useWaitingForYou';
+import { useHomeNeedsSnapshot } from '@/src/hooks/useHomeNeedsSnapshot';
 import { ApprovalItems } from './hub/company/ApprovalItems';
 import { Card, CardHead, CardPad } from '@/src/components/ui';
 import { recentEntries } from '@/src/lib/timesheet-derive';
@@ -53,7 +54,7 @@ function activeTask(status: string): boolean {
 /** fix-waiting item 1: an Engineer can be asked to decide too (a material-request step, a delivery to confirm); it shows here, from the one shared list. */
 const EngineerWaitingCard: React.FC = () => {
   const { t } = useTranslation('dashboard');
-  const waiting = useWaitingForYou();
+  const { waiting } = useHomeNeedsSnapshot('Engineer', true);
   if (waiting.entries.length === 0) return null;
   return (
     <Card role="region" aria-labelledby="eng-waiting-heading" data-testid="eng-waiting-for-you">
@@ -210,7 +211,7 @@ export const EngineerDashboard: React.FC = () => {
               <StackedBar ariaLabel={hoursTitle} parts={projectParts} />
             </ChartCard>
           </div>
-          <WorkOrdersTile />
+          <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
           {recentEl}
         </div>
       </FigureScope>
@@ -226,7 +227,7 @@ export const EngineerDashboard: React.FC = () => {
         <EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} />
         <EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} />
       </div>
-      <WorkOrdersTile />
+      <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
       {recentEl}
     </div>
   );

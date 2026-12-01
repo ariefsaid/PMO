@@ -28,8 +28,8 @@ export function useWorkOrderCloseoutItems(workOrderId: string | undefined) {
  * Open, targeted close-out items across the reader's Issued work orders — ONE batch read for the work-orders list's
  * per-work-order overdue count (#2800). No per-row read, no organisation id from the client.
  */
-export function useOpenCloseoutDue() {
-  return useOrgQuery(['closeout-due'], () => repositories.closeoutChecklist.listOpenDue());
+export function useOpenCloseoutDue(enabled = true) {
+  return useOrgQuery(['closeout-due'], () => repositories.closeoutChecklist.listOpenDue(), { enabled });
 }
 
 /** The viewer's waiting close-out items (#2907, the needs-you pointer). Derived on read: nothing to clear when an item is done. */
@@ -46,7 +46,10 @@ export function useWorkOrderCloser(workOrderId: string | undefined, enabled: boo
 export function useCloseoutItemMutations(workOrderId: string) {
   const qc = useQueryClient();
   const orgId = useOrgId();
-  const invalidate = () => { void qc.invalidateQueries({ queryKey: ['work-order-closeout', orgId, workOrderId] }); };
+  const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ['work-order-closeout', orgId, workOrderId] });
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
+  };
   const attachDocument = useMutation({
     mutationFn: ({ itemId, documentId }: { itemId: string; documentId: string }) => repositories.closeoutChecklist.attachDocument(itemId, documentId),
     onSuccess: invalidate,

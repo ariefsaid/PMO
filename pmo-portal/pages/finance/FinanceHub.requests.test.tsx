@@ -77,6 +77,11 @@ vi.mock('@/src/lib/repositories', async (importOriginal) => {
 import { buildManagementPack } from '@/src/lib/reports/managementPack';
 import type { ManagementPackFacts } from '@/src/lib/db/managementPack';
 import { formatTileMoney } from '@/src/lib/format';
+vi.mock('@/src/hooks/useHomeNeedsSnapshot', async () => {
+  const { homeNeedsSnapshot, homeNeedsHookFixture } = await import('@/src/test/homeNeedsSnapshot');
+  return { useHomeNeedsSnapshot: () => homeNeedsHookFixture(homeNeedsSnapshot()) };
+});
+
 import FinanceHub from './FinanceHub';
 
 // The same data the full reads would return, in the facts shape get_management_pack produces.

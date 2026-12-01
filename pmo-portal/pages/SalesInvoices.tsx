@@ -73,15 +73,19 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const location = useLocation();
   const { currentUser } = useAuth();
   const { toast } = useToast();
-  const { data, isPending, isError, refetch } = useSalesInvoices();
+  // A record address reads its one invoice by id (below); it uses the list only when the list is already loaded.
+  const { invoiceId } = useParams<{ invoiceId: string }>();
+  const { data, isPending: listPending, fetchStatus: listFetchStatus, isError, refetch } = useSalesInvoices(undefined, { enabled: !invoiceId });
+  const isPending = listPending && listFetchStatus !== 'idle';
   const mode = useRevenueMode();
   const ownership = useExternalDomainOwnership().data ?? NONE;
   const odoo = ownership.some((row) => row.domain === 'revenue' && odooOwnsRevenueTier(row.externalTier));
   const odooUnreachable = useOdooUnreachable(odoo).unreachable;
   const odooOffline = odoo && odooUnreachable;
-  const odooCommands = useOdooRevenueCommandsForInvoices((data ?? []).map((invoice) => invoice.id), odoo);
+  const odooCommands = useOdooRevenueCommandsForInvoices(invoiceId ? [invoiceId] : (data ?? []).map((invoice) => invoice.id), odoo);
   const { data: paymentRows = NONE } = useIncomingPayments(undefined, embedded || mode === 'erp');
-  const { data: profileRows = NONE } = useAssignableProfiles();
+  // The people list only names authors in the invoice rows: one invoice record never shows it.
+  const { data: profileRows = NONE } = useAssignableProfiles({ enabled: !invoiceId });
   const profilesById = useMemo(() => new Map(profileRows.map((profile) => [profile.id, profile])), [profileRows]);
   const { day: organizationToday, isError: orgDayError, retry: retryOrgDay } = useFxOrgDay(true);
   const orgCurrency = useOrgCurrency();
@@ -91,9 +95,10 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   // #784: undefined while ownership loads — the page waits rather than flash the wrong mode's copy and actions.
   const native = mode === 'native';
   const statusFilters = native ? NATIVE_STATUS_FILTERS : ERP_STATUS_FILTERS;
-  const { invoiceId } = useParams<{ invoiceId: string }>();
   const recordContext = useRecordContext('/sales-invoices', invoiceId);
-  const customerOptionsQuery = useClientCompanyOptions();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The client list names a customer filter and checks a create-for-project link; the create form reads its own.
+  const customerOptionsQuery = useClientCompanyOptions(Boolean(searchParams.get('customer')) || (searchParams.get('create') === '1' && Boolean(searchParams.get('project'))));
   const projectOptionsQuery = useInvoiceProjectOptions();
   const projectOptions = projectOptionsQuery.data;
   const projectOptionsPending = projectOptionsQuery.isPending;
@@ -139,7 +144,6 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const all = useMemo(() => data ?? [], [data]);
 
   // Search and status live in the list URL so a record address can retain and restore the exact context.
-  const [searchParams, setSearchParams] = useSearchParams();
   const urlFilters = useUrlFilters(['q', 'status', 'attribution']);
   const search = urlFilters.values.q;
   const requestedCustomerId = searchParams.get('customer');
@@ -156,13 +160,13 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     if (requested === null || (requested !== 'All' && statusFilters.includes(requested as StatusFilter))) return;
     urlFilters.setFilter('status', '', { replace: true });
   }, [mode, searchParams, statusFilters, urlFilters]);
-  // The list leaves out a PMO copy that counts through its ERP invoice (ECA-5); a direct link still opens it, read by id.
+  // The record is read by id (the list also leaves out a PMO copy that counts through its ERP invoice, ECA-5); a row of a
+  // list already loaded shows while that read is in flight (#2197 A4).
   const listedTarget = invoiceId ? all.find((inv) => inv.id === invoiceId) : undefined;
   const unlisted = useQuery({
     queryKey: ['salesInvoice', currentUser?.org_id, invoiceId],
     queryFn: () => repositories.revenue.getInvoice(invoiceId!),
-    // Read by id at once: the list is an optimisation, so a deep link never waits for it (#2197 A4).
-    enabled: Boolean(invoiceId && currentUser?.org_id && !listedTarget),
+    enabled: Boolean(invoiceId && currentUser?.org_id),
     retry: false,
   });
   const invoiceDisplayLabel = (inv: SalesInvoiceRow) => {
@@ -171,7 +175,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
     const context = project || inv.customer_name || t('financeCopy.unnamedInvoice', 'invoice');
     return t('financeCopy.draftInvoiceForProject', 'Draft invoice · {{project}}', { project: context });
   };
-  const viewTarget = invoiceId ? listedTarget ?? unlisted.data ?? null : null;
+  const viewTarget = invoiceId ? (unlisted.isSuccess ? unlisted.data : listedTarget ?? null) : null;
   const invoiceRecordLabel = viewTarget ? invoiceNumber(viewTarget) ?? invoiceDisplayLabel(viewTarget) : null;
   const leavingRecordRef = useRef(false);
   const browserPathMatchedRef = useRef(false);
@@ -444,7 +448,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   }
 
   if (invoiceId) {
-    return <SalesInvoiceDetail viewTarget={viewTarget} isPending={!viewTarget && !unlisted.isError && !isError && (isPending || (unlisted.isPending && unlisted.fetchStatus !== 'idle'))} isError={!viewTarget && unlisted.isError} data={data} organizationToday={organizationToday} onBack={handleBack} refetch={() => { void refetch(); if (!listedTarget) void unlisted.refetch(); }} recordPrimaryAction={recordPrimaryAction} invoiceDisplayLabel={invoiceDisplayLabel} projectName={viewTarget ? projectOptionsById.get(viewTarget.project_id ?? '')?.contractualName ?? null : null} receiptAwaitingOdoo={viewTarget ? receiptAwaitingOdooForInvoice(viewTarget) : false} odoo={odoo} may={may} pdfDownload={pdfDownload} dialogs={<SalesInvoiceDialogs actions={actions} submitFallback={invoiceDisplayLabel} />} />;
+    return <SalesInvoiceDetail viewTarget={viewTarget} isPending={!viewTarget && !unlisted.isError && unlisted.isPending && unlisted.fetchStatus !== 'idle'} isError={!viewTarget && unlisted.isError} data={unlisted.isSuccess ? NONE : data} organizationToday={organizationToday} onBack={handleBack} refetch={() => { void unlisted.refetch(); }} recordPrimaryAction={recordPrimaryAction} invoiceDisplayLabel={invoiceDisplayLabel} projectName={viewTarget ? projectOptionsById.get(viewTarget.project_id ?? '')?.contractualName ?? null : null} receiptAwaitingOdoo={viewTarget ? receiptAwaitingOdooForInvoice(viewTarget) : false} odoo={odoo} may={may} pdfDownload={pdfDownload} dialogs={<SalesInvoiceDialogs actions={actions} submitFallback={invoiceDisplayLabel} />} />;
   }
 
   const groupRowsBy = groupMode === 'client'

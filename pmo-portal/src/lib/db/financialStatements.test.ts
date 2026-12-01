@@ -4,6 +4,7 @@ const h = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc } }));
 
 import { AppError } from '@/src/lib/appError';
+import { parseFinancialStatementCatalogue } from '@/src/lib/financialStatements';
 import { getFinancialStatement, getFinancialStatementCatalogue, requestFinancialStatementRefresh } from './financialStatements';
 
 const PROJECT = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
@@ -60,6 +61,20 @@ function rpc(data: unknown, error: unknown = null) {
 beforeEach(() => h.rpc.mockReset());
 
 describe('financial statement DAL', () => {
+  it('reuses the displayed catalogue and reads only the selected statement', async () => {
+    h.rpc.mockImplementation(async (name: string) => ({ data: name === 'get_financial_statement_catalogue' ? CATALOGUE : READ, error: null }));
+    await expect(getFinancialStatement(INPUT, parseFinancialStatementCatalogue(CATALOGUE))).resolves.toEqual(READ);
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+    expect(h.rpc.mock.calls[0][0]).toBe('get_financial_statement');
+  });
+  it('revalidates a displayed catalogue when the statement generation changes', async () => {
+    const stale = parseFinancialStatementCatalogue({ ...CATALOGUE, companyLabel: 'Earlier company label' });
+    rpc(READ);
+    rpc(CATALOGUE);
+    rpc(READ);
+    await expect(getFinancialStatement(INPUT, stale)).resolves.toEqual(READ);
+    expect(h.rpc.mock.calls.map(call => call[0])).toEqual(['get_financial_statement', 'get_financial_statement_catalogue', 'get_financial_statement']);
+  });
   it('AC-006 catalogue sends only the exact optional project argument and strictly parses its envelope', async () => {
     rpc(CATALOGUE);
     await expect(getFinancialStatementCatalogue()).resolves.toEqual(CATALOGUE);

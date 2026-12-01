@@ -54,7 +54,7 @@ select is((select (j->>'hide_prices_enabled')::boolean from sb where who = 'a_en
 set local request.jwt.claims = '{"sub":"28100000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into sb select 'a_admin', public.shell_bootstrap();
 select is((select j->'profile'->>'role' from sb where who = 'a_admin'), 'Admin', 'Admin gets their own profile');
-select is((select j - 'profile' from sb where who = 'a_admin'), (select j - 'profile' from sb where who = 'a_eng'),
+select is((select j - 'profile' - 'may_order_purchases' from sb where who = 'a_admin'), (select j - 'profile' - 'may_order_purchases' from sb where who = 'a_eng'),
   'Admin and Engineer of one organisation get the same organisation facts');
 
 -- Hide prices on: the caller's own answer rides along, equal to get_may_see_prices()
