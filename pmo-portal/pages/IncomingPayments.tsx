@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ListPage,
-  SearchMini,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
+  type SortState,
   ViewToggle,
   ListState,
   DataTable,
@@ -17,11 +20,9 @@ import {
 } from '@/src/components/ui';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExportButton } from '@/src/components/export';
-import { useExport } from '@/src/components/export/useExport';
-import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
-import { PhoneListToolbar } from './sales-invoices/PhoneListToolbar';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { useAuth } from '@/src/auth/useAuth';
 import { useIncomingPayments, useSalesInvoices, useRevenueMutations } from '@/src/hooks/useRevenue';
 import { useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -57,9 +58,7 @@ interface IncomingPaymentsProps {
   onSelectionChange?: (keys: Set<string>) => void;
 }
 
-const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, secondaryAction, selectedKeys, onSelectionChange }) => {
-  const isDesktop = useIsDesktop();
-  const { exportXlsx, busy: exporting } = useExport();
+const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, secondaryAction: _secondaryAction, selectedKeys, onSelectionChange }) => {
   const { t } = useTranslation();
   const may = usePermission();
   const { realRole } = useEffectiveRole();
@@ -85,6 +84,11 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
     () => new Map((invoiceList ?? []).map((inv) => [inv.id, invoiceNumber(inv)])),
     [invoiceList],
   );
+
+  const { columns, exportColumns } = receiptColumns({ t, embedded, location, invoiceNumberById, odoo });
+  const viewerId = useAuth().currentUser?.id;
+  const columnVisibility = useColumnVisibility('incoming-payments-list', columns, viewerId);
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
 
   const canView = may('view', 'incomingPayment');
   const canCreate = may('create', 'incomingPayment');
@@ -182,6 +186,9 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
         || p.customer_name?.toLowerCase().includes(q));
   }, [all, search, searchParams, statusFilter]);
 
+  const displayed = useMemo(() => (sort ? sortTableRows(filtered, columns, sort) : filtered), [filtered, columns, sort]);
+
+
   // #2197 A3: rows gate on the receipt read alone; the revenue mode only holds the action cells.
   const state: 'loading' | 'empty' | 'error' | undefined = isPending
     ? 'loading'
@@ -246,8 +253,8 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
     return <ReceiptRecord receipt={record} allocations={displayAllocations(record, invoiceNumberOf)} onBack={recordContext.closeRecord} odoo={odoo} />;
   }
 
+
   const notReported = t('uxs06.notReported', 'Not reported');
-  const { columns, exportColumns } = receiptColumns({ t, embedded, location, invoiceNumberById, odoo });
 
   const builtRowMenu = (p: IncomingPaymentRow): RowMenuItem[] => {
     const items: RowMenuItem[] = embedded
@@ -283,56 +290,16 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
     }
   };
 
-  const filtersNode = state !== 'loading' && (
-          mode === undefined
-          ? <div data-testid="status-filters-pending" aria-busy="true" className="pointer-events-none"><ViewToggle<StatusFilter> options={[{ value: 'All', label: incomingPaymentStatusLabel('All', t) }]} value="All" onChange={() => undefined} ariaLabel={t('financeCopy.filterByStatus', "Filter by status")} /></div>
-          : <ViewToggle<StatusFilter>
-            options={statusFilters.map((f) => ({ value: f, label: incomingPaymentStatusLabel(f, t) }))}
-            value={statusFilter}
-            onChange={(v) => {
-              setStatusFilter(v);
-              trackFilterApplied('status', statusFilters.length, 'incomingPayments');
-            }}
-            ariaLabel={t('financeCopy.filterByStatus', "Filter by status")}
-          />
-        );
-  const searchNode = state !== 'loading' && (
-          <SearchMini
-            placeholder={t('financeCopy.searchPayments', "Search payments…")}
-            aria-label={t('financeCopy.searchIncomingPayments', "Search incoming payments")}
-            value={search}
-            onChange={(e) => setQueryValue('q', e.target.value)}
-            searchSurface="incoming-payments-list"
-            module="incomingPayments"
-            resultCount={filtered.length}
-            containerClassName="max-sm:basis-full max-sm:w-full max-sm:min-w-0 sm:ml-auto"
-          />
-        );
-  const exportNode = state !== 'loading' && (
-          embedded && effectiveSelectedKeys.size > 0
-            ? <BulkBar count={effectiveSelectedKeys.size} onClear={() => handleSelectionChange(new Set())}>
-              <ExportButton
-                rows={all.filter((payment) => effectiveSelectedKeys.has(payment.id))}
-                columns={exportColumns}
-                entity="Incoming Payments"
-                label={t('finance:bulk.exportSelected', 'Export selected')}
-              />
-            </BulkBar>
-            : <ExportButton rows={filtered} columns={exportColumns} entity="Incoming Payments" />
-        );
-  const exportRows = embedded && effectiveSelectedKeys.size > 0 ? all.filter((payment) => effectiveSelectedKeys.has(payment.id)) : filtered;
-  const phoneToolbar = embedded && state !== 'loading' && !isDesktop ? (
-    <PhoneListToolbar
-      search={searchNode}
-      filters={filtersNode}
-      activeFilters={statusFilter === 'All' ? 0 : 1}
-      menuItems={[
-        { key: 'export', label: effectiveSelectedKeys.size > 0 ? t('finance:bulk.exportSelected', 'Export selected') : t('finance:receivables.exportList', 'Export'), disabled: exporting || exportRows.length === 0, onSelect: () => void exportXlsx(exportRows, exportColumns, 'Incoming Payments') },
-        ...(secondaryAction ? [{ key: 'secondary', label: secondaryAction.label, onSelect: secondaryAction.onSelect }] : []),
-      ]}
-      selectionBar={effectiveSelectedKeys.size > 0 ? <BulkBar count={effectiveSelectedKeys.size} onClear={() => handleSelectionChange(new Set())} /> : undefined}
-    />
-  ) : undefined;
+  const filtersPendingNode = state !== 'loading' && mode === undefined
+    ? <div data-testid="status-filters-pending" aria-busy="true" className="pointer-events-none"><ViewToggle<StatusFilter> options={[{ value: 'All', label: incomingPaymentStatusLabel('All', t) }]} value="All" onChange={() => undefined} ariaLabel={t('financeCopy.filterByStatus', "Filter by status")} /></div>
+    : undefined;
+
+  const exportRows = embedded && effectiveSelectedKeys.size > 0
+    ? all.filter((payment) => effectiveSelectedKeys.has(payment.id))
+    : filtered;
+  const bulkExportNode = embedded && effectiveSelectedKeys.size > 0
+    ? <BulkBar count={effectiveSelectedKeys.size} onClear={() => handleSelectionChange(new Set())} />
+    : undefined;
 
   return (
     <ListPage
@@ -341,11 +308,32 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
       total={data ? all.length : undefined}
       headingLevel={embedded ? 2 : 1}
       hideHeader={embedded}
-      mobileToolbar={phoneToolbar}
-      filters={filtersNode}
-      search={searchNode}
-      exportAction={exportNode}
-      desktopToolbarClassName={embedded ? '!mb-0 min-w-0 !flex-nowrap overflow-x-auto !rounded-none !border-x-0 !border-t-0 border-b !bg-transparent !px-0 py-2' : undefined}
+      searchConfig={state !== 'loading' ? {
+        value: search,
+        onChange: (value) => setQueryValue('q', value),
+        placeholder: t('financeCopy.searchPayments', 'Search payments…'),
+        ariaLabel: t('financeCopy.searchIncomingPayments', 'Search incoming payments'),
+        searchSurface: 'incoming-payments-list',
+        module: 'incomingPayments',
+        resultCount: displayed.length,
+      } : undefined}
+      viewsConfig={state !== 'loading' ? {
+        options: statusFilters.map((f) => ({ value: f, label: incomingPaymentStatusLabel(f, t) })),
+        value: statusFilter,
+        onChange: (v) => {
+          setStatusFilter(v as StatusFilter);
+          trackFilterApplied('status', statusFilters.length, 'incomingPayments');
+        },
+        ariaLabel: t('financeCopy.filterByStatus', 'Filter by status'),
+        semantics: 'tabs',
+      } : undefined}
+      filterBuilder={filtersPendingNode}
+      columnsConfig={state !== 'loading' ? columnVisibility.columnsConfig : undefined}
+      showing={{ shown: displayed.length, total: all.length }}
+      bulkBar={bulkExportNode}
+      exportImport={state !== 'loading' ? {
+        content: <ExportButton rows={exportRows} columns={exportColumns} entity="Incoming Payments" label={effectiveSelectedKeys.size > 0 ? t('finance:bulk.exportSelected', 'Export selected') : undefined} />,
+      } : undefined}
       banner={!embedded && odooOffline ? <p role="status" className="mb-3 text-control text-muted-foreground">{t('finance:odooOutcome.offlineAction', 'Odoo is unavailable. You can still view the last data PMO read; no new changes were sent from this screen.')}</p> : undefined}
       primaryAction={!embedded && mode !== undefined && canCreate && !odooOffline ? (
         <Button variant="primary" onClick={() => { setInitialInvoiceId(undefined); setFormOpen(true); }}>
@@ -389,8 +377,11 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
       {state === undefined && (
         <div data-testid="receipts-list-body" className="contents">
         <DataTable<IncomingPaymentRow>
-          rows={filtered}
+          rows={displayed}
           columns={columns}
+          hiddenColumns={columnVisibility.hiddenColumns}
+          sort={sort}
+          onSort={(key) => setSort((current) => cycleSort(current, key))}
           rowKey={(p) => p.id}
           rowMenu={rowMenu}
           onActivate={embedded ? openPaymentPanel : undefined}

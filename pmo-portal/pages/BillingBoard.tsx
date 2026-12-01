@@ -1,8 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState, PageHeader } from '@/src/components/ui';
-import { SearchMini } from '@/src/components/ui/TableControls';
+import { ListPage, ListState } from '@/src/components/ui';
 import { BillingPlanLink } from '@/src/components/finance/BillingPlanLink';
 import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
 import { StatusPill } from '@/src/components/ui/StatusPill';
@@ -115,15 +114,28 @@ const BillingBoard: React.FC = () => {
   };
 
   return (
-    <div className="min-w-0">
-      <PageHeader
-        title={t('billingBoard.title', 'Billing board')}
-        count={query.isSuccess ? total : undefined}
-        action={<BillingPlanLink />}
-      />
-      <div className="mb-4 flex max-w-2xl flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1 sm:max-w-sm">
+    <ListPage
+      title={t('billingBoard.title', 'Billing board')}
+      count={query.isSuccess ? total : undefined}
+      headerSecondaryActions={<BillingPlanLink />}
+      banner={query.isSuccess && query.data.truncated ? (
+        <p role="status" data-testid="billing-board-truncated" className="mb-3 text-control text-muted-foreground">
+          {t('billingBoard.truncated', { defaultValue: 'Showing the {{count}} oldest. Filter by project to see the rest.', count: BOARD_LIMIT })}
+        </p>
+      ) : undefined}
+      searchConfig={{
+        value: search,
+        onChange: setSearch,
+        placeholder: t('billingBoard.search', 'Search claims…'),
+        ariaLabel: t('billingBoard.searchAria', 'Search claims'),
+        searchSurface: 'billing-board',
+        module: 'finance',
+        resultCount: total,
+      }}
+      filterBuilder={(
+        <div className="min-w-0 sm:max-w-xs">
           <Combobox
+            compact
             label={t('billingBoard.filterProject', 'Project')}
             value={projectId}
             selectedOption={projectOptions.find((o) => o.value === projectId) ?? null}
@@ -135,26 +147,13 @@ const BillingBoard: React.FC = () => {
             onClear={() => setProject(null)}
           />
         </div>
-        <SearchMini
-          placeholder={t('billingBoard.search', 'Search claims…')}
-          aria-label={t('billingBoard.searchAria', 'Search claims')}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          searchSurface="billing-board"
-          module="finance"
-          resultCount={total}
-          containerClassName="min-w-0 flex-1 sm:w-64"
-        />
-      </div>
+      )}
+      showing={{ shown: total, total }}
+    >
       {query.isPending && <ListState variant="loading" shape="cards" rows={3} />}
       {query.isError && <ListState variant="error" onRetry={() => { void query.refetch(); }} title={t('billingBoard.error', 'The billing board could not be loaded')} />}
       {query.isSuccess && columns.length === 0 && (
         <ListState variant="empty" title={t('billingBoard.empty', 'No claims to show')} sub={t('billingBoard.emptySub', 'Claims appear here once they have billing steps.')} />
-      )}
-      {query.isSuccess && query.data.truncated && (
-        <p role="status" data-testid="billing-board-truncated" className="mb-3 text-control text-muted-foreground">
-          {t('billingBoard.truncated', { defaultValue: 'Showing the {{count}} oldest. Filter by project to see the rest.', count: BOARD_LIMIT })}
-        </p>
       )}
       {query.isSuccess && columns.length > 0 && (
         <div role="region" aria-label={t('billingBoard.claimSteps', 'Claim steps')} tabIndex={0} className="flex flex-col gap-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring md:flex-row md:items-start md:overflow-x-auto md:pb-2">
@@ -162,7 +161,7 @@ const BillingBoard: React.FC = () => {
         </div>
       )}
       <BillingBoardWorkOrderSteps projectId={projectId} />
-    </div>
+    </ListPage>
   );
 };
 

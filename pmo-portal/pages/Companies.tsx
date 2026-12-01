@@ -4,8 +4,7 @@ import { supplyRiskLabel, supplyRiskPillVariant } from '@/src/lib/supplyRiskLabe
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ListPage,
-  SearchMini,
-  ViewToggle,
+  useColumnVisibility,
   ListState,
   DataTable,
   StatusPill,
@@ -24,6 +23,7 @@ import { companyImportDescriptor } from '@/src/lib/import';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
+import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useCompaniesExportAll, useCompaniesPage, useCompaniesTotal, useCompanyMutations } from '@/src/hooks/useCompanies';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -58,6 +58,7 @@ const Companies: React.FC = () => {
   const ownershipReady = ownership.mode === 'pmo' || ownership.mode === 'external';
   const may = usePermission();
   const { realRole } = useEffectiveRole();
+  const currentUser = useAuth().currentUser;
   const navigate = useNavigate();
   const { toast } = useToast();
   // `?? IDLE_PENDING_PUSH` — existing hook mocks (RBAC/export test suites) predate this field.
@@ -161,6 +162,7 @@ const Companies: React.FC = () => {
   // zero-match result there is always a filtered zero-match — clearing both controls is safe.
 
   // ── States ──────────────────────────────────────────────────────────────
+  const columnVisibility = useColumnVisibility('companies-list', columns, currentUser?.id);
   const state: 'loading' | 'empty' | 'error' | undefined = directory.isPending
     ? 'loading'
     : directory.isError || !directory.data
@@ -287,66 +289,52 @@ const Companies: React.FC = () => {
           </GateNotice>
         )
       }
-      filters={
-        state !== 'loading' && (
-          <ViewToggle<TypeFilter>
-            options={TYPE_FILTERS.map((f) => ({ value: f, label: filterLabel(f) }))}
-            value={filter}
-            onChange={(v) => {
-              setWorkingSet((ws) => ({ ...ws, type: v }));
-              trackFilterApplied('type', TYPE_FILTERS.length, 'companies');
-            }}
-            ariaLabel={t('companies.filters.ariaLabel', 'Filter by type')}
-          />
-        )
-      }
-      search={
-        state !== 'loading' && (
-          <SearchMini
-            placeholder={t('companies.search.placeholder', 'Search companies…')}
-            aria-label={t('companies.search.ariaLabel', 'Search companies')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            searchSurface="companies-list"
-            module="companies"
-            resultCount={total}
-            // Below `sm` the toolbar stacks: `basis-full` forces the search onto
-            // its own full-width row and `min-w-0` drops the base min-w-[190px]
-            // clip, so it shrinks to the viewport and stays reachable at 375px. At
-            // `sm`+ it right-aligns at its natural width (ml-auto).
-            containerClassName="max-sm:basis-full max-sm:w-full max-sm:min-w-0 sm:ml-auto"
-          />
-        )
-      }
-      exportAction={
-        state !== 'loading' && (
-          // #1989: the page holds ONE server page, but Export still delivers EVERY company
-          // matching the current filter/search — the full set is read at click time.
-          <ExportAllButton
-            entity="Companies"
-            columns={columns}
-            hasRows={total > 0}
-            fetchRows={() =>
-              exportAll.mutateAsync({
-                type: filter === 'All' ? undefined : filter,
-                search: search.trim() || undefined,
-              })
-            }
-          />
-        )
-      }
-      /* Bulk import (ADR-0027): role-gated via can('create','company'); reuses the
-         entity's create repository so RLS stamps org_id + gates the write role. On a
-         successful import the wizard close refetches the list. */
-      importAction={
-        state !== 'loading' && canCreate && (
-          <ImportButton
-            entity="company"
-            descriptor={companyImportDescriptor}
-            onImported={() => void directory.refetch()}
-          />
-        )
-      }
+      viewsConfig={state !== 'loading' ? {
+        options: TYPE_FILTERS.map((f) => ({ value: f, label: filterLabel(f) })),
+        value: filter,
+        onChange: (v) => {
+          setWorkingSet((ws) => ({ ...ws, type: v as TypeFilter }));
+          trackFilterApplied('type', TYPE_FILTERS.length, 'companies');
+        },
+        ariaLabel: t('companies.filters.ariaLabel', 'Filter by type'),
+        semantics: 'tabs',
+      } : undefined}
+      searchConfig={state !== 'loading' ? {
+        value: search,
+        onChange: setSearch,
+        placeholder: t('companies.search.placeholder', 'Search companies…'),
+        ariaLabel: t('companies.search.ariaLabel', 'Search companies'),
+        searchSurface: 'companies-list',
+        module: 'companies',
+        resultCount: total,
+      } : undefined}
+      showing={state !== 'loading' ? { shown: total, total: directoryTotal } : undefined}
+      exportImport={state !== 'loading' ? {
+        /* One menu: every company matching the current filter/search, then bulk import (ADR-0027,
+           role-gated via can('create','company')). The wizard stays mounted for its lifecycle (DD-BIMP-3). */
+        content: (
+          <>
+            <ExportAllButton
+              entity="Companies"
+              columns={columns}
+              hasRows={total > 0}
+              fetchRows={() =>
+                exportAll.mutateAsync({
+                  type: filter === 'All' ? undefined : filter,
+                  search: search.trim() || undefined,
+                })
+              }
+            />
+            {canCreate && (
+              <ImportButton
+                entity="company"
+                descriptor={companyImportDescriptor}
+                onImported={() => void directory.refetch()}
+              />
+            )}
+          </>
+        ),
+      } : undefined}
     >
       {/* Body */}
       {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
@@ -385,6 +373,10 @@ const Companies: React.FC = () => {
             mobileCardDetails={() => null}
             rows={pageRows}
             columns={columns}
+            hiddenColumns={columnVisibility.hiddenColumns}
+            // A server page (25 of the directory) has no order of its own to sort: the read's
+            // stable order stands until the directory gains a server sort.
+            sortable={false}
             rowKey={(c) => c.id}
             // CW-4b: rows now NAVIGATE to the routable `/companies/:id` record page (the
             // drawer-as-record is retired). Create/edit-in-modal are unchanged.

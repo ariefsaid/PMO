@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -61,7 +61,18 @@ const mount = () => render(
   </MemoryRouter>,
 );
 
+const stubWideViewport = () => {
+  // The assembled block switches to its compact toolbar below 1280px; a real desktop is assumed here.
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    matches: true,
+    media,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+};
+
 beforeEach(() => {
+    stubWideViewport();
   h.listArgs.length = 0;
   h.exportXlsx.mockClear();
   h.list = {
@@ -95,7 +106,9 @@ describe('a Finance Officer runs the journals list', () => {
   it('takes the month’s journals away as a file', async () => {
     mount();
     await screen.findByText('Bank fee November');
-    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    // The block keeps ONE Export & import menu in the header.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0] as unknown as [Array<{ id: string }>, Array<{ key: string; exportValue?: (row: unknown) => unknown }>, string];
     expect(entity).toBe('Journals');
@@ -105,4 +118,8 @@ describe('a Finance Officer runs the journals list', () => {
     expect(byKey.kind.exportValue?.(rows[0])).toBeTruthy();
     expect(byKey.status.exportValue?.(rows[0])).toBeTruthy();
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

@@ -6,8 +6,7 @@ import { SalesKanbanBoardTaxBasisContext } from '../components/salesKanbanBoardT
 import { PipelineFunnel } from './sales-pipeline/PipelineFunnel';
 import { canSummarizeExclusiveTaxBasis } from '../components/salesPipeline';
 import {
-  DealPreview, DealResults, NeedsAttentionCard, NewProjectButton, PhoneControls, PhoneFigures, SalesClassification, SalesExport,
-  SalesScope, SalesSearch, SalesViewToggle,
+  DealPreview, DealResults, NeedsAttentionCard, NewProjectButton, PhoneFigures, PhoneStageSelect, SalesClassification, SalesExport,
 } from './sales/SalesParts';
 import { useSalesModel } from './sales/useSalesModel';
 import { pipelineFigures, type FigureLines } from './sales/salesLogic';
@@ -83,24 +82,50 @@ const SalesPipeline: React.FC = () => {
       banner={m.state === 'loading' && m.isDesktop ? (
         <div className="panel-card mb-4 p-[var(--panel-inset)]"><ListState variant="loading" rows={2} /></div>
       ) : ready && m.isDesktop ? (
-        <>
-          <FigureHiddenLine className="mb-3 text-control text-muted-foreground" />
-          <div className="mb-2 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-            <NeedsAttentionCard m={m} onOpen={setPreview} compact />
-            <div className="min-w-0">
-              <PipelineFunnel header={figures} projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
-            </div>
-          </div>
-        </>
+        <FigureHiddenLine className="mb-3 text-control text-muted-foreground" />
       ) : null}
-      mobileToolbar={m.state !== 'loading' && <PhoneControls m={m} />}
-      filters={m.state !== 'loading' && (m.view === 'table'
-        ? <SalesScope m={m} />
-        : <p className="min-w-0 text-control text-muted-foreground">{boardCaption}</p>)}
-      secondaryFilter={m.state !== 'loading' && m.hasClassification ? <SalesClassification m={m} /> : undefined}
-      search={m.state !== 'loading' && <SalesSearch m={m} />}
-      exportAction={m.state !== 'loading' && <SalesExport m={m} />}
-      view={m.state !== 'loading' && <SalesViewToggle m={m} />}
+      summary={ready && m.isDesktop ? (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <NeedsAttentionCard m={m} onOpen={setPreview} compact />
+          <div className="min-w-0">
+            <PipelineFunnel header={figures} projection={m.funnel} selectedIndex={m.stageIndex} stageLabel={m.stageLabel} onSelectStage={(s) => m.selectStage(s)} />
+            {m.view === 'kanban' && <p className="mt-2 text-control text-muted-foreground">{boardCaption}</p>}
+          </div>
+        </div>
+      ) : undefined}
+      layouts={{
+        options: [
+          { value: 'kanban', label: t('sales.view.board', 'Board'), icon: 'cards' },
+          { value: 'table', label: t('sales.view.table', 'Table'), icon: 'table' },
+        ],
+        value: m.view,
+        onChange: (value) => m.setView(value as 'kanban' | 'table'),
+        ariaLabel: t('sales.viewToggleLabel', 'Pipeline view'),
+      }}
+      exportImport={m.state !== 'loading' ? { content: <SalesExport m={m} /> } : undefined}
+      searchConfig={m.state !== 'loading' ? {
+        value: m.search,
+        onChange: m.setSearch,
+        placeholder: t('sales.search.placeholder', 'Search projects…'),
+        ariaLabel: t('sales.search.label', 'Search projects'),
+        searchSurface: 'sales-pipeline-list',
+        module: 'sales',
+        resultCount: m.filtered.length,
+      } : undefined}
+      viewsConfig={m.state !== 'loading' && (m.view === 'table' || !m.isDesktop) ? {
+        options: m.DEAL_SCOPES.map((scope) => ({ value: scope, label: m.scopeLabels[scope] })),
+        value: m.scope,
+        onChange: (scope) => m.setScope(scope as typeof m.scope),
+        ariaLabel: t('sales.scopeToggleLabel', 'Project scope'),
+        semantics: 'tabs',
+      } : undefined}
+      filterBuilder={m.state !== 'loading' ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {m.view === 'table' && <SalesClassification m={m} />}
+          <PhoneStageSelect m={m} />
+        </div>
+      ) : undefined}
+      showing={m.state !== 'loading' ? { shown: m.filtered.length, total: m.allDeals.length } : undefined}
     >
       <SalesKanbanBoardTaxBasisContext.Provider value={summarizesOpenExclusiveTaxBasis}>
         <DealResults m={m} onOpen={m.isDesktop ? setPreview : m.onOpen} />

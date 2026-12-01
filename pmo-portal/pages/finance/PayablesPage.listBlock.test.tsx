@@ -1,5 +1,5 @@
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -96,7 +96,18 @@ const mount = (entry = '/finance/payables') => render(
   </MemoryRouter>,
 );
 
+const stubWideViewport = () => {
+  // The assembled block switches to its compact toolbar below 1280px; a real desktop is assumed here.
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    matches: true,
+    media,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+};
+
 beforeEach(() => {
+    stubWideViewport();
   state.payables = payablesFixture();
   state.exportXlsx.mockClear();
 });
@@ -121,10 +132,16 @@ describe('a Finance Officer runs the payables list', () => {
   it('exports the rows on screen', async () => {
     mount('/finance/payables?overdue=true');
     await screen.findByText('Sinar Supplier');
-    await userEvent.click(screen.getByRole('button', { name: /^export$/i }));
+    // The block keeps ONE Export & import menu in the header.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     await waitFor(() => expect(state.exportXlsx).toHaveBeenCalledTimes(1));
     const [rows, , entity] = state.exportXlsx.mock.calls[0] as unknown as [Array<{ procurement: { id: string } }>, unknown, string];
     expect(entity).toBe('Payables');
     expect(rows.map((row) => row.procurement.id)).toEqual(['procurement-1']);
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

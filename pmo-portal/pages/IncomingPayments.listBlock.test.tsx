@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -67,7 +67,18 @@ const mount = (entry = '/incoming-payments') => render(
   </ImpersonationProvider>,
 );
 
+const stubWideViewport = () => {
+  // The assembled block switches to its compact toolbar below 1280px; a real desktop is assumed here.
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    matches: true,
+    media,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+};
+
 beforeEach(() => {
+    stubWideViewport();
   h.exportXlsx.mockClear();
   h.payments = {
     data: [
@@ -100,10 +111,16 @@ describe('a Finance Officer runs the payments-received list', () => {
   it('exports the receipts on screen', async () => {
     mount('/incoming-payments?status=Paid');
     expect((await screen.findAllByText('Acme Energy')).length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole('button', { name: /^export$/i }));
+    // The block keeps ONE Export & import menu in the header.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
     const [rows, , entity] = h.exportXlsx.mock.calls[0] as unknown as [Array<{ id: string }>, unknown, string];
     expect(entity).toBe('Incoming Payments');
     expect(rows.map((row) => row.id)).toEqual(['ip-1']);
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

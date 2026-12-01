@@ -4,7 +4,6 @@ import { companyDisplayName } from '@/src/lib/companyDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ListPage,
-  SearchMini,
   Combobox,
   ListState,
   DataTable,
@@ -13,12 +12,14 @@ import {
   useToast,
   Button,
   Icon,
+  useColumnVisibility,
   type Column,
   type RowMenuItem,
 } from '@/src/components/ui';
 import { ExportAllButton } from '@/src/components/export';
 import { ImportButton } from '@/src/components/import';
 import { makeContactImportDescriptor } from '@/src/lib/import';
+import { useAuth } from '@/src/auth/useAuth';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
@@ -167,19 +168,6 @@ const Contacts: React.FC = () => {
           ? 'empty'
           : undefined;
 
-  if (!canView) {
-    return (
-      <AccessDenied
-        title={t('contacts.accessDenied.title', "You don't have access to Contacts")}
-        sub={t(
-          'contacts.accessDenied.sub',
-          'The CRM directory is shared master data for managers and finance. Your work lives on your dashboard, projects, and tasks.',
-        )}
-        onBack={() => navigate('/')}
-      />
-    );
-  }
-
   const columns: Column<ContactRow>[] = [
     {
       key: 'full_name',
@@ -225,6 +213,23 @@ const Contacts: React.FC = () => {
     },
   ];
   const exportColumns = columns.filter((column) => column.key !== 'phone');
+
+  const currentUser = useAuth().currentUser;
+  const columnVisibility = useColumnVisibility('contacts-list', columns, currentUser?.id);
+
+  if (!canView) {
+    return (
+      <AccessDenied
+        title={t('contacts.accessDenied.title', "You don't have access to Contacts")}
+        sub={t(
+          'contacts.accessDenied.sub',
+          'The CRM directory is shared master data for managers and finance. Your work lives on your dashboard, projects, and tasks.',
+        )}
+        onBack={() => navigate('/')}
+      />
+    );
+  }
+
 
   const rowMenu = (c: ContactRow): RowMenuItem[] => {
     const items: RowMenuItem[] = [];
@@ -287,7 +292,7 @@ const Contacts: React.FC = () => {
       }
       count={directory.data && !directory.isPlaceholderData ? total : undefined}
       total={directory.data && !directory.isPlaceholderData && !unfiltered ? directoryTotal : undefined}
-      filters={
+      filterBuilder={
         state !== 'loading' && (
           <>
             <Combobox
@@ -318,41 +323,42 @@ const Contacts: React.FC = () => {
           </>
         )
       }
-      search={
-        state !== 'loading' && (
-          <SearchMini
-            aria-label={t('contacts.search.ariaLabel', 'Search contacts')}
-            placeholder={t('contacts.search.placeholder', 'Search contacts…')}
-            value={searchInput}
-            onChange={(event) => setSearch(event.currentTarget.value)}
-            containerClassName="max-sm:basis-full max-sm:w-full max-sm:min-w-0 sm:ml-auto"
-          />
-        )
-      }
-      exportAction={
-        state !== 'loading' && companiesReady && (
-          <ExportAllButton
-            entity="Contacts"
-            columns={exportColumns}
-            hasRows={total > 0}
-            fetchRows={() =>
-              exportAll.mutateAsync({
-                companyId: !companyFilter || companyFilter === 'All' ? undefined : companyFilter,
-                search: searchInput.trim() || undefined,
-              })
-            }
-          />
-        )
-      }
-      importAction={
-        state !== 'loading' && canCreate && (
-          <ImportButton
-            entity="contact"
-            descriptor={importDescriptor}
-            onImported={() => void directory.refetch()}
-          />
-        )
-      }
+      searchConfig={state !== 'loading' ? {
+        value: searchInput,
+        onChange: setSearch,
+        ariaLabel: t('contacts.search.ariaLabel', 'Search contacts'),
+        placeholder: t('contacts.search.placeholder', 'Search contacts…'),
+        searchSurface: 'contacts-list',
+        module: 'contacts',
+        resultCount: total,
+      } : undefined}
+      showing={state !== 'loading' ? { shown: total, total: directoryTotal } : undefined}
+      exportImport={state !== 'loading' ? {
+        content: (
+          <>
+            {companiesReady && (
+              <ExportAllButton
+                entity="Contacts"
+                columns={exportColumns}
+                hasRows={total > 0}
+                fetchRows={() =>
+                  exportAll.mutateAsync({
+                    companyId: !companyFilter || companyFilter === 'All' ? undefined : companyFilter,
+                    search: searchInput.trim() || undefined,
+                  })
+                }
+              />
+            )}
+            {canCreate && (
+              <ImportButton
+                entity="contact"
+                descriptor={importDescriptor}
+                onImported={() => void directory.refetch()}
+              />
+            )}
+          </>
+        ),
+      } : undefined}
     >
       {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
       {/* PGA02-004: a failed company-directory read is named, with a retry — the filter options,
@@ -428,6 +434,10 @@ const Contacts: React.FC = () => {
             rows={pageRows}
             columns={columns}
             rowKey={(c) => c.id}
+            hiddenColumns={columnVisibility.hiddenColumns}
+            // One server page (25 of the directory): the read's own stable order stands until the
+            // directory gains a server sort; sorting 25 of 312 rows would misstate the list.
+            sortable={false}
             // CW-4b: rows now NAVIGATE to the routable `/contacts/:id` record page (the
             // drawer-as-record is retired). Create/edit-in-modal are unchanged.
             // list-working-set-return (#683, AC-LRC-007): capture the current filtered/searched

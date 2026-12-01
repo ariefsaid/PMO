@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListPage, ListState, SearchMini, StatusPill, Toolbar, useUrlFilters, isMostUrgentLateRow, type Column } from '@/src/components/ui';
+import { Button, DataTable, ListPage, ListState, StatusPill, useUrlFilters, isMostUrgentLateRow, cycleSort, sortTableRows, useColumnVisibility, type Column, type SortState } from '@/src/components/ui';
 import { AgeingStrip } from '@/src/components/finance/AgeingStrip';
 import { FinanceAccessDenied } from '@/src/components/finance/FinanceAccessDenied';
 import { useFinanceAccess } from '@/src/components/finance/useFinanceAccess';
@@ -19,6 +19,7 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { usePayablesPagePosition } from '@/src/hooks/usePayablesPagePosition';
 import { NewVendorBillDialog } from './NewVendorBillDialog';
 import { usePermission } from '@/src/auth/usePermission';
+import { useAuth } from '@/src/auth/useAuth';
 
 /** The age bars sit in a panel on the same inset as the figure strip and the table beside it: one left edge below the page gutter. */
 const AGEING_PANEL = 'panel-card mb-5 min-w-0 p-[var(--space-content-inset)]';
@@ -164,6 +165,19 @@ const PayablesPage: React.FC = () => {
     },
   ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t]);
 
+  const currentUserId = useAuth().currentUser?.id;
+  const columnVisibility = useColumnVisibility('finance-payables', columns, currentUserId);
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const sortedRows = useMemo(() => (sort ? sortTableRows(visibleRows, columns, sort) : visibleRows), [visibleRows, columns, sort]);
+  const overdueFilterControl = (overdueFilter || (overdueCountAvailable && lateRows.length > 0)) ? <Button
+    variant="outline"
+    size="sm"
+    data-testid="payables-overdue-toggle"
+    aria-pressed={overdueFilter}
+    className="aria-pressed:border-primary/40 aria-pressed:bg-primary/10 aria-pressed:text-primary"
+    onClick={() => setFilter('overdue', overdueFilter ? '' : 'true')}
+  >{t('uxs05.overdueOnly', 'Overdue only')}{overdueCountAvailable ? ` · ${lateRows.length}` : null}</Button> : null;
+
   const totalValues = useMemo(() => currencyTotals(visibleRows), [visibleRows]);
   const totals = (isPending || isError ? [] : Object.entries(totalValues)).map(([currency, amount]) => ({
     key: `total-${currency}`,
@@ -191,8 +205,29 @@ const PayablesPage: React.FC = () => {
     <ListPage
       title={t('financeHub:hub.payablesTitle', 'Payables')}
       help={<p>{t('financeHub:hub.payablesHelp', 'Invoice age is counted from the supplier invoice date.')}</p>}
-      count={isPending || isError || (overdueFilter && (agePending || ageError)) ? undefined : visibleRows.length}
+      count={isPending || isError || (overdueFilter && (agePending || ageError)) ? undefined : sortedRows.length}
       total={isPending || isError ? undefined : payablesPosition.payables.length}
+      searchConfig={{
+        value: search,
+        onChange: setSearch,
+        placeholder: t('financeHub:hub.searchPayables', 'Search payables'),
+        ariaLabel: t('financeHub:hub.searchPayables', 'Search payables'),
+        searchSurface: 'finance-payables',
+        module: 'finance',
+        resultCount: sortedRows.length,
+      }}
+      filterBuilder={overdueFilterControl}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={{ shown: sortedRows.length, total: payablesPosition.payables.length }}
+      primaryAction={canRecordBill ? <Button variant="primary" data-testid="new-vendor-bill" onClick={() => setNewBillOpen(true)}>{t('financeHub:hub.newVendorBill.button', 'New vendor bill')}</Button> : undefined}
+      exportImport={{
+        content: (
+          <>
+            <Button variant="outline" loading={busy} disabled={isPending || isError || agePending || ageError} onClick={() => void exportXlsx(sortedRows, columns, 'Payables')}>{t('financeHub:hub.export', 'Export')}</Button>
+            {selectedKeys.size > 0 && <Button variant="outline" loading={busy} disabled={isPending || isError || agePending || ageError} onClick={() => void exportXlsx(payablesPosition.payables.filter((row) => selectedKeys.has(row.procurement.id)), columns, 'Payables')}>{t('financeHub:hub.exportSelected', 'Export selected')}</Button>}
+          </>
+        ),
+      }}
     >
       <div className="mb-3"><FigureHiddenLine /></div>
       <div className="flex min-w-0 flex-col">
@@ -229,27 +264,12 @@ const PayablesPage: React.FC = () => {
       {!ageingPending && !ageingError && <div className={AGEING_PANEL}><AgeingStrip kind="payables" flush payablesStatusColors heading={t('financeHub:hub.invoiceAge', 'Invoice age')} ariaLabel={t('finance:area.payablesAgeingBasis', 'Invoice age, by days')} values={payablesPosition.payablesAgeing} unknownCounts={payablesPosition.payablesUnknownAgeing} /></div>}
       </div>
       <div className="order-1 mb-5 min-w-0 sm:order-2 sm:mb-0" data-testid="finance-payables-table-card">
-      <Toolbar data-testid="finance-payables-table-toolbar" className="gap-2 sm:gap-3">
-        <SearchMini aria-label={t('financeHub:hub.searchPayables', 'Search payables')} placeholder={t('financeHub:hub.searchPayables', 'Search payables')} value={search} onChange={(event) => setSearch(event.target.value)} searchSurface="finance-payables" module="finance" resultCount={visibleRows.length} />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {canRecordBill && <Button variant="primary" size="sm" data-testid="new-vendor-bill" onClick={() => setNewBillOpen(true)}>{t('financeHub:hub.newVendorBill.button', 'New vendor bill')}</Button>}
-          {/* The overdue filter is the outlined toggle Receivables uses for the same job, with its count
-              in the label: a red pill reads as a status label, never as the control that filters the list. */}
-          {(overdueFilter || (overdueCountAvailable && lateRows.length > 0)) && <Button
-            variant="outline"
-            size="sm"
-            data-testid="payables-overdue-toggle"
-            aria-pressed={overdueFilter}
-            className="aria-pressed:border-primary/40 aria-pressed:bg-primary/10 aria-pressed:text-primary"
-            onClick={() => setFilter('overdue', overdueFilter ? '' : 'true')}
-          >{t('uxs05.overdueOnly', 'Overdue only')}{overdueCountAvailable ? ` · ${lateRows.length}` : null}</Button>}
-          <Button variant="outline" loading={busy} disabled={isPending || isError || agePending || ageError} onClick={() => void exportXlsx(visibleRows, columns, 'Payables')}>{t('financeHub:hub.export', 'Export')}</Button>
-          {selectedKeys.size > 0 && <Button variant="outline" loading={busy} disabled={isPending || isError || agePending || ageError} onClick={() => void exportXlsx(payablesPosition.payables.filter((row) => selectedKeys.has(row.procurement.id)), columns, 'Payables')}>{t('financeHub:hub.exportSelected', 'Export selected')}</Button>}
-        </div>
-      </Toolbar>
       <DataTable
-        rows={visibleRows}
+        rows={sortedRows}
         columns={columns}
+        hiddenColumns={columnVisibility.hiddenColumns}
+        sort={sort}
+        onSort={(key) => setSort((current) => cycleSort(current, key))}
         rowKey={(row) => row.procurement.id}
         rowHref={(row) => `/procurement/${row.procurement.id}`}
         rowLabel={(row) => t('financeHub:hub.openSupplierInvoice', 'Open supplier invoice for {{supplier}}', { supplier: row.procurement.vendor?.name ?? row.procurement.title })}

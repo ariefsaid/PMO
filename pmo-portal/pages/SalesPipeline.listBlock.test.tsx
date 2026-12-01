@@ -100,7 +100,9 @@ describe('a Project Manager runs the sales pipeline list', () => {
   it('exports the deals on screen from the list’s own export control', async () => {
     mount('/sales?view=table&scope=Open');
     await screen.findByText('Northwind ERP Rollout');
-    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    // The block keeps ONE Export & import menu in the header.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
     const [rows, , entity] = h.exportXlsx.mock.calls[0] as unknown as [Array<{ id: string }>, unknown, string];
     expect(entity).toBe('Pipeline');

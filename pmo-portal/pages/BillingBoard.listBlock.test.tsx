@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -58,7 +58,18 @@ const mount = (entry = '/finance/billing-board') => render(
   </MemoryRouter>,
 );
 
+const stubWideViewport = () => {
+  // The assembled block switches to its compact toolbar below 1280px; a real desktop is assumed here.
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    matches: true,
+    media,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+};
+
 beforeEach(() => {
+    stubWideViewport();
   h.rows = [
     claim({ claimId: 'c1', projectName: 'Northwind ERP', woNumber: 'WO-12' }),
     claim({ claimId: 'c2', projectName: 'Garuda depot', projectId: 'p-2', currentName: 'Invoiced', allDone: true }),
@@ -91,4 +102,8 @@ describe('a Finance Manager runs the billing board', () => {
     expect(screen.getByRole('region', { name: 'Claim steps' })).toBeInTheDocument();
     expect(screen.getByText('Senior review')).toBeInTheDocument();
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

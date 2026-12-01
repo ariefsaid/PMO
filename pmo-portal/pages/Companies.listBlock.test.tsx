@@ -84,7 +84,18 @@ const mount = (entry = '/companies') => render(
   </ToastProvider>,
 );
 
+const stubWideViewport = () => {
+  // The assembled block switches to its compact toolbar below 1280px; a real desktop is assumed here.
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    matches: true,
+    media,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+};
+
 beforeEach(() => {
+    stubWideViewport();
   h.directory = [...seed];
   h.lastInput = null;
   h.refetch.mockReset();
@@ -125,11 +136,17 @@ describe('a Procurement Manager runs the companies directory', () => {
     mount('/companies?type=Client&q=Atlas');
     await screen.findByText('Atlas Energy');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    // The block keeps ONE Export & import menu in the header.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     await waitFor(() => expect(h.exportAll).toHaveBeenCalledWith({ type: 'Client', search: 'Atlas' }));
     await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
     const [rows, , entity] = h.exportXlsx.mock.calls[0] as unknown as [Array<{ name: string }>, unknown, string];
     expect(rows.map((row) => row.name)).toEqual(['Atlas Energy', 'Atlas Water']);
     expect(entity).toBe('Companies');
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

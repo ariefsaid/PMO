@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -95,7 +95,18 @@ const mount = (entry = '/contacts') => render(
   </ToastProvider>,
 );
 
+const stubWideViewport = () => {
+  // The assembled block switches to its compact toolbar below 1280px; a real desktop is assumed here.
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    matches: true,
+    media,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+};
+
 beforeEach(() => {
+    stubWideViewport();
   h.directory = [...contacts];
   h.companies = [...companies];
   h.lastInput = null;
@@ -128,11 +139,17 @@ describe('a Project Manager runs the contacts directory', () => {
     h.exportAll.mockResolvedValue(contacts);
     mount('/contacts?company=co-1');
     await screen.findByText('Jane Doe');
-    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    // The block keeps ONE Export & import menu in the header.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
     await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
     const [, columns, entity] = h.exportXlsx.mock.calls[0] as unknown as [unknown, Array<{ key: string }>, string];
     expect(entity).toBe('Contacts');
     // Phone stays a phone-only column; the file is name, company and email.
     expect(columns.map((column) => column.key)).not.toContain('phone');
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
