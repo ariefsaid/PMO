@@ -20,6 +20,10 @@ import { NewWorkOrderModal } from './NewWorkOrderModal';
 import { useWorkOrderProjectChoices } from '@/src/hooks/useWorkOrderProjectChoices';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { dropBlankColumns } from '@/src/components/ui/dataTableColumns';
+import {
+  applyWorkOrderListView, hasWorkOrderSummary, workOrderProjects, workOrderSummaryFigures,
+  type WorkOrderSummaryFigure,
+} from './workOrdersListView';
 
 const STATUSES: WorkOrderStatus[] = ['Draft', 'Issued', 'Closed', 'Cancelled'];
 const FILTER_KEYS = ['q', 'status', 'project', 'discipline'] as const;
@@ -29,9 +33,10 @@ const FILTER_KEYS = ['q', 'status', 'project', 'discipline'] as const;
  * the figures its own page computes (progress, direct cost against budget, billed, open and late steps). A row opens the
  * work order. Money appears only where the work-order page shows it to the same role (invoice view right for billing,
  * plan view right for cost); the reads are a fixed set, never one per row.
+ *
+ * #3278: what a pill, a chip or a summary figure does to the rows is the list block's configuration
+ * (workOrdersListView), so the module list and a project's tab cannot drift apart.
  */
-/** Direct cost above its planned budget: the work-order page's own variance rule. */
-const isOver = (r: DashboardRow) => Boolean(r.cost) && planVariance(r.cost!.plan, r.cost!.direct).state === 'over';
 
 export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId }) => {
   const { t } = useTranslation('workOrders');
@@ -64,16 +69,11 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
   const all = useWorkOrderDashboard(projectId, values.project ? [values.project] : undefined);
   const { rows, canBilling, costState, disciplines } = all;
 
-  const filtered = useMemo(() => {
-    const q = values.q.trim().toLowerCase();
-    return rows.filter((r) => (!q || [r.wo_number, r.title, r.project_name].some((v) => v?.toLowerCase().includes(q)))
-      && (!values.status || (values.status === 'late' ? r.late > 0 : values.status === 'over' ? isOver(r) : r.status === values.status))
-      && (!values.project || r.project_id === values.project)
-      && (!values.discipline || r.disciplineIds.includes(values.discipline)));
-  }, [rows, values.q, values.status, values.project, values.discipline]);
+  const filtered = useMemo(() => applyWorkOrderListView(rows, {
+    q: values.q, status: values.status, project: values.project, discipline: values.discipline,
+  }), [rows, values.q, values.status, values.project, values.discipline]);
 
-  const projects = useMemo(() => [...new Map(rows.map((r) => [r.project_id, r.project_name ?? r.project_id])).entries()]
-    .sort((a, b) => a[1].localeCompare(b[1])), [rows]);
+  const projects = useMemo(() => workOrderProjects(rows), [rows]);
   const usedDisciplines = useMemo(() => {
     const used = new Set(rows.flatMap((r) => r.disciplineIds));
     return disciplines.filter((d) => used.has(d.id));
@@ -146,41 +146,30 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
     .filter((column) => !['number', 'project', 'status'].includes(column.key)), [columns, filtered, all.isPending]);
 
   const scoped = useMemo(() => (values.project ? rows.filter((r) => r.project_id === values.project) : rows), [rows, values.project]);
-  const tiles = useMemo<StatTile[]>(() => {
-    const billed = scoped.map((r) => r.billing).filter((b): b is NonNullable<DashboardRow['billing']> => Boolean(b?.complete));
-    const currency = billed[0]?.currency;
-    const sum = (f: (b: typeof billed[number]) => number) => billed.reduce((s, b) => s + f(b), 0);
-    const money: StatTile[] = canBilling && currency && !billed.some((b) => b.currency !== currency) ? [
-      { label: t('all.tile.orderValue', 'Order value'), value: formatTileMoney(sum((b) => b.orderNet), currency) },
-      { label: t('all.tile.billed', 'Billed'), value: formatTileMoney(sum((b) => b.invoiced), currency) },
-      { label: t('all.tile.toBill', 'Left to bill'), value: formatTileMoney(sum((b) => Math.max(0, b.orderNet - b.invoiced)), currency) },
-    ] : [];
-    const count = (key: 'late' | 'over', n: number, label: string) => ({
-      label,
-      value: (
-        <button type="button" data-testid={`work-orders-tile-${key}`} aria-pressed={values.status === key}
-          aria-label={t(`all.tile.${key}Show`, key === 'late' ? 'Show late work orders ({{count}})' : 'Show work orders over budget ({{count}})', { count: n })}
-          onClick={() => setFilters({ status: values.status === key ? '' : key })}
-          className={`-my-0.5 rounded-sm text-left leading-10 tabular-nums hover:underline focus-visible:outline-2 focus-visible:outline-ring ${n > 0 ? 'text-warning-foreground' : ''}`}>
-          {n}
-        </button>
-      ),
-    });
-    return [
-      ...money,
-      count('late', scoped.filter((r) => r.late > 0).length, t('all.tile.late', 'Late')),
-      ...(costState === 'shown' ? [count('over', scoped.filter(isOver).length, t('all.tile.over', 'Over budget'))] : []),
-    ];
-  }, [scoped, canBilling, costState, values.status, setFilters, t]);
-
-  const exceptionCount = costState === 'shown' ? 2 : 1;
-  const positionTiles = tiles.slice(0, -exceptionCount);
-  const exceptionTiles = tiles.slice(-exceptionCount);
-  const hasSummary = positionTiles.length > 0 || scoped.some((row) => row.late > 0 || (costState === 'shown' && isOver(row)));
+  // #3278: the strip's figures — the money the reader may see, then the two exceptions that filter the
+  // table — are the list block's configuration (workOrdersListView), so the tab and the module list agree.
+  const figures = useMemo(
+    () => workOrderSummaryFigures(scoped, t, { canBilling, costShown: costState === 'shown' }),
+    [scoped, canBilling, costState, t],
+  );
+  const moneyFigures = figures.filter((figure): figure is Extract<WorkOrderSummaryFigure, { kind: 'money' }> => figure.kind === 'money');
+  const exceptionFigures = figures.filter((figure): figure is Extract<WorkOrderSummaryFigure, { kind: 'count' }> => figure.kind === 'count');
+  const positionTiles: StatTile[] = moneyFigures.map((figure) => ({ label: figure.label, value: formatTileMoney(figure.amount, figure.currency) }));
+  const hasSummary = hasWorkOrderSummary(figures);
   const summary = (
     <div className="space-y-4">
-      {scoped.some((r) => r.late > 0 || (costState === 'shown' && isOver(r))) && <div className="flex flex-wrap gap-x-8 gap-y-1 rounded-md border border-border bg-card px-4 py-1">
-        {exceptionTiles.map((tile, index) => <div key={index} className="flex items-center gap-2 text-control"><span>{tile.label}</span>{tile.value}</div>)}
+      {exceptionFigures.some((figure) => figure.count > 0) && <div className="flex flex-wrap gap-x-8 gap-y-1 rounded-md border border-border bg-card px-4 py-1">
+        {exceptionFigures.map((figure) => <div key={figure.key} className="flex items-center gap-2 text-control">
+          <span>{figure.label}</span>
+          <button type="button" data-testid={`work-orders-tile-${figure.key}`} aria-pressed={values.status === figure.filter}
+            aria-label={figure.key === 'late'
+              ? t('all.tile.lateShow', 'Show late work orders ({{count}})', { count: figure.count })
+              : t('all.tile.overShow', 'Show work orders over budget ({{count}})', { count: figure.count })}
+            onClick={() => setFilters({ status: values.status === figure.filter ? '' : figure.filter })}
+            className={`-my-0.5 rounded-sm text-left leading-10 tabular-nums hover:underline focus-visible:outline-2 focus-visible:outline-ring ${figure.count > 0 ? 'text-warning-foreground' : ''}`}>
+            {figure.count}
+          </button>
+        </div>)}
       </div>}
       {positionTiles.length > 0 && <StatTiles tiles={positionTiles} columns={positionTiles.length} />}
     </div>

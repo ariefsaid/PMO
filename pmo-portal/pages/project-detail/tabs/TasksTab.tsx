@@ -44,6 +44,7 @@ import TaskRecordDrawer from './TaskRecordDrawer';
 import TasksToolbar from './TasksToolbar';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { ViewMode, TaskScope, BulkAction, GroupMode } from './taskViewModel';
+import { applyTaskListView } from './tasksListView';
 
 /** #2104: hoisted once. A fresh `{}` per render handed the memoised task tables a new prop identity
  *  on every render even when nothing was pending. */
@@ -289,16 +290,16 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // #2104: the filter runs on the DEFERRED search text, so a keystroke commits the input at urgent
   // priority and the filtered set, tables and column builder recompute once in the deferred commit.
   const deferredSearchText = useDeferredValue(searchText);
-  const filteredTasks = useMemo(() => {
-    const query = deferredSearchText.trim().toLocaleLowerCase();
-    return scopedTasks.filter((task) => {
-      if (workOrderFilter === 'none' ? task.work_order_id != null : workOrderFilter !== 'all' && task.work_order_id !== workOrderFilter) return false;
-      if (statusFilter !== 'all' && task.status !== statusFilter) return false;
-      if (assigneeFilter === 'unassigned' ? task.assignee_id != null : assigneeFilter !== 'all' && task.assignee_id !== assigneeFilter) return false;
-      if (!query) return true;
-      return task.name.toLocaleLowerCase().includes(query) || task.id.toLocaleLowerCase().includes(query);
-    });
-  }, [assigneeFilter, deferredSearchText, scopedTasks, statusFilter, workOrderFilter]);
+  // #3278: what the three chips and the search keep is the list block's configuration
+  // (tasksListView), not a private copy of the rule inside this page.
+  const filteredTasks = useMemo(
+    () => applyTaskListView(
+      scopedTasks,
+      { status: statusFilter, workOrder: workOrderFilter, assignee: assigneeFilter },
+      deferredSearchText,
+    ),
+    [assigneeFilter, deferredSearchText, scopedTasks, statusFilter, workOrderFilter],
+  );
   // Each piece of work counts once: a parent is a roll-up (countedTasks), so the status mix and the board read leaves.
   const countedIds = useMemo(() => new Set(countedTasks(all).map((x) => x.id)), [all]);
   const countedScoped = useMemo(() => scopedTasks.filter((x) => countedIds.has(x.id) || x.archived_at != null), [countedIds, scopedTasks]);
