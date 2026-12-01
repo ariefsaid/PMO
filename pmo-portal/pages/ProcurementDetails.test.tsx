@@ -419,9 +419,9 @@ const paidProcurement = {
 // `tab` deep-links a panel so a test can land on the tab that owns the content it
 // asserts (line items / documents / supplier quotes). Goals unchanged — only the journey
 // step "land on the owning tab" is made explicit (the content moved behind a tab).
-const renderPage = (id = 'proc-001', tab?: string, query = '') =>
+const renderPage = (id = 'proc-001', tab?: string, query = '', initialEntries?: string[]) =>
   render(
-    <MemoryRouter initialEntries={[`/procurement/${id}${tab ? `/${tab}` : ''}${query}`]}>
+    <MemoryRouter initialEntries={initialEntries ?? [`/procurement/${id}${tab ? `/${tab}` : ''}${query}`]}>
       <Routes>
         <Route path="/procurement/:procurementId" element={<ProcurementDetails />} />
         <Route path="/procurement/:procurementId/:tab" element={<ProcurementDetails />} />
@@ -451,6 +451,13 @@ it('AC-PURCHASE-READ lets the procurement manager inspect another manager’s or
   expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /procurement sections/i }));
   expect(screen.getByText('GR-2601100001')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /edit|approve|order|record|add/i })).not.toBeInTheDocument();
+});
+
+it('AC-NAV-007 returns from a full procurement page through browser history', async () => {
+  navigate.mockClear();
+  renderPage('proc-001', undefined, '', ['/procurement?status=Requested&q=Workstations', '/procurement/proc-001']);
+  await userEvent.click(screen.getByRole('button', { name: /Back to Procurement/i }));
+  expect(navigate).toHaveBeenCalledWith(-1);
 });
 
 it.each(['Approved', 'Rejected', 'Ordered'] as const)('JOB-PU4-READ named decider retains status after %s without ordering rights', (status) => {
