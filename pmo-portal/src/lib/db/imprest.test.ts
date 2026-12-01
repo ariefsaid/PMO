@@ -8,6 +8,7 @@ const h = vi.hoisted(() => {
   const calls = { or: [] as unknown[], ilike: [] as unknown[], from: [] as string[], rpc: [] as Array<[string, unknown]>, insert: [] as unknown[], upsert: [] as unknown[], update: [] as unknown[], in: [] as unknown[], limit: [] as unknown[], range: [] as unknown[], select: [] as unknown[], eq: [] as unknown[], order: [] as unknown[], deleted: 0 };
   const builder: Record<string, unknown> = {};
   const chain = (name?: 'insert' | 'upsert' | 'update' | 'in' | 'limit' | 'range' | 'select' | 'eq' | 'order') => (...a: unknown[]) => { if (name) calls[name].push(a.length === 1 ? a[0] : a); return builder; };
+  builder.overrideTypes = chain();
   for (const k of ['select', 'eq', 'limit', 'range', 'insert'] as const) builder[k] = chain(k);
   builder.upsert = chain('upsert');
   builder.is = chain(); builder.order = chain('order' as never); builder.single = chain(); builder.maybeSingle = chain(); builder.in = chain('in' as never);

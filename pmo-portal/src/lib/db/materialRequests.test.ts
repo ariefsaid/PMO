@@ -235,6 +235,7 @@ describe('FR-MRQ-019 list', () => {
     ], error: null };
     const rows = await dal.listAllMaterialRequests({ search: 'pump' });
     expect(rows.map((r) => r.id)).toEqual(['r2', 'r1']);
+    expect(rows[0]).toMatchObject({ createdAt: '2026-11-03T00:00:00Z', workOrder: { wo_number: 'WO-2', title: 'New' } });
     expect(h.calls.order).toEqual([['id', { ascending: true }]]);
     expect(h.calls.limit).toEqual([1000]);
     expect(h.calls.ilike).toHaveLength(2);
