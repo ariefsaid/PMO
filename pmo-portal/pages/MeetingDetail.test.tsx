@@ -792,7 +792,7 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
     renderPage('Engineer');
     const list = screen.getByTestId('action-items-list');
     expect(within(list).getByText('Project-less task').closest('a')).toBeNull();
-    expect(within(list).getByRole('link', { name: 'Project task' })).toHaveAttribute('href', '/projects/p1/tasks#task-t2');
+    expect(within(list).getByRole('link', { name: 'Project task' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
   });
 
   it('warns when people fail to load while keeping action-item save available', async () => {
@@ -1101,5 +1101,19 @@ describe('MeetingDetail — list-return context (AC-LRC-008)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /delete meeting/i }));
     await screen.findByTestId('meetings-index-probe');
     expect(screen.getByTestId('meetings-index-probe')).toHaveTextContent('Meetings index?q=kickoff');
+  });
+});
+
+// Role-job (owner 2026-11-24): the job — "the meeting is over; what did I take on, and can I open it?" —
+// signed in as the Engineer who owns the action item, on the meeting's own page.
+describe('JOB-MEETING-RECORD an Engineer follows their action item', () => {
+  it('opens the meeting, sees their action item under the minutes and follows it to the task', () => {
+    actionItemsState.data = [
+      { id: 't2', name: 'Order the flange samples', project_id: 'p1', meeting_id: 'm1', status: 'To Do', assignee: { id: 'peer-1', full_name: 'Putri Peer' }, end_date: '2026-03-20', dependencies: [] },
+    ];
+    renderPage('Engineer');
+    const list = screen.getByTestId('action-items-list');
+    expect(within(list).getByRole('link', { name: 'Order the flange samples' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
+    expect(within(list).getByText('Putri Peer')).toBeInTheDocument();
   });
 });

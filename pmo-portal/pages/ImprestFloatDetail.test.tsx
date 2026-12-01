@@ -608,3 +608,23 @@ describe('/imprest/:floatId (AC-IMP-082)', () => {
     });
   });
 });
+
+// Role-job (owner 2026-11-24): the job — "how much cash is out, and what is behind it?" — signed in as
+// the Finance person who watches the float, on the float's own page.
+describe('JOB-SITECASH-RECORD a Finance person works the float', () => {
+  it('reads the position and follows a receipt back to its expense record', async () => {
+    h.claims = ok({
+      rows: [{ id: 'c1', claim_number: 'EXP-1', kind: 'claim', title: 'Fuel for the pump', amount: 100000, status: 'Paid', is_plan_exception: false, currency: 'IDR', imprest_replenishment_id: null }],
+      truncated: false,
+    });
+    renderPage();
+
+    expect(screen.getByText('Site Alpha')).toBeInTheDocument();
+    expect(screen.getByText(/Receipts waiting/)).toBeInTheDocument();
+    const receipt = screen.getByRole('link', { name: 'EXP-1' });
+    expect(receipt).toHaveAttribute('href', '/expenses/c1');
+
+    await userEvent.click(receipt);
+    expect(await screen.findByText('Expense record c1')).toBeInTheDocument();
+  });
+});
