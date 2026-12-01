@@ -1,0 +1,80 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import React from 'react';
+import { MemoryRouter, useLocation } from 'react-router';
+import type { DashboardRow } from '@/src/lib/workOrderDashboard';
+
+const h = vi.hoisted(() => ({
+  rows: [] as DashboardRow[],
+  orders: [] as Array<Record<string, unknown>>,
+  tasks: [] as Array<Record<string, unknown>>,
+  areas: [{ id: 'north', code: 'N', name: 'North', archived_at: null }],
+  groups: [],
+}));
+vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: [], isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: false, costState: 'hidden' }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: h.tasks, isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrderLists', () => ({
+  useWorkOrderListEntries: (kind: 'area' | 'group') => ({ data: kind === 'area' ? h.areas : h.groups, isPending: false, isError: false }),
+}));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
+vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({ useWorkOrderProjectChoices: () => ({ data: [], isError: false }) }));
+vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('./WorkOrderProjectPanels', () => ({ WorkOrderProjectPanels: () => null }));
+vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
+vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
+
+import { WorkOrdersBoard } from './WorkOrdersBoard';
+
+const row = (id: string, title: string): DashboardRow => ({
+  id, wo_number: id.toUpperCase(), title, status: 'Issued', project_id: 'p1', project_name: 'Site', end_date: null,
+  disciplineIds: [], progress: null, billing: null, cost: null, openSteps: 0, late: 0,
+});
+const LocationProbe = () => <output data-testid="route-search">{useLocation().search}</output>;
+const renderBoard = (url = '/projects/p1/orders') => render(
+  <MemoryRouter initialEntries={[url]}><LocationProbe /><WorkOrdersBoard projectId="p1" projectName="Site" projectCurrency="USD" projectManagerId="pm-1" /></MemoryRouter>,
+);
+
+beforeEach(() => {
+  h.rows = [row('wo-1', 'Bridge work'), row('wo-2', 'Pump work')];
+  h.orders = [
+    { id: 'wo-1', wo_number: 'WO-1', title: 'Bridge work', status: 'Issued', area_id: 'north', group_id: null, project_id: 'p1' },
+    { id: 'wo-2', wo_number: 'WO-2', title: 'Pump work', status: 'Issued', area_id: null, group_id: null, project_id: 'p1' },
+  ];
+  h.tasks = [
+    { id: 't1', work_order_id: 'wo-1', status: 'To Do' },
+    { id: 't2', work_order_id: 'wo-1', status: 'Done' },
+    { id: 't3', work_order_id: 'wo-2', status: 'Blocked' },
+  ];
+});
+
+describe('project WorkOrdersBoard', () => {
+  it('keeps the selected SPK in the address and offers its import action', async () => {
+    renderBoard('/projects/p1/orders?wo=wo-1');
+    const orderFilter = screen.getByRole('combobox', { name: 'Order' });
+    expect(orderFilter).toHaveValue('wo-1');
+    expect(screen.getByText('Bridge work')).toBeInTheDocument();
+    expect(screen.queryByText('Pump work')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import work orders' })).toBeInTheDocument();
+
+    await userEvent.selectOptions(orderFilter, 'wo-2');
+    expect(screen.getByTestId('route-search')).toHaveTextContent('wo=wo-2');
+    expect(screen.getByText('Pump work')).toBeInTheDocument();
+    expect(screen.queryByText('Bridge work')).not.toBeInTheDocument();
+  });
+
+  it('groups project SPKs by area and links each open-task count to the SPK filter', async () => {
+    renderBoard();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'area');
+
+    expect(within(screen.getByTestId('wo-group-north')).getByText('Bridge work')).toBeInTheDocument();
+    expect(within(screen.getByTestId('wo-group-none')).getByText('Pump work')).toBeInTheDocument();
+    const taskLinks = screen.getAllByRole('link', { name: 'Open tasks · 1' });
+    expect(taskLinks.map((link) => link.getAttribute('href'))).toEqual([
+      '/projects/p1/tasks?wo=wo-1',
+      '/projects/p1/tasks?wo=wo-2',
+    ]);
+  });
+});
