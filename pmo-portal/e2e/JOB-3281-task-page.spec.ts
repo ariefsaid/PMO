@@ -6,7 +6,7 @@
  * goes Back to the list with filters kept.
  */
 import { test, expect } from '@playwright/test';
-import { serviceClient, dropProject, uniq, ORG_ID, need, runId } from './support/jobFixtures';
+import { serviceClient, dropProject, ok, uniq, ORG_ID, need, runId } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { seedWorkOrder } from './support/crewJourney';
 
@@ -103,7 +103,7 @@ test('JOB-3281 engineer opens task from filtered My Tasks, opens full page with 
       .select('id')
       .single(),
   );
-  must(
+  ok(
     'dependency',
     await db.from('task_dependencies').insert({
       org_id: ORG_ID,
