@@ -43,7 +43,8 @@ const renderBoard = (url = '/work-orders') => render(
   <MemoryRouter initialEntries={[url]}><LocationProbe /><WorkOrdersBoard /></MemoryRouter>,
 );
 
-const rowTitles = () => screen.getAllByRole('row').slice(1).map((row) => within(row).getByRole('link').textContent);
+/** The rows a person can see, by the title each row shows. */
+const visibleTitles = () => ['Bridge work', 'Pump work'].filter((title) => screen.queryByText(title) !== null);
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -72,17 +73,17 @@ describe('the SPK list on the block', () => {
   it('narrows to the rows a view pill names, and keeps the view in the address', async () => {
     renderBoard();
     await userEvent.click(screen.getByRole('tab', { name: 'Draft' }));
-    expect(rowTitles()).toEqual(['WO-1']);
+    expect(visibleTitles()).toEqual(['Bridge work']);
     expect(screen.getByTestId('route-search')).toHaveTextContent('status=Draft');
   });
 
   it('applies the view a summary figure names, and clears it on a second click', async () => {
     renderBoard();
     await userEvent.click(screen.getByTestId('work-orders-tile-late'));
-    expect(rowTitles()).toEqual(['WO-1']);
+    expect(visibleTitles()).toEqual(['Bridge work']);
     expect(screen.getByTestId('route-search')).toHaveTextContent('status=late');
     await userEvent.click(screen.getByTestId('work-orders-tile-late'));
-    expect(rowTitles()).toEqual(['WO-1', 'WO-2']);
+    expect(visibleTitles()).toEqual(['Bridge work', 'Pump work']);
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('status=late');
   });
 
@@ -102,8 +103,13 @@ describe('the SPK list on the block', () => {
     expect(screen.queryByRole('columnheader', { name: 'Progress' })).toBeNull();
   });
 
-  it('shows the pager at the bottom of the list', () => {
+  it('pages the list at the bottom once it outgrows one page', async () => {
+    h.rows = Array.from({ length: 30 }, (_, index) => row(`wo-${index + 1}`, `Work ${index + 1}`, 'Issued'));
     renderBoard();
-    expect(screen.getByRole('navigation', { name: /pagination/i })).toBeInTheDocument();
+    const pager = screen.getByRole('navigation', { name: /pagination/i });
+    expect(within(pager).getByRole('button', { name: /next page/i })).toBeInTheDocument();
+    expect(screen.queryByText('Work 26')).toBeNull();
+    await userEvent.click(within(pager).getByRole('button', { name: /next page/i }));
+    expect(screen.getByText('Work 26')).toBeInTheDocument();
   });
 });
