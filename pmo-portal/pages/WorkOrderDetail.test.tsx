@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import i18n from '@/src/lib/i18n';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq } from '@/src/hooks/useWorkOrderRecord';
+import { useIncidentMutations } from '@/src/hooks/useIncidents';
 import { preloadWorkOrder } from '@/src/lib/routeData';
 import { ToastProvider } from '@/src/components/ui';
 import { makeTestQueryClient } from '@/test/testQueryClient';
@@ -84,6 +85,12 @@ import WorkOrderDetail from './WorkOrderDetail';
 const CurrentLocation: React.FC = () => {
   const { pathname, search, hash } = useLocation();
   return <output data-testid="current-location">{pathname}{search}{hash}</output>;
+};
+
+/** A person closes an issue from the Issues tab — the edit that must move the tab's own badge (#3249). */
+const IssueCloser: React.FC = () => {
+  const { transition } = useIncidentMutations();
+  return <button onClick={() => transition.mutate({ id: 'i1', status: 'Closed' })}>close issue</button>;
 };
 
 const WO = {
@@ -287,6 +294,45 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByRole('tab', { name: /Issues and tasks 2/ })).toBeTruthy();
     expect(h.reads.tasks).toEqual([['w1', false]]);
     expect(h.reads.issues).toEqual([['w1', false]]);
+  });
+  it('#3249 closing an issue updates the count the tab shows: the edit refreshes the record read the badge rides', async () => {
+    // The page runs its REAL record hook and the REAL incident mutations over a spied repository, so the
+    // whole chain is exercised: write → invalidation → record refetch → the tab label shows the new count.
+    const actualRecord = await vi.importActual<typeof import('@/src/hooks/useWorkOrderRecord')>('@/src/hooks/useWorkOrderRecord');
+    const { repositories } = await vi.importActual<typeof import('@/src/lib/repositories')>('@/src/lib/repositories');
+    const get = vi.spyOn(repositories.workOrder, 'get');
+    const transition = vi.spyOn(repositories.incident, 'transition');
+    const row = (openIssues: number) => ({ ...WO, counts: { openTasks: 1, openIssues, materialAlerts: 0 } });
+    let current = row(1);
+    get.mockImplementation(async () => current);
+    // The write lands server-side; the refreshed record read then returns what was committed.
+    transition.mockImplementation(async () => { current = row(0); });
+    h.orgId = 'o1';
+    vi.mocked(useWorkOrder).mockImplementation(actualRecord.useWorkOrder);
+    // The app's own freshness window: within it the read moves only through the invalidation.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45_000, refetchOnWindowFocus: false } } });
+    client.setQueryData(['work-order', 'o1', 'w1'], current);
+    const page = render(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/work-orders/w1']}>
+            <Routes><Route path="/work-orders/:id" element={<><WorkOrderDetail /><IssueCloser /></>} /></Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    try {
+      expect(await screen.findByRole('tab', { name: /Issues and tasks 2/ })).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: 'close issue' }));
+      expect(await screen.findByRole('tab', { name: /Issues and tasks 1/ })).toBeTruthy();
+    } finally {
+      page.unmount();
+      vi.mocked(useWorkOrder).mockImplementation(() => h.wo);
+      get.mockRestore();
+      transition.mockRestore();
+      h.orgId = undefined;
+      client.clear();
+    }
   });
   it('AC-WOS-001 places the sections block for this work order', () => {
     renderPage();

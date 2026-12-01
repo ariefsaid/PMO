@@ -1,4 +1,13 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { repositories } from '../repositories';
+
+/** Writes made away from the page that change what its one record read shows — the open counts, the material
+ * alerts and the site location (#3249) — invalidate the record prefix, so a mounted page refetches and shows the
+ * new value at once and an unmounted one asks again on its next mount (nothing else reads this key fresh: the
+ * global default is 45 s stale time, no refetch on focus). */
+export function invalidateWorkOrderRecord(qc: QueryClient, orgId: string | undefined) {
+  void qc.invalidateQueries({ queryKey: ['work-order', orgId] });
+}
 
 export const workOrderAllocationsQuery = (orgId: string | undefined, id: string | undefined) => ({
   queryKey: ['work-order-lines', orgId, 'wo', id, 'scope'],
