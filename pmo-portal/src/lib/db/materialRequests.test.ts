@@ -218,7 +218,10 @@ describe('FR-MRQ-019 list', () => {
     h.calls.or.length = 0;
     h.result.value = { count: 9, error: null };
     await expect(dal.countMaterialRequests({ search: 'pump 50%_off' })).resolves.toBe(9);
-    expect(h.calls.select).toContainEqual(['id', { count: 'exact', head: true }]);
+    const countSelect = h.calls.select.at(-1) as [string, { count: string; head: boolean }];
+    expect(countSelect[0]).toContain('wo_number_match:work_orders()');
+    expect(countSelect[0]).toContain('wo_title_match:work_orders()');
+    expect(countSelect[1]).toEqual({ count: 'exact', head: true });
     expect(h.calls.ilike).toEqual([
       ['wo_number_match.wo_number', '"%pump 50\\%\\_off%"'],
       ['wo_title_match.title', '"%pump 50\\%\\_off%"'],
