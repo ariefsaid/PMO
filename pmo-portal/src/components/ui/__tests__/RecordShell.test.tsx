@@ -109,6 +109,7 @@ describe('RecordShell', () => {
     const descriptionId = drawer.getAttribute('aria-describedby');
     expect(descriptionId).toBeTruthy();
     expect(document.getElementById(descriptionId!)).toHaveTextContent('In progress');
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveTextContent('Back');
     expect(screen.getByRole('link', { name: 'Open full page' })).toHaveAttribute(
       'href',
       '/projects/project-1?filter=Ongoing&q=Northwind',
