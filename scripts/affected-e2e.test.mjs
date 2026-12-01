@@ -111,7 +111,7 @@ test('e2e-local.sh pass-through honours E2E_WORKERS (default 2) so a single phas
   assert.ok(start > 0, 'pass-through branch not found in scripts/e2e-local.sh');
   const block = script.slice(start, script.indexOf('\nfi\n', start));
   assert.match(block, /workers="\$\{E2E_WORKERS:-2\}"/, 'the pass-through default must stay 2 workers');
-  assert.match(block, /exec npx playwright test "--workers=\$workers" "\$@"/, 'the pass-through must forward the resolved worker count');
+  assert.match(block, /\n\s+npx playwright test "--workers=\$workers" "\$@"/, 'the pass-through must forward the resolved worker count');
   assert.doesNotMatch(block, /--workers=2/, 'the pass-through must not hard-code 2 workers (that is what forced serial to overlap)');
 
   const syntax = spawnSync('bash', ['-n', e2eLocal], { encoding: 'utf8' });

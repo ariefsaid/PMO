@@ -147,6 +147,10 @@ export SUPABASE_URL="${API_URL}" \
        VITE_SUPABASE_ANON_KEY="${ANON_KEY}"
 echo "[e2e-local] env ready (service key: ${SUPABASE_SERVICE_ROLE_KEY:+set})"
 
+# Journey stamp (owner 2026-12-01): called only after every lane passed. Absent helper (the lock-script
+# test copies only part of scripts/) means no stamp, never a failed run.
+stamp_journeys() { if [ -f "$REPO/scripts/journey-stamp.mjs" ]; then node "$REPO/scripts/journey-stamp.mjs" write -- "$@"; fi; }
+
 cd pmo-portal
 # #1862: keep :3000 (local GoTrue only allows redirects to localhost:3000, so auth-email journeys such as
 # the password reset need it) and fall back to a free port only when another worktree's server holds it.
@@ -190,7 +194,7 @@ if [ "$#" -gt 0 ]; then
     *" --project"*|*" --list"*)
       echo "[e2e-local] playwright --workers=$workers $* (consent lane: $E2E_CONSENT_LANE)"
       npx playwright test "--workers=$workers" "$@"
-      node "$REPO/scripts/journey-stamp.mjs" write -- "$@"   # only reached when green (set -e)
+      stamp_journeys "$@"   # only reached when green (set -e)
       exit 0 ;;
   esac
   # No --project: playwright would run the chromium and serial projects AT THE SAME TIME, so a serial
@@ -200,7 +204,7 @@ if [ "$#" -gt 0 ]; then
   npx playwright test --project=chromium "--workers=$workers" --pass-with-no-tests --output="$results_root/chromium" "$@"
   npx playwright test --project=serial --workers=1 --pass-with-no-tests --output="$results_root/serial" "$@"
   if [ "$E2E_CONSENT_LANE" = 1 ]; then npx playwright test --project=consent --workers=1 --pass-with-no-tests --output="$results_root/consent" "$@"; fi
-  node "$REPO/scripts/journey-stamp.mjs" write -- "$@"   # only reached when every lane passed (set -e)
+  stamp_journeys "$@"   # only reached when every lane passed (set -e)
   exit 0
 fi
 
@@ -209,4 +213,4 @@ npx playwright test --project=chromium --workers=2 --output="$results_root/chrom
 echo "[e2e-local] phase 2: serial (--workers=1) — failure artifacts: $results_root/serial"
 npx playwright test --project=serial --workers=1 --output="$results_root/serial"
 echo "[e2e-local] failure artifacts (trace, video, error-context): chromium → $results_root/chromium | serial → $results_root/serial"
-node "$REPO/scripts/journey-stamp.mjs" write --   # whole suite green: covers every affected spec
+stamp_journeys   # whole suite green: covers every affected spec
