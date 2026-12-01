@@ -15,5 +15,32 @@
   "activityShownAll": "Showing all {{shown}}",
   "activityShownRecent": "Showing the {{shown}} most recent",
   "companyInUseToast": "{{name}} is referenced by other records and can't be deleted. Archive it instead to keep the audit trail.",
-  "companyInUseGate": "is referenced by other records and can't be deleted. Archive it instead to remove it from new records while keeping the audit trail."
+  "companyInUseGate": "is referenced by other records and can't be deleted. Archive it instead to remove it from new records while keeping the audit trail.",
+  "companies": {
+    "filters": {
+      "riskActive": "Active / clear",
+      "supplyRisk": "Supply risk"
+    },
+    "group": {
+      "label": "Group by",
+      "none": "Group: None",
+      "risk": "Group: Supply risk",
+      "type": "Group: Type"
+    }
+  },
+  "contacts": {
+    "filters": {
+      "hasEmail": "Has email",
+      "noEmail": "Missing email",
+      "title": "Job title"
+    },
+    "group": {
+      "company": "Group: Company",
+      "label": "Group by",
+      "noCompany": "No company",
+      "noTitle": "No title",
+      "none": "Group: None",
+      "title": "Group: Title"
+    }
+  }
 }

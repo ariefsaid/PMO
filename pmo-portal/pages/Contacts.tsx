@@ -232,20 +232,20 @@ const Contacts: React.FC = () => {
   const currentUser = useAuth().currentUser;
   const columnVisibility = useColumnVisibility('contacts-list', columns, currentUser?.id);
   const filterDefs = useMemo<ListFilterDef[]>(() => [
-    { key: 'title', label: t('contacts.filters.title', 'Job title'), kind: 'text' },
+    { key: 'title', label: t('crm:contacts.filters.title', 'Job title'), kind: 'text' },
     {
       key: 'hasEmail',
       label: t('contacts.columns.email', 'Email'),
       kind: 'select',
       options: [
-        { value: 'yes', label: t('contacts.filters.hasEmail', 'Has email') },
-        { value: 'no', label: t('contacts.filters.noEmail', 'Missing email') },
+        { value: 'yes', label: t('crm:contacts.filters.hasEmail', 'Has email') },
+        { value: 'no', label: t('crm:contacts.filters.noEmail', 'Missing email') },
       ],
     },
   ], [t]);
   const groupByFn = useMemo<((c: ContactRow) => string) | undefined>(() => {
-    if (groupMode === 'company') return (c) => companyById.get(c.company_id) ?? t('contacts.group.noCompany', 'No company');
-    if (groupMode === 'title') return (c) => c.title?.trim() || t('contacts.group.noTitle', 'No title');
+    if (groupMode === 'company') return (c) => companyById.get(c.company_id) ?? t('crm:contacts.group.noCompany', 'No company');
+    if (groupMode === 'title') return (c) => c.title?.trim() || t('crm:contacts.group.noTitle', 'No title');
     return undefined;
   }, [groupMode, companyById, t]);
 
@@ -365,13 +365,13 @@ const Contacts: React.FC = () => {
         )
       }
       groupConfig={state !== 'loading' ? {
-        label: t('contacts.group.label', 'Group by'),
+        label: t('crm:contacts.group.label', 'Group by'),
         value: groupMode,
         onChange: (next) => setFilter('group', next === 'none' ? '' : next),
         options: [
-          { value: 'none', label: t('contacts.group.none', 'Group: None') },
-          { value: 'company', label: t('contacts.group.company', 'Group: Company') },
-          { value: 'title', label: t('contacts.group.title', 'Group: Title') },
+          { value: 'none', label: t('crm:contacts.group.none', 'Group: None') },
+          { value: 'company', label: t('crm:contacts.group.company', 'Group: Company') },
+          { value: 'title', label: t('crm:contacts.group.title', 'Group: Title') },
         ],
       } : undefined}
       columnsConfig={state !== 'loading' ? columnVisibility.columnsConfig : undefined}

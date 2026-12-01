@@ -9,7 +9,7 @@ import { SalesKanbanBoardTaxBasisContext } from '../components/salesKanbanBoardT
 import { PipelineFunnel } from './sales-pipeline/PipelineFunnel';
 import { canSummarizeExclusiveTaxBasis } from '../components/salesPipeline';
 import {
-  DealPreview, DealResults, NeedsAttentionCard, NewProjectButton, PhoneFigures, PhoneStageSelect, SalesClassification, SalesExport,
+  DealPreview, DealResults, NeedsAttentionCard, NewProjectButton, PhoneFigures, PhoneStageSelect, SalesExport,
 } from './sales/SalesParts';
 import { useSalesModel } from './sales/useSalesModel';
 import { pipelineFigures, type FigureLines } from './sales/salesLogic';
@@ -62,24 +62,26 @@ const SalesPipeline: React.FC = () => {
   const columnVisibility = useColumnVisibility('sales-pipeline', m.tableColumns, currentUserId);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
   const [groupMode, setGroupMode] = useState<'none' | 'stage' | 'client' | 'sector'>('none');
+  const { allDeals } = m;
   const filterDefs = useMemo<ListFilterDef[]>(() => {
     const distinct = (pick: (p: PipelineProject) => string | null | undefined) =>
-      [...new Set(m.allDeals.map(pick).filter((v): v is string => Boolean(v)))].sort().map((value) => ({ value, label: value }));
+      [...new Set(allDeals.map(pick).filter((v): v is string => Boolean(v)))].sort().map((value) => ({ value, label: value }));
     return [
-      { key: 'serviceLine', label: m.t('projects:classification.serviceLine', 'Service line'), kind: 'select', options: distinct((p) => p.service_line) },
-      { key: 'sector', label: m.t('projects:classification.sector', 'Sector'), kind: 'select', options: distinct((p) => p.sector) },
-      { key: 'location', label: m.t('projects:classification.location', 'Location'), kind: 'text' },
-      { key: 'awardType', label: m.t('projects:classification.awardType', 'Award type'), kind: 'select', options: classificationValueOptions(m.t, AWARD_TYPES) },
-      { key: 'biddingEntity', label: m.t('projects:classification.biddingEntity', 'Bidding entity'), kind: 'select', options: classificationValueOptions(m.t, BIDDING_ENTITIES) },
+      { key: 'serviceLine', label: t('projectClassification.serviceLine', 'Service line'), kind: 'select', options: distinct((p) => p.service_line) },
+      { key: 'sector', label: t('projectClassification.sector', 'Sector'), kind: 'select', options: distinct((p) => p.sector) },
+      { key: 'location', label: t('projectClassification.location', 'Location'), kind: 'text' },
+      { key: 'awardType', label: t('projectClassification.awardType', 'Award type'), kind: 'select', options: classificationValueOptions(t, AWARD_TYPES) },
+      { key: 'biddingEntity', label: t('projectClassification.biddingEntity', 'Bidding entity'), kind: 'select', options: classificationValueOptions(t, BIDDING_ENTITIES) },
     ];
-  }, [m.allDeals, m.t]);
+  }, [allDeals, t]);
+  const { stageName } = m;
   const groupBy = useMemo(() => {
     if (groupMode === 'none') return undefined;
-    const none = m.t('sales:group.none', 'Not set');
-    return (p: PipelineProject) => groupMode === 'stage' ? m.stageName(p.status)
+    const none = t('projectClassification.notSet', 'Not set');
+    return (p: PipelineProject) => groupMode === 'stage' ? stageName(p.status)
       : groupMode === 'client' ? p.client_name ?? none
       : p.sector ?? none;
-  }, [groupMode, m]);
+  }, [groupMode, stageName, t]);
   if (!m.canViewSales) {
     return (
       <AccessDenied

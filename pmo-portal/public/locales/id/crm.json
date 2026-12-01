@@ -15,5 +15,32 @@
   "activityShownAll": "Menampilkan semua {{shown}}",
   "activityShownRecent": "Menampilkan {{shown}} terbaru",
   "companyInUseToast": "{{name}} dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja agar jejak audit tetap terjaga.",
-  "companyInUseGate": "dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja untuk menyembunyikannya dari data baru dan tetap menjaga jejak audit."
+  "companyInUseGate": "dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja untuk menyembunyikannya dari data baru dan tetap menjaga jejak audit.",
+  "companies": {
+    "filters": {
+      "riskActive": "Aktif / kosongkan",
+      "supplyRisk": "Risiko pasokan"
+    },
+    "group": {
+      "label": "Kelompokkan",
+      "none": "Kelompok: Tanpa",
+      "risk": "Kelompok: Risiko pasokan",
+      "type": "Kelompok: Jenis"
+    }
+  },
+  "contacts": {
+    "filters": {
+      "hasEmail": "Punya email",
+      "noEmail": "Tanpa email",
+      "title": "Jabatan"
+    },
+    "group": {
+      "company": "Kelompok: Perusahaan",
+      "label": "Kelompokkan",
+      "noCompany": "Tanpa perusahaan",
+      "noTitle": "Tanpa jabatan",
+      "none": "Kelompok: Tanpa",
+      "title": "Kelompok: Jabatan"
+    }
+  }
 }

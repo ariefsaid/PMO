@@ -457,7 +457,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
       },
       {
         key: 'attribution',
-        label: t('invoiceProject.attribution', 'Project attribution'),
+        label: t('finance:invoiceProject.attribution', 'Project attribution'),
         kind: 'select',
         options: [{ value: 'unassigned', label: t('invoiceProject.unassignedFilter', 'Unassigned invoices') }],
       },

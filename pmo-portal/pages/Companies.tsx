@@ -185,12 +185,12 @@ const Companies: React.FC = () => {
   const filterDefs = useMemo<ListFilterDef[]>(() => [
     {
       key: 'risk',
-      label: t('companies.filters.supplyRisk', 'Supply risk'),
+      label: t('crm:companies.filters.supplyRisk', 'Supply risk'),
       kind: 'select',
       options: [
         { value: 'at_risk', label: supplyRiskLabel(t as never, 'at_risk') },
         { value: 'inactive', label: supplyRiskLabel(t as never, 'inactive') },
-        { value: 'active', label: t('companies.filters.riskActive', 'Active / clear') },
+        { value: 'active', label: t('crm:companies.filters.riskActive', 'Active / clear') },
       ],
     },
   ], [t]);
@@ -200,7 +200,7 @@ const Companies: React.FC = () => {
     if (groupMode === 'risk') {
       return (c) => (c.supply_risk_status === 'at_risk' || c.supply_risk_status === 'inactive'
         ? supplyRiskLabel(t as never, c.supply_risk_status)
-        : t('companies.filters.riskActive', 'Active / clear'));
+        : t('crm:companies.filters.riskActive', 'Active / clear'));
     }
     return undefined;
   }, [groupMode, t, typeLabel]);
@@ -361,13 +361,13 @@ const Companies: React.FC = () => {
         />
       ) : undefined}
       groupConfig={state !== 'loading' ? {
-        label: t('companies.group.label', 'Group by'),
+        label: t('crm:companies.group.label', 'Group by'),
         value: groupMode,
         onChange: (next) => extraFilters.setFilter('group', next === 'none' ? '' : next, { replace: true }),
         options: [
-          { value: 'none', label: t('companies.group.none', 'Group: None') },
-          { value: 'type', label: t('companies.group.type', 'Group: Type') },
-          { value: 'risk', label: t('companies.group.risk', 'Group: Supply risk') },
+          { value: 'none', label: t('crm:companies.group.none', 'Group: None') },
+          { value: 'type', label: t('crm:companies.group.type', 'Group: Type') },
+          { value: 'risk', label: t('crm:companies.group.risk', 'Group: Supply risk') },
         ],
       } : undefined}
       columnsConfig={state !== 'loading' ? columnVisibility.columnsConfig : undefined}

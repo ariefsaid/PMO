@@ -222,7 +222,10 @@
     "exportList": "Export",
     "receiptUnknown_one": "{{count}} receipt amount unknown",
     "receiptUnknown_other": "{{count}} receipt amounts unknown",
-    "vsLastMonthWithAmount": "{{delta}} vs last month ({{previous}})"
+    "vsLastMonthWithAmount": "{{delta}} vs last month ({{previous}})",
+    "allocation": "Allocation",
+    "unappliedOnly": "Has unapplied cash",
+    "groupStatus": "Group: Status"
   },
   "invoices": {
     "clearProject": "Clear project filter"
@@ -1249,5 +1252,8 @@
     "overCount_one": "{{count}} line is over the day limit",
     "overCount_other": "{{count}} lines are over the day limit"
   },
-  "workOrderReference": "Work order"
+  "workOrderReference": "Work order",
+  "invoiceProject": {
+    "attribution": "Project attribution"
+  }
 }
