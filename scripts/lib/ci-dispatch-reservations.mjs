@@ -643,9 +643,10 @@ function shellSafeStatus(kind, decision) {
   return `ci-e2e: ${kind} ${suffix}`;
 }
 
-function dispatchArgs(repo, workflow, branch, pr) {
+function dispatchArgs(repo, workflow, branch, pr, full = false) {
   const runPgtap = pr === null ? 'true' : 'false';
-  return ['workflow', 'run', workflow, '-R', repo, '--ref', branch, '-f', `run_pgtap=${runPgtap}`];
+  // --full (#3252): the whole PR-to-main job set, sharded pgTAP included, proves an integration branch.
+  return ['workflow', 'run', workflow, '-R', repo, '--ref', branch, '-f', `run_pgtap=${runPgtap}`, ...(full ? ['-f', 'full_main_set=true'] : [])];
 }
 
 function updateStatus(ledger, requestId, status, finishedAt = null) {
@@ -739,7 +740,7 @@ export async function coordinate(options) {
     updateStatus(ledger, request.requestId, 'unknown');
     saveLedger(ledgerFile, ledger);
 
-    const args = dispatchArgs(repo, workflow, branch, collected.pr);
+    const args = dispatchArgs(repo, workflow, branch, collected.pr, options.full === true);
     let dispatch;
     let started = false;
     try {
@@ -809,6 +810,11 @@ function parseCli(argv) {
       values.dryRun = true;
       continue;
     }
+    if (flag === '--full') {
+      if (values.full) fail('duplicate --full');
+      values.full = true;
+      continue;
+    }
     const value = argv[index + 1];
     if (value === undefined || (value.startsWith('--') && !(flag === '--quote' && value === ''))) fail(`${flag} needs a value`);
     index += 1;
@@ -840,6 +846,7 @@ function parseCli(argv) {
     dailyCap,
     observe,
     dryRun: values.dryRun ?? false,
+    full: values.full ?? false,
   };
 }
 

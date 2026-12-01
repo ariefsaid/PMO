@@ -763,6 +763,15 @@ test('AC-OPS-1133-2 pgtap: absent PR runs pgTAP and present PR skips it with lit
   assert.equal(withPr.status, 0, withPr.stderr);
   const withPrArgs = present.journal().find((entry) => entry.args[0] === 'workflow' && entry.args[1] === 'run').args;
   assert.ok(withPrArgs.includes('run_pgtap=false'));
+  assert.ok(!withPrArgs.includes('full_main_set=true'), 'an ordinary dispatch stays the e2e set');
+});
+
+test('#3252 --full dispatches the whole PR-to-main job set', async (t) => {
+  const fx = makeFixture(t);
+  const result = spawnSync(NODE, [...coordinatorArgs(fx), '--full'], { encoding: 'utf8', env: fx.env(), timeout: 15000 });
+  assert.equal(result.status, 0, result.stderr);
+  const args = fx.journal().find((entry) => entry.args[0] === 'workflow' && entry.args[1] === 'run').args;
+  assert.deepEqual(args.slice(-2), ['-f', 'full_main_set=true']);
 });
 
 test('AC-OPS-1133-2 stale: age and owner approval never clear two unresolved reservations', async (t) => {
