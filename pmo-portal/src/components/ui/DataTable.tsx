@@ -17,6 +17,9 @@ import {
 import { DataTableDesktop } from './DataTableDesktop';
 import { DataTableMobile } from './DataTableMobile';
 import { dropBlankColumns } from './dataTableColumns';
+import { cycleSort, isColumnSortable, sortTableRows } from './dataTableSort';
+import { isColumnHideable, useColumnVisibility } from './useColumnVisibility';
+import { ColumnChooser } from './ColumnChooser';
 import type { GroupedRowEntry } from './DataTableShared';
 import type { ButtonVariant } from './buttonClasses';
 
@@ -52,6 +55,16 @@ export interface Column<Row> {
   align?: ColAlign;
   /** When set, the header is sortable and reports this key to onSort. */
   sortKey?: string;
+  /** Default `true` for data columns; set `false` to disable sorting on this column. */
+  sortable?: boolean;
+  /** Optional explicit comparator value for built-in sorting (falls back to exportValue, primaryTitle, or cell text). */
+  sortValue?: (row: Row) => string | number | boolean | null | undefined;
+  /** Plain-text label for the column chooser when `header` is a React node. */
+  label?: string;
+  /** Set `false` to prevent hiding this column in the column chooser. */
+  hideable?: boolean;
+  /** Hide this column by default until the user turns it on in the column chooser. */
+  defaultHidden?: boolean;
   /**
    * Extra Tailwind classes applied to both the `<th>` and each `<td>` in this column.
    * Use for responsive hiding, e.g. `"hidden xl:table-cell"`.
@@ -142,6 +155,14 @@ interface DataTablePropsBase<Row> {
   selectedKey?: string;
   sort?: SortState;
   onSort?: (key: string) => void;
+  /** Enable built-in client-side sorting when `onSort` is not provided (default `true`). */
+  sortable?: boolean;
+  /** Initial sort state for built-in uncontrolled sorting. */
+  defaultSort?: SortState;
+  /** Controlled set of hidden column keys (e.g. from `useColumnVisibility` / `ListPage`). */
+  hiddenColumns?: ReadonlySet<string>;
+  /** Render a built-in column chooser strip above the table when used standalone without `ListPage`. */
+  showColumnChooser?: boolean;
   emptyTitle?: string;
   emptySub?: string;
   emptyAction?: { label: string; onClick: () => void };
@@ -257,6 +278,10 @@ export function DataTable<Row>({
   selectedKey,
   sort,
   onSort,
+  sortable = true,
+  defaultSort,
+  hiddenColumns: controlledHiddenColumns,
+  showColumnChooser = false,
   state,
   emptyTitle: emptyTitleProp,
   emptySub,
@@ -293,10 +318,33 @@ export function DataTable<Row>({
   onOverflowChange,
 }: DataTableProps<Row>) {
   const { t } = useTranslation('projects');
-  const visibleColumns = useMemo(
-    () => dropBlankColumns(allColumns.filter((column) => !column.exportOnly), rows, totals, !state),
-    [allColumns, rows, totals, state],
+  const userId = useContext(AuthContext)?.currentUser?.id;
+  const internalVisibility = useColumnVisibility(
+    controlledHiddenColumns === undefined ? tableId : undefined,
+    allColumns,
+    userId,
   );
+  const activeHiddenColumns = controlledHiddenColumns ?? internalVisibility.hiddenColumns;
+
+  const isControlledSort = Boolean(onSort);
+  const [internalSort, setInternalSort] = useState<SortState | undefined>(defaultSort);
+  const activeSort = isControlledSort ? sort : internalSort;
+  const handleSort = isControlledSort
+    ? onSort
+    : (key: string) => setInternalSort((current) => cycleSort(current, key));
+
+  const displayRows = useMemo(
+    () => (isControlledSort || !activeSort ? rows : sortTableRows(rows, allColumns, activeSort)),
+    [isControlledSort, activeSort, rows, allColumns],
+  );
+
+  const visibleColumns = useMemo(() => {
+    const nonExport = allColumns.filter((column) => !column.exportOnly);
+    const afterChooser = activeHiddenColumns.size === 0
+      ? nonExport
+      : nonExport.filter((column, index) => !isColumnHideable(column, index) || !activeHiddenColumns.has(column.key));
+    return dropBlankColumns(afterChooser, displayRows, totals, !state);
+  }, [allColumns, activeHiddenColumns, displayRows, totals, state]);
   // The row memo (#2102) keys on the columns array's identity. The blank-column filter returns a new
   // array whenever `rows` changes, so keep the previous one while its members are unchanged.
   const stableColumns = useRef(visibleColumns);
@@ -306,7 +354,6 @@ export function DataTable<Row>({
       || stableColumns.current.some((column, index) => column !== visibleColumns[index]))
   ) stableColumns.current = visibleColumns;
   const columns = stableColumns.current;
-  const userId = useContext(AuthContext)?.currentUser?.id;
   const { columnSizing, onColumnSizingChange, persistColumnSizing } = useTableColumnSizing(
     tableId,
     userId,
@@ -341,14 +388,14 @@ export function DataTable<Row>({
     return {
       id: column.key,
       accessorFn: (row) => row,
-      enableSorting: Boolean(column.sortKey),
+      enableSorting: isColumnSortable(column, isControlledSort, sortable),
       header: () => column.header,
       ...(columnDefaultSize(column) !== undefined ? { size: columnDefaultSize(column) } : {}),
       ...(columnMinSize(column) !== undefined ? { minSize: columnMinSize(column) } : {}),
       ...(columnMaxSize(column) !== undefined ? { maxSize: columnMaxSize(column) } : {}),
     };
-  }), [columns]);
-  const currentRowIds = useMemo(() => rows.map((row, index) => rowKey(row) || String(index)), [rowKey, rows]);
+  }), [columns, isControlledSort, sortable]);
+  const currentRowIds = useMemo(() => displayRows.map((row, index) => rowKey(row) || String(index)), [rowKey, displayRows]);
   const rowSelectionState = useMemo<RowSelectionState>(
     () => Object.fromEntries([...(selection?.selectedIds ?? [])].map((id) => [id, true])),
     [selection?.selectedIds],
@@ -364,7 +411,7 @@ export function DataTable<Row>({
     selection.onChange(nextIds);
   };
   const table = useReactTable({
-    data: rows,
+    data: displayRows,
     columns: tableColumns,
     getRowId: (_row, index) => currentRowIds[index] ?? String(index),
     getCoreRowModel: getCoreRowModel(),
@@ -373,7 +420,7 @@ export function DataTable<Row>({
     enableColumnResizing: isDesktop,
     enableRowSelection: Boolean(selection),
     state: {
-      sorting: sort ? [{ id: columns.find((column) => column.sortKey === sort.key)?.key ?? sort.key, desc: sort.dir === 'desc' }] : [],
+      sorting: activeSort ? [{ id: columns.find((column) => (column.sortKey ?? column.key) === activeSort.key)?.key ?? activeSort.key, desc: activeSort.dir === 'desc' }] : [],
       columnSizing,
       rowSelection: rowSelectionState,
     },
@@ -471,6 +518,11 @@ export function DataTable<Row>({
       cardInset === 'none' && '[&_[data-dt-cards]>li]:px-0',
       className,
     )}>
+      {showColumnChooser && isDesktop && !state && (
+        <div className="flex justify-end border-b border-border bg-card px-[var(--table-cell-inset)] py-1.5 print:hidden">
+          <ColumnChooser {...internalVisibility.columnsConfig} />
+        </div>
+      )}
       {isDesktop ? (
         <DataTableDesktop
           columns={columns}
@@ -498,7 +550,7 @@ export function DataTable<Row>({
           state={state}
           listStateNode={listStateNode}
           totals={totals}
-          onSort={onSort}
+          onSort={handleSort}
           columnSizing={columnSizing}
           compactRows={compactRows}
           persistColumnSizing={persistColumnSizing}

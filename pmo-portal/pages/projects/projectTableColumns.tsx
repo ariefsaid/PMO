@@ -73,6 +73,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
   // conditional spread — so the surrounding array literal keeps its contextual `Column` typing.
   const contractColumn: Column<ProjectWithRefs> | null = canViewMoney ? {
     key: 'contract',
+    label: t('projects.columns.contract', 'Contract'),
     // The name sits on the headers' line; the shared basis hangs under it as a muted second line (the list
     // makes the head row tall enough), so the column keeps its value width. Export names it in full.
     header: sharedBasis
@@ -83,6 +84,7 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     minSize: 132,
     maxSize: 320,
     align: 'num',
+    sortValue: (p) => (contractAbsent(p) ? null : Number(p.contract_value)),
     exportValue: (p) => (contractAbsent(p) ? '' : p.contract_value),
     // FR-L10N-020: each row is one project, so the currency is that project's own (0187's
     // per-record column) — an org default would be wrong the moment two currencies coexist.
@@ -153,11 +155,13 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
   const columns: Column<ProjectWithRefs>[] = [
     {
       key: 'project',
+      label: t('projects.columns.project', 'Project'),
       header: t('projects.columns.project', 'Project'),
       kind: 'primary',
       size: 340,
       minSize: 240,
       maxSize: 640,
+      sortValue: (p) => projectDisplayName(p),
       exportValue: (p) => p.name,
       primaryTitle: (p) => p.name,
       secondaryCell: (p) => {
@@ -223,8 +227,10 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     },
     {
       key: 'pm',
+      label: t('projects.columns.pm', 'PM'),
       header: t('projects.columns.pm', 'PM'),
       kind: 'meta',
+      sortable: true,
       size: 120,
       minSize: 112,
       maxSize: 320,
@@ -251,8 +257,10 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     },
     {
       key: 'status',
+      label: t('projects.columns.status', 'Status'),
       header: t('projects.columns.status', 'Status'),
       kind: 'status',
+      sortable: true,
       size: 280,
       minSize: 240,
       maxSize: 320,
@@ -276,12 +284,14 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     {
       key: 'actual',
       // The same name the Budget tab and the record's budget card use for this figure.
+      label: t('projects:columns.spent', 'Spent'),
       header: t('projects:columns.spent', 'Spent'),
       kind: 'money',
       size: 120,
       minSize: 112,
       maxSize: 320,
       align: 'num',
+      sortValue: (p) => actualPosition(p).amount,
       exportValue: (p) => {
         const { text, exportText } = actualProjection(p);
         return exportText ?? text;
@@ -301,12 +311,14 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     },
     {
       key: 'progress',
+      label: t('projects.columns.progress', 'Progress'),
       header: t('projects.columns.progress', 'Progress'),
       keepWhenBlank: deliveryError,
       kind: 'percent',
       size: 110,
       minSize: 88,
       maxSize: 160,
+      sortValue: (p) => (deliveryError || deliveryPending ? null : deliverySummary?.[p.id]?.deliveryPct ?? null),
       exportValue: (p) => deliveryError || deliveryPending || deliverySummary?.[p.id]?.deliveryPct == null ? '' : Math.round(deliverySummary[p.id].deliveryPct!),
       cell: (p) => {
         // I7: defer while delivery summary is loading to prevent flash of false empty state.
@@ -330,6 +342,11 @@ export function projectTableColumns({ filtered, availability, deliverySummary, d
     },
     {
       key: 'budget-used',
+      label: t('projects:columns.budgetUsedShare', '% of budget used'),
+      sortValue: (p) => {
+        const value = budgetExport(p);
+        return typeof value === 'number' ? value : null;
+      },
       exportValue: budgetExport,
       // The header names the denominator: a share of budget, not of the Contract beside it.
       header: <span tabIndex={0} className="whitespace-nowrap" title={t('projects:budgetUsedHelp', 'Spent as a share of budget, before tax')}>{t('projects:columns.budgetUsedShare', '% of budget used')}</span>,

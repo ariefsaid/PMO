@@ -30,6 +30,13 @@ export {
   type DataTableSelection,
   type DataTableProps,
 } from './DataTable';
+export { sortTableRows, cycleSort } from './dataTableSort';
+export {
+  useColumnVisibility,
+  type ColumnChooserItem,
+  type ListColumnsConfig,
+} from './useColumnVisibility';
+export { ColumnChooser, type ColumnChooserProps } from './ColumnChooser';
 export { ViewToggle, type ViewOption, type ViewToggleProps } from './ViewToggle';
 export { ProgressBar, type ProgressBarProps, type ProgressTone } from './ProgressBar';
 export { ListState, type ListStateProps } from './ListState';
@@ -77,7 +84,19 @@ export { HelpPopover, type HelpPopoverProps } from './HelpPopover';
 export { useFigureScope, useFigureReport, type HiddenFigure, type FigureHelpEntry } from './useFigureScope';
 export { RecordMenu, type RecordMenuItem, type RecordMenuProps } from './RecordMenu';
 export { SectionHeader, type SectionHeaderProps } from './SectionHeader';
-export { ListPage, type ListPageProps } from './ListPage';
+export {
+  ListPage,
+  type ListPageProps,
+  type ListLayoutConfig,
+  type ListSearchConfig,
+  type ListViewPreset,
+  type ListViewsConfig,
+  type ListGroupConfig,
+  type ListExportImportConfig,
+  type ListShowingConfig,
+  type ListSummaryConfig,
+  type ListSummaryFigure,
+} from './ListPage';
 export { MobileToolbarDisclosure, type MobileToolbarDisclosureProps } from './MobileToolbarDisclosure';
 export { tabId, tabPanelId } from './tabIds';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';

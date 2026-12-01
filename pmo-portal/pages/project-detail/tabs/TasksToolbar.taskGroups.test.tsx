@@ -1,72 +1,64 @@
-/** AC-TGM-010 (#2679): the Tasks toolbar offers "Task groups" only when the tab passes the manager handler. */
+/** AC-TGM-010 (#2679): the Tasks header offers "Task groups" only when the tab passes the manager
+ *  handler; Add group offers each structure the role may create (#2807). */
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import TasksToolbar from './TasksToolbar';
-import type { ViewMode, TaskScope, BulkAction } from './taskViewModel';
-import type { TaskStatus } from '@/src/lib/db/tasks';
+import { TasksHeaderMenus } from './TasksToolbar';
+
+const t = ((_key: string, defaultValue?: string) => defaultValue ?? _key) as never;
 
 const baseProps = () => ({
-  heading: 'Tasks',
+  t,
   toolbarMenuOpen: false,
   setToolbarMenuOpen: vi.fn(),
   showArchived: false,
   setShowArchived: vi.fn(),
   onClearSelection: vi.fn(),
   integrationsRef: { current: null },
-  canCreate: true,
-  onNewTask: vi.fn(),
-  scope: 'mine' as TaskScope,
-  setTaskScope: vi.fn(),
-  workOrderFilter: 'all', onWorkOrderFilter: vi.fn(), workOrderOptions: [], groupMode: 'phase' as const, onGroupMode: vi.fn(),
-  statusFilter: 'all' as TaskStatus | 'all',
-  onStatusFilter: vi.fn(),
-  assigneeFilter: 'all',
-  onAssigneeFilter: vi.fn(),
-  searchText: '',
-  onSearchText: vi.fn(),
-  view: 'list' as ViewMode,
-  setTaskView: vi.fn(),
-  state: undefined as 'loading' | 'empty' | 'error' | undefined,
-  assignableProfiles: [
-    { id: 'u2', full_name: 'Sam Member' },
-    { id: 'u3', full_name: 'Ada Planner' },
-  ] as never,
-  selectedCount: 0,
-  canBulkStatus: false,
-  canBulkEdit: false,
-  canBulkArchive: false,
-  bulkAction: null as BulkAction,
-  setBulkAction: vi.fn(),
-  canApplyBulk: false,
-  bulkStatus: '' as TaskStatus | '',
-  setBulkStatus: vi.fn(),
-  bulkAssignee: '',
-  setBulkAssignee: vi.fn(),
-  bulkDueDate: '',
-  setBulkDueDate: vi.fn(),
-  bulkClearDueDate: false,
-  setBulkClearDueDate: vi.fn(),
-  bulkPending: false,
-  onApplyBulk: vi.fn(),
-  selectedActiveCount: 0,
 });
 
+/** The menu is controlled by the tab, so the test owns the open state the tab would own. */
+const Harness: React.FC<Omit<React.ComponentProps<typeof TasksHeaderMenus>, 'toolbarMenuOpen' | 'setToolbarMenuOpen'>> = (props) => {
+  const [open, setOpen] = useState(false);
+  return <TasksHeaderMenus {...props} toolbarMenuOpen={open} setToolbarMenuOpen={setOpen} />;
+};
 
-const renderOpen = (extra: Record<string, unknown> = {}) =>
-  render(<TasksToolbar {...baseProps()} toolbarMenuOpen {...extra} />);
+const openMore = async () => userEvent.click(screen.getByRole('button', { name: 'More task options' }));
 
-describe('TasksToolbar — task groups entry', () => {
-  it('AC-TGM-010: no Task groups item without the manager handler (Tasks tab unchanged)', () => {
-    renderOpen();
-    expect(screen.queryByText('Task groups')).not.toBeInTheDocument();
+describe('TasksHeaderMenus', () => {
+  it('offers the archived disclosure and the ClickUp setup link to everyone', async () => {
+    render(<Harness {...baseProps()} />);
+    await openMore();
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Show archived' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'ClickUp list and sync' })).toBeInTheDocument();
   });
 
-  it('AC-TGM-010: the Task groups item appears for a manager and calls the handler', async () => {
+  it('offers "Task groups" only when the tab passes the manager handler', async () => {
+    render(<Harness {...baseProps()} />);
+    await openMore();
+    expect(screen.queryByRole('menuitem', { name: 'Task groups' })).toBeNull();
+  });
+
+  it('opens the task-group manager for a manager', async () => {
     const onManageTaskGroups = vi.fn();
-    renderOpen({ onManageTaskGroups });
-    screen.getByText('Task groups').click();
+    render(<Harness {...baseProps()} onManageTaskGroups={onManageTaskGroups} />);
+    await openMore();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Task groups' }));
     expect(onManageTaskGroups).toHaveBeenCalled();
+  });
+
+  it('offers Add group only for the structures the role may create', async () => {
+    render(<Harness {...baseProps()} onNewPhase={() => undefined} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add group' }));
+    expect(screen.getByRole('menuitem', { name: 'Phase' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Task group' })).toBeNull();
+  });
+
+  it('hides Add group when the role may create neither', () => {
+    render(<Harness {...baseProps()} />);
+    expect(screen.queryByRole('button', { name: 'Add group' })).toBeNull();
   });
 });

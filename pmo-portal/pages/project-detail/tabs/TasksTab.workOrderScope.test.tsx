@@ -124,13 +124,17 @@ describe('#3282 TasksTab workOrderId scope', () => {
     ];
   });
 
-  it('shows only tasks belonging to the scoped work order and hides the work-order filter and project integrations card', () => {
+  it('shows only tasks belonging to the scoped work order and offers no work-order filter', async () => {
+    const user = userEvent.setup();
     renderScoped();
     expect(screen.getByText('WO1 Mine')).toBeInTheDocument();
     expect(screen.getByText('WO1 Other')).toBeInTheDocument();
     expect(screen.queryByText('WO2 Hidden')).not.toBeInTheDocument();
     expect(screen.queryByText('No WO Hidden')).not.toBeInTheDocument();
-    expect(document.getElementById('tasks-filter-work-order')).toBeNull();
+    // One work order is the record's context, so its chip is not offered; the others still are.
+    await user.click(screen.getByRole('button', { name: /add filter/i }));
+    expect(screen.queryByText('Filter by work order')).not.toBeInTheDocument();
+    expect(screen.getByText('Filter by status')).toBeInTheDocument();
     expect(screen.queryByTestId('project-integrations-stub')).not.toBeInTheDocument();
   });
 
