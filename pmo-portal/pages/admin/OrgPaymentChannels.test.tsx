@@ -41,6 +41,13 @@ describe('OrgPaymentChannels (#2698)', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
+  it('#3243 the list read starts beside the on/off read, not after it (cold open pays one round trip, not two)', async () => {
+    h.enabled.mockReturnValue(new Promise(() => {}));
+    renderIt();
+    await waitFor(() => expect(h.list).toHaveBeenCalled());
+    expect(screen.queryByRole('list', { name: 'Channels' })).not.toBeInTheDocument();
+  });
+
   it('AC-PCH-011 on: lists the channels, adds, renames and archives one, restores another', async () => {
     renderIt();
     expect(await screen.findByText('Bank transfer')).toBeInTheDocument();

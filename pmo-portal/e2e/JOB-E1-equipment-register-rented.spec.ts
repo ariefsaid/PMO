@@ -115,9 +115,11 @@ test('JOB-E1 the equipment officer registers a rented crane with vendor and rate
   await signIn(page, 'pm@acme.test');
   await page.goto(`/equipment?week=${workDay}`);
   await page.getByRole('tab', { name: 'Approvals' }).click();
-  await page.getByRole('button', { name: 'Approve week' }).click();
+  // Other journeys' machines can wait in the same week's queue: approve this machine's week, not the page's (#3251).
+  const machineWeek = page.getByRole('region', { name: 'Rented crane', exact: true });
+  await machineWeek.getByRole('button', { name: 'Approve week' }).click();
   await page.getByRole('dialog', { name: 'Approve equipment usage week?' }).getByRole('button', { name: 'Approve week' }).click();
-  await expect(page.getByText('Nothing is waiting for approval this week')).toBeVisible({ timeout: 15_000 });
+  await expect(machineWeek).toHaveCount(0, { timeout: 15_000 });
 
   // Goal: the work order lists the crane, with the day it was used and its hours.
   await officer.signIn(page);

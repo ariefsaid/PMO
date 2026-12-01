@@ -78,9 +78,11 @@ test('JOB-PC9 a project control manager rosters a crew and logs crane hours on a
   await signIn(page, 'pm@acme.test');
   await page.goto(`/equipment?week=${workDay}`);
   await page.getByRole('tab', { name: 'Approvals' }).click();
-  await page.getByRole('button', { name: 'Approve week' }).click();
+  // Other journeys' machines can wait in the same week's queue: approve this machine's week, not the page's (#3251).
+  const machineWeek = page.getByRole('region', { name: `${run} crane`, exact: true });
+  await machineWeek.getByRole('button', { name: 'Approve week' }).click();
   await page.getByRole('dialog', { name: 'Approve equipment usage week?' }).getByRole('button', { name: 'Approve week' }).click();
-  await expect(page.getByText('Nothing is waiting for approval this week')).toBeVisible({ timeout: 15_000 });
+  await expect(machineWeek).toHaveCount(0, { timeout: 15_000 });
 
   // Goal: the work order's own page lists the rostered crew and the crane hours.
   await planner.signIn(page);
