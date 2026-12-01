@@ -2,6 +2,7 @@ import { projectWorkOrdersQuery, type ProjectOrdersViewer } from './routeQueries
 import { billingReconciliationQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
 import { projectClaimsQuery } from './routeQueries/useProgressBilling';
 import { projectQuery } from './routeQueries/useProjects';
+import { taskQuery } from './routeQueries/useTasks';
 import { workOrderAcceptancesQuery, workOrderAllocationsQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewFlags, type ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
@@ -24,6 +25,17 @@ export function preloadProjectOverview(client: QueryClient, orgId: string, proje
   if (access.may('view', 'salesInvoice')) {
     void client.prefetchQuery(projectBudgetPositionsQuery(orgId, [projectId]));
   }
+}
+
+export function preloadTask(client: QueryClient, orgId: string, id: string): void {
+  void client.prefetchQuery(taskQuery(orgId, id));
+  void client.fetchQuery(taskQuery(orgId, id)).then((row) => {
+    if (!row) return;
+    if (row.project_id) void client.prefetchQuery(projectQuery(orgId, row.project_id));
+    if (row.work_order_id) void client.prefetchQuery(workOrderQuery(orgId, row.work_order_id));
+  }).catch(() => {
+    // Mounted queries own retries and error states.
+  });
 }
 
 export function preloadWorkOrder(client: QueryClient, orgId: string, id: string): void {

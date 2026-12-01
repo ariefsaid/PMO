@@ -20,7 +20,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/src/lib/queryClient';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
-import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadWorkOrder } from '@/src/lib/routeData';
+import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadTask, preloadWorkOrder } from '@/src/lib/routeData';
 import { LoadingFallback } from './components/LoadingFallback';
 import { AuthProvider } from '@/src/auth/AuthProvider';
 import { I18nProvider } from '@/src/lib/i18n/I18nProvider';
@@ -44,7 +44,7 @@ import {
   recordStatusGroupForPath,
   deriveRailActiveOverride,
 } from '@/src/components/shell';
-import type { BreadcrumbPart } from '@/src/components/shell';
+import type { BreadcrumbPart, TaskTrailContext } from '@/src/components/shell';
 import { useCachedRecordLists } from '@/src/hooks/useCachedRecordLists';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { ShellSyncs, EligibleImpersonationProvider } from '@/src/components/shell/ShellSyncs';
@@ -150,6 +150,7 @@ const PersonClearancePage = lazyWithPreload(() => import('./pages/admin/PersonCl
 const AllSettingsPage = lazyWithPreload(() => import('./pages/admin/AllSettings'));
 const IntegrationsPage = lazyWithPreload(() => import('./pages/Integrations'));
 const MyTasksPage = lazyWithPreload(() => import('./pages/MyTasks'));
+const TaskDetailPage = lazyWithPreload(() => import('./pages/TaskDetail'));
 const CalendarPage = lazyWithPreload(() => import('./pages/Calendar'));
 const NotFoundPage = lazyWithPreload(() => import('./pages/NotFound'));
 const UserViewRenderer = lazyWithPreload(() => import('./pages/UserViewRenderer'));
@@ -339,6 +340,7 @@ const PRELOAD_RULES: PreloadRule[] = [
   { path: '/incidents/closing-time', chunks: [ClosingTimeReportPage], namespaces: ['incidents'] },
   { path: '/incidents/:incidentId', chunks: [IncidentDetailPage], namespaces: ['incidents'] },
   { path: '/my-tasks', chunks: [MyTasksPage], namespaces: ['tasks'] },
+  { path: '/tasks/:id', data: ({ id }, { orgId, client }) => { if (id) preloadTask(client, orgId, id); }, chunks: [TaskDetailPage], namespaces: ['project', 'tasks', 'status', 'commonPages', 'refusals'] },
   { path: '/calendar', chunks: [CalendarPage], namespaces: ['calendar'] },
   { path: '/meetings', chunks: [MeetingsPage], namespaces: ['meetings'] },
   { path: '/meetings/new', chunks: [MeetingCreatePage, { preload: preloadMinutesEditor }], namespaces: ['meetingCreate', 'meetings', 'commonPages'] },
@@ -621,6 +623,8 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/incidents/:incidentId', element: <FeatureRoute feature="incidents" element={<IncidentDetailPage />} /> },
   // B-1 (AC-W2-IXD-001/002): My Tasks — IC-scoped own-assigned cross-project task list.
   { path: '/my-tasks', element: <MyTasksPage /> },
+  // #3281: Task record page — RLS enforces read scope; absent or unreadable id renders not-found.
+  { path: '/tasks/:id', element: <TaskDetailPage /> },
   // #1982: Calendar — tasks by due date + milestones by target date across projects (RLS-scoped reads, every role).
   { path: '/calendar', element: <CalendarPage /> },
   // #526: Meetings — minuted meetings with attendees, action items and view-only shares.
@@ -980,10 +984,31 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     const recordLabel = recordLabelForPath(pathname, cachedLists);
     const orderId = /^\/work-orders\/([^/]+)$/.exec(pathname)?.[1];
     const safetyDay = /^\/safety-days\/([^/]+)$/.test(pathname) ? cachedLists.safetyDays?.[0] : undefined;
+    const taskId = /^\/tasks\/([^/]+)$/.exec(pathname)?.[1];
+    const taskRecord = taskId ? cachedLists.tasks?.find((item) => item.id === taskId) : undefined;
     const order = orderId
       ? cachedLists.workOrders?.find((item) => item.id === orderId)
-      : safetyDay ? cachedLists.workOrders?.find((item) => item.id === safetyDay.work_order_id) : undefined;
-    const parentProject = order?.project_id ? cachedLists.projects?.find((item) => item.id === order.project_id) : undefined;
+      : safetyDay
+        ? cachedLists.workOrders?.find((item) => item.id === safetyDay.work_order_id)
+        : taskRecord?.work_order_id
+          ? cachedLists.workOrders?.find((item) => item.id === taskRecord.work_order_id)
+          : undefined;
+    const resolvedProjectId = order?.project_id ?? taskRecord?.project_id ?? undefined;
+    const parentProject = resolvedProjectId
+      ? cachedLists.projects?.find((item) => item.id === resolvedProjectId)
+      : undefined;
+    const taskMeeting = taskRecord?.meeting_id
+      ? cachedLists.meetings?.find((item) => item.id === taskRecord.meeting_id)
+      : undefined;
+    const taskTrail: TaskTrailContext | undefined = taskRecord
+      ? {
+          projectId: taskRecord.project_id ?? null,
+          workOrderId: taskRecord.work_order_id ?? null,
+          workOrder: order ? { id: order.id, label: order.wo_number ?? order.title } : undefined,
+          meetingId: taskRecord.meeting_id ?? null,
+          meeting: taskMeeting ? { id: taskMeeting.id, title: taskMeeting.title } : undefined,
+        }
+      : undefined;
     const parts = breadcrumbForPath(
       pathname,
       recordLabel,
@@ -996,6 +1021,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       location.search,
       parentProject ? { id: parentProject.id, name: projectDisplayName(parentProject) } : undefined,
       safetyDay ? { id: safetyDay.work_order_id, label: order?.wo_number ?? order?.title } : undefined,
+      taskTrail,
     );
     const contractualName = recordContractualNameForPath(pathname, cachedLists);
     const stageGroup = recordStatusGroupForPath(pathname, { projects, opportunities });

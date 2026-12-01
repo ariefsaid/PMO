@@ -3,6 +3,8 @@ import type { QueryClient } from '@tanstack/react-query';
 export function invalidateTaskProjections(qc: QueryClient, orgId: string | undefined, projectId?: string | null, meetingId?: string | null) {
   if (!orgId) return;
   void qc.invalidateQueries({ queryKey: projectId ? ['tasks', orgId, projectId] : ['tasks', orgId] });
+  void qc.invalidateQueries({ queryKey: ['tasks', orgId, 'one'] });
+  void qc.invalidateQueries({ queryKey: ['task', orgId] });
   void qc.invalidateQueries({ queryKey: projectId ? ['milestones', orgId, projectId] : ['milestones', orgId] });
   void qc.invalidateQueries({ queryKey: ['tasks', orgId, 'work-order'] });
   void qc.invalidateQueries({ queryKey: ['calendar-tasks', orgId] });

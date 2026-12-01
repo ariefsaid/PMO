@@ -93,6 +93,18 @@
     "unlinked": "Berhenti mengikuti catatan."
   },
   "sourceIssue": {
-    "from": "Dari isu"
+    "from": "Dari isu",
+    "label": "Isu sumber"
+  },
+  "detail": {
+    "notFoundTitle": "Tugas tidak ditemukan",
+    "notFoundHint": "Tugas ini tidak ada atau Anda tidak memiliki izin untuk melihatnya.",
+    "backToTasks": "Kembali ke tugas",
+    "loadFailed": "Tugas ini tidak dapat dimuat.",
+    "relatedLoadFailed": "Sebagian tugas terkait tidak dapat dimuat.",
+    "dependenciesCount_one": "{{count}} ketergantungan",
+    "dependenciesCount_other": "{{count}} ketergantungan",
+    "subtasksCount_one": "{{count}} subtugas",
+    "subtasksCount_other": "{{count}} subtugas"
   }
 }

@@ -10,6 +10,7 @@ import { SourceIssueLink } from '@/src/components/tasks/SourceIssueLink';
 import { recordLinkOf } from '@/src/lib/db/tasks';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { TaskCommentsDrawer } from '@/src/components/comments/TaskCommentsDrawer';
+import { MyTasksDrawerHost } from './my-tasks/MyTasksDrawerHost';
 import { formatDay, formatCalendarDayInTimeZone, formatDaysOverdue } from '@/src/lib/format';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -165,16 +166,23 @@ const MyTasks: React.FC = () => {
     next.delete('due');
     return next;
   }, { replace: true });
-  const [workOrderFilter, setWorkOrderFilter] = React.useState('all');
-  const [commentsTask, setCommentsTask] = React.useState<{ id: string; name: string; status: TaskStatus } | null>(null);
-  // R2: queue and search are URL-owned like the due=week drill, so Back/refresh keep them;
-  // defaults stay out of the URL (empty = open queue, no search).
   const setParam = (key: string, value: string) => setSearchParams((current) => {
     const next = new URLSearchParams(current);
     if (value) next.set(key, value);
     else next.delete(key);
     return next;
   }, { replace: true });
+  const workOrderFilter = searchParams.get('wo') ?? 'all';
+  const setWorkOrderFilter = (value: string) => setParam('wo', value === 'all' ? '' : value);
+  const openTaskId = searchParams.get('open');
+  const taskOpenSearch = (taskId: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('open', taskId);
+    return `?${next.toString()}`;
+  };
+  const [commentsTask, setCommentsTask] = React.useState<{ id: string; name: string; status: TaskStatus } | null>(null);
+  // R2: queue, workOrder, and search are URL-owned like the due=week drill, so Back/refresh keep them;
+  // defaults stay out of the URL (empty = open queue, all work orders, no search).
   const queue = searchParams.get('queue') === 'completed' ? 'completed'
     : searchParams.get('queue') === 'overdue' ? 'overdue' : 'open';
   const setQueue = (next: 'open' | 'overdue' | 'completed') => setParam('queue', next === 'open' ? '' : next);
@@ -454,27 +462,15 @@ const MyTasks: React.FC = () => {
                   >
                     <div className="min-w-0">
                       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                        {/* Fix #6 (AC-FIX6-NAV-01): task name opens the project's Tasks tab.
-                            No /tasks/:id route exists; navigating to /projects/:id/tasks is the
-                            lower-risk option — the tab is already deep-linkable (App.tsx). */}
-                        {/* AC-JR-T25: task name deep-links to the specific task row via
-                            #task-<id> anchor — TasksTab scrolls to and highlights it. */}
-                        {task.project_id || task.meeting_id ? (
-                          <Link
-                            to={task.project_id ? `/projects/${task.project_id}/tasks#task-${task.id}` : `/meetings/${task.meeting_id}#task-${task.id}`}
-                            className="block min-w-0 basis-full break-words text-control font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-                            title={task.name}
-                          >
-                            {task.name}
-                          </Link>
-                        ) : (
-                          <span
-                            className="block min-w-0 basis-full break-words text-control font-medium"
-                            title={task.name}
-                          >
-                            {task.name}
-                          </span>
-                        )}
+                        {/* #3281: task name opens the shared ?open=<id> drawer preserving active filters;
+                            from there Open full page goes to /tasks/<id>. */}
+                        <Link
+                          to={{ search: taskOpenSearch(task.id) }}
+                          className="block min-w-0 basis-full break-words text-control font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                          title={task.name}
+                        >
+                          {task.name}
+                        </Link>
                         {/* C13 (DS my-tasks #1/#4): the queue's own record facts — an archived
                             task says so (its project hides it), and a priority is printed in words.
                             Both are named, never left to a colour. */}
@@ -591,6 +587,15 @@ const MyTasks: React.FC = () => {
         </div>
       )}
       <TaskCommentsDrawer task={commentsTask} onClose={() => setCommentsTask(null)} />
+      {openTaskId && (
+        <MyTasksDrawerHost
+          taskId={openTaskId}
+          fallbackRow={(tasks ?? []).find((t) => t.id === openTaskId)}
+          sourceIssueId={sourceIssues?.get(openTaskId) ?? null}
+          onSelectTask={(nextId) => setParam('open', nextId)}
+          onClose={() => setParam('open', '')}
+        />
+      )}
     </div>
   );
 };

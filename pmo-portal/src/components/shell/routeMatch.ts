@@ -545,6 +545,14 @@ const administrationBreadcrumbForPath = (
  * one. The stage group is deliberately NOT an input: the rail's stage-aware highlight is
  * derived separately (`recordStatusGroupForPath` + `deriveRailActiveOverride` in App.tsx).
  */
+export interface TaskTrailContext {
+  projectId?: string | null;
+  workOrderId?: string | null;
+  workOrder?: { id: string; label?: string };
+  meetingId?: string | null;
+  meeting?: { id: string; title: string };
+}
+
 export function breadcrumbForPath(
   pathname: string,
   recordLabel?: string,
@@ -556,6 +564,8 @@ export function breadcrumbForPath(
   workOrderProject?: { id: string; name: string },
   /** `/safety-days/:id`: the day's work order, once cached (its number names the parent crumb). */
   safetyDayWorkOrder?: { id: string; label?: string },
+  /** `/tasks/:id`: task parent chain (project, SPK, or meeting) once cached (#3281). */
+  taskTrail?: TaskTrailContext,
 ): BreadcrumbPart[] {
   const administrationBreadcrumb = administrationBreadcrumbForPath(pathname, navigate);
   if (administrationBreadcrumb) return administrationBreadcrumb;
@@ -737,6 +747,41 @@ export function breadcrumbForPath(
     ];
   }
 
+  // /tasks/:id reads its trail from data (#3281):
+  //   project task: Projects > project > [SPK] > Tasks > task
+  //   project-less meeting task: Meetings > meeting > task
+  //   standalone task: My Tasks > task
+  if (/^\/tasks\/[^/]+$/.test(pathname)) {
+    const taskCrumb: BreadcrumbPart = recordLabel
+      ? { label: recordLabel }
+      : recordResolved
+        ? { label: 'Not found', i18nKey: 'shell.breadcrumb.recordNotFound' } // i18n-exempt: fallback label is replaced from i18nKey at render
+        : { label: 'Loading…', i18nKey: 'shell.breadcrumb.recordLoading' }; // i18n-exempt: fallback label is replaced from i18nKey at render
+    if (taskTrail?.projectId) {
+      const tasksHref = taskTrail.workOrderId
+        ? `/work-orders/${taskTrail.workOrderId}/tasks`
+        : `/projects/${taskTrail.projectId}/tasks`;
+      return [
+        { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
+        ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),
+        ...(taskTrail.workOrder?.label ? [{ label: taskTrail.workOrder.label, href: `/work-orders/${taskTrail.workOrder.id}`, onClick: () => navigate?.(`/work-orders/${taskTrail.workOrder.id}`) }] : []),
+        { label: 'Tasks', i18nKey: 'projectDetail.tabs.tasks', href: tasksHref, onClick: () => navigate?.(tasksHref) }, // i18n-exempt: translated at render
+        taskCrumb,
+      ];
+    }
+    if (taskTrail?.meetingId) {
+      return [
+        { label: MODULES.find((module) => module.path === '/meetings')?.label ?? 'Meetings', i18nKey: 'shell.nav.meetings', href: '/meetings', onClick: () => navigate?.('/meetings') }, // i18n-exempt: translated at render
+        ...(taskTrail.meeting ? [{ label: taskTrail.meeting.title, href: `/meetings/${taskTrail.meeting.id}`, onClick: () => navigate?.(`/meetings/${taskTrail.meeting.id}`) }] : []),
+        taskCrumb,
+      ];
+    }
+    return [
+      { label: MODULES.find((module) => module.path === '/my-tasks')?.label ?? 'My Tasks', i18nKey: 'shell.nav.myTasks', href: '/my-tasks', onClick: () => navigate?.('/my-tasks') }, // i18n-exempt: translated at render
+      taskCrumb,
+    ];
+  }
+
   for (const m of MODULES) {
     // Detail route → [module link > record]. The dashboard has no detail route.
     if (m.detail) {
@@ -832,6 +877,8 @@ export interface RecordLists {
   stockDocuments?: { id: string; number: string }[];
   /** #2524: material requests resolve from the detail query cache; the label is the request number. */
   materialRequests?: { id: string; number: string }[];
+  /** #3281: task pages resolve from the detail query cache (`useTask`). */
+  tasks?: { id: string; name: string; project_id?: string | null; work_order_id?: string | null; meeting_id?: string | null }[];
 }
 
 /** Cached lists carrying a status (for stage-aware breadcrumb ancestry, Model B). */
@@ -974,6 +1021,9 @@ export function recordLabelForPath(
 
   const materialRequestId = idFrom('/material-requests');
   if (materialRequestId) return lists.materialRequests?.find((r) => r.id === materialRequestId)?.number;
+
+  const taskId = idFrom('/tasks');
+  if (taskId) return lists.tasks?.find((item) => item.id === taskId)?.name;
 
   return undefined;
 }

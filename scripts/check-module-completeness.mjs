@@ -59,6 +59,7 @@ export const CORE_ROUTES = {
   '/approvals': 'approvals — core',
   '/home': 'my-queue home — a composition of core tasks + core approvals, no switch key of its own (#2061)',
   '/my-tasks': 'tasks — core',
+  '/tasks/:id': 'tasks — core (#3281)',
   '/calendar': 'calendar — a view of core tasks and milestones, no switch key',
   '/meetings': 'meetings — not a catalogue module (D5; no switch key)',
   '/meetings/new': 'meetings — not a catalogue module',

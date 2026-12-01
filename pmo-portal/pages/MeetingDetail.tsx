@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   Card,
@@ -44,6 +44,13 @@ const MeetingDetail: React.FC = () => {
   const { t } = useTranslation(['common', 'meetings']);
   const { t: tMeetings } = useTranslation('meetings');
   const { meetingId } = useParams<{ meetingId: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const hashTaskId = location.hash.startsWith('#task-') ? location.hash.slice('#task-'.length) : null;
+  useEffect(() => {
+    if (!hashTaskId) return;
+    void navigate(`/tasks/${encodeURIComponent(hashTaskId)}`, { replace: true });
+  }, [hashTaskId, navigate]);
   const may = usePermission();
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -240,7 +247,7 @@ const MeetingDetail: React.FC = () => {
                     <tr id={`task-${task.id}`} key={task.id} className="h-[54px] border-b border-border last:border-0">
                       <td className="break-words px-2 py-3">
                         {task.project_id ? (
-                          <Link to={`/projects/${task.project_id}/tasks#task-${task.id}`} className="rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          <Link to={`/tasks/${task.id}`} className="rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             {task.name}
                           </Link>
                         ) : task.name}

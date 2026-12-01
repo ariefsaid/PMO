@@ -93,6 +93,18 @@
     "unlinked": "Stopped following the record."
   },
   "sourceIssue": {
-    "from": "From issue"
+    "from": "From issue",
+    "label": "Source issue"
+  },
+  "detail": {
+    "notFoundTitle": "Task not found",
+    "notFoundHint": "This task does not exist or you do not have permission to view it.",
+    "backToTasks": "Back to tasks",
+    "loadFailed": "We couldn't load this task.",
+    "relatedLoadFailed": "Some related tasks could not be loaded.",
+    "dependenciesCount_one": "{{count}} dependency",
+    "dependenciesCount_other": "{{count}} dependencies",
+    "subtasksCount_one": "{{count}} subtask",
+    "subtasksCount_other": "{{count}} subtasks"
   }
 }
