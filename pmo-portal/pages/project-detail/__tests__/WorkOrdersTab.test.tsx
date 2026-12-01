@@ -147,10 +147,10 @@ const row = (over: Partial<WorkOrderRow> = {}): WorkOrderRow =>
     ...over,
   }) as WorkOrderRow;
 
-const renderTab = (role: Role = 'Project Manager') => {
+const renderTab = (role: Role = 'Project Manager', initialEntry = '/') => {
   realRole = role;
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <ToastProvider>
         <WorkOrdersTabInClient projectId="p1" currency="USD" />
       </ToastProvider>
@@ -508,6 +508,13 @@ describe('authorization (UX gate; the RPCs are the authority)', () => {
     for (const name of ['Edit order', 'Set value', 'Cancel']) {
       expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
     }
+  });
+
+  it('opens the existing order editor from the project SPK action link', async () => {
+    listState.data = [row({ status: 'Issued' })];
+    renderTab('Project Manager', '/?wo=wo-1&action=edit');
+
+    expect(await screen.findByRole('heading', { name: 'Edit work order' })).toBeInTheDocument();
   });
 
   it('#953 shows a rejected Set value save in the modal without an unreachable warning toast', async () => {
