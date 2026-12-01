@@ -39,7 +39,7 @@ export function useStockItemsPage(filters: StockItemPageFilter, options?: { enab
   const pageSize = Math.min(200, Math.max(1, Math.trunc(filters.pageSize ?? 50)));
   const search = (filters.search ?? '').trim();
   return useQuery({
-    queryKey: ['stock-items', orgId, 'page', filters.includeArchived === true, search, filters.categoryId ?? '', filters.needsQualityCheck === true, page, pageSize],
+    queryKey: ['stock-items', orgId, 'page', filters.includeArchived === true, search, filters.categoryId ?? '', filters.needsQualityCheck === true, filters.sortKey ?? 'code', filters.sortDir ?? 'asc', page, pageSize],
     queryFn: () => repositories.stock.master.listItemsPage({ ...filters, search, page, pageSize }),
     placeholderData: keepPreviousData,
     enabled: Boolean(orgId) && (options?.enabled ?? true),

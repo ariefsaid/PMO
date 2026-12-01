@@ -1,13 +1,14 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, Checkbox, ConfirmDialog, DataTable, Icon, ListPage, ListState, SearchMini, SelectField,
-  StatusPill, ViewToggle, useToast, type Column, type RowMenuItem,
+  Button, Checkbox, ConfirmDialog, DataTable, Icon, ListPage, ListState, SelectField, StatusPill, cycleSort, useColumnVisibility,
+  useToast, type Column, type RowMenuItem, type SortState,
 } from '@/src/components/ui';
 import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
 import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
+import { useAuth } from '@/src/auth/useAuth';
 import { ImportButton } from '@/src/components/import';
 import { makeStockItemImportDescriptor } from '@/src/lib/import';
 import { repositories } from '@/src/lib/repositories';
@@ -23,22 +24,28 @@ import MaterialForm from './MaterialForm';
 import type { StockItemPageRow } from '@/src/lib/db/stockMaster';
 
 const PAGE_SIZE = 50;
-type QualityFilter = 'all' | 'qc';
+type QualityView = 'all' | 'qc';
+/** DataTable sort key → the server's order column (#3278: sort is part of the block). */
+const SERVER_SORT: Record<string, 'code' | 'name' | 'lead_time_days'> = {
+  code: 'code', identity: 'name', lead: 'lead_time_days',
+};
 
 /**
- * Stock › Materials (#3275): the material master list — every item a request, order or stock
- * movement picks from. It was the Items tab of Stock setup; setup now keeps units and locations
- * only. Server-paged and searched by code or name, so a 1,200-item catalogue is not read whole.
+ * Stock › Materials (#3275): the material master list, on the assembled list block (#3278).
  *
- * Stated gaps against the map's collection baseline (#3277 rule 3), for phase B or the stated
- * exceptions list: no saved views yet (#3280), no layout switch (a table is the only sensible
- * layout for this list), and no export until the list block brings its one Export & import menu.
- * The heat-number flag has no column in the database, so it is not offered here yet.
+ * Header: title + count, Export & import (the item import), New item. Toolbar: search by code or
+ * name, the All / Quality-check view pills, Category and Archived filters, Columns, and
+ * "Showing n of N". Body: the table with sortable columns, the row menu (Edit / Archive / Restore)
+ * and the server pager underneath.
+ *
+ * Stated exceptions: no heat-number column exists in the schema, units carry no conversions, the
+ * category is read-only to clients, and export waits for a server-side exporter.
  */
 const Materials: React.FC = () => {
   const { t } = useTranslation('stock');
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
+  const { currentUser } = useAuth();
   const ctx = { record: { viewOnly: realRole !== effectiveRole } };
   const refusal = useRefusalText();
   const { toast } = useToast();
@@ -47,15 +54,16 @@ const Materials: React.FC = () => {
   const page = Math.max(1, Number(filters.page) || 1);
   const includeArchived = filters.archived === 'true';
   const categoryId = filters.category;
-  const quality: QualityFilter = filters.qc === 'qc' ? 'qc' : 'all';
+  const view: QualityView = filters.qc === 'qc' ? 'qc' : 'all';
   const [search, setSearch] = useUrlSearchInput(filters.q, (q) => setFilters({ q, page: '' }, { replace: true }));
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const sortKey = sort ? SERVER_SORT[sort.key] : undefined;
 
   const items = useStockItemsPage({
-    search: filters.q, categoryId: categoryId || undefined, needsQualityCheck: quality === 'qc',
-    includeArchived, page, pageSize: PAGE_SIZE,
+    search: filters.q, categoryId: categoryId || undefined, needsQualityCheck: view === 'qc',
+    includeArchived, sortKey, sortDir: sort?.dir, page, pageSize: PAGE_SIZE,
   });
   const units = useStockUnits(true);
-  // Tags are PMO-owned site-work data: read them only while PMO owns inventory (the setup page's rule).
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
   const tagsEnabled = ownership === 'pmo';
   const tags = useStockTags(true, tagsEnabled);
@@ -86,12 +94,12 @@ const Materials: React.FC = () => {
 
   const rows = items.data?.rows ?? [];
   const total = items.data?.total ?? 0;
-  const filtered = Boolean(filters.q.trim() || categoryId || quality === 'qc');
+  const filtered = Boolean(filters.q.trim() || categoryId || view === 'qc' || includeArchived);
   const state: 'loading' | 'empty' | 'error' | undefined = items.isPending || (tagsEnabled && tags.isPending)
     ? 'loading'
     : items.isError || !items.data || (tagsEnabled && tags.isError)
       ? 'error'
-      : total === 0 && !includeArchived && !filtered
+      : total === 0 && !filtered
         ? 'empty'
         : undefined;
 
@@ -112,7 +120,7 @@ const Materials: React.FC = () => {
 
   const columns: Column<StockItemPageRow>[] = useMemo(() => [
     {
-      key: 'code', header: t('setup.columns.code'), kind: 'primary', rowHeader: true,
+      key: 'code', header: t('setup.columns.code'), label: t('setup.columns.code'), kind: 'primary', rowHeader: true, sortKey: 'code',
       cell: (r) => (
         <div className={`min-w-0 ${r.archived_at ? 'opacity-60' : ''}`}>
           <span className="block truncate record-id font-semibold text-foreground">{r.code}</span>
@@ -121,16 +129,18 @@ const Materials: React.FC = () => {
       ),
       exportValue: (r) => r.code,
     },
-    { key: 'unit', header: t('setup.columns.unit'), cell: (r) => <span>{unitName.get(r.unit_id) ?? ''}</span> },
-    { key: 'category', header: t('materialList.columns.category', 'Category'), cell: (r) => (r.material_category_id ? <span>{categoryName.get(r.material_category_id) ?? '–'}</span> : <span className="text-muted-foreground">–</span>) },
-    { key: 'quality', header: t('materialList.columns.qualityCheck', 'Quality check'), cell: (r) => (r.needs_quality_check ? <StatusPill variant="warn">{t('materialList.qcRequired', 'On receipt')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('materialList.qcNone', 'Not needed')}</span>) },
-    ...(tagsEnabled && tags.data && tags.data.length > 0 ? [{ key: 'tag', header: t('setup.form.item.tag'), cell: (r: StockItemPageRow) => <span>{tagName.get(r.tag_id ?? '') ?? '–'}</span> } as Column<StockItemPageRow>] : []),
-    { key: 'onHand', header: t('setup.columns.onHand', 'On hand'), align: 'num', cell: (r) => <span className="tabular-nums">{formatQuantity(onHandByItem.get(r.id) ?? '0', getNumberLocale())}</span>, exportValue: (r) => onHandByItem.get(r.id) ?? '0' },
-    { key: 'lead', header: t('setup.columns.leadTime'), align: 'num', cell: (r) => <span className="tabular-nums">{r.lead_time_days === null ? '–' : `${r.lead_time_days} ${t('setup.leadTimeDays')}`}</span> },
-    { key: 'description', header: t('setup.columns.description'), colClassName: 'hidden xl:table-cell', cell: (r) => <span className="line-clamp-1 text-sm text-muted-foreground">{r.description ?? ''}</span> },
-    { key: 'status', header: t('setup.columns.status'), cell: (r) => archivedPill(r) ?? <span className="text-sm text-muted-foreground">{t('setup.active')}</span> },
+    { key: 'unit', header: t('setup.columns.unit'), label: t('setup.columns.unit'), cell: (r) => <span>{unitName.get(r.unit_id) ?? ''}</span> },
+    { key: 'category', header: t('materialList.columns.category', 'Category'), label: t('materialList.columns.category', 'Category'), cell: (r) => (r.material_category_id ? <span>{categoryName.get(r.material_category_id) ?? '–'}</span> : <span className="text-muted-foreground">–</span>) },
+    { key: 'quality', header: t('materialList.columns.qualityCheck', 'Quality check'), label: t('materialList.columns.qualityCheck', 'Quality check'), cell: (r) => (r.needs_quality_check ? <StatusPill variant="warn">{t('materialList.qcRequired', 'On receipt')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('materialList.qcNone', 'Not needed')}</span>) },
+    ...(tagsEnabled && tags.data && tags.data.length > 0 ? [{ key: 'tag', header: t('setup.form.item.tag'), label: t('setup.form.item.tag'), cell: (r: StockItemPageRow) => <span>{tagName.get(r.tag_id ?? '') ?? '–'}</span> } as Column<StockItemPageRow>] : []),
+    { key: 'onHand', header: t('setup.columns.onHand', 'On hand'), label: t('setup.columns.onHand', 'On hand'), align: 'num', cell: (r) => <span className="tabular-nums">{formatQuantity(onHandByItem.get(r.id) ?? '0', getNumberLocale())}</span>, exportValue: (r) => onHandByItem.get(r.id) ?? '0' },
+    { key: 'lead', header: t('setup.columns.leadTime'), label: t('setup.columns.leadTime'), align: 'num', sortKey: 'lead_time_days', cell: (r) => <span className="tabular-nums">{r.lead_time_days === null ? '–' : `${r.lead_time_days} ${t('setup.leadTimeDays')}`}</span> },
+    { key: 'description', header: t('setup.columns.description'), label: t('setup.columns.description'), colClassName: 'hidden xl:table-cell', cell: (r) => <span className="line-clamp-1 text-sm text-muted-foreground">{r.description ?? ''}</span> },
+    { key: 'status', header: t('setup.columns.status'), label: t('setup.columns.status'), cell: (r) => archivedPill(r) ?? <span className="text-sm text-muted-foreground">{t('setup.active')}</span> },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- archivedPill reads only `t`, already in this list
   ], [t, unitName, categoryName, tagName, tagsEnabled, tags.data, onHandByItem]);
+
+  const columnVisibility = useColumnVisibility('stock-materials', columns, currentUser?.id);
 
   const rowMenu = (r: StockItemPageRow): RowMenuItem[] => {
     const out: RowMenuItem[] = [];
@@ -151,54 +161,59 @@ const Materials: React.FC = () => {
     }
   }
 
+  const clearAll = () => setFilters({ q: '', category: '', qc: '', archived: '', page: '' }, { replace: true });
+
   return (
     <ListPage
       title={t('materialList.title', 'Materials')}
       count={items.data ? total : undefined}
-      filters={
-        <ViewToggle<QualityFilter>
-          semantics="toggle"
-          ariaLabel={t('materialList.filters.quality', 'Quality check')}
-          value={quality}
-          onChange={(next) => setFilters({ qc: next === 'qc' ? 'qc' : '', page: '' }, { replace: true })}
-          options={[
-            { value: 'all', label: t('materialList.filters.all', 'All items') },
-            { value: 'qc', label: t('materialList.filters.qc', 'Quality check') },
-          ]}
-        />
-      }
-      search={
-        <SearchMini
-          placeholder={t('materialList.search.placeholder', 'Search by code or name…')}
-          aria-label={t('materialList.search.label', 'Search materials')}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          searchSurface="stock-materials"
-          module="stock"
-          resultCount={total}
-        />
-      }
-      secondaryFilter={
-        <SelectField
-          label={t('materialList.filters.category', 'Category')}
-          hideLabel
-          value={categoryId}
-          onChange={(value) => setFilters({ category: value, page: '' }, { replace: true })}
-          placeholder={t('materialList.filters.allCategories', 'All categories')}
-          options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-        />
-      }
-      view={
-        <Checkbox
-          checked={includeArchived}
-          onChange={(next) => setFilters({ archived: next ? 'true' : '', page: '' }, { replace: true })}
-          label={t('setup.showArchived')}
-        />
-      }
-      importAction={canCreate && <ImportButton entity="stockItem" descriptor={itemImport} onImported={() => void items.refetch()} />}
       primaryAction={canCreate && tagsReady && (
         <Button variant="primary" onClick={() => setForm({ item: null })}><Icon name="plus" />{t('setup.actions.newItem')}</Button>
       )}
+      exportImport={canCreate ? {
+        label: t('materialList.importItems', 'Import items'),
+        icon: 'upload',
+        content: <ImportButton entity="stockItem" descriptor={itemImport} onImported={() => void items.refetch()} />,
+      } : undefined}
+      searchConfig={{
+        value: search,
+        onChange: setSearch,
+        placeholder: t('materialList.search.placeholder', 'Search by code or name…'),
+        ariaLabel: t('materialList.search.label', 'Search materials'),
+        searchSurface: 'stock-materials',
+        module: 'stock',
+        resultCount: total,
+      }}
+      viewsConfig={{
+        options: [
+          { value: 'all', label: t('materialList.filters.all', 'All items') },
+          { value: 'qc', label: t('materialList.filters.qc', 'Quality check') },
+        ],
+        value: view,
+        onChange: (next) => setFilters({ qc: next === 'qc' ? 'qc' : '', page: '' }, { replace: true }),
+        ariaLabel: t('materialList.filters.quality', 'Quality check'),
+        semantics: 'toggle',
+      }}
+      filterBuilder={(
+        <div className="flex flex-wrap items-end gap-2" data-testid="stock-materials-filters">
+          <SelectField
+            label={t('materialList.filters.category', 'Category')}
+            hideLabel
+            compact
+            value={categoryId}
+            onChange={(value) => setFilters({ category: value, page: '' }, { replace: true })}
+            placeholder={t('materialList.filters.allCategories', 'All categories')}
+            options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+          />
+          <Checkbox
+            checked={includeArchived}
+            onChange={(next) => setFilters({ archived: next ? 'true' : '', page: '' }, { replace: true })}
+            label={t('setup.showArchived')}
+          />
+        </div>
+      )}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={{ shown: rows.length, total }}
     >
       <StockTabs />
       {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" shape="table" rows={6} /></div>}
@@ -219,6 +234,9 @@ const Materials: React.FC = () => {
           <DataTable<StockItemPageRow>
             rows={rows}
             columns={columns}
+            hiddenColumns={columnVisibility.hiddenColumns}
+            sort={sort}
+            onSort={(key) => setSort((current) => cycleSort(current, key))}
             rowKey={(r) => r.id}
             rowMenu={canEdit || canArchive ? rowMenu : undefined}
             tableId="stock-materials"
@@ -226,7 +244,7 @@ const Materials: React.FC = () => {
             state={rows.length === 0 ? 'empty' : undefined}
             emptyTitle={t('materialList.table.emptyTitle', 'No materials match your filters')}
             emptyActionVariant="outline"
-            emptyAction={{ label: t('materialList.table.clear', 'Clear filters'), onClick: () => setFilters({ q: '', category: '', qc: '', archived: '', page: '' }, { replace: true }) }}
+            emptyAction={{ label: t('materialList.table.clear', 'Clear filters'), onClick: clearAll }}
           />
           {total > 0 && (
             <nav aria-label={t('materialList.pager.label', 'Pages')} className="mt-3 flex items-center justify-between gap-3 text-control tabular-nums">

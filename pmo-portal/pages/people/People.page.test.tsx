@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/ui';
@@ -21,6 +22,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => h.may, useBuiltInRoleKey: () => h.builtInRole, CanWrite: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/src/hooks/usePeople', () => ({
   usePeople: (status: string = 'active') => ({
@@ -65,18 +67,26 @@ describe('JOB-HR-PEOPLE: the HR officer opens HR › People', () => {
     expect(await screen.findByRole('link', { name: 'Budi Santoso' })).toHaveAttribute('href', '/equipment/people/p1');
   });
 
-  it('the HR officer who may not archive people is not offered Mark as left', async () => {
+  it('the HR officer who may not archive people gets no Mark as left in the row menu', async () => {
     // `person.archive` is Admin-only today (src/auth/policy.ts; policy.jobRoleRights.test.ts).
-    h.may = (action) => action !== 'archive';
+    h.may = (action) => action === 'edit';
     renderPage();
     await screen.findByRole('link', { name: 'Budi Santoso' });
-    expect(screen.queryByRole('button', { name: /Mark Budi Santoso as left/ })).toBeNull();
+    const row = screen.getByRole('row', { name: /Budi Santoso/ });
+    const menu = within(row).queryByRole('button', { name: /row actions/i });
+    if (menu) {
+      await userEvent.click(menu);
+      expect(screen.queryByRole('menuitem', { name: 'Mark as left' })).toBeNull();
+    }
+    expect(screen.queryByRole('menuitem', { name: 'Mark as left' })).toBeNull();
   });
 
-  it('an Admin is offered Mark as left on the same page', async () => {
+  it('an Admin finds Mark as left in the row menu on the same page', async () => {
     h.role = 'Admin';
     h.may = () => true;
     renderPage();
-    expect(await screen.findByRole('button', { name: /Mark Budi Santoso as left/ })).toBeInTheDocument();
+    const row = await screen.findByRole('row', { name: /Budi Santoso/ });
+    await userEvent.click(within(row).getByRole('button', { name: /row actions/i }));
+    expect(await screen.findByRole('menuitem', { name: 'Mark as left' })).toBeInTheDocument();
   });
 });

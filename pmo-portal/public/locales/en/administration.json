@@ -1051,7 +1051,10 @@
     "expiring": "Expiring documents",
     "listMoved": "The people register is its own list now, under HR in the menu.",
     "openList": "Open the people list",
-    "navGroup": "HR"
+    "navGroup": "HR",
+    "searchPlaceholder": "Search people…",
+    "searchLabel": "Search people",
+    "noMatch": "No people match your search"
   },
   "roleNames": {
     "title": "Role names",

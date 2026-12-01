@@ -20,6 +20,9 @@ export interface StockItemPageFilter {
   categoryId?: string;
   /** Only items whose receipt needs a quality check. */
   needsQualityCheck?: boolean;
+  /** Server-side order (default: code, ascending). */
+  sortKey?: 'code' | 'name' | 'lead_time_days';
+  sortDir?: 'asc' | 'desc';
   page?: number;
   pageSize?: number;
 }
@@ -86,7 +89,8 @@ export async function listStockItemsPage(f: StockItemPageFilter = {}): Promise<S
   const term = (f.search ?? '').trim().replace(/[,()%]/g, ' ').trim();
   if (term) q = q.or(`code.ilike.%${term}%,name.ilike.%${term}%`);
   const from = (page - 1) * pageSize;
-  const { data, error, count } = await q.order('code').order('id').range(from, from + pageSize - 1);
+  const sortKey = f.sortKey === 'name' || f.sortKey === 'lead_time_days' ? f.sortKey : 'code';
+  const { data, error, count } = await q.order(sortKey, { ascending: f.sortDir !== 'desc' }).order('id').range(from, from + pageSize - 1);
   if (error) throw toAppError(error);
   return { rows: (data ?? []) as unknown as StockItemPageRow[], total: count ?? 0 };
 }

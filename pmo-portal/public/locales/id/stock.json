@@ -1222,6 +1222,7 @@
       "range": "{{from}}–{{to}} dari {{total}}",
       "previous": "Sebelumnya",
       "next": "Berikutnya"
-    }
+    },
+    "importItems": "Impor item"
   }
 }
