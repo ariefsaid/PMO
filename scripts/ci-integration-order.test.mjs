@@ -770,19 +770,19 @@ test('#3252 scope looks up only the lanes each event may reuse, and names every 
   const run = (env, found) => {
     writeFileSync(outFile, '');
     assert.match(body, /lookup --tree "\$tree" --lanes "\$lanes" --exclude-run "\$GITHUB_RUN_ID"/, 'a re-run must not trust its own earlier attempt');
-    const script = body.replace(/found=\$\(node scripts\/ci-tree-proof\.mjs lookup [^\n]*\)/, `found='${found}'; echo "LANES=$lanes SOURCE=$source_event" >&2`);
+    const script = body.replace(/found=\$\(node scripts\/ci-tree-proof\.mjs lookup [^\n]*\)/, `found='${found}'; echo "LANES=$lanes" >&2`);
     assert.notEqual(script, body, 'the lookup call moved: update this test');
     const r = spawnSync('bash', ['-e', '-c', script], {
       encoding: 'utf8', cwd: path.join(fileURLToPath(new URL('.', import.meta.url)), '..'),
       env: { ...process.env, GITHUB_OUTPUT: outFile, GITHUB_STEP_SUMMARY: '/dev/null', RELEASE_LIGHT: 'false', BASE_REF: '', REF: '', ...env },
     });
     assert.equal(r.status, 0, r.stderr);
-    return { lookedUp: (r.stderr.match(/LANES=(\S*) SOURCE=(\S*)/) ?? []).slice(1), out: readFileSync(outFile, 'utf8') };
+    return { lookedUp: (r.stderr.match(/LANES=(\S*)/) ?? []).slice(1), out: readFileSync(outFile, 'utf8') };
   };
-  assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/dev' }, '{}').lookedUp, ['unit,checks,script-proofs,deno,pgtap', '']);
-  // The release PR runs unit and checks itself; a reused lane records no proof, so main reuses only those.
-  assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/main' }, '{}').lookedUp, ['unit,checks', 'pull_request']);
-  assert.deepEqual(run({ EVENT: 'pull_request', BASE_REF: 'main' }, '{}').lookedUp, ['script-proofs,deno,pgtap', '']);
+  assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/dev' }, '{}').lookedUp, ['unit,checks,script-proofs,deno,pgtap']);
+  // The push to main trusts the dev push of the identical tree (a pull_request run never vouches).
+  assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/main' }, '{}').lookedUp, ['unit,checks,script-proofs,deno']);
+  assert.deepEqual(run({ EVENT: 'pull_request', BASE_REF: 'main' }, '{}').lookedUp, ['script-proofs,deno,pgtap']);
   assert.deepEqual(run({ EVENT: 'pull_request', BASE_REF: 'dev' }, '{}').lookedUp, [], 'a PR to dev never reuses');
   assert.deepEqual(run({ EVENT: 'push', REF: 'refs/heads/dev', RELEASE_LIGHT: 'true' }, '{}').lookedUp, []);
   const hit = run({ EVENT: 'push', REF: 'refs/heads/dev' }, '{"unit":{"runId":5,"url":"u/5","event":"pull_request"}}').out;
@@ -873,17 +873,14 @@ test('#3252 M3: a dispatch of dev or main runs verify and integration and fails 
   }
 });
 
-test('#3252 H1b: pull_request voucher proofs carry the run token and the lookup names the base it expects', () => {
+test('#3252 H1b: only push and dispatch runs record or vouch; no OIDC path remains', () => {
+  assert.doesNotMatch(workflow, /id-token: write|oidc|pr-base|source-event/i);
   const verify = workflow.slice(workflow.indexOf('\n  verify:'), workflow.indexOf('\n  pgtap:'));
   const pgtap = workflow.slice(workflow.indexOf('\n  pgtap:'), workflow.indexOf('\n  browser-chromium:'));
-  for (const job of [verify, pgtap]) {
-    assert.match(job, /permissions:\n {6}contents: read\n {6}id-token: write\n/);
-    assert.match(job, /audience=pmo-tree-proof/);
-    assert.match(job, /oidc: \$o/);
-  }
-  const scope = workflow.slice(workflow.indexOf('\n  scope:'), workflow.indexOf('\n  unit:'));
-  assert.match(scope, /refs\/heads\/dev \]; then lanes=unit,checks,script-proofs,deno,pgtap; pr_base=dev/);
-  assert.match(scope, /refs\/heads\/main \]; then lanes=unit,checks; source_event=pull_request; pr_base=main/);
-  assert.match(scope, /\$BASE_REF" = main \]; then lanes=script-proofs,deno,pgtap; pr_base=main/);
-  assert.match(scope, /\$\{pr_base:\+--pr-base "\$pr_base"\}/);
+  const conds = [...`${verify}${pgtap}`.matchAll(/- name: (?:Record|Upload) tree proof [^\n]*\n {8}if: (.*)\n/g)].map((m) => m[1]);
+  assert.equal(conds.length, 10);
+  for (const c of conds) assert.match(c, /github\.event_name != 'pull_request'/, 'a pull_request run must not record a proof');
+  const tool = readFileSync(new URL('./ci-tree-proof.mjs', import.meta.url), 'utf8');
+  assert.match(tool, /if \(run\.event !== 'push' && run\.event !== 'workflow_dispatch'\) return false;/);
 });
+

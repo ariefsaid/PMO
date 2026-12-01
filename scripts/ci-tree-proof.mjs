@@ -8,30 +8,20 @@
 // unit tests, pgTAP or Deno scoped out) never records a proof, so the push still runs it.
 //
 //   node scripts/ci-tree-proof.mjs lookup --tree <sha> --lanes unit,checks,script-proofs,deno,pgtap
-//        [--source-event pull_request] [--exclude-run <id>]
+//        [--exclude-run <id>]
 //        → {"unit":{"runId":1,"url":"…","event":"push"}, …} (found lanes only)
 //
-// A proof only counts from a run whose commit is HEAD or a parent of HEAD (the PR head for a merge
-// commit, the dev head for the release PR's merge ref, the integration-branch head for a dispatch),
-// and, for a push or dispatch run, whose commit's own tree is the tree asked about. A run on some
-// other branch can name any tree it likes; it never vouches for this one. --exclude-run keeps a
-// re-run of this run from trusting its own earlier attempt.
-//
-// A pull_request run executes the workflow of its MERGE ref, so its PR's base decides which ci.yml ran,
-// and the runs API forgets a PR once it is merged. So a pull_request voucher must carry GitHub's signed
-// OIDC token for that run (minted in the run, stored in its proof): the lookup verifies the signature
-// and that the token names this repository, this run, ci.yml on a pull-request merge ref and the
-// expected base (--pr-base: dev for the push to dev, main on the way to main). A run of a PR into any
-// other branch, or one without a valid token, never vouches.
+// Only push and workflow_dispatch runs vouch: they run the workflow of the commit they test. A proof
+// counts only from such a run whose commit is HEAD or a parent of HEAD (the dev head for the release
+// PR's merge ref and for the push to main, the integration-branch head for a dispatch) and whose
+// commit's own tree is the tree asked about, which covers ci.yml itself. A pull_request run executes
+// its merge ref's workflow, whose base nothing afterwards can confirm, so it never vouches.
+// --exclude-run keeps a re-run of this run from trusting its own earlier attempt.
 //   node scripts/ci-tree-proof.mjs --self-test
 //
 // env: GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_API_URL. Any API error means "no proof":
 // the lane runs. Only runs of this repository's own ci.yml count (never a fork's).
 import { execFileSync } from 'node:child_process';
-import { createPublicKey, verify as verifySignature } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PGTAP_SHARDS = 3;
@@ -45,35 +35,7 @@ export function artifactNames(tree, lane) {
   return [`tree-proof-${tree}-${lane}`];
 }
 
-export const OIDC_AUDIENCE = 'pmo-tree-proof';
-export const OIDC_ISSUER = 'https://token.actions.githubusercontent.com';
-const b64url = (x) => Buffer.from(x, 'base64url');
-
-// Is `jwt` GitHub's signed OIDC token for pull_request run `runId` of this repository's ci.yml, into `prBase`?
-export function verifyAttestation(jwt, jwks, { repo, runId, prBase }) {
-  try {
-    const [h, p, sig] = String(jwt).split('.');
-    const header = JSON.parse(b64url(h));
-    const claims = JSON.parse(b64url(p));
-    const jwk = (jwks?.keys ?? []).find((k) => k.kid === header.kid);
-    if (header.alg !== 'RS256' || !jwk) return false;
-    if (!verifySignature('RSA-SHA256', Buffer.from(`${h}.${p}`), createPublicKey({ key: jwk, format: 'jwk' }), b64url(sig))) return false;
-    return (
-      claims.iss === OIDC_ISSUER &&
-      claims.aud === OIDC_AUDIENCE &&
-      claims.repository === repo &&
-      String(claims.run_id) === String(runId) &&
-      claims.event_name === 'pull_request' &&
-      typeof prBase === 'string' && claims.base_ref === prBase &&
-      String(claims.workflow_ref ?? '').startsWith(`${repo}/.github/workflows/ci.yml@refs/pull/`)
-    );
-  } catch {
-    return false;
-  }
-}
-
 // Is this run one we trust to vouch for `tree`? heads: commit → its tree, for HEAD and HEAD's parents.
-// attested: ids of pull_request runs whose OIDC token verified for the expected base.
 // This repository's own ci.yml, run on HEAD or one of its parents, and not this run's earlier attempt.
 function ownRunOfThisHistory(run, { repo, heads, excludeRun }) {
   if (!run || run.id === excludeRun) return false;
@@ -81,18 +43,16 @@ function ownRunOfThisHistory(run, { repo, heads, excludeRun }) {
   return Boolean(heads && heads.has(run.head_sha));
 }
 
-export function trusted(run, { repo, sourceEvent, heads, tree, excludeRun, attested }) {
+export function trusted(run, { repo, heads, tree, excludeRun }) {
   if (!ownRunOfThisHistory(run, { repo, heads, excludeRun })) return false;
-  if (sourceEvent && run.event !== sourceEvent) return false;
-  // A pull_request run tests its merge ref, whose tree differs from the head's; any other run tested
-  // its head commit, so that commit's tree must be this tree.
-  if (run.event === 'pull_request') return Boolean(attested && attested.has(run.id));
+  if (run.event !== 'push' && run.event !== 'workflow_dispatch') return false;
+  // The run tested its head commit, so that commit's tree must be this tree.
   return heads.get(run.head_sha) === tree;
 }
 
 // artifactsByName: name → artifact[] (GitHub list-artifacts shape); runs: id → run.
 // A lane is proven when every one of its artifact names exists, unexpired, in ONE trusted run.
-export function decide(tree, lanes, artifactsByName, runs, { repo, sourceEvent, heads, excludeRun, attested } = {}) {
+export function decide(tree, lanes, artifactsByName, runs, { repo, heads, excludeRun } = {}) {
   const out = {};
   for (const lane of lanes) {
     const names = artifactNames(tree, lane);
@@ -100,40 +60,26 @@ export function decide(tree, lanes, artifactsByName, runs, { repo, sourceEvent, 
       (n) => new Set((artifactsByName[n] ?? []).filter((a) => !a.expired && a.workflow_run?.id).map((a) => a.workflow_run.id)),
     );
     const common = [...runIdSets[0]].filter((id) => runIdSets.every((s) => s.has(id)));
-    const id = common.sort((a, b) => b - a).find((rid) => trusted(runs[rid], { repo, sourceEvent, heads, tree, excludeRun, attested }));
+    const id = common.sort((a, b) => b - a).find((rid) => trusted(runs[rid], { repo, heads, tree, excludeRun }));
     if (id) out[lane] = { runId: id, url: runs[id].html_url, event: runs[id].event };
   }
   return out;
 }
 
-async function gh(pathname, raw = false) {
+async function gh(pathname) {
   const base = process.env.GITHUB_API_URL || 'https://api.github.com';
-  const res = await fetch(pathname.startsWith('https://') ? pathname : `${base}${pathname}`, {
+  const res = await fetch(`${base}${pathname}`, {
     headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json' },
   });
   if (!res.ok) throw new Error(`GitHub API ${res.status} for ${pathname.split('?')[0]}`);
-  return raw ? Buffer.from(await res.arrayBuffer()) : res.json();
-}
-
-// The OIDC token stored in one of a run's proof artifacts (a one-file zip), or null.
-async function storedToken(artifact) {
-  try {
-    const dir = mkdtempSync(path.join(tmpdir(), 'tree-proof-'));
-    const zip = path.join(dir, 'a.zip');
-    writeFileSync(zip, await gh(artifact.archive_download_url, true));
-    return JSON.parse(execFileSync('unzip', ['-p', zip], { encoding: 'utf8' })).oidc || null;
-  } catch {
-    return null;
-  }
+  return res.json();
 }
 
 async function lookup(argv) {
   const get = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined);
   const tree = get('--tree');
   const lanes = (get('--lanes') ?? '').split(',').filter(Boolean);
-  const sourceEvent = get('--source-event');
   const excludeRun = get('--exclude-run') ? Number(get('--exclude-run')) : undefined;
-  const prBase = get('--pr-base');
   const repo = process.env.GITHUB_REPOSITORY;
   lanes.forEach((l) => artifactNames(tree, l)); // validate before any network call
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
@@ -152,19 +98,7 @@ async function lookup(argv) {
         }
       }
     }
-    // Pull-request vouchers need a verified OIDC token (see the header). Only runs that pass every other
-    // check are worth a download.
-    const attested = new Set();
-    let jwks;
-    for (const [id, run] of Object.entries(runs)) {
-      if (run?.event !== 'pull_request' || !prBase || !ownRunOfThisHistory(run, { repo, heads, excludeRun })) continue;
-      const artifact = Object.values(artifactsByName).flat().find((a) => a.workflow_run?.id === Number(id) && !a.expired);
-      const token = artifact && (await storedToken(artifact));
-      if (!token) continue;
-      jwks ??= await (await fetch(`${OIDC_ISSUER}/.well-known/jwks`)).json();
-      if (verifyAttestation(token, jwks, { repo, runId: id, prBase })) attested.add(Number(id));
-    }
-    console.log(JSON.stringify(decide(tree, lanes, artifactsByName, runs, { repo, sourceEvent, heads, excludeRun, attested })));
+    console.log(JSON.stringify(decide(tree, lanes, artifactsByName, runs, { repo, heads, excludeRun })));
   } catch (e) {
     console.error(`::warning title=No tree proof lookup::${e.message}; every lane runs`);
     console.log('{}');
@@ -186,8 +120,7 @@ async function selfTest() {
   const art = (id, extra = {}) => ({ expired: false, workflow_run: { id }, ...extra });
   const origDecide = decide;
   // Every case below runs with these heads unless it says otherwise.
-  // Pull-request runs 7, 8 and 9 carry a verified token unless a case says otherwise.
-  const decideH = (t, l, a, r, o = {}) => origDecide(t, l, a, r, { heads, attested: new Set([7, 8, 9]), ...o });
+  const decideH = (t, l, a, r, o = {}) => origDecide(t, l, a, r, { heads, ...o });
 
   test('a lane proven by a trusted run is reused and names that run', () => {
     const got = decideH(tree, ['unit'], { [`tree-proof-${tree}-unit`]: [art(7)] }, { 7: run(7) }, { repo });
@@ -205,12 +138,13 @@ async function selfTest() {
     assert.deepEqual(decideH(tree, ['checks'], a, { 7: run(7, { repository: { full_name: 'x/y' } }) }, { repo }), {});
     assert.deepEqual(decideH(tree, ['checks'], a, { 7: null }, { repo }), {});
   });
-  test('--source-event limits the vouching run (push to main trusts only the release PR run)', () => {
+  test('only push and dispatch runs vouch; a pull_request run never does', () => {
     const a = { [`tree-proof-${tree}-deno`]: [art(7), art(9)] };
-    const runs = { 7: run(7, { event: 'pull_request' }), 9: run(9, { event: 'push' }) };
-    assert.equal(decideH(tree, ['deno'], a, runs, { repo, sourceEvent: 'pull_request' }).deno.runId, 7);
-    assert.equal(decideH(tree, ['deno'], a, runs, { repo }).deno.runId, 9, 'newest trusted run wins');
-    assert.deepEqual(decideH(tree, ['deno'], { [`tree-proof-${tree}-deno`]: [art(9)] }, runs, { repo, sourceEvent: 'pull_request' }), {});
+    assert.equal(decideH(tree, ['deno'], a, { 7: run(7, { event: 'workflow_dispatch' }), 9: run(9) }, { repo }).deno.runId, 9, 'newest trusted run wins');
+    assert.equal(decideH(tree, ['deno'], a, { 7: run(7, { event: 'workflow_dispatch' }) }, { repo }).deno.runId, 7);
+    for (const event of ['pull_request', 'pull_request_target', 'workflow_run', 'schedule', undefined]) {
+      assert.deepEqual(decideH(tree, ['deno'], a, { 7: run(7, { event }), 9: run(9, { event }) }, { repo }), {}, `${event} must not vouch`);
+    }
   });
   test('pgTAP needs every shard proven by the SAME run', () => {
     const names = artifactNames(tree, 'pgtap');
@@ -226,7 +160,7 @@ async function selfTest() {
     const a = { [`tree-proof-${tree}-unit`]: [art(7)] };
     // Same repo, same ci.yml path, same tree name, but its commit is not HEAD or a parent of HEAD.
     assert.deepEqual(decideH(tree, ['unit'], a, { 7: run(7, { head_sha: 'f'.repeat(40) }) }, { repo }), {});
-    assert.deepEqual(decideH(tree, ['unit'], a, { 7: run(7, { head_sha: 'f'.repeat(40), event: 'pull_request' }) }, { repo }), {});
+    assert.deepEqual(decideH(tree, ['unit'], a, { 7: run(7, { head_sha: 'f'.repeat(40), event: 'workflow_dispatch' }) }, { repo }), {});
     assert.deepEqual(decideH(tree, ['unit'], a, { 7: run(7, { head_sha: undefined }) }, { repo }), {});
     assert.deepEqual(origDecide(tree, ['unit'], a, { 7: run(7) }, { repo }), {}, 'no heads given: nothing is trusted');
   });
@@ -235,53 +169,13 @@ async function selfTest() {
     const other = 'd'.repeat(40); // a parent of HEAD whose tree is not `tree`
     assert.deepEqual(decideH(tree, ['deno'], a, { 7: run(7, { head_sha: other }) }, { repo }), {});
     assert.deepEqual(decideH(tree, ['deno'], a, { 7: run(7, { head_sha: other, event: 'workflow_dispatch' }) }, { repo }), {});
-    // A pull_request run of a parent (the PR head) tested its merge ref: its head tree differs, by design.
-    assert.equal(decideH(tree, ['deno'], a, { 7: run(7, { head_sha: other, event: 'pull_request' }) }, { repo }).deno.runId, 7);
+    // The tree check also covers ci.yml: a parent's run with another workflow file has another tree.
+    assert.equal(decideH(tree, ['deno'], a, { 7: run(7) }, { repo }).deno.runId, 7);
   });
   test('#3252 L4: a re-run never trusts its own earlier attempt', () => {
     const a = { [`tree-proof-${tree}-unit`]: [art(7)] };
     assert.deepEqual(decideH(tree, ['unit'], a, { 7: run(7) }, { repo, excludeRun: 7 }), {});
     assert.equal(decideH(tree, ['unit'], a, { 7: run(7) }, { repo, excludeRun: 8 }).unit.runId, 7);
-  });
-  test('#3252 H1b: a pull_request run vouches only with a verified token', () => {
-    const a = { [`tree-proof-${tree}-unit`]: [art(7)] };
-    const pr = { 7: run(7, { event: 'pull_request' }) };
-    assert.equal(decideH(tree, ['unit'], a, pr, { repo }).unit.runId, 7);
-    assert.deepEqual(decideH(tree, ['unit'], a, pr, { repo, attested: new Set() }), {});
-    assert.deepEqual(decideH(tree, ['unit'], a, pr, { repo, attested: undefined }), {});
-    // A push run needs no token: its own commit's tree is checked instead.
-    assert.equal(decideH(tree, ['unit'], a, { 7: run(7) }, { repo, attested: new Set() }).unit.runId, 7);
-  });
-  test('#3252 H1b: the token must be GitHub-signed and name this repo, this run, ci.yml on a PR merge ref and the expected base', async () => {
-    const { generateKeyPairSync, sign } = await import('node:crypto');
-    const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-    const other = generateKeyPairSync('rsa', { modulusLength: 2048 });
-    const jwks = { keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1' }] };
-    const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-    const good = {
-      iss: OIDC_ISSUER, aud: OIDC_AUDIENCE, repository: repo, run_id: '7', event_name: 'pull_request',
-      base_ref: 'dev', workflow_ref: `${repo}/.github/workflows/ci.yml@refs/pull/12/merge`,
-    };
-    const jwt = (claims, { key = privateKey, kid = 'k1', alg = 'RS256' } = {}) => {
-      const h = enc({ alg, kid });
-      const p = enc(claims);
-      return `${h}.${p}.${sign('RSA-SHA256', Buffer.from(`${h}.${p}`), key).toString('base64url')}`;
-    };
-    const ok = (t, o = {}) => verifyAttestation(t, jwks, { repo, runId: 7, prBase: 'dev', ...o });
-    assert.equal(ok(jwt(good)), true);
-    assert.equal(ok(jwt({ ...good, base_ref: 'attacker-branch' })), false, 'a PR into another branch never vouches');
-    assert.equal(ok(jwt(good), { prBase: 'main' }), false, 'the base must be the one this lookup expects');
-    assert.equal(ok(jwt(good), { prBase: undefined }), false);
-    assert.equal(ok(jwt({ ...good, run_id: '8' })), false, 'a token copied from another run never vouches');
-    assert.equal(ok(jwt(good, { key: other.privateKey })), false, 'unsigned by GitHub');
-    assert.equal(ok(jwt(good, { kid: 'nope' })), false);
-    assert.equal(ok(jwt(good, { alg: 'none' })), false);
-    for (const [k, v] of [['iss', 'https://evil'], ['aud', 'other'], ['repository', 'x/y'], ['event_name', 'push'],
-      ['workflow_ref', `${repo}/.github/workflows/other.yml@refs/pull/12/merge`], ['workflow_ref', `${repo}/.github/workflows/ci.yml@refs/heads/x`]]) {
-      assert.equal(ok(jwt({ ...good, [k]: v })), false, `${k}=${v} must be refused`);
-    }
-    assert.equal(ok('garbage'), false);
-    assert.equal(ok(`${jwt(good).slice(0, -4)}AAAA`), false, 'tampered signature');
   });
   test('bad tree ids and lane names are refused', () => {
     assert.throws(() => artifactNames('HEAD', 'unit'), /tree/);
@@ -293,7 +187,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--self-test')) await selfTest();
   else if (process.argv[2] === 'lookup') await lookup(process.argv.slice(3));
   else {
-    console.error('usage: ci-tree-proof.mjs lookup --tree <sha> --lanes a,b [--source-event e] | --self-test');
+    console.error('usage: ci-tree-proof.mjs lookup --tree <sha> --lanes a,b [--exclude-run id] | --self-test');
     process.exit(2);
   }
 }
