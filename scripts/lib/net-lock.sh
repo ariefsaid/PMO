@@ -6,7 +6,7 @@
 # stack starts, stops or resets its DB container, Docker creates and destroys veth
 # interfaces on the host; each change is a netlink event, and Chromium aborts every
 # in-flight request on one (net::ERR_NETWORK_CHANGED) — so one slot's reset can fail
-# another slot's browser run mid-journey (2 Dec, contabo-test2 slot 4: 77 asset
+# another slot's browser run mid-journey (2 Dec, slot 4: 77 asset
 # loads failed, a lazy chunk import crashed the page, two journeys red that pass
 # elsewhere). This wrapper is the smallest fix that holds: every container
 # create/destroy step takes the box-wide lock EXCLUSIVE; the Playwright phase of an
