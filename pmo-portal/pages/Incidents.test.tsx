@@ -380,8 +380,8 @@ describe('Incidents index — states', () => {
     listState.data = [];
     renderPage('Engineer');
     expect(screen.getByText(/No incidents/i)).toBeInTheDocument();
-    // even Engineer (any member) can file → the empty-state action is present
-    expect(screen.getAllByRole('button', { name: /File incident/i }).length).toBeGreaterThan(0);
+    // One header action stays available when the list is empty.
+    expect(screen.getAllByRole('button', { name: /File incident/i })).toHaveLength(1);
   });
 });
 

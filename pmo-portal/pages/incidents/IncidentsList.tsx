@@ -333,11 +333,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
           stateId="incidents-empty"
           role={realRole ?? undefined}
           module="incidents"
-          action={
-            canCreate
-              ? { label: t('file', 'File incident'), onClick: () => setFormTarget({ incident: null }) }
-              : undefined
-          }
+
         />
       )}
 

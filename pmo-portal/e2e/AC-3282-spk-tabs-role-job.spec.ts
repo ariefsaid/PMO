@@ -99,7 +99,7 @@ test('AC-3282 site engineer works SPK Tasks (filter Mine, add task) and Issues (
     await page.getByLabel(/Task name/i).fill(createdName);
     await page.getByRole('button', { name: /Create task/i }).click();
     await page.getByRole('button', { name: 'All', exact: true }).click();
-    await expect(page.getByText(createdName)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: `Open task ${createdName}`, exact: true })).toBeVisible({ timeout: 20_000 });
 
     const createdRow = must(
       'created task in DB',
