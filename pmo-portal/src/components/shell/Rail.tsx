@@ -103,7 +103,7 @@ export const ALL_ITEMS: NavItem[] = [
   // (the org switch is applied in `visibleNavItems`, like Leave and Safety).
   { to: '/clearance', text: 'Clearance', icon: 'lock', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // #2527: documents for people and equipment expiring in the next 30 days (and what already has).
-  { to: '/expiring-documents', text: 'Expiring documents', icon: 'alert', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
+  { to: '/expiring-documents', text: 'Expiring documents', icon: 'bell', group: 'HR', roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // Without CRM, PM and Finance keep their supplier doorway in the Delivery group.
   { to: '/companies?type=Vendor', text: 'Suppliers', icon: 'companies', group: 'Delivery', unlessFeature: 'crm', roles: [UserRole.ProjectManager, UserRole.Finance, UserRole.Admin] },
   // Incidents is visible to EVERY role — any member may file an incident (rbac-visibility.md §A/§G).
