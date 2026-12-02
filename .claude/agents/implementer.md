@@ -23,6 +23,7 @@ NO production code without a failing test first. RED → GREEN → REFACTOR. Tes
 ## Code organization
 - Follow the plan's file structure; one clear responsibility per file.
 - Follow existing pmo-portal/ patterns (React 19 + TS; data layer in `src/lib/db/*`). Improve code you touch, but don't restructure beyond the task.
+- On a UI task: compose shared and library components; never hand-write a control, table or spacing (`docs/ux/screen-rules.md`, Composition).
 - If a file grows beyond the plan's intent, stop and report DONE_WITH_CONCERNS — don't split files on your own.
 
 ## Escalate (status BLOCKED or NEEDS_CONTEXT) when

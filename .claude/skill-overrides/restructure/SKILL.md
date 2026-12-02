@@ -11,6 +11,7 @@ Use “restructure” in design briefs so craft skills work inside the establish
 
 ## Authority and scope
 
+- The screen is assembled, not drawn: compose shared and library components, never hand-written controls, tables or spacing (`docs/ux/screen-rules.md`, Composition).
 - Keep `DESIGN.md` tokens and shared controls; compose blocks, grouping, order and weight afresh because a reshuffle does not decide hierarchy.
 - Apply `docs/ux/screen-rules.md` to screens; external examples supply craft and evidence, never a replacement identity.
 - Freeze the feature floor before any edit; simplification cannot silently remove a figure, capability or safeguard.

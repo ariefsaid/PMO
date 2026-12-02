@@ -6,6 +6,7 @@ For screen composition and rendered judgement, read and follow [restructure](../
 
 - `DESIGN.md` owns shared tokens; `design-architect` maintains them against shipped primitives, and the owner approves identity changes.
 - `docs/ux/screen-rules.md` governs screens; external design skills supply craft inside that identity.
+- Screens are assembled, not drawn: compose shared and library components, never hand-written controls, tables or spacing (`docs/ux/screen-rules.md`, Composition).
 - `docs/orca-dispatch.md` owns executor routing; role names describe worker contracts rather than authorization to build in the main session.
 
 ## Engineering and acceptance

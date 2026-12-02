@@ -171,6 +171,8 @@ not the symptom (`docs/quality-gates.md`, "Don't waste CI minutes").
 Workhorse models (Luna, Flash) are strong builders but weak readers of intent: spell out the
 seams — exact files, names and the one behaviour each test must prove.
 
+A brief that adds or changes a page carries the composition rule like a redesign brief (`docs/ux/screen-rules.md`, Composition).
+
 ## Verifying a worker
 
 Never accept a completion report on its word:

@@ -32,7 +32,7 @@ Proof it works: a week of review-then-patch rounds (2026-11-10 to 11-16) left th
 | The owner looks at its own render, three rounds minimum | Builders gated by tests only | Screens passed every check and still had cut-off text and uneven edges. |
 | The Director judges at actual size | Fresh-eyes reviewer agents, detector counts, "same as before" | Five review rounds produced lists; the same class of defect came back. A count of zero findings is not a look. |
 | Strongest model for composition | Cheapest model first | Composition is judgement. Cheaper models are for mechanical follow-ups after the shape is right. |
-| `normal mode` as the brief's first line | A standing minimal-code mode on every worker | Shortest-diff habits chose browser-native controls and skipped rendering. |
+| The composition rule as the brief's first line | Reading minimal-code mode as "a few lines of markup" | Shortest-diff habits chose browser-native controls and skipped rendering; for a screen the lazy path is composing the library (`docs/ux/screen-rules.md`). |
 | Fix the shared component | One-off spacing on the page | The same misalignment reappeared on the next screen. |
 | "Owner to confirm" list | Asking before building, or deciding silently | Either the night stalls, or he finds a moved thing by surprise. |
 

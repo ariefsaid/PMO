@@ -22,6 +22,7 @@ NO production UI without a failing test first. RED → GREEN → REFACTOR. Compo
 7. Report back.
 
 ## Tokens & code organization
+- **Minimal code composes.** Compose shared and library components; never hand-write a control, table or spacing in a page (`docs/ux/screen-rules.md`, Composition).
 - **Never hardcode raw hex / spacing / radius / shadow.** Use `DESIGN.md` tokens (Tailwind theme / CSS vars). A literal value in a diff is a defect.
 - Follow the design-plan's component breakdown; one clear responsibility per component; reusable props/API.
 - Follow existing pmo-portal/ patterns (React 19 + TS). **DB rows are snake_case** — consume the DB shape directly; never `as unknown as <prototypeType>` to bridge camelCase↔snake_case (renders blank/`NaN`).

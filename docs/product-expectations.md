@@ -102,7 +102,7 @@ production-SaaS bar.
 | **Review (3 reviewers, always)** | spec-reviewer + code-quality-reviewer + security-auditor | Spec compliance verified by reading code (not the report); quality pass on single-responsibility, decomposition, naming, maintainability, scalability, **and performance — incl. DB query-plans / indexes on filtered+joined columns / N+1 for SQL/migration/DAL changes**; plus the security audit (next row). **All three run on every code issue.** No Critical/Important issues left open. |
 | **Acceptance (BDD)** | qa-acceptance | Each `AC-###` has a passing **owning test at its lowest sufficient layer** (Unit / pgTAP / E2E per ADR-0010), AC-id-tagged for traceability; cross-stack journeys covered by the curated e2e set; per-AC pass matrix green across all three layers. **Each test encodes the user's real, intuitive journey to accomplish the task end-to-end and asserts the user's goal; the app conforms to the test, never the reverse. On failure: fix the app — or, *only* for a deliberate UX change, update the journey *steps* while keeping the goal-oracle intact — never bend an assertion to the app's current state to go green.** **e2e specs declare a valid `@e2e-isolation` class and pass `check-e2e-isolation.sh`; parallel-safety is a Definition-of-Done property, not an afterthought.** |
 | **Security** | security-auditor | **Runs on every code issue** (the standard 3rd reviewer): goes deep on auth / RLS / tenancy / API-surface (OWASP Top 10 + STRIDE) and quick-confirms when a change touches none; no High/Critical findings; no secrets in code or history. |
-| **Release/DevOps** | release-engineer | Full verification green (typecheck + unit + e2e); one PR per issue with test evidence; no force-push, no `git add -A`; CI gates pass; deploy/monitor steps followed (aspirational items tracked, not blocking MVP). |
+| **Release/DevOps** | release-engineer | Full verification green (typecheck + unit + e2e); one branch per issue with test evidence, batched into one PR; no force-push, no `git add -A`; CI gates pass; deploy/monitor steps followed (aspirational items tracked, not blocking MVP). |
 
 ---
 
@@ -122,8 +122,8 @@ errors**; CI runs `--max-warnings=0` to prevent warning creep. Both block merge.
   technical decisions. The Director escalates to the owner anything strategic, irreversible, or
   outside the signed spec.
 
-**PR granularity.** **One PR per issue** (clean review + traceability). Trivially-coupled changes may
-share a PR only when they cannot be reviewed independently.
+**PR granularity.** One branch per issue; 3–5 related branches are merged with `--no-ff` into one batch PR to
+`dev`, so each still reverts on its own. Money, SoD and auth changes ship alone (`docs/director-playbook.md` § 6).
 
 **ADR threshold.** Write an ADR (`docs/adr/NNNN-<slug>.md`) only for **architectural, irreversible, or
 cross-cutting** decisions (tech/dependency lock-in, tenancy/auth model, schema shape, public API
