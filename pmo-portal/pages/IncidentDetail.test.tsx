@@ -258,6 +258,8 @@ describe('IncidentDetail', () => {
   it('the evidence and close-proof pickers accept video beside photos', async () => {
     detailState.data = { ...incident, status: 'Investigating', severity: 'Low' };
     renderPage('Admin');
+    // The evidence picker lives on the record's Photos section (map #3277 rule 10).
+    await userEvent.click(screen.getByRole('tab', { name: /Photos/ }));
     const accept = screen.getByTestId('incident-evidence-input').getAttribute('accept') ?? '';
     expect(accept).toContain('image/*');
     expect(accept).toContain('video/mp4');
