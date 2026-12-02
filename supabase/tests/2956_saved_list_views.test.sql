@@ -250,6 +250,7 @@ select is(
 -- ════════════════════════════════════════════════════════════════════════════
 -- AC-SLV-007: Dan — a DISABLED member — reads and writes nothing.
 -- ════════════════════════════════════════════════════════════════════════════
+set local role authenticated;
 select pg_temp.act_as('29560000-0000-0000-0000-0000000000a4');
 
 select is(
