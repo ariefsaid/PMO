@@ -277,11 +277,12 @@ const CODES: Record<string, Entry> = {
   },
   // ⚑ M-1 (review r8) — the org binding names no ERP company, so no company-scoped document can state
   // where it belongs. Its OWN code, deliberately: `commit-rejected` says "ERPNext understood the request
-  // and refused it" and is RETRYABLE, both false here — ERPNext was never called (the body refuses before
-  // the request) and no retry creates the setting. NOT retryable, with the exact screen in the remedy.
+  // and refused it", which is false here — ERPNext was never called (the body refuses before the request).
+  // It is held at once and the sweep never re-drives it (a setting only an Admin can make); the person's
+  // Retry, after the Admin has chosen the company, is the way forward — so Retry is offered, beside the remedy.
   'erp-company-unset': {
     message: 'No ERP company is chosen for this organization, so nothing was sent.',
-    retryable: false,
+    retryable: true,
     remedy: 'Choose the ERPNext company in Administration → Integrations, then send again.',
   },
   // ── ERP master sends (#1504 S8): the reasons an Odoo create or lookup is refused, as the adapter raises them ──

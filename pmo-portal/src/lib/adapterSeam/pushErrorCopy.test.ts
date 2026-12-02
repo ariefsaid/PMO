@@ -387,14 +387,14 @@ describe('organisation wording in push messages', () => {
  * and a remedy that names the exact screen.
  */
 describe('describePushError — a binding with no ERP company (M-1)', () => {
-  it('is its own code: not retryable, and the remedy names the setting', () => {
+  it('is its own code: retryable once the setting is made, and the remedy names the setting', () => {
     const copy = describePushError('erp-company-unset: Purchase Order: set the ERP company in Administration → Integrations before sending this document');
     expect(copy.code).toBe('erp-company-unset');
-    expect(copy.retryable, 'a retry cannot create the missing setting').toBe(false);
+    expect(copy.retryable, 'the sweep never re-drives it, so the person\'s Retry after the setting is the way forward').toBe(true);
     expect(copy.message).not.toMatch(RAW_ADAPTER_TOKEN);
     expect(copy.message).not.toMatch(/could not be classified/i);
     expect(copy.message).toMatch(/[.!]$/);
-    expect(copy.remedy, 'a withheld Retry must name its route out (C-3)').toMatch(/Administration → Integrations/);
+    expect(copy.remedy, 'the remedy names where the setting is made').toMatch(/Administration → Integrations/);
     expect(copy.remedy).not.toMatch(RAW_ADAPTER_TOKEN);
   });
 

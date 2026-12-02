@@ -43,6 +43,7 @@ describe('erpnext/bodies — Sales Invoice (AC-SAR-030: SI money shape)', () => 
       CTX,
     );
     expect(body).toEqual({
+      company: 'PMO Smoke Co',
       customer: 'Spike Customer',
       items: [{ item_code: 'SPIKE-ITEM-1', qty: 2, rate: 75000 }],
       project: 'PROJ-0001',
@@ -58,6 +59,7 @@ describe('erpnext/bodies — Sales Invoice (AC-SAR-030: SI money shape)', () => 
       CTX_NO_PROJECT,
     );
     expect(body).toEqual({
+      company: 'PMO Smoke Co',
       customer: 'Spike Customer',
       items: [{ item_code: 'X', qty: 1, rate: 100 }],
     });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mirrorMoney } from '../moneyShape';
 import { expensePaymentFromDoc, expensePaymentToBody } from './expensePayment';
 
-const ctx = { refs: {}, config: {} };
+const ctx = { refs: {}, config: { company: 'PMO Smoke Co' } };
 const base = { id: 'c1', company: 'PMO Smoke Co', posting_date: '2026-10-08', party: 'HR-EMP-00002' };
 
 describe('expensePaymentToBody (AC-EXP-113)', () => {

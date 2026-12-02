@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AdapterError } from '../../contract';
 import { expenseJournalFromDoc, expenseJournalToBody } from './expenseJournal';
 
-const ctx = { refs: {}, config: {} };
+const ctx = { refs: {}, config: { company: 'PMO Smoke Co' } };
 const approval = {
   id: 'c1', erp_doc_kind: 'expense-journal', posting: 'approval', company: 'PMO Smoke Co', posting_date: '2026-10-08',
   journal_rows: [

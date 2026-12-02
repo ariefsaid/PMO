@@ -801,11 +801,14 @@ export const mrToBody = (rec, ctx): object => ({ material_request_type:'Purchase
 export const rfqToBody = (rec, ctx): object => ({ company: ctx.config.company, suppliers: [...], message_for_supplier: '…', items: [...] });
 export const supplierQuotationToBody = (rec, ctx): object => ({ company: ctx.config.company, supplier: ctx.refs.supplier, items: rec.items.map(i => ({ item_code: i.item_code, qty: i.qty, rate: i.rate })) });
 ```
-Every company-scoped body (MR / RFQ / SQ / PO / GR / PI, plus the Timesheet, the Receive Payment Entry and
-the imprest Journal Entry) states the binding's `company` — never a body whose company ERPNext would default
-to the integration user's (or, for a Timesheet, the employee's) — and refuses the dedicated non-retryable
-`erp-company-unset` code when the binding names no company, BEFORE any ERP call. `bodies/companyBinding.test.ts`
-holds the per-body proofs and the exhaustive classification of every company-scoped kind.
+Every writable company-scoped body (MR / RFQ / SQ / PO / GR / PI, the Sales Invoice, both Payment Entry
+directions, the Timesheet, the Budget, the manual, expense and imprest Journal Entries and the expense
+payments) states the BINDING's `company` — never a body whose company ERPNext would default to the integration
+user's (or, for a Timesheet, the employee's), and never a record's own copy — and refuses the dedicated
+`erp-company-unset` code when the binding names no company, BEFORE any ERP call. That refusal is a setup error:
+the outbox row is failed with its automatic attempts spent (`fail_outbox_setup_refusal`, 2960), so the sweep
+never re-drives it; the domain's mirror is held at once with the remedy copy, and a person's Retry after an
+Admin chooses the company lands. `bodies/companyBinding.test.ts` proves every writable kind behaviourally.
 Each `fromDoc` maps ERP `name`/`docstatus`/`modified`/`grand_total`/`outstanding_amount`/`paid_amount` into
 the PMO-shaped `PmoRecord` (decimal strings). **Verify:** `cd pmo-portal && npm run typecheck && npx vitest run src/lib/adapterSeam/erpnext` green.
 

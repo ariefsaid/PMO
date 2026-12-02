@@ -31,7 +31,7 @@ export type {
 } from './readModel/types.ts';
 export { heldIdentityFor, markTimesheetPushOutcome } from './readModel/timesheets.ts';
 export { upsertProcurementItemMirror } from './readModel/procurement.ts';
-export { recordJournalHold } from './readModel/accounting.ts';
+export { journalPushStatus, recordJournalHold } from './readModel/accounting.ts';
 
 export const READ_MODEL_WRITERS: Record<string, ReadModelWriter> = {
   reference: referenceWriter,

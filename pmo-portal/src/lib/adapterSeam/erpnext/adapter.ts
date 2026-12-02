@@ -19,6 +19,7 @@ import { cancelDoc, callMethod, createDoc, deleteDoc, escapeLikePattern, getDoc,
 import { DOCTYPE_REGISTRY, type ErpCtx, type ErpDocKind } from './doctypeRegistry.ts';
 import { findDefaultPurchaseTaxTemplate, resolvePurchaseTaxRows } from './erpPurchaseTaxRows.ts';
 import { routeEdit } from './transitionPolicy.ts';
+import { requireCompany } from './bodies/shared.ts';
 import { isLegacyBudgetArchiveCommand } from './dispatchBudget.ts';
 import { parseBudgetIdentity } from './budgetAccountIdentity.ts';
 import { erpGetByExternalId, erpListChangesSinceWatermark } from './adapterReads.ts';
@@ -1134,8 +1135,7 @@ async function assertAmendReplacementTaxesValid(
   replacementBody: Record<string, unknown>, deps: ErpAdapterDeps, kind: ErpDocKind,
 ): Promise<void> {
   if (kind !== 'purchase-invoice') return;
-  const company = deps.ctx.config.company;
-  if (typeof company !== 'string' || !company) return;
+  const company = requireCompany(deps.ctx.config, 'Purchase Invoice'); // already proven by `piToBody`; typed here, no second branch
   if (replacementBody.taxes_and_charges !== undefined || replacementBody.taxes !== undefined) return;
   const template = await findDefaultPurchaseTaxTemplate(deps.client, company);
   if (!template) return;

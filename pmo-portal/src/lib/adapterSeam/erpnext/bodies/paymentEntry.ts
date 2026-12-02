@@ -15,6 +15,7 @@ import type { PmoRecord } from '../../contract.ts';
 import { AdapterError } from '../../contract.ts';
 import type { ErpCtx } from '../doctypeRegistry.ts';
 import { mirrorMoney } from '../moneyShape.ts';
+import { requireCompany } from './shared.ts';
 
 /** The binding's account default: present, non-blank text — else a refusal naming the setting. */
 function requiredAccount(config: Record<string, unknown>, key: 'default_cash_account' | 'default_bank_account' | 'default_payable_account'): string {
@@ -24,6 +25,7 @@ function requiredAccount(config: Record<string, unknown>, key: 'default_cash_acc
 }
 
 export function peToBody(rec: PmoRecord, ctx: ErpCtx): unknown {
+  const company = requireCompany(ctx.config, 'Payment Entry'); // the binding's company, as the Receive twin states it
   const amount = Number(rec.paid_amount);
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new AdapterError('commit-rejected', `supplier payment: paid_amount "${String(rec.paid_amount)}" must be a positive figure`);
@@ -47,6 +49,7 @@ export function peToBody(rec: PmoRecord, ctx: ErpCtx): unknown {
       ? [{ reference_doctype: 'Purchase Invoice', reference_name: ctx.refs.pi, allocated_amount: amount }]
       : [];
   return {
+    company,
     payment_type: 'Pay',
     party_type: 'Supplier',
     party: ctx.refs.supplier,

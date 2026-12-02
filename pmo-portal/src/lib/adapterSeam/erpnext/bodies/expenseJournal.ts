@@ -7,6 +7,7 @@
 import type { PmoRecord } from '../../contract.ts';
 import { AdapterError } from '../../contract.ts';
 import type { ErpCtx } from '../doctypeRegistry.ts';
+import { requireCompany } from './shared.ts';
 
 export interface ExpenseJournalRow {
   account: string;
@@ -27,7 +28,8 @@ function cents(value: string, account: string): bigint {
   return BigInt(value.replace('.', ''));
 }
 
-export function expenseJournalToBody(rec: PmoRecord, _ctx: ErpCtx): unknown {
+export function expenseJournalToBody(rec: PmoRecord, ctx: ErpCtx): unknown {
+  const company = requireCompany(ctx.config, 'Journal Entry'); // the BINDING's company, never the record's copy
   const rows = rec.journal_rows as ExpenseJournalRow[] | undefined;
   if (!Array.isArray(rows) || rows.length < 2) {
     throw new AdapterError('commit-rejected', 'expense journal needs at least two rows');
@@ -60,7 +62,7 @@ export function expenseJournalToBody(rec: PmoRecord, _ctx: ErpCtx): unknown {
   if (debit !== credit || debit === 0n) {
     throw new AdapterError('commit-rejected', `expense journal is unbalanced (debit ${debit} ≠ credit ${credit} cents, or zero)`);
   }
-  return { company: rec.company, voucher_type: 'Journal Entry', posting_date: rec.posting_date, accounts };
+  return { company, voucher_type: 'Journal Entry', posting_date: rec.posting_date, accounts };
 }
 
 export function expenseJournalFromDoc(doc: unknown): PmoRecord {

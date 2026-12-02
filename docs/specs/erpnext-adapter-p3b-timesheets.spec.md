@@ -614,7 +614,7 @@ Luna SF10 lesson: `0107` returned a partial jsonb unchanged, so `{}` made a defa
 - **FR-TSP-064 (the body map is the spike's, not this spec's)** — `bodies/timesheet.ts`'s `toBody`/`fromDoc`
   shall implement the **OQ-TSP-1 frozen map verbatim**, with one EXTENSION (review r8 M-2) folded into the
   spike's §9 note: `toBody` also states `company` = the binding's configured company, and refuses
-  `erp-company-unset` (non-retryable; remedy "choose the ERPNext company in Administration → Integrations")
+  `erp-company-unset` (held at once, never re-driven by the sweep; a person's Retry works after the setting; remedy "choose the ERPNext company in Administration → Integrations")
   when the binding names none. ERPNext derives `company` from the EMPLOYEE, not the binding, so on a
   multi-company site an unstated body files the hours under a company the sweep's company-scoped filter
   never reads. This spec pins the **contract** (one doc per week;

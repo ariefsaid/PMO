@@ -8,6 +8,7 @@ import type { PmoRecord } from '../../contract.ts';
 import { AdapterError } from '../../contract.ts';
 import type { ErpCtx } from '../doctypeRegistry.ts';
 import { mirrorMoney } from '../moneyShape.ts';
+import { requireCompany } from './shared.ts';
 
 const MONEY = /^\d{1,12}\.\d{2}$/;
 
@@ -19,7 +20,8 @@ function required(rec: PmoRecord, field: string): string {
   return value;
 }
 
-export function expensePaymentToBody(rec: PmoRecord, _ctx: ErpCtx): unknown {
+export function expensePaymentToBody(rec: PmoRecord, ctx: ErpCtx): unknown {
+  const company = requireCompany(ctx.config, 'Payment Entry'); // the BINDING's company, never the record's copy
   const expected = rec.erp_doc_kind === 'expense-receipt' ? 'Receive' : 'Pay';
   if (rec.payment_type !== expected) {
     throw new AdapterError('commit-rejected', `expense payment: direction ${String(rec.payment_type)} contradicts kind ${String(rec.erp_doc_kind)}`);
@@ -32,7 +34,7 @@ export function expensePaymentToBody(rec: PmoRecord, _ctx: ErpCtx): unknown {
   const postingDate = required(rec, 'posting_date');
   const journal = typeof rec.approval_journal === 'string' && rec.approval_journal ? rec.approval_journal : null;
   return {
-    company: required(rec, 'company'),
+    company,
     posting_date: postingDate,
     payment_type: expected,
     party_type: 'Employee',

@@ -98,7 +98,7 @@ it('sends a single payment against the resolved existing invoice and does not re
     if (init?.method === 'POST') return Response.json({ name: 'PAY-1' });
     return Response.json({ message: 'unavailable' }, { status: 500 });
   });
-  const adapter = createErpAdapter({ client: { fetchImpl: fetchImpl as unknown as typeof fetch, apiKey: 'key', apiSecret: 'secret', baseUrl: 'https://example.test', maxRetries: 3 }, doctypeBodies: DOCTYPE_BODIES, ctx: { refs, config: { default_cash_account: 'Cash', default_payable_account: 'Payable' } } });
+  const adapter = createErpAdapter({ client: { fetchImpl: fetchImpl as unknown as typeof fetch, apiKey: 'key', apiSecret: 'secret', baseUrl: 'https://example.test', maxRetries: 3 }, doctypeBodies: DOCTYPE_BODIES, ctx: { refs, config: { company: 'Synthetic Co', default_cash_account: 'Cash', default_payable_account: 'Payable' } } });
   await expect(adapter.commit({ domain: 'procurement', operation: 'create', idempotencyKey: 'intent', record: s.record as { id: string } })).rejects.toBeDefined();
   expect(calls.map((call) => call.method)).toEqual(['POST', 'PUT']);
   expect(calls.every((call) => call.url.includes('Payment%20Entry'))).toBe(true);

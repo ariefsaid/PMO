@@ -90,7 +90,7 @@ import { equipmentKey } from './odooEquipment.ts';
 import { INVENTORY_DOMAIN, STOCK_DOC_KIND, stockCommandShapeError, stockKey } from './odooStock.ts';
 import { EQUIPMENT_DOMAIN } from '../../../pmo-portal/src/lib/adapterSeam/odoo/assets/kinds.ts';
 import { applyCanonicalJournalTruth, enforceJournalApproved, isJournalPush, JOURNAL_DOMAIN, type ApprovedJournal } from './journalGuard.ts';
-import { recordJournalHold } from './readModelWriters.ts';
+import { journalPushStatus, recordJournalHold } from './readModelWriters.ts';
 import { checkOdooDraftTarget, isOdooInvoiceDraftWrite, writeOdooInvoiceDraft } from './odooInvoiceDraft.ts';
 import { ODOO_TIER } from '../../../pmo-portal/src/lib/adapterSeam/odoo/connectAdapter.ts';
 import { odooOwnsCompaniesTier, odooOwnsRevenueTier } from '../../../pmo-portal/src/lib/adapterSeam/odoo/ownership.ts';
@@ -893,8 +893,7 @@ serveWithErrorReporting('adapter-dispatch', async (req: Request): Promise<Respon
    *  failure (unreachable) leaves the journal sending, so it can be sent again. */
   const recordJournalPushFailure = async (failure: AppError): Promise<void> => {
     if (!approvedJournal) return;
-    const status = failure.code === 'command-held' || failure.code === 'config-rejected' ? 'held'
-      : failure.code === 'commit-rejected' ? 'refused' : null;
+    const status = journalPushStatus(failure.code);
     if (!status) return;
     try {
       await recordJournalHold(serviceClient as never, approvedJournal.id, status, failure.message);
