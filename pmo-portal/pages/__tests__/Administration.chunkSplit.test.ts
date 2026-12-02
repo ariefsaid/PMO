@@ -8,10 +8,12 @@
  * This guard reads the sources: a statically imported panel, a section with no loader, or a route rule
  * that does not start the panel are the regressions.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { SECTION_LABEL_DEFAULTS } from '../admin/sectionLabels';
+import { SECTION_PANELS } from '../admin/panels';
+import { preloadForPath } from '../../routePreload';
 
 const source = (file: string) => readFileSync(path.join(process.cwd(), file), 'utf8');
 const shell = () => source('pages/Administration.tsx');
@@ -35,11 +37,17 @@ describe('Administration shell chunk split (#3243)', () => {
     expect(new Set(mapped), 'every section has exactly one loader').toEqual(new Set(SECTIONS));
   });
 
-  it('starts the panel from the route rule, beside the shell chunk', () => {
-    const app = source('App.tsx');
-    expect(app, 'the /administration/:section rule must preload the panel').toMatch(
-      /path: '\/administration\/:section', preload: \(\{ section \}\) => \{ preloadAdministrationSection\(section\); \}/,
-    );
+  it.each([
+    ['/administration/accounting', 'accounting'],
+    ['/administration/scheduled-reports', 'scheduled-reports'],
+  ] as const)('preloads the matching panel for %s', (url, section) => {
+    const panel = vi.spyOn(SECTION_PANELS[section], 'preload').mockResolvedValue({ default: () => null });
+    try {
+      preloadForPath(url);
+      expect(panel).toHaveBeenCalledOnce();
+    } finally {
+      panel.mockRestore();
+    }
   });
 
   it('starts the panel on nav hover or focus', () => {
