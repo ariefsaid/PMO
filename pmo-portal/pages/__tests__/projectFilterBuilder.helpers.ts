@@ -11,7 +11,10 @@ export async function addBuilderFilter(
 ) {
   await user.click(screen.getByRole('button', { name: /^add filter$/i }));
   await user.click(await screen.findByRole('option', { name: field }));
-  await user.click(await screen.findByRole('option', { name: opts.operator ?? 'is' }));
+  // A field with one condition (the shared list chips) skips the condition step.
+  const operator = opts.operator ?? 'is';
+  const operatorOption = await screen.findByRole('option', { name: operator }, { timeout: 400 }).catch(() => null);
+  if (operatorOption) await user.click(operatorOption);
   for (const v of [opts.value ?? []].flat()) {
     await user.click(await screen.findByRole('option', { name: v }));
   }

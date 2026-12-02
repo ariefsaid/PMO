@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { pickOption } from '@/test/pickOption';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
@@ -248,10 +248,11 @@ describe('Procurement index — IA-3 (real data)', () => {
 
     const follows = (first: HTMLElement, second: HTMLElement) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-    // Create leads the header; the block's toolbar (view switch, search, chips) follows it; the
-    // scope tabs come after the toolbar. Export & import sits in the header beside Create.
-    expect(follows(create, viewSwitch)).toBe(true);
-    expect(follows(viewSwitch, search)).toBe(true);
+    // The header holds the view switch, Export & import and Create, in that order; the block's toolbar
+    // (search, chips) follows it; the scope tabs come after the toolbar.
+    expect(follows(viewSwitch, menu)).toBe(true);
+    expect(follows(menu, create)).toBe(true);
+    expect(follows(create, search)).toBe(true);
     expect(follows(search, filter)).toBe(true);
     expect(screen.queryByRole('button', { name: 'Export list' })).not.toBeInTheDocument();
 
@@ -336,7 +337,7 @@ describe('Procurement index — IA-3 (real data)', () => {
 
   it('status filter narrows the list (Paid only)', async () => {
     renderPage('/procurement?tab=all&view=grouped');
-    await pickOption('Status', 'Paid');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Paid' });
     // The pick writes the address; the router commits that as a transition, so the narrowed list lands a beat later.
     await waitFor(() => expect(screen.queryByText('Workstations & AV')).not.toBeInTheDocument());
     expect(screen.getByText('Crane hire — 6 weeks')).toBeInTheDocument();
@@ -348,7 +349,7 @@ describe('Procurement index — IA-3 (real data)', () => {
     expect(screen.getByText('Workstations & AV')).toBeInTheDocument();
     expect(screen.getByText('Crane hire — 6 weeks')).toBeInTheDocument();
 
-    await pickOption('Status', 'Paid');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Paid' });
     // The pick writes the address; the router commits that as a transition, so the narrowed list lands a beat later.
     await waitFor(() => expect(screen.queryByText('Workstations & AV')).not.toBeInTheDocument());
     expect(screen.getByText('Crane hire — 6 weeks')).toBeInTheDocument();
@@ -463,7 +464,7 @@ describe('Procurement list working set — AC-LRC-001/002', () => {
 
   it('AC-LRC-001: a control change writes ONE replace of the list URL (no history entry per click)', async () => {
     renderPage('/procurement?view=grouped');
-    await pickOption('Status', 'Paid');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Paid' });
     expect(screen.getByText('Crane hire — 6 weeks')).toBeInTheDocument();
     // View change persists AND writes the URL in one event (board renders, the status set moments
     // earlier survives untouched — it is not a keystroke this event should drop).

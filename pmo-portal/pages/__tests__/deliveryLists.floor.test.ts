@@ -80,7 +80,7 @@ describe('#3284 each delivery list states its whole floor in one set of builders
   it('/quantity-changes keeps all eight states, the project chip, the groups and the loaded export', () => {
     expect(keys(quantityChangeColumns(t))).toEqual(['workOrder', 'date', 'lines', 'author', 'status']);
     const viewOptions = quantityChangeViewOptions(t);
-    expect(viewOptions.map((v) => v.value)).toEqual(['', ...QCR_STATUSES]);
+    expect(viewOptions.map((v) => v.value)).toEqual(['', 'pending_approval', ...QCR_STATUSES.filter((s) => s !== 'pending_approval')]);
     expect(viewOptions[1]?.value).toBe('pending_approval');
     expect(quantityChangeFilterDefs(t, [{ value: 'pr1', label: 'Project One' }]).map((f) => f.key)).toEqual(['project']);
     expect(quantityChangeGroupOptions(t).map((g) => g.value)).toEqual(['none', 'status', 'workOrder', 'author']);

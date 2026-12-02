@@ -252,7 +252,7 @@ describe('QuantityChanges hub', () => {
     const user = userEvent.setup();
     view('/quantity-changes?project=p1');
     await waitFor(() => expect(h.listArgs.filter).toEqual({ projectId: 'p1' }));
-    await user.click(within(screen.getByTestId('qcr-filter-chips')).getByRole('button', { name: /Clear all/i }));
+    await user.click(within(screen.getByTestId('qcr-filter-chips')).getByRole('button', { name: /Remove filter/i }));
     await waitFor(() => expect(h.listArgs.filter).toEqual({}));
   });
 

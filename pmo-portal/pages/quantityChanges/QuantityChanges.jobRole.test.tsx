@@ -78,7 +78,7 @@ describe('#3284 the Project Manager finds, filters and exports on /quantity-chan
     h.rows = [row('q1', 'draft')];
     renderPage('/quantity-changes?project=p1');
     // The status pills are the block's toggle strip; the project chip rides the address.
-    await userEvent.click(screen.getByRole('button', { name: 'Waiting for approval' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Pending approval' }));
     await waitFor(() => expect(h.listArgs).toEqual({ filter: { status: 'pending_approval', projectId: 'p1' }, page: 0 }));
   });
 

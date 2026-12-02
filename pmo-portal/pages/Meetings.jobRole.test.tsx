@@ -91,7 +91,7 @@ describe('#3284 the Project Manager finds, filters and exports on /meetings', ()
     // all removes it (the popover pick itself is the e2e layer's surface).
     renderPage('/meetings?project=p1');
     await waitFor(() => expect(h.calls.some((call) => call.projectId === 'p1')).toBe(true));
-    await userEvent.click(within(screen.getByTestId('meetings-filter-chips')).getByRole('button', { name: /Clear all/i }));
+    await userEvent.click(within(screen.getByTestId('meetings-filter-chips')).getByRole('button', { name: /Remove filter/i }));
     await waitFor(() => expect(h.calls.at(-1)).not.toMatchObject({ projectId: 'p1' }));
   });
 

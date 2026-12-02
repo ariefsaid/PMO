@@ -80,9 +80,12 @@ export function siteReportColumns(t: TFunction, stockFlags: Set<string> | undefi
   ];
 }
 
+const STATUS_DEFAULT: Record<string, string> = { draft: 'Draft', submitted: 'Waiting to validate', returned: 'Returned', validated: 'Validated' };
+const statusLabel = (t: TFunction, s: string) => t(`status:siteReport.${s}`, STATUS_DEFAULT[s] ?? s);
+
 /** The view pills: every report state, with "All reports" first and "To validate" leading the states. */
 export function siteReportViewOptions(t: TFunction): Array<{ value: string; label: string }> {
-  const statuses = SITE_REPORT_STATUSES.map((s) => ({ value: s, label: t(`status:siteReport.${s}`) }));
+  const statuses = SITE_REPORT_STATUSES.map((s) => ({ value: s, label: statusLabel(t, s) }));
   const toValidate = statuses.find((s) => s.value === 'submitted')!;
   return [
     { value: '', label: t('list.allReports', { defaultValue: 'All reports' }) },
@@ -104,7 +107,7 @@ export function siteReportGroupOptions(t: TFunction): Array<{ value: string; lab
 /** A row's group label for `DataTable.groupBy`; null stays ungrouped. */
 export function siteReportGroupOf(mode: string, r: DsrReportListRow, t: TFunction): string | null {
   if (mode === 'crew') return r.crew_name;
-  if (mode === 'status') return t(`status:siteReport.${r.status}`);
+  if (mode === 'status') return statusLabel(t, r.status);
   if (mode === 'workOrder') return r.work_order_label;
   return null;
 }

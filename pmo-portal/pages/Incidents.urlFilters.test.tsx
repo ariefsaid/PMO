@@ -104,7 +104,7 @@ describe('R2 — incidents pagination lives in the URL', () => {
     renderPage('/incidents?project=p1');
     expect(pageCalls.at(-1)).toMatchObject({ projectId: 'p1' });
     // The project scope is the chips builder's field now; its Clear all returns the whole list.
-    await userEvent.click(screen.getByRole('button', { name: /clear all/i }));
+    await userEvent.click(screen.getByRole('button', { name: /remove filter/i }));
     await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ projectId: undefined }));
   });
 
