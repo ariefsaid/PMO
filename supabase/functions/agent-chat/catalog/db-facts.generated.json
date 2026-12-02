@@ -54954,6 +54954,18 @@
     },
     {
       "schema": "public",
+      "name": "project_work_order_panels",
+      "arguments": "p_project_id uuid, p_include_cost boolean DEFAULT false, p_include_discipline boolean DEFAULT false, p_include_revenue boolean DEFAULT false",
+      "argumentNames": [
+        "p_project_id",
+        "p_include_cost",
+        "p_include_discipline",
+        "p_include_revenue"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "propose_imprest_float_amount",
       "arguments": "p_float uuid, p_amount numeric",
       "argumentNames": [
