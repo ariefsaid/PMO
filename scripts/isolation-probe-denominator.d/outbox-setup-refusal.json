@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "fail_outbox_setup_refusal(uuid,integer,text)"
+  ]
+}

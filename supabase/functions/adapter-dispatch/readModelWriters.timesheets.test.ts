@@ -145,6 +145,18 @@ Deno.test('FR-TSP-085: a classified failure is recorded durably as push_state=fa
   assert(String(row.push_error).includes('employee-unlinked'), 'the classified code must be visible to the operator');
 });
 
+Deno.test('a push refused for the org\'s missing ERP company is recorded held at once, with the remedy code the screen reads', async () => {
+  const { client, calls } = makeFakeClient();
+  await markTimesheetPushOutcome(CTX(client), 'ts-1', '2026-01-12T03:04:05Z', {
+    code: 'erp-company-unset',
+    message: 'Timesheet: set the ERP company in Administration → Integrations before sending this document',
+  });
+  const row = calls.filter((c) => c.method === 'upsert')[0].args[0] as Record<string, unknown>;
+  assertEquals(row.push_state, 'held');
+  assert(String(row.push_error).startsWith('erp-company-unset: '), 'the screen keys its copy on the leading code');
+  assertEquals(calls.filter((c) => c.method === 'rpc').length, 0, 'no outbox fence: the outbox row is failed, not held');
+});
+
 // ⚑ THE RELEASE-BEFORE-MIRROR RACE (Luna FU-1a round-5 BLOCK, migration 0155). The `command-held`
 // outcome no longer BLIND-upserts `held`: it routes through the `record_timesheet_command_held` RPC,
 // which reads the outbox and writes the mirror in ONE statement — recording `held` only while a `held`

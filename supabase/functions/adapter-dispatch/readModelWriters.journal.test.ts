@@ -2,7 +2,7 @@
 // service-role outcome writer; the posted date is the ledger's read-back, never the request.
 // Verify: cd supabase/functions/adapter-dispatch && deno test --allow-env --allow-net --allow-read readModelWriters.journal.test.ts
 import { assertEquals, assertRejects } from '@std/assert';
-import { getReadModelWriter } from './readModelWriters.ts';
+import { getReadModelWriter, journalPushStatus } from './readModelWriters.ts';
 
 const ID = '89500000-0000-0000-0000-0000000000a1';
 const command = (date = '2026-01-20') => ({
@@ -42,4 +42,10 @@ Deno.test('FR-MJE-116 an unknown status or a missing ref is refused; an RPC erro
   await assertRejects(() => writer.upsert(rig().ctx, { id: ID, status: 'posted', posted_date: '2026-01-20' }, command()), Error);
   await assertRejects(() => writer.upsert(rig({ message: 'boom', code: 'P0001' }).ctx,
     { id: ID, status: 'posted', external_record_id: 'account.move:1', posted_date: '2026-01-20' }, command()), Error, 'boom');
+});
+
+Deno.test('a journal push shows held for a hold, a missing ERP company or an unusable binding; refused for ERPNext\'s rejection; nothing for a transient failure', () => {
+  assertEquals(['command-held', 'config-rejected', 'erp-company-unset'].map(journalPushStatus), ['held', 'held', 'held']);
+  assertEquals(journalPushStatus('commit-rejected'), 'refused');
+  assertEquals([journalPushStatus('external-unreachable'), journalPushStatus(undefined)], [null, null]);
 });

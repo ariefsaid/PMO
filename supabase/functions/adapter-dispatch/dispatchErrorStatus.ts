@@ -32,6 +32,8 @@ const BUSINESS_REJECTION_CODES: readonly string[] = [
   'stock-command-refused',
   // the erpnext binding itself is unusable (absent/never activated, version handshake mismatch)
   'config-rejected',
+  // the binding names no ERP company: a well-formed command refused on the org's own setting (422, never the 500 fallback)
+  'erp-company-unset',
   // P3b timesheet push — the fail-closed ref pre-flight (dispatchFactory.ts `resolveTimesheetRefs`)
   'cross-org-link-rejected',
   'employee-unlinked',

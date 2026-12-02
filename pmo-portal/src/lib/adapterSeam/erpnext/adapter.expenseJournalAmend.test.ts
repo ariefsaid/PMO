@@ -18,7 +18,7 @@ describe('expense journal amend (AC-EXP-112)', () => {
     const adapter = createErpAdapter({
       client: { fetchImpl: vi.fn(fetchImpl) as unknown as typeof fetch, apiKey: 'k', apiSecret: 's', baseUrl: 'https://erp.example.test' },
       doctypeBodies: DOCTYPE_BODIES,
-      ctx: { refs: {}, config: {} },
+      ctx: { refs: {}, config: { company: 'PMO Smoke Co' } },
     });
     await adapter.commit({
       domain: 'expenses',

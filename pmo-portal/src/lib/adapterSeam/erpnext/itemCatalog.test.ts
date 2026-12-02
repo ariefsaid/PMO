@@ -108,7 +108,7 @@ describe('ERP item authoring', () => {
   it('omits descriptions that were not authored (legacy body shape)', () => {
     expect(
       siToBody({ id: 'test', items: [{ item_code: 'ITEM-TEST', qty: 1, rate: 10 }] }, ctx),
-    ).toEqual({ customer: 'CUSTOMER-TEST', items: [{ item_code: 'ITEM-TEST', qty: 1, rate: 10 }] });
+    ).toEqual({ company: 'PMO Smoke Co', customer: 'CUSTOMER-TEST', items: [{ item_code: 'ITEM-TEST', qty: 1, rate: 10 }] });
   });
 
   it('reads every catalog page without truncating the picker', async () => {

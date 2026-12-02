@@ -33,6 +33,13 @@ export const accountingWriter: ReadModelWriter = {
   },
 };
 
+/** What a failed journal push shows: Needs a check (held) or Refused; a transient failure shows neither (it can be sent again).
+ *  `erp-company-unset` is the org's own setting, so it holds for a person rather than reading as ERPNext's refusal. */
+export function journalPushStatus(code: string | undefined): 'held' | 'refused' | null {
+  if (code === 'command-held' || code === 'config-rejected' || code === 'erp-company-unset') return 'held';
+  return code === 'commit-rejected' ? 'refused' : null;
+}
+
 /** The hold/refusal half: a `command-held` answer (read-back mismatch, inconclusive probe) shows Needs a check. */
 export async function recordJournalHold(
   serviceClient: { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ error: { message: string; code?: string } | null }> },

@@ -37,6 +37,11 @@ describe('classifyMutationError friction capture', () => {
     expect(analytics.trackSaveFailed).toHaveBeenCalledWith('unclassified', 'classify', 'XX999', 'unknown');
   });
 
+  it('a push refused for the org\'s missing ERP company keeps its own bounded reason_code (not "other")', () => {
+    classifyMutationError({ code: 'erp-company-unset', message: 'Purchase Order: set the ERP company in Administration → Integrations' });
+    expect(analytics.trackSaveFailed.mock.calls[0]![2]).toBe('erp-company-unset');
+  });
+
   it('AC-PHG-010: caller context is forwarded when supplied', () => {
     classifyMutationError({ code: '23503', message: 'in use' }, undefined, { module: 'companies', operation: 'delete' });
     expect(analytics.trackSaveFailed).toHaveBeenCalledWith('in_use', 'delete', '23503', 'companies');

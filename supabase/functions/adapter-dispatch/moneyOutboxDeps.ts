@@ -399,8 +399,14 @@ export function createDbMoneyOutboxDeps(opts: DbMoneyOutboxDepsOpts): DispatchMo
 
     reissueOnInconclusiveAbsence: opts.reissueOnInconclusiveAbsence ?? true,
 
-    async markOutboxFailed(id, lastError, claimGeneration, terminalCaptured) {
-      if (terminalCaptured) {
+    async markOutboxFailed(id, lastError, claimGeneration, terminal) {
+      if (terminal === 'setup-refusal') {
+        // 2960: failed with the automatic attempts spent — the sweep never re-drives a refusal only a person can fix.
+        const n = await callCountRpc(serviceClient, 'fail_outbox_setup_refusal', { p_id: id, p_generation: claimGeneration, p_error: lastError });
+        if (n === 1) outcome(id, 'failed', stableOutcomeCode(lastError));
+        return n;
+      }
+      if (terminal === true) {
         const n = await callCountRpc(serviceClient, 'fail_captured_invoice_payment', { p_id: id, p_generation: claimGeneration });
         if (n === 1) outcome(id, 'failed', 'captured_invoice_payment_rejected');
         return n;

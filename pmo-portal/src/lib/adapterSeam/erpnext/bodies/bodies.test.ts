@@ -38,7 +38,7 @@ describe('ERP tax ownership', () => {
       tax_rate: 12, tax_amount: 110, tax_base_numerator: 11, tax_base_denominator: 12,
       tax_template: 'PMO-supplied value must not override ERP configuration' });
     expect(siToBody(record, { ...CTX, refs: { customer: 'Customer' } })).toEqual({
-      customer: 'Customer', items: [{ item_code: 'ITEM', qty: 1, rate: 1000 }],
+      company: 'PMO Smoke Co', customer: 'Customer', items: [{ item_code: 'ITEM', qty: 1, rate: 1000 }],
     });
     expect(piToBody(record, CTX)).toEqual({
       company: 'PMO Smoke Co', supplier: 'Spike Supplier', items: [{ item_code: 'ITEM', qty: 1, rate: 1000 }],
@@ -119,6 +119,7 @@ describe('erpnext/bodies — R9-frozen toBody', () => {
       CTX,
     );
     expect(body).toEqual({
+      company: 'PMO Smoke Co',
       payment_type: 'Pay',
       party_type: 'Supplier',
       party: 'Spike Supplier',
@@ -137,6 +138,7 @@ describe('erpnext/bodies — R9-frozen toBody', () => {
   it('AC-VPAY-002 the body always carries payment_type/party_type/party/amounts/accounts/posting_date/reference_date', () => {
     const body = peToBody(rec({ paid_amount: 1090000, date: '2026-10-08' }), CTX) as Record<string, unknown>;
     expect(body).toEqual({
+      company: 'PMO Smoke Co',
       payment_type: 'Pay',
       party_type: 'Supplier',
       party: 'Spike Supplier', // ctx.refs.supplier — resolved server-side (Task 2), never from the payload
@@ -267,18 +269,20 @@ describe('erpnext/bodies — R9-frozen toBody', () => {
     });
   });
 
-  it('FR-ENA-111 rfq.ts: supplier + item rows, with the binding config default_warehouse/default_uom + a hardcoded conversion_factor:1 per item + a hardcoded message_for_supplier (live-bench finding, task 6.4 fix-round: RFQ, unlike MR, does not server-default a warehouse — "Warehouse is mandatory for stock Item" — nor conversion_factor — "Conversion Factor is mandatory" — nor uom — "Value missing for: UOM" — nor message_for_supplier — "Value missing for Request for Quotation: Message for Supplier" — otherwise)', () => {
+  it('FR-ENA-111 rfq.ts: company from the binding + supplier + item rows, with the binding config default_warehouse/default_uom + a hardcoded conversion_factor:1 per item + a hardcoded message_for_supplier (live-bench finding, task 6.4 fix-round: RFQ, unlike MR, does not server-default a warehouse — "Warehouse is mandatory for stock Item" — nor conversion_factor — "Conversion Factor is mandatory" — nor uom — "Value missing for: UOM" — nor message_for_supplier — "Value missing for Request for Quotation: Message for Supplier" — otherwise)', () => {
     const body = rfqToBody(rec({ items: [{ item_code: 'SPIKE-ITEM-1', qty: 5, schedule_date: '2026-07-25' }] }), CTX);
     expect(body).toEqual({
+      company: 'PMO Smoke Co',
       suppliers: [{ supplier: 'Spike Supplier' }],
       message_for_supplier: 'Please submit your quotation.',
       items: [{ item_code: 'SPIKE-ITEM-1', qty: 5, schedule_date: '2026-07-25', conversion_factor: 1, warehouse: 'Stores - PSC', uom: 'Nos' }],
     });
   });
 
-  it('FR-ENA-112 supplierQuotation.ts: supplier + item rows', () => {
+  it('FR-ENA-112 supplierQuotation.ts: company from the binding + supplier + item rows', () => {
     const body = supplierQuotationToBody(rec({ items: [{ item_code: 'SPIKE-ITEM-1', qty: 5, rate: 42000 }] }), CTX);
     expect(body).toEqual({
+      company: 'PMO Smoke Co',
       supplier: 'Spike Supplier',
       items: [{ item_code: 'SPIKE-ITEM-1', qty: 5, rate: 42000 }],
     });

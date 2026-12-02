@@ -10,6 +10,7 @@ Deno.test('stableOutcomeCode keeps a code token and never ERP text', () => {
   assertEquals(stableOutcomeCode('commit-rejected: ACC-SINV-0001 invalid'), 'commit-rejected');
   assertEquals(stableOutcomeCode('destination_not_permitted: host not allowed'), 'destination_not_permitted');
   assertEquals(stableOutcomeCode('recovery-probe-failed: x'), 'recovery-probe-failed');
+  assertEquals(stableOutcomeCode('erp-company-unset: Timesheet: set the ERP company'), 'erp-company-unset');
   // a lowercase word is not a known code: it must not leave the edge
   assertEquals(stableOutcomeCode('acme-holdings: wrong'), 'unclassified');
   assertEquals(stableOutcomeCode('pt-contoh: wrong'), 'unclassified');
