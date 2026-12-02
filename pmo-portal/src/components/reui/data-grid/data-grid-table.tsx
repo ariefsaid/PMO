@@ -1421,6 +1421,7 @@ function DataGridTableHeadRowCell<TData extends object>({
       // pmo: the header's name is its title, never the resize handle's label inside it.
       aria-label={column.columnDef.meta?.headerAriaLabel ?? column.columnDef.meta?.headerTitle}
       data-col-id={column.id}
+      data-col-key={column.id} // pmo: the hand-built table's header key, read by list tests and the layout proof
       data-header-id={header.id}
       // TanStack's header.depth runs 1 to n; the row's depth is 0-based.
       data-header-depth={header.headerGroup?.depth}
