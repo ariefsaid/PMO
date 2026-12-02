@@ -546,7 +546,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           aria-current={active ? 'page' : undefined}
           className={cn(
             NAV_LINK_BASE,
-            active ? 'bg-nav-selected-surface font-semibold text-nav-active-text' : 'text-foreground hover:bg-surface-hover',
+            active ? 'bg-nav-selected-surface text-nav-active-text' : 'text-foreground hover:bg-surface-hover',
           )}
         >
           <Icon name={item.icon} />
@@ -568,7 +568,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           className={cn(
             NAV_LINK_BASE,
             overrideActive
-              ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
+              ? 'bg-nav-selected-surface text-nav-active-text'
               : 'text-foreground hover:bg-surface-hover',
           )}
         >
@@ -591,7 +591,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           onFocus={onFinanceFocus}
           onBlur={onFinanceBlur}
           aria-current="page"
-          className={cn(NAV_LINK_BASE, 'bg-nav-selected-surface font-semibold text-nav-active-text')}
+          className={cn(NAV_LINK_BASE, 'bg-nav-selected-surface text-nav-active-text')}
         >
           <Icon name={item.icon} />
           {renderLabel(item)}
@@ -615,7 +615,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           return cn(
             NAV_LINK_BASE,
             active
-              ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
+              ? 'bg-nav-selected-surface text-nav-active-text'
               : 'text-foreground hover:bg-surface-hover',
           );
         }}
@@ -637,20 +637,20 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
 
   return (
     <aside
-      className="flex min-h-0 flex-col border-r border-border bg-[hsl(var(--surface-panel))]"
+      className="flex min-h-0 flex-col border-r border-border bg-nav-surface"
       style={{ gridArea: 'rail' }}
     >
       <div
-        className="flex flex-shrink-0 items-center gap-2.5 border-b border-border px-4"
+        className="flex flex-shrink-0 items-center gap-2.5 px-4"
         style={{ height: 'var(--header-h)' }}
       >
         <span
-          className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-primary text-sm font-bold text-primary-foreground"
+          className="grid size-7 shrink-0 place-items-center rounded-lg bg-foreground text-sm font-semibold text-background"
           aria-hidden
         >
           P
         </span>
-        <span className="text-group font-bold tracking-[-0.01em]">PMO Portal{/* i18n-exempt: PMO brand name stays verbatim */}</span>
+        <span className="text-control font-semibold">PMO Portal{/* i18n-exempt: PMO brand name stays verbatim */}</span>
         {inDrawer && onNavigate && (
           <button
             type="button"
@@ -671,7 +671,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         onFocusCapture={preloadFromEvent}
       >
         {items.filter((item) => item.to === '/approvals').map((item) => (
-          <div key={item.to} data-rail-pinned-approvals className={cn('shrink-0 border-b border-border p-2.5', inDrawer && 'pt-4')}>
+          <div key={item.to} data-rail-pinned-approvals className={cn('shrink-0 p-2.5 pb-0', inDrawer && 'pt-4')}>
             {renderItem(item)}
           </div>
         ))}
@@ -684,7 +684,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
                 to="/administration/people"
                 onClick={onNavigate}
                 className={({ isActive }: { isActive: boolean }) =>
-                  cn(NAV_LINK_BASE, isActive ? 'bg-nav-selected-surface font-semibold text-nav-active-text' : 'text-foreground hover:bg-surface-hover')}
+                  cn(NAV_LINK_BASE, isActive ? 'bg-nav-selected-surface text-nav-active-text' : 'text-foreground hover:bg-surface-hover')}
               >
                 <Icon name="user" />
                 <span>{t('administration:people.navLabel', 'People')}</span>
@@ -705,7 +705,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
                     aria-controls={groupId}
                     onClick={() => toggleGroup(group)}
                     className={cn(
-                      'touch-target sticky top-0 z-10 flex min-h-11 w-full items-center gap-2 rounded-md bg-card px-2.5 text-left text-control font-normal text-muted-foreground hover:bg-surface-hover',
+                      'touch-target sticky top-0 z-10 mt-3 flex min-h-8 w-full items-center gap-2 rounded-md bg-nav-surface px-2.5 text-left text-control font-normal text-muted-foreground hover:bg-surface-hover',
                       'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:hover:bg-transparent',
                     )}
                   >
@@ -732,7 +732,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
                         className={({ isActive }: { isActive: boolean }) =>
                           cn(
                             'touch-target flex min-h-11 w-full items-center rounded-md px-2 text-control',
-                            isActive ? 'bg-nav-selected-surface font-semibold text-nav-active-text' : 'text-foreground hover:bg-surface-hover',
+                            isActive ? 'bg-nav-selected-surface text-nav-active-text' : 'text-foreground hover:bg-surface-hover',
                           )
                         }
                       >
@@ -755,7 +755,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
           Not a NavLink (routes nowhere) — a <button> with aria-pressed (toggle
           semantics). Placed above the Administration footer. */}
       {agentAssistantEnabled && (
-        <div className="flex-shrink-0 border-t border-border p-2.5">
+        <div className="flex-shrink-0 px-2.5 py-1">
           <button
             type="button"
             aria-pressed={assistantPanelOpen ?? false}
@@ -772,7 +772,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       )}
 
       {(role === UserRole.Executive || role === UserRole.Finance || role === UserRole.Admin || role === UserRole.ProjectManager || holdsPersonDocuments || isOperator) && (
-        <div className="flex-shrink-0 border-t border-border p-2.5">
+        <div className="flex-shrink-0 px-2.5 py-1">
           <NavLink
             to={role === UserRole.Finance ? '/administration/exchange-rates' : role === UserRole.ProjectManager || (holdsPersonDocuments && role === UserRole.Engineer) ? '/administration/people' : '/administration'}
             onClick={onNavigate}
@@ -780,7 +780,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
               cn(
                 NAV_LINK_BASE,
                 (isActive || location.pathname.startsWith('/master-data/'))
-                  ? 'bg-nav-selected-surface font-semibold text-nav-active-text'
+                  ? 'bg-nav-selected-surface text-nav-active-text'
                   : 'text-foreground hover:bg-surface-hover',
               )
             }
@@ -791,7 +791,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
         </div>
       )}
       {operatorAccessError && role !== UserRole.Executive && role !== UserRole.Admin && !isOperator && (
-        <div className="flex-shrink-0 border-t border-border p-2.5">
+        <div className="flex-shrink-0 px-2.5 py-1">
           <NavLink
             to="/administration/users"
             onClick={onNavigate}
@@ -806,7 +806,7 @@ const RailContent: React.FC<RailProps & { hasEligibleTimesheets?: boolean }> = (
       {/* Build version — a quiet sidebar footer. Moved here from a fixed bottom-left
           corner overlay that collided with this very nav; in normal flow it sits cleanly
           at the sidebar foot. Always visible, incl. prod (ADR-0042 §4). */}
-      <div className="flex-shrink-0 border-t border-border px-4 py-2">
+      <div className="flex-shrink-0 px-4 py-2">
         <AppVersion />
       </div>
     </aside>

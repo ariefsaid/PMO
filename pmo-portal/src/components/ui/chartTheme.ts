@@ -15,7 +15,8 @@ export const chartTheme = {
   grid: 'hsl(var(--border))',
   /** Semantic series, derived from brand + status tokens. */
   series: {
-    primary: 'hsl(var(--primary))',
+    // Data marks take the library's chart blue; the brand colour stays on actions.
+    primary: 'hsl(var(--chart-1))',
     success: 'hsl(var(--success))',
     warning: 'hsl(var(--warning))',
     destructive: 'hsl(var(--destructive))',

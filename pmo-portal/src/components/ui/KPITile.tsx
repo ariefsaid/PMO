@@ -21,6 +21,14 @@ const TONE_CLASS: Record<KPITone, string> = {
   red: 'bg-destructive/[0.12] text-destructive',
   green: 'bg-success/[0.13] text-success',
 };
+/** A stat tile's solid icon tile (the vendored library's stat card): a filled square, the icon in white. */
+const SOLID_TONE_CLASS: Record<KPITone, string> = {
+  blue: 'bg-[hsl(var(--chart-1))] text-white',
+  violet: 'bg-[hsl(var(--chart-4))] text-white',
+  amber: 'bg-warning text-card',
+  red: 'bg-destructive text-card',
+  green: 'bg-success text-card',
+};
 
 /** @deprecated A second line on a tile. A tile has ONE caption: pass `caption`. */
 export interface KPIDelta {
@@ -90,12 +98,20 @@ export interface KPITileProps {
 /** Inside a KPIRow the tiles become cells of one joined strip: no own frame, no decorative icon tile. */
 /** The tile's one caption: a single truncated line, or (wrap) shown whole. */
 const UNBREAKABLE = /(≈ IDR [\d.,]+ \([^)]*\)|≈ IDR [\d.,]+|\([^)]*\))/;
-const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; action?: { to: string; label: string } }> = ({ children, wrap, note, action }) => {
+const Caption: React.FC<{ children: string; wrap?: boolean; chip?: boolean; note?: string; action?: { to: string; label: string } }> = ({ children, wrap, chip, note, action }) => {
   const tail = (
     <>
       {note && <span className="sr-only">{` (${note})`}</span>}
       {action && <>{' · '}<Link to={action.to} className="pointer-events-auto font-medium text-primary-text underline-offset-4 hover:underline">{action.label}</Link></>}
     </>
+  );
+  // In a stat tile the context figure is a quiet chip under the value, as in the vendored library's stat cards.
+  if (chip) return (
+    <div className="mt-auto min-w-0">
+      <span className="inline-flex max-w-full items-center rounded-md border border-border bg-muted px-2 text-control text-muted-foreground">
+        <span className={wrap ? "break-words" : "truncate"} title={wrap ? undefined : children}>{children}</span>{tail}
+      </span>
+    </div>
   );
   return wrap ? (
     // A phone has no hover: a caption that carries a fact is shown whole, never cut to a title.
@@ -159,7 +175,7 @@ export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label
       aria-label={ariaLabel}
       className={cn(
         'grid min-w-0 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
-        well ? 'panel-well' : 'gap-px overflow-hidden rounded-lg border border-border bg-border [&>*]:bg-card',
+        well ? 'gap-[var(--space-panel-gap)]' : 'gap-px overflow-hidden rounded-lg border border-border bg-border [&>*]:bg-card',
         (panelInset || well) && 'min-[900px]:grid-rows-[auto_auto_auto]',
         layoutClass(layout, React.Children.toArray(children).length),
         className,
@@ -232,8 +248,8 @@ export function KPITile({
         className={cn(
           'grid shrink-0 place-items-center [&_svg]:size-4',
           // In a well on a phone the label takes the tile's whole width (a long label beside the icon ran to three lines).
-          well ? 'size-8 rounded-md max-sm:hidden' : 'size-[30px] rounded-lg',
-          TONE_CLASS[tone]
+          well ? 'size-9 rounded-lg max-sm:hidden [&_svg]:size-[18px]' : 'size-[30px] rounded-lg',
+          well ? SOLID_TONE_CLASS[tone] : TONE_CLASS[tone]
         )}
       >
         <Icon name={icon} />
@@ -273,14 +289,14 @@ export function KPITile({
             <div
               className={cn(
                 FIGURE_LINE_CLASS,
-                well ? 'text-page font-semibold tracking-[-0.01em]' : 'text-metric font-semibold tracking-[-0.02em]',
+                well ? 'text-page font-semibold tracking-[-0.02em]' : 'text-metric font-semibold tracking-[-0.02em]',
                 negative ? 'text-destructive' : 'text-foreground'
               )}
             >
               <FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} />
             </div>
           )}
-          {caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
+          {caption && !error && <Caption chip={well} wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
         </div>
       </div>
     );
@@ -296,7 +312,7 @@ export function KPITile({
         <div
           className={cn(
             FIGURE_LINE_CLASS,
-                well ? 'text-page font-semibold tracking-[-0.01em]' : 'text-metric font-semibold tracking-[-0.02em]',
+                well ? 'text-page font-semibold tracking-[-0.02em]' : 'text-metric font-semibold tracking-[-0.02em]',
             negative ? 'text-destructive' : 'text-foreground'
           )}
         >
@@ -304,7 +320,7 @@ export function KPITile({
         </div>
       )}
 
-      {caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
+      {caption && !error && <Caption chip={well} wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
     </div>
   );
 }

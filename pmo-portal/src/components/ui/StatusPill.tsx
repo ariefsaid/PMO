@@ -83,7 +83,8 @@ const PillBody: React.FC<StatusPillBase & { variant: StatusVariant; children: Re
   return (
     <span
       className={cn(
-        'inline-flex h-auto min-h-6 items-center rounded-full px-2 text-control font-normal',
+        // The vendored library's badge: a small rounded box, its own tint, a hairline in the label's own colour.
+        'inline-flex h-auto min-h-6 items-center rounded-md border border-[color-mix(in_oklab,currentColor_22%,transparent)] px-2 text-control font-medium',
         s.surfaceCls,
         'min-w-0 max-w-full',
         !wrap && 'whitespace-nowrap',

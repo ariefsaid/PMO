@@ -14,12 +14,12 @@
     <!-- Security L1: caps the Referer header on outbound links (e.g. from the auth pages) so a
          recovery/invite token never leaks in the URL's query/hash to a third-party origin. -->
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <!-- Hanken Grotesk variable webfont (owner decision 2026-10-29; self-hosting posture from
+    <!-- Inter variable webfont (library-look redesign 2026-12-02; self-hosting posture from
          ADR-0068/IMPORTANT-7) — the @font-face rules + files live in index.css / public/fonts/,
          NOT a Google Fonts CDN link. Do not re-add a fonts.googleapis.com/fonts.gstatic.com <link>
          here: it makes an uncontrolled third-party request on every page load, including /privacy,
          before any consent choice and regardless of analytics opt-out (AC-CON-012). -->
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/HankenGrotesk-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/Inter-latin.woff2" crossorigin />
     <title>PMO Portal</title>
     <!-- No-flash theme bootstrap (F2): apply the persisted / prefers-color-scheme
          theme BEFORE first paint so the canvas never flashes the wrong scheme.

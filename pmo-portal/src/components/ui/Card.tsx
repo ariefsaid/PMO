@@ -49,15 +49,6 @@ export const Card: React.FC<CardProps> = ({
   </div>
 );
 
-/**
- * A well: a tinted band with its own frame holding related panels (each a `Card`), 4px apart, so a group of cards
- * reads as one group. `growLast`: the last card takes the well's remaining height (a column that ends level).
- * Below 900px the frame dissolves and its cards join the one column, so every card keeps the page's phone edge.
- */
-export const Well: React.FC<React.HTMLAttributes<HTMLDivElement> & { growLast?: boolean }> = ({ growLast = false, className, ...rest }) => (
-  <div data-card-surface="well" className={cn('panel-well max-[899px]:contents', growLast && '[&>:last-child]:flex-1', className)} {...rest} />
-);
-
 export type CardHeadingLevel = 2 | 3 | 4 | 5 | 6;
 type CardHeadProps = Omit<React.HTMLAttributes<HTMLHeadingElement>, 'aria-level'> & {
   level?: CardHeadingLevel;
@@ -69,6 +60,8 @@ type CardHeadProps = Omit<React.HTMLAttributes<HTMLHeadingElement>, 'aria-level'
    * `className` styles the header row (wrapper); `ref`/`id`/`tabIndex`/aria props go to the heading.
    */
   actions?: React.ReactNode;
+  /** A small badge beside the title (a count, a state), outside the heading's accessible name. */
+  badge?: React.ReactNode;
 };
 
 export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
@@ -77,6 +70,7 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
   className,
   children,
   actions,
+  badge,
   ...rest
 }, ref) => {
   const Heading = `h${level}` as const;
@@ -88,13 +82,16 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
       className={cn('flex items-start flex-wrap gap-2 px-[var(--panel-inset)] py-4 [&+*]:pt-0', className)}
     >
       <div className="min-w-0 flex-1 basis-40">
-        <Heading
-          ref={ref}
-          className="flex min-w-0 items-center gap-2 text-group font-semibold text-foreground"
-          {...rest}
-        >
-          {children}
-        </Heading>
+        <div className="flex min-w-0 items-center gap-2">
+          <Heading
+            ref={ref}
+            className="flex min-w-0 items-center gap-2 text-group font-semibold text-foreground"
+            {...rest}
+          >
+            {children}
+          </Heading>
+          {badge != null && badge !== false && badge}
+        </div>
         {subline != null && <p className="mt-1 text-control font-normal text-muted-foreground">{subline}</p>}
       </div>
       {actions != null && actions !== false && (

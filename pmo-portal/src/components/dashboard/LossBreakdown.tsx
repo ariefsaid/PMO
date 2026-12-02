@@ -41,7 +41,7 @@ export const LossBreakdown: React.FC<{ range: WinRateRange; /** Inside its own c
                     </span>
                   </div>
                   <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-secondary">
-                    <span className="block h-full rounded-full bg-primary" style={{ width: `${(total / max) * 100}%` }} />
+                    <span className="block h-full rounded-full bg-chart-1" style={{ width: `${(total / max) * 100}%` }} />
                   </span>
                 </li>
               );

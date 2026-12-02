@@ -1,3 +1,4 @@
+import { chartTheme } from '../chartTheme';
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { Funnel } from '../Funnel';
@@ -19,9 +20,9 @@ describe('Funnel bars (AC-RD-SALES-001)', () => {
     );
     const bars = Array.from(container.querySelectorAll('[data-funnel-stage-bar]'));
     expect(bars).toHaveLength(3);
-    expect(fill(bars[0])).toBe('hsl(var(--primary))');
-    expect(fill(bars[1])).toBe('hsl(var(--primary))');
-    expect(fill(bars[2])).toBe('hsl(var(--primary))');
+    expect(fill(bars[0])).toBe(chartTheme.series.primary);
+    expect(fill(bars[1])).toBe(chartTheme.series.primary);
+    expect(fill(bars[2])).toBe(chartTheme.series.primary);
   });
 
   it('AC-RD-SALES-001 keeps an explicit per-stage bar colour override', () => {

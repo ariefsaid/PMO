@@ -3,13 +3,13 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/ui/Button';
 import { cn } from '@/src/components/ui/cn';
-import { Card, CardHead, CardPad, Well } from '@/src/components/ui/Card';
+import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
 import { CardLink, CardLinkChevron, cardLinkClass } from '@/src/components/ui/CardLink';
 import { Cluster, DashboardGrid, GridCell, Split, Stack } from '@/src/components/ui/Layout';
 import { DataTable, type Column } from '@/src/components/ui/DataTable';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { Icon, type IconName } from '@/src/components/ui/icons';
-import { KPIRow, KPITile, KPITileError } from '@/src/components/ui/KPITile';
+import { KPIRow, KPITile, KPITileError, type KPITone } from '@/src/components/ui/KPITile';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { LateText } from '@/src/components/ui/LateText';
 import { isMostUrgentLateRow } from '@/src/components/ui/lateTextRows';
@@ -70,6 +70,11 @@ const MARGIN_HINT_KEY = 'pmo.home.marginTile';
 const FIGURE_ICON: Record<string, IconName> = {
   'contract-on-hand': 'file', invoiced: 'invoices', collected: 'payments', 'left-to-bill': 'clock',
   'billed-margin': 'chart-column', 'owed-clients': 'dollar', 'supplier-payables': 'cart',
+};
+/** Each figure's solid icon tile colour in the stat row, so the tiles read apart at a glance. */
+const FIGURE_TONE: Record<string, KPITone> = {
+  'contract-on-hand': 'blue', invoiced: 'violet', collected: 'green', 'left-to-bill': 'amber',
+  'billed-margin': 'blue', 'owed-clients': 'red', 'supplier-payables': 'violet',
 };
 /** The order of "waits on you" rows per role (a row is drawn only when its count is above zero). */
 const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
@@ -244,7 +249,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     }
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
-    return <KPITile key={figure.id} icon={FIGURE_ICON[figure.id] ?? 'grid'} tone="blue" label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
+    return <KPITile key={figure.id} icon={FIGURE_ICON[figure.id] ?? 'grid'} tone={FIGURE_TONE[figure.id] ?? 'blue'} label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
   };
 
   const supplier = todayFigure('supplier-payables');
@@ -520,45 +525,33 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               <FigureHiddenLine compact />
             </Cluster>
           </Stack>
-          {/* One 12-column grid; below 900px one column, ordered: waits, health, figures, owed, billing, then the rest. */}
+          {/* One 12-column grid; below 900px one column, ordered: waits, health, figures, owed, billing, then the rest.
+              Every card stands on its own (the vendored library's dashboards): no wells, no nested frames. */}
           <DashboardGrid data-testid="home-grid">
-            {/* The lead block answers "what needs me now": the whole width, the waiting total as its figure. */}
-            <GridCell phoneOrder={1}><Well>{waits}</Well></GridCell>
-            {/* "Is the portfolio healthy": project health beside the money position; both columns end on content. */}
-            <GridCell span="half" fill phoneOrder={2}><Well growLast>{healthCard}</Well></GridCell>
-            {/* Every card ends on its content: the money well is as tall as its three cards, never stretched to Project health. */}
-            {/* The money position is one group: one well, its cards 4px apart. On a phone the well dissolves and each card
-                takes its own place in the one column. */}
+            {/* The first row is the figures, one stat tile each, ending together. */}
+            <GridCell ref={bandRef} phoneOrder={3}>{band}</GridCell>
+            {/* What needs me now, beside whether the portfolio is healthy: both lists one line per item. */}
+            <GridCell span="half" fill phoneOrder={1}>{waits}</GridCell>
+            <GridCell span="half" fill phoneOrder={2}>{healthCard}</GridCell>
+            <GridCell span="half" fill phoneOrder={4}>{owedCard}</GridCell>
             {finance ? (
-              // Finance has no purchasing: its figures, two by two, fill the column under the money position, so the
-              // column ends level with Project health instead of leaving a hole beside it.
-              <GridCell span="half" stack phoneContents>
-                <GridCell phoneOrder={4}>{owedCard}</GridCell>
-                <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
-                <GridCell ref={bandRef} phoneOrder={3}>{tilesRow('pairs', bandTiles)}</GridCell>
-              </GridCell>
+              <GridCell ref={workInHandRef} span="half" fill phoneOrder={7}>{workInHand}</GridCell>
             ) : (
-              <GridCell span="half" phoneContents>
-                <Well>
-                  <GridCell phoneOrder={4}>{owedCard}</GridCell>
-                  <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
-                  <GridCell phoneOrder={8}>{purchasing}</GridCell>
-                </Well>
+              <GridCell span="half" stack phoneContents>
+                <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
+                <GridCell phoneOrder={8}>{purchasing}</GridCell>
               </GridCell>
             )}
-            {!finance && <GridCell ref={bandRef} phoneOrder={3}>{band}</GridCell>}
-            <GridCell ref={billingRef} phoneOrder={5}><Well>{billingCard}</Well></GridCell>
+            <GridCell ref={billingRef} phoneOrder={5}>{billingCard}</GridCell>
             {finance ? (
               <>
-                <GridCell phoneOrder={6}><Well>{overdueCard}</Well></GridCell>
-                <GridCell ref={readyRef} phoneOrder={7}><Well>{readyCard}</Well></GridCell>
+                <GridCell phoneOrder={6}>{overdueCard}</GridCell>
+                <GridCell ref={readyRef} phoneOrder={7}>{readyCard}</GridCell>
               </>
             ) : (
               <GridCell ref={salesRef} phoneOrder={6}>
-                <Well>
-                  <SalesOverviewCard wide readsEnabled={salesReads} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
+                <SalesOverviewCard wide readsEnabled={salesReads} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
                   aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} enabled={salesReads} />} />
-                </Well>
               </GridCell>
             )}
             {/* Open work orders: a list when there are some, one quiet line when there are none. */}

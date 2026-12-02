@@ -258,15 +258,16 @@ describe('company figures honesty (AC-IXD-DASH-002, mixed currency)', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/projects');
   });
 
-  it('Project health names each non-zero need in words, overdue and late in red, approvals not; zero needs are not printed', () => {
+  it('Project health names each non-zero need in words, the worst one on its row in red; zero needs are not printed', () => {
     h.dash = { ...base, attention_projects: [attn('p1', 'Project One', { attention_signals: 2, overdue_items: 3, overdue_tasks: 2, overdue_milestones: 1, overdue_invoices: 3, waiting_approvals: 1 })] };
     renderExec();
-    const wrong = within(screen.getByTestId('project-health')).getByTestId('health-wrong');
-    expect(within(wrong).getByText('2 tasks overdue')).toHaveClass('text-destructive-text');
-    expect(within(wrong).getByText('1 phase late')).toHaveClass('text-destructive-text');
-    expect(within(wrong).getByText('3 invoices overdue')).toHaveClass('text-destructive-text');
-    expect(within(wrong).getByText('1 awaiting approval')).not.toHaveClass('text-destructive-text');
-    expect(wrong).not.toHaveTextContent(/0 invoices overdue/);
+    const health = screen.getByTestId('project-health');
+    const row = within(health).getByRole('link', { name: /Project One/ });
+    // Every non-zero need is read with the row (one line on screen; the rest on hover and read aloud).
+    expect(row).toHaveAccessibleName(/2 tasks overdue · 1 phase late · 3 invoices overdue · 1 awaiting approval/);
+    expect(within(health).getByTestId('health-wrong')).not.toHaveTextContent(/0 invoices overdue/);
+    // The worst need is the row's badge, in the overdue colour.
+    expect(within(row).getByText('2 tasks overdue', { selector: '[aria-hidden] *' }).closest('[aria-hidden]')).toHaveClass('bg-status-danger-surface');
   });
 
   it('F2: an overdue-task count that is unknown is never printed as 0', () => {

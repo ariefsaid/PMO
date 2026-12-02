@@ -34,8 +34,10 @@ export interface WaitRow {
 
 const Chevron = () => <Icon name="chev" className="size-4 shrink-0 text-muted-foreground" />;
 
-/** Waiting is marked, not painted: the card keeps the shared well surface and carries the warning colour on a thin leading edge. */
-const waitingEdge = 'shadow-[inset_3px_0_0_hsl(var(--warning))]';
+/** One line per item, as in the vendored library's lists: what, a coloured badge, the figure, the chevron. */
+export const ONE_LINE_ROW = 'grid min-h-10 grid-cols-[minmax(0,1fr)_auto_auto_1rem] items-center gap-x-3 py-2 text-foreground hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+const TONE_PILL: Record<DashTone, 'overdue' | 'warn' | 'neutral'> = { lost: 'overdue', warn: 'warn', neutral: 'neutral' };
 
 /**
  * "Waits on you": one row per kind of decision or exception, each a link to the fix. The first row is the
@@ -77,11 +79,11 @@ export const WaitsOnYou: React.FC<{
   // A band is one row wide on a desktop; on a phone its items stack, so the held state keeps that stacked height.
   const bandHold = band ? 'max-[899px]:min-h-[140px]' : undefined;
   return (
-    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', waitingEdge, className)}>
+    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', className)}>
       {/* The total sits under the title, outside the heading's name. Every item waiting (each approval, each invoice in a
           row), so it says "in all"; the header link and the summary count approvals alone. */}
-      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
-        subline={badge ? <WaitsTotal hero={hero} count={badge} text={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : undefined}>
+      <CardHead level={2} actions={actions} className="!flex-nowrap items-center [&>div:last-child]:shrink-0"
+        badge={badge ? <WaitsTotal count={badge} text={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : undefined}>
         <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
       </CardHead>
       <div className="flex flex-1 flex-col px-[var(--panel-inset)] pb-1">
@@ -90,7 +92,7 @@ export const WaitsOnYou: React.FC<{
             : rows.length === 0 && !lead ? <p className="py-2.5 text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>
               : hero ? (
                 // Two columns read row by row, so both end within one row of each other whatever the mix of items.
-                <ul className="grid gap-x-[var(--space-panel-gap)] min-[900px]:grid-cols-2 [&>li]:border-t [&>li]:border-border [&>li:first-child]:border-t-0 min-[900px]:[&>li:nth-child(2)]:border-t-0">
+                <ul className="divide-y divide-border">
                   {lead}
                   {rows.map((row) => <WaitItem key={row.id} row={row} />)}
                 </ul>
@@ -108,18 +110,10 @@ export const WaitsOnYou: React.FC<{
   );
 };
 
-/** The waiting total: a quiet line, or (hero) the number as the card's key figure with its words beside it. */
-const WaitsTotal: React.FC<{ hero: boolean; count: number; text: string }> = ({ hero, count, text }) => {
-  const base = 'whitespace-nowrap text-warning-foreground tabular';
-  if (!hero) return <span data-testid="waits-count" className={cn(base, 'inline-grid min-w-6 place-items-start align-middle text-control font-medium leading-6')}>{text}</span>;
-  // The words keep their language's order around the number ("12 items in all", "Total 12 item").
-  const [before, ...after] = text.split(String(count));
-  return (
-    <span data-testid="waits-count" className={cn(base, 'inline-block text-control font-medium')}>
-      {before}<span className="text-metric font-semibold leading-none">{count}</span>{after.join(String(count))}
-    </span>
-  );
-};
+/** The waiting total: an amber badge beside the title, outside the heading's accessible name. */
+const WaitsTotal: React.FC<{ count: number; text: string }> = ({ text }) => (
+  <StatusPill data-testid="waits-count" variant="warn" className="tabular">{text}</StatusPill>
+);
 
 /**
  * One row of "Waits on you", the same design as an approval item: what (the count in words, in the exception
@@ -142,14 +136,10 @@ const WaitItem: React.FC<{ row: WaitRow; band?: boolean }> = ({ row, band = fals
   </li>
 ) : (
   <li>
-    <Link
-      to={row.href}
-      className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 py-2.5 text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <span className="min-w-0">
-        <span className="block break-words text-control font-medium"><span className={cn('tabular', COUNT_TONE[row.tone])}>{row.count}</span> {row.label}</span>
-        {row.detail && <span className="block break-words text-control text-muted-foreground">{row.detail}</span>}
-      </span>
+    <Link to={row.href} title={row.detail} className={ONE_LINE_ROW}>
+      {/* Read as before: the count, what it counts, its one fact. On screen the count is the badge. */}
+      <span className="min-w-0 truncate text-control font-medium"><span className="sr-only">{row.count} {row.label}</span><span aria-hidden>{capitalize(row.label)}</span>{row.detail && <span className="sr-only">{` ${row.detail}`}</span>}</span>
+      <StatusPill aria-hidden variant={TONE_PILL[row.tone]} className="tabular">{row.count}</StatusPill>
       <span className="text-right text-control tabular">{row.amount}</span>
       <Chevron />
     </Link>

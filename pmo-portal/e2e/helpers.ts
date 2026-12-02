@@ -179,7 +179,7 @@ export async function openAppPath(page: Page, path: string) {
 /**
  * Wait for web fonts to settle before a spec MEASURES layout (#713).
  *
- * The app's Hanken Grotesk faces use `font-display: swap`: text is first laid out in the fallback
+ * The app's Inter faces use `font-display: swap`: text is first laid out in the fallback
  * face and re-laid-out when the webfont arrives, so a `boundingBox()` / `getBoundingClientRect()` /
  * `scrollWidth` read in that window can see a different text width than the settled page and flip a
  * result that sits at a column boundary. Call this AFTER the content under test is visible (a face

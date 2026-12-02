@@ -14,30 +14,26 @@
 @source not "./src/test";
 
 /* =============================================================================
-   Hanken Grotesk variable webfont — SELF-HOSTED (owner decision 2026-10-29,
-   "Go hanken"; replaces the Inter webfont from ADR-0068/IMPORTANT-7). Still zero
-   third-party font requests: files live at `public/fonts/` (served at `/fonts/*`
-   by Vite) and were pulled once from Google's own variable-font endpoint
-   (wght 100..900, so 400/500/600 all resolve from the SAME file) and committed
-   to the repo beside the OFL licence text (`HankenGrotesk-OFL.txt`). The browser
-   never contacts any font CDN at runtime (CSP). `latin` + `latin-ext` subsets
-   only — sufficient for this product UI.
+   Inter variable webfont, SELF-HOSTED (the vendored library's own face; replaces Hanken Grotesk,
+   2026-12-02 library-look redesign). Zero third-party font requests: files live at `public/fonts/`
+   (served at `/fonts/*`), pulled once from Google's variable-font endpoint (wght 100..900) and
+   committed beside the OFL licence text (`Inter-OFL.txt`). `latin` + `latin-ext` only.
    ============================================================================= */
 @font-face {
-  font-family: 'Hanken Grotesk';
+  font-family: 'Inter';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url('/fonts/HankenGrotesk-latin.woff2') format('woff2');
+  src: url('/fonts/Inter-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Hanken Grotesk';
+  font-family: 'Inter';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url('/fonts/HankenGrotesk-latin-ext.woff2') format('woff2');
+  src: url('/fonts/Inter-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
     U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
     U+2C60-2C7F, U+A720-A7FF;
@@ -52,26 +48,26 @@
   color-scheme: light;
 
   /* Surfaces and text */
-  --background: 210 40% 96.0784%;
+  --background: 0 0% 100%;
   --surface-canvas: var(--background);
   --surface-table-head: var(--card);
-  --foreground: 218.1818 12.3596% 17.451%;
+  --foreground: 0 0% 3.9%;
   --card: 0 0% 100%;
   --surface-panel: var(--card);
   --panel-border: var(--border);
-  --card-foreground: 218.1818 12.3596% 17.451%;
+  --card-foreground: 0 0% 3.9%;
   --popover: 0 0% 100%;
-  --popover-foreground: 218.1818 12.3596% 17.451%;
-  --secondary: 220 11.1111% 94.7059%;
+  --popover-foreground: 0 0% 3.9%;
+  --secondary: 0 0% 96.1%;
   /* Secondary copy uses the same AA-safe muted text tone everywhere. */
   --secondary-foreground: var(--muted-foreground);
-  --muted: 210 14.2857% 97.2549%;
+  --muted: 0 0% 96.1%;
   /* Neutral-800 keeps supporting text AA on pale secondary surfaces and chart overlays. */
-  --muted-foreground: 216 10% 40%;
+  --muted-foreground: 0 0% 40%;
   /* Non-text marks (status dots, bars, switch) keep their own grey so text grey moves text only. */
-  --mark-neutral: 216 12% 22%;
-  --accent: 210 14.2857% 97.2549%;
-  --accent-foreground: 218.1818 12.3596% 17.451%;
+  --mark-neutral: 0 0% 25%;
+  --accent: 0 0% 96.1%;
+  --accent-foreground: 0 0% 9%;
   --count-foreground: var(--muted-foreground);
 
   /* Action, focus, and navigation */
@@ -79,77 +75,77 @@
   --primary-foreground: 0 0% 100%;
   --primary-text: 230.8966 67.4419% 57.8431%;
   /* The selected navigation fill needs a darker label to retain text contrast. */
-  --nav-active-text: 230.8065 49.2063% 49.4118%;
+  --nav-active-text: 0 0% 3.9%;
   --ring: 230.8929 68.2927% 67.8431%;
   --primary-hover: 230.8065 49.2063% 49.4118%;
   --primary-pressed: 230.5714 49.2958% 27.8431%;
-  --nav-surface: 214.2857 41.1765% 93.3333%;
-  --nav-selected-surface: 230.9091 67.3469% 90.3922%;
+  --nav-surface: 0 0% 98%;
+  --nav-selected-surface: 0 0% 92.5%;
 
   /* Neutral interaction states */
-  --surface-hover: 210 14.2857% 97.2549%;
-  --surface-pressed: 220 11.1111% 94.7059%;
-  --surface-selected: 210 14.2857% 97.2549%;
-  --surface-disabled: 222.8571 10.7692% 12.7451% / 3.9216%;
-  --text-disabled: 222.8571 10.7692% 12.7451% / 32.1569%;
+  --surface-hover: 0 0% 96.1%;
+  --surface-pressed: 0 0% 92.5%;
+  --surface-selected: 0 0% 96.1%;
+  --surface-disabled: 0 0% 3.9% / 4%;
+  --text-disabled: 0 0% 3.9% / 35%;
 
   /* Borders and controls */
-  --border: 217.5 12.9032% 87.8431%;
-  --border-subtle: 220 11.1111% 94.7059%;
+  --border: 0 0% 89.8%;
+  --border-subtle: 0 0% 94%;
   --input: 0 0% 54.9%;
-  --input-subtle: 222.8571 10.7692% 12.7451% / 16.0784%;
+  --input-subtle: 0 0% 3.9% / 16%;
 
   /* Status and feedback */
-  --success: 155.1923 65% 31.3725%;
-  --success-text: 154.4828 64.4444% 26.4706%;
+  --success: 160 100% 30%;
+  --success-text: 163 94% 24%;
   --success-foreground: 0 0% 100%;
   /* Darker amber keeps warning markers/chart marks above 3:1 on light surfaces. */
-  --warning: 25.0286 87.0647% 39.4118%;
-  --warning-foreground: 25.2 87.2093% 33.7255%;
-  --warning-icon: 25.0286 87.0647% 39.4118%;
-  --destructive: 3.8028 57.2581% 48.6275%;
-  --destructive-solid: 3.8028 57.2581% 48.6275%;
-  --destructive-text: 3.9024 57.7465% 41.7647%;
+  --warning: 31 100% 42%;
+  --warning-foreground: 23 100% 31%;
+  --warning-icon: 31 100% 42%;
+  --destructive: 357 100% 45%;
+  --destructive-solid: 357 100% 45%;
+  --destructive-text: 358 100% 38%;
   --destructive-foreground: 0 0% 100%;
   --status-open-text: 230.8065 49.2063% 49.4118%;
-  --status-won-text: 154.4828 64.4444% 26.4706%;
-  --status-lost-text: 3.9024 57.7465% 41.7647%;
+  --status-won-text: 163 94% 24%;
+  --status-lost-text: 358 100% 38%;
   --status-violet-text: 250.7692 32.5% 47.0588%;
-  --status-neutral-surface: 220 11.1111% 94.7059%;
-  --status-success-surface: 154.2857 36.8421% 96.2745%;
-  --status-warning-surface: 46.875 88.8889% 92.9412%;
+  --status-neutral-surface: 0 0% 96.1%;
+  --status-success-surface: 152 81% 96%;
+  --status-warning-surface: 48 100% 96%;
   --waiting-surface: var(--status-warning-surface);
-  --status-danger-surface: 4 71.4286% 95.8824%;
+  --status-danger-surface: 0 86% 97%;
   --status-violet-surface: 250.9091 64.7059% 96.6667%;
   --violet: 250.5495 39.738% 55.098%;
-  --scrim: 217.5 18.6047% 16.8627%;
-  --scrim-alpha: 0.8;
-  --tooltip-muted: 217.5 12.9032% 87.8431%;
+  --scrim: 0 0% 3.9%;
+  --scrim-alpha: 0.5;
+  --tooltip-muted: 0 0% 83%;
 
   /* Chart channels */
-  --chart-1: 217.2067 81.7352% 57.0588%;
-  --chart-2: 173.617 80.5714% 34.3137%;
-  --chart-3: 250.0935 59.7765% 64.902%;
-  --chart-4: 25.1887 86.8852% 47.8431%;
-  --chart-5: 217.5 13.1148% 52.1569%;
-  --chart-6: 4 73.991% 56.2745%;
-  --chart-7: 83.913 80.2326% 33.7255%;
-  --chart-8: 292.2581 68.8889% 55.8824%;
+  --chart-1: 217 91% 60%;
+  --chart-2: 160 84% 39%;
+  --chart-3: 38 92% 50%;
+  --chart-4: 258 90% 66%;
+  --chart-5: 0 0% 64%;
+  --chart-6: 0 84% 60%;
+  --chart-7: 199 89% 48%;
+  --chart-8: 330 81% 60%;
   /* Status bars are data marks; solid fills keep the marks above 3:1 on cards. */
   --chart-status-fill-tint: 100%;
   /* Second neutral data-mark step (StackedBar). Opaque on purpose: a translucent fill reads
      as the card behind it (#ffffff) to a contrast probe, so its label ink is unmeasurable.
      Carries --background ink at 4.79:1 and clears 3:1 as a mark on cards. */
-  --chart-neutral-mid: 217.5 13.1148% 44%;
+  --chart-neutral-mid: 0 0% 45%;
 
   /* Dedicated shadow ink and elevation levels. Panels and sheets stay flat. */
-  --surface-shadow: 222.8571 10.7692% 12.7451% / 16.0784%;
+  --surface-shadow: 0 0% 3.9% / 10%;
   --shadow-xs: 0 2px 4px 0 hsl(var(--surface-shadow)), 0 0 2px 0 hsl(var(--surface-shadow));
   --shadow-sm: 0 10px 15px -3px hsl(var(--surface-shadow)), 0 4px 6px -2px hsl(var(--surface-shadow));
   --shadow-lg: 0 25px 30px -10px hsl(var(--scrim) / 16%), 0 15px 15px -10px hsl(var(--scrim) / 16%);
   --shadow-overlay: none;
 
-  /* Type scale: semantic roles share Hanken Grotesk and retain tabular figures. */
+  /* Type scale: semantic roles share Inter and retain tabular figures. */
   --type-support: 0.875rem;
   --line-support: 1.43;
   --type-control: 0.875rem;
@@ -165,8 +161,8 @@
 
   /* Shape and control density */
   --radius: 10px;
-  --control-radius: 10px;
-  --control-radius-sm: 8px;
+  --control-radius: 8px;
+  --control-radius-sm: 6px;
   --overlay-radius: 14px;
   --control-height: 32px;
   --control-height-sm: 28px;
@@ -215,91 +211,91 @@
   color-scheme: dark;
 
   /* Surfaces and text */
-  --background: 205.7143 13.7255% 10%;
+  --background: 0 0% 3.9%;
   --surface-canvas: var(--background);
   --surface-table-head: var(--card);
-  --foreground: 211.2 20.6612% 76.2745%;
-  --card: 210 12.1212% 12.9412%;
+  --foreground: 0 0% 98%;
+  --card: 0 0% 9%;
   --surface-panel: var(--card);
   --panel-border: var(--border);
-  --card-foreground: 211.2 20.6612% 76.2745%;
-  --popover: 210 12.1212% 12.9412%;
-  --popover-foreground: 211.2 20.6612% 76.2745%;
-  --secondary: 210 13.7255% 20%;
+  --card-foreground: 0 0% 98%;
+  --popover: 0 0% 9%;
+  --popover-foreground: 0 0% 98%;
+  --secondary: 0 0% 14.9%;
   --secondary-foreground: var(--muted-foreground);
-  --muted: 206.6667 11.6883% 15.098%;
-  --muted-foreground: 211.0345 17.7914% 68.0392%;
-  --mark-neutral: 211.0345 17.7914% 68.0392%;
-  --accent: 207.2727 12.0879% 17.8431%;
-  --accent-foreground: 211.2 20.6612% 76.2745%;
+  --muted: 0 0% 14.9%;
+  --muted-foreground: 0 0% 63.9%;
+  --mark-neutral: 0 0% 70%;
+  --accent: 0 0% 14.9%;
+  --accent-foreground: 0 0% 98%;
   --count-foreground: var(--muted-foreground);
 
   /* Action, focus, and navigation */
   --primary: 231.25 68.5714% 72.549%;
-  --primary-foreground: 210 12.1212% 12.9412%;
+  --primary-foreground: 0 0% 9%;
   --primary-text: 231.25 68.5714% 72.549%;
-  --nav-active-text: 231.5493 68.932% 79.8039%;
+  --nav-active-text: 0 0% 98%;
   --ring: 231.5493 68.932% 79.8039%;
   --primary-hover: 231.5493 68.932% 79.8039%;
   --primary-pressed: 230.9091 67.3469% 90.3922%;
-  --nav-surface: 210 12.1212% 12.9412%;
-  --nav-selected-surface: 230.5714 49.2958% 27.8431%;
+  --nav-surface: 0 0% 6%;
+  --nav-selected-surface: 0 0% 14.9%;
 
   /* Neutral interaction states */
-  --surface-hover: 207.2727 12.0879% 17.8431%;
-  --surface-pressed: 210 13.7255% 20%;
-  --surface-selected: 207.2727 12.0879% 17.8431%;
-  --surface-disabled: 210 63.4146% 83.9216% / 3.9216%;
-  --text-disabled: 210.5263 80.2817% 86.0784% / 27.8431%;
+  --surface-hover: 0 0% 14.9%;
+  --surface-pressed: 0 0% 18%;
+  --surface-selected: 0 0% 14.9%;
+  --surface-disabled: 0 0% 98% / 4%;
+  --text-disabled: 0 0% 98% / 30%;
 
   /* Borders and controls */
-  --border: 210 13.7255% 20%;
-  --border-subtle: 206.6667 11.6883% 15.098%;
+  --border: 0 0% 16%;
+  --border-subtle: 0 0% 12%;
   --input: 0 0% 42.35%;
-  --input-subtle: 209 50.8475% 76.8627% / 16.0784%;
+  --input-subtle: 0 0% 98% / 16%;
 
   /* Status and feedback */
-  --success: 154.8649 39.7849% 63.5294%;
-  --success-text: 154.8 39.6825% 75.2941%;
-  --success-foreground: 210 12.1212% 12.9412%;
-  --warning: 46.2069 89.6907% 61.9608%;
-  --warning-foreground: 46.2069 89.6907% 61.9608%;
-  --warning-icon: 46.2069 89.6907% 61.9608%;
-  --destructive: 4 74.0741% 68.2353%;
-  --destructive-solid: 4 74.0741% 68.2353%;
-  --destructive-text: 3.4483 74.359% 77.0588%;
-  --destructive-foreground: 210 12.1212% 12.9412%;
+  --success: 158 64% 52%;
+  --success-text: 156 72% 67%;
+  --success-foreground: 0 0% 9%;
+  --warning: 43 96% 56%;
+  --warning-foreground: 45 93% 47%;
+  --warning-icon: 43 96% 56%;
+  --destructive: 0 91% 71%;
+  --destructive-solid: 0 91% 71%;
+  --destructive-text: 0 94% 82%;
+  --destructive-foreground: 0 0% 9%;
   --status-open-text: 231.5493 68.932% 79.8039%;
-  --status-won-text: 154.8 39.6825% 75.2941%;
-  --status-lost-text: 3.4483 74.359% 77.0588%;
+  --status-won-text: 156 72% 67%;
+  --status-lost-text: 0 94% 82%;
   --status-violet-text: 249.8361 60.396% 80.1961%;
-  --status-neutral-surface: 210 13.7255% 20%;
-  --status-success-surface: 155.7143 65.625% 12.549%;
-  --status-warning-surface: 45.7895 54.2857% 13.7255%;
+  --status-neutral-surface: 0 0% 14.9%;
+  --status-success-surface: 160 60% 10%;
+  --status-warning-surface: 38 60% 10%;
   --waiting-surface: var(--status-warning-surface);
-  --status-danger-surface: 4.2105 57.5758% 19.4118%;
+  --status-danger-surface: 0 55% 13%;
   --status-violet-surface: 250 32.7273% 21.5686%;
   --violet: 250.2439 59.4203% 72.9412%;
-  --scrim: 210 20.4724% 49.8039%;
-  --scrim-alpha: 0.5;
-  --tooltip-muted: 217.5 12.9032% 87.8431%;
+  --scrim: 0 0% 0%;
+  --scrim-alpha: 0.6;
+  --tooltip-muted: 0 0% 83%;
 
   /* Chart channels */
-  --chart-1: 217.0286 91.623% 62.549%;
-  --chart-2: 173.625 76.1905% 41.1765%;
-  --chart-3: 250 60% 68.6275%;
-  --chart-4: 25.125 80% 60.7843%;
-  --chart-5: 218.5714 13.0841% 58.0392%;
-  --chart-6: 3.8849 73.545% 62.9412%;
-  --chart-7: 83.7805 80.3922% 40%;
-  --chart-8: 291.9018 84.456% 62.1569%;
+  --chart-1: 217 91% 60%;
+  --chart-2: 158 64% 52%;
+  --chart-3: 43 96% 56%;
+  --chart-4: 258 90% 76%;
+  --chart-5: 0 0% 55%;
+  --chart-6: 0 91% 71%;
+  --chart-7: 199 89% 58%;
+  --chart-8: 330 81% 70%;
   --chart-status-fill-tint: 100%;
   /* Inverted for dark: the mid step is lighter than the surface, so its ink is --background
      (5.08:1) and it clears 3:1 as a mark on the dark card. */
-  --chart-neutral-mid: 218.5714 13.0841% 56%;
+  --chart-neutral-mid: 0 0% 56%;
 
   /* Dark-theme shadow ink remains low-opacity on dark surfaces. */
-  --surface-shadow: 205.7143 13.7255% 10%;
+  --surface-shadow: 0 0% 0%;
   --shadow-xs: 0 2px 4px 0 hsl(var(--surface-shadow) / 16%), 0 0 2px 0 hsl(var(--surface-shadow) / 16%);
   --shadow-sm: 0 10px 15px -3px hsl(var(--surface-shadow) / 16%), 0 4px 6px -2px hsl(var(--surface-shadow) / 16%);
   --shadow-lg: 0 25px 30px -10px hsl(var(--scrim) / 16%), 0 15px 15px -10px hsl(var(--scrim) / 16%);
@@ -322,8 +318,8 @@
   --panel-radius: 14px;
   --panel-inset: 16px;
   --space-panel-gap: 16px;
-  --control-radius: 10px;
-  --control-radius-sm: 8px;
+  --control-radius: 8px;
+  --control-radius-sm: 6px;
   --overlay-radius: 14px;
   --control-height: 32px;
   --control-height-sm: 28px;
@@ -451,18 +447,6 @@
     border-radius: var(--panel-radius);
     background: hsl(var(--surface-panel));
   }
-  /* A well: a tinted band with its own frame that holds related panels, so a group reads as a group.
-     Concentric corners: the well's radius is the panel's plus its 4px inset. */
-  .panel-well {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid hsl(var(--panel-border));
-    border-radius: calc(var(--panel-radius) + 4px);
-    background: hsl(var(--muted));
-  }
   .panel-card-seam {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
@@ -481,7 +465,7 @@
   html, body {
     background: hsl(var(--background));
     color: hsl(var(--foreground));
-    font-family: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-feature-settings: normal;
     line-height: var(--line-control);
     -webkit-font-smoothing: antialiased;
