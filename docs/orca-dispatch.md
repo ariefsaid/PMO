@@ -81,6 +81,10 @@ One night spent most of two providers' quotas on repeat work. These rules preven
 
 ## Mechanics
 
+**Before `worker-start`,** run `scripts/dispatch-check.sh <path-or-keyword>...`: it shows which open
+maps, tickets, recent branches and live Orca runs already own what you are about to dispatch, and
+exits non-zero on a live branch/run overlap — `--ack "<reason>"` records why you proceed anyway (#3339).
+
 Load the `orchestration` skill (supervised workers, tasks, waits) and `orca-cli` (worktrees,
 terminals). The core call:
 
