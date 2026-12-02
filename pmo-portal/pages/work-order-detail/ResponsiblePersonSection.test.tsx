@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-const h = vi.hoisted(() => ({ canEdit: true, current: null as string | null | undefined, mutate: vi.fn(), currentError: false, peopleError: false, retry: vi.fn() }));
+const h = vi.hoisted(() => ({ own: [] as boolean[], candidates: [] as boolean[], canEdit: true, current: null as string | null | undefined, mutate: vi.fn(), currentError: false, peopleError: false, retry: vi.fn() }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canEdit }));
 vi.mock('@/src/hooks/useWorkOrderResponsible', () => ({
-  useWorkOrderResponsiblePerson: () => ({ data: h.currentError ? undefined : h.current, isError: h.currentError, refetch: h.retry }),
-  useResponsibleCandidates: () => ({ data: h.peopleError ? undefined : [{ id: 'p1', name: 'Eli Engineer' }, { id: 'p2', name: 'Pia Manager' }], isError: h.peopleError, refetch: h.retry }),
+  useWorkOrderResponsiblePerson: (_id: string, enabled = true) => { h.own.push(enabled); return { data: h.currentError ? undefined : h.current, isError: h.currentError, refetch: h.retry }; },
+  useResponsibleCandidates: (enabled: boolean) => { h.candidates.push(enabled); return { data: h.peopleError ? undefined : [{ id: 'p1', name: 'Eli Engineer' }, { id: 'p2', name: 'Pia Manager' }], isError: h.peopleError, refetch: h.retry }; },
   useSetResponsiblePerson: () => ({ mutate: h.mutate, isPending: false, isError: false, error: null }),
 }));
 
@@ -25,7 +25,7 @@ describe('AC-UW-011 the work order names its responsible person', () => {
       expect(screen.getByText('Pia Manager')).toBeInTheDocument();
     } finally { h[key] = false; }
   });
-  beforeEach(() => { h.canEdit = true; h.current = null; h.mutate.mockClear(); });
+  beforeEach(() => { h.canEdit = true; h.current = null; h.mutate.mockClear(); h.own.length = 0; h.candidates.length = 0; });
   it('lets someone who can edit the work order name or clear the site engineer', async () => {
     render(<ResponsiblePersonSection workOrderId="w1" />);
     const field = screen.getByLabelText('Site engineer for this work order');
@@ -46,5 +46,18 @@ describe('AC-UW-011 the work order names its responsible person', () => {
     h.current = undefined;
     const { container } = render(<ResponsiblePersonSection workOrderId="w1" />);
     expect(container).toBeEmptyDOMElement();
+  });
+  it('reads nothing of its own when the record already carries the person: the list waits for the editor to open the choice', async () => {
+    render(<ResponsiblePersonSection workOrderId="w1" responsiblePersonId={null} />);
+    expect(h.own.every((on) => on === false)).toBe(true);
+    expect(h.candidates.every((on) => on === false)).toBe(true);
+    await userEvent.click(screen.getByLabelText('Site engineer for this work order'));
+    expect(h.candidates.at(-1)).toBe(true);
+  });
+  it('reads the list at once when the record names a person, so the name can be shown', () => {
+    h.canEdit = false;
+    render(<ResponsiblePersonSection workOrderId="w1" responsiblePersonId="p2" />);
+    expect(h.candidates.at(-1)).toBe(true);
+    expect(screen.getByText('Pia Manager')).toBeInTheDocument();
   });
 });
