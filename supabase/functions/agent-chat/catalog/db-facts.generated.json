@@ -46882,6 +46882,17 @@
     },
     {
       "schema": "public",
+      "name": "fail_outbox_setup_refusal",
+      "arguments": "p_id uuid, p_generation integer, p_error text",
+      "argumentNames": [
+        "p_id",
+        "p_generation",
+        "p_error"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "fail_refused_payment_claim",
       "arguments": "p_id uuid, p_error text",
       "argumentNames": [
