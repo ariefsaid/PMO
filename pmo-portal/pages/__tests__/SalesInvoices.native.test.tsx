@@ -1084,10 +1084,9 @@ describe('Receivables list restructure fixes (2026-10-28 rulings audit)', () => 
     expect(within(drawer).queryByText(/outstanding balance is not known yet/)).not.toBeInTheDocument();
   });
 
-  it('P5: on a phone search, status tabs, Add filter and Group by are all reachable', async () => {
+  it('P5: on a phone search, status tabs, Add filter and Group by are all reachable', () => {
     mockPhoneViewport();
     h.invoices.data = [nativeInvoice({ pmo_number: 'INV-1', status: 'Unpaid', received_date: '2026-10-01', erp_outstanding_amount: 500_000 })];
-    const user = userEvent.setup();
     renderPage('/finance/receivables', true);
     const row = screen.getByTestId('list-page-mobile-search-row');
     expect(within(row).getByRole('searchbox', { name: 'Search sales invoices' })).toBeInTheDocument();
