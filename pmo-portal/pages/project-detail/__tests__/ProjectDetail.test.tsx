@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
@@ -156,6 +156,7 @@ vi.mock('@/src/hooks/useTasks', () => ({
     archive: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
+vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('@/pages/project-detail/ProjectErpLink', () => ({ ProjectErpLink: () => <div data-testid="project-erp-link">ERP link</div> }));
 // The Documents tab is now a real register (no longer a deferred placeholder); stub its
 // data hooks so the shell test stays a pure shell test (no network / no QueryClient needed).
@@ -232,6 +233,19 @@ const renderAt = async (path: string | { pathname: string; state?: unknown }) =>
 };
 
 describe('ProjectDetail shell (decomposition)', () => {
+  // Prime the lazy tab chunks before the first test so cold imports never eat into a test's timeout (#1905).
+  // The four chunks' first transform on a loaded box (contabo) can exceed the 15s default hookTimeout —
+  // the box run of 2026-12-02 died right here with all 35 tests skipped. A local module import cannot
+  // hang (it resolves or throws), so the larger cap only delays failure reporting; it never masks a hang.
+  beforeAll(async () => {
+    await Promise.all([
+      import('../tabs/BudgetTab'),
+      import('../tabs/ProcurementTab'),
+      import('../tabs/TasksTab'),
+      import('../tabs/DocumentsTab'),
+    ]);
+  }, 120_000);
+
   beforeEach(() => {
     statementStartup.overview.isLoading = false;
     statementStartup.catalogue.mockClear();

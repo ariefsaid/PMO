@@ -115,8 +115,8 @@ describe('My tasks floor — doors out of the queue', () => {
 
   it('floor: Log time opens Timesheets pre-filled with the task’s project', async () => {
     renderPage();
-    const group = screen.getByRole('region', { name: 'Northwind ERP' });
-    await userEvent.click(within(group).getByRole('link', { name: /Log time/i }));
+    const row = screen.getByRole('row', { name: /Review design specs/i });
+    await userEvent.click(within(row).getByRole('link', { name: /Log time/i }));
     expect(probe().dataset.pathname).toBe('/timesheets');
     expect(probe().dataset.search).toBe('?project=p1');
   });

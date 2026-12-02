@@ -38,7 +38,7 @@ import '@/test/stubGetAnimations';
  * Profiler commit durations are recorded for the 300-task typing interaction (before/after evidence).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter } from 'react-router';
@@ -237,8 +237,10 @@ async function settle() {
 }
 
 async function toggleToolbarMenu(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'More task options' }));
-  await user.click(screen.getByRole('button', { name: 'More task options' }));
+  // Scope to the header controls so getByRole does not walk 300 task rows computing accessible names twice.
+  const trigger = within(screen.getByTestId('list-page-header-controls')).getByRole('button', { name: 'More task options' });
+  await user.click(trigger);
+  await user.click(trigger);
 }
 
 beforeEach(() => {

@@ -85,8 +85,8 @@ beforeEach(() => {
 describe('My tasks — row actions carry their words (Director B6)', () => {
   it('B6: Comments reads as a word beside its icon and still opens the drawer', async () => {
     renderMyTasks();
-    const group = screen.getByRole('region', { name: 'Solar Phase 1' });
-    const comments = within(group).getByRole('button', { name: 'Comments Wire the inverters' });
+    const row = screen.getByRole('row', { name: /Wire the inverters/i });
+    const comments = within(row).getByRole('button', { name: 'Comments Wire the inverters' });
     // The word is the control's own painted label (one text node, no wrapper that a width could
     // hide), so both widths read "Comments" — not an icon with a hover hint.
     expect(comments.childNodes.length).toBeGreaterThan(0);
@@ -101,8 +101,8 @@ describe('My tasks — row actions carry their words (Director B6)', () => {
 
   it('B6: Log time reads as a word beside its icon and still carries its project', () => {
     renderMyTasks();
-    const group = screen.getByRole('region', { name: 'Solar Phase 1' });
-    const logTime = within(group).getByRole('link', { name: 'Log time' });
+    const row = screen.getByRole('row', { name: /Wire the inverters/i });
+    const logTime = within(row).getByRole('link', { name: 'Log time' });
     expect([...logTime.childNodes]
       .filter((node) => node.nodeType === Node.TEXT_NODE)
       .map((node) => node.textContent?.trim())
@@ -113,10 +113,11 @@ describe('My tasks — row actions carry their words (Director B6)', () => {
 
   it('B6: the row keeps all three controls — the status select is untouched', () => {
     renderMyTasks();
-    const group = screen.getByRole('region', { name: 'Solar Phase 1' });
-    expect(within(group).getByRole('combobox', { name: 'Change status of Wire the inverters' })).toHaveValue('In Progress');
-    // Comments (the row's only button), the project heading, the task name and Log time.
-    expect(within(group).getAllByRole('button')).toHaveLength(1);
-    expect(within(group).getAllByRole('link')).toHaveLength(3);
+    const row = screen.getByRole('row', { name: /Wire the inverters/i });
+    expect(within(row).getByRole('combobox', { name: 'Change status of Wire the inverters' })).toHaveValue('In Progress');
+    // Comments (the row's only button), the task name and Log time; the project heading sits in the group header row.
+    expect(within(row).getAllByRole('button')).toHaveLength(1);
+    expect(within(row).getAllByRole('link')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Solar Phase 1' })).toBeInTheDocument();
   });
 });
