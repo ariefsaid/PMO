@@ -163,6 +163,38 @@ describe('the material writes', () => {
     await waitFor(() => expect(master.createItem).toHaveBeenCalledWith(expect.objectContaining({ code: 'CEM-51', name: 'Cement 51 kg', unitId: 'u1', needsQualityCheck: true })));
   });
 
+  it('floor: item form sends its fields and refuses an out-of-range lead time', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New item' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/^Code/), 'ANCHOR');
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), 'Chemical anchor');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Unit/), 'u1');
+    const leadTime = within(dialog).getByLabelText('Lead time (days)');
+    await userEvent.type(leadTime, '366');
+    await userEvent.type(within(dialog).getByLabelText('Description'), 'Fixing compound');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    expect(master.createItem).not.toHaveBeenCalled();
+    expect(within(dialog).getAllByRole('alert').length).toBeGreaterThan(0);
+
+    await userEvent.clear(leadTime);
+    await userEvent.type(leadTime, '14');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    await waitFor(() => expect(master.createItem).toHaveBeenCalledWith(expect.objectContaining({ code: 'ANCHOR', name: 'Chemical anchor', description: 'Fixing compound', unitId: 'u1', leadTimeDays: 14, consumable: false })));
+  });
+
+  it('JOB-1122-10 an item can be marked as a consumable on its form', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New item' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/^Code/), 'ROD');
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), 'Welding rod');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Unit/), 'u1');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Consumable/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    await waitFor(() => expect(master.createItem).toHaveBeenCalledWith(expect.objectContaining({ code: 'ROD', consumable: true })));
+  });
+
   it('archiving asks for confirmation and then archives the item', async () => {
     renderPage();
     await screen.findByRole('row', { name: /CEM-50/ });

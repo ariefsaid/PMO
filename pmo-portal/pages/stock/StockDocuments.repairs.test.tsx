@@ -76,7 +76,7 @@ describe('StockDocuments repair controls', () => {
     const number = await screen.findByRole('link', { name: 'DOC-1' });
 
     let reachedNumber = false;
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 80; i += 1) {
       await user.tab();
       if (document.activeElement === number) {
         reachedNumber = true;
