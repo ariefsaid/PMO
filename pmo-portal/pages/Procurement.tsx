@@ -187,8 +187,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   // A project's own list reads that project's procurements only and is not narrowed by the Project Manager scope (PERF-1129).
   const listScope = useProcurementListScope(!fixedProjectId && realRole === 'Project Manager');
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && listScope.ready });
-  const projectQuery = useProjectProcurements(fixedProjectId);
-  const { data, isPending, isError, refetch } = fixedProjectId ? projectQuery : companyQuery;
+  const projectProcurementsQuery = useProjectProcurements(fixedProjectId);
+  const { data, isPending, isError, refetch } = fixedProjectId ? projectProcurementsQuery : companyQuery;
   // The import wizards' project and supplier lists are read when the More menu (their only entry) first opens.
   const [referencesWanted, setReferencesWanted] = useState(false);
   const projectQuery = useProjectOptions({ enabled: referencesWanted });
