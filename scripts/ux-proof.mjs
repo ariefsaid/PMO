@@ -14,9 +14,27 @@ const APP = path.join(ROOT, 'pmo-portal');
 const require = createRequire(path.join(APP, 'package.json'));
 const { chromium } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-async function launchBrowser() {
+const detector = path.join(ROOT, '.claude/skills/impeccable/scripts/impeccable');
+const freePort = async () => {
+  const server = net.createServer();
+  await new Promise((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
+  const { port } = server.address();
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  return port;
+};
+// The vendored design detector scans the page the proof's own browser holds (its signed-in session and theme included)
+// through that browser's DevTools port, so a finding is a rendered one, not a file-scan guess. Exit 0 = clean.
+function runDetector(cdpPort, target) {
+  const detect = spawnSync(detector, ['detect', '--cdp', `${cdpPort}`, '--target', target, '--json', '--no-advisory'], { cwd: ROOT, encoding: 'utf8', timeout: 120_000 });
+  if (detect.error) throw detect.error;
+  let json;
+  try { json = JSON.parse(detect.stdout); } catch { throw new Error(`The vendored design detector returned invalid JSON for ${target}: ${detect.stderr || detect.stdout}`); }
+  const find = (value) => Array.isArray(value) ? value.flatMap(find) : value && typeof value === 'object' ? ('antipattern' in value ? [value] : Object.entries(value).filter(([key]) => key !== 'advisories').flatMap(([, item]) => find(item))) : [];
+  return { json, findings: find(json), status: detect.status };
+}
+async function launchBrowser(args = []) {
   const systemChrome = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((candidate) => fs.existsSync(candidate));
-  return chromium.launch({ headless: true, ...(systemChrome ? { executablePath: systemChrome } : {}) });
+  return chromium.launch({ headless: true, args, ...(systemChrome ? { executablePath: systemChrome } : {}) });
 }
 async function selfTest() {
   const browser = await launchBrowser();
@@ -176,6 +194,22 @@ async function selfTest() {
     const sameFrame = tabFrameFindings([...await barsAt('/projects', tabs(24, 100)), ...await barsAt('/projects/1', tabs(24, 100))]);
     const movedFrame = tabFrameFindings([...await barsAt('/projects', tabs(24, 100)), ...await barsAt('/projects/1', tabs(24, 100)), ...await barsAt('/projects/new', tabs(40, 100))]);
     if (sameFrame.length || movedFrame.length !== 1 || movedFrame[0].route !== '/projects/new') throw new Error(`Self-test failed: R3 must pass an equal frame and name the route whose tab bar moved (${JSON.stringify({ sameFrame, movedFrame })})`);
+    // The design detector must go red on a banned pattern and stay green on the same page without it (a one-sided
+    // coloured border on a rounded box), through the same DevTools route the proof uses. The detector is vendored
+    // and gitignored, so a checkout without it skips this fixture loudly here; the proof itself fails without it.
+    if (fs.existsSync(detector)) {
+      const port = await freePort();
+      const scanBrowser = await launchBrowser([`--remote-debugging-port=${port}`]);
+      try {
+        const scanPage = await scanBrowser.newPage();
+        const box = (border) => `<main style="padding:24px"><div style="${border};border-radius:8px;padding:16px">Card</div></main>`;
+        for (const [name, border, expected] of [['one-sided coloured border', 'border-left:4px solid #e11', true], ['same box, full border', 'border:1px solid #ccc', false]]) {
+          await scanPage.setContent(box(border));
+          const { findings } = runDetector(port, 'about:blank');
+          if (findings.some((finding) => finding.antipattern === 'side-tab') !== expected) throw new Error(`Self-test failed: design detector fixture "${name}" expected ${expected ? 'a side-tab finding' : 'no finding'}, got ${findings.map((finding) => finding.antipattern).join(', ') || 'none'}`);
+        }
+      } finally { await scanBrowser.close(); }
+    } else console.log('ux-proof self-test: design detector fixture SKIPPED, .claude/skills/impeccable is not vendored (scripts/vendor-skills.sh)');
     console.log('ux-proof self-test passed');
   } finally { await browser.close(); }
 }
@@ -218,7 +252,9 @@ const seedNew = process.argv.includes('--seed-new');
 // screenshots, detector, axe, word budget or layout baseline is read or written; exits 1 when any rule fires.
 // A plain run prints the same findings as warnings (they do not fail it until the screens are fixed).
 const rulesOnly = process.argv.includes('--rules-only');
-const FLAGS = ['--update-word-budget', '--layout-only', '--update-layout-baseline', '--seed-new', '--rules-only'];
+// --detector=warn: the design detector's findings print as warnings and do not fail the run (default: any finding fails).
+const detectorWarn = process.argv.includes('--detector=warn');
+const FLAGS = ['--update-word-budget', '--layout-only', '--update-layout-baseline', '--seed-new', '--rules-only', '--detector=warn'];
 const routes = process.argv.slice(2).filter((arg) => !FLAGS.includes(arg));
 if (!routes.length || routes.some((route) => !route.startsWith('/'))) {
   console.error('usage: scripts/ux-proof.sh /route [/route ...]');
@@ -234,11 +270,13 @@ if (!widths.length || widths.some((width) => !Number.isInteger(width) || width <
 const base = (process.env.SHOT_BASE || 'http://localhost:5173').replace(/\/$/, '');
 const area = (process.env.AREA || 'misc').replace(/[^a-zA-Z0-9_-]/g, '-');
 const output = path.join(ROOT, 'docs/private/ux-shots', area);
-const detector = path.join(ROOT, '.claude/skills/impeccable/scripts/impeccable');
 const authFile = process.env.UX_PROOF_AUTH
   ? path.join(APP, 'e2e/.auth', process.env.UX_PROOF_AUTH)
   : path.join(APP, 'e2e/.auth/exec@acme.test.json');
-if (!layoutOnly && !rulesOnly && !fs.existsSync(detector)) throw new Error(`Vendored detector missing: ${detector}; run scripts/vendor-skills.sh.`);
+if (!layoutOnly && !rulesOnly && !fs.existsSync(detector)) {
+  console.error('[ux-proof] the vendored design detector is missing (.claude/skills/impeccable): run scripts/vendor-skills.sh');
+  process.exit(1);
+}
 if (!fs.existsSync(authFile)) throw new Error(`Auth storage state missing: ${authFile}; run the Playwright setup project first.`);
 
 const budgetPath = path.join(ROOT, 'docs/ux/word-budget.json');
@@ -262,20 +300,15 @@ if (!localStorage.length) throw new Error(`No localStorage session found in ${au
 if (!rulesOnly) fs.mkdirSync(output, { recursive: true });
 
 const slug = (route) => route.replace(/^\/+|\/+$/g, '').replace(/[^a-zA-Z0-9]+/g, '-') || 'root';
-const countDetectorFindings = (value) => {
-  if (Array.isArray(value)) return value.length;
-  if (!value || typeof value !== 'object') return 0;
-  if (Array.isArray(value.findings)) return value.findings.length;
-  if (Array.isArray(value.results)) return value.results.reduce((sum, item) => sum + countDetectorFindings(item), 0);
-  return Object.entries(value).reduce((sum, [key, item]) => sum + (key === 'advisories' ? 0 : countDetectorFindings(item)), 0);
+// One line per finding: route, width, theme, rule id, element. Counted as a failure unless --detector=warn.
+const reportDetector = (label, findings) => {
+  for (const finding of findings) (detectorWarn ? console.warn : console.error)(`${detectorWarn ? 'warning: ' : ''}${label}: design detector ${finding.antipattern}: ${finding.selector || finding.file} (${finding.snippet || finding.name})`);
+  if (findings.length && !detectorWarn) failed = true;
 };
 
 let failed = false;
 if (!rulesOnly) console.log('route | width | charts | min px | chars <14% | font sizes | inputs <16 | targets <44 | overflow | words');
-const cdpServer = net.createServer();
-await new Promise((resolve, reject) => cdpServer.listen(0, '127.0.0.1', resolve).once('error', reject));
-const cdpPort = cdpServer.address().port;
-await new Promise((resolve, reject) => cdpServer.close((error) => error ? reject(error) : resolve()));
+const cdpPort = await freePort();
 const browser = await chromium.launch({ headless: true, args: [`--remote-debugging-port=${cdpPort}`] });
 try {
   for (const route of routes) {
@@ -315,6 +348,10 @@ try {
           unsettled.push(`${route} @${width}`);
           console.error(`${route} @${width} [${state}]: ${error.message}; nothing measured, nothing baselined`);
           failed = true;
+          // A banned pattern does not depend on the data having loaded: scan the page as it stands, so the route is never unscanned.
+          const partial = runDetector(cdpPort, page.url()).findings;
+          detectorCount += partial.length;
+          reportDetector(`${route} @${width} ${theme} (unsettled)`, partial);
           await context.close();
           continue;
         }
@@ -380,17 +417,11 @@ try {
           }
         }
 
-        const detect = spawnSync(detector, ['detect', '--cdp', `${cdpPort}`, '--target', page.url(), '--json', '--no-advisory'], {
-          cwd: ROOT, encoding: 'utf8', timeout: 120_000,
-        });
-        if (detect.error) throw detect.error;
-        let detectorJson;
-        try { detectorJson = JSON.parse(detect.stdout); }
-        catch { throw new Error(`Impeccable returned invalid JSON for ${route} @${width}: ${detect.stderr || detect.stdout}`); }
+        const { json: detectorJson, findings: detectorFound, status: detectorStatus } = runDetector(cdpPort, page.url());
         fs.writeFileSync(path.join(output, `${stem}.detector.json`), `${JSON.stringify(detectorJson, null, 2)}\n`);
-        const currentDetectorFindings = countDetectorFindings(detectorJson);
-        detectorCount += currentDetectorFindings;
-        if (detect.status !== 0 || currentDetectorFindings > 0) failed = true;
+        detectorCount += detectorFound.length;
+        reportDetector(`${route} @${width} ${theme}`, detectorFound);
+        if (detectorStatus !== 0 && !detectorFound.length && !detectorWarn) { console.error(`${route} @${width} ${theme}: the design detector exited ${detectorStatus} with no listed finding`); failed = true; }
 
         const axeJson = await new AxeBuilder({ page }).analyze();
         fs.writeFileSync(path.join(output, `${stem}.axe.json`), `${JSON.stringify(axeJson, null, 2)}\n`);
