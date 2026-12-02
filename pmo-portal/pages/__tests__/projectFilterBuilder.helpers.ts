@@ -8,8 +8,8 @@ import type { UserEvent } from '@testing-library/user-event';
  * step only (a range field that then needs its own inputs).
  */
 // A page's native Group-by <select> also exposes role=option; the builder's own options are not inside a <select>.
-async function builderOption(name: string | RegExp) {
-  const all = await screen.findAllByRole('option', { name });
+async function builderOption(name: string | RegExp, timeout?: number) {
+  const all = await screen.findAllByRole('option', { name }, timeout ? { timeout } : undefined);
   return all.find((el) => !el.closest('select')) ?? all[0];
 }
 
@@ -18,7 +18,11 @@ export async function addBuilderFilter(
 ) {
   await user.click(screen.getByRole('button', { name: /^add filter$/i }));
   await user.click(await builderOption(field));
-  await user.click(await builderOption(opts.operator ?? 'is'));
+  // A field with one condition (the shared list chips) skips the condition step.
+  const operator = opts.operator ?? 'is';
+  const operatorOption = await builderOption(operator, 400).catch(() => null);
+  if (operatorOption) await user.click(operatorOption);
+  else if ([opts.value ?? []].flat().length) await user.click(await screen.findByRole('button', { name: /^select…$/i }));
   for (const v of [opts.value ?? []].flat()) {
     await user.click(await builderOption(v));
   }

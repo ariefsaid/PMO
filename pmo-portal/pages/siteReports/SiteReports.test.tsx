@@ -53,7 +53,7 @@ describe('site reports list', () => {
     expect(h.calls.at(-1)).toEqual([{ crewId: 'c1' }, 0]);
     expect(screen.getByTestId('dsr-crew')).toHaveTextContent('Crew Pipe crew');
     expect(screen.getAllByTestId('dsr-crew')).toHaveLength(1);
-    expect(screen.getByRole('combobox', { name: 'Crew' })).toHaveValue('c1');
+    expect(screen.getByTestId('dsr-filter-chips')).toHaveTextContent('CR-1 · Pipe crew');
   });
 
   it('AC-SRC-006 the list identifies a named person separately from the report author', () => {
@@ -64,10 +64,10 @@ describe('site reports list', () => {
     expect(screen.getByText('Field One')).toBeInTheDocument();
   });
 
-  it('AC-SRC-006 an organisation with no crews sees no crew filter', () => {
+  it('AC-SRC-006 an organisation with no crews sees no crew chip', () => {
     h.crews = [];
     renderAt();
-    expect(screen.queryByRole('combobox', { name: 'Crew' })).toBeNull();
+    expect(screen.queryByTestId('dsr-filter-chips')).toBeNull();
   });
 
   it('FR-DSR-017 a validator sees the queue first with age and unrated count', () => {

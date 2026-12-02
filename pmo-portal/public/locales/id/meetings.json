@@ -24,6 +24,9 @@
     "clear": "Hapus semua",
     "showArchived": "Tampilkan yang diarsipkan"
   },
+  "group": {
+    "label": "Kelompokkan menurut"
+  },
   "list": {
     "loadMore": "Muat lebih banyak",
     "mayBeMissing": "Sebagian hasil mungkin tidak tampil. Cari lagi untuk mencoba ulang."

@@ -39,7 +39,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
       .filter((i) => !q || String(i.type).toLowerCase().includes(q) || String(i.location ?? '').toLowerCase().includes(q));
     return {
       list: {
-        data: listState.isError ? undefined : { rows, total: rows.length },
+        data: listState.isError ? undefined : { rows: rows.slice((args.page - 1) * args.pageSize, args.page * args.pageSize), total: rows.length },
         isPending: listState.isPending,
         isError: listState.isError,
         refetch: listState.refetch,
@@ -70,6 +70,7 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
 
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 import Incidents from './Incidents';
 import { formatDayYear } from '@/src/lib/format';
 
@@ -192,7 +193,8 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
 
   it('AC-IN-001: the status filter narrows the visible rows', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /^Investigating$/ }));
+    // The block's view pills are toggle buttons (no tabpanel behind them).
+    await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
     expect(screen.queryByText('Near Miss')).not.toBeInTheDocument();
     expect(screen.getByText('Equipment Damage')).toBeInTheDocument();
   });
@@ -216,7 +218,6 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Overdue$/ }));
     expect(pageCalls.at(-1)).toMatchObject({ overdue: true });
   });
-
   it('keeps all ten intermediate search terms out of the server query', async () => {
     renderPage();
     const input = screen.getByLabelText(/Search incidents/i);
@@ -238,21 +239,21 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
   it('#1991: the status and the (debounced) search go to the server, and a new filter starts at page 1', async () => {
     renderPage();
     expect(pageCalls.at(-1)).toMatchObject({ page: 1, pageSize: 50, status: undefined, search: undefined });
-    await userEvent.click(screen.getByRole('tab', { name: /^Closed$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Closed$/ }));
     expect(pageCalls.at(-1)).toMatchObject({ page: 1, status: 'Closed' });
     await userEvent.type(screen.getByLabelText(/Search incidents/i), 'spill');
     await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ page: 1, status: 'Closed', search: 'spill' }));
   });
 
-  it('#1991: the header keeps the "Showing x of y" count against the unfiltered total', async () => {
+  it('#1991: the toolbar keeps the "Showing x of y" count against the unfiltered total', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /^Investigating$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
     expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
   });
 
-  it('FilterBar: status filter and search round-trip through the URL', async () => {
+  it('the status pills and the search round-trip through the URL, and clearing them restores the whole list', async () => {
     renderPage('Admin', '/incidents');
-    await userEvent.click(screen.getByRole('tab', { name: /^Investigating$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
     await waitFor(() =>
       expect(screen.getByTestId('location-probe').dataset.search).toContain('status=Investigating'),
     );
@@ -262,7 +263,10 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
       expect(search).toContain('status=Investigating');
       expect(search).toContain('q=impact');
     });
-    await userEvent.click(screen.getByRole('button', { name: /Clear all/i }));
+    // The block has no separate Clear-all bar: each control clears itself — the pill back to All,
+    // the search box empty — and the address returns to the unfiltered list.
+    await userEvent.click(screen.getByRole('button', { name: /^All incidents$/ }));
+    await userEvent.clear(screen.getByLabelText(/Search incidents/i));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
   });
 
@@ -270,18 +274,20 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     listState.data = Array.from({ length: 120 }, (_, n) => ({ ...seed[0], id: `p${n}`, type: `Row ${n}` }));
     exportAll.mockResolvedValue([]);
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /^Open$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Open$/ }));
     // Typing cost is covered above; this journey owns the full-set export contract.
     fireEvent.change(screen.getByLabelText(/Search incidents/i), { target: { value: 'Row 1' } });
     await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ search: 'Row 1' }));
-    await userEvent.click(screen.getByRole('button', { name: /export/i }));
+    // One Export & import menu in the header; the server-side Export lives inside it.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Export$/ }));
     await waitFor(() => expect(exportAll).toHaveBeenCalledWith({ status: 'Open', search: 'Row 1' }));
   });
 
   it('#1991: more than one page shows a pager that asks the server for the next page', async () => {
     listState.data = Array.from({ length: 120 }, (_, n) => ({ ...seed[0], id: `p${n}`, type: `Row ${n}` }));
     renderPage();
-    expect(screen.getByText('1–50 of 120')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–50 of 120')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(pageCalls.at(-1)).toMatchObject({ page: 2 });
   });

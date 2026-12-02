@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
 import Procurement from './Procurement';
-import { pickOption } from '@/test/pickOption';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const rows = [
   { id: 'req', code: 'PR-REQ', title: 'Request case', status: 'Requested', total_value: 100, currency: 'USD', project_id: 'p1', requested_by_id: 'u1', vendor_id: 'v1', budget_category: 'Materials', created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-01T00:00:00Z', project: { id: 'p1', name: 'Bridge project', code: 'P1', project_manager_id: 'u1' }, vendor: { name: 'Alpha Supply' }, requested_by: { full_name: 'Alice Requester' }, purchase_requests: [], purchase_orders: [], receipts: [], procurement_invoices: [], payments: [], status_events: [] },
@@ -61,7 +61,7 @@ beforeEach(() => {
   projectState.refetch.mockReset();
   linkMutation.mockReset();
   sessionStorage.clear();
-  window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+  window.matchMedia = ((query: string) => ({ matches: /min-width:\s*(\d+)px/.test(query) ? Number(/min-width:\s*(\d+)px/.exec(query)![1]) <= 1440 : false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
 });
 
 describe('Procurement list floors', () => {
@@ -98,17 +98,17 @@ describe('Procurement list floors', () => {
   });
 
   it('floor: phone Filters disclosure opens the filters and they still narrow the list', async () => {
-    window.matchMedia = ((query: string) => ({ matches: query === '(max-width: 639px)', media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    await pickOption('Category', 'Services');
+    await userEvent.click(screen.getByRole('button', { name: /^options$/i }));
+    await addBuilderFilter(userEvent.setup(), 'Category', { value: 'Services' });
     expect(screen.getByText('Order case')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Request case')).not.toBeInTheDocument());
   });
 
   it('floor: Project filter leaves only procurements for the selected project and writes the URL', async () => {
     renderPage('/procurement?tab=all&view=grouped');
-    await pickOption('Project', 'Bridge project');
+    await addBuilderFilter(userEvent.setup(), 'Project', { value: 'Bridge project' });
     expect(screen.getByText('Request case')).toBeInTheDocument();
     expect(screen.getByText('Receipt case')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Order case')).not.toBeInTheDocument());
@@ -117,7 +117,7 @@ describe('Procurement list floors', () => {
 
   it('floor: Supplier filter leaves only procurements for the selected supplier and writes the URL', async () => {
     renderPage('/procurement?tab=all&view=grouped');
-    await pickOption('Supplier', 'Beta Supply');
+    await addBuilderFilter(userEvent.setup(), 'Supplier', { value: 'Beta Supply' });
     expect(screen.getByText('Order case')).toBeInTheDocument();
     expect(screen.getByText('Pay case')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Request case')).not.toBeInTheDocument());
@@ -126,7 +126,7 @@ describe('Procurement list floors', () => {
 
   it('floor: Raised by filter leaves only procurements for the selected requester', async () => {
     renderPage('/procurement?tab=all&view=grouped');
-    await pickOption('Raised by', 'Alice Requester');
+    await addBuilderFilter(userEvent.setup(), 'Raised by', { value: 'Alice Requester' });
     expect(screen.getByText('Request case')).toBeInTheDocument();
     expect(screen.getByText('Receipt case')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Order case')).not.toBeInTheDocument());
@@ -134,7 +134,7 @@ describe('Procurement list floors', () => {
 
   it('floor: Category filter leaves only matching procurement rows', async () => {
     renderPage();
-    await pickOption('Category', 'Services');
+    await addBuilderFilter(userEvent.setup(), 'Category', { value: 'Services' });
     expect(screen.getByText('Order case')).toBeInTheDocument();
     expect(screen.getByText('Pay case')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Request case')).not.toBeInTheDocument());
@@ -142,7 +142,7 @@ describe('Procurement list floors', () => {
 
   it('floor: in the table view the Raised by filter (once also offered as "Owner") leaves only matching rows', async () => {
     renderPage();
-    await pickOption('Raised by', 'Bob Requester');
+    await addBuilderFilter(userEvent.setup(), 'Raised by', { value: 'Bob Requester' });
     expect(screen.getByText('Order case')).toBeInTheDocument();
     expect(screen.getByText('Pay case')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Request case')).not.toBeInTheDocument());

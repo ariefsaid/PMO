@@ -1207,7 +1207,6 @@
       "deleteTitleNamed": "Delete {{title}}?"
     },
     "filters": {
-      "allProjects": "All projects",
       "projectLabel": "Filter by project",
       "unavailableProject": "Unavailable project"
     },
