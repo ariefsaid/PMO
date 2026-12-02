@@ -15,10 +15,10 @@ async function findRow(page: Page, label: RegExp, query: string, excluded?: stri
 }
 
 async function exportList(page: Page) {
-  await page.getByRole('button', { name: /export\s*(and|&)\s*import/i }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export', exact: true }).click(),
+    page.getByRole('region', { name: 'Export', exact: true }).getByRole('button', { name: 'Export', exact: true }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/\.xlsx$/i);
   return download;
