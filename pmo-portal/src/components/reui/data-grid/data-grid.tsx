@@ -1145,6 +1145,7 @@ function DataGridProvider<TData extends object>({
   // controller with it would reset its applied-once bookkeeping mid-drag.
   const autoSize = useMemo(
     () => createDataGridAutoSizeController(() => tableRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pmo: keyed on the stable store on purpose (see above)
     [table.store]
   )
 

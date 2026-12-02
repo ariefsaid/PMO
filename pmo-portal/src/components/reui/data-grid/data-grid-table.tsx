@@ -48,7 +48,7 @@ import { IconPlaceholder } from "@/src/components/shadcn/icon-placeholder"
 // picks instead of runtime variant machinery.
 // pmo: restyled to DESIGN.md table tokens (cell inset, head height, row min height);
 // density changes the row height only, never the inset.
-const headerCellSpacingVariants = ({ size }: { size?: "dense" | "default" }) =>
+const headerCellSpacingVariants = (_variant: { size?: "dense" | "default" }) =>
   "px-[var(--table-cell-inset)]"
 
 const bodyCellSpacingVariants = ({ size }: { size?: "dense" | "default" }) =>
@@ -1064,17 +1064,13 @@ function DataGridTableBase({ children }: { children: ReactNode }) {
     columnSizing,
     // Visibility/order/pinning change the flat header set, so a column shown
     // after mount must get its size variable even though sizing is untouched.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     table.state.columnVisibility,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     table.state.columnOrder,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     table.state.columnPinning,
     // A def swap can change a column's `size` without touching sizing
     // STATE; without this dep the CSS variables keep the old widths. For a
     // consumer defining columns inline the memo degrades to per-render
     // recompute, which is the safe direction.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     table.options.columns,
   ])
 
@@ -1297,7 +1293,7 @@ function DataGridTableHead({ children }: { children: ReactNode }) {
 
 function DataGridTableHeadRow({
   children,
-  rowId,
+  rowId: _rowId,
 }: {
   children: ReactNode
   rowId: string
@@ -2012,7 +2008,7 @@ function DataGridTableFootRowCell({
 }
 
 function DataGridTableBodyRowSkeleton({ children }: { children: ReactNode }) {
-  const { table, props } = useDataGrid()
+  const { props } = useDataGrid()
 
   return (
     <tr
@@ -2950,7 +2946,7 @@ const MemoizedDataGridTableBodyRows = memo(
     next.table._isSelectingCells === true
 ) as typeof DataGridTableBodyRows
 
-function DataGridTableHeader<TData extends object>() {
+function DataGridTableHeader<_TData extends object>() {
   const { table, props } = useDataGrid()
   const mergedHeaderGroups = getDataGridTableMergedHeaderGroups(table)
   const hasRightPinnedColumns = hasDataGridTableRightPinnedColumns(table)
@@ -3010,7 +3006,7 @@ function DataGridTableHeader<TData extends object>() {
   )
 }
 
-function DataGridTable<TData extends object>({
+function DataGridTable<_TData extends object>({
   footerContent,
   renderHeader = true,
 }: {

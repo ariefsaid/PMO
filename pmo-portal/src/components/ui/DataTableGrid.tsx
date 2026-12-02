@@ -166,6 +166,7 @@ export function DataTableGrid<Row>({
     const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
       const spoken = (typeof col.header === 'string' ? col.header : extractNodeText(col.header)).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
       const title = col.label ?? spoken;
+      const hint = React.isValidElement(col.header) ? (col.header.props as { title?: string }).title : undefined;
       const alignClass = cn(columnAlignmentClass(col), numericColumnClass(col), col.colClassName);
       return {
         id: col.key,
@@ -184,7 +185,10 @@ export function DataTableGrid<Row>({
           cellClassName: cn(alignClass, 'break-words whitespace-normal! overflow-visible! text-clip!'),
           fillWidth: colIndex === 0,
         },
-        header: ({ column }) => <DataGridColumnHeader column={column} title={title} />,
+        header: ({ column }) => (hint
+          // A header's own hover hint (its definition) stays on the library header.
+          ? <div title={hint} className="flex h-full">{<DataGridColumnHeader column={column} title={title} />}</div>
+          : <DataGridColumnHeader column={column} title={title} />),
         cell: ({ row }) => {
           const datum = row.original;
           if (datum.kind === 'group') {

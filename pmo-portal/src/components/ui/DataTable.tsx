@@ -1,7 +1,7 @@
 import React, { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PaginationFooter, type PaginationState } from './PaginationFooter';
 import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
-import { dataTableFeatures, type DataTableFeatures, type GridRow } from './DataTableShared';
+import { dataTableFeatures, type DataTableFeatures, type GridRow } from './dataTableFeatures';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { ListState } from './ListState';
