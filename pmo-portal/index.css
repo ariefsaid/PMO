@@ -810,7 +810,9 @@
 }
 
 @media (pointer: coarse) {
-  .touch-target { position: relative; min-height: 44px; min-width: 44px; }
+  .touch-target { position: relative; }
+  /* Rail rows are 32px at rest; stacked 44px overlays would overlap, so on a touch screen the rows themselves grow. */
+  .rail-persistent .touch-target { min-height: 44px; }
   .touch-target::before {
     content: "";
     position: absolute;
