@@ -71,20 +71,21 @@ typography:
   record-id: { size: "14px", weight: 400, color: "muted-foreground", numeric: "tabular", use: "record numbers, codes, references" }
   code-font: "mono stack — rendered assistant answers only (.prose-pmo code/pre); no UI surface"
 rounded:
-  sm: "4px"
-  control: "6px"
-  lg: "8px"
-  overlay: "6px"
+  sm: "8px"
+  control: "10px"
+  lg: "10px"
+  panel: "14px"
+  overlay: "14px"
   full: "999px"
 spacing:
   base: "4px"
   page-gutter: "24px desktop / 16px phone"
   section-inset: "24px where a group needs an inset"
   content-inset: "16px"
-  panel-inset: "24px desktop / 16px phone"
-  panel-gap: "24px desktop / 16px phone"
+  panel-inset: "16px"
+  panel-gap: "16px"
   group: "16px"
-  section: "32px"
+  section: "24px"
 motion:
   ds-ease: "120ms cubic-bezier(0.16, 1, 0.3, 1)"
   ease-out: "cubic-bezier(0.16, 1, 0.3, 1)"
@@ -105,15 +106,15 @@ elevation:
   lg: "0 25px 30px -10px + 0 15px 15px -10px"
   overlay: "none by default"
 components:
-  button-primary: { bg: "{colors.primary}", text: "{colors.primary-foreground}", radius: "{rounded.control}", height: "38px" }
-  button-outline: { bg: "{colors.background}", text: "{colors.foreground}", border: "{colors.input}", radius: "{rounded.control}", height: "38px" }
-  button-ghost: { bg: "transparent", text: "{colors.foreground}", radius: "{rounded.control}", height: "38px" }
-  button-destructive: { bg: "{colors.destructive-solid}", text: "{colors.destructive-foreground}", radius: "{rounded.control}", height: "38px" }
-  card: { bg: "{colors.surface-panel}", text: "{colors.card-foreground}", border: "{colors.panel-border}", radius: "{rounded.lg}", padding: "{spacing.panel-inset}" }
-  input: { bg: "{colors.background}", text: "{colors.foreground}", border: "{colors.input}", radius: "{rounded.control}", height: "38px" }
+  button-primary: { bg: "{colors.primary}", text: "{colors.primary-foreground}", radius: "{rounded.control}", height: "32px" }
+  button-outline: { bg: "{colors.background}", text: "{colors.foreground}", border: "{colors.input}", radius: "{rounded.control}", height: "32px" }
+  button-ghost: { bg: "transparent", text: "{colors.foreground}", radius: "{rounded.control}", height: "32px" }
+  button-destructive: { bg: "{colors.destructive-solid}", text: "{colors.destructive-foreground}", radius: "{rounded.control}", height: "32px" }
+  card: { bg: "{colors.surface-panel}", text: "{colors.card-foreground}", border: "{colors.panel-border}", radius: "{rounded.panel}", padding: "{spacing.panel-inset}" }
+  input: { bg: "{colors.background}", text: "{colors.foreground}", border: "{colors.input}", radius: "{rounded.control}", height: "32px" }
   badge-status: { bg: "{colors.status-neutral-surface}", text: "{colors.count-foreground}", radius: "{rounded.full}", height: "20px" }
-  table-head: { bg: "{colors.surface-table-head}", height: "52px", inset: "16px" }
-  table-row: { min-height: "52px" }
+  table-head: { bg: "{colors.surface-table-head}", height: "40px", inset: "12px" }
+  table-row: { min-height: "40px" }
   drawer: { width: "448px", body-inset: "16px" }
 ---
 # Design System: PMO Portal
@@ -215,250 +216,56 @@ Colors use bare HSL triplets so Tailwind slash-alpha utilities continue to work.
 
 ## 3. Typography
 
-Hanken Grotesk remains self-hosted and is used without stylistic alternates. The root remains 16px; the text-size preference applies a uniform 1, 1.125 or 1.25 zoom to the interface so pixel- and rem-based text scale together. Semantic roles use regular 400 and medium 600 weights; all changing or comparable figures use `tabular-nums`.
+Hanken Grotesk; root 16px; preference zoom 1 / 1.125 / 1.25. Figures use tabular numerals.
 
 | Role | Size / line height | Weight |
-|---|---:|---:|
+|---|---|---|
 | Page title | 24px / 32.16px | 600 |
-| Card or section title | 16px / 24px | 600, foreground |
-| Group | 16px / 24px | 600 |
-| Control/body | 14px / 20.02px | 400 |
-| Secondary | 14px / 20.02px | 400, muted-foreground |
-| Key figure | 30px / 36px | 600, tabular |
-| Record id | 14px / 20.02px | 400, muted-foreground, tabular |
-| Micro (restricted) | 12px / 16.08px | 400 |
+| Card, section, group title | 16px / 24px | 600 |
+| Job text, controls, secondary, table labels, record id | 14px / 20.02px | 400 |
+| Key figure | 30px / 36px | 600 |
+| Restricted micro text | 12px / 16.08px | 400 |
 
-14px is the floor for job text, secondary copy, and table labels. 12px is limited to chart ticks, count badges, shortcut hints, timestamps, and the app-version footer; nothing renders below 12px. Record numbers, codes and references share ONE type role (`.record-id`): the app's normal family, 14px, regular, muted-foreground, tabular figures, no letter-spacing change. The mono family is reserved for code blocks and inline code inside rendered assistant answers (`.prose-pmo`); no other surface uses a second typeface. In a table row the primary name is medium, everything else regular, secondary lines muted.
+Job-text floor: 14px. Micro: chart ticks, count badges, shortcuts, timestamps and version only. Record ids: muted, tabular, normal family. Mono: assistant code only.
 
 ## 4. Geometry, motion, and elevation
 
-**Radius:** panels use `--radius: 8px`; controls use `--control-radius: 6px`; compact controls use `--control-radius-sm: 4px`; overlays use `--overlay-radius: 6px`; pills use `999px`.
+| Token | Value |
+|---|---|
+| `--radius` / `--radius-lg` | 10px |
+| `--panel-radius` | 14px |
+| `--control-radius` / `--radius-md` | 10px |
+| `--control-radius-sm` / `--radius-sm` | 8px |
+| `--overlay-radius` / `--radius-overlay` | 14px |
+| Full radius | 999px |
+| `--control-height` / `--control-height-sm` | 32px / 28px |
+| `--button-inset` / `--button-gap` | 10px / 6px |
+| `--table-head-height` / `--table-row-min-height` | 40px / 40px minimum |
+| `--table-cell-inset` | 12px |
+| `--space-page-gutter` | 24px desktop / 16px phone |
+| `--space-section-inset` | 24px |
+| `--space-content-inset` | 16px |
+| `--panel-inset` / `--space-panel-gap` | 16px / 16px |
+| `--space-section` / `--space-group` | 24px / 16px |
+| `--rail-w` / `--header-h` | 256px / 56px |
+| `--drawer-width` / `--drawer-body-inset` | 448px / 16px |
+| Coarse-pointer hit target | 44px minimum |
 
-**Controls:** the default height is 38px and compact height is 30px. Coarse-pointer hit targets remain at least 44px without shrinking the visual type scale.
-
-**Shared layout roles:** pages use a 24px desktop gutter and 16px phone gutter. Sections are separated by 32px; related groups by 16px. Panels use a 24px desktop gap and 16px phone gap, with a 24px inset (16px on phone); tables remain flush to the panel edge. Table headers are 52px with 52px minimum rows and 16px cell insets; the default drawer is 448px wide with 16px body insets. The app shell, headers, cards, toolbars, figure groups, tables, drawers and overlays consume these roles.
-
-**Elevation:** panels, drawers, and modals stay flat by default. `--shadow-xs` is for tooltips, `--shadow-sm` for dropdowns, and `--shadow-lg` for toasts; each uses a soft offset shadow tinted to its theme. `--shadow-overlay` is `none`. Do not add a global card shadow.
-
-**Motion:** `--ds-ease: 120ms cubic-bezier(0.16, 1, 0.3, 1)` remains the shared easing token. Reduced-motion preferences continue to remove transitions and animations. Motion timings are tokens (`--motion-*` in `index.css`), never inline: buttons press to 0.97; exits run about 20% shorter than entrances (dialog 150/120ms, sheet 220/176ms, drawer 200/160ms; toast motion is Sonner's own); menus and popovers set `--menu-origin` so they grow from the trigger; one `save-pulse` ring confirms a save; icon swaps (`Crossfade`) overlap old and new with a scale + blur crossfade. Entrances and exits both use `--ease-out`. Keyboard-opened UI and high-frequency hovers don't animate. Charts render without entrance animation. JS-started motion checks `prefersReducedMotion()` (`src/lib/motion.ts`). Only `transform`, `opacity` and `filter` animate, and each new animation is switched off under `prefers-reduced-motion`.
+Motion: existing `--motion-*` durations; `--ease-out: cubic-bezier(0.16, 1, 0.3, 1)`. Reduced motion disables movement. Resting panels and overlays: flat. Elevation roles: `--shadow-xs`, `--shadow-sm`, `--shadow-lg`; `--shadow-overlay: none`.
 
 ## 5. Components
 
-Interactive controls use 38px default and 30px compact heights with 6px and 4px control radii. Coarse-pointer targets remain at least 44px. Tables use 52px header and minimum row heights; content may grow for wrapping.
-
-### Buttons
-- **Shape:** `control` radius, 38px tall, `0 12px` padding, ~7px gap to a 16–20px icon. Small (`btn-sm`): 30px. Icon-only controls keep a 44px coarse-pointer hit target.
-- **Primary:** `primary` bg, `primary-foreground` text, and distinct hover/pressed colors. Keep one filled primary action per surface.
-- **Outline:** `background` fill, `input` stroke, `foreground` text. Hover → `accent` wash.
-- **Ghost:** transparent, `foreground`/`muted-foreground` text. Hover → `accent` wash. Home for header
-  icon buttons and rare/secondary actions (the overflow menu is the calm home for Edit/Archive/Export).
-  Shell icon-buttons (top-bar bell/theme-toggle/rail-toggle/search-trigger) render at
-  `text-muted-foreground` **at rest** in both themes, flipping to `text-foreground` only on hover —
-  never `text-foreground` at rest (a quiet-by-default control, not a highlighted one).
-- **Destructive:** `destructive-solid` bg, `destructive-foreground` text. Reserved for irreversible actions (Mark lost, Delete).
-- **Focus:** global `:focus-visible` — `outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: var(--control-radius-sm)`.
-
-### Badges / Status Pills
-- **Status pill:** 20px tall, full radius, 14px label, and a semantic text/surface pair. Status remains paired with a label; do not encode it by color alone. Neutral badge uses `status-neutral-surface` and `count-foreground`.
-- **Count badge** (nav rail / kanban): quiet `count-foreground`; active navigation uses `nav-active-text` on `nav-selected-surface`.
-- **Unread-count chip** (notification bell): `bg-foreground` / `text-background` — a maximal-AA-contrast
-  NEUTRAL pair, never `destructive`. A count is not a severity signal (that's the notification's own
-  dot+label inside the inbox popover); `destructive` stays reserved for the actual destructive verb.
-
-### Status / AA text tokens (single source of truth in `index.css`)
-Semantic text roles are named CSS custom properties and pair with their corresponding surface roles.
-Status text applies them as `hsl(var(--token))`. See §6 for the verified contrast numbers.
-
-### Cards / Containers
-- **Corner:** `lg` radius (8px). When a card sits above a toolbar+table assembly, top corners round and the seam squares (`var(--radius) var(--radius) 0 0`).
-- **Canvas and panel:** the page content uses `surface-canvas`; `Card` uses `surface-panel` with a quiet `panel-border` hairline. The two surfaces and the hairline work together to distinguish panels from the canvas. Panels stay flat at rest.
-- **Border:** use a panel only to group one question; never put a panel inside another panel. `bare` content belongs inside a panel, not as a replacement for section grouping.
-- **Padding:** 24px desktop / 16px phone for panel headers and content. Tables remain flush against the panel edge, with the header row using `surface-table-head`.
-- **CardHead:** a 16px/600 real heading (default `h2`), optional subline, and right-aligned action slot. Keep the page outline gap-free and keep card titles in heading navigation. `CardFoot` is an optional footer separated by a divider.
-- **KPI Tile** (signature): `card` surface, 16px padding, [30px tinted icon tile] + [14px medium, `foreground`
-  label] + [help `?`], a 24px/600 tabular metric, and at most one 14px caption row with a tinted delta chip + `muted`
-  "vs." comparison. **ONE treatment app-wide** (`KPITile`); the in-header metric strip is `StatTiles`.
-
-### Inputs / Fields
-- `background` fill, 1px `input` border, `control` radius, 38px tall, `0 10px` padding. Placeholder = `muted-foreground`. Focus = global ring.
-- **Checkbox:** 16px, 1.5px `input` border, 4px radius; checked → `primary` fill + `primary` border +
-  white check. Exposed with `role="checkbox"` + `aria-checked` + `tabindex`. Takes an accessible name
-  (`label`, required) OR — preferred whenever a visible label sentence sits next to it — a
-  `labelledBy` id pointing at that visible text, so the accessible name and the on-screen copy are
-  ONE source of truth instead of a duplicated `aria-label` a screen reader announces twice (once as
-  the name, again as adjacent page prose). **⚑ The primitive itself ships NO visible-label click
-  target** — it is a 16px icon-only hit area; every conventional checkbox lets you click the LABEL
-  TEXT to toggle, and this one does not do that for free. A consumer rendering adjacent label text
-  MUST wire its own click handler on that text (see `AnalyticsOptOutToggle`, which also guards
-  against double-toggling when the click lands on the box itself, which already has its own
-  handler) — this will bite the next consumer that assumes label-click parity comes standard.
-- **Validation contract (Coherence Wave):** `EntityFormModal`/`useEntityForm` validate **on blur / on
-  submit**, never on mount — no eager "Fix N fields" banner on an untouched form.
-
-### Data Table (signature)
-Header and row geometry follow the shared table tokens. Header cells use a 52px minimum, 14px/600 sentence-case label, canvas fill, and a 1px bottom rule. Rows use a 52px minimum and 14px body text; wrapped content may grow. Numeric columns right-align. Row menu triggers remain visible to touch and keyboard users.
-- **Row actions:** on the desktop table branch, the generated `rowMenu` column sticks to the right
-  during horizontal scrolling. Its header stacks above its body cells; both use the opaque `card`
-  surface with a 1px inset-hairline divider (`--border`) that remains visible in every state. The
-  left-cast gradient from the `foreground` token (dark at the column edge fading out over 12px) is a
-  scroll affordance: render it only while the horizontal scrollport overflows and more than 1px of
-  content remains hidden to its right; omit it when the table fits or reaches its right end
-  (AC-TBL-STICKY-001). Chromium pins, honored by the implementation: a collapsed cell border does
-  not travel with a sticky cell (hence the inset hairline); an outset box-shadow on a sticky cell is
-  never painted (hence the positioned gradient strip); and the cell sticks 1px past the scrollport
-  edge (`-right-px`) so the scroller's own clip closes the seam pixel its background would otherwise
-  miss at `right-0` — scrolled text must never show right of the ⋯ column. The mobile card branch
-  keeps its existing top-right action placement.
-- **Column budget:** a new column must not push the row `⋯` trigger out of the 1440 view — merge related
-  facts into one cell first (a primary value over a `muted` second line, as the e-Faktur number + date
-  cell does, #893) before adding a column.
-- **Column kinds:** `primary` is a wrapping identity title with an optional 14px muted secondary line; its full title remains visible. `text`/`meta`, money, dates and statuses wrap when needed. `status` keeps the 14px StatusPill readable (112–220px, default 140px). No blanket body-cell nowrap.
-- **Body cells:** 14px, 52px minimum height (wrapped content may grow), 16px inset, horizontal `border` dividers. Row hover uses `surface-hover`; selected rows use `surface-selected`.
-- **Sort / grouping / caveats:** sortable headers show a quiet two-direction cue before activation; `aria-sort` remains authoritative. Group headers and per-currency subtotal/total rows stay aligned inside the table, with totals in `<tfoot>` and never summed across currencies. A caveated column marks its header and points to one table-level footnote/remedy.
-- **Saved widths:** every production `DataTable` has a stable, unique, page-scoped kebab-case `tableId`; widths persist by table and authenticated user on that device, with unknown columns ignored and restored sizes clamped.
-- **Money cells:** `tabular` is **mandatory** on every figure and on the `—` that stands in its place
-  (§3) — a column that loses it stops aligning against the table above it.
-- **Responsive statement totals:** on narrow card stacks, place short Current/Previous labels above
-  full-width amount values; keep the full supplied date ranges and currency in the section context,
-  and retain at least 100px for each value cell at a 390px viewport. Desktop headers keep their full
-  date and currency captions. Amounts may wrap when longer than the available width; they must not
-  be clipped or reduced to one digit per line.
-- **In-cell:** project cell (28px monoline icon + 2-line name/code, code in `record-id`); money (`tabular`,
-  sub-values `muted`); win-% bar (track `secondary`, fill `success`/`warning`/`destructive` by
-  threshold); age chip (turns `warning`/`destructive` when aging/stale).
-- **Footer:** totals row, `secondary/40%` bg, 1.5px top border, `tabular` values.
-- **Toolbar / Action bar:** `card` bg seamed to the table top, holds `control` chips, a `seg` segmented
-  filter, a `search-mini`, trailing icon controls. **The list-toolbar slot order is fixed by the
-  `ListPage` shell (§7).**
-- **Reflow (OD-W4-4):** single-renders — `<table>` at `md` (768px), stacked card list below. One branch
-  in the DOM (no flash, no `aria-hidden` dup). Touch targets extend to ≥44px via `.touch-target`.
-
-**Recognition before compression** (2026-10-09, UI polish UIP-003/007; refined for S-14, 2026-10-16). Primary record identity gets enough
-space to distinguish same-prefix records before ancillary columns. On the desktop Projects table, target a
-minimum 240px identity region and two readable lines; at 1440 the whole table fits with no clipped control
-(customer ≥12 visible characters; assigned PM initials retain the full accessible name, while an unassigned
-PM is the plain `Unassigned` label, never a person-like avatar). Keep the project name and customer immediate;
-the table keeps the stable PMO Project Number beneath the title, while client code and customer contract
-reference stay disclosed; compact grid cards disclose all three. Keep status/search/current view immediate, group secondary filters
-and transfer tools in labelled disclosures, and offer a discoverable restore control whenever data-empty
-optional columns are hidden. Delivery progress stays primary until completion, then success; it never borrows a budget-risk threshold. Use bounded table scrolling only below
-~1280 — never reduce a name to a few characters. Keep full accessible names, numeric comparison alignment
-and available fields. Repeating procurement rows share one column template
-(header and cells from one definition) with aligned headers and a gutter between adjacent numeric columns.
-
-### Kanban Card (signature)
-`card` surface, `lg` radius, ~11px padding, flat at rest; hover uses `surface-hover`; selected uses the
-selected-state token and focus ring. 26px icon,
-name + customer, ~15px/700 tabular value, win-% chip, foot row (age + owner avatar + mini status pill).
-For project cards, the title uses the text-column width beside the icon and wraps without a line clamp;
-status follows the complete title, before client/code. Grid project cards retain their two-line title
-and top-right status placement.
-Columns in a horizontal-scroll grid of `minmax(258px, 1fr)` tracks with scroll-snap (one column per
-gesture on touch) + a right-edge mask fade. **ONE `ProjectCard` + ONE `KanbanBoard`** drive every board.
-
-### Lifecycle Stepper (signature) — ONE stepper only
-The canonical stepper is the even-flex **BAR** stepper: equal-flex steps each with a 6px rounded `jbar`
-(track `secondary`); `done` → `success`, `current` → `input` (neutral mid grey, not the text grey), `paid` → `success`. Used for budget,
-project-stage, and procurement lifecycles. The `current` step using `primary` is intentional — the bar
-stepper is a **journey indicator**, not a status/category pill, so the Freed-Blue rule does not govern it.
-The numbered-circle `node` variant is retired; the `inline` pip (9px dots in table rows) remains.
-
-### Navigation
-- **Rail:** `--rail-w: 224px`, `nav-surface` bg, right `border`. Brand block (56px). Grouped items under
-  Overline labels. **Nav item:** 36px tall, `sm` radius, 13.5px/500, 17px stroke-2 icon, optional quiet
-  count. Hover → `surface-hover`; active → `nav-selected-surface` bg + `nav-active-text` + 600 +
-  `aria-current="page"`. Personal profile, language, theme, and sign out live in the account menu;
-  the non-destination Assistant toggle uses `aria-pressed`.
-- **Top bar:** `--header-h: 56px`, `background` bg, bottom `border`. Mobile menu + breadcrumb (`muted` →
-  `foreground` on hover, `>` separators, bold current) + spacer + `cmdk` search (`⌘K`) + icon button with
-  a `destructive` notification dot + user chip (avatar gradient + name/role, hidden on phone).
-- **Mobile:** below 920px the rail collapses (`--rail-w: 0`); hamburger appears; `cmdk` shrinks to an
-  icon. (Two breakpoints: 920px rail-collapse, 768px table→card reflow.)
-- **Route-backed setup:** Administration section links are native navigation links. The selected
-  section, breadcrumb, panel heading, and URL use one label and one route; compatibility redirects
-  do not add a history stop. Personal **My integrations** remains distinct from organization setup.
-  Project Managers get a direct **My Tasks** entry while the project-scoped Tasks page remains the
-  project-oversight destination; keep both destinations distinct in the rail and command palette.
-  Finance gets a **Vendors** doorway to the existing Companies list filtered to vendors, independent
-  of unrelated CRM navigation visibility; Companies remains the canonical vendor record. Shared
-  route labels should be reused by navigation, command-palette results, and breadcrumbs, including
-  the localized parent label on an expense-claim breadcrumb and the localized pending/not-found
-  state crumbs on detail routes. When an async panel owns a URL fragment,
-  focus and scroll its target after the panel mounts. A background access refresh keeps a settled
-  panel visible; pending access applies only before membership resolves, and an unavailable check has
-  a recoverable error state.
-
-### Organization integration readiness
-- A connection, service activation, outbound queue state, and verified data movement are separate
-  facts. A connected binding receives a neutral **Connected** status; it never implies a successful
-  transfer. Only a trustworthy success event may be labeled as the last successful sync.
-- Read each service and each supporting map source independently. A slow or failed source shows an
-  explicit loading or unavailable state with a source-specific retry; it cannot turn known sibling
-  data into an empty or disconnected claim. The Admin's next permitted recovery action stays nearby.
-- Keep credential, Company activation, and disconnect failures in their originating dialog. Preserve
-  entered values and selections for retry, and describe the outcome conservatively until the write
-  actually succeeds. Use the same status, card, button, and dialog primitives in both languages.
-
-### Tabs / Segmented Controls
-- **Inline segmented (`seg`):** 52px track and 14px regular labels; selected state uses an underline or selected-surface role. `role="tablist"`/`role="tab"`/`aria-selected`.
-- **View switch (`ViewToggle`):** the shared `Table / Board / Calendar / Cards` label set, right-aligned
-  icon segmented.
-
-### Overlays
-- **Popover menu:** `popover` bg, `border`, `overlay` radius, `shadow-sm`, 5px padding; 38px items, `surface-hover`
-  hover, `danger` items in `destructive-text`, hairline separator.
-- **Modal dialog — error + focus rules (locked 2026-07-28, OD-FORM-A11Y).** Rules 1 and 2 live inside
-  `EntityFormModal` and every consumer inherits them with no opt-in. Rule 3 requires the consumer to pass
-  `submitError` or to keep an equivalent persistent error in the dialog. The rollout is now guarded by
-  `src/lib/__tests__/entityFormModal.saveErrorCoverage.test.ts`: every consumer is wired or carries a
-  reasoned exemption, and stale exemptions fail. The previous “2 of 18” rollout count described the
-  2026-07-28 state and is no longer current.
-  1. **Blur-surfaced errors must never drive focus; only submit-surfaced ones do.** Validation-on-blur plus
-     "focus the first invalid field" composes into a keyboard trap (WCAG 2.1.2) — the user can never leave
-     the field. Focusing the first invalid field on **submit** is correct and stays.
-  2. **The error summary is a post-submit verdict.** Before a save is attempted, the field's own inline
-     error is the whole story — a top banner restating it is premature and duplicated.
-  3. **A mutation failure inside a dialog gets a persistent in-dialog error region, not only a transient
-     corner toast.** Tokens: `border-destructive/30` + `bg-destructive/[0.07]` surface, `alert` icon in
-     `text-destructive`, headline in `text-destructive-text`, body in `muted-foreground`; `role="alert"`,
-     `tabIndex={-1}`, and focus returns to the region (never to the submit button — that risks an
-     accidental re-submit). It states that nothing was saved and that the entries are intact.
-     **Text on a destructive tint always uses `destructive-text`, never `destructive`** — `destructive`
-     is reviewed only against `canvas`/`raised` backgrounds and fails WCAG AA on the `destructive/[0.07]`
-     tint (found live on the M365 disconnect-failure alert, issue #689, fixed by this same rule).
-  - **Inline field errors use `text-destructive-text` in both themes.** `FieldError` owns the
-    token; AC-A11Y-FIELD-001 binds it to the component and proves AA contrast on background/popover.
-  Plus: while a modal dialog is open the app background (`[data-app-shell="root"]`) is `inert` —
-  `aria-modal` alone does not remove it from the tab order.
-- **Toast:** the library owns behaviour — Sonner stacks, swipes away, pauses on hover/focus, expands
-  via the alt+T hotkey, and turns off under reduced motion. Look is DESIGN.md tokens only: `popover`-
-  tier surface (`bg-card`, `border-border`, `rounded-overlay`, `--shadow-lg`), `text-control` type,
-  kind shown by the icon tone (`success`/`warning-foreground`/`destructive`, muted for info); a
-  success toast keeps the one `save-pulse` ring. Bottom-right (20px offsets), clearing the mobile
-  action bar.
-  **Toast timing (DD-TOAST-1):** warning and error messages persist until dismissed (duration
-  ∞) because they carry remedies; info and success auto-dismiss after `max(4s, 60ms × characters)`,
-  capped at 10s, paused by hover (keyboard users reach the close control within the lifetime; alt+T lifts
-  the stack). Every toast carries a visible, keyboard-reachable close control
-  (`toast.dismiss` label). The provider mounts its polite `role="status"` and assertive
-  `role="alert"` live regions once, empty, then mirrors the newest routine and newest urgent
-  notice into them (each region keeps its slot while a notice of that severity remains).
-- **Persistent toast + blocking dialog:** when a modal opens, keep persistent warning/error toasts
-  visible but move them to the safe top edge; never dismiss a remedy or cover the modal's actions.
-  Confirmations with context-dependent decisions restate the current record identity and caller-supplied,
-  authoritative amount inside the existing confirmation. Keep the safeguard and existing consequence; do
-  not add another confirmation layer or infer financial values in the shared presentation component.
-- **Long phone entry forms:** keep the completion action beside the work in a fixed mobile strip, reserve
-  content space beneath it, and account for device safe areas. For week-based timesheet entry, show the
-  localized total and existing Save/Submit actions without removing days or changing Submit's auto-save;
-  the final field and its inline validation remain scroll-reachable above the strip. The strip also clears
-  the non-production environment badge rather than placing that marker over a control.
-- **Evidence preview:** use a shared, keyboard-dismissible preview for supported image/PDF receipts, using
-  the caller's existing authorized short-lived URL retrieval. Preserve a single Download original action
-  for unsupported files and preview failures; closing returns focus to the opener.
-- **Tooltip (`.tooltip-surface`):** constant dark surface, 14px/20px type, 4px radius, 4px/8px padding,
-  `shadow-xs`, max 280px; bold title + `tabular` key/value rows; `tooltip-muted` for supporting body.
-  `--tooltip-muted` is shared by both themes.
+| Component | Geometry / token roles |
+|---|---|
+| Button | 32px minimum; small/icon 28px; control radius; 10px horizontal inset; default 4px vertical, small 2px; 6px icon gap |
+| Input, select, combobox | 32px minimum; compact 28px; 12px horizontal inset; control radius |
+| Card | 14px radius; 16px inset and gap; 1px `panel-border`; `surface-panel`; no rest shadow |
+| Table | 40px header and minimum row; 12px cell inset; 1px `border`; `surface-table-head`; wrapping grows rows |
+| Tabs | Table-header height; 44px coarse-pointer target; control text |
+| Status pill | 20px; full radius; 14px label; semantic status text/surface pairs |
+| Overlay | 14px radius; 16px body inset; `popover`, `border`; existing focus ring |
+| Focus | 2px `ring` outline; 2px offset; compact control radius |
+| Navigation | 256px expanded rail; 32px standard item; existing muted/active colour roles; 44px coarse-pointer target |
 
 ## 6. Do's and Don'ts
 

@@ -10,7 +10,7 @@ import { formatMonthYear } from '@/src/lib/format';
 // ---------------------------------------------------------------------------
 // Shared form field primitives (crud-components §2.1 / §2.2). Strictly
 // DESIGN.md-tokened: the `input` shell (background bg, 1px `input` border,
-// `rounded-md`, 38px tall, 12px horizontal padding), the global `:focus-visible` ring,
+// `rounded-md`, 32px tall, 12px horizontal padding), the global `:focus-visible` ring,
 // 14px/600 labels, the darkened-red AA error text, and
 // the destructive-tinted error summary. None reinvents a native control.
 //
@@ -505,7 +505,7 @@ export interface SelectFieldProps
   helper?: React.ReactNode;
   error?: React.ReactNode;
   fullWidth?: boolean;
-  /** Use the dense 30px control shell, with a 44px target on coarse pointers. */
+  /** Use the dense 28px control shell, with a 44px target on coarse pointers. */
   compact?: boolean;
   /** Let an inline compact control size to its selected option. */
   inline?: boolean;

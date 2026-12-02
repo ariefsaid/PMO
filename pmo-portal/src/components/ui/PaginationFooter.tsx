@@ -26,7 +26,7 @@ export const PaginationFooter: React.FC<{ pagination: PaginationState; total: nu
   const to = (page - 1) * pageSize + shown;
   // A dead end (Previous on page 1, Next on the last) wears the disabled ink, not the live one (#843).
   const dead = 'text-text-disabled disabled:text-text-disabled';
-  const cell = 'min-h-11 min-w-11 px-2 sm:min-h-8 sm:min-w-8 tabular-nums';
+  const cell = 'min-h-11 min-w-11 px-2 sm:min-h-[var(--control-height-sm)] sm:min-w-[var(--control-height-sm)] tabular-nums';
   return (
     <div className="flex flex-col gap-3 border-t border-border/70 px-[var(--table-cell-inset)] py-3 sm:flex-row sm:items-center sm:justify-between">
       <p role="status" className="text-control text-muted-foreground tabular-nums">

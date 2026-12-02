@@ -46,7 +46,7 @@ export interface TabsProps<V extends string = string> {
  * signals "scroll for more" — the same pattern as StatTiles. The strip stays
  * horizontal at desktop widths; overflow and snap are harmless when the tabs fit.
  *
- * Each tab follows the 52px shared rhythm and exceeds the WCAG 2.5.5 44px
+ * Each tab follows the shared table-header rhythm and preserves the WCAG 2.5.5 44px
  * touch-target floor on coarse pointers.
  *
  * The first tab has no left padding, so its label starts on the same edge as the page heading above it.
@@ -195,10 +195,10 @@ export function Tabs<V extends string = string>({
               : undefined}
             aria-controls={active ? tabPanelId(idBase, t.value) : undefined}
             className={cn(
-              // 52px tab rhythm; remains above the WCAG 2.5.5 coarse-pointer target floor.
+              // Shared header rhythm; coarse pointers retain a 44px target.
               // snap-start: this tab is the snap destination when scrolling the strip.
               // shrink-0: prevents tabs from squishing (needed for proper snap behaviour).
-              'relative inline-flex h-[var(--table-head-height)] max-w-[calc(100%-2*var(--space-content-inset))] shrink-0 snap-start items-center px-4 text-control font-normal',
+              'touch-target relative inline-flex h-[var(--table-head-height)] max-w-[calc(100%-2*var(--space-content-inset))] shrink-0 snap-start items-center px-4 text-control font-normal',
               insetFirstTab === 'panel'
                 ? 'first:ps-[calc(var(--panel-inset)+1px)]'
                 : insetFirstTab

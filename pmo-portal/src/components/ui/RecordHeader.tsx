@@ -134,7 +134,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       <div className="flex flex-wrap items-start gap-[var(--space-group)]">
         {icon && (
           <span
-            className="grid size-11 shrink-0 place-items-center rounded-[10px] text-section font-bold text-primary-foreground [&_svg]:size-5"
+            className="grid size-11 shrink-0 place-items-center rounded-md text-section font-bold text-primary-foreground [&_svg]:size-5"
             style={{ background: iconColor ?? 'hsl(var(--primary))' }}
           >
             {icon}
