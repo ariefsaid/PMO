@@ -45,7 +45,7 @@ describe('ActionItemView — the live row, never a copy (DD-MTG-2)', () => {
     getTask.mockResolvedValue({ ...task, assignee: null, end_date: null });
     wrap(<ActionItemView taskId="t1" />);
     const link = await screen.findByRole('link', { name: 'Open task: Confirm crane schedule' });
-    expect(link).toHaveAttribute('href', '/projects/p1/tasks#task-t1');
+    expect(link).toHaveAttribute('href', '/tasks/t1');
     expect(screen.getByText('Unassigned: assign an owner')).toBeInTheDocument();
   });
 

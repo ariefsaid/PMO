@@ -55,10 +55,11 @@ test('JOB-F17 the site supervisor turns an open issue into a task the owner sees
     const myTask = page.getByRole('link', { name: `${run} replace the guard rail` });
     await expect(myTask).toBeVisible({ timeout: 20_000 });
 
-    // The task links back to the issue it came from: opened from My Tasks, it carries a link to that issue.
+    // The task links back to the issue it came from: opened from My Tasks, the drawer carries a link to that issue.
     await myTask.click();
-    await expect(page.locator(`#task-${taskId}`)).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(`#task-${taskId}`).locator(`a[href="/incidents/${issue.id}"]`)).toBeVisible({ timeout: 20_000 });
+    const taskDrawer = page.getByRole('dialog', { name: `${run} replace the guard rail` });
+    await expect(taskDrawer.locator(`a[href="/incidents/${issue.id}"]`)).toBeVisible({ timeout: 20_000 });
+    void taskId;
   } finally {
     await db.from('incident_reports').update({ task_id: null }).eq('type', `${run} issue`);
     await cleanSiteIssue(`${run} issue`);

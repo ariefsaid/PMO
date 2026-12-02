@@ -13,8 +13,7 @@ import {
 } from '@/src/components/ui';
 import { ProjectIntegrationsCard } from '@/src/components/projects/ProjectIntegrationsCard';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import { useLocation, useSearchParams } from 'react-router';
-import { scrollBehavior } from '@/src/lib/motion';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -127,11 +126,17 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // #2531: the work-order link and proof flag are structure edits (migration 0991 refuses any other writer).
   const canStructure = realRole === 'Admin' || realRole === 'Executive' || realRole === 'Project Manager';
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get('view');
   const view: ViewMode = requestedView === 'board' || requestedView === 'timeline' || requestedView === 'calendar' ? requestedView : 'list';
   const hashTaskId = location.hash.startsWith('#task-') ? location.hash.slice('#task-'.length) : null;
+  // #3281: legacy #task-<id> deep links redirect to the dedicated /tasks/<id> record page.
+  useEffect(() => {
+    if (!hashTaskId) return;
+    void navigate(`/tasks/${encodeURIComponent(hashTaskId)}`, { replace: true });
+  }, [hashTaskId, navigate]);
   const requestedScope = searchParams.get('scope');
   const scope: TaskScope = requestedScope === 'mine' || requestedScope === 'all'
     ? requestedScope
@@ -165,14 +170,6 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     next.set('view', view);
     setSearchParams(next, { replace: true });
   }, [clearSelection, view, searchParams, setSearchParams]);
-  // Project task links promise a scroll target. A saved view in the URL should not
-  // strand a hash deep link on a board or timeline where the list anchor is absent.
-  useEffect(() => {
-    if (!hashTaskId || view === 'list') return;
-    const next = new URLSearchParams(searchParams);
-    next.set('view', 'list');
-    setSearchParams(next, { replace: true });
-  }, [hashTaskId, searchParams, setSearchParams, view]);
   // #2905: opening the drawer writes ?open=, so `searchParams` — and with it react-router's
   // `setSearchParams` — changes identity on every drawer toggle. `onOpenTask` sits among the
   // columns' deps (#2104: stable callbacks so the memoised tables bail out), so the callback
@@ -215,48 +212,6 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [clearSelection, searchParams, setSearchParams]);
   const [searchText, setSearchText] = useState('');
   const integrationsRef = useRef<HTMLDivElement>(null);
-
-  // T25 — hash-anchor scroll & transient highlight.
-  // When the URL contains #task-<id>, scroll that row into view and apply a
-  // brief highlight ring so the user immediately sees which task MyTasks linked to.
-  const [highlightedTaskId, setHighlightedTaskId] = useState<string | null>(null);
-  const scrolledRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    setHighlightedTaskId(null);
-  }, [location.hash]);
-
-  useEffect(() => {
-    if (!highlightedTaskId) return;
-    const timerId = setTimeout(() => setHighlightedTaskId(null), 2000);
-    return () => clearTimeout(timerId);
-  }, [highlightedTaskId]);
-
-  useEffect(() => {
-    const hash = location.hash; // e.g. "#task-abc-123"
-    if (!hash.startsWith('#task-')) {
-      scrolledRef.current = null;
-      return;
-    }
-    const taskId = hash.slice('#task-'.length);
-    // Only scroll once per hash (avoid infinite re-scroll on re-renders).
-    if (scrolledRef.current === taskId) return;
-    // Attempt to scroll — the element may not yet be rendered (data still loading).
-    // requestAnimationFrame gives the list one paint cycle.
-    const rafId = requestAnimationFrame(() => {
-      const el = document.getElementById(`task-${taskId}`);
-      if (el) {
-        scrolledRef.current = taskId;
-        el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
-        setHighlightedTaskId(taskId);
-      }
-    });
-
-    return () => {
-      cancelAnimationFrame(rafId);
-    };
-  // Re-run when data loads (in case the element wasn't mounted on initial render).
-  }, [location.hash, data, view]);
 
   // Structure write = the row's creator or a delivery manager. `canEditTask` is the per-row answer.
   // ⚑ The first wiring called
@@ -497,14 +452,14 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const sourceIssueMap = useMemo(() => tabSourceIssues ?? sourceIssues.data ?? new Map<string, string>(), [tabSourceIssues, sourceIssues.data]);
   const taskColumnDeps = useMemo(() => ({
     today,
-    highlightedTaskId,
+    highlightedTaskId: null,
     sourceIssues: sourceIssueMap,
     onOpenTask: openTask,
     canSetStatus,
     statusBusy: updateStatus.isPending,
     onStatusChange: onRowStatusChange,
     pendingPushByTask,
-  }), [highlightedTaskId, sourceIssueMap, openTask, canSetStatus, onRowStatusChange, pendingPushByTask, today, updateStatus.isPending]);
+  }), [sourceIssueMap, openTask, canSetStatus, onRowStatusChange, pendingPushByTask, today, updateStatus.isPending]);
   const buildColumns = useProjectTaskColumns(taskColumnDeps);
 
   const rowMenu = useCallback((task: TaskWithRefs): RowMenuItem[] => {
@@ -731,7 +686,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
             buildColumns={buildColumns}
             canCreate={canCreate}
             rowMenu={rowMenu}
-            hashTaskId={hashTaskId}
+            hashTaskId={null}
             selection={taskSelection}
             onAddTask={onAddTaskInGroup}
             onActivate={openTask}
@@ -803,6 +758,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         canDelete={selectedTask ? canDelete : false}
         externallyOwned={externallyOwned}
         pendingPush={selectedTask ? (pendingPushByTask[selectedTask.id] ?? IDLE_PENDING_PUSH) : IDLE_PENDING_PUSH}
+        sourceIssueId={selectedTask ? sourceIssueMap.get(selectedTask.id) ?? null : null}
         openEdit={(task) => setFormTarget({ task })}
         onArchive={(task) => void onArchive(task)}
         onDelete={(task) => setDeleteTarget(task)}

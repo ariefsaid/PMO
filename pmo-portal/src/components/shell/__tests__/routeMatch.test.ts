@@ -469,3 +469,85 @@ describe('#3093 safety day breadcrumb names the record', () => {
     expect(parts.at(-1)?.i18nKey).toBe('shell.breadcrumb.recordNotFound');
   });
 });
+
+describe('#3281 task page breadcrumb trail', () => {
+  it('reads Projects > project > SPK > Tasks > task when the task has an SPK, with Tasks linking to /work-orders/:id/tasks', () => {
+    const navigate = vi.fn();
+    const parts = breadcrumbForPath(
+      '/tasks/t1',
+      'Inspect manifold',
+      navigate,
+      true,
+      undefined,
+      '',
+      { id: 'p1', name: 'Harbour' },
+      undefined,
+      {
+        projectId: 'p1',
+        workOrderId: 'wo1',
+        workOrder: { id: 'wo1', label: 'WO-0007' },
+      },
+    );
+    expect(parts.map((p) => p.label)).toEqual(['Projects', 'Harbour', 'WO-0007', 'Tasks', 'Inspect manifold']);
+    expect(parts[0].href).toBe('/projects');
+    expect(parts[1].href).toBe('/projects/p1');
+    expect(parts[2].href).toBe('/work-orders/wo1');
+    expect(parts[3].href).toBe('/work-orders/wo1/tasks');
+    parts[3].onClick?.();
+    expect(navigate).toHaveBeenCalledWith('/work-orders/wo1/tasks');
+    expect(parts[4]).toEqual({ label: 'Inspect manifold' });
+  });
+
+  it('reads Projects > project > Tasks > task when the task has no SPK, with Tasks linking to /projects/:id/tasks', () => {
+    const parts = breadcrumbForPath(
+      '/tasks/t1',
+      'Inspect manifold',
+      undefined,
+      true,
+      undefined,
+      '',
+      { id: 'p1', name: 'Harbour' },
+      undefined,
+      { projectId: 'p1', workOrderId: null },
+    );
+    expect(parts.map((p) => p.label)).toEqual(['Projects', 'Harbour', 'Tasks', 'Inspect manifold']);
+    expect(parts[2].href).toBe('/projects/p1/tasks');
+  });
+
+  it('reads Meetings > meeting > task for a project-less meeting task and My Tasks > task for a standalone task', () => {
+    const meetingParts = breadcrumbForPath(
+      '/tasks/t2',
+      'Send minutes',
+      undefined,
+      true,
+      undefined,
+      '',
+      undefined,
+      undefined,
+      { projectId: null, meetingId: 'm1', meeting: { id: 'm1', title: 'Weekly Sync' } },
+    );
+    expect(meetingParts.map((p) => p.label)).toEqual(['Meetings', 'Weekly Sync', 'Send minutes']);
+    expect(meetingParts[1].href).toBe('/meetings/m1');
+
+    const standaloneParts = breadcrumbForPath(
+      '/tasks/t3',
+      'Follow up',
+      undefined,
+      true,
+      undefined,
+      '',
+      undefined,
+      undefined,
+      { projectId: null, meetingId: null },
+    );
+    expect(standaloneParts.map((p) => p.label)).toEqual(['My Tasks', 'Follow up']);
+    expect(standaloneParts[0].href).toBe('/my-tasks');
+  });
+
+  it('shows Loading… while unresolved and Not found when absent', () => {
+    const loading = breadcrumbForPath('/tasks/t1');
+    expect(loading.at(-1)?.i18nKey).toBe('shell.breadcrumb.recordLoading');
+    const missing = breadcrumbForPath('/tasks/t1', undefined, undefined, true);
+    expect(missing.at(-1)?.i18nKey).toBe('shell.breadcrumb.recordNotFound');
+  });
+});

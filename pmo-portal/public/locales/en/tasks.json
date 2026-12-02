@@ -39,7 +39,7 @@
     "refused": {
       "count": "A task holds at most 10 proof attachments.",
       "size": "That file is larger than 15 MB.",
-      "type": "That file type is not allowed. Use a photo, PDF, Office document or email file."
+      "type": "That file type is not allowed. Use a photo, PDF or Office document."
     }
   },
   "workOrderTasks": {
@@ -93,7 +93,8 @@
     "unlinked": "Stopped following the record."
   },
   "sourceIssue": {
-    "from": "From issue"
+    "from": "From issue",
+    "label": "Source issue"
   },
   "templates": {
     "about": {
@@ -194,5 +195,18 @@
     "noDate": "No date",
     "saveRefused": "The template was not saved",
     "applyRefused": "No tasks were created"
+  },
+  "detail": {
+    "notFoundTitle": "Task not found",
+    "notFoundHint": "This task does not exist or you do not have permission to view it.",
+    "backToTasks": "Back to tasks",
+    "loadFailed": "We couldn't load this task.",
+    "relatedLoadFailed": "Some related tasks could not be loaded.",
+    "dependenciesCount_one": "{{count}} dependency",
+    "dependenciesCount_other": "{{count}} dependencies",
+    "subtasksCount_one": "{{count}} subtask",
+    "subtasksCount_other": "{{count}} subtasks",
+    "overview": "Overview",
+    "sectionsLabel": "Task sections"
   }
 }

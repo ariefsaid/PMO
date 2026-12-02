@@ -6,7 +6,7 @@
  */
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui';
+import { Button, RecordSection } from '@/src/components/ui';
 import { useTaskProofs, useTaskProofMutations } from '@/src/hooks/useTaskProofs';
 import { proofRefusal, PROOF_ALLOWED_MIME, PROOF_MAX_COUNT } from '@/src/lib/db/taskProofs';
 import { repositories } from '@/src/lib/repositories';
@@ -22,10 +22,12 @@ interface TaskProofPanelProps {
   /** May the viewer set this task's status. */
   canSetStatus: boolean;
   onMarkDone: () => Promise<void> | void;
+  /** Render inside a RecordSection card when used on the dedicated task record page. */
+  asRecordSection?: boolean;
 }
 
 export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
-  taskId, status, proofRequired, canAttach, canSetStatus, onMarkDone,
+  taskId, status, proofRequired, canAttach, canSetStatus, onMarkDone, asRecordSection = false,
 }) => {
   const { t } = useTranslation('tasks');
   const { data: proofs = [], isPending, isError } = useTaskProofs(taskId);
@@ -54,9 +56,9 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
 
   const missing = proofRequired && !done && proofs.length === 0;
 
-  return (
-    <section aria-label={t('proof.title')} className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{t('proof.title')}</h3>
+  const body = (
+    <>
+      {!asRecordSection && <h3 className="text-sm font-semibold">{t('proof.title')}</h3>}
       <p className="text-sm text-muted-foreground">
         {proofRequired
           ? proofs.length > 0 ? t('proof.attached', { count: proofs.length }) : t('proof.missing')
@@ -110,6 +112,20 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
           {missing && <p id="proof-why" className="text-sm text-muted-foreground">{t('proof.doneBlocked')}</p>}
         </div>
       )}
+    </>
+  );
+
+  if (asRecordSection) {
+    return (
+      <RecordSection headingId="task-page-proof" title={t('proof.title')}>
+        <div className="flex flex-col gap-2">{body}</div>
+      </RecordSection>
+    );
+  }
+
+  return (
+    <section aria-label={t('proof.title')} className="flex flex-col gap-2">
+      {body}
     </section>
   );
 };

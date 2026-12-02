@@ -7,7 +7,7 @@ export function recordPath(type: RecordLinkType, id: string): string {
   return `/material-requests/${id}`;
 }
 
-/** Where an open task is read: its project's task list, or My tasks for a project-less one. */
-export function openTaskPath(task: { id: string; name: string; project_id: string | null }): string {
-  return task.project_id ? `/projects/${task.project_id}/tasks#task-${task.id}` : `/my-tasks?q=${encodeURIComponent(task.name)}`;
+/** Where an open task is read: its dedicated record page (#3281). */
+export function openTaskPath(task: { id: string }): string {
+  return `/tasks/${task.id}`;
 }

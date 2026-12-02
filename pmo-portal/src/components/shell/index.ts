@@ -19,6 +19,7 @@ export {
   deriveRailActiveOverride,
   PLACEHOLDER_TITLES,
   type RecordLists,
+  type TaskTrailContext,
   type RecordStatusLists,
   type ModuleDef,
 } from './routeMatch';

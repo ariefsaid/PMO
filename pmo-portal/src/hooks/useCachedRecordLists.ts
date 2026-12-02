@@ -69,6 +69,7 @@ function detailKeyFor(pathname: string, orgId: string | undefined, actorId: stri
     ['/views/', 'user_view'],
     ['/stock/documents/', 'stock-document'],
     ['/material-requests/', 'material-requests'],
+    ['/tasks/', 'tasks'],
     ['/imprest/', 'imprest-float'],
     ['/equipment/people/', 'people'],
   ];
@@ -80,7 +81,7 @@ function detailKeyFor(pathname: string, orgId: string | undefined, actorId: stri
         ? ['safety-days', orgId, 'detail', id]
         : key === 'procurement'
         ? [key, orgId, id, actorId, role]
-        : key === 'material-requests'
+        : key === 'material-requests' || key === 'tasks'
           ? [key, orgId, 'one', id]
           : [key, orgId, id];
       return { prefix, key: queryKey, id };
@@ -122,18 +123,26 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
   const woDetail = detailPrefix === '/work-orders/' && has && detailRoute
     ? (qc.getQueryState<Record<string, unknown> | null>(detailRoute.key)?.data ?? undefined)
     : undefined;
+  const taskDetail = detailPrefix === '/tasks/' && has && detailRoute
+    ? (qc.getQueryState<Record<string, unknown> | null>(detailRoute.key)?.data ?? undefined)
+    : undefined;
   // A safety day names its work order (and through it the project) the same way: the day's own by-id read
   // gives the work order id, whose page cache (filled by the day page) gives the number.
   const sdDetail = detailPrefix === '/safety-days/' && has && detailRoute
     ? (qc.getQueryState<{ day?: { work_order_id?: string } } | null>(detailRoute.key)?.data ?? undefined)
     : undefined;
-  const sdWorkOrderId = typeof sdDetail?.day?.work_order_id === 'string' ? sdDetail.day.work_order_id : undefined;
+  const sdWorkOrderId = typeof sdDetail?.day?.work_order_id === 'string'
+    ? sdDetail.day.work_order_id
+    : typeof taskDetail?.work_order_id === 'string' ? taskDetail.work_order_id : undefined;
   const sdWorkOrder = sdWorkOrderId && orgId
     ? (qc.getQueryState<Record<string, unknown> | null>(['work-order', orgId, sdWorkOrderId])?.data ?? undefined)
     : undefined;
   const woProjectId = typeof woDetail?.project_id === 'string'
     ? woDetail.project_id
-    : typeof sdWorkOrder?.project_id === 'string' ? sdWorkOrder.project_id : undefined;
+    : typeof taskDetail?.project_id === 'string'
+      ? taskDetail.project_id
+      : typeof sdWorkOrder?.project_id === 'string' ? sdWorkOrder.project_id : undefined;
+  const taskMeetingId = typeof taskDetail?.meeting_id === 'string' ? taskDetail.meeting_id : undefined;
 
   const states = useCachedStates(
     [
@@ -152,6 +161,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
       detailRoute?.key,
       woProjectId ? ['project', orgId, woProjectId] : undefined,
       sdWorkOrderId ? ['work-order', orgId, sdWorkOrderId] : undefined,
+      taskMeetingId ? ['meeting', orgId, taskMeetingId] : undefined,
     ],
     has,
   );
@@ -169,6 +179,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
   const detail = asCached<Record<string, unknown> | null>(states[11]);
   const woProject = asCached<ProjectWithRefs | null>(states[12]);
   const sdWorkOrderState = asCached<{ id: string; wo_number: string | null; title: string; project_id?: string } | null>(states[13]);
+  const taskMeetingState = asCached<{ id: string; title: string } | null>(states[14]);
 
   return useMemo(() => {
     const one = <T,>(list: T[] | undefined, match: boolean): T[] | undefined => {
@@ -178,7 +189,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
     const at = (prefix: string) => detailPrefix === prefix;
     const lists: CachedRecordLists['lists'] = {
       projects: woProject.data ? [...(one(projects.data, at('/projects/')) ?? []), woProject.data] : one(projects.data, at('/projects/')),
-      workOrders: at('/safety-days/') && sdWorkOrderState.data
+      workOrders: (at('/safety-days/') || at('/tasks/')) && sdWorkOrderState.data
         ? [sdWorkOrderState.data]
         : one(undefined, at('/work-orders/')) as RecordLists['workOrders'],
       safetyDays: at('/safety-days/') && sdWorkOrderId && detail.data
@@ -189,7 +200,9 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
       incidents: one(incidents.data, at('/incidents/')),
       companies: one(companies.data, at('/companies/')),
       contacts: one(contacts.data, at('/contacts/')),
-      meetings: one(meetings.data, at('/meetings/')),
+      meetings: taskMeetingState.data
+        ? [...(one(meetings.data, at('/meetings/')) ?? []), taskMeetingState.data]
+        : one(meetings.data, at('/meetings/')),
       expenses: one(undefined, at('/expenses/')) as RecordLists['expenses'],
       imprestFloats: (() => {
         const list = imprestFloats.data?.rows.map((f) => ({ id: f.id, name: f.project?.name ?? '' }));
@@ -201,6 +214,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
       stockDocuments: one(undefined, at('/stock/documents/')) as RecordLists['stockDocuments'],
       materialRequests: one(undefined, at('/material-requests/')) as RecordLists['materialRequests'],
       people: one(undefined, at('/equipment/people/')) as RecordLists['people'],
+      tasks: one(undefined, at('/tasks/')) as RecordLists['tasks'],
     };
     const listSettled =
       (pathname.startsWith('/projects/') && projects.settled && pipeline.settled && lostDeals.settled) ||
@@ -222,6 +236,7 @@ export function useCachedRecordLists(pathname: string): CachedRecordLists {
     detail.settled,
     woProject.data,
     sdWorkOrderState.data,
+    taskMeetingState.data,
     sdWorkOrderId,
     projects.data, projects.settled,
     procurements.data, procurements.settled,

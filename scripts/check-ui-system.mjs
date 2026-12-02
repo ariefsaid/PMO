@@ -45,7 +45,6 @@ const STRUCTURAL_ALLOW = [
   { path: 'pmo-portal/pages/procurement/VendorWithholdingSlipDetails.tsx', rule: 'button-default', count: 1, reason: 'Reload is the sole recovery action in the failed detail state; Close is explicitly outline.' },
   { path: 'pmo-portal/pages/project-detail/ProjectOdooLink.tsx', rule: 'button-default', count: 2, reason: 'Use this plan and Link are primary transitions in mutually exclusive setup states.' },
   { path: 'pmo-portal/pages/project-detail/tabs/DocumentsBulkBar.tsx', rule: 'button-default', count: 1, reason: 'Review change is the filled action only after a bulk status is selected.' },
-  { path: 'pmo-portal/pages/project-detail/tabs/TaskRecordDrawer.tsx', rule: 'button-default', count: 1, reason: 'Edit is the drawer header action; Open full page is explicitly outline.' },
   { path: 'pmo-portal/pages/stock/StockReorder.tsx', rule: 'button-default', count: 2, reason: 'Accept suggestion and Save are filled actions in the mutually exclusive view and edit states.' },
   { path: 'pmo-portal/src/components/comments/CommentsSection.tsx', rule: 'button-default', count: 1, reason: 'Post comment is the single filled submit action for the composer.' },
   { path: 'pmo-portal/src/components/integrations/InvoicePairReview.tsx', rule: 'button-default', count: 1, reason: 'Count each once confirms the clear-pairing set; it is the lone filled action in that state.' },

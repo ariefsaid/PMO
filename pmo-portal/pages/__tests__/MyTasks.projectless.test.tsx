@@ -117,11 +117,11 @@ describe('My Tasks — a task with no project (#525)', () => {
     expect(hrefs.some((h) => h.includes('project=null'))).toBe(false);
   });
 
-  it('AC-FCT-041: the task NAME is plain text when there is no project to deep-link into', () => {
+  it('AC-FCT-041 / #3281: a project-less task still never links to /projects/null and opens its own drawer', () => {
     renderPage();
-    const links = screen.getAllByRole('link').map((a) => a.textContent);
-    expect(links).not.toContain('Chase the permit office');
-    expect(links).toContain('Wire the inverters');
+    const link = screen.getByRole('link', { name: 'Chase the permit office' });
+    expect(link).toHaveAttribute('href', '/my-tasks?open=t-without');
+    expect(screen.getByRole('link', { name: 'Wire the inverters' })).toHaveAttribute('href', '/my-tasks?open=t-with');
   });
 
   it('AC-CMT-001: a project-less task still has a comments surface', async () => {

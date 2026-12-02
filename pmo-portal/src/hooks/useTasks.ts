@@ -1,3 +1,4 @@
+import { taskQuery } from '@/src/lib/routeQueries/useTasks';
 import { invalidateTaskProjections } from './taskQueryKeys';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,11 +16,17 @@ import {
   type PendingPushState,
 } from '@/src/lib/adapterSeam/pendingPush';
 
+/** A single task by id (record page & drawer), or null when absent / unreadable. */
+export function useTask(id: string | undefined) {
+  const { currentUser } = useAuth();
+  return useQuery(taskQuery(currentUser?.org_id, id));
+}
+
 /**
  * Org-scoped, per-project Tasks list over the repository seam (ADR-0017). queryKey includes
  * org_id (tenant scope) + project_id (the parent). Disabled until both org + project are known.
  */
-export function useTasks(projectId: string, options?: { tab?: boolean }) {
+export function useTasks(projectId: string, options?: { tab?: boolean; enabled?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const query = useQuery<TaskWithRefs[] | ProjectTaskTabRead>({
@@ -28,7 +35,7 @@ export function useTasks(projectId: string, options?: { tab?: boolean }) {
       queryKey: ['tasks', orgId, projectId, 'tab'],
       queryFn: () => repositories.task.listTab(projectId),
     } : {}),
-    enabled: Boolean(orgId) && Boolean(projectId),
+    enabled: Boolean(orgId) && Boolean(projectId) && options?.enabled !== false,
   });
   const related = query.data && !Array.isArray(query.data) ? query.data : undefined;
   return { ...query, data: Array.isArray(query.data) ? query.data : related?.tasks, related };

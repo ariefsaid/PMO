@@ -7,8 +7,8 @@
  * 3. Apply a transient highlight class that removes itself after the animation.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, act, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import React from 'react';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/ui';
@@ -97,6 +97,11 @@ const seed = [
   },
 ];
 
+const RedirectedTaskProbe = () => {
+  const { id } = useParams<{ id: string }>();
+  return <div data-testid="redirected-task-page">{id}</div>;
+};
+
 // Render with optional hash fragment
 const renderTab = (hash = '') => {
   realRole = 'Project Manager';
@@ -113,6 +118,7 @@ const renderTab = (hash = '') => {
               </ToastProvider>
             }
           />
+          <Route path="/tasks/:id" element={<RedirectedTaskProbe />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -152,76 +158,16 @@ describe('AC-JR-T25: TasksTab renders id=task-<id> anchor on each task row', () 
   });
 });
 
-// ── AC-JR-T25: scrollIntoView called for matched anchor ───────────────────────
+// ── #3281: legacy #task-<id> URLs redirect to /tasks/:id ─────────────────────
 
-describe('AC-JR-T25: when URL has #task-<id>, TasksTab scrolls the row into view', () => {
-  it('AC-JR-T25: scrollIntoView is called on the matched task element', async () => {
-    const scrollIntoView = vi.fn();
-    // We need to patch scrollIntoView before render
-    const origScrollIntoView = window.HTMLElement.prototype.scrollIntoView;
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-
-    try {
-      await act(async () => {
-        renderTab('#task-task-aaa');
-      });
-
-      await waitFor(() => {
-        expect(scrollIntoView).toHaveBeenCalled();
-      });
-    } finally {
-      window.HTMLElement.prototype.scrollIntoView = origScrollIntoView;
-    }
+describe('#3281: when URL has #task-<id>, TasksTab redirects to /tasks/:id', () => {
+  it('redirects /projects/p1/tasks#task-task-aaa to /tasks/task-aaa', async () => {
+    renderTab('#task-task-aaa');
+    expect(await screen.findByTestId('redirected-task-page')).toHaveTextContent('task-aaa');
   });
 
-  it('AC-1402: hash links reveal a completed task that is folded by default', async () => {
-    listState.data = [...seed, {
-      id: 'task-done',
-      project_id: 'p1',
-      name: 'Completed survey',
-      status: 'Done' as const,
-      assignee_id: null,
-      start_date: null,
-      end_date: null,
-      org_id: 'org-1',
-      milestone_id: null,
-      created_at: '2026-03-01T00:00:00Z',
-      assignee: null,
-      dependencies: [],
-    }];
-
-    renderTab('#task-task-done');
-
-    await waitFor(() => expect(document.getElementById('task-task-done')).toBeInTheDocument());
-  });
-
-  it('AC-1402: a task hash restores the list view before scrolling', async () => {
+  it('redirects even when the saved view is ?view=board#task-task-aaa', async () => {
     renderTab('?view=board#task-task-aaa');
-
-    await waitFor(() => expect(document.getElementById('task-task-aaa')).toBeInTheDocument());
-  });
-});
-
-// ── AC-JR-T25: transient highlight class ─────────────────────────────────────
-
-describe('AC-JR-T25: matched task row receives a transient highlight', () => {
-  it('AC-JR-T25: the highlighted task row has the task-highlight class initially', async () => {
-    await act(async () => {
-      renderTab('#task-task-aaa');
-    });
-
-    const el = document.getElementById('task-task-aaa');
-    expect(el).not.toBeNull();
-    // Should have some highlight indicator (class or data attribute)
-    // The exact class name is determined by implementation — check for data-highlighted or a ring class
-    await waitFor(() => {
-      const elem = document.getElementById('task-task-aaa');
-      expect(
-        elem?.classList.contains('task-highlight') ||
-        elem?.hasAttribute('data-highlighted') ||
-        elem?.className.includes('ring') ||
-        elem?.className.includes('highlight'),
-      ).toBe(true);
-    });
+    expect(await screen.findByTestId('redirected-task-page')).toHaveTextContent('task-aaa');
   });
 });

@@ -137,7 +137,7 @@ describe('TasksTab — row click opens the shared task drawer (AC-1402)', () => 
     expect(within(dialog).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(within(dialog).getByText('Task comments')).toBeInTheDocument();
     expect(within(dialog).getByText('Task history')).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/projects/p1/tasks#task-t1');
+    expect(within(dialog).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/tasks/t1');
     // Rare actions sit in the drawer header's ⋯ menu, like every record drawer.
     await userEvent.click(within(dialog).getByRole('button', { name: 'More task actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();

@@ -792,7 +792,7 @@ describe('MeetingDetail — action items + the external-tasks gate (spec §8.5)'
     renderPage('Engineer');
     const list = screen.getByTestId('action-items-list');
     expect(within(list).getByText('Project-less task').closest('a')).toBeNull();
-    expect(within(list).getByRole('link', { name: 'Project task' })).toHaveAttribute('href', '/projects/p1/tasks#task-t2');
+    expect(within(list).getByRole('link', { name: 'Project task' })).toHaveAttribute('href', '/tasks/t2');
   });
 
   it('warns when people fail to load while keeping action-item save available', async () => {

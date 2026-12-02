@@ -37,14 +37,14 @@ describe('AC-RLT-015 create-from-record', () => {
     h.findOpen.mockResolvedValue({ id: 't9', name: 'Chase', project_id: 'p1' });
     renderIt();
     const link = await screen.findByRole('link', { name: 'Open follow-up task' });
-    expect(link).toHaveAttribute('href', '/projects/p1/tasks#task-t9');
+    expect(link).toHaveAttribute('href', '/tasks/t9');
     expect(screen.queryByRole('button', { name: 'Create follow-up task' })).toBeNull();
   });
 
-  it('a project-less open task is found through My tasks', async () => {
+  it('a project-less open task also opens via /tasks/:id', async () => {
     h.findOpen.mockResolvedValue({ id: 't9', name: 'Chase it', project_id: null });
     renderIt();
-    expect(await screen.findByRole('link', { name: 'Open follow-up task' })).toHaveAttribute('href', '/my-tasks?q=Chase%20it');
+    expect(await screen.findByRole('link', { name: 'Open follow-up task' })).toHaveAttribute('href', '/tasks/t9');
   });
 
   it('with none it prefills the name and creates a task carrying exactly that record link', async () => {

@@ -39,7 +39,7 @@
     "refused": {
       "count": "Satu tugas memuat paling banyak 10 lampiran bukti.",
       "size": "Berkas itu lebih besar dari 15 MB.",
-      "type": "Jenis berkas tidak diizinkan. Gunakan foto, PDF, dokumen Office, atau berkas email."
+      "type": "Jenis berkas tidak diizinkan. Gunakan foto, PDF, atau dokumen Office."
     }
   },
   "workOrderTasks": {
@@ -93,7 +93,8 @@
     "unlinked": "Berhenti mengikuti catatan."
   },
   "sourceIssue": {
-    "from": "Dari isu"
+    "from": "Dari isu",
+    "label": "Isu sumber"
   },
   "templates": {
     "about": {
@@ -194,5 +195,18 @@
     "noDate": "Tanpa tanggal",
     "saveRefused": "Templat tidak disimpan",
     "applyRefused": "Tidak ada tugas yang dibuat"
+  },
+  "detail": {
+    "notFoundTitle": "Tugas tidak ditemukan",
+    "notFoundHint": "Tugas ini tidak ada atau Anda tidak memiliki izin untuk melihatnya.",
+    "backToTasks": "Kembali ke tugas",
+    "loadFailed": "Tugas ini tidak dapat dimuat.",
+    "relatedLoadFailed": "Sebagian tugas terkait tidak dapat dimuat.",
+    "dependenciesCount_one": "{{count}} ketergantungan",
+    "dependenciesCount_other": "{{count}} ketergantungan",
+    "subtasksCount_one": "{{count}} subtugas",
+    "subtasksCount_other": "{{count}} subtugas",
+    "overview": "Ringkasan",
+    "sectionsLabel": "Bagian tugas"
   }
 }
