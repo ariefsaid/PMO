@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import {
   TOLERANCE,
   pickPng,
+  findPortalPackage,
   regionBounds,
   changedPercent,
   regionGrid,
@@ -189,26 +190,70 @@ test('decideExit: exit 1 under the minimum, 0 at or above it', () => {
   assert.equal(decideExit(2.7, 1), 0);
 });
 
+// -- module resolution and working directory --------------------------------
+
+test('findPortalPackage: finds pmo-portal/package.json from the script directory', () => {
+  const repoRoot = path.resolve(path.dirname(SCRIPT), '..');
+  assert.equal(findPortalPackage(path.dirname(SCRIPT)), path.join(repoRoot, 'pmo-portal', 'package.json'));
+});
+
+test('findPortalPackage: walks up from nested directories to the nearest pmo-portal', (t) => {
+  const outer = withTmp(t);
+  const inner = path.join(outer, 'deep', 'deeper');
+  fs.mkdirSync(inner, { recursive: true });
+  fs.mkdirSync(path.join(outer, 'pmo-portal'));
+  fs.writeFileSync(path.join(outer, 'pmo-portal', 'package.json'), '{}');
+  assert.equal(findPortalPackage(inner), path.join(outer, 'pmo-portal', 'package.json'));
+});
+
+test('findPortalPackage: returns null when nothing above the start has pmo-portal', (t) => {
+  const dir = withTmp(t);
+  assert.equal(findPortalPackage(dir), null);
+});
+
+test('cli: a copy of the script outside the repository fails with one line naming the missing path', (t) => {
+  const dir = withTmp(t);
+  const copy = path.join(dir, 'ux-diff.mjs');
+  fs.copyFileSync(SCRIPT, copy);
+  const r = spawnSync(process.execPath, [copy, 'a.png', 'b.png'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  const errLines = r.stderr.trim().split('\n');
+  assert.equal(errLines.length, 1, `expected a single error line, got:\n${r.stderr}`);
+  assert.match(errLines[0], /pmo-portal\/package\.json/);
+});
+
+test('cli: runs from any working directory with input files anywhere, relative paths included', (t) => {
+  const dir = withTmp(t);
+  const beforeFile = save(png(30, 30), dir, 'before.png');
+  const afterFile = save(png(30, 30), dir, 'after.png');
+  const absoluteFromTmp = spawnSync(process.execPath, [SCRIPT, beforeFile, afterFile, '--min', '0'], { encoding: 'utf8', cwd: os.tmpdir() });
+  assert.equal(absoluteFromTmp.status, 0, absoluteFromTmp.stderr);
+  assert.match(absoluteFromTmp.stdout, /changed overall: 0\.00%/);
+  const relativeFromFixtureDir = spawnSync(process.execPath, [SCRIPT, 'before.png', 'after.png', '--min', '0'], { encoding: 'utf8', cwd: dir });
+  assert.equal(relativeFromFixtureDir.status, 0, relativeFromFixtureDir.stderr);
+  assert.match(relativeFromFixtureDir.stdout, /side-by-side: .*after-ux-diff\.png/);
+});
+
 // -- CLI ---------------------------------------------------------------------
 
-test('cli: identical pair is 0.00% changed — under the default minimum it exits 1, with --min 0 it passes', (t) => {
+test('cli: identical pair is 0.00% changed — under the default repair floor it exits 1, with --min 0 it is above the floor', (t) => {
   const dir = withTmp(t);
   const p = png(30, 30);
   const beforeFile = save(p, dir, 'before.png');
   const afterFile = save(p, dir, 'after.png');
   const r = runCli([beforeFile, afterFile]);
-  assert.equal(r.status, 1, `0.00% is under the 10% minimum so this must exit 1, got ${r.status}\n${r.stdout}`);
+  assert.equal(r.status, 1, `0.00% is under the 5% repair floor so this must exit 1, got ${r.status}\n${r.stdout}`);
   assert.match(r.stdout, /changed overall: 0\.00% of pixels \(0 of 900\)/);
-  assert.match(r.stdout, /FAIL: 0\.00% changed is under the 10% minimum/);
+  assert.match(r.stdout, /repair, not a recomposition: 0\.00% changed is under the 5% repair floor/);
   const side = path.join(dir, 'after-ux-diff.png');
   assert.ok(fs.existsSync(side), 'side-by-side should exist next to the after file');
   assert.match(r.stdout, new RegExp(`side-by-side: ${side.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
   const lenient = runCli([beforeFile, afterFile, '--min', '0']);
   assert.equal(lenient.status, 0, lenient.stderr);
-  assert.match(lenient.stdout, /PASS: 0\.00% changed meets the 0% minimum/);
+  assert.match(lenient.stdout, /above the repair floor: 0\.00% changed \(floor 0%\)/);
 });
 
-test('cli: 2.7% changed is under the default 10% minimum and exits 1 with the repair wording', (t) => {
+test('cli: 2.7% changed is under the default 5% repair floor and exits 1 as a repair', (t) => {
   const dir = withTmp(t);
   // 10000 px; change exactly 270 of them (2.70%).
   const before = png(100, 100);
@@ -218,8 +263,7 @@ test('cli: 2.7% changed is under the default 10% minimum and exits 1 with the re
   const r = runCli([beforeFile, afterFile]);
   assert.equal(r.status, 1, `expected exit 1 under the minimum, got ${r.status}\n${r.stdout}`);
   assert.match(r.stdout, /changed overall: 2\.70% of pixels \(270 of 10000\)/);
-  assert.match(r.stdout, /FAIL: 2\.70% changed is under the 10% minimum/);
-  assert.match(r.stdout, /repair/);
+  assert.match(r.stdout, /repair, not a recomposition: 2\.70% changed is under the 5% repair floor/);
 });
 
 test('cli: --min lowers the bar and the same pair exits 0', (t) => {
@@ -228,7 +272,7 @@ test('cli: --min lowers the bar and the same pair exits 0', (t) => {
   const after = png(100, 100, (x, y) => (y === 2 && x < 100 ? [250, 250, 250, 255] : (y === 5 && x < 100 ? [250, 250, 250, 255] : (y === 8 && x < 70 ? [250, 250, 250, 255] : [10, 20, 30, 255]))));
   const r = runCli([save(before, dir, 'b.png'), save(after, dir, 'a.png'), '--min', '1']);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /PASS: 2\.70% changed meets the 1% minimum/);
+  assert.match(r.stdout, /above the repair floor: 2\.70% changed \(floor 1%\)/);
 });
 
 test('cli: different sizes are reported with the shared area and still compared', (t) => {

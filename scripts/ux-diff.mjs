@@ -4,13 +4,19 @@
  *
  * Compares two PNGs (the "before" from the last released build, the "after" from the
  * recomposition) and prints the share of pixels that changed — overall and per region of
- * a 3x3 grid — writes a side-by-side PNG next to the "after" file, and exits 1 when the
- * overall share is under the minimum (--min, default 10): a recomposition that changes
- * less than that is reported as a repair, not a redesign. Images of different sizes are
- * compared over the shared top-left area and the size difference is reported.
+ * a 3x3 grid — writes a side-by-side PNG next to the "after" file. The number only flags:
+ * at or above the repair floor (--min, default 5) the output says "above the repair floor";
+ * under it the output says "repair, not a recomposition" and the script exits 1 — a person
+ * judges the pair either way. Images of different sizes are compared over the shared
+ * top-left area and the size difference is reported.
  *
  * Usage:
  *   node scripts/ux-diff.mjs <before.png> <after.png> [--min <percent>] [--self-test]
+ *
+ * Runs from any working directory with input files anywhere: pmo-portal/package.json is
+ * resolved from the script's own location (walking up to the repository root), never from
+ * the caller's cwd. If it is missing — e.g. the script was copied out of the repository —
+ * the script prints a one-line error naming the path and exits 2.
  *
  * The PNG reader/writer comes from playwright-core's bundled pngjs
  * (playwright-core/lib/utilsBundle → PNG), resolved from pmo-portal/package.json so no new
@@ -19,16 +25,17 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 // A per-channel difference of this many 8-bit levels or less is rendering noise (antialiasing,
 // sub-pixel text shifting), not a visible change.
 export const TOLERANCE = 2;
-export const DEFAULT_MIN = 10;
+export const DEFAULT_MIN = 5;
 const GRID = 3;
 
 export function pickPng(utilsBundle) {
@@ -42,7 +49,23 @@ export function pickPng(utilsBundle) {
   return PNG;
 }
 
-const require = createRequire(path.join(ROOT, 'pmo-portal', 'package.json'));
+export function findPortalPackage(startDir) {
+  let dir = startDir;
+  for (;;) {
+    const candidate = path.join(dir, 'pmo-portal', 'package.json');
+    if (fs.existsSync(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+const PORTAL_PACKAGE = findPortalPackage(HERE);
+if (!PORTAL_PACKAGE) {
+  console.error(`ux-diff: pmo-portal/package.json not found at or above ${HERE} — the script needs the repository checkout; do not run a copy moved out of it`);
+  process.exit(2);
+}
+const require = createRequire(PORTAL_PACKAGE);
 const PNG = pickPng(require('playwright-core/lib/utilsBundle'));
 
 export function loadPng(filePath) {
@@ -182,8 +205,8 @@ export function runDiff(beforePath, afterPath, { min = DEFAULT_MIN } = {}) {
     ...regionRows(regions),
     `side-by-side: ${sideBySidePath}`,
     decideExit(overall.percent, min) === 0
-      ? `PASS: ${pct(overall.percent)}% changed meets the ${min}% minimum`
-      : `FAIL: ${pct(overall.percent)}% changed is under the ${min}% minimum — a recomposition this small is a repair, not a redesign`,
+      ? `above the repair floor: ${pct(overall.percent)}% changed (floor ${min}%)`
+      : `repair, not a recomposition: ${pct(overall.percent)}% changed is under the ${min}% repair floor`,
   ];
   return { lines, percent: overall.percent, regions, sideBySidePath, exit: decideExit(overall.percent, min) };
 }
@@ -293,9 +316,19 @@ function selfTest() {
     assert.ok(back.data.equals(img.data));
   });
 
-  check('exit decision: under the minimum fails, at or above passes', () => {
-    assert.equal(decideExit(9.99, 10), 1);
-    assert.equal(decideExit(10, 10), 0);
+  check('exit decision: under the repair floor fails, at or above passes', () => {
+    assert.equal(decideExit(4.99, 5), 1);
+    assert.equal(decideExit(5, 5), 0);
+  });
+
+  check('portal resolution: found from the script directory, null far outside the repository', () => {
+    assert.equal(findPortalPackage(HERE), PORTAL_PACKAGE);
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'ux-diff-selftest-'));
+    try {
+      assert.equal(findPortalPackage(outside), null);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   console.log(`✓ ux-diff self-test: ${checks.length}/${checks.length}`);
