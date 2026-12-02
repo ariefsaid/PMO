@@ -19,7 +19,7 @@ const ENTITY_ROUTE_BASE: Record<string, string> = {
   subcontract_certificate: '/subcontract-certificates',
   // #2800: an overdue close-out item opens its work order; an overdue clearance item opens that person's checklist.
   work_order: '/work-orders',
-  person_clearance: '/administration/clearance',
+  person_clearance: '/clearance',
 };
 
 /** Workflow hand-offs (#788) whose destination is a queue/list page with no `/x/:id` detail route:

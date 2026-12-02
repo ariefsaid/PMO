@@ -132,6 +132,9 @@ const SafetyDayFormPage = lazyWithPreload(() => import('./pages/safetyDays/Safet
 const SafetySummaryPage = lazyWithPreload(() => import('./pages/SafetySummary'));
 const QuantityChangesPage = lazyWithPreload(() => import('./pages/quantityChanges/QuantityChanges'));
 const QuantityChangeDetailPage = lazyWithPreload(() => import('./pages/quantityChanges/QuantityChangeDetail'));
+const PeoplePage = lazyWithPreload(() => import('./pages/people/People'));
+const ClearancePage = lazyWithPreload(() => import('./pages/people/Clearance'));
+const MaterialsPage = lazyWithPreload(() => import('./pages/stock/Materials'));
 const CrewsPage = lazyWithPreload(() => import('./pages/crews/Crews'));
 const LeaveRequestsPage = lazyWithPreload(() => import('./pages/leave/LeaveRequests'));
 const SubcontractCertificatesPage = lazyWithPreload(() => import('./pages/subcontractCertificates/SubcontractCertificates'));
@@ -370,13 +373,17 @@ const PRELOAD_RULES: PreloadRule[] = [
   { path: '/site-reports/:reportId', chunks: [SiteReportDetailPage], namespaces: ['siteReport', 'commonPages'] },
   { path: '/quantity-changes', chunks: [QuantityChangesPage], namespaces: ['quantityChanges', 'status'] },
   { path: '/quantity-changes/:requestId', chunks: [QuantityChangeDetailPage], namespaces: ['quantityChanges', 'status', 'commonPages'] },
+  { path: '/people', chunks: [PeoplePage], namespaces: ['administration'] },
   { path: '/crews', chunks: [CrewsPage], namespaces: ['crews', 'crewTools'] },
+  { path: '/clearance', chunks: [ClearancePage], namespaces: ['administration'] },
+  { path: '/expiring-documents', chunks: [ExpiringDocumentsPage], namespaces: ['equipment'] },
+  { path: '/stock/materials', chunks: [MaterialsPage], namespaces: ['stock'] },
   { path: '/subcontract-certificates', chunks: [SubcontractCertificatesPage], namespaces: ['subcontractCertificates'] },
   { path: '/subcontract-certificates/:certificateId', chunks: [SubcontractCertificateDetailPage], namespaces: ['subcontractCertificates'] },
   { path: '/leave', chunks: [LeaveRequestsPage], namespaces: ['crews'] },
   { path: '/equipment/people/:personId', chunks: [PersonDetailPage], namespaces: ['equipment', 'administration'] },
   { path: '/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
-  { path: '/administration/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration'] },
+  { path: '/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration'] },
   { path: '/administration/all-settings', chunks: [AllSettingsPage] },
   { path: '/administration/scheduled-reports', chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
   { path: '/administration/:section', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
@@ -548,6 +555,12 @@ const WorkInHandAccessRoute: React.FC<{ children: React.ReactNode }> = ({ childr
   return <>{children}</>;
 };
 
+/** #3275: the old Administration clearance record address keeps its person id when it redirects to HR. */
+const ClearancePersonRedirect: React.FC = () => {
+  const { personId } = useParams();
+  return <Navigate to={personId ? `/clearance/${personId}` : '/clearance'} replace />;
+};
+
 export const FinanceLegacyRedirect: React.FC<{ to: string; paymentsView?: boolean }> = ({ to, paymentsView = false }) => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -654,7 +667,9 @@ export const appRouteConfig: RouteObject[] = [
   // #1519: equipment usage grid, asset reference and per-asset costing.
   { path: '/equipment', element: <EquipmentHomePage /> },
   { path: '/equipment/assets', element: <EquipmentAssetsPage /> },
-  { path: '/equipment/expiring', element: <ExpiringDocumentsPage /> },
+  // #3275: expiring documents moved under HR; the old Equipment address keeps working.
+  { path: '/expiring-documents', element: <ExpiringDocumentsPage /> },
+  { path: '/equipment/expiring', element: <Navigate to="/expiring-documents" replace /> },
   { path: '/equipment/availability', element: <EquipmentAvailabilityPage /> },
   { path: '/equipment/assets/:assetId', element: <EquipmentAssetDetailPage /> },
   // #1522: daily site reports per work order and the QS validation queue.
@@ -663,8 +678,12 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/site-reports/:reportId', element: <SiteReportDetailPage /> },
   { path: '/quantity-changes', element: <QuantityChangesPage /> },
   { path: '/quantity-changes/:requestId', element: <QuantityChangeDetailPage /> },
+  // #3275: the HR group — the people register, crews and clearance.
+  { path: '/people', element: <PeoplePage /> },
   // #2528: crews, the roster per work order and the daily attendance tick.
   { path: '/crews', element: <CrewsPage /> },
+  { path: '/clearance', element: <ClearancePage /> },
+  { path: '/clearance/:personId', element: <PersonClearancePage /> },
   // #2708: leave and sick requests; the rail entry appears only where the organisation switched them on.
   { path: '/leave', element: <LeaveRequestsPage /> },
   // #2584: subcontractor progress certificates and the subcontractor rate card (gated by the procurement plan switch).
@@ -675,8 +694,9 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/administration', element: <AdministrationEntryRedirect /> },
   { path: '/administration/users', element: <AdministrationPage /> },
   { path: '/administration/people', element: <AdministrationPage /> },
-  { path: '/administration/clearance', element: <AdministrationPage /> },
-  { path: '/administration/clearance/:personId', element: <PersonClearancePage /> },
+  // #3275: Clearance lives under HR now; the Administration address keeps working.
+  { path: '/administration/clearance', element: <Navigate to="/clearance" replace /> },
+  { path: '/administration/clearance/:personId', element: <ClearancePersonRedirect /> },
   { path: '/administration/all-settings', element: <AllSettingsPage /> },
   { path: '/administration/integrations', element: <AdministrationPage /> },
   { path: '/administration/accounting', element: <AdministrationPage /> },
@@ -727,6 +747,8 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/settings/profile', element: <ProfileSettingsPage /> },
   // Stock (#1512). Every segment is static or under /documents, so none can shadow another.
   { path: '/stock', element: gated('stock', <StockOnHandPage />) },
+  // #3275: the material master list, Stock's item list (setup keeps units and locations only).
+  { path: '/stock/materials', element: gated('stock', <MaterialsPage />) },
   { path: '/stock/setup', element: gated('stock', <StockSetupPage />) },
   { path: '/stock/documents', element: gated('stock', <StockDocumentsPage />) },
   { path: '/stock/documents/:documentId', element: gated('stock', <StockDocumentDetailPage />) },

@@ -17,8 +17,6 @@ import { useOperatorMembership } from '@/src/auth/useIsOperator';
 import { cn } from '@/src/components/ui/cn';
 import { GateNotice, ListState, PageHeader, ViewToggle } from '@/src/components/ui';
 import AdminUsers from './AdminUsers';
-import People from './admin/People';
-import Clearance from './admin/Clearance';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import DocumentTypes from './admin/DocumentTypes';
 import AdministrationCredits from './AdministrationCredits';
@@ -80,7 +78,6 @@ export type AdministrationSection =
   | 'users'
   | 'people'
   | 'document-types'
-  | 'clearance'
   | 'integrations'
   | 'modules'
   | 'accounting'
@@ -100,14 +97,13 @@ const ORGANIZATION_SECTIONS: AdministrationSection[] = ['users', 'people', 'docu
 const OPERATOR_SECTIONS: AdministrationSection[] = ['usage', 'features'];
 /** #1271: Finance's second destination, beside Exchange rates. Admin/Executive reach cost attribution inside Accounting setup, so it is not in their nav. */
 const FINANCE_SECTIONS: AdministrationSection[] = ['people', 'document-types', 'exchange-rates', 'cost-attribution'];
-const ALL_SECTIONS: AdministrationSection[] = [...ORGANIZATION_SECTIONS, 'clearance', 'cost-attribution', 'scheduled-reports', ...OPERATOR_SECTIONS];
+const ALL_SECTIONS: AdministrationSection[] = [...ORGANIZATION_SECTIONS, 'cost-attribution', 'scheduled-reports', ...OPERATOR_SECTIONS];
 
 /** English defaults for the shell's labels — the translatable source (i18next-parser convention). */
 const SECTION_LABEL_DEFAULTS: Record<AdministrationSection, string> = {
   users: 'Users',
   people: 'People',
   'document-types': 'Document types',
-  clearance: 'Clearance',
   integrations: 'Organization integrations',
   modules: 'Modules',
   accounting: 'Accounting setup',
@@ -126,7 +122,7 @@ const SECTION_LABEL_DEFAULTS: Record<AdministrationSection, string> = {
 /** The sections grouped by the job they serve, in the order the side navigation lists them (#1126). */
 type NavGroup = 'access' | 'setup' | 'connections' | 'plan';
 const NAV_GROUPS: ReadonlyArray<{ id: NavGroup; sections: ReadonlyArray<AdministrationSection> }> = [
-  { id: 'access', sections: ['users', 'people', 'document-types', 'clearance'] },
+  { id: 'access', sections: ['users', 'people', 'document-types'] },
   { id: 'setup', sections: ['modules', 'accounting', 'projects', 'terminology', 'document-categories', 'exchange-rates', 'cost-attribution'] },
   { id: 'connections', sections: ['integrations', 'scheduled-reports'] },
   { id: 'plan', sections: ['plan', 'credits'] },
@@ -172,7 +168,6 @@ const buildSectionLabels = (t: TFunction): Record<AdministrationSection, string>
   users: t('admin.nav.users', SECTION_LABEL_DEFAULTS.users),
   people: t('administration:people.navLabel', SECTION_LABEL_DEFAULTS.people),
   'document-types': t('administration:documentTypesNav', SECTION_LABEL_DEFAULTS['document-types']),
-  clearance: t('administration:clearance.navLabel', SECTION_LABEL_DEFAULTS.clearance),
   integrations: t('admin.nav.integrations', SECTION_LABEL_DEFAULTS.integrations),
   modules: t('administration:admin.modulesNav', SECTION_LABEL_DEFAULTS.modules),
   accounting: t('admin.nav.accounting', SECTION_LABEL_DEFAULTS.accounting),
@@ -223,7 +218,7 @@ const AdministrationNavigation: React.FC<{
   showAllSettings?: boolean;
 }> = ({ section, sections, isOperator, label, showAllSettings }) => {
   const { t } = useTranslation();
-  const listed = [...ORGANIZATION_SECTIONS, 'clearance' as const, 'cost-attribution' as const, 'scheduled-reports' as const].filter((id) => sections.includes(id));
+  const listed = [...ORGANIZATION_SECTIONS, 'cost-attribution' as const, 'scheduled-reports' as const].filter((id) => sections.includes(id));
   const operatorListed = isOperator ? OPERATOR_SECTIONS : [];
   // Below the side-navigation width (768px) every section sits in one picker.
   const narrow = !useIsDesktop();
@@ -397,10 +392,14 @@ const SelectedAdministrationPanel: React.FC<{
     case 'document-types':
       return <div data-testid="administration-panel-document-types"><SectionName name={label('document-types')} /><DocumentTypes /></div>;
     case 'people':
+      // #3275: Administration keeps the people SETTINGS only — the register itself is HR › People.
       return (
         <div data-testid="administration-panel-people" className="min-w-0">
           <SectionName name={label('people')} />
-          <People />
+          <p className="mb-4 text-sm text-muted-foreground">{t('administration:people.listMoved', 'The people register is its own list now, under HR in the menu.')}</p>
+          <Link to="/people" className="touch-target inline-flex min-h-9 items-center rounded-sm font-medium text-primary-text underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" data-testid="administration-people-list-link">
+            {t('administration:people.openList', 'Open the people list')}
+          </Link>
           <div className="mt-8">
             <SettingsGroups>
               <SettingsGroup id="people-settings" title={t('administration:adminShell.settingsGroups.peopleSettings', 'Settings')}>
@@ -409,13 +408,6 @@ const SelectedAdministrationPanel: React.FC<{
               </SettingsGroup>
             </SettingsGroups>
           </div>
-        </div>
-      );
-    case 'clearance':
-      return (
-        <div data-testid="administration-panel-clearance" className="min-w-0">
-          <SectionName name={label('clearance')} />
-          <ModuleGate module="modulePeopleCrews"><Clearance /></ModuleGate>
         </div>
       );
     case 'integrations':
@@ -595,10 +587,6 @@ const Administration: React.FC = () => {
   const costAttributionRoute = section === 'cost-attribution';
   const canViewPeople = may('view', 'person');
   const peopleRoute = (section === 'people' || section === 'document-types') && canViewPeople;
-  // #2707: the Clearance section exists only while the organisation setting is on (default off: Administration is unchanged).
-  const clearanceEnabled = useOrgSwitch('clearance').data === true;
-  const clearanceRoute = section === 'clearance' && may('view', 'personClearance');
-  const showClearance = clearanceEnabled && may('view', 'personClearance');
   const authCtx = useContext(AuthContext);
   const builtInRoleKey = currentUser?.built_in_role ?? authCtx?.currentUser?.built_in_role ?? null;
   const viewOnly = realRole !== effectiveRole;
@@ -613,19 +601,18 @@ const Administration: React.FC = () => {
     },
   });
   const scheduledReportsRoute = section === 'scheduled-reports' && canManageScheduledReports;
-  const canEnterAdministration = isAdminViewer || isOperator || peopleRoute || clearanceRoute || scheduledReportsRoute || (fxRoute && isFinance && canFx) || (costAttributionRoute && isFinance && canManageCostAttribution);
-  const needsOperatorCheck = operatorRoute || (!isAdminViewer && !isFinance && !peopleRoute && !clearanceRoute && !scheduledReportsRoute);
+  const canEnterAdministration = isAdminViewer || isOperator || peopleRoute || scheduledReportsRoute || (fxRoute && isFinance && canFx) || (costAttributionRoute && isFinance && canManageCostAttribution);
+  const needsOperatorCheck = operatorRoute || (!isAdminViewer && !isFinance && !peopleRoute && !scheduledReportsRoute);
   const navigationSections: AdministrationSection[] = !isAdminViewer && !isFinance && !isOperator
-    ? ['people', 'document-types', ...(showClearance ? ['clearance' as const] : []), ...(canManageScheduledReports ? ['scheduled-reports' as const] : [])]
+    ? ['people', 'document-types', ...(canManageScheduledReports ? ['scheduled-reports' as const] : [])]
     : isFinance
-    ? [...FINANCE_SECTIONS.filter((id) => (id !== 'cost-attribution' || canManageCostAttribution) && (id !== 'document-types' || canViewPeople)), ...(showClearance ? ['clearance' as const] : [])]
+    ? FINANCE_SECTIONS.filter((id) => (id !== 'cost-attribution' || canManageCostAttribution) && (id !== 'document-types' || canViewPeople))
     : [
       ...ORGANIZATION_SECTIONS.filter((id) => id !== 'exchange-rates' || canFx)
         // "Your plan" is the org Admin's read-only page (FR-PLN-014); an Operator reaches it too.
         .filter((id) => id !== 'plan' || isAdminViewer || isOperator)
         // #2579: document categories are an Admin-only page; the nav entry is not rendered for anyone else.
         .filter((id) => id !== 'document-categories' || canManageDocumentCategories),
-      ...(showClearance ? ['clearance' as const] : []),
       ...(canViewCostAttribution ? ['cost-attribution' as const] : []),
       ...(canManageScheduledReports ? ['scheduled-reports' as const] : []),
     ];

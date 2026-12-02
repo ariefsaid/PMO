@@ -305,7 +305,7 @@ const ProjectSections: React.FC<Props> = ({ project, area, setArea, isPipeline, 
         tabListClassName="mb-0! pr-8 max-md:[&_[role=tab]]:px-2.5 max-md:[&_[role=tab][aria-selected=true]]:scroll-mr-7"
         onTabIntent={preloadTab}
       >
-      <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} className="pt-4 md:pt-6">
+      <div role="tabpanel" id={tabPanelId('project-detail', panel)} aria-labelledby={tabId('project-detail', panel)} data-testid={tabPanelId('project-detail', panel)} className="pt-4 md:pt-6">
         <Suspended>
           {panel === 'overview' && overviewPending
             ? <ListState variant="loading" shape="detail" rows={6} className="min-h-80" testId="project-detail-panel-loading" />

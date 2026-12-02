@@ -2,6 +2,7 @@
 import type { CostAttribution } from '@/src/lib/db/workOrderCosts';
 import type {
   ReadStockItemTags, StockItemTagName, StockItemFilters, StockItemInput, StockItemRow, StockKeeperRow, StockUnitInput, StockUnitRow, StockWarehouseInput, StockWarehouseRow,
+  StockItemPage, StockItemPageFilter, StockMaterialCategoryRow,
 } from '@/src/lib/db/stockMaster';
 import type {
   IssuableWorkItem, IssueLineRow, StockDocumentDetail, StockErpState, StockDocumentFilters, StockDocumentInput, StockDocumentListRow, StockLineCost,
@@ -15,6 +16,10 @@ export interface StockMasterRepository {
   listUnits(includeArchived?: boolean): Promise<StockUnitRow[]>;
   listItemTagNames(): Promise<StockItemTagName[]>;
   listItems(filters?: boolean | StockItemFilters): Promise<StockItemRow[]>;
+  /** One server page of the material master list (#3275), filtered and searched server-side. */
+  listItemsPage(filters?: StockItemPageFilter): Promise<StockItemPage>;
+  /** The material categories an item can carry (#3275). */
+  listMaterialCategories(): Promise<StockMaterialCategoryRow[]>;
   listWarehouses(includeArchived?: boolean): Promise<StockWarehouseRow[]>;
   listKeepers(): Promise<StockKeeperRow[]>;
   listMyDefaultKept(): Promise<string[]>;
