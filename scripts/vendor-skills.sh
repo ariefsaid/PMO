@@ -10,20 +10,53 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$DEST"
 
+# A linked worktree reuses the main checkout's vendored set: no nine clones per worker, and an
+# upstream rename cannot leave a worker without its skills. `--fresh` clones upstream again.
+MAIN="$(git -C "$ROOT" worktree list --porcelain | sed -n '1s/^worktree //p')"
+REUSE=0
+if [ "${1:-}" != "--fresh" ] && [ "$MAIN" != "$ROOT" ] && [ -f "$MAIN/.claude/skills/restructure/SKILL.md" ]; then
+  REUSE=1
+  echo "==> reusing the vendored skills of $MAIN (run with --fresh to clone upstream)"
+  cp -R "$MAIN/.claude/skills/." "$DEST/"
+  # Where the main checkout overlaid an override, start from its pristine snapshot so THIS
+  # worktree's overrides are what gets overlaid below.
+  for o in "$MAIN/.claude/skill-original"/*/; do
+    [ -d "$o" ] || continue
+    s="$(basename "$o")"; rm -rf "${DEST:?}/$s"; cp -R "$o" "$DEST/$s"
+  done
+fi
+
+if [ "$REUSE" = 0 ]; then
 echo "==> gstack (cherry-picked; project-scoped — we do NOT run gstack's global ./setup)"
+# cso dropped from this list: upstream REMOVED the /cso security-audit skill in v1.104.0 (gstack
+# #4833 — "a plain audit request finds more"); it did not move. Run /qa plus a manual audit instead.
+# Pinned 2026-12-02 at main tip — RE-VET ON EVERY RE-VENDOR (bump the REV deliberately, like taste).
+GSTACK_REV="02c2f7ac17b0b05176b5a9ef71d31df6cb376ae7"
 git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git "$TMP/gstack"
-for s in careful freeze guard cso design-review design-consultation; do
+git -C "$TMP/gstack" fetch --depth 1 origin "$GSTACK_REV"
+git -C "$TMP/gstack" checkout --detach "$GSTACK_REV"
+for s in careful freeze guard design-review design-consultation; do
+  # An upstream folder that was renamed or removed must not abort the run: every skill below
+  # (restructure, taste, impeccable, ...) would then be missing in a new worktree.
+  if [ ! -d "$TMP/gstack/$s" ]; then echo "WARN: gstack/$s is gone upstream; skipped" >&2; continue; fi
   rm -rf "${DEST:?}/$s"
   cp -R "$TMP/gstack/$s" "$DEST/$s"
+  printf '%s\n' "$GSTACK_REV" > "$DEST/$s/.upstream-revision"
   rm -f "$DEST/$s/SKILL.md.tmpl"
 done
 
 echo "==> jeffallan/claude-skills (feature-forge + spec-miner only)"
+# Upstream moved skills/* -> plugin/skills/* (repo restructure); sparse paths follow the new layout.
+# Pinned 2026-12-02 at main tip (content identical to the old skills/ paths at that commit).
+JEFF_REV="111c923e6f2dd4ce293265af55662f1c36deb823"
 git clone --depth 1 --filter=blob:none --sparse https://github.com/jeffallan/claude-skills.git "$TMP/jeff"
-git -C "$TMP/jeff" sparse-checkout set skills/feature-forge skills/spec-miner
+git -C "$TMP/jeff" fetch --depth 1 origin "$JEFF_REV"
+git -C "$TMP/jeff" checkout --detach "$JEFF_REV"
+git -C "$TMP/jeff" sparse-checkout set plugin/skills/feature-forge plugin/skills/spec-miner
 for s in feature-forge spec-miner; do
   rm -rf "${DEST:?}/$s"
-  cp -R "$TMP/jeff/skills/$s" "$DEST/$s"
+  cp -R "$TMP/jeff/plugin/skills/$s" "$DEST/$s"
+  printf '%s\n' "$JEFF_REV" > "$DEST/$s/.upstream-revision"
 done
 
 echo "==> harden spec-miner: read-only + Write (drop Bash)"
@@ -38,13 +71,18 @@ echo "==> mattpocock/skills — full engineering + productivity sets"
 # only when a HUMAN runs a generated wizard). New since the first vet: wizard, wait-what,
 # to-questionnaire, writing-for-agents (renamed from writing-great-skills).
 # We vendor ONLY engineering/ + productivity/ (skip deprecated/in-progress/personal/misc).
+# Pinned 2026-12-02 at main tip — RE-VET ON EVERY RE-VENDOR (see the vetting note above).
+MP_REV="fe3b143d813e0d9f0b22531e4e4c5f239745d643"
 git clone --depth 1 --filter=blob:none --sparse https://github.com/mattpocock/skills.git "$TMP/mp"
+git -C "$TMP/mp" fetch --depth 1 origin "$MP_REV"
+git -C "$TMP/mp" checkout --detach "$MP_REV"
 git -C "$TMP/mp" sparse-checkout set skills/engineering skills/productivity
 for cat in engineering productivity; do
   for d in "$TMP/mp/skills/$cat"/*/; do            # */ matches dirs only → category README.md skipped
     s="$(basename "$d")"
     rm -rf "${DEST:?}/$s"
     cp -R "$d" "$DEST/$s"
+    printf '%s\n' "$MP_REV" > "$DEST/$s/.upstream-revision"
   done
 done
 # caveat (kept from the grill-with-docs-only era): retarget the glossary output. ADRs already land in
@@ -62,15 +100,26 @@ echo "==> disler/super-simple-software-factory — the sssf orchestrator skill (
 # skill (/sssf routing, cookbooks, the visualizer). PMO adaptations live in the stamped files,
 # not skill overrides: the roster (adws/adw_sssf_config/sssf.config.yaml) runs zai + openai-codex
 # per docs/archive/pi-delegation.md §2 — openrouter/fireworks (upstream's defaults) are banned here.
+# Pinned 2026-12-02 at main tip — RE-VET ON EVERY RE-VENDOR (see the vetting note above).
+SSSF_REV="de31374882e7a4e3e5b7bb9bd09e69dc2f779356"
 git clone --depth 1 https://github.com/disler/super-simple-software-factory.git "$TMP/sssf"
+git -C "$TMP/sssf" fetch --depth 1 origin "$SSSF_REV"
+git -C "$TMP/sssf" checkout --detach "$SSSF_REV"
 rm -rf "${DEST:?}/sssf"
 cp -R "$TMP/sssf/.claude/skills/sssf" "$DEST/sssf"
+printf '%s\n' "$SSSF_REV" > "$DEST/sssf/.upstream-revision"
 
 # --- UI/UX design skills (vetted SAFE-with-caveats; see docs/design-workflow.md) ---
 echo "==> impeccable (pbakaus/impeccable) — design/critique/extract; phone-home DISABLED"
+# Pinned 2026-12-02 at main tip. Upstream no longer ships skill/scripts/context.mjs (the version
+# phone-home is gone); the disable guard below stays as defense if it ever returns.
+IMPECCABLE_REV="4a08cfc95d786d23f2d648ed993f0afed62e449f"
 git clone --depth 1 https://github.com/pbakaus/impeccable.git "$TMP/impeccable"
+git -C "$TMP/impeccable" fetch --depth 1 origin "$IMPECCABLE_REV"
+git -C "$TMP/impeccable" checkout --detach "$IMPECCABLE_REV"
 rm -rf "${DEST:?}/impeccable"
 cp -R "$TMP/impeccable/skill" "$DEST/impeccable"
+printf '%s\n' "$IMPECCABLE_REV" > "$DEST/impeccable/.upstream-revision"
 [ -f "$DEST/impeccable/SKILL.src.md" ] && mv "$DEST/impeccable/SKILL.src.md" "$DEST/impeccable/SKILL.md"
 # caveat: hard-disable the impeccable.style version phone-home in the vendored copy
 if [ -f "$DEST/impeccable/scripts/context.mjs" ]; then
@@ -119,11 +168,16 @@ rm -rf "${ROOT:?}/.claude/skill-original/stageshow"
 cp -R "$DEST/stageshow" "$ROOT/.claude/skill-original/stageshow"
 
 echo "==> ui-ux-pro-max (nextlevelbuilder) — CORE skills only (skip Gemini generative sub-skills)"
+# Pinned 2026-12-02 at main tip — RE-VET ON EVERY RE-VENDOR.
+UUPM_REV="1edeab8d34078fe4d785c80889de447ed1c9fa86"
 git clone --depth 1 https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git "$TMP/uupm"
+git -C "$TMP/uupm" fetch --depth 1 origin "$UUPM_REV"
+git -C "$TMP/uupm" checkout --detach "$UUPM_REV"
 for s in ui-ux-pro-max design-system ui-styling; do
   if [ -d "$TMP/uupm/.claude/skills/$s" ]; then
     rm -rf "${DEST:?}/$s"
     cp -R "$TMP/uupm/.claude/skills/$s" "$DEST/$s"
+    printf '%s\n' "$UUPM_REV" > "$DEST/$s/.upstream-revision"
   fi
 done
 # NOTE: deliberately NOT vendoring design/banner/slides/brand sub-skills (Gemini-API generative; need GEMINI_API_KEY).
@@ -158,6 +212,8 @@ else
   echo "    !! skill-creator plugin not found. Install: claude plugin install skill-creator@claude-plugins-official --scope project"
 fi
 
+fi # REUSE
+
 # --- Project overrides (OVERLAY, not replace) — ported from the MOS convention 2026-08-06 ---
 # Our upgraded files (git-tracked in THIS repo under .claude/skill-overrides/) are OVERLAID on top of
 # the pristine vendored skill — our SKILL.md wins while upstream SIBLINGS (tests.md, agents/…) are
@@ -180,8 +236,24 @@ if [ -d "$OVERRIDES" ]; then
   done
 fi
 
+# --- canary: the loop's core skills must survive every re-vendor ---------------------------
+# A rename/removal upstream or a bad pin must fail LOUDLY naming the skill, never ship a
+# silently crippled set to new worktrees. `-s` = exists and is non-empty.
+# First, retire skills dropped upstream (gstack removed /cso in v1.104.0, #4833) from BOTH
+# paths — a --fresh clone never copies it, but a reuse from the main checkout's older set would.
+rm -rf "${DEST:?}/cso"
+echo "==> canary check: core skills must have a non-empty SKILL.md"
+MISSING=""
+for s in restructure taste impeccable ui-ux-pro-max stageshow feature-forge spec-miner writing-for-agents; do
+  [ -s "$DEST/$s/SKILL.md" ] || MISSING="$MISSING $s"
+done
+if [ -n "$MISSING" ]; then
+  echo "ERROR: canary failed — no non-empty SKILL.md for:$MISSING — vendoring stopped." >&2
+  exit 1
+fi
+
 echo
-echo "Vendored: careful freeze guard cso design-review design-consultation feature-forge spec-miner agent-browser skill-creator impeccable taste stageshow ui-ux-pro-max design-system ui-styling sssf + mattpocock full eng+prod set"
+echo "Vendored: careful freeze guard design-review design-consultation feature-forge spec-miner agent-browser skill-creator impeccable taste stageshow ui-ux-pro-max design-system ui-styling sssf + mattpocock full eng+prod set"
 echo "Project overrides applied from .claude/skill-overrides/ ($(ls "$OVERRIDES" 2>/dev/null | tr '\n' ' '))"
 echo "==> mirror generated skill surfaces (.agents/skills, and .pi/skills if project .pi exists)"
 node "$ROOT/scripts/sync-agent-surfaces.mjs" --write --skills-only
