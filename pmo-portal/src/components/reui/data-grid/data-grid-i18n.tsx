@@ -22,6 +22,8 @@ export interface DataGridI18nLabels {
   columnsMenu: string
   unpinColumn: (title: string) => string
   toggleColumns: string
+  /** pmo: the keyboard resize handle's name. */
+  resizeColumn: (title: string) => string
   /* Row and cell affordances. */
   rowCreate: string
   pinRow: string
@@ -68,6 +70,7 @@ const DEFAULT_DATA_GRID_LABELS: DataGridI18nLabels = {
   columnsMenu: "Columns",
   unpinColumn: (title) => `Unpin ${title} column`,
   toggleColumns: "Toggle Columns",
+  resizeColumn: (title) => `Resize ${title} column`,
   rowCreate: "Add row",
   pinRow: "Pin row",
   unpinRow: "Unpin row",

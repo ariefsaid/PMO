@@ -556,8 +556,7 @@ export function DataTable<Row>({
           onColumnSizingChange={onColumnSizingChange}
           persistColumnSizing={persistColumnSizing}
           dense={compactRows}
-          isLoading={state === 'loading'}
-          emptyMessage={state === 'loading' ? undefined : listStateNode}
+          emptyMessage={listStateNode}
         />
       ) : isDesktop ? (
         <DataTableDesktop

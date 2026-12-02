@@ -13,7 +13,27 @@
     "group": "Group",
     "exportImport": "Export & import",
     "options": "Options",
-    "summary": "Summary"
+    "summary": "Summary",
+    "grid": {
+      "sortAscending": "Sort ascending",
+      "sortDescending": "Sort descending",
+      "pinColumnStart": "Pin to left",
+      "pinColumnEnd": "Pin to right",
+      "moveColumnStart": "Move to left",
+      "moveColumnEnd": "Move to right",
+      "columnsMenu": "Columns",
+      "unpinColumn": "Unpin {{column}} column",
+      "toggleColumns": "Show or hide columns",
+      "selectRow": "Select row",
+      "selectAll": "Select all",
+      "expandRow": "Expand group",
+      "collapseRow": "Collapse group",
+      "loading": "Loading…",
+      "empty": "Nothing here yet",
+      "allRowsLoaded": "All records loaded",
+      "rowActions": "Row actions",
+      "resizeColumn": "Resize {{column}} column"
+    }
   },
   "pageSave": {
     "save": "Save",

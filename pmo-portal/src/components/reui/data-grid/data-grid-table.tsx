@@ -23,6 +23,7 @@ import type {
 import {
   dataGridCellSelectionCellClasses,
   getDataGridCellSelectionCellAttrs,
+  getColumnHeaderLabel,
   getDataGridHeaderSpans,
   toDataGridDomId,
   useDataGrid,
@@ -1421,6 +1422,8 @@ function DataGridTableHeadRowCell<TData extends object>({
       aria-colindex={
         props.tableLayout?.cellSelection ? firstLeaf.getIndex() + 1 : undefined
       }
+      // pmo: the header's name is its title, never the resize handle's label inside it.
+      aria-label={column.columnDef.meta?.headerAriaLabel ?? column.columnDef.meta?.headerTitle}
       data-col-id={column.id}
       data-header-id={header.id}
       // TanStack's header.depth runs 1 to n; the row's depth is 0-based.
@@ -1586,7 +1589,7 @@ function DataGridTableHeadRowCellResize<TData extends object>({
 }: {
   header: Header<DataGridFeatures, TData, unknown>
 }) {
-  const { props, table, autoSize } = useDataGrid<TData>()
+  const { props, table, autoSize, i18n } = useDataGrid<TData>()
   // Re-renders as a drag starts and ends, for column.getIsResizing() below.
   useDataGridAtom(
     table.atoms.columnResizing,
@@ -1671,6 +1674,33 @@ function DataGridTableHeadRowCellResize<TData extends object>({
     // of escalating it.
     <span
       data-slot="data-grid-table-resize-handle"
+      // pmo: keyboard resizing (the hand-built table's AC-TBL-RESIZE-001 contract): a focusable
+      // separator; arrows step 16px, Home/End jump to the column's bounds.
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={i18n.labels.resizeColumn(getColumnHeaderLabel(column))}
+      aria-valuemin={column.columnDef.minSize}
+      aria-valuemax={column.columnDef.maxSize}
+      aria-valuenow={header.getSize()}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        const min = column.columnDef.minSize ?? 20
+        const max = column.columnDef.maxSize ?? 900
+        const current = header.getSize()
+        const next =
+          event.key === "ArrowLeft" ? current - 16
+            : event.key === "ArrowRight" ? current + 16
+              : event.key === "Home" ? min
+                : event.key === "End" ? max
+                  : undefined
+        if (next === undefined) return
+        event.preventDefault()
+        event.stopPropagation()
+        table.setColumnSizing((sizing) => ({
+          ...sizing,
+          [column.id]: Math.min(max, Math.max(min, next)),
+        }))
+      }}
       {...{
         onDoubleClick: () => column.resetSize(),
         onMouseDown: handleMouseDown,

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   useTable,
   type ColumnDef,
@@ -10,9 +10,9 @@ import {
 } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
+import type { DataGridI18nOverrides } from '@/src/components/reui/data-grid/data-grid-i18n';
 import { DataGridTable, DataGridTableRowExpand } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
-import { DataGridScrollArea } from '@/src/components/reui/data-grid/data-grid-scroll-area';
 import { cn } from './cn';
 import { RowMenu, type RowMenuItem } from './RowMenu';
 import { RowOpenControl } from './RowOpenControl';
@@ -63,6 +63,33 @@ export interface DataTableGridProps<Row> {
 
 const ROW_MENU_COLUMN = '__row-menu';
 
+/** The grid's own labels (header menu, group toggle, states) in the viewer's language. */
+function useGridI18n(): DataGridI18nOverrides {
+  const { t, i18n } = useTranslation();
+  return useMemo(() => ({
+    labels: {
+      sortAscending: t('ui:table.grid.sortAscending', 'Sort ascending'),
+      sortDescending: t('ui:table.grid.sortDescending', 'Sort descending'),
+      pinColumnStart: t('ui:table.grid.pinColumnStart', 'Pin to left'),
+      pinColumnEnd: t('ui:table.grid.pinColumnEnd', 'Pin to right'),
+      moveColumnStart: t('ui:table.grid.moveColumnStart', 'Move to left'),
+      moveColumnEnd: t('ui:table.grid.moveColumnEnd', 'Move to right'),
+      columnsMenu: t('ui:table.grid.columnsMenu', 'Columns'),
+      unpinColumn: (column: string) => t('ui:table.grid.unpinColumn', 'Unpin {{column}} column', { column }),
+      toggleColumns: t('ui:table.grid.toggleColumns', 'Show or hide columns'),
+      resizeColumn: (column: string) => t('ui:table.grid.resizeColumn', 'Resize {{column}} column', { column }),
+      selectRow: t('ui:table.grid.selectRow', 'Select row'),
+      selectAll: t('ui:table.grid.selectAll', 'Select all'),
+      expandRow: t('ui:table.grid.expandRow', 'Expand group'),
+      collapseRow: t('ui:table.grid.collapseRow', 'Collapse group'),
+      loading: t('ui:table.grid.loading', 'Loading…'),
+      empty: t('ui:table.grid.empty', 'Nothing here yet'),
+      allRowsLoaded: t('ui:table.grid.allRowsLoaded', 'All records loaded'),
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- labels follow the active language
+  }), [t, i18n.language]);
+}
+
 export function DataTableGrid<Row>({
   columns,
   rows,
@@ -87,6 +114,7 @@ export function DataTableGrid<Row>({
   maxHeight = 'calc(100dvh - 14rem)',
 }: DataTableGridProps<Row>) {
   const { t } = useTranslation();
+  const gridI18n = useGridI18n();
   const primaryKey = columns[0]?.key;
   // The identity column starts pinned; a person may unpin it from its header menu.
   const [pinnedLeft, setPinnedLeft] = useState<string[]>(() => (primaryKey ? [primaryKey] : []));
@@ -125,7 +153,8 @@ export function DataTableGrid<Row>({
 
   const gridColumns = useMemo<ColumnDef<DataGridFeatures, GridDatum<Row>>[]>(() => {
     const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
-      const title = col.label ?? (typeof col.header === 'string' ? col.header : extractNodeText(col.header));
+      const spoken = (typeof col.header === 'string' ? col.header : extractNodeText(col.header)).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
+      const title = col.label ?? spoken;
       const alignClass = cn(columnAlignmentClass(col), numericColumnClass(col), col.colClassName);
       return {
         id: col.key,
@@ -138,8 +167,11 @@ export function DataTableGrid<Row>({
         ...(columnMaxSize(col) !== undefined ? { maxSize: columnMaxSize(col) } : {}),
         meta: {
           headerTitle: title,
+          headerAriaLabel: spoken || title,
           headerClassName: cn(alignClass, columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end'),
-          cellClassName: cn(alignClass, 'break-words'),
+          // DESIGN.md: no blanket body-cell nowrap; the library truncates resizable cells.
+          cellClassName: cn(alignClass, 'break-words whitespace-normal! overflow-visible! text-clip!'),
+          fillWidth: colIndex === 0,
         },
         header: ({ column }) => <DataGridColumnHeader column={column} title={title} />,
         cell: ({ row }) => {
@@ -177,11 +209,12 @@ export function DataTableGrid<Row>({
         enableSorting: false,
         enableResizing: false,
         enableHiding: false,
-        size: 48,
-        minSize: 48,
-        maxSize: 48,
-        meta: { headerTitle: t('ui:table.rowActions', 'Row actions'), cellClassName: 'px-2' },
-        header: () => <span className="sr-only">{t('ui:table.rowActions', 'Row actions')}</span>,
+        // 40px: the hand-built table's row-menu column, so both engines fit the same track.
+        size: 40,
+        minSize: 40,
+        maxSize: 40,
+        meta: { headerTitle: t('ui:table.grid.rowActions', 'Row actions'), cellClassName: 'px-2' },
+        header: () => <span className="sr-only">{t('ui:table.grid.rowActions', 'Row actions')}</span>,
         cell: ({ row }) => {
           if (row.original.kind !== 'row') return null;
           const items = rowMenu(row.original.row) ?? [];
@@ -205,9 +238,11 @@ export function DataTableGrid<Row>({
     columnResizeMode: 'onChange',
     state: { sorting, columnSizing, columnPinning, expanded },
     onSortingChange,
+    // State follows every move; storage is written once per gesture (#2102): at the drag's end
+    // (the effect below) or at once for a discrete change such as a double-click reset.
     onColumnSizingChange: (updater) => {
       onColumnSizingChange(updater);
-      persistColumnSizing();
+      if (!table.store.state.columnResizing.isResizingColumn) persistColumnSizing();
     },
     onColumnPinningChange: (updater) => {
       const next = typeof updater === 'function' ? updater(columnPinning) : updater;
@@ -216,9 +251,17 @@ export function DataTableGrid<Row>({
     onExpandedChange: setExpanded,
   });
 
+  const resizingColumn = table.state.columnResizing.isResizingColumn;
+  const wasResizing = useRef(resizingColumn);
+  useEffect(() => {
+    if (wasResizing.current && !resizingColumn) persistColumnSizing();
+    wasResizing.current = resizingColumn;
+  }, [resizingColumn, persistColumnSizing]);
+
   return (
     <DataGrid
       table={table}
+      i18n={gridI18n}
       recordCount={rows.length}
       isLoading={isLoading}
       loadingMode="skeleton"
@@ -237,10 +280,12 @@ export function DataTableGrid<Row>({
         width: 'fixed',
       }}
     >
-      {/* Dense rows: 40px, the compact list height the hand-built table already used. */}
-      <DataGridScrollArea style={{ maxHeight }} className={cn('w-full', dense && '[--table-row-min-height:40px]')}>
+      {/* A native scroll container bounds the grid so its sticky header stays in view (the library's
+          custom scroll area needs the Web Animations API and adds nothing the browser lacks here).
+          Dense rows: 40px, the compact list height the hand-built table already used. */}
+      <div style={{ maxHeight }} className={cn('w-full overflow-auto', dense && '[--table-row-min-height:40px]')}>
         <DataGridTable />
-      </DataGridScrollArea>
+      </div>
     </DataGrid>
   );
 }

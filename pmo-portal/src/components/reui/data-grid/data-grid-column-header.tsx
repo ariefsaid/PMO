@@ -173,7 +173,7 @@ function DataGridColumnHeaderInner<TData extends object, TValue>({
   )
 
   const headerButtonClassName = cn(
-    "text-foreground hover:bg-surface-hover data-[state=open]:bg-surface-hover -ms-2 px-2 text-control font-semibold h-[var(--control-height-sm)] rounded-sm" /* pmo: DESIGN.md compact control */,
+    "text-foreground hover:bg-surface-hover data-[state=open]:bg-surface-hover px-2 text-control font-semibold h-[var(--control-height-sm)] rounded-sm" /* pmo: DESIGN.md compact control */,
     className
   )
 

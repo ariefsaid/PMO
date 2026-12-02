@@ -110,6 +110,8 @@ export interface DataGridColumnCellEdit<TData> {
 
 export interface DataGridColumnMeta<TData> {
   headerTitle?: string
+  /** pmo: the header's accessible name when it differs from the visible title (a qualifier read only to AT). */
+  headerAriaLabel?: string
   headerClassName?: string
   cellClassName?: string
   skeleton?: ReactNode
