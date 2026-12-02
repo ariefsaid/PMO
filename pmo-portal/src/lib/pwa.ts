@@ -121,6 +121,21 @@ export function applyAppUpdate(): boolean {
   setState({ blockedByEdits: false });
   const waiting = registration?.waiting;
   if (!waiting) {
+    const installing = registration?.installing;
+    if (installing) {
+      // The minimum-version signal can arrive before precaching finishes. Reloading now
+      // serves the old worker's kept shell and loses the person's update request.
+      const installed = (): void => {
+        if (installing.state === 'installed') {
+          installing.removeEventListener('statechange', installed);
+          applyAppUpdate();
+        } else if (installing.state === 'redundant') {
+          installing.removeEventListener('statechange', installed);
+        }
+      };
+      installing.addEventListener('statechange', installed);
+      return true;
+    }
     window.location.reload();
     return true;
   }
