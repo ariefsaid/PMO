@@ -154,7 +154,7 @@ test('AC-SETUP-006: a fresh login shell without the agent variable runs the real
     assert.equal(runSetup([], home).status, 0);
     const probe = spawnSync(
       'zsh',
-      ['-l', '-c', 'pkill -f definitely-not-a-real-process-0123456789; echo "status=$?"'],
+      ['-l', '-c', 'pkill -f [d]efinitely-not-a-real-process-0123456789; echo "status=$?"'],
       { env: { ...envWithoutAgentVar, HOME: home }, encoding: 'utf8' },
     );
     assert.doesNotMatch(probe.stdout + probe.stderr, /blocked/i, 'shim must pass through outside agent sessions');
