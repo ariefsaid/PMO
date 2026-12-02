@@ -1,7 +1,8 @@
 import { describe, vi } from 'vitest';
 import * as claims from '@/src/lib/db/expenseClaims';
 import * as receipts from '@/src/lib/db/expenseReceipts';
-import { expenseClaimRepository, expenseReceiptsRepository } from './expenses';
+import { expenseReceiptsRepository } from './expenses';
+import { expenseClaimRepository } from './expenseClaims';
 import { itDelegates } from './__tests__/delegation';
 
 vi.mock('@/src/lib/db/expenseClaims');

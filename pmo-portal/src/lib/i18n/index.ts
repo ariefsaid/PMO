@@ -558,13 +558,19 @@ export function initI18n(
   extraNamespaces: readonly string[] = [],
 ): Promise<I18nInstance> {
   if (!initPromise) {
-    const merged = [...extraNamespaces, ...queuedPreloadNamespaces];
+    // Opening-route catalogues precede speculative shell catalogues in the first network wave.
+    const merged = [...queuedPreloadNamespaces, ...extraNamespaces];
     queuedPreloadNamespaces.clear();
+    const options = i18nInitOptions(locale, i18next, merged);
     initPromise = i18next
       .use(catalogueBackend)
       .use(orgTermsPlugin)
       .use(initReactI18next)
-      .init(i18nInitOptions(locale, i18next, merged))
+      // Initialize translation semantics before loading resources. Route fences can then wait
+      // for their own catalogues instead of inheriting the slowest unrelated shell response.
+      .init({ ...options, ns: [] })
+      .then(() => i18next.loadNamespaces(options.ns as string[]))
+      // Keep the public completion promise (including fallback scheduling) on the full wave.
       .then(() => i18next);
   }
   return initPromise;

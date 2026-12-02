@@ -9,6 +9,7 @@ import { routeRepositoryPreload } from './src/lib/build/routeRepositoryPreload';
 import { catalogueBase, versionedCatalogues } from './src/lib/build/catalogueVersion';
 import { appFileCache } from './src/lib/build/appFileCache';
 import { apiPreconnect } from './src/lib/build/apiPreconnect';
+import { startupPreload } from './src/lib/build/startupPreload';
 import { vendorChunkFor } from './src/lib/build/vendorChunk';
 import { isDeployBuild } from '../scripts/sourcemapPolicy.mjs';
 
@@ -168,7 +169,11 @@ export default defineConfig({
     port: 3000,
     host: '0.0.0.0',
   },
-  plugins: [routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
+  plugins: [routeRepositoryPreload(path.resolve(__dirname)), versionedCatalogues(path.resolve(__dirname)), apiPreconnect(), startupPreload({
+    '/projects': ['src/lib/repositories/projects.ts', 'src/lib/repositories/companies.ts'],
+    '/': ['src/lib/repositories/expenseClaims.ts'],
+    '/approvals': ['src/lib/repositories/expenseClaims.ts'],
+  }), react(), tailwindcss(), appFileCache(path.resolve(__dirname))],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),

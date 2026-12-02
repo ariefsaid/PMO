@@ -3,6 +3,7 @@ import { beforeAll, expect, it, vi } from 'vitest';
 // Public domains and their implementation exports are an independent API inventory.
 // Methods are discovered from the real exported objects, not from the forwarding configuration.
 const contracts = [
+  { domain: 'expenseClaim', module: './expenseClaims', exported: 'expenseClaimRepository' },
   { domain: 'fxRates', module: './fxRates', exported: 'fxRatesRepository' },
   { domain: 'm365DocumentSettings', module: './documents', exported: 'm365DocumentSettingsRepository' },
   { domain: 'm365RecordFolders', module: './documents', exported: 'm365RecordFoldersRepository' },
@@ -50,7 +51,6 @@ const contracts = [
   { domain: 'stockOpening', module: './stockOpening', exported: 'stockOpeningRepository' },
   { domain: 'workOrderAcceptance', module: './workOrders', exported: 'workOrderAcceptanceRepository' },
   { domain: 'procurementFiles', module: './procurement', exported: 'procurementFilesRepository' },
-  { domain: 'expenseClaim', module: './expenses', exported: 'expenseClaimRepository' },
   { domain: 'imprest', module: './imprest', exported: 'imprestRepository' },
   { domain: 'journal', module: './journals', exported: 'journalRepository' },
   { domain: 'equipment', module: './equipment', exported: 'equipmentRepository' },
@@ -72,7 +72,6 @@ const contracts = [
   { domain: 'orgFeature', module: './admin', exported: 'orgFeatureRepository' },
   { domain: 'orgSettings', module: './admin', exported: 'orgSettingsRepository' },
   { domain: 'credits', module: './admin', exported: 'creditsRepository' },
-  { domain: 'externalDomainOwnership', module: './admin', exported: 'externalDomainOwnershipRepository' },
   { domain: 'erpSnapshots', module: './reporting', exported: 'erpSnapshotsRepository' },
   { domain: 'companyCollections', module: './companyCollections', exported: 'companyCollectionsRepository' },
   { domain: 'financialStatements', module: './financialStatements', exported: 'financialStatementsRepository' },
@@ -82,15 +81,16 @@ const contracts = [
 ];
 
 // Boot-critical contracts registered as statically imported implementations, NOT lazy
-// forwarders: the boot path reads them as soon as the session is known, so they must be in
-// the initial bundle instead of deferring to a dynamic import. `orgDefaults` is kept out of
+// forwarders: the boot path needs these small implementations without another download wave.
+// Reads still follow their existing auth/query guards. `orgDefaults` is kept out of
 // the lazy `admin` chunk for exactly that reason (see ./orgDefaults). They are deliberately
 // excluded from the doMock instrumentation and the laziness `it.each` below — a static
 // object cannot satisfy "loads its module lazily" — and their forwarding/behavior is proven
-// by their own tests (orgDefaults.test.tsx, composition.test.ts). This list exists so the
+// by their own tests (orgDefaults.test.tsx, admin.test.ts, composition.test.ts). This list exists so the
 // inventory assertion still accounts for every key on the public seam: nothing may appear
 // on `repositories` silently.
 const staticContracts = [
+  { domain: 'externalDomainOwnership', module: './externalDomainOwnership', exported: 'externalDomainOwnershipRepository' },
   { domain: 'orgDefaults', module: './orgDefaults', exported: 'orgDefaultsRepository' },
 ];
 type Tree = Record<string, unknown>;

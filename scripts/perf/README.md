@@ -46,6 +46,12 @@ and replay them with `load-run.mjs --fixture <file> --users N`; keep the capture
 `node scripts/perf/app-file-cache.mjs <label> <base url> <runs> <out.json> <route>...` measures first, second,
 second-with-HTTP-cache-evicted and no-signal opens on the slow-device profile and prints medians. Local stack only.
 
+## First-content observations
+
+The route sweep records firstViewport when a visible main heading has no loading indicator intersecting the opening viewport. A lower section whose reads deliberately wait for scrolling does not block that mark. The raw observer retains first (the original whole-main loading check), so deferred below-fold placeholders remain distinguishable from an unresolved opening screen. Compare both builds with the same observer; retain crash/denial checks independently of content timing.
+
+Observer regression proof: `node --test scripts/perf/first-content.test.mjs` (uses the app's installed Chromium).
+
 ## Read ceilings
 
 `docs/perf/read-budget.json` records the measured first-screen and whole-screen data reads for
