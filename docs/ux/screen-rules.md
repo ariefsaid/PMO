@@ -12,8 +12,14 @@ mode this is the lazy path: a hand-written control, table or layout is the over-
 
 **Reference (OD-VISUAL-1):** the vendored library (reui.io) is the visual target and the inspiration for every screen.
 Name the screen's reference (a block category or template page) in its brief and open the public preview before
-composing. Build from the free components only; never copy paid block or template source. Take the library's geometry
-and density; keep our colours, font and icons. Done = the screen stands beside its reference without looking cheaper.
+composing. Build from the free components only; never copy paid block or template source. Take the library's
+look whole: surfaces, borders, radius, type, badges, charts, density. Ours is only the brand colour as the primary accent
+and the content. A pass that keeps the old look and moves sizes is a refinement, not the job. Done = the screen stands
+beside its reference, same theme, and reads as the same product family; the Director shows the owner that pair.
+
+**Detector gate:** `.claude/skills/impeccable/scripts/impeccable detect http://localhost:<port>/<route>` on each touched
+route, light and dark, reports zero findings before a screen is called done (the file scan is regex-only and proves
+nothing). Never brief or build a bar down one side of a card; use a full border, a tint or a leading icon.
 
 ## Done, tokens and tests
 - `DESIGN.md` holds tokens only; screens follow this page. Composition is accepted by the owner on the rendered screen.
