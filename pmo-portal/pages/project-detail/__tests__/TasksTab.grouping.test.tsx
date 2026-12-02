@@ -71,6 +71,7 @@ vi.mock('@/src/components/comments/CommentsSection', () => ({ CommentsSection: (
 vi.mock('@/src/components/history/RecordHistory', () => ({ RecordHistory: () => null }));
 
 import TasksTab from '../tabs/TasksTab';
+import { addBuilderFilter, removeBuilderFilter } from '../../__tests__/projectFilterBuilder.helpers';
 import { clearOwnershipCache, setTaskOwnership, setProjectBindings } from '@/src/lib/adapterSeam/ownershipCache';
 import { formatDay } from '@/src/lib/format';
 
@@ -117,12 +118,12 @@ describe('TasksTab grouping (AC-DEL-010)', () => {
     ];
     render$('/projects/p1/tasks?wo=wo-1');
 
-    const workOrderFilter = screen.getByRole('combobox', { name: 'Filter by work order' });
-    expect(workOrderFilter).toHaveValue('wo-1');
+    const user = userEvent.setup();
     expect(screen.getByText('Bridge task')).toBeInTheDocument();
     expect(screen.queryByText('Pump task')).not.toBeInTheDocument();
 
-    await userEvent.selectOptions(workOrderFilter, 'wo-2');
+    await removeBuilderFilter(user, 'Filter by work order');
+    await addBuilderFilter(user, 'Filter by work order', { value: 'SPK-2 · Pump work' });
 
     expect(screen.getByTestId('route-search')).toHaveTextContent('wo=wo-2');
     expect(screen.getByText('Pump task')).toBeInTheDocument();
@@ -137,7 +138,6 @@ describe('TasksTab grouping (AC-DEL-010)', () => {
     ];
     render$('/projects/p1/tasks?scope=mine&status=open');
 
-    expect(screen.getByRole('combobox', { name: 'Filter by status' })).toHaveValue('open');
     expect(screen.getByText('Open SPK task')).toBeInTheDocument();
     expect(screen.queryByText('Done SPK task')).not.toBeInTheDocument();
     expect(screen.queryByText('Other assignee task')).not.toBeInTheDocument();

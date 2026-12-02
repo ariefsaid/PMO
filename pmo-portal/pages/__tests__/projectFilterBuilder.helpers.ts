@@ -11,7 +11,8 @@ export async function addBuilderFilter(
   user: UserEvent, field: string | RegExp, opts: { operator?: string | RegExp; value?: string | RegExp | (string | RegExp)[] } = {},
 ) {
   await user.click(screen.getByRole('button', { name: /^add filter$/i }));
-  await user.click(await screen.findByRole('option', { name: field }));
+  // A native <select> on the page (Group by) can carry an option of the same name; the builder's are not in one.
+  await user.click(await screen.findAllByRole('option', { name: field }).then((all) => all.find((o) => !o.closest('select')) ?? all[0]));
   // A field with one operator starts on that condition; only fields with an
   // explicit operator choice open the condition list.
   const operator = await screen.findByRole('option', { name: opts.operator ?? 'is' }).catch(() => null);

@@ -40,7 +40,10 @@ vi.mock('@/src/hooks/useProcurements', () => ({
 }));
 // The drawer's budget block reads project budget data; its own tests cover it.
 vi.mock('@/src/components/procurement/DecisionSupportPanel', () => ({ DecisionSupportPanel: () => <div data-testid="decision-support-panel">Budget impact</div> }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => projectState }));
+vi.mock('@/src/hooks/useProjects', () => ({
+  useProject: () => projectState,
+  useProjects: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/hooks/useProcurementDetail', () => ({ useProcurementDetail: () => detailState }));
 vi.mock('@/src/hooks/useProjectPosition', () => ({ useBudgetPosition: () => budgetState }));
 

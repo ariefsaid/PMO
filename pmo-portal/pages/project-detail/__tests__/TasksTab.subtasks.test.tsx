@@ -60,6 +60,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 import TasksTab from '../tabs/TasksTab';
+import { addBuilderFilter, removeBuilderFilter } from '../../__tests__/projectFilterBuilder.helpers';
 import { clearOwnershipCache, setTaskOwnership, setProjectBindings } from '@/src/lib/adapterSeam/ownershipCache';
 
 const profiles = [{ id: 'pm-1', full_name: 'Pat Manager', role: 'Project Manager' }];
@@ -175,8 +176,9 @@ describe('TasksTab — Move offers no parent that would make a cycle (AC-SUB-UI-
   it('clears the work order filter so tasks return', async () => {
     listState.data = [{ ...t('p', 'Order task'), work_order_id: 'wo' }];
     renderTab();
-    await userEvent.selectOptions(screen.getByLabelText('Filter by work order'), 'none');
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    const user = userEvent.setup();
+    await addBuilderFilter(user, 'Filter by work order', { value: 'No work order' });
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByText('Order task')).toBeInTheDocument();
   });
   it('reports a partially moved branch and retries only its failed children', async () => {

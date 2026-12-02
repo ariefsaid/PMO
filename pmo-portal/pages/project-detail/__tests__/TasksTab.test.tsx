@@ -75,6 +75,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 import TasksTab from '../tabs/TasksTab';
+import { addBuilderFilter, removeBuilderFilter } from '../../__tests__/projectFilterBuilder.helpers';
 import { clearOwnershipCache, setTaskOwnership, setProjectBindings, setProjectBinding } from '@/src/lib/adapterSeam/ownershipCache';
 import { act } from '@testing-library/react';
 import { formatDay } from '@/src/lib/format';
@@ -592,7 +593,7 @@ describe('TasksTab — Mine / All list scope', () => {
 
   it('AC-1402 applies status and search filters consistently to List and Board', async () => {
     renderTab('Project Manager');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by status' }), 'To Do');
+    await addBuilderFilter(userEvent.setup(), 'Filter by status', { value: 'To Do' });
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
     expect(screen.queryByText('Mobilise crew')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: /^Board$/i }));

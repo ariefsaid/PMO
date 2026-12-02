@@ -18,6 +18,12 @@ vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
     figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: true, costState: 'shown',
   }),
 }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
+vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
+  useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false }),
+  useWorkOrderAcceptances: () => ({ data: [], isPending: false, isError: false }),
+}));
+vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'viewer-1', org_id: 'org-1' } }) }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => false }));

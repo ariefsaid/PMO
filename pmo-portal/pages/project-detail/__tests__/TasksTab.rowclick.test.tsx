@@ -55,6 +55,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 import TasksTab from '../tabs/TasksTab';
+import { addBuilderFilter, removeBuilderFilter } from '../../__tests__/projectFilterBuilder.helpers';
 import { clearOwnershipCache, setTaskOwnership, setProjectBindings } from '@/src/lib/adapterSeam/ownershipCache';
 
 const profiles = [
@@ -116,10 +117,12 @@ describe('TasksTab — row click opens the shared task drawer (AC-1402)', () => 
   it('AC-TWOP-007 filters project tasks by work order and none', async () => {
     listState.data = [{ ...seed[0], work_order_id: 'wo1' }, { ...seed[0], id: 't2', name: 'Unlinked task', work_order_id: null }];
     renderTab();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by work order' }), 'wo1');
+    const user = userEvent.setup();
+    await addBuilderFilter(user, 'Filter by work order', { value: 'WO-1 · Order' });
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
     expect(screen.queryByText('Unlinked task')).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by work order' }), 'none');
+    await removeBuilderFilter(user, 'Filter by work order');
+    await addBuilderFilter(user, 'Filter by work order', { value: 'No work order' });
     expect(screen.getByText('Unlinked task')).toBeInTheDocument();
     expect(screen.queryByText('Survey the site')).not.toBeInTheDocument();
   });

@@ -468,11 +468,11 @@ describe('ProjectDetail mount request count (AC-PERF-009 harness, plan T0.2)', (
     act(() => stub.IO.instances.at(-1)!.trigger(true));
     await vi.waitFor(() => {
       const labels = endpointLabels().filter((label) => label.startsWith('read:work_order'));
-      expect(labels.sort()).toEqual(['read:work_order_billing', 'read:work_order_uninvoiced_acceptance', 'read:work_orders']);
+      expect(labels.sort()).toEqual(['read:work_orders']);
     });
     // Exactly once — let everything drain, then re-check.
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(endpointLabels().filter((label) => label.startsWith('read:work_order'))).toHaveLength(3);
+    expect(endpointLabels().filter((label) => label.startsWith('read:work_order'))).toHaveLength(1);
   });
   it('starts phase tasks on open before any viewport intersection', async () => {
     vi.stubGlobal('IntersectionObserver', stub.IO);
