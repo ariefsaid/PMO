@@ -75,7 +75,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 import TasksTab from '../tabs/TasksTab';
-import { addBuilderFilter, removeBuilderFilter } from '../../__tests__/projectFilterBuilder.helpers';
+import { addBuilderFilter } from '../../__tests__/projectFilterBuilder.helpers';
 import { clearOwnershipCache, setTaskOwnership, setProjectBindings, setProjectBinding } from '@/src/lib/adapterSeam/ownershipCache';
 import { act } from '@testing-library/react';
 import { formatDay } from '@/src/lib/format';

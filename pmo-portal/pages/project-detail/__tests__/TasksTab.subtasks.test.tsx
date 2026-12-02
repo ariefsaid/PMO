@@ -60,7 +60,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 import TasksTab from '../tabs/TasksTab';
-import { addBuilderFilter, removeBuilderFilter } from '../../__tests__/projectFilterBuilder.helpers';
+import { addBuilderFilter } from '../../__tests__/projectFilterBuilder.helpers';
 import { clearOwnershipCache, setTaskOwnership, setProjectBindings } from '@/src/lib/adapterSeam/ownershipCache';
 
 const profiles = [{ id: 'pm-1', full_name: 'Pat Manager', role: 'Project Manager' }];
