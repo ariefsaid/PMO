@@ -142,6 +142,7 @@
     "emptySub": "Keuangan atau Admin menetapkan kas lapangan untuk proyek dan menunjuk pemegang kasnya.",
     "error": "Gagal memuat kas lapangan",
     "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
+    "projectFilterError": "Gagal memuat filter proyek",
     "positionUnavailable": "Tidak tersedia",
     "rowLabel": "Buka {{project}}",
     "title": "Kas lapangan"

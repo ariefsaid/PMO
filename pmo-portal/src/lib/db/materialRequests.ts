@@ -1,4 +1,5 @@
-import { fetchAllPages } from '@/src/lib/pagedRead';
+import { fetchAllPages, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
@@ -279,12 +280,48 @@ export interface MaterialRequestFilter {
   cursor?: { createdAt: string; id: string } | null;
 }
 
+/** The My work list's search is server-side so a later numbered page remains findable. */
+export interface MaterialRequestPageFilter extends Omit<MaterialRequestFilter, 'cursor'> {
+  search?: string;
+}
+
 /** A request with its work order's number and title, read in the same request. */
 export type MaterialRequestListRow = MaterialRequestRow & { workOrder: { wo_number: string | null; title: string } | null };
 
+const WORK_ORDER_MATCH_EMBEDS = ', wo_number_match:work_orders(wo_number), wo_title_match:work_orders(title)';
+const WORK_ORDER_DISPLAY_EMBED = 'work_order:work_orders(wo_number, title)';
+
+function withListFilters<Q extends {
+  eq: (column: string, value: string) => Q;
+  in: (column: string, values: string[]) => Q;
+  gte: (column: string, value: string) => Q;
+  lte: (column: string, value: string) => Q;
+}>(q: Q, f: MaterialRequestPageFilter): Q {
+  let out = q;
+  if (f.workOrderId) out = out.eq('work_order_id', f.workOrderId);
+  if (f.statuses?.length) out = out.in('status', f.statuses);
+  if (f.neededFrom) out = out.gte('needed_by', f.neededFrom);
+  if (f.neededTo) out = out.lte('needed_by', f.neededTo);
+  return out;
+}
+
+function withSearch<Q extends {
+  ilike: (column: string, pattern: string) => Q;
+  or: (filter: string) => Q;
+}>(q: Q, search?: string): Q {
+  const term = search?.trim();
+  if (!term) return q;
+  const pattern = likeAny(term);
+  // Search aliases project only their matching fields while the real work_order embed remains
+  // complete for its displayed number and title.
+  return q.ilike('wo_number_match.wo_number', pattern)
+    .ilike('wo_title_match.title', pattern)
+    .or(`number.ilike.${pattern},wo_number_match.not.is.null,wo_title_match.not.is.null`);
+}
+
 /** FR-MRQ-019: newest first, stable on (created_at, id), one bounded page plus a keyset cursor. */
 export async function listMaterialRequests(f: MaterialRequestFilter): Promise<{ rows: MaterialRequestListRow[]; nextCursor: { createdAt: string; id: string } | null }> {
-  let q = supabase.from('material_requests').select(`${REQUEST_COLUMNS}, work_order:work_orders(wo_number, title)`);
+  let q = supabase.from('material_requests').select(`${REQUEST_COLUMNS}, ${WORK_ORDER_DISPLAY_EMBED}`);
   if (f.workOrderId) q = q.eq('work_order_id', f.workOrderId);
   if (f.statuses?.length) q = q.in('status', f.statuses);
   if (f.neededFrom) q = q.gte('needed_by', f.neededFrom);
@@ -297,6 +334,46 @@ export async function listMaterialRequests(f: MaterialRequestFilter): Promise<{ 
   const rows = all.slice(0, MATERIAL_REQUEST_PAGE_SIZE);
   const last = rows[rows.length - 1];
   return { rows, nextCursor: all.length > MATERIAL_REQUEST_PAGE_SIZE && last ? { createdAt: last.createdAt, id: last.id } : null };
+}
+
+/** One numbered page for My work lists; search and filters run before the offset and sentinel. */
+export async function listMaterialRequestPage(
+  f: MaterialRequestPageFilter,
+  page = 1,
+): Promise<{ rows: MaterialRequestListRow[]; truncated: boolean }> {
+  const offset = (Math.max(1, page) - 1) * MATERIAL_REQUEST_PAGE_SIZE;
+  const columns = `${REQUEST_COLUMNS}, ${WORK_ORDER_DISPLAY_EMBED}${f.search?.trim() ? WORK_ORDER_MATCH_EMBEDS : ''}`;
+  let q = withListFilters(supabase.from('material_requests').select(columns), f);
+  q = withSearch(q, f.search);
+  const { data, error } = await (q.order('created_at', { ascending: false }).order('id', { ascending: false })
+    .range(offset, offset + MATERIAL_REQUEST_PAGE_SIZE) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>);
+  if (error) fail(error);
+  const all = (data ?? []).map((r) => ({ ...toRow(r), workOrder: r.work_order ?? null }));
+  return { rows: all.slice(0, MATERIAL_REQUEST_PAGE_SIZE), truncated: all.length > MATERIAL_REQUEST_PAGE_SIZE };
+}
+
+/** Exact count for the same filtered result as `listMaterialRequestPage`. */
+export async function countMaterialRequests(f: MaterialRequestPageFilter = {}): Promise<number | undefined> {
+  const columns = `id${f.search?.trim() ? WORK_ORDER_MATCH_EMBEDS : ''}`;
+  let q = withListFilters(supabase.from('material_requests').select(columns, { count: 'exact', head: true }), f);
+  q = withSearch(q, f.search);
+  const { count, error } = await q;
+  if (error) fail(error);
+  return count ?? undefined;
+}
+
+/** The full filtered result for Export, keyset-scanned so the 1,000-row API cap cannot trim it. */
+export async function listAllMaterialRequests(f: MaterialRequestPageFilter = {}): Promise<MaterialRequestListRow[]> {
+  const columns = `${REQUEST_COLUMNS}, ${WORK_ORDER_DISPLAY_EMBED}${f.search?.trim() ? WORK_ORDER_MATCH_EMBEDS : ''}`;
+  const rows = await fetchAllRowsByKeyset<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>(async (afterId, limit) => {
+    let q = withListFilters(supabase.from('material_requests').select(columns), f);
+    q = withSearch(q, f.search).order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit) as unknown as DbResult<Array<RequestDbRow & { work_order: MaterialRequestListRow['workOrder'] }>>;
+  });
+  return rows
+    .map((row) => ({ ...toRow(row), workOrder: row.work_order ?? null }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
 }
 
 /** A waiting request's header with its work order's number and title, as the approvals inbox lists it. */

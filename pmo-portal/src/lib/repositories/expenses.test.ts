@@ -12,6 +12,7 @@ describe('expenseClaimRepository', () => {
     ['list', 'listExpenseClaims', [{ status: 'draft' }]],
     ['page', 'listExpenseClaimsPage', [{ status: 'draft' }, 3]],
     ['count', 'countExpenseClaims', [{ status: 'draft' }]],
+    ['listAll', 'listAllExpenseClaimRows', [{ search: 'pump' }]],
     ['get', 'getExpenseClaim', ['c1']],
     ['lines', 'listExpenseClaimLines', ['c1']],
     ['create', 'createExpenseClaim', [{ kind: 'reimbursement' }]],

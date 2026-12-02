@@ -3,12 +3,15 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const h = vi.hoisted(() => ({
   headers: vi.fn(),
   detail: vi.fn(),
   workOrderRead: vi.fn(),
+  allFilters: vi.fn(),
   waiting: [{ requestId: 'r2', stepPosition: 2, role: 'Finance', label: 'Billable change', actingFor: null, submittedAt: '2026-11-19T08:00:00Z' }] as unknown[],
+  workOrders: [{ id: 'w', wo_number: 'WO-0042', title: 'Slab pour', project_id: 'p', project_name: 'Harbour Road' }],
 }));
 const row = (id: string, number: string) => ({ id, number, workOrderId: 'w', projectId: 'p', toWarehouseId: null, neededBy: '2026-11-25', note: null, status: 'pending', round: 1,
   createdBy: 'u', createdAt: '2026-11-19T07:00:00Z', submittedAt: '2026-11-19T07:30:00Z', transferDocumentId: null, transferCancelled: false });
@@ -16,11 +19,13 @@ const row = (id: string, number: string) => ({ id, number, workOrderId: 'w', pro
 vi.mock('@/src/hooks/useMaterialRequests', () => ({
   useMaterialRequest: (id?: string) => { h.detail(id); return ({ data: id === 'r99' ? row('r99', 'MRQ-0099') : undefined }); },
   useMaterialRequestHeaders: (ids: string[]) => { h.headers(ids); return { data: ids.map(id => ({ ...row(id, id === 'r99' ? 'MRQ-0099' : 'MRQ-0002'), workOrder: { wo_number: 'WO-0042', title: 'Slab pour' } })) }; },
+  useMaterialRequestPages: (filter: unknown) => { h.allFilters(filter); return { data: { rows: [row('r1', 'MRQ-0001'), row('r2', 'MRQ-0002')].map((r) => ({ ...r, workOrder: { wo_number: 'WO-0042', title: 'Slab pour' } })), nextCursor: null }, total: 2, isPending: false, isError: false, refetch: vi.fn() }; },
   useWaitingForMe: () => ({ data: h.waiting, isPending: false, isError: false, refetch: vi.fn() }),
   useMaterialRequests: () => ({ data: { rows: [row('r1', 'MRQ-0001'), row('r2', 'MRQ-0002')].map((r) => ({ ...r, workOrder: { wo_number: 'WO-0042', title: 'Slab pour' } })), nextCursor: null }, isPending: false, isError: false, refetch: vi.fn() }),
 }));
 vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: (id?: string) => { h.workOrderRead(id); return { data: { id: 'w', wo_number: 'WO-0042', title: 'Slab pour' } }; } }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p', name: 'Harbour Road', short_name: null, code: null }] }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({ useAllWorkOrders: () => ({ data: h.workOrders, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer', effectiveRole: 'Engineer' }) }));
 
 import MaterialRequestsPage from './MaterialRequests';
@@ -79,5 +84,47 @@ describe('material requests list', () => {
     renderPage();
     await userEvent.click(screen.getByRole('tab', { name: /All requests/ }));
     expect(screen.getByText('Waiting for you')).toBeInTheDocument();
+  });
+
+  it('AC-MRQ-013 an Engineer filters all material requests by status through the shared list filter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('tab', { name: /All requests/ }));
+
+    await addBuilderFilter(user, 'Status', { value: 'Waiting for approval' });
+
+    expect(h.allFilters).toHaveBeenLastCalledWith(expect.objectContaining({ statuses: ['pending'] }));
+  });
+
+  it('AC-3287 an Engineer filters all requests by work order through the shared list filter', async () => {
+    const user = userEvent.setup();
+    renderPage('/material-requests?view=all');
+
+    await addBuilderFilter(user, 'Work order', { value: 'WO-0042 · Slab pour' });
+
+    expect(h.allFilters).toHaveBeenLastCalledWith(expect.objectContaining({ workOrderId: 'w' }));
+  });
+
+  it('AC-3287 an Engineer filters all requests by needed date through the shared list filter', async () => {
+    const user = userEvent.setup();
+    renderPage('/material-requests?view=all');
+
+    await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
+    await user.click(await screen.findByRole('option', { name: 'Needed from' }));
+    await user.click(await screen.findByRole('option', { name: 'is on or after' }));
+    const date = await screen.findByLabelText('Needed from');
+    await user.type(date, '2026-11-20');
+    await user.keyboard('{Enter}');
+
+    expect(h.allFilters).toHaveBeenLastCalledWith(expect.objectContaining({ neededFrom: '2026-11-20' }));
+  });
+
+  it('AC-3287 an Engineer groups all requests by the project name', async () => {
+    const user = userEvent.setup();
+    renderPage('/material-requests?view=all');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'Project');
+
+    expect(screen.getByRole('button', { name: /^Harbour Road/ })).toHaveAttribute('aria-expanded', 'true');
   });
 });

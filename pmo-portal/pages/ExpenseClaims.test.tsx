@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/ui';
 import { formatCurrency } from '@/src/lib/format';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 // The DOM matchers collapse NBSP to a space; Intl emits NBSP between code and digits.
 const money = (v: number, c: string) => formatCurrency(v, c).replace(/\u00a0/g, ' ');
 
@@ -120,6 +121,18 @@ describe('ExpenseClaims page', () => {
     expect(within(row).getByText('Submitted')).toBeInTheDocument();
   });
 
+  it('AC-3287 groups the expense collection by claim or advance type', async () => {
+    const user = userEvent.setup();
+    h.list.data = { rows: [ROW, { ...ROW, id: 'c2', kind: 'advance', title: 'Travel advance' }], truncated: false };
+    renderPage();
+
+    await user.click(screen.getByRole('combobox', { name: 'Group by' }));
+    await user.click(await screen.findByRole('option', { name: 'Type' }));
+
+    expect(screen.getByRole('button', { name: /Expense claim/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /Cash advance/ })).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('AC-EXP-060 opens a claim from its accessible row action', async () => {
     renderPage();
     const link = screen.getByRole('link', { name: 'Open Site visit' });
@@ -203,8 +216,9 @@ describe('ExpenseClaims page', () => {
   });
 
   it('AC-EXP-060 the Special expenses filter queries by that category', async () => {
+    const user = userEvent.setup();
     renderPage();
-    await userEvent.selectOptions(screen.getByLabelText('Budget category', { selector: 'input, select, textarea' }), 'Special expenses');
+    await addBuilderFilter(user, 'Budget category', { value: 'Special expenses' });
     expect(h.listSpy).toHaveBeenLastCalledWith({ budgetCategory: 'Special expenses' });
   });
 
@@ -276,7 +290,7 @@ describe('ExpenseClaims page', () => {
     dataTableCells.cells.length = 0;
     // The status filter is page state (it re-renders the page and the URL); the rows the mocked
     // hook returns do not change, so not one cell may run again.
-    await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'Status' })[0]!, 'Approved');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Approved' });
     expect(dataTableCells.cells).toEqual([]);
   });
 });

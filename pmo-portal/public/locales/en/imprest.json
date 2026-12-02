@@ -142,6 +142,7 @@
     "emptySub": "Finance or an Admin sets up site cash for a project and names its custodian.",
     "error": "Couldn't load site cash",
     "errorSub": "The request failed. Check your connection and try again.",
+    "projectFilterError": "Couldn't load project filters",
     "positionUnavailable": "Unavailable",
     "rowLabel": "Open {{project}}",
     "title": "Site cash"

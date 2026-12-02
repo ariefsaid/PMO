@@ -8,14 +8,14 @@ import { AppError } from '@/src/lib/appError';
  * and the "waiting for me" ordering (AC-MRQ-013 unit half).
  */
 const h = vi.hoisted(() => {
-  const result = { value: {} as { data: unknown; error: unknown } };
+  const result = { value: {} as { data?: unknown; error: unknown; count?: number } };
   const calls = {
     from: [] as string[], rpc: [] as Array<[string, unknown]>, select: [] as unknown[], eq: [] as unknown[], in: [] as unknown[],
-    gte: [] as unknown[], lte: [] as unknown[], order: [] as unknown[], lt: [] as unknown[], or: [] as unknown[], limit: [] as unknown[],
+    gte: [] as unknown[], lte: [] as unknown[], order: [] as unknown[], lt: [] as unknown[], gt: [] as unknown[], or: [] as unknown[], ilike: [] as unknown[], limit: [] as unknown[], range: [] as unknown[],
   };
   const builder: Record<string, unknown> = {};
   const chain = (name: keyof typeof calls) => (...a: unknown[]) => { (calls[name] as unknown[]).push(a.length === 1 ? a[0] : a); return builder; };
-  for (const k of ['select', 'eq', 'in', 'gte', 'lte', 'order', 'lt', 'or', 'limit'] as const) builder[k] = chain(k);
+  for (const k of ['select', 'eq', 'in', 'gte', 'lte', 'order', 'lt', 'gt', 'or', 'ilike', 'limit', 'range'] as const) builder[k] = chain(k);
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((t: string) => { calls.from.push(t); return builder; });
   const rpc = vi.fn((n: string, a?: unknown) => { calls.rpc.push([n, a]); return Promise.resolve(result.value); });
@@ -198,6 +198,47 @@ describe('FR-MRQ-019 list', () => {
     const page = await dal.listMaterialRequests({});
     expect(page.rows).toHaveLength(50);
     expect(page.nextCursor).toEqual({ createdAt: rows[49].created_at, id: 'r49' });
+  });
+  it('AC-3287 searches request number and joined work-order text before numbered page and count', async () => {
+    h.result.value = { data: [], error: null };
+    await dal.listMaterialRequestPage({ search: 'pump 50%_off' }, 3);
+    const select = String(h.calls.select[0]);
+    expect(select).toContain('wo_number_match:work_orders(wo_number)');
+    expect(select).toContain('wo_title_match:work_orders(title)');
+    expect(h.calls.ilike).toEqual([
+      ['wo_number_match.wo_number', '"%pump 50\\%\\_off%"'],
+      ['wo_title_match.title', '"%pump 50\\%\\_off%"'],
+    ]);
+    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
+    expect(h.calls.range).toEqual([[100, 150]]);
+
+    h.calls.from.length = 0;
+    h.calls.select.length = 0;
+    h.calls.ilike.length = 0;
+    h.calls.or.length = 0;
+    h.result.value = { count: 9, error: null };
+    await expect(dal.countMaterialRequests({ search: 'pump 50%_off' })).resolves.toBe(9);
+    const countSelect = h.calls.select.at(-1) as [string, { count: string; head: boolean }];
+    expect(countSelect[0]).toContain('wo_number_match:work_orders(wo_number)');
+    expect(countSelect[0]).toContain('wo_title_match:work_orders(title)');
+    expect(countSelect[1]).toEqual({ count: 'exact', head: true });
+    expect(h.calls.ilike).toEqual([
+      ['wo_number_match.wo_number', '"%pump 50\\%\\_off%"'],
+      ['wo_title_match.title', '"%pump 50\\%\\_off%"'],
+    ]);
+    expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
+  });
+  it('AC-3287 reads every filtered request for export with a stable id keyset', async () => {
+    h.result.value = { data: [
+      { id: 'r1', number: 'MR-1', work_order_id: 'wo1', project_id: 'p1', needed_by: '2026-11-25', status: 'draft', created_at: '2026-11-01T00:00:00Z', work_order: { wo_number: 'WO-1', title: 'Old' } },
+      { id: 'r2', number: 'MR-2', work_order_id: 'wo2', project_id: 'p2', needed_by: '2026-11-26', status: 'draft', created_at: '2026-11-03T00:00:00Z', work_order: { wo_number: 'WO-2', title: 'New' } },
+    ], error: null };
+    const rows = await dal.listAllMaterialRequests({ search: 'pump' });
+    expect(rows.map((r) => r.id)).toEqual(['r2', 'r1']);
+    expect(rows[0]).toMatchObject({ createdAt: '2026-11-03T00:00:00Z', workOrder: { wo_number: 'WO-2', title: 'New' } });
+    expect(h.calls.order).toEqual([['id', { ascending: true }]]);
+    expect(h.calls.limit).toEqual([1000]);
+    expect(h.calls.ilike).toHaveLength(2);
   });
 });
 

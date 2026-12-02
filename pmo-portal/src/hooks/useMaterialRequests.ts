@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { materialRequestRepository as repo } from '@/src/lib/repositories/materialRequests';
 import type {
-  ChainStepInput, MaterialRequestFilter, MaterialRequestHeader, MaterialRequestLineInput, MaterialRequestSettings, StepDecision,
+  ChainStepInput, MaterialRequestFilter, MaterialRequestHeader, MaterialRequestLineInput, MaterialRequestPageFilter,
+  MaterialRequestSettings, StepDecision,
 } from '@/src/lib/repositories/materialRequests';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useEnabledOffWhenModuleOff } from '@/src/hooks/moduleGate';
@@ -16,6 +17,22 @@ export const MATERIAL_REQUEST_QUERY_ROOT = 'material-requests';
 export function useMaterialRequests(filter: MaterialRequestFilter, enabled = true) {
   const orgId = useOrgId();
   return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'list', filter], queryFn: () => repo.list(filter), enabled: enabled && Boolean(orgId) });
+}
+
+/** One numbered material-request page and exact matching count for the My work list block. */
+export function useMaterialRequestPages(filter: MaterialRequestPageFilter, page = 1, enabled = true) {
+  const orgId = useOrgId();
+  const rows = useQuery({
+    queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'pages', filter, page],
+    queryFn: () => repo.page(filter, page),
+    enabled: enabled && Boolean(orgId),
+  });
+  const count = useQuery({
+    queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'count', filter],
+    queryFn: () => repo.count(filter),
+    enabled: enabled && Boolean(orgId),
+  });
+  return { ...rows, total: count.data };
 }
 
 export function useMaterialRequest(id: string | undefined) {

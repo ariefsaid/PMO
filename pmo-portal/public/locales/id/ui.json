@@ -11,9 +11,14 @@
     "columns": "Kolom",
     "resetColumns": "Setel ulang kolom",
     "group": "Kelompokkan",
+    "export": "Ekspor",
     "exportImport": "Ekspor & impor",
     "options": "Opsi",
     "summary": "Ringkasan"
+  },
+  "listPage": {
+    "groupBy": "Kelompokkan berdasarkan",
+    "noGrouping": "Tanpa pengelompokan"
   },
   "pageSave": {
     "save": "Simpan",

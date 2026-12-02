@@ -1,4 +1,23 @@
 {
+  "list": {
+    "search": {
+      "label": "Cari tampilan",
+      "placeholder": "Cari tampilan…"
+    },
+    "views": {
+      "all": "Semua tampilan",
+      "mine": "Milik saya",
+      "shared": "Dibagikan",
+      "label": "Cakupan tampilan"
+    },
+    "filters": {
+      "scope": "Berbagi",
+      "anySharing": "Semua jenis berbagi",
+      "private": "Pribadi"
+    },
+    "noViewsMatch": "Tidak ada tampilan yang cocok dengan filter ini",
+    "clearFilters": "Hapus filter"
+  },
   "editUnavailable": "Anda tidak dapat mengedit tampilan ini.",
   "viewLoadError": "Tampilan ini tidak dapat dimuat.",
   "viewLoadErrorDescription": "Periksa koneksi Anda lalu coba lagi.",

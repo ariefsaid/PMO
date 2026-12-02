@@ -6,6 +6,8 @@ import { formatDay } from '@/src/lib/format';
 import { scopeLabelText, waitingHeadingText } from '@/src/lib/approvals/waitingKinds';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import type { AcceptanceAwaitingConfirmationRow } from '@/src/lib/db/workOrderAcceptances';
+import { useApprovalSearch } from './ApprovalSearchContext';
+import { matchesApprovalSearch } from './approvalSearch';
 
 /**
  * The client acceptances (BAST) waiting for THIS viewer to confirm, in their own inbox section. These rows come from
@@ -15,11 +17,13 @@ import type { AcceptanceAwaitingConfirmationRow } from '@/src/lib/db/workOrderAc
  */
 export const WorkOrderAcceptanceSection: React.FC<{ entries: readonly ApprovalPopulationEntry[] }> = ({ entries }) => {
   const { t } = useTranslation();
+  const search = useApprovalSearch();
   const translate = (key: string, fallback: string, options?: Record<string, unknown>) =>
     t(key, { defaultValue: fallback, ...(options ?? {}) });
   const rows = entries
     .filter((entry) => entry.kind === 'work_order_acceptance')
-    .map((entry) => entry.row as AcceptanceAwaitingConfirmationRow);
+    .map((entry) => entry.row as AcceptanceAwaitingConfirmationRow)
+    .filter((row) => matchesApprovalSearch(search, row.work_order_id, row.acceptance_date, row.prepared_at, row.is_final ? 'final' : 'stage'));
   if (rows.length === 0) return null;
   return (
     <section

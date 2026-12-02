@@ -92,9 +92,21 @@ describe('#2097: route preload rules load the route namespace in parallel with i
 
   it('a route with no namespace of its own asks for none', () => {
     const loadNamespaces = vi.spyOn(i18next, 'loadNamespaces').mockResolvedValue({} as never);
-    preloadForPath('/views');
+    preloadForPath('/definitely/not/a/route');
     expect(loadNamespaces).not.toHaveBeenCalled();
     loadNamespaces.mockRestore();
+  });
+
+  it.each([
+    ['/views', ['viewBuilder', 'projects']],
+    ['/approvals', ['approvalInbox', 'procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages']],
+    ['/timesheets/review', ['timesheets', 'projects']],
+    ['/my-tasks', ['tasks', 'projects']],
+    ['/expenses', ['expenseClaims', 'projects']],
+    ['/imprest', ['imprest', 'projects']],
+    ['/material-requests', ['materialRequests', 'projects']],
+  ])('%s preloads its list toolbar copy', (route, expected) => {
+    expect(namespacesForPath(route)).toEqual(expected);
   });
 
   it('every namespace a rule names is a real catalogue in en AND id', () => {

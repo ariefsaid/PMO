@@ -2,6 +2,8 @@ import { parseRoute } from './parseRoute';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { AppError, assertWriteLanded } from '@/src/lib/appError';
+import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { invokeWithTimeout } from '@/src/lib/supabase/invokeWithTimeout';
 import { throwInvokeError } from '@/src/lib/repositories/repositoryErrors';
 import type { Database, Tables } from '@/src/lib/supabase/database.types';
@@ -33,25 +35,73 @@ const fail = (error: { message: string; code?: string } | null): void => { if (e
 export const FLOAT_PAGE_SIZE = 50;
 /** The list's own columns (FR-PAGE-004): exactly what the Site cash screen reads. */
 const FLOAT_LIST_COLUMNS = 'id, currency, float_amount, created_at, project:projects(name), custodian:profiles!imprest_floats_custodian_id_fkey(full_name)';
+const FLOAT_SEARCH_RELATIONS = 'project_match:projects(name), custodian_match:profiles!imprest_floats_custodian_id_fkey(full_name)';
+const FLOAT_SEARCH_COLUMNS = `${FLOAT_LIST_COLUMNS}, ${FLOAT_SEARCH_RELATIONS}`;
 export type ImprestFloatListRow = Pick<ImprestFloatRow, 'id' | 'currency' | 'float_amount' | 'created_at'>
   & { project: { name: string } | null; custodian: { full_name: string } | null };
+export interface ImprestFloatFilters {
+  search?: string;
+  projectId?: string;
+  custodianId?: string;
+}
+
+function applyFloatFilters<Q extends {
+  is: (column: string, value: null) => Q;
+  eq: (column: string, value: string) => Q;
+  ilike: (column: string, pattern: string) => Q;
+  or: (filter: string) => Q;
+}>(q: Q, filters: ImprestFloatFilters): Q {
+  let out = q.is('archived_at', null);
+  if (filters.projectId) out = out.eq('project_id', filters.projectId);
+  if (filters.custodianId) out = out.eq('custodian_id', filters.custodianId);
+  const term = filters.search?.trim();
+  if (term) {
+    const pattern = likeAny(term);
+    // The aliased relation projections carry the fields used by the search, while the displayed
+    // project/custodian embeds keep their independent names and the same row shape.
+    out = out.ilike('project_match.name', pattern)
+      .ilike('custodian_match.full_name', pattern)
+      .or('project_match.not.is.null,custodian_match.not.is.null');
+  }
+  return out;
+}
+
+const floatSelect = (search?: string) => search?.trim() ? FLOAT_SEARCH_COLUMNS : FLOAT_LIST_COLUMNS;
 /** One numbered page (1-based) of active floats, newest first (#843); no argument is page 1. */
-export async function listFloats(page = 1): Promise<Bounded<ImprestFloatListRow>> {
+export async function listFloats(page = 1, filters: ImprestFloatFilters = {}): Promise<Bounded<ImprestFloatListRow>> {
   const offset = (Math.max(1, page) - 1) * FLOAT_PAGE_SIZE;
-  const { data, error } = await supabase.from('imprest_floats')
-    .select(FLOAT_LIST_COLUMNS)
-    .is('archived_at', null)
+  const { data, error } = await applyFloatFilters(supabase.from('imprest_floats')
+    .select(floatSelect(filters.search)), filters)
     .order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(offset, offset + FLOAT_PAGE_SIZE);
+    .range(offset, offset + FLOAT_PAGE_SIZE)
+    .overrideTypes<ImprestFloatListRow[], { merge: false }>();
   fail(error);
-  const rows = (data ?? []) as unknown as ImprestFloatListRow[];
+  const rows = data ?? [];
   return { rows: rows.slice(0, FLOAT_PAGE_SIZE), truncated: rows.length > FLOAT_PAGE_SIZE };
 }
 /** Exact count of active floats — the "of y" in "Showing x of y" (#843). A head count: no rows are fetched. */
-export async function countFloats(): Promise<number | undefined> {
-  const { count, error } = await supabase.from('imprest_floats').select('id', { count: 'exact', head: true }).is('archived_at', null);
+export async function countFloats(filters: ImprestFloatFilters = {}): Promise<number | undefined> {
+  const columns = filters.search?.trim()
+    ? `id, ${FLOAT_SEARCH_RELATIONS}`
+    : 'id';
+  const { count, error } = await applyFloatFilters(
+    supabase.from('imprest_floats').select(columns, { count: 'exact', head: true }),
+    filters,
+  );
   fail(error);
   return count ?? undefined;
+}
+
+/** Complete filtered set for the list's Export button; keyset on id avoids repeats/skips during a concurrent insert. */
+export async function listAllFloats(filters: ImprestFloatFilters = {}): Promise<ImprestFloatListRow[]> {
+  const rows = await fetchAllRowsByKeyset<ImprestFloatListRow>(async (afterId, limit) => {
+    let q = applyFloatFilters(supabase.from('imprest_floats')
+      .select(floatSelect(filters.search)), filters)
+      .order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit).overrideTypes<ImprestFloatListRow[], { merge: false }>();
+  });
+  return rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }
 export async function getFloat(floatId: string): Promise<(ImprestFloatRow & { project: { name: string } | null; custodian: { full_name: string } | null }) | null> {
   const { data, error } = await supabase.from('imprest_floats')

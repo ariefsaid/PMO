@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { Role } from '@/src/auth/AuthContext';
 import { ToastProvider } from '@/src/components/ui';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const h = vi.hoisted(() => ({
   floats: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
@@ -14,13 +15,17 @@ const h = vi.hoisted(() => ({
     { id: 'u-eng', full_name: 'Eli Engineer', role: 'Engineer' },
   ] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
   positions: {} as Record<string, unknown>,
+  filtersSeen: [] as unknown[],
   establish: { mutateAsync: vi.fn(), isPending: false },
 }));
 
 vi.mock('@/src/hooks/useImprest', async () => {
   const { asPagedQuery } = await import('@/src/test/pagedQueryMock');
   return {
-    useImprestFloatPages: () => asPagedQuery(h.floats),
+    useImprestFloatPages: (_page?: number, filters?: unknown) => {
+      h.filtersSeen.push(filters);
+      return asPagedQuery(h.floats);
+    },
     useImprestPosition: (id: string) => ({ data: h.positions[id], isPending: !(id in h.positions), isError: false }),
     useEstablishFloat: () => h.establish,
   };
@@ -40,9 +45,12 @@ const float = (id: string, project: string, custodian: string) => ({
   id, project_id: 'p1', custodian_id: 'u-fin', currency: 'IDR', float_amount: 5000000, archived_at: null,
   project: { name: project }, custodian: { full_name: custodian },
 });
+const floatRow = (project: string) => within(
+  screen.getByRole('link', { name: `Open ${project}` }).closest('tr') as HTMLElement,
+);
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="location">{location.pathname}</output>;
+  return <output data-testid="location">{location.pathname}{location.search}</output>;
 }
 const renderPage = () => render(<MemoryRouter initialEntries={['/imprest']}><LocationProbe /><ToastProvider><ImprestFloatsPage /></ToastProvider></MemoryRouter>);
 
@@ -57,16 +65,37 @@ describe('/imprest list (AC-IMP-082)', () => {
       { id: 'u-eng', full_name: 'Eli Engineer', role: 'Engineer' },
     ], isPending: false, isError: false, refetch: vi.fn() };
     h.positions = { f1: pos(), f2: pos({ float_id: 'f2', cash_book: 950000, gap: 250000 }) };
+    h.filtersSeen = [];
+  });
+
+  it('AC-IMP-082 a Finance member filters site cash by project through the shared list filter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await addBuilderFilter(user, 'Project', { value: 'Site Alpha' });
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/imprest?project=p1');
+    expect(h.filtersSeen.at(-1)).toMatchObject({ projectId: 'p1' });
+  });
+
+  it('AC-3287 a Finance member filters site cash by custodian through the shared list filter', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await addBuilderFilter(user, 'Custodian', { value: 'Pia Manager' });
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/imprest?custodian=u-pm');
+    expect(h.filtersSeen.at(-1)).toMatchObject({ custodianId: 'u-pm' });
   });
 
   it('AC-IMP-082 the list shows each float\'s position', () => {
     renderPage();
-    const row = screen.getByRole('row', { name: /Site Alpha/ });
-    expect(within(row).getByText('Finn Finance')).toBeInTheDocument();
-    expect(within(row).getByText(/1,200,000/)).toBeInTheDocument(); // cash
-    expect(within(row).getByText(/300,000/)).toBeInTheDocument(); // advances out
-    expect(within(row).getByText(/3,500,000/)).toBeInTheDocument(); // receipts waiting
-    expect(screen.getByRole('row', { name: /Site Beta/ })).toBeInTheDocument();
+    const row = floatRow('Site Alpha');
+    expect(row.getByText('Finn Finance')).toBeInTheDocument();
+    expect(row.getByText(/1,200,000/)).toBeInTheDocument(); // cash
+    expect(row.getByText(/300,000/)).toBeInTheDocument(); // advances out
+    expect(row.getByText(/3,500,000/)).toBeInTheDocument(); // receipts waiting
+    expect(floatRow('Site Beta').getByRole('link', { name: 'Open Site Beta' })).toBeInTheDocument();
   });
 
   it('AC-2077 opens a float record from its native row link in the current tab', async () => {
@@ -79,24 +108,24 @@ describe('/imprest list (AC-IMP-082)', () => {
 
   it('AC-IMP-082 a non-zero gap is flagged in text', () => {
     renderPage();
-    expect(within(screen.getByRole('row', { name: /Site Beta/ })).getByText('Books do not balance')).toBeInTheDocument();
-    expect(within(screen.getByRole('row', { name: /Site Alpha/ })).queryByText('Books do not balance')).toBeNull();
+    expect(floatRow('Site Beta').getByText('Books do not balance')).toBeInTheDocument();
+    expect(floatRow('Site Alpha').queryByText('Books do not balance')).toBeNull();
   });
 
   it('AC-IMP-003 a float not yet funded reads Not yet funded, never a red Books do not balance', () => {
     h.positions = { f1: pos({ cash_book: 0, advances_out: 0, receipts_waiting: 0, gap: 5000000, funded_total: 0 }), f2: pos({ float_id: 'f2' }) };
     renderPage();
-    const row = screen.getByRole('row', { name: /Site Alpha/ });
-    expect(within(row).getByText('Not funded yet')).toBeInTheDocument();
-    expect(within(row).queryByText('Books do not balance')).toBeNull();
+    const row = floatRow('Site Alpha');
+    expect(row.getByText('Not funded yet')).toBeInTheDocument();
+    expect(row.queryByText('Books do not balance')).toBeNull();
   });
 
   it('FR-IMP-070 a count variance is flagged on the row, a matched count is not', () => {
     h.positions = { f1: pos({ last_count_at: '2026-10-30T00:00:00Z', last_count_variance: -5000 }), f2: pos({ float_id: 'f2', last_count_at: '2026-10-30T00:00:00Z', last_count_variance: 0 }) };
     renderPage();
-    expect(within(screen.getByRole('row', { name: /Site Alpha/ })).getByText('Count differs')).toBeInTheDocument();
-    expect(within(screen.getByRole('row', { name: /Site Beta/ })).queryByText('Count differs')).toBeNull();
-    expect(within(screen.getByRole('row', { name: /Site Beta/ })).getByText('Matched')).toBeInTheDocument();
+    expect(floatRow('Site Alpha').getByText('Count differs')).toBeInTheDocument();
+    expect(floatRow('Site Beta').queryByText('Count differs')).toBeNull();
+    expect(floatRow('Site Beta').getByText('Matched')).toBeInTheDocument();
   });
 
   it('AC-IMP-082 a failed read shows the error state, never a zero', () => {
@@ -117,7 +146,7 @@ describe('/imprest list (AC-IMP-082)', () => {
   it('AC-IMP-082 a failed position read shows no zero cell for that row', () => {
     h.positions = { f1: undefined };
     renderPage();
-    expect(within(screen.getByRole('row', { name: /Site Alpha/ })).queryByText(/Rp\s?0|^0$/)).toBeNull();
+    expect(floatRow('Site Alpha').queryByText(/Rp\s?0|^0$/)).toBeNull();
   });
 
   it('AC-IMP-082 only Admin or Finance may establish a float', () => {

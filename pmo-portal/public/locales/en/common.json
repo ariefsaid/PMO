@@ -1061,11 +1061,7 @@
       "reference": "Payment reference"
     },
     "filters": {
-      "allCategories": "All categories",
-      "allKinds": "Claims and advances",
-      "allStatuses": "All statuses",
       "category": "Budget category",
-      "kind": "Type",
       "status": "Status"
     },
     "form": {

@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/ui';
+import { addBuilderFilter } from './projectFilterBuilder.helpers';
 
 /**
  * AC-PAGE-024 (#843): an organization with more expense records than one page reaches the OLDEST record
@@ -91,7 +92,7 @@ describe('AC-PAGE-024 expense claims beyond the first page', () => {
     const user = userEvent.setup();
     renderPage('/expenses?page=2');
     await screen.findByText('Oldest claim');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Approved');
+    await addBuilderFilter(user, 'Status', { value: 'Approved' });
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('?status=Approved'));
     expect(screen.getByTestId('where')).not.toHaveTextContent('page=');
     expect(h.list).toHaveBeenLastCalledWith({ status: 'Approved' }, 1);
