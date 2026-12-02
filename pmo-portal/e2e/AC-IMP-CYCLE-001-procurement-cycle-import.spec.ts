@@ -578,6 +578,17 @@ test(
           if (n instanceof Element && n.querySelector('table')) log.push({ ...stamp(), kind: 'added-table', el: `${n.tagName}.${(n.className?.toString() ?? '').slice(0, 40)}` });
         }
       }).observe(document, { childList: true, subtree: true });
+      new MutationObserver((mutations) => {
+        const main = document.querySelector('.main-scroll');
+        if (!main) return;
+        for (const m of mutations) {
+          const t = m.target as Element;
+          if (t === main || t.contains(main)) {
+            const cs = getComputedStyle(main);
+            log.push({ ...stamp(), kind: 'anc-attr', el: `${t.tagName}${t === main ? '(MAIN)' : ''}.${(t.className?.toString() ?? '').slice(0, 30)}`, attr: m.attributeName, old: (m.oldValue ?? '').slice(0, 100), now: (t.getAttribute(m.attributeName ?? '') ?? '').slice(0, 100), top: main.scrollTop, ovY: cs.overflowY, disp: cs.display });
+          }
+        }
+      }).observe(document, { attributes: true, subtree: true, attributeOldValue: true, attributeFilter: ['style', 'class', 'data-scroll-locked', 'data-base-ui-scroll-locked'] });
       let downEl: Element | null = null;
       const desc = (n: Element | null) => (n ? `${n.tagName}[${(n.getAttribute('aria-label') ?? '').slice(-12)}]@${Math.round(n.getBoundingClientRect().y)}` : 'null');
       for (const type of ['mousedown', 'mouseup'] as const) {
