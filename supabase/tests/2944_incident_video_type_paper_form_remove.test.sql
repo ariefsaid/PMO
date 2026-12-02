@@ -5,7 +5,12 @@
 -- drop the uploader/Admin test -> the "other member" assertion goes red.
 begin;
 create extension if not exists pgtap;
-select plan(8);
+select plan(10);
+
+select ok(not has_function_privilege('anon', 'public.dsr_remove_paper_form_photo(uuid)', 'execute'),
+  'anonymous callers cannot execute the removal action');
+select ok(not has_function_privilege('authenticated', 'public.guard_incident_file_size(text)', 'execute'),
+  'the size guard is called through the attachment trigger only');
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('29440000-0000-0000-0000-0000000000a1', 'PR Org', 'USD', 'UTC');

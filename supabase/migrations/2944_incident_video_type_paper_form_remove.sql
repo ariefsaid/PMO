@@ -54,3 +54,4 @@ create policy storage_objects_site_report_photo_delete on storage.objects for de
          and (owner = (select auth.uid()) or (select public.auth_role()) = 'Admin')
          and public.dsr_photo_addable(nullif(split_part(name, '/', 2), '')::uuid, 'paper_form')
          and not exists (select 1 from public.dsr_photos ph where ph.file_path = name));
+-- drops: guard_incident_file_size(text) | "if coalesce(v_type, '') like 'video/%' then" | Updated predicate.

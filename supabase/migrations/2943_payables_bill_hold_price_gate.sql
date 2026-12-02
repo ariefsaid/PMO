@@ -18,3 +18,4 @@ $$;
 
 revoke all on function public.payables_bill_hold(uuid[]) from public, anon, authenticated;
 grant execute on function public.payables_bill_hold(uuid[]) to authenticated;
+-- drops: payables_bill_hold(uuid[]) | "and (select public.is_active_member());" | Predicate continues on the next line.
