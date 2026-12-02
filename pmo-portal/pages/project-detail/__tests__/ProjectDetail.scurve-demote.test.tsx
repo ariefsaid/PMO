@@ -232,7 +232,10 @@ describe('AC-IFW-RECORD-02: S-curve is Overview-tab-only for delivery projects',
   // — never on today's date or the org timezone — so it cannot turn red on a later date.
   beforeAll(async () => {
     await Promise.all([import('../ProjectSCurve'), import('../tabs/TasksTab'), import('../tabs/BudgetTab')]);
-  });
+  // The chunks' first transform on a loaded box can exceed the 15s default hookTimeout (the
+  // 2026-12-02 round died right here with all four tests skipped). A local module import cannot
+  // hang (it resolves or throws), so the larger cap only delays failure reporting.
+  }, 120_000);
 
   beforeEach(() => {
     projectsState.data = [deliveryRow];
