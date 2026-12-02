@@ -650,7 +650,7 @@ describe('floor: claim record controls', () => {
     const dialog = screen.getByRole('alertdialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
 
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(h.m.transition.mutateAsync).not.toHaveBeenCalled();
   });
 

@@ -47,6 +47,8 @@ const renderTree = () => (
   </MemoryRouter>
 );
 const renderPage = () => render(renderTree());
+// The list opens grouped by project (the block's Group control); a row is found ungrouped, as one row per float.
+const ungroup = () => userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'No grouping');
 
 const users = [
   { id: 'u-pm', full_name: 'Pia Manager', role: 'Project Manager' },
@@ -86,6 +88,7 @@ describe('Imprest float list floor', () => {
 
   it('floor: activating a float row opens that float record', async () => {
     renderPage();
+    await ungroup();
 
     await userEvent.click(screen.getByRole('row', { name: /Site Alpha/ }));
 
@@ -98,6 +101,7 @@ describe('Imprest float list floor', () => {
     });
     h.floats = { data: undefined, isPending: false, isError: true, refetch: retry };
     const view = renderPage();
+    await ungroup();
 
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -118,7 +122,7 @@ describe('Imprest float list floor', () => {
     await userEvent.click(await screen.findByRole('option', { name: /Site Alpha/ }));
     await userEvent.click(within(dialog).getByRole('combobox', { name: /Custodian/ }));
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Retry' }));
 
     expect(retry).toHaveBeenCalledTimes(1);
     view.rerender(renderTree());

@@ -41,6 +41,10 @@ const renderPage = (entry = '/imprest') => render(
   </QueryClientProvider>,
 );
 
+// The list opens grouped by project (the block's Group control); one row per float is read ungrouped.
+const ungroup = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.selectOptions(await screen.findByRole('combobox', { name: 'Group by' }), 'No grouping');
+
 beforeEach(() => {
   h.listFloats.mockReset().mockImplementation(async (page?: number) =>
     (page ?? 1) > 1 ? { rows: [OLDEST], truncated: false } : { rows: NEWEST, truncated: true });
@@ -59,6 +63,7 @@ describe('AC-PAGE-024 site floats beyond the first page', () => {
   it('AC-PAGE-024 the oldest float is reachable by page 2, which is kept in the address', async () => {
     const user = userEvent.setup();
     renderPage();
+    await ungroup(user);
     await user.click(await screen.findByRole('button', { name: 'Page 2' }));
     expect(await screen.findByText('Oldest site')).toBeInTheDocument();
     expect(screen.getByText('Showing 51–51 of 51')).toBeInTheDocument();
@@ -69,6 +74,7 @@ describe('AC-PAGE-024 site floats beyond the first page', () => {
   it('AC-PAGE-025 an address naming page 2 opens on it; Previous returns to the first page and a clean address', async () => {
     const user = userEvent.setup();
     renderPage('/imprest?page=2');
+    await ungroup(user);
     expect(await screen.findByText('Oldest site')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Previous page' }));
     expect(await screen.findByText('Showing 1–50 of 51')).toBeInTheDocument();
@@ -76,7 +82,9 @@ describe('AC-PAGE-024 site floats beyond the first page', () => {
   });
 
   it('AC-PAGE-025 an address past the last page is corrected to the last page', async () => {
+    const user = userEvent.setup();
     renderPage('/imprest?page=9');
+    await ungroup(user);
     expect(await screen.findByText('Oldest site')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('?page=2'));
   });
@@ -90,6 +98,7 @@ describe('AC-PAGE-024 site floats beyond the first page', () => {
     });
     const user = userEvent.setup();
     renderPage();
+    await ungroup(user);
     await user.click(await screen.findByRole('button', { name: 'Page 2' }));
     await user.click(await screen.findByRole('button', { name: /retry|try again/i }));
     expect(await screen.findByText('Oldest site')).toBeInTheDocument();

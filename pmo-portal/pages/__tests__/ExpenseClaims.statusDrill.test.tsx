@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { addBuilderFilter, builderChips } from './projectFilterBuilder.helpers';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/ui';
@@ -70,17 +72,19 @@ describe('#1461 — Expense claims ?status= drill', () => {
   it('passes the URL status to the server-side filters so the drill lands on exactly that set', () => {
     renderExpenses('/expenses?status=Rejected');
     expect(filtersSeen.at(-1)).toMatchObject({ status: 'Rejected' });
-    expect(screen.getByRole('combobox', { name: /status/i })).toHaveValue('Rejected');
+    // The shared status filter names a rejected expense "Returned".
+    expect(builderChips().getByText(/Returned/)).toBeInTheDocument();
   });
 
   it('without a status param the list stays unfiltered', () => {
     renderExpenses('/expenses');
     expect(filtersSeen.at(-1)).toEqual({});
-    expect(screen.getByRole('combobox', { name: /status/i })).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Status filter options' })).not.toBeInTheDocument();
   });
 
-  it('names a rejected expense as Returned in the shared status filter', () => {
+  it('names a rejected expense as Returned in the shared status filter', async () => {
     renderExpenses('/expenses');
-    expect(screen.getByRole('option', { name: 'Returned' })).toHaveValue('Rejected');
+    await addBuilderFilter(userEvent.setup(), 'Status', { value: 'Returned' });
+    expect(filtersSeen.at(-1)).toMatchObject({ status: 'Rejected' });
   });
 });
