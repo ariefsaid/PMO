@@ -10,3 +10,8 @@
 export function likeAny(value: string): string {
   return `"%${value.replace(/[\\%_"]/g, '\\$&')}%"`;
 }
+
+/** Contains pattern for direct `.ilike(column, pattern)`, without OR grammar quotes. */
+export function likeContains(value: string): string {
+  return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+}

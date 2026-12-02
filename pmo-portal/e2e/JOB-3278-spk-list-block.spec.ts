@@ -67,5 +67,6 @@ test('JOB-3278 a project manager narrows one project’s SPK list to the drafts 
   // A row opens its own record.
   await draftRow.getByRole('link', { name: new RegExp(`Open .*${sfx}`) }).click();
   await expect(page).toHaveURL((url) => /^\/work-orders\/[0-9a-f-]{36}$/.test(url.pathname));
+  await page.getByTestId('wo-area-overview').waitFor();
   await expect(page.getByText(draftTitle)).toBeVisible();
 });

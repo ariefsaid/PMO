@@ -69,6 +69,8 @@ test('JOB-3278 a project manager narrows the project tasks to the blocked ones, 
 
   // The layout switch keeps the accessible name three e2e specs already wait on.
   await expect(page.getByRole('tablist', { name: 'Task view', exact: true })).toBeVisible({ timeout: 20_000 });
+  // Completed work is folded within its phase until the manager reveals it.
+  await page.getByRole('button', { name: '1 done', exact: true }).click();
   for (const name of Object.values(names)) {
     await expect(page.getByRole('button', { name: `Open task ${name}`, exact: true })).toBeVisible();
   }
@@ -94,5 +96,8 @@ test('JOB-3278 a project manager narrows the project tasks to the blocked ones, 
   await expect(page.getByRole('button', { name: `Open task ${names.done}`, exact: true })).toBeHidden();
 
   // By phase is the Group control: the phase the tasks sit in names their section.
-  await expect(page.getByRole('heading', { name: new RegExp(`Structure ${sfx}`) })).toBeVisible();
+  // The nearest preceding rowheader owns this task in the shared table.
+  const blockedRow = page.getByRole('row').filter({ has: page.getByRole('button', { name: `Open task ${names.blocked}`, exact: true }) });
+  const owningPhase = blockedRow.locator('xpath=preceding-sibling::tr[th][1]').getByRole('rowheader');
+  await expect(owningPhase.getByRole('button', { name: `Structure ${sfx}`, exact: true })).toHaveAttribute('aria-expanded', 'true');
 });

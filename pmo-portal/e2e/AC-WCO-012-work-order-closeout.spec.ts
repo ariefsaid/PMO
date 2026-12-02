@@ -85,7 +85,7 @@ test('AC-WCO-012 required close-out items are done with documents, then the work
 
     // Closing while the second required item is open is refused by the database, with the count.
     await page.goto('/projects/' + projectId + '/orders');
-    await page.getByRole('button', { name: 'Actions for ' + number }).click();
+    await page.getByRole('row', { name: new RegExp(number) }).getByRole('button', { name: 'Row actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Close order' }).click();
     await page.getByRole('button', { name: 'Close work order' }).click();
     await expect(page.getByText('this work order cannot close: 1 required close-out item(s) are not done', { exact: true })).toBeVisible();
@@ -98,7 +98,7 @@ test('AC-WCO-012 required close-out items are done with documents, then the work
     await page.getByRole('button', { name: 'Mark Item two ' + suffix + ' done' }).click();
     await expect(page.getByTestId('closeout-summary')).toContainText('Every required item is done');
     await page.goto('/projects/' + projectId + '/orders');
-    await page.getByRole('button', { name: 'Actions for ' + number }).click();
+    await page.getByRole('row', { name: new RegExp(number) }).getByRole('button', { name: 'Row actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Close order' }).click();
     await page.getByRole('button', { name: 'Close work order' }).click();
     await page.goto('/work-orders/' + workOrderId);

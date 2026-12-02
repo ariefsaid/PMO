@@ -3,7 +3,7 @@ import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
 import { AppError, assertWriteLanded } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
-import { likeAny } from '@/src/lib/postgrestLike';
+import { likeContains } from '@/src/lib/postgrestLike';
 import { invokeWithTimeout } from '@/src/lib/supabase/invokeWithTimeout';
 import { throwInvokeError } from '@/src/lib/repositories/repositoryErrors';
 import type { Database, Tables } from '@/src/lib/supabase/database.types';
@@ -56,7 +56,7 @@ function applyFloatFilters<Q extends {
   if (filters.custodianId) out = out.eq('custodian_id', filters.custodianId);
   const term = filters.search?.trim();
   if (term) {
-    const pattern = likeAny(term);
+    const pattern = likeContains(term);
     // The aliased relation projections carry the fields used by the search, while the displayed
     // project/custodian embeds keep their independent names and the same row shape.
     out = out.ilike('project_match.name', pattern)

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/ui';
 import { makeTestQueryClient } from '@/test/testQueryClient';
@@ -70,6 +70,10 @@ const makeIncident = (over: Partial<IncidentRow>): IncidentRow => ({
   ...over,
 } as IncidentRow);
 
+function LocationProbe() {
+  return <output data-testid="location">{useLocation().search}</output>;
+}
+
 describe('#3282 IncidentsList embedded work-order scope', () => {
   beforeEach(() => {
     h.pageArgs.length = 0;
@@ -96,4 +100,21 @@ describe('#3282 IncidentsList embedded work-order scope', () => {
     await user.click(screen.getByRole('button', { name: 'Overdue' }));
     expect(h.pageArgs.at(-1)).toMatchObject({ workOrderId: 'w1', overdue: true });
   });
+  it('JOB-A3 keeps the project issue group in the URL and restores it on reload', async () => {
+    const user = userEvent.setup();
+    const view = render(
+      <QueryClientProvider client={makeTestQueryClient()}><ToastProvider>
+        <MemoryRouter initialEntries={['/projects/p1/issues?groupBy=workOrder']}>
+          <LocationProbe /><IncidentsList scope={{ projectId: 'p1' }} embedded />
+        </MemoryRouter>
+      </ToastProvider></QueryClientProvider>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Group by' })).toHaveValue('workOrder');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'none');
+    expect(screen.getByTestId('location')).toBeEmptyDOMElement();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'workOrder');
+    expect(screen.getByTestId('location')).toHaveTextContent('?groupBy=workOrder');
+    view.unmount();
+  });
+
 });

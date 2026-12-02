@@ -140,8 +140,8 @@ describe('AC-IMP-080 reads', () => {
     await dal.listFloats(2, filters);
     expect(h.calls.or).toEqual(['project_match.not.is.null,custodian_match.not.is.null']);
     expect(h.calls.ilike).toEqual([
-      ['project_match.name', '"%North 50\\%\\_off%"'],
-      ['custodian_match.full_name', '"%North 50\\%\\_off%"'],
+      ['project_match.name', '%North 50\\%\\_off%'],
+      ['custodian_match.full_name', '%North 50\\%\\_off%'],
     ]);
     expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
     expect(h.calls.eq).toContainEqual(['custodian_id', 'u1']);
@@ -152,8 +152,8 @@ describe('AC-IMP-080 reads', () => {
     await expect(dal.countFloats(filters)).resolves.toBe(3);
     expect(h.calls.or).toEqual(['project_match.not.is.null,custodian_match.not.is.null']);
     expect(h.calls.ilike.slice(-2)).toEqual([
-      ['project_match.name', '"%North 50\\%\\_off%"'],
-      ['custodian_match.full_name', '"%North 50\\%\\_off%"'],
+      ['project_match.name', '%North 50\\%\\_off%'],
+      ['custodian_match.full_name', '%North 50\\%\\_off%'],
     ]);
     expect(h.calls.eq).toContainEqual(['project_id', 'p1']);
     expect(h.calls.eq).toContainEqual(['custodian_id', 'u1']);
@@ -181,8 +181,8 @@ describe('AC-IMP-080 reads', () => {
     expect(h.calls.order).toEqual([['id', { ascending: true }]]);
     expect(h.calls.limit).toEqual([1000]);
     expect(h.calls.ilike).toEqual([
-      ['project_match.name', '"%Harbour%"'],
-      ['custodian_match.full_name', '"%Harbour%"'],
+      ['project_match.name', '%Harbour%'],
+      ['custodian_match.full_name', '%Harbour%'],
     ]);
   });
   it('AC-IMP-080 a list at the limit is not truncated; a null result is empty', async () => {

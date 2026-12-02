@@ -206,8 +206,8 @@ describe('FR-MRQ-019 list', () => {
     expect(select).toContain('wo_number_match:work_orders(wo_number)');
     expect(select).toContain('wo_title_match:work_orders(title)');
     expect(h.calls.ilike).toEqual([
-      ['wo_number_match.wo_number', '"%pump 50\\%\\_off%"'],
-      ['wo_title_match.title', '"%pump 50\\%\\_off%"'],
+      ['wo_number_match.wo_number', '%pump 50\\%\\_off%'],
+      ['wo_title_match.title', '%pump 50\\%\\_off%'],
     ]);
     expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
     expect(h.calls.range).toEqual([[100, 150]]);
@@ -223,8 +223,8 @@ describe('FR-MRQ-019 list', () => {
     expect(countSelect[0]).toContain('wo_title_match:work_orders(title)');
     expect(countSelect[1]).toEqual({ count: 'exact', head: true });
     expect(h.calls.ilike).toEqual([
-      ['wo_number_match.wo_number', '"%pump 50\\%\\_off%"'],
-      ['wo_title_match.title', '"%pump 50\\%\\_off%"'],
+      ['wo_number_match.wo_number', '%pump 50\\%\\_off%'],
+      ['wo_title_match.title', '%pump 50\\%\\_off%'],
     ]);
     expect(h.calls.or).toEqual(['number.ilike."%pump 50\\%\\_off%",wo_number_match.not.is.null,wo_title_match.not.is.null']);
   });

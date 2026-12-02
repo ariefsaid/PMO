@@ -1,5 +1,5 @@
 import { fetchAllPages, fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
-import { likeAny } from '@/src/lib/postgrestLike';
+import { likeAny, likeContains } from '@/src/lib/postgrestLike';
 import { BY_IDS_CHUNK } from './limits';
 import { supabase } from '@/src/lib/supabase/client';
 import { nullableArg } from './nullableArg';
@@ -314,8 +314,8 @@ function withSearch<Q extends {
   const pattern = likeAny(term);
   // Search aliases project only their matching fields while the real work_order embed remains
   // complete for its displayed number and title.
-  return q.ilike('wo_number_match.wo_number', pattern)
-    .ilike('wo_title_match.title', pattern)
+  return q.ilike('wo_number_match.wo_number', likeContains(term))
+    .ilike('wo_title_match.title', likeContains(term))
     .or(`number.ilike.${pattern},wo_number_match.not.is.null,wo_title_match.not.is.null`);
 }
 
