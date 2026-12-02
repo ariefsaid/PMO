@@ -90,6 +90,8 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
     : null, [isPipeline, project.id, chartMounted]);
   const openBudget = useCallback(() => onOpen('budget'), [onOpen]);
   const canSeeMoney = useMayViewProjectMoney();
+  // Phase actions and progress must exist before scrolling; defer their paint, not their mount.
+  const delivery = <div className={BELOW_FOLD}><DeliveryBlock projectId={project.id}>{curve}</DeliveryBlock><ProjectPerformance projectId={project.id} /></div>;
   if (isPipeline) {
     if (lens === 'delivery') {
       return (
@@ -133,7 +135,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
             A short list takes a third beside the wide timeline, not a full-width card. */}
         {/* A role that cannot see the milestones leaves the slot empty: it takes no gap, and the timeline spans the row like its neighbours. */}
         <div className="grid min-w-0 items-start gap-[var(--space-section)] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:has-[>[data-near-viewport=seen]:empty]:grid-cols-1 [&>[data-near-viewport=seen]:empty]:hidden">
-          <div className={BELOW_FOLD}><DeliveryBlock projectId={project.id}>{curve}</DeliveryBlock><ProjectPerformance projectId={project.id} /></div>
+          {delivery}
           <WhenNearViewport>
             <BillingMilestonesBlock projectId={project.id} />
           </WhenNearViewport>
@@ -152,7 +154,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
           {canSeeMoney && <div className="min-w-0"><MoneyBlock project={project} footer={<BillingMilestonesBlock projectId={project.id} empty="line" />} /></div>}
         </div>
         <CostBlock project={project} onOpenBudget={openBudget} showUnit={!canSeeMoney} />
-        <div className={BELOW_FOLD}><DeliveryBlock projectId={project.id}>{curve}</DeliveryBlock><ProjectPerformance projectId={project.id} /></div>
+        {delivery}
         {/* An empty milestones slot (its line lives in Money position) takes no gap. */}
         <WhenNearViewport>
           <BillingMilestonesBlock projectId={project.id} empty={canSeeMoney ? 'none' : 'panel'} />
@@ -167,7 +169,7 @@ const OverviewContent: React.FC<{ project: ProjectWithRefs; isPipeline: boolean;
 /** One area's working surface, identical in every layout. */
 const AreaContent: React.FC<{ project: ProjectWithRefs; area: Exclude<Area, 'overview'>; onCountChange?: (count: number | null) => void }> = ({ project, area, onCountChange }) => {
   switch (area) {
-    case 'orders': return <OrdersTab projectId={project.id} />;
+    case 'orders': return <OrdersTab projectId={project.id} projectManagerId={project.project_manager_id ?? null} />;
     case 'budget': return <BudgetTab projectId={project.id} />;
     case 'procurement': return <ProcurementTab projectId={project.id} onCountChange={onCountChange} />;
     case 'tasks': return <TasksTab projectId={project.id} projectName={project.name} onCountChange={onCountChange} />;
@@ -175,18 +177,20 @@ const AreaContent: React.FC<{ project: ProjectWithRefs; area: Exclude<Area, 'ove
     case 'documents': return <DocumentsTab projectId={project.id} projectCode={project.code} onCountChange={onCountChange} />;
     case 'activity': return <ProjectActivity projectId={project.id} />;
     case 'contract': {
+      const workOrders = <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]">
+        <WorkOrdersTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
+          focusWorkOrderId={new URLSearchParams(window.location.search).get('wo')}
+          autoInvoiceWorkOrderId={new URLSearchParams(window.location.search).get('invoice') === '1' ? new URLSearchParams(window.location.search).get('wo') : null}
+          projectManagerId={project.project_manager_id ?? null} showSettlementNote={false}
+          projectName={project.name} projectStatus={project.status} />
+      </div>;
+      const timeAndMaterials = <BillingTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
+        projectManagerId={project.project_manager_id ?? null} mode="contract-time-materials" />;
       return (
         <ContractCascade project={project} contractTools={<BillingTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
           projectManagerId={project.project_manager_id ?? null} mode="contract-tools" />}
-          timeAndMaterials={<BillingTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
-            projectManagerId={project.project_manager_id ?? null} mode="contract-time-materials" />}>
-          <div className="flex min-w-0 flex-col gap-[var(--space-panel-gap)]">
-            <WorkOrdersTab projectId={project.id} currency={project.currency} clientId={project.client_id ?? null}
-              focusWorkOrderId={new URLSearchParams(window.location.search).get('wo')}
-              autoInvoiceWorkOrderId={new URLSearchParams(window.location.search).get('invoice') === '1' ? new URLSearchParams(window.location.search).get('wo') : null}
-              projectManagerId={project.project_manager_id ?? null} showSettlementNote={false}
-              projectName={project.name} projectStatus={project.status} />
-          </div>
+          timeAndMaterials={timeAndMaterials}>
+          {workOrders}
         </ContractCascade>
       );
     }

@@ -2,59 +2,126 @@ import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, ConfirmDialog, DateField, EntityFormModal, FormGrid, ListState, RecordHeader, StatusPill, TextField, useToast,
+  Button, Checkbox, ConfirmDialog, DateField, EntityFormModal, FormGrid, ListState, RecordHeader, SelectField, StatusPill, TextField, useToast,
   type StatusVariant, type SubmitError,
 } from '@/src/components/ui';
+import { FileInput } from '@/src/components/ui/FormFields';
 import { CanWrite } from '@/src/auth/usePermission';
 import { usePerson } from '@/src/hooks/useDocumentExpiry';
-import { useClearanceDue, useClearanceStateMutations, useClearanceSummary, usePersonChecklist } from '@/src/hooks/useClearance';
+import { clearanceFileUrl, useClearanceStateMutations, usePersonChecklist, usePersonClearanceDue, usePersonClearanceSummary } from '@/src/hooks/useClearance';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { clearanceDueByItem } from '@/src/lib/checklistDue';
 import { formatCalendarDayInTimeZone, formatIsoDay } from '@/src/lib/format';
+import { EXPIRY_ATTACHMENT_ACCEPT } from '@/src/lib/db/documentExpiry';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 import type { ClearanceState, PersonChecklistRow } from '@/src/lib/repositories/clearance';
 
-const STATE_VARIANT: Record<ClearanceState, StatusVariant> = { done: 'won', expiring: 'warn', expired: 'overdue', missing: 'neutral' };
+const STATE_VARIANT: Record<ClearanceState, StatusVariant> = { done: 'won', expiring: 'warn', expired: 'overdue', missing: 'neutral', waiting: 'warn' };
+/** A row the checklist can record in bulk: its own dates (not a document's), and not already done (#3159). */
+const isOpen = (r: PersonChecklistRow) => !r.document_type_id && (r.state === 'missing' || r.state === 'waiting' || r.state === 'expired');
+const today = () => formatCalendarDayInTimeZone(new Date(), getActiveOrgTimezone());
 
-/** Record or correct when one item was done, with an optional expiry and a short note. */
+/** Record or correct one item: done (a date, optional expiry), or waiting (an expected date or a reason); the client's reference and a proof file. */
 const StateForm: React.FC<{ personId: string; row: PersonChecklistRow; onClose: () => void; onRemove?: () => void }> = ({ personId, row, onClose, onRemove }) => {
   const { t } = useTranslation('administration');
   const { toast } = useToast();
-  const { save } = useClearanceStateMutations(personId);
+  const { save, upload } = useClearanceStateMutations(personId);
+  const [status, setStatus] = useState<'done' | 'waiting'>(row.state === 'waiting' ? 'waiting' : 'done');
   // The date done starts as today on the organisation calendar; an existing record keeps its own.
-  const [doneOn, setDoneOn] = useState(row.done_on ?? formatCalendarDayInTimeZone(new Date(), getActiveOrgTimezone()));
+  const [doneOn, setDoneOn] = useState(row.done_on ?? today());
   const [expiresOn, setExpiresOn] = useState(row.expires_on ?? '');
+  const [expectedOn, setExpectedOn] = useState(row.expected_on ?? '');
   const [note, setNote] = useState(row.note ?? '');
+  const [reference, setReference] = useState(row.reference ?? '');
+  const [file, setFile] = useState<File | null>(null);
   const [doneError, setDoneError] = useState<string>();
   const [expiryError, setExpiryError] = useState<string>();
+  const [waitError, setWaitError] = useState<string>();
   const [submitError, setSubmitError] = useState<SubmitError | null>(null);
+  const waiting = status === 'waiting';
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    setDoneError(undefined); setExpiryError(undefined);
-    if (!doneOn) { setDoneError(t('clearance.person.errDone', 'Enter the date it was done')); return; }
-    if (expiresOn && expiresOn < doneOn) { setExpiryError(t('clearance.person.errExpiry', 'The expiry date cannot be before the date done')); return; }
-    save.mutateAsync({ itemId: row.item_id, input: { done_on: doneOn, expires_on: expiresOn || null, note: note.trim() || null } })
+    setDoneError(undefined); setExpiryError(undefined); setWaitError(undefined);
+    if (waiting && !expectedOn && !note.trim()) { setWaitError(t('clearance.person.errWaiting', 'Give an expected date or a reason')); return; }
+    if (!waiting && !doneOn) { setDoneError(t('clearance.person.errDone', 'Enter the date it was done')); return; }
+    if (!waiting && expiresOn && expiresOn < doneOn) { setExpiryError(t('clearance.person.errExpiry', 'The expiry date cannot be before the date done')); return; }
+    (async () => {
+      const filePath = file ? await upload.mutateAsync(file) : row.file_path;
+      await save.mutateAsync({ itemId: row.item_id, input: {
+        done_on: waiting ? null : doneOn, expires_on: waiting ? null : expiresOn || null, note: note.trim() || null,
+        expected_on: waiting ? expectedOn || null : null, reference: reference.trim() || null, file_path: filePath,
+      } });
+    })()
       .then(() => { toast(t('clearance.person.saved', 'Saved'), undefined, 'success'); onClose(); })
       .catch((err: unknown) => { const c = classifyMutationError(err); setSubmitError({ headline: c.headline, detail: c.detail }); });
   };
 
   return (
     <EntityFormModal open title={row.name} submitLabel={t('clearance.person.save', 'Save')} onSubmit={submit} onClose={onClose}
-      loading={save.isPending} dirty submitError={submitError}>
+      loading={save.isPending || upload.isPending} dirty submitError={submitError}>
       <FormGrid>
-        <DateField label={t('clearance.person.doneOn', 'Date done')} required value={doneOn} onChange={setDoneOn} error={doneError} />
-        <DateField label={t('clearance.person.expiresOn', 'Expires on (optional)')} value={expiresOn} onChange={setExpiresOn} error={expiryError} />
-        <TextField id="clearance-note" label={t('clearance.person.note', 'Note (optional)')} value={note} onChange={setNote}
+        <SelectField label={t('clearance.person.status', 'Status')} value={status} onChange={(v) => setStatus(v === 'waiting' ? 'waiting' : 'done')}
+          options={[{ value: 'done', label: t('clearance.state.done', 'Done') }, { value: 'waiting', label: t('clearance.state.waiting', 'Waiting') }]} />
+        {waiting
+          ? <DateField label={t('clearance.person.expectedOn', 'Expected on')} value={expectedOn} onChange={setExpectedOn} error={waitError} />
+          : <>
+              <DateField label={t('clearance.person.doneOn', 'Date done')} required value={doneOn} onChange={setDoneOn} error={doneError} />
+              <DateField label={t('clearance.person.expiresOn', 'Expires on (optional)')} value={expiresOn} onChange={setExpiresOn} error={expiryError} />
+            </>}
+        <TextField id="clearance-reference" label={t('clearance.person.reference', 'Client reference (optional)')} value={reference} onChange={setReference} maxLength={100} />
+        <TextField id="clearance-note" label={t('clearance.person.note', 'Note (optional)')} value={note} onChange={setNote} maxLength={200}
           helper={t('clearance.person.noteHelp', 'Keep it short. Do not record medical detail here.')} />
+        <div className="col-span-full">
+          <label htmlFor="clearance-file" className="mb-1 block text-sm font-medium">{t('clearance.person.file', 'Proof file')}</label>
+          <FileInput id="clearance-file" accept={EXPIRY_ATTACHMENT_ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <p className="mt-1 text-sm text-muted-foreground">
+            {row.file_path && !file ? t('clearance.person.fileKeep', 'A file is attached. Choose another to replace it.') : t('clearance.person.fileHelp', 'PDF or image, up to 5 MB.')}
+          </p>
+        </div>
       </FormGrid>
       {onRemove && (
         <div className="mt-4 border-t border-border pt-3">
           <Button variant="ghost" type="button" onClick={onRemove}>{t('clearance.person.remove', 'Remove')}</Button>
         </div>
       )}
+    </EntityFormModal>
+  );
+};
+
+/** One dialog for several items: the same date done, expiry and note on each (#3159). */
+const BulkForm: React.FC<{ personId: string; itemIds: string[]; onClose: (saved: boolean) => void }> = ({ personId, itemIds, onClose }) => {
+  const { t } = useTranslation('administration');
+  const { toast } = useToast();
+  const { saveMany } = useClearanceStateMutations(personId);
+  const [doneOn, setDoneOn] = useState(today());
+  const [expiresOn, setExpiresOn] = useState('');
+  const [note, setNote] = useState('');
+  const [doneError, setDoneError] = useState<string>();
+  const [expiryError, setExpiryError] = useState<string>();
+  const [submitError, setSubmitError] = useState<SubmitError | null>(null);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError(null); setDoneError(undefined); setExpiryError(undefined);
+    if (!doneOn) { setDoneError(t('clearance.person.errDone', 'Enter the date it was done')); return; }
+    if (expiresOn && expiresOn < doneOn) { setExpiryError(t('clearance.person.errExpiry', 'The expiry date cannot be before the date done')); return; }
+    saveMany.mutateAsync({ itemIds, input: { done_on: doneOn, expires_on: expiresOn || null, note: note.trim() || null } })
+      .then(() => { toast(t('clearance.person.saved', 'Saved'), undefined, 'success'); onClose(true); })
+      .catch((err: unknown) => { const c = classifyMutationError(err); setSubmitError({ headline: c.headline, detail: c.detail }); });
+  };
+
+  return (
+    <EntityFormModal open title={t('clearance.person.recordMany', 'Record {{count}} items', { count: itemIds.length })} submitLabel={t('clearance.person.save', 'Save')}
+      onSubmit={submit} onClose={() => onClose(false)} loading={saveMany.isPending} dirty submitError={submitError}>
+      <FormGrid>
+        <DateField label={t('clearance.person.doneOn', 'Date done')} required value={doneOn} onChange={setDoneOn} error={doneError} />
+        <DateField label={t('clearance.person.expiresOn', 'Expires on (optional)')} value={expiresOn} onChange={setExpiresOn} error={expiryError} />
+        <TextField id="clearance-bulk-note" label={t('clearance.person.note', 'Note (optional)')} value={note} onChange={setNote} maxLength={200}
+          helper={t('clearance.person.noteHelp', 'Keep it short. Do not record medical detail here.')} />
+      </FormGrid>
     </EntityFormModal>
   );
 };
@@ -67,20 +134,27 @@ export default function PersonClearance() {
   const enabled = useOrgSwitch('clearance');
   const person = usePerson(personId);
   const checklist = usePersonChecklist(personId, enabled.data === true);
-  const summary = useClearanceSummary();
-  // The due day and the overdue answer are the database's (#2800, `person_clearance_due`); this screen reads the same
-  // batch the people list does and picks this person's rows.
-  const due = useClearanceDue(enabled.data === true);
+  // Only this person's rows: the summary waits for the switch like the checklist (a switched-off page shows neither).
+  const summary = usePersonClearanceSummary(personId, enabled.data === true);
+  // The due day and the overdue answer are the database's (#2800, `person_clearance_due`), for this person only; opened
+  // from the people list, its batch is reused.
+  const due = usePersonClearanceDue(personId, enabled.data === true);
   const dueByItem = useMemo(() => clearanceDueByItem(due.data ?? [], personId), [due.data, personId]);
   const { clear } = useClearanceStateMutations(personId);
   const [editing, setEditing] = useState<PersonChecklistRow | null>(null);
   const [clearing, setClearing] = useState<PersonChecklistRow | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulk, setBulk] = useState(false);
+  const openFile = (path: string) => clearanceFileUrl(path)
+    .then((url) => { window.open(url, '_blank', 'noopener'); })
+    .catch((err: unknown) => { const c = classifyMutationError(err); toast(c.headline, c.detail, 'error'); });
 
   const stateLabel: Record<ClearanceState, string> = {
     done: t('clearance.state.done', 'Done'),
     expiring: t('clearance.state.expiring', 'Expiring soon'),
     expired: t('clearance.state.expired', 'Expired'),
     missing: t('clearance.state.missing', 'Not done'),
+    waiting: t('clearance.state.waiting', 'Waiting'),
   };
 
   if (enabled.isPending || person.isPending) return <ListState variant="loading" rows={3} />;
@@ -89,6 +163,9 @@ export default function PersonClearance() {
   if (!person.data) return <ListState variant="empty" title={t('clearance.person.notFound', 'This person was not found')} sub={t('clearance.person.notFoundSub', 'They may have been archived, or you may not have access.')} />;
 
   const cleared = summary.data?.find((s) => s.person_id === personId)?.cleared === true;
+  const openIds = (checklist.data ?? []).filter(isOpen).map((r) => r.item_id);
+  const pickedIds = openIds.filter((id) => picked.has(id));
+  const togglePick = (id: string, on: boolean) => setPicked((prev) => { const next = new Set(prev); if (on) next.add(id); else next.delete(id); return next; });
   return (
     <div className="min-w-0">
       <p className="mb-2"><Link to="/administration/clearance" className="text-control underline-offset-2 hover:underline">{t('clearance.person.back', 'Back to Clearance')}</Link></p>
@@ -103,12 +180,30 @@ export default function PersonClearance() {
               <ListState variant="empty" title={t('clearance.person.emptyTitle', 'No checklist items yet')}
                 sub={t('clearance.person.emptySub', 'An Admin lists what a person needs under Clearance; the items then appear here.')} />
             ) : (
+              <>
+              {openIds.length > 1 && (
+                <CanWrite action="edit" entity="personClearance">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <Checkbox checked={pickedIds.length === 0 ? false : pickedIds.length === openIds.length ? true : 'mixed'}
+                      onChange={(on) => setPicked(on ? new Set(openIds) : new Set())} label={t('clearance.person.selectAll', 'Select all open items')} />
+                    {pickedIds.length > 0 && (
+                      <Button size="sm" onClick={() => setBulk(true)}>{t('clearance.person.recordSelected', 'Record {{count}} selected', { count: pickedIds.length })}</Button>
+                    )}
+                  </div>
+                </CanWrite>
+              )}
               <ul className="divide-y divide-border rounded-lg border border-border bg-card">
                 {checklist.data.map((row) => {
                   const itemDue = dueByItem.get(row.item_id);
+                  const hasRecord = Boolean(row.done_on) || row.state === 'waiting';
                   return (
                   <li key={row.item_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                    <div className="min-w-0">
+                    {isOpen(row) && openIds.length > 1 && (
+                      <CanWrite action="edit" entity="personClearance">
+                        <Checkbox checked={picked.has(row.item_id)} onChange={(on) => togglePick(row.item_id, on)} label={t('clearance.person.select', 'Select {{name}}', { name: row.name })} />
+                      </CanWrite>
+                    )}
+                    <div className="min-w-0 flex-1">
                       <p className="break-words font-medium">{row.name}{!row.is_required && <span className="ml-2 text-control font-normal text-muted-foreground">{t('clearance.items.optionalTag', 'Optional')}</span>}</p>
                       {row.document_type_id && (
                         <p className="text-control text-muted-foreground">
@@ -124,6 +219,8 @@ export default function PersonClearance() {
                           {row.expires_on && t('clearance.person.expiresLine', 'Expires {{date}}', { date: formatIsoDay(row.expires_on) })}
                         </p>
                       )}
+                      {row.expected_on && <p className="text-control text-muted-foreground">{t('clearance.person.expectedLine', 'Expected {{date}}', { date: formatIsoDay(row.expected_on) })}</p>}
+                      {row.reference && <p className="break-words text-control text-muted-foreground">{t('clearance.person.referenceLine', 'Reference {{reference}}', { reference: row.reference })}</p>}
                       {row.note && <p className="break-words text-control text-muted-foreground">{row.note}</p>}
                       {itemDue && (itemDue.overdue
                         ? <p data-testid={`clearance-overdue-${row.item_id}`} className="text-control font-semibold text-warning-foreground">
@@ -135,6 +232,11 @@ export default function PersonClearance() {
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusPill variant={STATE_VARIANT[row.state]}>{stateLabel[row.state]}</StatusPill>
+                      {row.file_path && (
+                        <Button variant="ghost" size="sm" aria-label={t('clearance.person.openFileLabel', 'Open file {{name}}', { name: row.name })} onClick={() => void openFile(row.file_path as string)}>
+                          {t('clearance.person.openFile', 'Open file')}
+                        </Button>
+                      )}
                       {row.document_type_id ? (
                         <Link to={`/equipment/people/${personId}`} className="text-control underline-offset-2 hover:underline"
                           aria-label={t('clearance.person.documentLabel', '{{action}} {{name}}', { action: row.expires_on ? t('clearance.person.openDocument', 'Open the document') : t('clearance.person.addDocument', 'Add the document'), name: row.document_type_name ?? row.name })}>
@@ -142,7 +244,7 @@ export default function PersonClearance() {
                         </Link>
                       ) : (
                         <CanWrite action="edit" entity="personClearance">
-                          <Button variant="outline" size="sm" aria-label={t('clearance.person.editLabel', '{{action}} {{name}}', { action: row.done_on ? t('clearance.person.edit', 'Edit') : t('clearance.person.record', 'Record'), name: row.name })} onClick={() => setEditing(row)}>{row.done_on ? t('clearance.person.edit', 'Edit') : t('clearance.person.record', 'Record')}</Button>
+                          <Button variant="outline" size="sm" aria-label={t('clearance.person.editLabel', '{{action}} {{name}}', { action: hasRecord ? t('clearance.person.edit', 'Edit') : t('clearance.person.record', 'Record'), name: row.name })} onClick={() => setEditing(row)}>{hasRecord ? t('clearance.person.edit', 'Edit') : t('clearance.person.record', 'Record')}</Button>
                         </CanWrite>
                       )}
                     </div>
@@ -150,10 +252,12 @@ export default function PersonClearance() {
                   );
                 })}
               </ul>
+              </>
             )}
         </div>
       </section>
-      {editing && <StateForm personId={personId} row={editing} onClose={() => setEditing(null)} onRemove={editing.done_on ? () => { setClearing(editing); setEditing(null); } : undefined} />}
+      {bulk && <BulkForm personId={personId} itemIds={pickedIds} onClose={(saved) => { setBulk(false); if (saved) setPicked(new Set()); }} />}
+      {editing && <StateForm personId={personId} row={editing} onClose={() => setEditing(null)} onRemove={editing.done_on || editing.state === 'waiting' ? () => { setClearing(editing); setEditing(null); } : undefined} />}
       {clearing && (
         <ConfirmDialog open title={t('clearance.person.removeTitle', 'Remove this date?')}
           description={t('clearance.person.removeBody', 'The item goes back to not done for this person.')}

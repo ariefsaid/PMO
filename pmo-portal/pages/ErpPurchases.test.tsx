@@ -20,7 +20,7 @@ vi.mock('@/src/hooks/useErpPurchases', () => ({
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: projectsMock, useProject: () => ({ data: null }) }));
 vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [] }), useVendorOptions: () => ({ data: [] }) }));
-vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => mayMock }));
+vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => mayMock, useBuiltInRoleKey: () => null }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-fin', org_id: 'org-1' }, role: roleState.role }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ effectiveRole: roleState.role, realRole: roleState.role }) }));
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkErpDocuments: () => ({ mutateAsync: vi.fn(), isPending: false }) }));

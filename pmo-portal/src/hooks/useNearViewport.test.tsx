@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
-import { useNearViewport } from './useNearViewport';
+import { useNearOrIdle, useNearViewport } from './useNearViewport';
 
 type Entry = { isIntersecting: boolean };
 let observers: Array<{ cb: (entries: Entry[]) => void; opts: IntersectionObserverInit; el: Element | null; disconnected: boolean }>;
@@ -52,5 +52,29 @@ describe('useNearViewport (#3180)', () => {
     delete globalThis.IntersectionObserver;
     render(<Probe />);
     expect(screen.getByTestId('state')).toHaveTextContent('near');
+  });
+});
+
+describe('useNearOrIdle (#3021)', () => {
+  const IdleProbe: React.FC = () => {
+    const [ref, ready] = useNearOrIdle();
+    return <div><div ref={ref} /><span data-testid="ready">{ready ? 'ready' : 'waiting'}</span></div>;
+  };
+  it('waits on the first render, then is ready once the browser is idle even if never near', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('requestIdleCallback', undefined);
+    try {
+      render(<IdleProbe />);
+      expect(screen.getByTestId('ready')).toHaveTextContent('waiting');
+      act(() => { vi.advanceTimersByTime(250); });
+      expect(screen.getByTestId('ready')).toHaveTextContent('ready');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('is ready at once when it comes near', () => {
+    render(<IdleProbe />);
+    act(() => observers.at(-1)!.cb([{ isIntersecting: true }]));
+    expect(screen.getByTestId('ready')).toHaveTextContent('ready');
   });
 });

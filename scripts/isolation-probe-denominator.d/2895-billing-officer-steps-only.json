@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "billing_officer_key_held(uuid)"
+  ]
+}

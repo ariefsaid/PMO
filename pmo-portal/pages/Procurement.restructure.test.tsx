@@ -71,6 +71,7 @@ vi.mock('@/src/auth/impersonation', () => ({
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => (action: string, entity: string) =>
     action === 'view' && entity === 'procurement' ? roleState.role !== 'Engineer' : true,
+  useBuiltInRoleKey: () => null,
 }));
 
 const RouteProbe = () => {

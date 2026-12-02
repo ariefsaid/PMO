@@ -3,8 +3,8 @@ import { repositories } from '@/src/lib/repositories';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
 /** #2682 — the billing plan's candidates. Key carries org_id; `projectId` null = every project the viewer can see. */
-export function useBillingPlanCandidates(projectId: string | null, enabled = true) {
-  return useOrgQuery(['billing-plan-candidates', projectId], () => repositories.billingStages.readPlanCandidates(projectId), { enabled });
+export function useBillingPlanCandidates(projectId: string | null, enabled = true, workOrderId?: string) {
+  return useOrgQuery(['billing-plan-candidates', projectId, workOrderId ?? null], () => repositories.billingStages.readPlanCandidates(projectId, workOrderId), { enabled });
 }
 
 /** Assessed but not yet client-accepted quantities, shown in a separate billing-plan group. */
@@ -25,7 +25,8 @@ export function useSaveBillingPlanSettings() {
       if (input.afterDays !== undefined) await repositories.billingStages.savePlanReminder({ reminderOn: input.reminderOn, afterDays: input.afterDays });
       if (input.month) await repositories.billingStages.saveMonthTarget(input.month.month, input.month.target);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['billing-plan-settings'] }),
+    // The Billing plan link reads "is a plan set?" from the entry-links read (2880), so it refreshes with the settings.
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['billing-plan-settings'] }), qc.invalidateQueries({ queryKey: ['billing-entry-links'] })]),
   });
 }
 
@@ -34,6 +35,7 @@ export function useSaveDoneNotClaimedReminder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { reminderOn: boolean; afterDays: number | null }) => repositories.billingStages.savePlanReminder(input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['billing-plan-settings'] }),
+    // The Billing plan link reads "is a plan set?" from the entry-links read (2880), so it refreshes with the settings.
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['billing-plan-settings'] }), qc.invalidateQueries({ queryKey: ['billing-entry-links'] })]),
   });
 }

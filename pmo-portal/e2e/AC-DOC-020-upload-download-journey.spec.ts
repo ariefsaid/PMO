@@ -102,11 +102,15 @@ test('AC-DOC-020/021/040/041: PM uploads, downloads, replaces, and previews a pr
   expect(replacedDoc?.file_path?.endsWith('/tiny-preview.png')).toBe(true);
   expect(replacedDoc?.file_path).not.toBe(oldPath);
 
-  const { data: oldObject, error: oldObjectError } = await supabase.storage
-    .from('project-documents')
-    .download(oldPath!);
-  expect(oldObject).toBeNull();
-  expect(oldObjectError?.message.toLowerCase()).toContain('not found');
+  // The app deletes the old storage object as fire-and-forget cleanup after the replace
+  // (useFileUpload.ts): the row update is the user's outcome and the delete can still be
+  // in flight here, so poll the old path until it is actually gone (default expect timeout).
+  await expect
+    .poll(async () => {
+      const { error } = await supabase.storage.from('project-documents').download(oldPath!);
+      return error?.message.toLowerCase() ?? 'found';
+    })
+    .toContain('not found');
   await replaceDrawer.getByRole('button', { name: 'Close' }).click();
   await expect(replaceDrawer).not.toBeVisible({ timeout: 10_000 });
 

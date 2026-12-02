@@ -3,6 +3,7 @@ import './index.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import Startup from './Startup';
+import { AppUpdateNotice } from '@/src/components/AppUpdateNotice';
 import { preloadForPath } from './routePreload';
 import { installChunkReloadGuard } from '@/src/lib/chunkReload';
 import { registerServiceWorker, subscribeAppUpdate, getAppUpdateState } from '@/src/lib/pwa';
@@ -44,14 +45,16 @@ if (!rootElement) {
 preloadForPath(window.location.pathname);
 const root = ReactDOM.createRoot(rootElement);
 // The update notice is its own tiny root, created only when a newer release is actually waiting.
+// It is imported STATICALLY, not as a lazy chunk: a kept old build's worker never precached the lazy
+// chunk and the host no longer serves a retired build's files, so the import 404'd on the first
+// reopen after a release and the person never heard that a new version was ready (AC-PWA-021 step 2).
+// Static keeps the notice inside the precached entry; it is small (no precache-list change).
 const mountUpdateNotice = (): void => {
   if (getAppUpdateState().status === 'none') return;
   unsubscribeNotice();
   const host = document.createElement('div');
   document.body.appendChild(host);
-  void import('@/src/components/AppUpdateNotice').then(({ AppUpdateNotice }) => {
-    ReactDOM.createRoot(host).render(<AppUpdateNotice />);
-  });
+  ReactDOM.createRoot(host).render(<AppUpdateNotice />);
 };
 const unsubscribeNotice = subscribeAppUpdate(mountUpdateNotice);
 root.render(

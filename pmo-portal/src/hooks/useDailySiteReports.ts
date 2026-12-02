@@ -44,17 +44,24 @@ export function useWorkOrderValidatedRevenue(workOrderId: string | undefined, en
   });
 }
 
+/** 2886: the work orders the signed-in site supervisor supervises today (only asked for a site supervisor). */
+export function useMySupervisedWorkOrders(enabled: boolean) {
+  const orgId = useOrg();
+  return useQuery({ queryKey: [...dsrKeys.queue(orgId), 'supervised'], queryFn: () => repo().mySupervisedWorkOrders(), enabled: Boolean(orgId) && enabled });
+}
+
 export function useDsrValidationQueue(enabled: boolean) {
   const orgId = useOrg();
   return useQuery({ queryKey: dsrKeys.queue(orgId), queryFn: () => repo().queue(), enabled: Boolean(orgId) && enabled });
 }
 
-export function useDsrLookups(workOrderId: string | undefined, reportId: string | undefined) {
+/** `need` says which lists the screen shows (a read-only report with no idle time, weather or lines shows none of them). */
+export function useDsrLookups(workOrderId: string | undefined, reportId: string | undefined, need: { idle: boolean; weather: boolean; items: boolean } = { idle: true, weather: true, items: true }) {
   const orgId = useOrg();
   const on = Boolean(orgId);
-  const idle = useQuery({ queryKey: dsrKeys.lookups(orgId, 'idle'), queryFn: () => repo().listIdleReasons(), enabled: on, staleTime: 300_000 });
-  const weather = useQuery({ queryKey: dsrKeys.lookups(orgId, 'weather'), queryFn: () => repo().listWeatherConditions(), enabled: on, staleTime: 300_000 });
-  const items = useQuery({ queryKey: dsrKeys.lookups(orgId, 'items', workOrderId), queryFn: () => repo().listContractItems(workOrderId as string), enabled: on && Boolean(workOrderId) });
+  const idle = useQuery({ queryKey: dsrKeys.lookups(orgId, 'idle'), queryFn: () => repo().listIdleReasons(), enabled: on && need.idle, staleTime: 300_000 });
+  const weather = useQuery({ queryKey: dsrKeys.lookups(orgId, 'weather'), queryFn: () => repo().listWeatherConditions(), enabled: on && need.weather, staleTime: 300_000 });
+  const items = useQuery({ queryKey: dsrKeys.lookups(orgId, 'items', workOrderId), queryFn: () => repo().listContractItems(workOrderId as string), enabled: on && Boolean(workOrderId) && need.items });
   const hours = useQuery({
     queryKey: dsrKeys.lookups(orgId, 'hours', reportId),
     queryFn: () => repo().reportHours(reportId as string),

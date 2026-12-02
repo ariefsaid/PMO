@@ -2,7 +2,7 @@
 // billing journeys (JOB-BQ*). Rows are created by service role; `cleanupBilling` removes only this run's rows (children first).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
-import { need, ok, ORG_ID } from './jobFixtures';
+import { e2eDbContainer, need, ok, ORG_ID } from './jobFixtures';
 
 export interface BillingFixture {
   companyId: string; projectId: string; boqId: string; workOrderId: string; workOrderNumber: string; entryId: string; documentId: string; documentTitle: string;
@@ -39,7 +39,7 @@ export async function cleanupBilling(admin: SupabaseClient, fx: BillingFixture |
   const claimIds = (claims.data ?? []).map((r: { id: string }) => r.id);
   if (!/^[0-9a-f-]{36}$/.test(projectId)) throw new Error('Invalid fixture project id');
   // Releases and stage rows are append-only for the client; the local DB is cleaned as superuser with triggers off, scoped to this project.
-  execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], {
+  execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], {
     input: `begin; set local session_replication_role = replica;
       delete from public.retention_releases where project_id = '${projectId}';
       delete from public.claim_billing_stage_documents where claim_id in (select id from public.progress_claims where project_id = '${projectId}');

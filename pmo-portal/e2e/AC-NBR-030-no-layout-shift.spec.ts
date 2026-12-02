@@ -56,6 +56,12 @@ const contentHeight = (page: Page) => page.evaluate(() => {
   return { main: r ? Math.round(r.height * 100) / 100 : 0, scroll: tallest };
 });
 
+/** The shell start-up read now carries ownership; fail it so the page reads ownership itself, then hold that read. */
+async function holdOwnership(page: Page, gate: Promise<void>) {
+  await page.route(/\/rest\/v1\/rpc\/shell_bootstrap/, (route) => route.fulfill({ status: 404, json: { message: 'not deployed' } }));
+  await page.route(/\/rest\/v1\/external_domain_ownership/, async (route) => { await gate; await route.continue().catch(() => undefined); });
+}
+
 for (const lang of LANGS) {
   for (const width of WIDTHS) {
     test.describe(`AC-NBR-030 ${lang.code} @${width}`, () => {
@@ -99,7 +105,7 @@ for (const lang of LANGS) {
         await page.waitForLoadState('networkidle').catch(() => undefined);
         let release: () => void = () => undefined;
         const gate = new Promise<void>((resolve) => { release = resolve; });
-        await page.route(/\/rest\/v1\/external_domain_ownership/, async (route) => { await gate; await route.continue().catch(() => undefined); });
+        await holdOwnership(page, gate);
         await page.reload();
         await expect(page.locator('[data-testid="invoice-list-body"], table').first()).toBeVisible({ timeout: 15000 });
         await page.waitForTimeout(400);
@@ -145,7 +151,7 @@ for (const lang of LANGS) {
         await page.waitForLoadState('networkidle').catch(() => undefined);
         let release: () => void = () => undefined;
         const gate = new Promise<void>((resolve) => { release = resolve; });
-        await page.route(/\/rest\/v1\/external_domain_ownership/, async (route) => { await gate; await route.continue().catch(() => undefined); });
+        await holdOwnership(page, gate);
         await page.goto(`/sales-invoices/${rows[0].id}`);
         await expect(page.getByTestId('invoice-record')).toBeVisible({ timeout: 15000 });
         await expect(page.getByTestId('record-action-pending')).toBeVisible({ timeout: 8000 });

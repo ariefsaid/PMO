@@ -37,6 +37,8 @@ export interface ProcurementFilesSubsectionProps {
   failed?: boolean;
   /** Inside a table column already headed "Attachments", omit the repeated label and top divider. */
   hideHeading?: boolean;
+  /** The entry holding this section is closed: show the attach control but start no read (the destination) until it opens. */
+  deferReads?: boolean;
 }
 
 export type EmbeddedProcurementFile = Pick<ProcurementFileRow, 'id' | 'title' | 'file_path' | 'archived_at'> &
@@ -70,6 +72,7 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
   loading,
   failed,
   hideHeading = false,
+  deferReads = false,
 }) => {
   const { t } = useTranslation('procurementRecord');
   const { toast } = useToast();
@@ -77,6 +80,7 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
   const { list, upload, archive, download, progress, uploadError, clearUploadError, uploadDisabled } =
     useProcurementFiles(phase, parentId, procurementId, uploadedById, {
       list: embedded === undefined,
+      destination: !deferReads,
     });
   const inputRef = useRef<HTMLInputElement>(null);
   const [pendingArchive, setPendingArchive] = useState<EmbeddedProcurementFile | null>(null);
@@ -158,6 +162,7 @@ export const ProcurementFilesSubsection: React.FC<ProcurementFilesSubsectionProp
               type="file"
               accept={FILE_INPUT_ACCEPT}
               aria-label={t('files.attachInput', 'Attach a file')}
+              disabled={uploadDisabled}
               className="sr-only"
               onChange={onPick}
             />

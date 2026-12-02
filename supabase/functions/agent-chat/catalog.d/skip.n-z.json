@@ -253,6 +253,10 @@
       "reason": "files"
     },
     {
+      "table": "task_templates",
+      "reason": "config"
+    },
+    {
       "table": "third_party_inspection_files",
       "reason": "files"
     },

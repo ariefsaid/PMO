@@ -34,7 +34,7 @@ const StockDocuments: React.FC = () => {
   const navigate = useNavigate();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
-  const isKeeper = useMyStockLocations().keepsAny;
+  const isKeeper = useMyStockLocations(true, { skipAdmin: true }).keepsAny;
   const canMove = may('create', 'stockDocument', { record: { isKeeper, viewOnly: realRole !== effectiveRole } });
   // #2691: the work-order transfer entry shows only when an Admin turned the setting on AND the person is a stock writer.
   const woTransfers = useOrgSwitch('stockWoTransfers').data === true;

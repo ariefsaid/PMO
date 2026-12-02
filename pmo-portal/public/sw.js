@@ -60,6 +60,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  // The page asks which files this release is made of, to tell "newer than me" from "the same build I already run".
+  if (event.data && event.data.type === 'GET_BUILD' && event.ports && event.ports[0]) event.ports[0].postMessage({ build: BUILD_ID, files: PRECACHE_FILES });
 });
 
 // One handle per worker lifetime: opening the cache for every file of a page costs more than reading it.

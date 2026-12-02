@@ -101,17 +101,47 @@ describe('MobileToolbarDisclosure (AC-PRJUX-003)', () => {
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('AC-PRJUX-003: an outside pointer-down closes it and restores focus to the trigger', async () => {
+  it('AC-PRJUX-003: an outside pointer-down closes it and restores focus to the trigger without scrolling', async () => {
     const user = userEvent.setup();
     const { onOpenChange } = renderOpenSubject();
     const trigger = screen.getByRole('button', { name: /Filters/i });
     await user.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const focusSpy = vi.spyOn(trigger, 'focus');
     // Pointer-down outside the wrapper — on the document body.
     fireEvent.pointerDown(document.body);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('controlled close while a dialog is active does not steal focus back to the trigger', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <MobileToolbarDisclosure label="More" open onOpenChange={() => {}}>
+        <button type="button">Import cycle data</button>
+      </MobileToolbarDisclosure>,
+    );
+    const trigger = screen.getByRole('button', { name: /More/i });
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const dialogButton = document.createElement('button');
+    dialog.appendChild(dialogButton);
+    document.body.appendChild(dialog);
+    try {
+      await user.click(dialogButton);
+      expect(dialogButton).toHaveFocus();
+      rerender(
+        <MobileToolbarDisclosure label="More" open={false} onOpenChange={() => {}}>
+          <button type="button">Import cycle data</button>
+        </MobileToolbarDisclosure>,
+      );
+      expect(dialogButton).toHaveFocus();
+      expect(trigger).not.toHaveFocus();
+    } finally {
+      dialog.remove();
+    }
   });
 
   it('AC-PRJUX-003: a dialog scrim does not unmount an open action disclosure before the dialog closes', async () => {

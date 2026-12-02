@@ -42,17 +42,17 @@ import { useErpOrphans } from '@/src/hooks/useErpPurchases';
 import { useErpItemOptions } from '@/src/hooks/useErpItemOptions';
 import { useVendorOptions } from '@/src/hooks/useFkOptions';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { usePermission } from '@/src/auth/usePermission';
+import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
+import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import RentalCheckHistory from './equipment/RentalCheckHistory';
-import { useSavedRentalChecks } from '@/src/hooks/useEquipmentAvailability';
 import RentalPanel from '@/src/components/procurement/RentalPanel';
-import { mayDecideRoutedApproval, approvalRouteNote } from '@/src/lib/procurement/approvalRoute';
+import { mayDecideRoutedApproval, approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
 import { waitingForText } from '@/src/lib/approvals/waitingFor';
 import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useAuth } from '@/src/auth/useAuth';
-import { ProcurementDetailsTab, ProcurementItemsTab, ProcurementQuotesTab } from './procurement/ProcurementDetailTabs';
+import { ProcurementDetailsTab, ProcurementItemsTab, ProcurementQuotesTab, type ItemsTabProps } from './procurement/ProcurementDetailTabs';
 import { LinePlanPanel } from './procurement/LinePlanPanel';
 import { OrderReceivingProgress } from './stock/OrderReceivingProgress';
 import { procurementAttachTargets, procurementDetailRows, procurementTabs, tabFromParam, type ProcTab } from './procurement/procurementDetailView';
@@ -64,7 +64,7 @@ import { OdooCaseStatus } from './procurement/OdooCaseStatus';
 import { useProcurementGates } from '@/src/hooks/useProcurementGates';
 import { usePurchaseOrderSettings } from '@/src/hooks/usePurchaseOrderSettings';
 import { itemsNetTotal } from '@/src/lib/itemsNet';
-import { purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
+import { hasPayableBill, invoicedById, purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
 import { formatCurrency } from '@/src/lib/format';
 import { recordableFirstKinds } from './procurement/firstDocument';
 import { useLinkedErpDocuments } from '@/src/hooks/useErpPurchaseLinks';
@@ -141,6 +141,16 @@ const TimelineWithReadableOrders: React.FC<TimelineWithOrdersProps & { records: 
   return <ProcurementTimeline {...props} workOrderLinks={workOrderLinks} />;
 };
 
+/**
+ * The Items tab with the stock list that names its lines. The list is read only while it is used: a line can be edited
+ * (the standard-item picker) or a line already names a stock item (its code shows under the name). An ERP-owned catalogue never uses it.
+ */
+const ItemsTabWithStock: React.FC<Omit<ItemsTabProps, 'stockItems'>> = (props) => {
+  const needed = !props.erpItems.connected && (props.canEditItems || props.p.items.some((item) => item.stock_item_id));
+  const stockItems = useStockItems(true, { enabled: needed });
+  return <ProcurementItemsTab {...props} stockItems={(stockItems.data ?? []).map((item) => ({ id: item.id, code: item.code, name: item.name, archived: Boolean(item.archived_at) }))} />;
+};
+
 const ProcurementDetails: React.FC = () => {
   const { t } = useTranslation(['common', 'waitingList', 'walkMoney', 'procurement']);
   const { procurementId, tab: tabParam } = useParams<{ procurementId: string; tab?: string }>();
@@ -149,11 +159,12 @@ const ProcurementDetails: React.FC = () => {
   // ADR-0016: write affordances gate on the REAL JWT role (not the impersonated
   // effectiveRole) so the buttons shown match what the RPC will actually honor.
   const { realRole, effectiveRole } = useEffectiveRole();
+  const ownProjectsOnly = listsOwnProjectsOnly(realRole, useBuiltInRoleKey());
+  // The Operational Manager (2911) reads every project's procurement, read-only unless they are otherwise in scope.
+  const overseesProjects = realRole === 'Project Manager' && !ownProjectsOnly;
   const may = usePermission();
-  // The warning needs only the route id. Start it beside the purchase read,
-  // rather than waiting for the purchase and its invoice sections to render.
-  useSavedRentalChecks(undefined, may('transition', 'equipmentAvailability') ? procurementId : undefined);
-  const mayReadAllCases = usePurchaseCaseRead();
+  // The case-read answer only lets an Engineer or a Project Manager inspect a record outside their own scope; every other role is in scope already.
+  const mayReadAllCases = usePurchaseCaseRead(realRole === 'Engineer' || realRole === 'Project Manager');
   // roles-that-decide FR-RTD-009: the database gate says whether this person orders by built-in role (view-as never widens it).
   const mayOrderByRole = useMayOrderPurchases() && realRole === effectiveRole;
   const { currentUser } = useAuth();
@@ -164,23 +175,26 @@ const ProcurementDetails: React.FC = () => {
   const bupotId = bupotParams.get('bupot');
   const targetInvoiceId = bupotId ? bupotParams.get('bupotBill') : null;
 
-  const ownership = useDomainOwnershipMode('procurement');
+  // Only the Documents tab's Void bill action reads whether the organisation has an active ERP binding.
+  const ownership = useDomainOwnershipMode('procurement', { orgBinding: tab === 'files' && may('void', 'procurementInvoice') });
   const itemEligibility = useProcurementItemEligibility(procurementId, ownership.mode === 'external');
   const detailQuery = useProcurementDetail(procurementId);
   // An Ordered purchase is ASSIGNED to the people 1560 puts on the receipt list (an Admin, the actual requester while
   // their role may record a receipt, and this project's own PM) — not every Finance/Executive, not another project's
   // PM, and no light account (the receipt gate refuses a light caller). Only fetched while Ordered.
-  const receiptWaiting = useOperationalWaitingRoute('delivery_record', procurementId, detailQuery.data?.status === 'Ordered');
+  const orderedHere = detailQuery.data?.status === 'Ordered';
+  // The line names who the receipt waits for; the people who can record it themselves never see it, so it is not read for them.
+  const receiptWaiting = useOperationalWaitingRoute('delivery_record', procurementId, orderedHere && !(detailQuery.data?.requested_by_id === currentUser?.id || RECEIPT_ROLES.has(realRole ?? '')));
   const { label: roleLabel } = useRoleOptions();
   const linkedErpQuery = useLinkedErpDocuments(procurementId);
   const linkedDocs = linkedErpQuery.data ?? [];
-  const gates = useProcurementGates().data;
+  // The purchase rules explain a blocked first step in the Documents tab's ledger; no other tab shows them.
+  const gates = useProcurementGates(tab === 'files').data;
   const poSettingsQuery = usePurchaseOrderSettings();
   const mutations = useProcurementMutations(procurementId ?? '');
   const crud = useProcurementCrudMutations(procurementId ?? '');
   const recordMutations = useProcurementRecordMutations(procurementId ?? '');
   const erpItems = useErpItemOptions('purchase');
-  const stockItems = useStockItems(true);
   const withholding = useProcurementWithholding();
   const setBupotSelection = (slipId: string | null) => {
     const params = new URLSearchParams(location.search);
@@ -198,13 +212,6 @@ const ProcurementDetails: React.FC = () => {
   // Vendor name map for VendorQuotesTab — reuses the cached FK option list so
   // there is no extra fetch; org_id scoping is handled by RLS inside the repo.
   const maySeePrices = useMaySeePrices();
-  const vendorQuery = useVendorOptions();
-  const { data: vendorOptions } = vendorQuery;
-  const vendorReferencesReady = !vendorQuery.isPending && !vendorQuery.isError && vendorOptions !== undefined;
-  const vendorMap: Record<string, string> = React.useMemo(
-    () => Object.fromEntries((vendorOptions ?? []).map((o) => [o.value, o.label])),
-    [vendorOptions],
-  );
 
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [captureDirty, setCaptureDirty] = useState(false);
@@ -223,6 +230,14 @@ const ProcurementDetails: React.FC = () => {
   // there is no archive/delete (Cancel is a lifecycle transition, in the action zone).
   const [headerEditOpen, setHeaderEditOpen] = useState(false);
   const [vendorPickerOpen, setVendorPickerOpen] = useState(false);
+  // The supplier list serves the quotes tab, the open supplier picker and the open withholding form; no other view reads it.
+  const vendorQuery = useVendorOptions({ enabled: tab === 'quotes' || vendorPickerOpen || Boolean(withholding.recordInvoice) });
+  const { data: vendorOptions } = vendorQuery;
+  const vendorReferencesReady = !vendorQuery.isPending && !vendorQuery.isError && vendorOptions !== undefined;
+  const vendorMap: Record<string, string> = React.useMemo(
+    () => Object.fromEntries((vendorOptions ?? []).map((o) => [o.value, o.label])),
+    [vendorOptions],
+  );
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
   // O3 (AC-W3-O3): "Mark Vendor Invoiced" inline capture — open when the user
   // clicks the action so invoice details are captured BEFORE the transition fires.
@@ -244,10 +259,10 @@ const ProcurementDetails: React.FC = () => {
   useLayoutEffect(() => {
     if (!detailQuery.data) return;
     if (realRole === 'Engineer' && detailQuery.data.requested_by_id !== currentUser?.id) return;
-    if (realRole === 'Project Manager' && detailQuery.data.project?.project_manager_id !== currentUser?.id) return;
+    if (ownProjectsOnly && detailQuery.data.project?.project_manager_id !== currentUser?.id) return;
     setEntity({ type: 'procurement_case', id: detailQuery.data.id, label: detailQuery.data.title });
     return () => setEntity(undefined);
-  }, [detailQuery.data, setEntity, realRole, currentUser?.id]);
+  }, [detailQuery.data, setEntity, realRole, ownProjectsOnly, currentUser?.id]);
 
   // Arrival capture links are emitted by the procurement creation flow. Consume the
   // query once, open the existing record capture, then keep unrelated query state.
@@ -387,6 +402,8 @@ const ProcurementDetails: React.FC = () => {
 
   const p: ProcurementDetail = detailQuery.data;
   const role = realRole ?? '';
+  // 2895: marking Paid and recording a payment — Finance and Admin, never the Billing Officer job role.
+  const mayPay = INVOICE_PAY_ROLES.has(role) && may('pay', 'procurement');
   // The record's own project embed carries the manager (#2107): no second read, so no pending state to wait on.
   const managerId = p.project?.project_manager_id;
   // The requester always sees their own procurement, whatever project (or none) it sits on.
@@ -395,7 +412,9 @@ const ProcurementDetails: React.FC = () => {
   // of the organisation; money stays behind the access-level views below.
   const namedApprover = p.status === 'Requested' && Boolean(currentUser?.id && p.approvalRoute?.approvers.some((a) => a.id === currentUser.id));
   // A buyer in the ordering audience is already admitted by mayOrderByRole; only the officer's rental scope is added here.
-  const billJobScope = role === 'Engineer' && currentUser?.built_in_role === 'equipment_officer' && p.rental_from != null;
+  // 2908: the equipment manager approves a held rental bill's exception, so opens any rental purchase.
+  const billJobScope = p.rental_from != null && ((role === 'Engineer' && currentUser?.built_in_role === 'equipment_officer')
+    || (role === 'Project Manager' && currentUser?.built_in_role === 'equipment_manager'));
   const billJobRole = role === 'Engineer' && (currentUser?.built_in_role === 'buyer' || currentUser?.built_in_role === 'equipment_officer');
   const ordinaryRecordScope = namedApprover || mayOrderByRole || billJobScope || (role === 'Engineer'
     ? raisedByMe
@@ -407,7 +426,7 @@ const ProcurementDetails: React.FC = () => {
     || p.statusEvents.some((event) => event.actor_id === currentUser.id && event.from_status === 'Requested' && ['Approved', 'Rejected'].includes(event.to_status))));
   const readOnlyDecision = decidedByMe && !ordinaryRecordScope;
   const recordInScope = ordinaryRecordScope || decidedByMe;
-  const inspectionOnly = mayReadAllCases && !recordInScope;
+  const inspectionOnly = (mayReadAllCases || overseesProjects) && !recordInScope;
   if (!recordInScope && !inspectionOnly) {
     return <>
       <div data-testid="mobile-back-bar" className="hidden max-[920px]:block"><BackBar label={t('procurementDetail.backToProcurement', 'Procurement')} onBack={goBack} /></div>
@@ -417,15 +436,23 @@ const ProcurementDetails: React.FC = () => {
   const isRequester = p.requested_by_id === currentUser?.id;
   // SoD-b: a user cannot pay a request they themselves approved.
   const isApprover = !!currentUser?.id && p.approved_by_id === currentUser.id;
+  // 2912: the Project Administrator records an approved project purchase's receipt, supplier invoice and payment.
+  const stepRecord = { project_id: p.project_id, status: p.status, approved_by_id: p.approved_by_id, requested_by_id: p.requested_by_id,
+    has_bill: hasPayableBill(p.invoices), invoiced_by_id: invoicedById(p.statusEvents), viewOnly: effectiveRole !== realRole };
+  const recordsSteps = may('recordSteps', 'procurement', { record: stepRecord });
+  const recordsPayment = may('recordPayment', 'procurement', { record: stepRecord, currentUserId: currentUser?.id });
+  const invoicePays = mayPay || recordsSteps; // 2895: the Billing Officer never pays; 2912: the Project Administrator records the steps
+  const receives = isRequester || RECEIPT_ROLES.has(role) || recordsSteps;
   // D8: sort so primary → outline/success → destructive (Cancel/Reject always last)
   // #803 (FR-APR-030/031/035): routing narrows who may decide. UX only — transition_procurement enforces.
-  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, realRole === 'Admin');
+  // 2895: the Billing Officer job role never decides a purchase, whatever the route says.
+  const routeAllows = mayDecideRoutedApproval(p.approvalRoute, currentUser?.id, realRole === 'Admin') && may('approve', 'procurement');
   const routeNote =
     p.approvalRoute && !routeAllows && !isRequester
       ? approvalRouteNote(p.approvalRoute, p.budget_category, t)
       : null;
   const hasValue = purchaseHasValue(p);
-  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext));
+  const actions = readOnlyDecision ? [] : sortActions(allowedActions(p.status, role, isRequester, isApprover, t, routeAllows, (p.payments?.length ?? 0) > 0, hasValue, mayOrderByRole, p.planPurchaseContext, recordsSteps, recordsPayment, mayPay));
   const actionFor = (to: ProcurementStatus) => actions.find((action) => action.to === to);
   const stateMain = stateMainAction(p.status, actions, t);
   const transitionMainAction = stateMain?.transition;
@@ -438,7 +465,7 @@ const ProcurementDetails: React.FC = () => {
       ? t('procurementRecord:approval.withinLimit', 'Within your limit')
       // A route with no named approver says nothing rather than "Goes to" with an empty name.
       : p.approvalRoute.approvers.length > 0
-        ? t('procurementRecord:approval.goesTo', 'Goes to {{name}}', { name: p.approvalRoute.approvers.map((approver) => approver.fullName).join(' or ') })
+        ? t('procurementRecord:approval.goesTo', 'Goes to {{name}}', { name: p.approvalRoute.approvers.map((approver) => approverName(approver, t)).join(' or ') })
         : null
     : null;
   // #2695: the approver sees how much of the budget line is already used. Text, not colour; absent when the figures are
@@ -455,7 +482,7 @@ const ProcurementDetails: React.FC = () => {
   // An Ordered purchase is assigned to the actual people the database's receipt list names (the requester while their
   // role allows it, this project's own manager, an Admin) — not every Finance/Executive. The viewer who can record it
   // already has that action, so the line is for everyone else. Pending says nothing; a failed read offers a retry.
-  const canReceiveHere = isRequester || RECEIPT_ROLES.has(role);
+  const canReceiveHere = receives;
   const receiptWaitingNote = p.status === 'Ordered' && !canReceiveHere
     ? receiptWaiting.isError
       ? <button type="button" onClick={() => void receiptWaiting.refetch()} className="font-medium text-primary-text hover:underline">
@@ -465,7 +492,7 @@ const ProcurementDetails: React.FC = () => {
     : null;
   const waitingNote = p.status === 'Requested' && isRequester
     ? waitingForText({
-        names: (requestedRoute?.approvers ?? []).map((approver) => approver.fullName),
+        names: (requestedRoute?.approvers ?? []).map((approver) => approverName(approver, t)),
         role: requestedRoute?.route === 'admin' ? t('waitingList:waitingFor.roleAdmin', 'Admin')
           : requestedRoute?.route === 'org' ? t('waitingList:waitingFor.roleOrg', 'senior approver')
           : requestedRoute?.route === 'project' ? t('waitingList:waitingFor.roleProject', 'project approver')
@@ -548,7 +575,7 @@ const ProcurementDetails: React.FC = () => {
   // 0349: where payment is blocked because the billed amount exceeds the approved amount, an eligible
   // approver (the Approve role set, never the requester) may approve the higher amount. UX only — the
   // server decides eligibility from the approval route and refuses the quote selector / bill recorder.
-  const canApproveAmount = !readOnlyDecision && canApproveReject(role) && !isRequester && !p.planPurchaseContext?.isSubmitter;
+  const canApproveAmount = !readOnlyDecision && canApproveReject(role) && may('approve', 'procurement') && !isRequester && !p.planPurchaseContext?.isSubmitter;
   const currentAmountApproval = canApproveAmount && !detailQuery.isPending && !detailQuery.isFetching && !detailQuery.isError && p.paymentEligibility === 'allowed';
   const approveHigherAmount = async (amount: number) => {
     if (!currentAmountApproval) return;
@@ -570,14 +597,14 @@ const ProcurementDetails: React.FC = () => {
     />
   ) : null;
   // C3: the one line saying why "Mark as Paid" is absent — only to someone who would otherwise be offered it.
-  const paidNeedsValue = !hasValue && INVOICE_PAY_ROLES.has(role) && !isApprover
+  const paidNeedsValue = !hasValue && invoicePays && !isApprover
     && (p.status === 'Draft' || canRecordBillAtStatus(p.status))
     && ((p.payments?.length ?? 0) > 0 || p.status === 'Vendor Invoiced');
-  const gateMsg = sodGateMessage(p, role, isRequester, t)
+  const gateMsg = sodGateMessage(p, role, isRequester, t, recordsSteps)
     ?? (paidNeedsValue ? t('procurement:detail.paidNeedsValue', 'Add a line item or a document with an amount before marking this paid.') : null);
   // SoD-b teaching at Vendor Invoiced: the viewer who may release payment learns why the approver cannot, and the
   // approver who cannot pay learns who can. Display-only; the transition RPC enforces it.
-  const payerSodNote = p.status === 'Vendor Invoiced' && INVOICE_PAY_ROLES.has(role)
+  const payerSodNote = p.status === 'Vendor Invoiced' && invoicePays
     ? isApprover
       ? t('procurementRecord:sod.approverCannotPay', "Payment must be released by a different finance user. The approver can't also pay this procurement.")
       : actionFor('Paid')
@@ -596,13 +623,13 @@ const ProcurementDetails: React.FC = () => {
   // plus Admin break-glass. Finance and Executive are NOT in the GR-creation role set (0018).
   const canShowGRForm =
     !readOnlyDecision && ((p.status === 'Ordered' || p.status === 'Received') &&
-    (isRequester || RECEIPT_ROLES.has(role)));
+    (receives));
   // O3 (review): the after-form is now the RECOVERY surface — it shows only when the PR is at
   // Vendor Invoiced but NO invoice record exists yet (e.g. the inline capture's transition
   // succeeded but the invoice-create failed). On the happy path the inline capture already created
   // the VI, so `p.invoices.length > 0` hides this form — no redundant second-create.
   const canShowVIForm =
-    !readOnlyDecision && (p.status === 'Vendor Invoiced' && (p.invoices?.length ?? 0) === 0 && INVOICE_PAY_ROLES.has(role));
+    !readOnlyDecision && (p.status === 'Vendor Invoiced' && (p.invoices?.length ?? 0) === 0 && invoicePays);
 
   // Rule 13 (one-type): the record title is the only heavy text in the header — the sub-line's
   // project and supplier links render regular weight (the meta wrapper forces `[&_a]:font-normal`
@@ -628,12 +655,12 @@ const ProcurementDetails: React.FC = () => {
   const procTabs = procurementTabs(p, t, documentsCount, ledgerRows);
   // AC-IXD-PROC-005: a closed procurement (Paid, Cancelled, Rejected) takes no new documents — same rule as the Files-tab capture row.
   const isClosed = p.status === 'Paid' || p.status === 'Cancelled' || p.status === 'Rejected';
-  const canRecordVendorBill = may('create', 'procurementInvoice', { record: { viewOnly: effectiveRole !== realRole } })
-    && (role !== 'Engineer' || (currentUser?.built_in_role === 'equipment_officer' && p.rental_from != null));
+  const canRecordVendorBill = recordsSteps || (may('create', 'procurementInvoice', { record: { viewOnly: effectiveRole !== realRole } })
+    && (role !== 'Engineer' || (currentUser?.built_in_role === 'equipment_officer' && p.rental_from != null)));
   const recordKinds = isClosed || readOnlyDecision ? [] : recordableFirstKinds({
     canSource: canSource(role),
-    canReceive: isRequester || RECEIPT_ROLES.has(role),
-    canInvoicePay: INVOICE_PAY_ROLES.has(role),
+    canReceive: receives,
+    canInvoicePay: invoicePays,
     canInvoice: canRecordVendorBill,
                 canRequest: !billJobRole,
   });
@@ -785,7 +812,7 @@ const ProcurementDetails: React.FC = () => {
   if (inspectionOnly) return <FigureScope><RecordStack>
     <BackBar label={t('procurementDetail.backToProcurement', 'Procurement')} onBack={goBack} />
     <RecordHeader panelInset name={p.title} status={<ProcurementStatusPill status={p.status} />} meta={maySeePrices ? p.vendor?.name : undefined}>
-      {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} />}
+      {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
     </RecordHeader>
     <TimelineWithOrders procurement={p} ledgerRows={ledgerRows} linkedDocuments={linkedDocs} isEngineer={isEngineer} canWriteFiles={false} uploadedById={currentUserId} onFullHistory={() => setHistoryOpen((open) => !open)} />
     {historyOpen && <RecordSection title={t('procurementRecord:timeline.fullHistory', 'Full history')}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
@@ -855,7 +882,7 @@ const ProcurementDetails: React.FC = () => {
       >
         {/* The notes that speak about the header's actions sit inside the header, under its band. */}
         {headerNotes.length > 0 ? headerNotes : null}
-        {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} />}
+        {p.vendor_id && <SupplierRiskNote supplierId={p.vendor_id} supplier={p.vendor} />}
         <div><FollowUpTaskButton type="procurement" recordId={p.id} projectId={p.project_id} defaultName={p.po_number ?? p.pr_number ?? p.title} finished={p.status === 'Paid' || p.status === 'Cancelled'} /></div>
       </RecordHeader>
 
@@ -885,7 +912,8 @@ const ProcurementDetails: React.FC = () => {
       )}
       </div>
 
-      {may('transition', 'equipmentAvailability') && <RentalCheckHistory procurementId={p.id} />}
+      {/* A saved rental check is found through a supplier invoice of this purchase, so with none there is nothing to read. */}
+      {may('transition', 'equipmentAvailability') && p.invoices.length > 0 && <RentalCheckHistory procurementId={p.id} />}
       {/* #2697: type, rental period, extension links and the guided extend step. Mounted only on a typed purchase, so an organisation
           without purchase types renders exactly what it did before. */}
       {p.purchase_type_id && (
@@ -926,7 +954,7 @@ const ProcurementDetails: React.FC = () => {
           {historyOpen && <RecordSection data-testid="procurement-full-history" title={t('procurementRecord:timeline.fullHistory', 'Full history')} actions={<Button variant="outline" size="sm" onClick={() => setHistoryOpen(false)}>{t('procurementRecord:close', 'Close')}</Button>}><RecordHistory entityType="procurement" entityId={p.id} includeChildren /></RecordSection>}
         </RecordStack>}
 
-        {tab === 'items' && <RecordStack><ProcurementItemsTab readOnly={readOnlyDecision} p={p} stockItems={(stockItems.data ?? []).map((item) => ({ id: item.id, code: item.code, name: item.name, archived: Boolean(item.archived_at) }))} ownership={ownership} ownershipReady={ownershipReady} casePushInFlight={casePushInFlight} canEditItems={canEditItems} canEditItemValues={canEditItemValues} itemEligibility={itemEligibility} erpItems={erpItems} crud={crud} onMutationError={onMutationError} currentUserId={currentUserId} managerId={managerId} /><OrderReceivingProgress orderId={primaryPo?.id} />
+        {tab === 'items' && <RecordStack><ItemsTabWithStock readOnly={readOnlyDecision} p={p} ownership={ownership} ownershipReady={ownershipReady} casePushInFlight={casePushInFlight} canEditItems={canEditItems} canEditItemValues={canEditItemValues} itemEligibility={itemEligibility} erpItems={erpItems} crud={crud} onMutationError={onMutationError} currentUserId={currentUserId} managerId={managerId} /><OrderReceivingProgress orderId={primaryPo?.id} />
           {/* One table for when and for what each line is needed (category, needed-by, work order), under the money table. */}
           <LinePlanPanel procurementId={p.id} items={p.items} projectId={p.project_id} requestWorkOrderId={p.work_order_id}
             planningEditable={canEditItems && canEditItemValues}
@@ -968,8 +996,8 @@ const ProcurementDetails: React.FC = () => {
               isApprover={isApprover}
               firstDocumentKinds={readOnlyDecision ? [] : recordableFirstKinds({
                 canSource: canSource(role),
-                canReceive: isRequester || RECEIPT_ROLES.has(role),
-                canInvoicePay: INVOICE_PAY_ROLES.has(role),
+                canReceive: receives,
+                canInvoicePay: invoicePays,
                 canInvoice: canRecordVendorBill,
                 canRequest: !billJobRole,
               })}
@@ -1111,6 +1139,7 @@ const ProcurementDetails: React.FC = () => {
       {bupotId && <VendorWithholdingSlipDetails
         slipId={bupotId}
         canWrite={!readOnlyDecision && may('edit', 'vendorWithholdingSlip', { record: { viewOnly: effectiveRole !== realRole } })}
+        canVoid={!readOnlyDecision && may('archive', 'vendorWithholdingSlip', { record: { viewOnly: effectiveRole !== realRole } })}
         onClose={() => setBupotSelection(null)}
         suppressArrivalFocus={Boolean(targetInvoiceId)}
         onOpenProcurement={(id, slipId, invoiceId) => {

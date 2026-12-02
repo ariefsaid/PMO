@@ -29,6 +29,8 @@ export interface StockDocumentInput {
   procurementId?: string;
   reason?: string;
   note?: string;
+  /** A count's client form number (#3140); an empty string clears it on a draft save. */
+  externalRef?: string;
   occurredOn?: string;
   lines: StockLineInput[];
 }
@@ -37,7 +39,7 @@ const defined = (o: Record<string, unknown>): Record<string, string | null> =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Record<string, string | null>;
 const header = (i: StockDocumentInput) => defined({
   kind: i.kind, warehouse_id: i.warehouseId, to_warehouse_id: i.toWarehouseId, project_id: i.projectId,
-  work_order_id: i.workOrderId, procurement_id: i.procurementId, reason: i.reason, note: i.note, occurred_on: i.occurredOn,
+  work_order_id: i.workOrderId, procurement_id: i.procurementId, reason: i.reason, note: i.note, external_ref: i.externalRef, occurred_on: i.occurredOn,
 });
 const lines = (i: StockDocumentInput) => i.lines.map((l) => defined({
   item_id: l.itemId, quantity: l.quantity, unit_cost: l.unitCost, boq_item_id: l.boqItemId,
@@ -107,12 +109,12 @@ export async function cancelStockDocument(documentId: string): Promise<void> {
   if (error) throw toAppError(error);
 }
 
-const DOC_COLS = 'id, number, kind, status, revision, warehouse_id, to_warehouse_id, project_id, work_order_id, procurement_id, reason, note, occurred_on, created_by, created_at, posted_by, posted_at, cancelled_at';
+const DOC_COLS = 'id, number, kind, status, revision, warehouse_id, to_warehouse_id, project_id, work_order_id, procurement_id, reason, note, external_ref, occurred_on, created_by, created_at, posted_by, posted_at, cancelled_at';
 const DOC_LIST_SELECT = `${DOC_COLS}, warehouse:stock_warehouses!warehouse_id(code,name), to_warehouse:stock_warehouses!to_warehouse_id(code,name), project:projects(name), author:profiles!created_by(full_name)`;
 
 export interface StockDocumentListRow {
   id: string; number: string; kind: StockDocumentKind; status: StockDocumentStatus; revision: number;
-  warehouse_id: string; to_warehouse_id: string | null; project_id: string | null; work_order_id?: string | null; occurred_on: string; created_by: string; created_at: string;
+  warehouse_id: string; to_warehouse_id: string | null; project_id: string | null; work_order_id?: string | null; external_ref?: string | null; occurred_on: string; created_by: string; created_at: string;
   warehouse: { code: string; name: string } | null; to_warehouse: { code: string; name: string } | null;
   project: { name: string } | null; author: { full_name: string } | null;
 }
@@ -157,13 +159,15 @@ export interface StockDocumentLine {
 }
 export interface StockDocumentDetail extends StockDocumentListRow {
   procurement_id: string | null; reason: string | null; note: string | null; posted_by: string | null; posted_at: string | null; cancelled_at: string | null;
+  /** The work order the document names, read with the document (RLS decides; null when absent or unreadable): the record page needs only its number and title. */
+  work_order?: { id: string; wo_number: string | null; title: string } | null;
   lines: StockDocumentLine[];
 }
 const LINE_SELECT = 'stock_document_lines(id, line_no, item_id, quantity, counted_quantity, expected_quantity, direction, boq_item_id, source_line_id, qty_rejected, reject_note, item:stock_items(code,name,tag:stock_tags(name),unit:stock_units(code,whole_only)))';
 const dec = (v: unknown) => (v === null || v === undefined ? null : String(v));
 
 export async function getStockDocument(id: string): Promise<StockDocumentDetail | null> {
-  const { data, error } = await supabase.from('stock_documents').select(`${DOC_LIST_SELECT}, ${LINE_SELECT}`).eq('id', id).maybeSingle();
+  const { data, error } = await supabase.from('stock_documents').select(`${DOC_LIST_SELECT}, work_order:work_orders!work_order_id(id,wo_number,title), ${LINE_SELECT}`).eq('id', id).maybeSingle();
   if (error) throw toAppError(error);
   if (!data) return null;
   const { stock_document_lines: ls, ...doc } = data as unknown as StockDocumentDetail & { stock_document_lines: StockDocumentLine[] };

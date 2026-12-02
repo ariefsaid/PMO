@@ -121,9 +121,9 @@ never write app code yourself — you delegate and **verify**.
 
 Inside a **signed milestone brief** the Director chains these **without pausing at issue boundaries**;
 the owner reviews at milestone boundaries. Unsigned ad-hoc issues keep the classic per-issue checkpoint.
-Either way the Director still owns the binding gates before ship (CI green on every PR — the full
-suite runs there — mutation checks, rendered verification) — **the ADW's green is the factory's inner
-loop, not a phase gate.**
+Either way the Director still owns the binding gates before ship (the `docs/ci-push-rules.md` proof before the
+push, then CI green on every PR — the full suite runs there; CI confirms, it does not discover — mutation
+checks, rendered verification) — **the ADW's green is the factory's inner loop, not a phase gate.**
 
 **Parallelism** is a separate axis from routing: several ADWs can run at once (each in its own worktree,
 DB work under `scripts/with-db-lock.sh`). The owner may still *explicitly* opt into a **parallel push** (a transient burst, e.g. to

@@ -90,7 +90,8 @@ select is(pg_temp.err('a2', $$select set_boq_item_discipline('25150000-0000-0000
 select is(pg_temp.err('a7', $$select wo_revenue_plan_set_day('25150000-0000-0000-0000-000000000031', current_date, 1)$$), '42501 WRP_ROLE', 'AC-SR-001 unrelated Engineer still refused');
 select is(pg_temp.err('b2', $$select wo_revenue_plan_set_day('25150000-0000-0000-0000-000000000031', current_date, 1)$$), '42501 LIGHT_ACCOUNT', 'AC-SR-001 field account refused');
 select is(pg_temp.err('b9', $$select wo_revenue_plan_set_day('25150000-0000-0000-0000-000000000031', current_date, 1)$$), 'P0002 work order not found', 'AC-SR-001 other organisation refused');
-select is(pg_temp.err('a6', $$select wo_daily_target_vs_actual('25150000-0000-0000-0000-000000000031')$$), '42501 WDT_ROLE', 'AC-SR-003 no other daily-target read is widened');
+-- 2905: the work order's daily target read takes the plan read's test, so the Planner reads it; the project one stays closed (2519).
+select is(pg_temp.err('a6', $$select wo_daily_target_vs_actual('25150000-0000-0000-0000-000000000031')$$), 'ok', 'AC-SR-003 the Planner reads the work order''s daily targets (2905)');
 -- AC-SR-002: only work-order placement, never worker membership.
 select is(pg_temp.err('a6', $$update work_order_crews set valid_to=current_date+7 where work_order_id='25150000-0000-0000-0000-000000000031'$$), 'ok', 'AC-SR-002 Planner ends a crew placement');
 select is((select valid_to from work_order_crews where work_order_id='25150000-0000-0000-0000-000000000031'), current_date+7, 'AC-SR-002 placement edit persists');

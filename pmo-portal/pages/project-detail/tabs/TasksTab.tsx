@@ -42,6 +42,7 @@ import TaskGroupsPanel from './TaskGroupsPanel';
 import { useProjectTaskColumns } from './TaskList';
 import TaskRecordDrawer from './TaskRecordDrawer';
 import TasksToolbar from './TasksToolbar';
+import CreateFromTemplateDialog from './CreateFromTemplateDialog';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { ViewMode, TaskScope, BulkAction, GroupMode } from './taskViewModel';
 
@@ -89,7 +90,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const orgToday = useOrgToday();
   const today = organizationDay ?? orgToday;
   const { toast } = useToast();
-  const { data, isPending, isError, refetch } = useTasks(projectId);
+  const { data, isPending, isError, refetch, related } = useTasks(projectId, { tab: true });
   useEffect(() => {
     onCountChange?.(isPending || isError || data == null ? null : data.length);
   }, [data, isError, isPending, onCountChange]);
@@ -102,11 +103,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const updateAsync = update.mutateAsync;
   const archiveAsync = archive.mutateAsync;
   const { data: milestones } = useMilestones(projectId);
-  const { data: taskGroupRows } = useTaskGroups(projectId);
+  const { data: cachedTaskGroups } = useTaskGroups(projectId, false);
+  const taskGroupRows = related?.groups ?? cachedTaskGroups;
   // #2679: the group manager stays out of the tab until the project has a group or a manager asks for it from the menu.
   const [groupsRequested, setGroupsRequested] = useState(false);
   const activeTaskGroups = useMemo(() => (taskGroupRows ?? []).filter((g) => !g.archived_at), [taskGroupRows]);
-  const { data: workOrders } = useProjectWorkOrders(projectId);
+  const { data: cachedWorkOrders } = useProjectWorkOrders(projectId, false);
+  const workOrders = related?.orders ?? cachedWorkOrders;
   // One label per work order, shared by the filter and the group-by-work-order sections (#3192).
   const workOrderLabels = useMemo(() => new Map((workOrders ?? []).map((w) => [w.id, w.wo_number ? `${w.wo_number} · ${w.title}` : w.title])), [workOrders]);
   // #2531: the work-order link and proof flag are structure edits (migration 0991 refuses any other writer).
@@ -179,6 +182,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   }, [searchParams, setSearchParams]);
   // defaultMilestoneId / defaultTaskGroupId — pre-populated when clicking "Add task" within a section;
   // addSubtask opens the task's form with one subtask row ready (#2807).
+  const [fromTemplate, setFromTemplate] = useState(false);
   const [formTarget, setFormTarget] = useState<{ task: TaskWithRefs | null; defaultMilestoneId?: string | null; defaultTaskGroupId?: string | null; addSubtask?: boolean } | null>(null);
   const [moveTarget, setMoveTarget] = useState<TaskWithRefs | null>(null);
   const [newGrouping, setNewGrouping] = useState<'group' | 'phase' | null>(null);
@@ -471,8 +475,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // across unrelated re-renders and the memoised tables bail out.
   // JOB-F17: the source-issue read is one per page; the Map itself is the read's cached result, so its
   // identity changes only when a refetch lands.
-  const sourceIssues = useTaskSourceIssues(all.map((task) => task.id));
-  const sourceIssueMap = useMemo(() => sourceIssues.data ?? new Map<string, string>(), [sourceIssues.data]);
+  // The tab read already carries each task's source issue; the by-ids read stays only for a tab read that did not arrive.
+  const tabSourceIssues = related?.sourceIssues;
+  const sourceIssues = useTaskSourceIssues(tabSourceIssues ? [] : all.map((task) => task.id));
+  const sourceIssueMap = useMemo(() => tabSourceIssues ?? sourceIssues.data ?? new Map<string, string>(), [tabSourceIssues, sourceIssues.data]);
   const taskColumnDeps = useMemo(() => ({
     today,
     highlightedTaskId,
@@ -583,6 +589,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         onManageTaskGroups={may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
         canCreate={canCreate}
         onNewTask={() => setFormTarget({ task: null })}
+        onCreateFromTemplate={routeKnown && may('apply', 'taskTemplate') ? () => setFromTemplate(true) : undefined}
         onNewGroup={may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
         onNewPhase={may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
         scope={scope}
@@ -771,6 +778,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       />
 
       {/* Create / edit modal */}
+      {fromTemplate && <CreateFromTemplateDialog projectId={projectId} onClose={() => setFromTemplate(false)} />}
       {formTarget && (formTarget.task ? canEditTask(formTarget.task) : canCreate) && (
         <TaskFormModal
           key={formTarget.task?.id ?? 'new'}
@@ -785,6 +793,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           workOrders={workOrders ?? []}
           canStructure={canStructure && !externallyOwned}
           canLinkWorkOrder={may('linkWorkOrder', 'task') && !externallyOwned}
+          canRequireProof={may('requireProof', 'task') && !externallyOwned}
           pendingPushState={
             formTarget.task && externallyOwned
               ? (pendingPushByTask[formTarget.task.id] ?? IDLE_PENDING_PUSH)

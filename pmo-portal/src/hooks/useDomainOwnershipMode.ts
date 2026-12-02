@@ -5,7 +5,8 @@ import { repositories } from '@/src/lib/repositories';
 import { isOwnershipCacheSynced, routeDomainWrite, subscribeOwnershipCache } from '@/src/lib/adapterSeam/ownershipCache';
 import { useExternalDomainOwnership } from './useExternalDomainOwnership';
 
-export function useDomainOwnershipMode(domain: string) {
+/** `orgBinding: false` skips the organisation's binding read for a screen that never acts on `orgBound` (it then stays null, as while unknown). */
+export function useDomainOwnershipMode(domain: string, opts?: { orgBinding?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
   const ownership = useExternalDomainOwnership();
   const bindings = useQuery({
@@ -18,7 +19,7 @@ export function useDomainOwnershipMode(domain: string) {
   const orgBindings = useQuery({
     queryKey: ['integrations', 'bindings', orgId],
     queryFn: () => repositories.integrations.listBindings(orgId!),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && opts?.orgBinding !== false,
   });
   const orgBound = orgBindings.data ? orgBindings.data.some((b) => b.status === 'active') : null;
   const route = useSyncExternalStore(subscribeOwnershipCache,

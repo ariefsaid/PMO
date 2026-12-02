@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   listEquipmentProofs: vi.fn(), setStatusBulk: vi.fn(), addProof: vi.fn(), uploadProof: vi.fn(), getMetrics: vi.fn(), listLatestStatusDays: vi.fn(),
-  listStatusDays: vi.fn(), listDowntimeFlags: vi.fn(), listRentalTerms: vi.fn(), saveRentalTerm: vi.fn(),
+  listDowntimeFlags: vi.fn(), listRentalTerms: vi.fn(), saveRentalTerm: vi.fn(),
   setOwnership: vi.fn(), changeRentalRate: vi.fn(), setWorkingHours: vi.fn(), rentalCheck: vi.fn(),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { org_id: 'org-a' } }) }));

@@ -34,8 +34,11 @@ set -m
 # them — CLI log "Env name cannot start with SUPABASE_") — merged into one env file with the
 # developer's optional .env.local, whose lines come LAST so a developer-set value wins under
 # godotenv's last-wins parsing. The merged file lives in mktemp and is never printed.
+# Slot parity (test box, #3218): PMO_E2E_SUPABASE_PORT retargets this issuer pin and the health
+# gate below at that slot's stack port; unset = the classic 54321 (slot 1 / any Mac).
+API_PORT="${PMO_E2E_SUPABASE_PORT:-54321}"
 MERGED_ENV_FILE=$(mktemp)
-echo "EDGE_JWT_ISSUER=http://127.0.0.1:54321/auth/v1" > "$MERGED_ENV_FILE"
+echo "EDGE_JWT_ISSUER=http://127.0.0.1:${API_PORT}/auth/v1" > "$MERGED_ENV_FILE"
 # Local ERPNext bench allowance (#1318): the bench is plain http on a Docker host, which the shared
 # ERP host guard refuses. This flag lets the served functions reach ONLY the listed bench origins
 # (ERPNEXT_LOCAL_BENCH_ORIGINS, default http://host.docker.internal:8080,http://localhost:8080), and
@@ -94,14 +97,14 @@ trap 'cleanup; exit 129' HUP
 
 # 2. health gate (60x2s)
 for i in $(seq 1 60); do
-  curl -sf http://localhost:54321/functions/v1/health >/dev/null && break || { sleep 2; }
+  curl -sf "http://localhost:${API_PORT}/functions/v1/health" >/dev/null && break || { sleep 2; }
   if [ "$i" = 60 ]; then
     echo "functions did not become healthy"
     cat /tmp/functions-serve.log
     exit 1
   fi
 done
-export SUPABASE_FUNCTIONS_URL=http://localhost:54321
+export SUPABASE_FUNCTIONS_URL="http://localhost:${API_PORT}"
 
 # 3. run the caller's command (passed after --, or directly)
 if [ "${1:-}" = "--" ]; then

@@ -7,6 +7,7 @@ import { createClient } from '@supabase/supabase-js';
 import { constantTimeBearerEquals } from '../_shared/constantTimeBearerEquals.ts';
 import { ODOO_SWEEP_TICK_TIME_BUDGET_MS, sweepOdooOrg } from '../_shared/odooSweep.ts';
 import { serveWithErrorReporting } from '../_shared/serveWithErrorReporting.ts';
+import { withJobRun, type JobSummary } from '../_shared/jobRun.ts';
 
 export const ODOO_SWEEP_SECRET_ENV = 'ODOO_SWEEP_SECRET';
 export const testSupabaseOptions = { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } };
@@ -55,4 +56,32 @@ export async function handleOdooSweepRequest(req: Request): Promise<Response> {
   return json({ orgs: results.length, results });
 }
 
-if (import.meta.main) serveWithErrorReporting('odoo-sweep', handleOdooSweepRequest);
+/**
+ * job_run summary for the tick response (#1532 S3 freshness for odoo-sweep, spec server-telemetry.spec.md).
+ * `null` = not a tick. Zero bound orgs is `skipped`: a standalone deployment legitimately has none
+ * (ADR-0094 — the same rule as summarizeErpSweep). Every result carrying an `error` is `failed`
+ * ODOO_SWEEP_FAILED; a partial failure stays `ok` with `org_error_count` (the sustained-count alert
+ * source). `items` = the orgs whose sweep actually ran; skips (feature off, lock held, tick budget)
+ * are neither errors nor work. Held/quarantined counts come from the erp_push_outcome stream (S4).
+ */
+export function summarizeOdooSweep(body: unknown): JobSummary | null {
+  const b = body as { orgs?: unknown; results?: unknown } | null;
+  if (!b || !Array.isArray(b.results)) return null;
+  const results = b.results as Array<{ org_id: string; skipped?: string; error?: string }>;
+  const orgs = typeof b.orgs === 'number' ? b.orgs : results.length;
+  const swept = results.filter((r) => !r.skipped && !r.error).length;
+  const orgErrors = results.filter((r) => typeof r.error === 'string').length;
+  return {
+    items: swept,
+    orgCount: orgs,
+    // Every bound org erroring = the tick did nothing useful: failed, not ok. A partial failure stays
+    // ok; `org_error_count` carries it (sustained-count alert, docs/posthog-dashboards.md).
+    ...(orgs === 0 ? { skipped: true } : results.length > 0 && orgErrors === results.length ? { failedCode: 'ODOO_SWEEP_FAILED' } : {}),
+    extra: { org_error_count: orgErrors },
+  };
+}
+
+/** The SHIPPED wrapped handler: one job_run + one correlated telemetry chain per tick (withJobRun). */
+export const jobHandler = withJobRun('odoo-sweep', handleOdooSweepRequest, { summarize: summarizeOdooSweep });
+
+if (import.meta.main) serveWithErrorReporting('odoo-sweep', jobHandler);

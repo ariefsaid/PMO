@@ -2,7 +2,7 @@
 -- Migrations under test: 1410..1414. AC-DSF-001..007, 009..013, 017. (AC-DSF-008/014/018 are unit tests; 015/016 e2e.)
 begin;
 create extension if not exists pgtap;
-select plan(87);
+select plan(89);
 
 -- ── fixtures (table owner) ───────────────────────────────────────────────────────────────────────
 insert into organizations (id, name, default_currency, default_timezone) values
@@ -182,10 +182,18 @@ update safety_checklist_answers set answer = 'no' where id = (select id from saf
 -- ── submit and lock (AC-DSF-004) ────────────────────────────────────────────────────────────────────
 select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '23514', 'a checklist item answered no needs a note', 'a no without a note blocks submit');
 update safety_checklist_answers set note = 'Fixed on site' where answer = 'no';
+set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b3","role":"authenticated"}';
+select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '42501', 'not allowed to submit this safety day', 'AC-DSF-004 a non-enterer cannot submit');
+set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b7","role":"authenticated"}';
+select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '42501', 'not allowed to submit this safety day', '#3126 another organisation cannot lock the day');
+reset role; update profiles set built_in_role = 'field_user' where id = '25960000-0000-0000-0000-0000000000b8'; set local role authenticated;
+set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b8","role":"authenticated"}';
+select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '42501', null, '#3126 a field account cannot lock the day');
+-- the claim still names b8, and nobody changes their own built-in role (profiles_built_in_role_sync): clear it first
+reset role; set local request.jwt.claims = '{}'; update profiles set built_in_role = null where id = '25960000-0000-0000-0000-0000000000b8'; set local role authenticated;
 set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b4","role":"authenticated"}';
-select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '42501', 'only the author submits a safety day', 'AC-DSF-004 only the author submits');
+select lives_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '#3126 an enterer other than the starter locks the day');
 set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b2","role":"authenticated"}';
-select lives_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, 'AC-DSF-004 the author submits');
 select is((select status from safety_days where id = (select v from ids where k = 'd1')), 'locked', 'AC-DSF-004 submitting locks the day');
 
 update safety_fitness_checks set result = 'not_checked' where day_id = (select v from ids where k = 'd1');

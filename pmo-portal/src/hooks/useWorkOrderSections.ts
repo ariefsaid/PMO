@@ -5,18 +5,13 @@ import { invalidateProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsAct
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 
 /** #2576: one work order's sections with their roll-up (one row per section plus the unsectioned remainder). Keys carry org_id. */
-export function useWorkOrderSectionRollup(workOrderId: string | undefined) {
-  return useOrgQuery(['work-order-sections', workOrderId, 'rollup'], () => repo.rollup(workOrderId as string), { enabled: Boolean(workOrderId) });
+export function useWorkOrderSectionRollup(workOrderId: string | undefined, enabled = true) {
+  return useOrgQuery(['work-order-sections', workOrderId, 'rollup'], () => repo.rollup(workOrderId as string), { enabled: enabled && Boolean(workOrderId) });
 }
 
 /** Validated daily-report quantities per section (FR-WOS-016). */
-export function useWorkOrderSectionProgress(workOrderId: string | undefined) {
-  return useOrgQuery(['work-order-sections', workOrderId, 'progress'], () => repo.progress(workOrderId as string), { enabled: Boolean(workOrderId) });
-}
-
-/** The readiness roll-up (counts per readiness over live sections). */
-export function useWorkOrderSectionReadiness(workOrderId: string | undefined) {
-  return useOrgQuery(['work-order-sections', workOrderId, 'readiness'], () => repo.readiness(workOrderId as string), { enabled: Boolean(workOrderId) });
+export function useWorkOrderSectionProgress(workOrderId: string | undefined, enabled = true) {
+  return useOrgQuery(['work-order-sections', workOrderId, 'progress'], () => repo.progress(workOrderId as string), { enabled: enabled && Boolean(workOrderId) });
 }
 
 export function useSectionReadinessEvents(sectionId: string | null) {

@@ -7,7 +7,8 @@
 --   mut:dsr_validate_roles_on ....... 'AC-DRVR-002 naming roles while built-in roles are off is refused'
 --   mut:dsr_validate_org_role ....... 'AC-DRVR-003 a holder of an assigned job role validates another person''s report end-to-end'
 --   mut:dsr_queue_revenue_mask ...... 'AC-DRVR-007 dsr_validation_queue masks total_revenue for a validator without revenue permission'
---   mut:dsr_route_validate_roles .... 'AC-DRVR-008 sole-Admin author with an assigned supervisor resolves as job_roles instead of nobody'
+--   mut:dsr_route_validate_roles .... 'AC-DRVR-008 sole-Admin author with an assigned safety officer resolves as job_roles instead of nobody'
+-- 2886: the example job role is the safety officer: since 2886 a held site supervisor validates by default, so it no longer stands for an unassigned role.
 begin;
 create extension if not exists pgtap;
 select plan(29);
@@ -24,17 +25,17 @@ select ('22900000-0000-0000-0000-0000000000' || k)::uuid, 'drvr-' || k || '@exam
 
 insert into profiles (id, org_id, full_name, email, role, status, built_in_role) values
   ('22900000-0000-0000-0000-0000000000a1', '22900000-0000-0000-0000-00000000000a', 'Admin A',      'drvr-a1@example.com', 'Admin',           'active', null),
-  ('22900000-0000-0000-0000-0000000000a2', '22900000-0000-0000-0000-00000000000a', 'Supervisor A', 'drvr-a2@example.com', 'Engineer',        'active', 'site_supervisor'),
+  ('22900000-0000-0000-0000-0000000000a2', '22900000-0000-0000-0000-00000000000a', 'Safety A', 'drvr-a2@example.com', 'Engineer',        'active', 'safety_officer'),
   ('22900000-0000-0000-0000-0000000000a3', '22900000-0000-0000-0000-00000000000a', 'PCM A',        'drvr-a3@example.com', 'Project Manager', 'active', 'project_control_manager'),
   ('22900000-0000-0000-0000-0000000000a4', '22900000-0000-0000-0000-00000000000a', 'QS A',         'drvr-a4@example.com', 'Engineer',        'active', 'quantity_surveyor'),
   ('22900000-0000-0000-0000-0000000000a5', '22900000-0000-0000-0000-00000000000a', 'PM A',         'drvr-a5@example.com', 'Project Manager', 'active', null),
   ('22900000-0000-0000-0000-0000000000a6', '22900000-0000-0000-0000-00000000000a', 'Field A',      'drvr-a6@example.com', 'Engineer',        'active', 'field_user'),
   ('22900000-0000-0000-0000-0000000000a7', '22900000-0000-0000-0000-00000000000a', 'Construction A', 'drvr-a7@example.com', 'Project Manager', 'active', 'construction_manager'),
   ('22900000-0000-0000-0000-0000000000b1', '22900000-0000-0000-0000-00000000000b', 'Admin B',      'drvr-b1@example.com', 'Admin',           'active', null),
-  ('22900000-0000-0000-0000-0000000000b2', '22900000-0000-0000-0000-00000000000b', 'Supervisor B', 'drvr-b2@example.com', 'Engineer',        'active', 'site_supervisor'),
+  ('22900000-0000-0000-0000-0000000000b2', '22900000-0000-0000-0000-00000000000b', 'Safety B', 'drvr-b2@example.com', 'Engineer',        'active', 'safety_officer'),
   ('22900000-0000-0000-0000-0000000000c1', '22900000-0000-0000-0000-00000000000c', 'Admin C',      'drvr-c1@example.com', 'Admin',           'active', null),
   ('22900000-0000-0000-0000-0000000000d1', '22900000-0000-0000-0000-00000000000d', 'Sole Admin D', 'drvr-d1@example.com', 'Admin',           'active', 'administrator'),
-  ('22900000-0000-0000-0000-0000000000d2', '22900000-0000-0000-0000-00000000000d', 'Supervisor D', 'drvr-d2@example.com', 'Engineer',        'active', 'site_supervisor');
+  ('22900000-0000-0000-0000-0000000000d2', '22900000-0000-0000-0000-00000000000d', 'Safety D', 'drvr-d2@example.com', 'Engineer',        'active', 'safety_officer');
 
 insert into projects (id, org_id, name, status, currency, contract_value, tax_treatment, tax_amount, project_manager_id) values
   ('22900000-0000-0000-0000-0000000000ca', '22900000-0000-0000-0000-00000000000a', 'DRVR Proj A', 'Ongoing Project', 'IDR', 1000000, 'exclusive', 0, '22900000-0000-0000-0000-0000000000a5'),
@@ -145,27 +146,27 @@ end $$;
 select is((select daily_report_validate_roles from organizations where id = '22900000-0000-0000-0000-00000000000a'), '{}'::text[],
   'AC-DRVR-001 daily_report_validate_roles defaults to empty');
 select is(pg_temp.validate('a2', '51'), '42501 you cannot validate site reports on this project',
-  'AC-DRVR-001 a Site Supervisor does not validate by default');
+  'AC-DRVR-001 a Safety Officer does not validate by default');
 select is(pg_temp.validate('a5', '55'), 'ok',
   'AC-DRVR-001 the project''s own manager still validates a complete report by default');
 
 -- ── AC-DRVR-002: Admin-only setter, input validation, tenant isolation ────────────────────────────────────────────────────────────
-select ok(pg_temp.err('a3', $$select set_daily_report_validate_roles(array['site_supervisor'])$$) like '42501 DSR_VALIDATE_ROLE_ADMIN:%',
+select ok(pg_temp.err('a3', $$select set_daily_report_validate_roles(array['safety_officer'])$$) like '42501 DSR_VALIDATE_ROLE_ADMIN:%',
   'AC-DRVR-002 a non-Admin cannot assign daily_report_validate roles');
-select ok(pg_temp.err('a6', $$select set_daily_report_validate_roles(array['site_supervisor'])$$) like '42501 LIGHT_ACCOUNT:%',
+select ok(pg_temp.err('a6', $$select set_daily_report_validate_roles(array['safety_officer'])$$) like '42501 LIGHT_ACCOUNT:%',
   'AC-DRVR-002 a field account is refused before the Admin check');
-select ok(pg_temp.err('a1', $$update organizations set daily_report_validate_roles = array['site_supervisor'] where id = '22900000-0000-0000-0000-00000000000a'$$) like '42501 %',
+select ok(pg_temp.err('a1', $$update organizations set daily_report_validate_roles = array['safety_officer'] where id = '22900000-0000-0000-0000-00000000000a'$$) like '42501 %',
   'AC-DRVR-002 direct table update on daily_report_validate_roles is not granted to authenticated');
 select ok(pg_temp.err('a1', $$select set_daily_report_validate_roles(array['field_user'])$$) like '22023 DSR_VALIDATE_ROLE_INVALID:%',
   'AC-DRVR-002 a field role is refused');
 select ok(pg_temp.err('a1', $$select set_daily_report_validate_roles(array['not_a_role'])$$) like '22023 DSR_VALIDATE_ROLE_INVALID:%',
   'AC-DRVR-002 an unknown role key is refused');
-select ok(pg_temp.err('c1', $$select set_daily_report_validate_roles(array['site_supervisor'])$$) like 'P0001 DSR_VALIDATE_ROLE_OFF:%',
+select ok(pg_temp.err('c1', $$select set_daily_report_validate_roles(array['safety_officer'])$$) like 'P0001 DSR_VALIDATE_ROLE_OFF:%',
   'AC-DRVR-002 naming roles while built-in roles are off is refused');
 
-select is(pg_temp.err('a1', $$select set_daily_report_validate_roles(array['site_supervisor', 'site_supervisor'])$$), 'ok',
+select is(pg_temp.err('a1', $$select set_daily_report_validate_roles(array['safety_officer', 'safety_officer'])$$), 'ok',
   'AC-DRVR-002 an Admin saves deduplicated sorted validate roles for their organisation');
-select is((select daily_report_validate_roles from organizations where id = '22900000-0000-0000-0000-00000000000a'), array['site_supervisor']::text[],
+select is((select daily_report_validate_roles from organizations where id = '22900000-0000-0000-0000-00000000000a'), array['safety_officer']::text[],
   'AC-DRVR-002 the organisation stores the assigned role');
 select is((select daily_report_validate_roles from organizations where id = '22900000-0000-0000-0000-00000000000b'), '{}'::text[],
   'AC-DRVR-002 another organisation''s roles are untouched');
@@ -174,7 +175,7 @@ select is((select daily_report_validate_roles from organizations where id = '229
 select is(pg_temp.queue_revenue('a1', '51'), 500.00::numeric,
   'AC-DRVR-007 an Admin still receives the numeric total_revenue in dsr_validation_queue');
 select ok(pg_temp.queue_has('a2', '51'),
-  'AC-DRVR-007 an assigned Site Supervisor sees the submitted report in dsr_validation_queue');
+  'AC-DRVR-007 an assigned Safety Officer sees the submitted report in dsr_validation_queue');
 select is(pg_temp.queue_revenue('a2', '51'), null::numeric,
   'AC-DRVR-007 dsr_validation_queue masks total_revenue for a validator without revenue permission');
 select is(pg_temp.err('a2', $$select * from dsr_report_revenue('22900000-0000-0000-0000-000000000051')$$),
@@ -210,13 +211,13 @@ select is(pg_temp.validate('b2', '53'), '42501 you cannot validate site reports 
 -- ── AC-DRVR-008: validation route projection for assigned validator job roles ─────────────────────────────────────────────────────
 select is(pg_temp.route('d1', '54'), '{"approvers":[],"route_kind":"nobody"}'::jsonb,
   'AC-DRVR-008 before assigning a role, sole-Admin author with no PM or Finance reads as nobody');
-select is(pg_temp.err('d1', $$select set_daily_report_validate_roles(array['site_supervisor'])$$), 'ok',
-  'AC-DRVR-008 sole Admin in Org D assigns site_supervisor');
+select is(pg_temp.err('d1', $$select set_daily_report_validate_roles(array['safety_officer'])$$), 'ok',
+  'AC-DRVR-008 sole Admin in Org D assigns safety_officer');
 select is(pg_temp.route('d1', '54'),
-  '{"approvers":[],"route_kind":"job_roles","validate_roles":["site_supervisor"]}'::jsonb,
-  'AC-DRVR-008 sole-Admin author with an assigned supervisor resolves as job_roles instead of nobody');
+  '{"approvers":[],"route_kind":"job_roles","validate_roles":["safety_officer"]}'::jsonb,
+  'AC-DRVR-008 sole-Admin author with an assigned safety officer resolves as job_roles instead of nobody');
 select is(pg_temp.queue_waiting('d2', '54'), false,
-  'AC-DRVR-008 dsr_validation_queue marks waiting_for_validator false when an assigned supervisor is active');
+  'AC-DRVR-008 dsr_validation_queue marks waiting_for_validator false when an assigned safety officer is active');
 
 select * from finish();
 rollback;

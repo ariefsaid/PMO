@@ -75,6 +75,11 @@ vi.mock('@/src/hooks/useOrgCurrency', () => ({
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjects: () => ({ data: [{ id: 'project-1', name: 'North delivery', short_name: 'North delivery', pm: { full_name: 'Alex Rivera' } }] }) }));
 
+vi.mock('@/src/hooks/useHomeNeedsSnapshot', async () => {
+  const { homeNeedsSnapshot, homeNeedsHookFixture } = await import('@/src/test/homeNeedsSnapshot');
+  return { useHomeNeedsSnapshot: () => homeNeedsHookFixture(homeNeedsSnapshot()) };
+});
+
 import FinanceHub from './FinanceHub';
 
 function positionFixture(): FinancePosition {

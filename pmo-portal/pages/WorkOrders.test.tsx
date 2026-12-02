@@ -28,7 +28,8 @@ vi.mock('@/src/hooks/useOrgFeatures', async (importOriginal) => ({
 vi.mock('@/src/hooks/useWorkOrderProjectChoices', () => ({
   useWorkOrderProjectChoices: (enabled: boolean) => { h.choicesEnabled.push(enabled); return { isSuccess: enabled, isError: false, data: enabled ? [{ value: 'p1', label: 'Depot', currency: 'USD' }] : undefined }; },
 }));
-vi.mock('@/src/hooks/useWorkOrderLists', () => ({
+vi.mock('@/src/hooks/useWorkOrderLists', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderLists')>(),
   useWorkOrderLists: () => ({ areas: [], groups: [], liveAreas: [], liveGroups: [], hasLists: false }),
 }));
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));

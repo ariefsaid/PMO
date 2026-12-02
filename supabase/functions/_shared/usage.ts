@@ -28,6 +28,16 @@ export function clampUsageValue(x: unknown): number {
   return typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0;
 }
 
+/**
+ * A provider-reported cost, or undefined when the provider reported none (FR-AIO-003). Same
+ * numeric guard as `clampUsageValue`, but "missing" stays missing: a JSON `null` (OpenRouter can
+ * send `"cost": null`), a string, or a negative/NaN number is NOT a reported $0 price, and
+ * conflating it with one would emit `$ai_total_cost_usd: 0` and suppress PostHog's own costing.
+ */
+export function reportedCost(x: unknown): number | undefined {
+  return typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined;
+}
+
 export interface UsageDeps {
   supabase: {
     from(table: string): {

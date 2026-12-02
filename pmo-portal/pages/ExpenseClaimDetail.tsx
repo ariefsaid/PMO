@@ -6,15 +6,15 @@ import { useTranslation } from 'react-i18next';
 import { FollowUpTaskButton } from '@/src/components/tasks/FollowUpTaskButton';
 import { AccessDenied, ListState, RecordHeader, RecordStack, type PageStat, StatusPill, useToast } from '@/src/components/ui';
 import { BackBar } from '@/src/components/shell';
+import { useNearOrIdle } from '@/src/hooks/useNearViewport';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { usePermission } from '@/src/auth/usePermission';
-import { useProjectChoices } from './expenses/useProjectChoices';
+import { usePermission, useBuiltInRoleKey } from '@/src/auth/usePermission';
 import {
   useExpenseAdvanceOutstanding, useExpenseClaim, useExpenseClaimLines, useExpenseClaimMutations, useExpenseClaimRoute,
 } from '@/src/hooks/useExpenseClaims';
 import { availableExpenseActions, settlementPreview } from '@/src/lib/expenses/expenseRules';
-import { approvalRouteNote } from '@/src/lib/procurement/approvalRoute';
+import { approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -25,17 +25,23 @@ import { ExpenseReceiptsCard } from './expenses/ExpenseReceiptsCard';
 import { ExpenseAttributionCard } from './expenses/ExpenseAttributionCard';
 import { canAttributeExpenseClaim } from './expenses/canAttributeExpenseClaim';
 import { ExpensePostingNote, ExpensePostingsCard } from './expenses/ExpensePostingsCard';
-import { ExpenseClaimFormModal } from './expenses/ExpenseClaimFormModal';
-import { useOwnAdvanceOptions } from './expenses/useOwnAdvanceOptions';
+import { ExpenseClaimFormWithChoices } from './expenses/ExpenseClaimFormWithChoices';
 import { expenseKindLabel } from './expenses/expenseLabels';
 
 /** `/expenses/:claimId` (FR-EXP-063..065). Shows only the actions the server would allow; the RPCs decide. */
+/** A card under the lines: its reads start when it comes near the visible edge or once the browser is idle (#3021). */
+const WhenNear: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [ref, near] = useNearOrIdle();
+  return near ? <>{children}</> : <div ref={ref} />;
+};
+
 const ExpenseClaimDetail: React.FC = () => {
   const { t } = useTranslation();
   const { claimId } = useParams<{ claimId: string }>();
   const navigate = useNavigate();
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
+  const builtInRoleKey = useBuiltInRoleKey();
   const may = usePermission();
   const query = useExpenseClaim(claimId);
   const claim = query.data ?? null;
@@ -44,8 +50,6 @@ const ExpenseClaimDetail: React.FC = () => {
   const outstandingQuery = useExpenseAdvanceOutstanding(claim?.kind === 'advance' ? claim.id : claim?.advance_id ?? null);
   const { update, transition } = useExpenseClaimMutations();
   const { toast } = useToast();
-  const projectChoices = useProjectChoices();
-  const ownAdvances = useOwnAdvanceOptions(claim?.advance_id ?? null);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const backLabel = t('expenses.detail.back', 'Expenses');
@@ -77,6 +81,7 @@ const ExpenseClaimDetail: React.FC = () => {
     claim, userId, realRole, route, advanceOutstanding: claim.kind === 'advance' ? outstanding : null,
     // DD-IMP-7: the float's custodian (null when this float is not visible to the viewer: the ordinary rule shows, the RPC decides).
     floatCustodianId: claim.imprest_float_id ? claim.float?.custodian_id ?? null : null,
+    builtInRoleKey,
   });
   const actions = allActions;
   const canEdit = may('edit', 'expenseClaim', { currentUserId: userId, record: { claimant_id: claim.claimant_id, status: claim.status } });
@@ -99,7 +104,7 @@ const ExpenseClaimDetail: React.FC = () => {
   // The record's one finding, under the title: where the claim is and who has it next (from fields and the route the page already reads).
   const lineCount = linesQuery.data?.length ?? 0;
   const approverNames = route && route.route !== 'admin' && route.approvers.length > 0
-    ? route.approvers.map((a) => a.fullName).join(t('expenseClaims:detail.statusLine.joiner', ' or ')) : null;
+    ? route.approvers.map((a) => approverName(a, t)).join(t('expenseClaims:detail.statusLine.joiner', ' or ')) : null;
   const statusLine = claim.status === 'Draft' && !hasReturnDetails
     ? (claim.kind === 'claim' ? t('expenseClaims:detail.statusLine.draft', { defaultValue: 'Not sent yet · {{count}} lines', count: lineCount }) : t('expenseClaims:detail.statusLine.draftAdvance', 'Not sent yet'))
     : claim.status === 'Submitted' && claim.submitted_at
@@ -205,18 +210,14 @@ const ExpenseClaimDetail: React.FC = () => {
           <ExpenseLinesCard claimId={claim.id} lines={linesQuery.data ?? []} isPending={linesQuery.isPending}
             isError={linesQuery.isError} currency={claim.currency} editable={canEdit} />
         )}
-        <ExpenseAttributionCard claim={claim} canEdit={canAttributeExpenseClaim(realRole, userId, claim)} />
-        <ExpenseReceiptsCard claimId={claim.id} canWrite={canEdit} />
+        <WhenNear><ExpenseAttributionCard claim={claim} canEdit={canAttributeExpenseClaim(realRole, userId, claim)} /></WhenNear>
+        <WhenNear><ExpenseReceiptsCard claimId={claim.id} canWrite={canEdit} /></WhenNear>
         <ExpensePostingsCard claimId={claim.id} noteInHeader />
       </RecordStack>
 
       {editOpen && (
-        <ExpenseClaimFormModal
+        <ExpenseClaimFormWithChoices
           kind={claim.kind}
-          projectOptions={projectChoices.options}
-          projectLoad={projectChoices}
-          advanceOptions={ownAdvances.options}
-          advanceLoad={ownAdvances}
           initial={{
             title: claim.title, projectId: claim.project_id, budgetCategory: claim.budget_category,
             purpose: claim.purpose, amount, advanceId: claim.advance_id, imprestFloatId: claim.imprest_float_id,

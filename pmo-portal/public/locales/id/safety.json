@@ -24,6 +24,10 @@
     "title": "Catatan keselamatan"
   },
   "checklist": {
+    "allYes": "Jawab semua ya",
+    "allYesPending": "Menjawab…",
+    "allYesPartial_one": "Tidak dapat menjawab {{count}} pertanyaan. Coba lagi.",
+    "allYesPartial_other": "Tidak dapat menjawab {{count}} pertanyaan. Coba lagi.",
     "answer": {
       "no": "Tidak",
       "not_applicable": "Tidak berlaku",
@@ -115,7 +119,9 @@
     "type": "Jenis izin",
     "typeNone": "Tanpa jenis",
     "validFrom": "Berlaku dari",
-    "validTo": "Berlaku sampai"
+    "validTo": "Berlaku sampai",
+    "fromTime": "Jam mulai",
+    "toTime": "Jam selesai"
   },
   "section": {
     "empty": "Tidak ada hari keselamatan dalam 30 hari terakhir",
@@ -185,7 +191,6 @@
     "unchecked": "Belum diperiksa: {{names}}",
     "needNote": "Tulis catatan untuk jawaban Tidak lebih dulu: {{items}}",
     "errNote": "Item daftar periksa yang dijawab Tidak harus diberi catatan. Tulis catatannya, lalu kunci lagi.",
-    "errLocked": "Hari ini sudah dikunci. Muat ulang halaman.",
-    "errAuthor": "Hanya orang yang memulai hari keselamatan ini yang bisa mengunci."
+    "errLocked": "Hari ini sudah dikunci. Muat ulang halaman."
   }
 }

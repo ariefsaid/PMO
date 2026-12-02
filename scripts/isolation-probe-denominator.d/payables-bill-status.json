@@ -1,0 +1,5 @@
+{
+  "definer_functions": [
+    "payables_bill_hold(uuid[])"
+  ]
+}

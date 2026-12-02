@@ -20,7 +20,10 @@ const { master, reports, reorder } = vi.hoisted(() => ({
   reports: { onHand: vi.fn() },
   reorder: { worklist: vi.fn() },
 }));
-vi.mock('@/src/lib/repositories', () => ({ repositories: { stock: { master, reports, reorder } } }));
+vi.mock('@/src/lib/repositories', async () => {
+  const { onHandPageOver } = await import('./onHandPageDouble');
+  return { repositories: { stock: { master, reports: { ...reports, onHandPage: onHandPageOver((f) => reports.onHand(f)) }, reorder } } };
+});
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'me', org_id: 'org-1' } }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));
 let realRole: Role = 'Project Manager';
@@ -86,7 +89,7 @@ describe('R2 — on-hand filters live in the URL', () => {
     renderPage('/stock');
     await screen.findByText('CEM');
     await user.type(screen.getByLabelText('Search items'), 'cem');
-    expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=cem');
+    await vi.waitFor(() => expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?q=cem'));   // written after the typing pause
   });
 });
 

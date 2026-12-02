@@ -7,6 +7,7 @@ import {
   type SafetyDayParts,
   type SafetySummary,
 } from './safetyDay';
+import { formatNumber } from './format';
 
 const complete: SafetyDayParts = {
   status: 'locked',
@@ -87,9 +88,11 @@ describe('AC-DSF-012 deriveSafetySummaryView', () => {
 
 describe('formatSafetyMinutes', () => {
   it('uses integer minutes without float drift', () => {
-    expect(formatSafetyMinutes(1200)).toBe('20 h 0 min');
+    expect(formatSafetyMinutes(1200)).toBe('20 h');
     expect(formatSafetyMinutes(605)).toBe('10 h 5 min');
-    expect(formatSafetyMinutes(0)).toBe('0 h 0 min');
+    expect(formatSafetyMinutes(0)).toBe('0 h');
+    expect(formatSafetyMinutes(20680 * 60)).toBe(`${formatNumber(20680)} h`);
+    expect(formatSafetyMinutes(20680 * 60)).not.toBe('20680 h');
   });
 });
 

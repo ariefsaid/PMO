@@ -63,7 +63,8 @@ const IncidentDetail: React.FC = () => {
   const { realRole, effectiveRole } = useEffectiveRole();
   const files = useIncidentFiles(incidentId);
   const { data: assigneeOptions } = useAssigneeOptions();
-  const workOrders = useProjectWorkOrders(query.data?.project_id ?? '');
+  // The project's work orders name the issue's own work order; an issue with none reads no list.
+  const workOrders = useProjectWorkOrders(query.data?.work_order_id ? query.data.project_id ?? '' : '');
   // Project FK options (cached, org-scoped) resolve the linked project's display name for the
   // click-to-open link (ADR-0028). org_id is never threaded — RLS scopes the list.
   const { data: projectOptions } = useProjectOptions();

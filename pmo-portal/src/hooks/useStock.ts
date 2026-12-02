@@ -1,49 +1,67 @@
 import { useMemo } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
+import { LIST_STALE_TIME } from '@/src/lib/queryPolicies';
+import { can } from '@/src/auth/policy';
 import type { StockItemFilters, StockItemInput, StockUnitInput, StockWarehouseInput } from '@/src/lib/db/stockMaster';
 import type { StockDocumentFilters, StockDocumentInput } from '@/src/lib/db/stockDocuments';
-import type { StockLedgerFilters } from '@/src/lib/db/stockReports';
+import type { StockLedgerFilters, StockOnHandPageFilter } from '@/src/lib/db/stockReports';
 import type { MaterialAllowanceInput } from '@/src/lib/db/stockAllowances';
 
 /** Stock master data reads (#1512 S1). Every key carries the org id so the cache is tenant-scoped. */
-export function useStockUnits(includeArchived = false) {
+// One read of a master list per org, archived rows included; a screen that hides archived rows filters them here, so the
+// active and the full list never cost two reads (units, locations and the plain item list are small org-wide lists).
+const activeOnly = <T extends { archived_at: string | null }>(rows: T[]) => rows.filter((r) => !r.archived_at);
+export function useStockUnits(includeArchived = false, options?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-units', orgId, includeArchived], queryFn: () => repositories.stock.master.listUnits(includeArchived), enabled: Boolean(orgId) });
+  return useQuery({
+    queryKey: ['stock-units', orgId, 'all'], queryFn: () => repositories.stock.master.listUnits(true),
+    select: includeArchived ? undefined : activeOnly, enabled: Boolean(orgId) && (options?.enabled ?? true),
+  });
 }
 export function useStockItems(filters: boolean | StockItemFilters = false, options?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
+  const plain = typeof filters === 'boolean' || (!filters.tagId && !filters.tagIds && filters.limit === undefined);
   const f: StockItemFilters = typeof filters === 'boolean' ? { includeArchived: filters } : filters;
   return useQuery({
-    queryKey: ['stock-items', orgId, f],
-    queryFn: () => repositories.stock.master.listItems(f),
+    queryKey: plain ? ['stock-items', orgId, 'all'] : ['stock-items', orgId, f],
+    queryFn: () => repositories.stock.master.listItems(plain ? true : f),
+    select: plain && !f.includeArchived ? activeOnly : undefined,
     enabled: Boolean(orgId) && (options?.enabled ?? true),
   });
 }
-export function useStockWarehouses(includeArchived = false) {
+export function useStockWarehouses(includeArchived = false, options?: { enabled?: boolean }) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-warehouses', orgId, includeArchived], queryFn: () => repositories.stock.master.listWarehouses(includeArchived), enabled: Boolean(orgId) });
+  return useQuery({
+    queryKey: ['stock-warehouses', orgId, 'all'], queryFn: () => repositories.stock.master.listWarehouses(true),
+    select: includeArchived ? undefined : activeOnly, enabled: Boolean(orgId) && (options?.enabled ?? true),
+  });
 }
 /** #2694: stock value held per location against its recorded cover; money keys absent below rank 20. */
 export function useStockAtRisk() {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({ queryKey: ['stock-at-risk', orgId], queryFn: () => repositories.stock.reports.atRisk(), enabled: Boolean(orgId) });
 }
-export function useStockKeepers() {
+export function useStockKeepers(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-keepers', orgId], queryFn: () => repositories.stock.master.listKeepers(), enabled: Boolean(orgId) });
+  return useQuery({ queryKey: ['stock-keepers', orgId], queryFn: () => repositories.stock.master.listKeepers(), enabled: Boolean(orgId) && enabled });
 }
 
 /** The locations the signed-in person keeps (#2749). The one place `user_id === me` is read; screens ask `keeps(id)` per location or `keepsAny` for a header action. An Admin is not listed here: `can()` grants Admin on its own.
  *  2825 RR-3: plus the keeperless locations the server says the person keeps by default (stock_default_keeper: a
  *  storekeeper key holder any keeperless location; an unkeyed Engineer only their work order's keeperless site). */
-export function useMyStockLocations() {
+export function useMyStockLocations(enabled = true, opts?: { skipAdmin?: boolean }) {
+  // An Admin's rights never wait on the keeper list (can() grants Admin on its own), so a screen that says so asks no one.
+  // Off, the lists are neither read nor pending: an Admin keeps nothing here, and nothing is waited for.
   const { currentUser } = useAuth();
+  // The signed-in role, never the view-as one; the question is the policy's: who needs no keeper row to post stock documents.
+  const skip = opts?.skipAdmin === true && can('create', 'stockDocument', { realRole: currentUser?.role ?? null, builtInRoleKey: null, record: { isKeeper: false } });
+  enabled = enabled && !skip;
   const me = currentUser?.id;
   const orgId = currentUser?.org_id;
-  const keepers = useStockKeepers();
-  const defaults = useQuery({ queryKey: ['stock-default-kept', orgId, me], queryFn: () => repositories.stock.master.listMyDefaultKept(), enabled: Boolean(orgId && me) });
+  const keepers = useStockKeepers(enabled);
+  const defaults = useQuery({ queryKey: ['stock-default-kept', orgId, me], queryFn: () => repositories.stock.master.listMyDefaultKept(), enabled: enabled && Boolean(orgId && me) });
   return useMemo(() => {
     const ids = new Set((keepers.data ?? []).filter((k) => k.user_id === me).map((k) => k.warehouse_id));
     // An unreadable keeper list or default list grants no default (fail closed).
@@ -53,10 +71,30 @@ export function useMyStockLocations() {
       keeps: (id: string | null | undefined) => !!id && (ids.has(id) || byDefault.has(id)),
       keepsAny: ids.size > 0 || byDefault.size > 0,
       isError: keepers.isError,
-      isPending: keepers.isPending || defaults.isPending,
+      isPending: !skip && (keepers.isPending || defaults.isPending),
       refetch: () => { keepers.refetch(); defaults.refetch(); },
     };
-  }, [defaults, keepers, me]);
+  }, [defaults, keepers, me, skip]);
+}
+
+/** 2886: the organisation's locations that have a keeper (the send screen: a kept site's keeper sends; a destination needs a keeper). */
+export function useKeptLocations() {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['stock-kept-locations', currentUser?.org_id],
+    queryFn: () => repositories.stock.master.listKeptLocations(),
+    enabled: Boolean(currentUser?.org_id),
+  });
+}
+
+/** 2886: the site locations the signed-in site supervisor may send from (never a keeper right: posting stays with the keeper). */
+export function useMySupervisedSites() {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['stock-supervised-sites', currentUser?.org_id, currentUser?.id],
+    queryFn: () => repositories.stock.master.listMySupervisedSites(),
+    enabled: Boolean(currentUser?.org_id && currentUser?.id),
+  });
 }
 
 type MasterTable = 'stock_units' | 'stock_items' | 'stock_warehouses';
@@ -84,26 +122,37 @@ export function useStockMasterMutations() {
 }
 
 /** Active org members a warehouse keeper can be picked from (RLS scopes the org). */
-export function useStockKeeperCandidates() {
+export function useStockKeeperCandidates(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: ['org-profiles', orgId],
     queryFn: () => repositories.profile.listOrgProfiles(),
     select: (rows) => rows.filter((p) => p.status === 'active'),
     staleTime: 5 * 60_000,
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && enabled,
   });
 }
 
+/** Tag names of the tagged items. A screen that also shows the item list already has it (its rows carry their tag's name), read or
+ *  being read, so the names come from that one list; any other screen asks the narrow tagged-items read as before. */
 function useReadStockItemTags() {
   const { currentUser } = useAuth();
   const qc = useQueryClient();
-  return () => qc.fetchQuery({
-    queryKey: ['stock-tags', currentUser?.org_id, 'item-names', currentUser?.id],
-    queryFn: () => repositories.stock.master.listItemTagNames(),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+  return () => {
+    const orgId = currentUser?.org_id;
+    const itemsKey = ['stock-items', orgId, 'all'];
+    const listed = qc.getQueryState(itemsKey);
+    if (listed && (listed.data !== undefined || listed.fetchStatus === 'fetching')) {
+      return qc.fetchQuery({ queryKey: itemsKey, queryFn: () => repositories.stock.master.listItems(true), staleTime: LIST_STALE_TIME, retry: false })
+        .then((rows) => rows.flatMap((r) => (r.tag?.name ? [{ itemId: r.id, tagName: r.tag.name }] : [])));
+    }
+    return qc.fetchQuery({
+      queryKey: ['stock-tags', orgId, 'item-names', currentUser?.id],
+      queryFn: () => repositories.stock.master.listItemTagNames(),
+      staleTime: 5 * 60_000,
+      retry: false,
+    });
+  };
 }
 
 const DOC_PAGE = 50;
@@ -113,6 +162,11 @@ export function useStockOnHand(f: { warehouseId?: string; itemId?: string; inclu
   const readTags = useReadStockItemTags();
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({ queryKey: ['stock-on-hand', orgId, f], queryFn: () => repositories.stock.reports.onHand(f, readTags), enabled: Boolean(orgId) && enabled });
+}
+/** One server page of the on-hand list (2879). The previous page stays on screen while the next one loads, so paging and typing never blank the table. */
+export function useStockOnHandPage(f: StockOnHandPageFilter, enabled = true) {
+  const orgId = useAuth().currentUser?.org_id;
+  return useQuery({ queryKey: ['stock-on-hand', orgId, 'page', f], queryFn: () => repositories.stock.reports.onHandPage(f), enabled: Boolean(orgId) && enabled, placeholderData: keepPreviousData });
 }
 export function useStockLedger(f: StockLedgerFilters) {
   const readTags = useReadStockItemTags();
@@ -134,12 +188,15 @@ export function useStockDocuments(f: Omit<StockDocumentFilters, 'before' | 'limi
     getNextPageParam: (last) => (last.length < DOC_PAGE ? undefined : { createdAt: last[last.length - 1].created_at, id: last[last.length - 1].id }),
     enabled: Boolean(orgId),
   });
+  // A first page that is not full IS the whole set, so its length is the total; the count is read only when more pages exist.
   const count = useQuery({
     queryKey: ['stock-documents-count', orgId, f],
     queryFn: () => repositories.stock.documents.count(f),
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && pages.hasNextPage === true,
   });
-  return { ...pages, total: count.data, countError: count.isError, retryCount: count.refetch };
+  const loadedAll = pages.isSuccess && !pages.hasNextPage;
+  const total = count.data ?? (loadedAll ? pages.data.pages.reduce((n, page) => n + page.length, 0) : undefined);
+  return { ...pages, total, countError: count.isError, retryCount: count.refetch };
 }
 export function useStockDocumentEntries(documentId: string | undefined) {
   const orgId = useAuth().currentUser?.org_id;
@@ -173,9 +230,9 @@ export function useProjectIssueLines(projectId: string | undefined) {
   return useQuery({ queryKey: ['stock-issue-lines', orgId, projectId], queryFn: () => repositories.stock.documents.issueLines(projectId as string), enabled: Boolean(orgId && projectId) });
 }
 /** Ongoing projects: the only ones stock can be issued to (FR-STK-020). */
-export function useIssuableProjects() {
+export function useIssuableProjects(enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
-  return useQuery({ queryKey: ['stock-issuable-projects', orgId], queryFn: () => repositories.project.list({ status: 'Ongoing Project' }), enabled: Boolean(orgId) });
+  return useQuery({ queryKey: ['stock-issuable-projects', orgId], queryFn: () => repositories.project.list({ status: 'Ongoing Project' }), enabled: Boolean(orgId) && enabled });
 }
 
 /** Every mutation refreshes what a posting moves: balances, the trace, the lists, and the project's consumption (S5 key). */

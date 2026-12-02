@@ -17,6 +17,7 @@ export interface ImprestRepository {
   setCashAccount: (floatId: string, account: string) => Promise<void>;
   listFloatChanges: typeof dal.listFloatChanges;
   getRequesterRoute: typeof dal.getImprestRequesterRoute;
+  getRequesterRoutes: typeof dal.getImprestRequesterRoutes;
   listFloatClaims: typeof dal.listFloatClaims;
   listAwaitingImprest: typeof dal.listAwaitingImprest;
   getProcurementLimit: typeof dal.getProcurementLimit;

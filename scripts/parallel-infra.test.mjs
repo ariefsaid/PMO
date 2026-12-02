@@ -20,6 +20,7 @@ const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const DB_LOCK = path.join(SCRIPTS, 'with-db-lock.sh');
 const E2E_LOCAL = path.join(SCRIPTS, 'e2e-local.sh');
 const FLOCK_RUN = path.join(SCRIPTS, 'lib/flock-run.sh');
+const NET_LOCK = path.join(SCRIPTS, 'lib/net-lock.sh');
 const TEST_LOCK = path.join(SCRIPTS, 'with-test-lock.sh');
 const RENUMBER = path.join(SCRIPTS, 'renumber-migration.sh');
 
@@ -235,6 +236,7 @@ test('AC-822-002: e2e-local reuses an inherited DB lock without re-acquiring it'
       [E2E_LOCAL, path.join(scriptsDir, 'e2e-local.sh')],
       [DB_LOCK, path.join(scriptsDir, 'with-db-lock.sh')],
       [FLOCK_RUN, path.join(scriptsDir, 'lib/flock-run.sh')],
+      [NET_LOCK, path.join(scriptsDir, 'lib/net-lock.sh')],
     ];
     for (const [source, destination] of copies) {
       fs.copyFileSync(source, destination);
@@ -303,7 +305,7 @@ test('AC-822-002: e2e-local reuses an inherited DB lock without re-acquiring it'
  * AC-822-002 test above. `seedQuery` prints the preflight count ("1" = seed org present);
  * `onDbReset` runs when the script invokes `supabase db reset` (the in-hold recovery).
  */
-const spawnE2EUnderDbLock = (dir, { seedQuery, onDbReset }) => {
+const spawnE2EUnderDbLock = (dir, { seedQuery, onDbReset, args = [], npx }) => {
   const scriptsDir = path.join(dir, 'scripts');
   const fakeBin = path.join(dir, 'fake-bin');
   fs.mkdirSync(path.join(scriptsDir, 'lib'), { recursive: true });
@@ -313,6 +315,7 @@ const spawnE2EUnderDbLock = (dir, { seedQuery, onDbReset }) => {
     [E2E_LOCAL, path.join(scriptsDir, 'e2e-local.sh')],
     [DB_LOCK, path.join(scriptsDir, 'with-db-lock.sh')],
     [FLOCK_RUN, path.join(scriptsDir, 'lib/flock-run.sh')],
+    [NET_LOCK, path.join(scriptsDir, 'lib/net-lock.sh')],
   ]) {
     fs.copyFileSync(source, destination);
     fs.chmodSync(destination, 0o755);
@@ -330,10 +333,10 @@ const spawnE2EUnderDbLock = (dir, { seedQuery, onDbReset }) => {
     "printf \"SERVICE_ROLE_KEY='stub-service'\\n\"",
   ].join('\n'));
   const log = path.join(dir, 'npx.log');
-  writeCommand('npx', `printf '%s\\n' "$*" >> "\${E2E_NPX_LOG:-${log}}"`);
+  writeCommand('npx', npx ?? `printf '%s\\n' "$*" >> "\${E2E_NPX_LOG:-${log}}"`);
   // The COPIED script (like AC-822-002), so $REPO resolves to the temp checkout: the real script
   // would find the real repo's affected-e2e.mjs and import the app's node_modules.
-  return spawnSync('bash', [path.join(scriptsDir, 'with-db-lock.sh'), path.join(scriptsDir, 'e2e-local.sh')], {
+  return spawnSync('bash', [path.join(scriptsDir, 'with-db-lock.sh'), path.join(scriptsDir, 'e2e-local.sh'), ...args], {
     cwd: dir,
     env: {
       ...process.env,
@@ -552,5 +555,29 @@ test('renumber refuses when the target prefix is already taken', () => {
     const { code, stderr } = runRenumber(dir, '0050', '0051');
     assert.notEqual(code, 0);
     assert.match(stderr, /already taken/);
+  });
+});
+
+// A pass-through run whose arguments match no test in either lane must fail, not exit 0 empty (1 Dec, 62 spec names, zero run).
+test('e2e-local pass-through fails when its arguments match no tests', () => {
+  withTemp('pmo-e2e-nomatch-', (dir) => {
+    const lanes = path.join(dir, 'lanes.log');
+    const npx = `case " $* " in *" --list "*) echo "Total: 0 tests in 0 files";; *) echo "$*" >> ${lanes};; esac`;
+    const result = spawnE2EUnderDbLock(dir, { seedQuery: 'echo 1', onDbReset: '', args: ['NO-SUCH-SPEC'], npx });
+    assert.notEqual(result.status, 0, `expected failure; stdout=${result.stdout} stderr=${result.stderr}`);
+    assert.match(result.stderr, /no tests match/);
+    assert.ok(!fs.existsSync(lanes), 'no lane may run when nothing matches');
+  });
+});
+
+test('e2e-local pass-through runs both lanes when its arguments match tests', () => {
+  withTemp('pmo-e2e-match-', (dir) => {
+    const lanes = path.join(dir, 'lanes.log');
+    const npx = `case " $* " in *" --list "*) echo "Total: 3 tests in 1 file";; *) echo "$*" >> ${lanes};; esac`;
+    const result = spawnE2EUnderDbLock(dir, { seedQuery: 'echo 1', onDbReset: '', args: ['AC-X'], npx });
+    assert.equal(result.status, 0, `stdout=${result.stdout} stderr=${result.stderr}`);
+    const ran = fs.readFileSync(lanes, 'utf8');
+    assert.match(ran, /--project=chromium/);
+    assert.match(ran, /--project=serial/);
   });
 });

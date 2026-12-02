@@ -10,6 +10,10 @@ import { TaskCalendarView } from '../TaskCalendarView';
 // (same trick as WorkCalendar.test.tsx).
 let rectSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
+  // The view opens on today's month; pin "today" to November 2026 where the fixtures sit
+  // (left unpinned, the file went red on 1 Dec 2026 when the calendar opened on December).
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 10));
   HTMLElement.prototype.scrollTo = vi.fn();
   rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const ms = this.dataset.ecDay;
@@ -19,7 +23,7 @@ beforeEach(() => {
     return new DOMRect((idx % 7) * 100, Math.floor(idx / 7) * 100, 100, 100);
   });
 });
-afterEach(() => { rectSpy.mockRestore(); vi.restoreAllMocks(); });
+afterEach(() => { rectSpy.mockRestore(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 const task = {
   id: 't1', project_id: 'p1', name: 'Pour slab', status: 'To Do', assignee_id: null,

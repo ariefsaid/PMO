@@ -79,7 +79,6 @@ test('JOB-PC13 a project control manager marks the close-out certificates done a
     await svc.from('project_documents').delete().eq('project_id', projectId || '00000000-0000-0000-0000-000000000000');
     await svc.from('work_orders').delete().eq('id', woId || '00000000-0000-0000-0000-000000000000');
     await svc.from('projects').delete().eq('id', projectId || '00000000-0000-0000-0000-000000000000');
-    ok('login cleanup', await svc.from('profiles').delete().eq('id', pcm.id));
     await pcm.cleanup();
   }
 });

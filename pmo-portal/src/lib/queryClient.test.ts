@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { queryClient } from './queryClient';
+import { queryClient, retryUnlessRefused } from './queryClient';
 import {
   LIST_STALE_TIME,
   MONEY_STALE_TIME,
@@ -31,5 +31,17 @@ describe('shared query freshness defaults', () => {
       refetchOnWindowFocus: true,
       refetchInterval: SERVER_SESSION_STALE_TIME,
     });
+  });
+});
+
+describe('retry policy', () => {
+  it('never retries a refused read, retries other failures once', () => {
+    for (const err of [{ code: '42501' }, { code: 'PGRST301' }, { status: 401 }, { status: 403 }]) {
+      expect(retryUnlessRefused(0, err)).toBe(false);
+    }
+    const network = new TypeError('Failed to fetch');
+    expect(retryUnlessRefused(0, network)).toBe(true);
+    expect(retryUnlessRefused(1, network)).toBe(false);
+    expect(queryClient.getDefaultOptions().queries?.retry).toBe(retryUnlessRefused);
   });
 });

@@ -735,6 +735,17 @@ node scripts/pmo.mjs rpc reverse_opening_balance '{"p_id":"<opening id>"}'
 
 **Only for billing PMO will not also read from the accounting system:** load a work order's claimed quantity only for invoices that are not brought in from the connected ERP under that work order. If the ERP's invoices for the work order are mirrored into PMO, leave the claimed quantity at 0 and let the mirror carry them; loading both counts the billing twice. A corrected opening may follow a reversal on the same work order or location.
 
+
+**Finished work orders as past records (#3234).** A finished work order carries no opening balance; it is loaded as a past record so its sales stand against its cost. Import it from the file with `import_work_orders` (Draft, **without** contract lines), its `order_value` being its final sales value, then load its finish date and total cost. Loading closes it on that date. Its sales count as already invoiced (nothing left to invoice); its cost is a figure on the record only and never posts to stock, the ledger or a project's actual cost. Refused: an order that is not Draft, has contract lines, or already has an acceptance, claim or invoice in PMO; a future finish date; a second record.
+
+```bash
+node scripts/pmo.mjs rpc import_work_orders '{"p_project":"<uuid>","p_rows":[{"title":"<title>","client_po_number":"<SPK no.>","order_value":250000,"tax_treatment":"exclusive","tax_amount":0,"currency":"IDR"}]}'
+node scripts/pmo.mjs rpc load_work_order_history '{"p_work_order_id":"<uuid from ids>","p_closed_on":"<finish date>","p_cost":180000,"p_note":"source sheet row 7"}'
+# Reconcile: one row per finished work order with sales, cost and margin. Also on Finance → Opening balances.
+node scripts/pmo.mjs rpc work_order_history_report '{}'
+# Undo a wrong record (only while nothing has happened on the order since): it returns to Draft; correct and load again.
+node scripts/pmo.mjs rpc reverse_work_order_history '{"p_id":"<record id>"}'
+```
 ### 13. Owner-supplied material workbook load (`material load`)
 
 **Goal:** load owner-supplied material opening stage totals (planned, requested, set-aside, received, issued, returned, transferred, owner return) and verbatim evidence from a client workbook once, with preview by default and repeatable reruns (#3010, Contract v2).

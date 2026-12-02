@@ -35,6 +35,11 @@ const h = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/src/lib/db/homeNeeds", async () => {
+  const { homeNeedsSnapshot } = await import("@/src/test/homeNeedsSnapshot");
+  return { readHomeNeeds: async () => homeNeedsSnapshot({ dashboard: await h.reads.executive() }) };
+});
+
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({
   useUnbilledWorkOrders: () => ({ data: { totals: [], incompleteCount: 0 }, isPending: false, isError: false, refetch: vi.fn() }),
 }));
@@ -59,7 +64,7 @@ vi.mock('@/src/components/dashboard/restructure/useNeedsYou', async (importOrigi
   const actual = await importOriginal<typeof import('@/src/components/dashboard/restructure/useNeedsYou')>();
   return { ...actual, useNeedsYou: (...args: Parameters<typeof actual.useNeedsYou>) => {
     const result = actual.useNeedsYou(...args);
-    return h.needsSettled ? { ...result, isPending: false } : result;
+    return { ...result, isPending: !h.needsSettled };
   } };
 });
 vi.mock('@/src/hooks/useOrgSwitch', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/src/hooks/useOrgSwitch')>()), useOrgSwitch: () => ({ data: true }) }));
@@ -154,6 +159,12 @@ describe('company home reads start when a section comes near (#3180)', () => {
     // Each section already holds its place with its loading state, so the page does not jump when its reads land.
     expect(screen.getByTestId('work-orders-tile').querySelector('[data-testid="liststate-loading"]')).not.toBeNull();
     expect(screen.getByTestId('dashboard-work-in-hand').querySelector('[data-testid="liststate-loading"]')).not.toBeNull();
+  });
+
+  it('the budget review comes with the home snapshot: the same database function is not asked a second time', async () => {
+    renderHome('Finance');
+    await settle();
+    expect(names(h.reads.financeBudgetReview)).toBe(0);
   });
 
   it('a section starts its own reads when it comes near, and only its own', async () => {

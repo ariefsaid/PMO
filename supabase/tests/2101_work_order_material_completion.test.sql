@@ -32,7 +32,8 @@ insert into boq_items (id, org_id, project_id, item_code, description, unit, qua
 insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount) values
   ('26950000-0000-0000-0000-000000000401', '26950000-0000-0000-0000-00000000000a', '26950000-0000-0000-0000-0000000000c1', 'TST WO one', 'Issued', 10000, 'exclusive', 0),
   ('26950000-0000-0000-0000-000000000402', '26950000-0000-0000-0000-00000000000a', '26950000-0000-0000-0000-0000000000c1', 'TST WO two', 'Issued', 10000, 'exclusive', 0),
-  ('26950000-0000-0000-0000-000000000403', '26950000-0000-0000-0000-00000000000a', '26950000-0000-0000-0000-0000000000c2', 'TST WO other job', 'Issued', 10000, 'exclusive', 0);
+  ('26950000-0000-0000-0000-000000000403', '26950000-0000-0000-0000-00000000000a', '26950000-0000-0000-0000-0000000000c2', 'TST WO other job', 'Issued', 10000, 'exclusive', 0),
+  ('26950000-0000-0000-0000-000000000404', '26950000-0000-0000-0000-00000000000a', '26950000-0000-0000-0000-0000000000c1', 'TST WO moved then used', 'Issued', 10000, 'exclusive', 0);
 insert into stock_units (id, org_id, code, name, whole_only) values
   ('26950000-0000-0000-0000-0000000000d1', '26950000-0000-0000-0000-00000000000a', 'pc', 'Piece', false);
 insert into stock_tags (id, org_id, name, zero_cost, paper_required) values
@@ -83,6 +84,8 @@ create function public.tst_total(p_item uuid) returns text language sql security
 create function public.tst_completion_row(p_item text, p_field text) returns text language sql as $$
   select r->>p_field from jsonb_array_elements(public.get_work_order_material_completion('26950000-0000-0000-0000-000000000401')->'rows') r
    where r->>'item_code' = p_item $$;
+create function public.tst_row404(p_field text) returns text language sql as $$
+  select r->>p_field from jsonb_array_elements(public.get_work_order_material_completion('26950000-0000-0000-0000-000000000404')->'rows') r where r->>'item_code' = 'PIPE' $$;
 create function public.tst_completion_total(p_field text) returns text language sql as $$
   select r->>p_field from jsonb_array_elements(public.get_work_order_material_completion('26950000-0000-0000-0000-000000000401')->'totals') r $$;
 
@@ -154,7 +157,8 @@ alter table stock_documents disable trigger zz_cost_attribution_check;
 update stock_documents set work_order_id = '26950000-0000-0000-0000-000000000401' where id = current_setting('tst.count')::uuid;
 alter table stock_documents enable trigger zz_cost_attribution_check;
 select tst_as('26950000-0000-0000-0000-0000000000a1');
-select is(tst_completion_row('PIPE','issued'), '10', 'AC-WMC-001 the issue figure is based on the issued ledger entry');
+select is(tst_completion_row('PIPE','used'), '10', 'AC-WMC-001 the used figure is based on the issue ledger entry');
+select is(tst_completion_row('PIPE','issued'), '15', 'AC-WMC-001 issued is what reached the work order: moved in 11 less moved out 3 plus 7 net direct issue');
 select is(tst_completion_row('PIPE','returned'), '3', 'AC-WMC-001 a partial return is reported separately');
 select is(tst_completion_row('PIPE','moved_in'), '11', 'AC-WMC-001 a count gain is not double-counted as moved in');
 select is(tst_completion_row('PIPE','moved_out'), '3', 'AC-WMC-001 a location transfer is reported as moved out');
@@ -164,12 +168,14 @@ select is(tst_completion_row('FREE','moved_in'), '5', 'AC-WMC-001 the second mat
 select is(tst_completion_row('FREE','moved_out'), '0', 'AC-WMC-001 a count loss is not double-counted as a transfer out');
 select is(tst_completion_row('FREE','counted_difference'), '-1', 'AC-WMC-001 a negative count variance is reported');
 select is(tst_completion_row('FREE','balance'), '4', 'AC-WMC-001 the balance includes the count loss');
-select is(tst_completion_row('CONF','issued'), '1', 'AC-WMC-001 a work-order transfer does not count its issue half again');
+select is(tst_completion_row('CONF','used'), '1', 'AC-WMC-001 a work-order transfer does not count its issue half as used');
+select is(tst_completion_row('CONF','issued'), '2', 'AC-WMC-001 issued reads the stock balance: left 1 plus used 1');
 select is(tst_completion_row('CONF','returned'), '0', 'AC-WMC-001 a work-order transfer does not count its return half again');
 select is(tst_completion_row('CONF','moved_in'), '2', 'AC-WMC-001 the work-order item starts at its location');
 select is(tst_completion_row('CONF','moved_out'), '1', 'AC-WMC-001 a work-order transfer is counted as moved out');
 select is(tst_completion_row('CONF','balance'), '1', 'AC-WMC-001 the work-order move preserves the location balance');
-select is(tst_completion_total('issued'), '11', 'AC-WMC-002 totals add issued quantities across materials');
+select is(tst_completion_total('issued'), '22', 'AC-WMC-002 totals add issued quantities across materials');
+select is(tst_completion_total('used'), '11', 'AC-WMC-002 totals add used quantities across materials');
 select is(tst_completion_total('returned'), '3', 'AC-WMC-002 totals add returned quantities across materials');
 select is(tst_completion_total('moved_in'), '18', 'AC-WMC-002 totals add moved-in quantities across materials');
 select is(tst_completion_total('moved_out'), '4', 'AC-WMC-002 totals add moved-out quantities across materials');
@@ -177,6 +183,29 @@ select is(tst_completion_total('counted_difference'), '0', 'AC-WMC-002 totals ad
 select is(tst_completion_total('balance'), '14', 'AC-WMC-002 totals add material balances');
 select is((get_work_order_material_completion('26950000-0000-0000-0000-000000000401')->'value_totals'->>'returned'), '12.00', 'AC-WMC-003 the returned value follows its issue');
 select is((get_work_order_material_completion('26950000-0000-0000-0000-000000000401')->'value_totals'->>'balance'), '36.00', 'AC-WMC-003 the site balance value reflects the count and movements');
+-- Moved to the work order's site store, then part used: issued is what was moved, used what was consumed, left what remains (never negative).
+select tst_as('26950000-0000-0000-0000-0000000000a1');
+select set_config('tst.m404', tst_xfer('26950000-0000-0000-0000-000000002001','26950000-0000-0000-0000-000000002002','26950000-0000-0000-0000-000000001001',6)::text, false);
+reset role;
+update stock_documents set work_order_id = '26950000-0000-0000-0000-000000000404' where id = current_setting('tst.m404')::uuid;
+select tst_as('26950000-0000-0000-0000-0000000000a1');
+select is(tst_row404('issued'), '6', 'AC-WMC-001 after a move to the site store issued shows what was moved');
+select is(tst_row404('used'), '0', 'AC-WMC-001 nothing used yet');
+select is(tst_row404('balance'), '6', 'AC-WMC-001 left is what remains at the site store');
+reset role;
+select set_config('tst.u404', create_stock_document(jsonb_build_object('kind','issue','warehouse_id','26950000-0000-0000-0000-000000002002','project_id','26950000-0000-0000-0000-0000000000c1'),
+  jsonb_build_array(jsonb_build_object('item_id','26950000-0000-0000-0000-000000001001','quantity',2,'boq_item_id','26950000-0000-0000-0000-0000000000e1')), true)::text, false);
+update stock_documents set work_order_id = '26950000-0000-0000-0000-000000000404' where id = current_setting('tst.u404')::uuid;
+select tst_as('26950000-0000-0000-0000-0000000000a1');
+select is(tst_row404('issued'), '6', 'AC-WMC-001 using material does not lower what was issued');
+select is(tst_row404('used'), '2', 'AC-WMC-001 used is what the site store issued to the work order');
+select is(tst_row404('balance'), '4', 'AC-WMC-001 left is issued less used');
+select is(get_work_order_material_completion('26950000-0000-0000-0000-000000000404')->'value_totals'->>'issued', '24.00', 'AC-WMC-003 issued value follows what was moved at its cost');
+reset role;
+select tst_as('26950000-0000-0000-0000-0000000000a4');
+select is(tst_row404('issued'), '6', 'AC-WMC-001 a member without cost access reads the same quantities');
+reset role;
+select tst_as('26950000-0000-0000-0000-0000000000a1');
 select is(jsonb_array_length(get_work_order_material_completion('26950000-0000-0000-0000-000000000403')->'rows'), 0, 'AC-WMC-001 another work order shows none of these figures');
 reset role;
 select tst_as('26950000-0000-0000-0000-0000000000a4');

@@ -8,6 +8,7 @@ Branch feat/1124d-setup · migration 2161 · proof: `supabase/tests/2161_opening
 - **FR-OBS-001** Where the reader is Admin or Finance, the system shall show every live opening balance of the organisation: stock per location and item (quantity, value at cost) and each running work order's lines (certified and claimed quantity, claimed value).
 - **FR-OBS-002** Each opening shall show the go-live date, when it was loaded and by whom.
 - **FR-OBS-003** The screen shall show reconciliation totals (stock value, certified value, already-invoiced value) per currency, never adding two currencies, and say where the loaded figures are all it can compare.
+- **FR-OBS-003a** Finished work orders loaded as past records (#3234, FR-OPB-014) shall be listed with their work order, project, finish date, sales, cost and margin, totalled per currency.
 - **FR-OBS-004** The screen is read-only; loading and reversing stay with the CLI. The page is linked from the Finance hub.
 - **FR-OBS-005** The read is a database function that refuses any role other than Admin and Finance (the stock value is cost), scopes to the caller's organisation and refuses a light account.
 - **FR-OBS-006** The screen and its read are available only after an Admin enables setup workflows for the organisation; no setting row means off.

@@ -1,6 +1,7 @@
 import { lazyWithPreload, type PreloadableLazy } from '@/src/lib/lazyWithPreload';
 import { preloadNamespaces } from '@/src/lib/i18n';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
+import { preloadAdministrationSection } from './pages/admin/panels';
 import { PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 
 export const TermsPage = lazyWithPreload(() => import('./pages/Terms'));
@@ -218,8 +219,8 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
     { path: '/administration/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration'] },
     { path: '/administration/all-settings', chunks: [AllSettingsPage] },
-    { path: '/administration/scheduled-reports', chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
-    { path: '/administration/:section', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
+    { path: '/administration/scheduled-reports', chunks: [AdministrationPage, { preload: () => preloadAdministrationSection('scheduled-reports') }], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
+    { path: '/administration/:section', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks'] },
     { path: '/administration', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
     { path: '/finance', chunks: [FinanceHubPage], namespaces: ['finance', 'financeHub'] },
     { path: '/finance/receivables', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'commonPages'] },
@@ -312,4 +313,5 @@ export function preloadForPath(pathname: string): void {
   if (!rule) return;
   if (rule.namespaces?.length) void preloadNamespaces(rule.namespaces);
   for (const chunk of rule.chunks) void chunk.preload();
+  if (rule.path === '/administration/:section') preloadAdministrationSection(normalizePath(pathname).split('/')[2]);
 }

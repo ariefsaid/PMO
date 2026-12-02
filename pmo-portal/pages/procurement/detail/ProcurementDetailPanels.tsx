@@ -19,7 +19,7 @@ import { stageDates, stageForStatus, type StageKey } from '@/src/lib/procurement
 import { computeBudgetSignal } from '@/src/lib/procurement/computeBudgetSignal';
 import { ProcurementFilesSubsection } from '../ProcurementFilesSubsection';
 import { useProcurementFilesBatch } from '@/src/hooks/useProcurementFilesBatch';
-import { procurementFileParentKey } from '@/src/lib/db/procurementFiles';
+import { procurementFileParentKey, type ProcurementFileParent } from '@/src/lib/db/procurementFiles';
 import { recordStatusLabel } from '@/src/lib/procurement/recordStatusLabel';
 import { statusLabel } from '@/src/lib/status/statusMap';
 
@@ -256,6 +256,11 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
   const requestedStartedLater = procurement.purchase_requests.length === 0 && (
     procurement.purchase_orders.length + procurement.invoices.length + procurement.payments.length + linkedDocuments.length > 0
   );
+  // #3183: a payment settles the bill with its tax, while every other figure here is before tax. Say how much of the
+  // payments the tax is, so the numbers add up on screen. Only live bills whose stated amount excludes the tax count.
+  const billTax = procurement.invoices
+    .filter((row) => !row.voided_at && row.tax_treatment === 'exclusive')
+    .reduce((sum, row) => sum + Number(row.tax_amount ?? 0), 0);
   const kinds: ProcurementMoneyKind[] = isEngineer
     ? ['requested', 'ordered']
     : ['unpaid', 'requested', 'ordered', 'invoiced', 'paid'];
@@ -323,6 +328,7 @@ export const ProcurementMoneySummary: React.FC<ProcurementMoneySummaryProps> = (
                   <p className={`${lead ? 'text-metric font-semibold' : 'text-group font-medium'} whitespace-nowrap text-foreground tabular-nums`}>
                     {formatCurrency(figure.amount ?? 0, procurement.currency)}
                   </p>
+                  {kind === 'paid' && billTax > 0 && (figure.amount ?? 0) > 0 && <p className="mt-0.5 text-control text-muted-foreground" data-testid="money-paid-tax">{t('money.paidIncludesTax', 'Includes {{tax}} tax', { tax: formatCurrency(billTax, procurement.currency) })}</p>}
                   {kind === 'unpaid' && nextDueDate && <p className={`mt-0.5 text-control ${overdueDays > 0 ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
                     {overdueDays > 0
                       ? t('money.overdue', { defaultValue: 'Overdue {{days}} days · due {{date}}', days: overdueDays, date: showDate(nextDueDate) })
@@ -382,6 +388,8 @@ export interface ProcurementTimelineProps {
   focusedRecordId?: string;
   workOrderLinks?: Record<string, { id: string; label: string }>;
 }
+
+const NO_PARENTS: readonly ProcurementFileParent[] = [];
 
 export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procurement, ledgerRows, linkedDocuments, isEngineer, canWriteFiles, canWriteRequestFiles = false, uploadedById, onFullHistory, focusedRecordId, workOrderLinks = {} }) => {
   const { t } = useTranslation('procurementRecord');
@@ -446,7 +454,10 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
     () => entries.flatMap((entry) => (entry.ledger ? [{ phase: phaseByType[entry.ledger.type], parentId: entry.ledger.recordId }] : [])),
     [entries],
   );
-  const filesBatch = useProcurementFilesBatch(procurement.id, fileParents);
+  // Closed entries read nothing: the files (and the upload destination their panel resolves) start when an entry first
+  // opens — or at once when the page opened on a focused record, whose entry is already open.
+  const [filesWanted, setFilesWanted] = useState(Boolean(focusedRecordId));
+  const filesBatch = useProcurementFilesBatch(procurement.id, filesWanted ? fileParents : NO_PARENTS);
 
   return (
     <RecordSection
@@ -480,7 +491,7 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
           <ol className="divide-y divide-border/70">
             {visible.map((entry) => (
               <li key={entry.id} id={entry.ledger ? `cost-${entry.ledger.recordId}` : undefined} data-testid="procurement-timeline-row" className="py-2.5 first:pt-0 last:pb-0">
-                <details open={Boolean(focusedRecordId && entry.ledger?.recordId === focusedRecordId) || undefined}>
+                <details open={Boolean(focusedRecordId && entry.ledger?.recordId === focusedRecordId) || undefined} onToggle={(event) => { if (event.currentTarget.open) setFilesWanted(true); }}>
                   <summary className="grid cursor-pointer list-none grid-cols-[20px_92px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring max-[640px]:grid-cols-[20px_minmax(0,1fr)_auto]">
                     <span aria-hidden="true" className={`grid size-5 place-items-center rounded-full ${entry.source === 'accounting-system' ? 'bg-violet/10 text-status-violet-text' : entry.approval ? 'bg-success/10 text-success-text' : 'bg-secondary text-secondary-foreground'}`}>
                       <Icon name={entry.icon} className="size-3.5" />
@@ -511,8 +522,11 @@ export const ProcurementTimeline: React.FC<ProcurementTimelineProps> = ({ procur
                       {entry.ledger.groupRef && <p>{t('timeline.groupRef', 'Group ref')} · {entry.ledger.groupRef}</p>}
                       {(() => {
                         const phase = phaseByType[entry.ledger.type];
+                        const canWrite = canWriteFiles || (phase === 'purchase_request' && canWriteRequestFiles);
+                        // The attach action stays mounted for a writer, as a closed entry offered it before the read cut; the reads wait for an open.
+                        if (!filesWanted && !canWrite) return null;
                         const files = filesBatch.data?.[procurementFileParentKey(phase, entry.ledger.recordId)];
-                        return <ProcurementFilesSubsection phase={phase} parentId={entry.ledger.recordId} procurementId={procurement.id} canWrite={canWriteFiles || (phase === 'purchase_request' && canWriteRequestFiles)} canRemove={canWriteFiles} uploadedById={uploadedById} files={files ?? []} loading={files === undefined && !filesBatch.isError} failed={files === null || (files === undefined && filesBatch.isError)} />;
+                        return <ProcurementFilesSubsection phase={phase} parentId={entry.ledger.recordId} procurementId={procurement.id} deferReads={!filesWanted} canWrite={canWrite} canRemove={canWriteFiles} uploadedById={uploadedById} files={files ?? []} loading={files === undefined && !filesBatch.isError} failed={files === null || (files === undefined && filesBatch.isError)} />;
                       })()}
                     </>}
                   </div>

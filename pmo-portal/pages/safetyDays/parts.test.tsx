@@ -291,6 +291,55 @@ describe('ChecklistPart', () => {
     await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c1', answer: 'yes', note: null }));
   });
 
+  it('#3127 All yes answers every question that is not yet yes, leaving the rest to change by hand', async () => {
+    const user = userEvent.setup();
+    const checklist = [
+      { id: 'c1', label: 'Harnesses inspected', position: 1, answer: null, note: null },
+      { id: 'c2', label: 'Area barricaded', position: 2, answer: 'yes' as const, note: null },
+      { id: 'c3', label: 'Permits displayed', position: 3, answer: 'no' as const, note: 'Missing' },
+    ];
+    view(<ChecklistPart detail={{ ...base, checklist }} editable />);
+    await user.click(screen.getByRole('button', { name: 'Answer all yes' }));
+    await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c1', answer: 'yes', note: null });
+    expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledWith({ id: 'c3', answer: 'yes', note: 'Missing' });
+  });
+
+  it('#3127 a read-only viewer gets no All yes button', () => {
+    view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'x', position: 1, answer: null, note: null }] }} editable={false} />);
+    expect(screen.queryByRole('button', { name: 'Answer all yes' })).not.toBeInTheDocument();
+  });
+
+  it('#3127 All yes shows its pending state and refuses clicks while an answer is in flight', async () => {
+    const user = userEvent.setup();
+    h.m.answerChecklist.isPending = true;
+    try {
+      view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'Harnesses inspected', position: 1, answer: null, note: null }] }} editable />);
+      const button = screen.getByRole('button', { name: 'Answer all yes' });
+      expect(button).toBeDisabled();
+      await user.click(button);
+      expect(h.m.answerChecklist.mutateAsync).not.toHaveBeenCalled();
+    } finally {
+      h.m.answerChecklist.isPending = false;
+    }
+  });
+
+  it('#3127 All yes answers one question at a time and reports every failure as ONE summary sentence', async () => {
+    const user = userEvent.setup();
+    h.m.answerChecklist.mutateAsync.mockRejectedValue(new Error('boom'));
+    const checklist = [
+      { id: 'c1', label: 'Harnesses inspected', position: 1, answer: null, note: null },
+      { id: 'c2', label: 'Permits displayed', position: 2, answer: null, note: null },
+    ];
+    view(<ChecklistPart detail={{ ...base, checklist }} editable />);
+    await user.click(screen.getByRole('button', { name: 'Answer all yes' }));
+    // the fan-out is sequential: the second answer starts only after the first settled
+    await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(2));
+    // ONE summary toast (its sentence renders visually and in the assertive mirror region), never one per failed answer
+    expect(await screen.findAllByText('Could not answer 2 questions. Try again.')).toHaveLength(2);
+    expect(screen.queryByText('Update failed')).not.toBeInTheDocument();
+  });
+
   it('offers a note once the answer is no, and commits it on blur', async () => {
     const user = userEvent.setup();
     view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'Harnesses inspected', position: 1, answer: 'no', note: null }] }} editable />);
@@ -324,7 +373,7 @@ describe('PermitsPart', () => {
     const user = userEvent.setup();
     view(<PermitsPart detail={base} editable />);
     await user.type(screen.getByLabelText(/^Permit number/), 'PTW-9');
-    fireEvent.change(screen.getByLabelText(/^Valid to/), { target: { value: '05:00' } });
+    fireEvent.change(screen.getByLabelText(/^To time/), { target: { value: '05:00' } });
     expect(screen.getByText('Valid-to must not be before valid-from')).toBeInTheDocument();
     expect(screen.getByTestId('safety-permit-add')).toBeDisabled();
     expect(h.m.savePermit.mutateAsync).not.toHaveBeenCalled();
@@ -341,6 +390,35 @@ describe('PermitsPart', () => {
       dayId: 'sd1', permitNumber: 'PTW-9', typeId: 'pt1', issuedBy: 'Rina',
       validFrom: new Date('2026-03-10T07:00:00').toISOString(), validTo: new Date('2026-03-10T17:00:00').toISOString(),
     }));
+  });
+
+  // #3125: a permit may run over several days — validity takes a start and an end day, each with its time.
+  it('records a permit whose validity runs over several days', async () => {
+    const user = userEvent.setup();
+    view(<PermitsPart detail={base} editable />);
+    await user.type(screen.getByLabelText(/^Permit number/), 'PTW-9');
+    const endDay = screen.getByRole('textbox', { name: /^Valid to/ });
+    await user.clear(endDay);
+    await user.type(endDay, '2026-03-13');
+    await user.tab();
+    await user.click(screen.getByTestId('safety-permit-add'));
+    await waitFor(() => expect(h.m.savePermit.mutateAsync).toHaveBeenCalledWith({
+      dayId: 'sd1', permitNumber: 'PTW-9', typeId: null, issuedBy: '',
+      validFrom: new Date('2026-03-10T07:00:00').toISOString(), validTo: new Date('2026-03-13T17:00:00').toISOString(),
+    }));
+  });
+
+  it('refuses an end day before the start day and says so', async () => {
+    const user = userEvent.setup();
+    view(<PermitsPart detail={base} editable />);
+    await user.type(screen.getByLabelText(/^Permit number/), 'PTW-9');
+    const endDay = screen.getByRole('textbox', { name: /^Valid to/ });
+    await user.clear(endDay);
+    await user.type(endDay, '2026-03-08');
+    await user.tab();
+    expect(screen.getByText('Valid-to must not be before valid-from')).toBeInTheDocument();
+    expect(screen.getByTestId('safety-permit-add')).toBeDisabled();
+    expect(h.m.savePermit.mutateAsync).not.toHaveBeenCalled();
   });
 
   it('closes and reopens a permit, and removes one', async () => {
@@ -399,4 +477,4 @@ describe('OfficerPart', () => {
 
 it("records permit wall-clock times in the organisation timezone", async () => { process.env.TZ = "UTC"; setActiveOrgTimezone("Asia/Jakarta"); view(<PermitsPart detail={base} editable />); await userEvent.type(screen.getByLabelText(/^Permit number/), "PTW-zone"); await userEvent.click(screen.getByTestId("safety-permit-add")); await waitFor(() => expect(h.m.savePermit.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({validFrom: "2026-03-10T00:00:00.000Z", validTo: "2026-03-10T10:00:00.000Z"}))); });
 
-it("refuses a permit wall-clock time skipped by daylight saving", async () => { setActiveOrgTimezone("America/New_York"); view(<PermitsPart detail={{...base, day: {...base.day, work_date: "2026-03-08"}}} editable />); await userEvent.type(screen.getByLabelText(/^Permit number/), "DST"); fireEvent.change(screen.getByLabelText(/Valid from/), {target: {value: "02:30"}}); expect(screen.getByTestId("safety-permit-add")).toBeDisabled(); expect(screen.getByText("This time does not exist in the organisation timezone")).toBeInTheDocument(); });
+it("refuses a permit wall-clock time skipped by daylight saving", async () => { setActiveOrgTimezone("America/New_York"); view(<PermitsPart detail={{...base, day: {...base.day, work_date: "2026-03-08"}}} editable />); await userEvent.type(screen.getByLabelText(/^Permit number/), "DST"); fireEvent.change(screen.getByLabelText(/From time/), {target: {value: "02:30"}}); expect(screen.getByTestId("safety-permit-add")).toBeDisabled(); expect(screen.getByText("This time does not exist in the organisation timezone")).toBeInTheDocument(); });

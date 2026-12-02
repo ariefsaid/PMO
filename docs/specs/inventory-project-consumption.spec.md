@@ -244,6 +244,8 @@ That is #1508.
 
 - **FR-STK-040 Stock on hand.** The system shall list, per warehouse and item, quantity on hand (and value for callers
   entitled to cost), filterable by warehouse, item and "below reorder level".
+  The screen reads one server page (`get_stock_on_hand_page`, 2879) with search, tag, order and the whole filtered set's summary
+  decided server-side; the "below reorder level" view still reads every balance (it merges the worklist in the browser).
 - **FR-STK-041 Trace.** The system shall list ledger entries for an item, warehouse, project, work item, document or
   date range, newest first, each showing document number and kind, actor, time, occurred date, warehouse, project and
   work item, quantity in / out, and running balance per `(item, warehouse)`. A document page shall show its lines and

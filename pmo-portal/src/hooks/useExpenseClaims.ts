@@ -8,6 +8,8 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
 import { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { expenseClaimsAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 export { expenseClaimsAwaitingKey } from './approvalsQueryKeys';
 
 /** Expense claims (#775) over the repository seam (ADR-0017). Keys carry org_id (tenant scope). */
@@ -101,14 +103,15 @@ export function useOwnExpenseAdvances() {
  */
 export function useExpenseClaimsAwaitingDecision(enabled = true) {
   const orgId = useOrgId();
+  const queryFn = useInboxQueryFn(async (): Promise<ExpenseClaimAwaiting[]> => {
+    const { rows } = await repositories.expenseClaim.list({ status: 'Submitted' });
+    const routes = await repositories.expenseClaim.routes(rows.map((r) => r.id)).catch(() => [] as ExpenseClaimRoute[]);
+    const byId = new Map(routes.map((r) => [r.claimId, r]));
+    return rows.map((claim) => ({ claim, route: byId.get(claim.id) ?? null }));
+  }, expenseClaimsAwaitingOf);
   return useQuery({
     queryKey: expenseClaimsAwaitingKey(orgId),
-    queryFn: async (): Promise<ExpenseClaimAwaiting[]> => {
-      const { rows } = await repositories.expenseClaim.list({ status: 'Submitted' });
-      const routes = await repositories.expenseClaim.routes(rows.map((r) => r.id)).catch(() => [] as ExpenseClaimRoute[]);
-      const byId = new Map(routes.map((r) => [r.claimId, r]));
-      return rows.map((claim) => ({ claim, route: byId.get(claim.id) ?? null }));
-    },
+    queryFn,
     enabled: Boolean(orgId) && enabled,
   });
 }

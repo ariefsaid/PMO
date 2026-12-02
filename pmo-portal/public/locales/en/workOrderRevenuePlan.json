@@ -97,7 +97,8 @@
     "byDay": "Each day",
     "allQuiet": "No day in {{month}} has a target, revenue or cost yet.",
     "quiet_one": "1 day with nothing on it",
-    "quiet_other": "{{count}} days with nothing on them"
+    "quiet_other": "{{count}} days with nothing on them",
+    "waiting": "Waiting for validation"
   },
   "dailyRollup": {
     "title": "Daily target, month to date",

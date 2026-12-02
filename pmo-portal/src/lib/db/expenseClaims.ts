@@ -38,6 +38,8 @@ export interface ExpenseClaimFilters {
   kind?: ExpenseKind;
   budgetCategory?: BudgetCategory;
   projectId?: string;
+  /** The claimant's own records only. */
+  claimantId?: string;
 }
 
 export interface ExpenseClaimInput {
@@ -111,6 +113,7 @@ function applyFilters<Q extends { eq: (column: string, value: string) => Q }>(q:
   if (filters.kind) out = out.eq('kind', filters.kind);
   if (filters.budgetCategory) out = out.eq('budget_category', filters.budgetCategory);
   if (filters.projectId) out = out.eq('project_id', filters.projectId);
+  if (filters.claimantId) out = out.eq('claimant_id', filters.claimantId);
   return out;
 }
 
@@ -297,7 +300,7 @@ export async function getExpenseAdvanceOutstanding(advanceId: string): Promise<n
 }
 
 interface RouteRpcRow {
-  claim_id: string; route: string; reason: string; approvers: { id: string; full_name: string }[] | null;
+  claim_id: string; route: string; reason: string; approvers: { id: string; full_name: string; for_name?: string | null }[] | null;
   request_amount: number | string; line_budget: number | string | null; line_used: number | string | null;
   is_exception: boolean | null;
 }
@@ -306,16 +309,26 @@ export async function getExpenseClaimRoutes(ids: string[]): Promise<ExpenseClaim
   if (ids.length === 0) return [];
   const { data, error } = await supabase.rpc('get_expense_claim_approval_routes', { p_ids: ids });
   if (error) throwWrite(error);
-  return ((data ?? []) as unknown as RouteRpcRow[]).map((r) => ({
+  return ((data ?? []) as unknown as RouteRpcRow[]).map(toExpenseClaimRoute);
+}
+
+function toExpenseClaimRoute(r: RouteRpcRow): ExpenseClaimRoute {
+  return {
     claimId: r.claim_id,
     route: r.route as ExpenseClaimRoute['route'],
     reason: r.reason as ExpenseClaimRoute['reason'],
-    approvers: (r.approvers ?? []).map((a) => ({ id: a.id, fullName: a.full_name })),
+    approvers: (r.approvers ?? []).map((a) => ({ id: a.id, fullName: a.full_name, forName: a.for_name ?? null })),
     requestAmount: Number(r.request_amount),
     lineBudget: r.line_budget == null ? null : Number(r.line_budget),
     lineUsed: r.line_used == null ? null : Number(r.line_used),
     isException: r.is_exception === true,
-  }));
+  };
+}
+
+/** The Approvals inbox's form of the awaiting-decision read: the claims and their route rows arrive together (`approvals_inbox()`). */
+export function expenseClaimsAwaitingFromRaw(rawClaims: unknown[], rawRoutes: unknown[]): { claim: ExpenseClaimWithRefs; route: ExpenseClaimRoute | null }[] {
+  const byId = new Map((rawRoutes as RouteRpcRow[]).map((r) => [r.claim_id, toExpenseClaimRoute(r)]));
+  return (rawClaims as ExpenseClaimWithRefs[]).map(normalizeDecision).map((claim) => ({ claim, route: byId.get(claim.id) ?? null }));
 }
 
 interface AgingRpcRow {

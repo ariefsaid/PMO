@@ -636,6 +636,7 @@ export type Database = {
       }
       approval_stand_ins: {
         Row: {
+          covers_spending: boolean
           created_at: string
           created_by: string
           delegator_id: string
@@ -648,6 +649,7 @@ export type Database = {
           starts_on: string
         }
         Insert: {
+          covers_spending?: boolean
           created_at?: string
           created_by: string
           delegator_id: string
@@ -660,6 +662,7 @@ export type Database = {
           starts_on: string
         }
         Update: {
+          covers_spending?: boolean
           created_at?: string
           created_by?: string
           delegator_id?: string
@@ -15062,35 +15065,44 @@ export type Database = {
       }
       person_clearances: {
         Row: {
-          done_on: string
+          done_on: string | null
+          expected_on: string | null
           expires_on: string | null
+          file_path: string | null
           id: string
           item_id: string
           note: string | null
           org_id: string
           person_id: string
+          reference: string | null
           updated_at: string
           updated_by: string | null
         }
         Insert: {
-          done_on: string
+          done_on?: string | null
+          expected_on?: string | null
           expires_on?: string | null
+          file_path?: string | null
           id?: string
           item_id: string
           note?: string | null
           org_id?: string
           person_id: string
+          reference?: string | null
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
-          done_on?: string
+          done_on?: string | null
+          expected_on?: string | null
           expires_on?: string | null
+          file_path?: string | null
           id?: string
           item_id?: string
           note?: string | null
           org_id?: string
           person_id?: string
+          reference?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -16634,6 +16646,7 @@ export type Database = {
           received_date: string | null
           reference: string | null
           rfq_id: string | null
+          sourced_by_id: string | null
           total_amount: number
           valid_until: string | null
           vendor_id: string
@@ -16658,6 +16671,7 @@ export type Database = {
           received_date?: string | null
           reference?: string | null
           rfq_id?: string | null
+          sourced_by_id?: string | null
           total_amount?: number
           valid_until?: string | null
           vendor_id: string
@@ -16682,6 +16696,7 @@ export type Database = {
           received_date?: string | null
           reference?: string | null
           rfq_id?: string | null
+          sourced_by_id?: string | null
           total_amount?: number
           valid_until?: string | null
           vendor_id?: string
@@ -21657,6 +21672,7 @@ export type Database = {
           created_at: string
           created_by: string
           discipline_id: string | null
+          external_ref: string | null
           id: string
           kind: string
           note: string | null
@@ -21683,6 +21699,7 @@ export type Database = {
           created_at?: string
           created_by: string
           discipline_id?: string | null
+          external_ref?: string | null
           id?: string
           kind: string
           note?: string | null
@@ -21709,6 +21726,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           discipline_id?: string | null
+          external_ref?: string | null
           id?: string
           kind?: string
           note?: string | null
@@ -22565,6 +22583,62 @@ export type Database = {
           },
           {
             foreignKeyName: "stock_transfer_lines_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transit_reconciliation"
+            referencedColumns: ["transfer_id"]
+          },
+        ]
+      }
+      stock_transfer_site_counts: {
+        Row: {
+          counted_at: string
+          counted_by: string
+          counts: Json
+          id: string
+          org_id: string
+          transfer_id: string
+        }
+        Insert: {
+          counted_at?: string
+          counted_by: string
+          counts: Json
+          id?: string
+          org_id: string
+          transfer_id: string
+        }
+        Update: {
+          counted_at?: string
+          counted_by?: string
+          counts?: Json
+          id?: string
+          org_id?: string
+          transfer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_transfer_site_counts_counted_by_fkey"
+            columns: ["counted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_site_counts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_site_counts_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transfers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_transfer_site_counts_transfer_id_fkey"
             columns: ["transfer_id"]
             isOneToOne: false
             referencedRelation: "stock_transit_reconciliation"
@@ -24082,8 +24156,14 @@ export type Database = {
           milestone_id: string | null
           name: string
           org_id: string
+          procurement_id: string | null
+          progress_claim_id: string | null
           project_id: string
           sort_order: number
+          source_record_id: string | null
+          source_template_id: string | null
+          source_template_name: string | null
+          work_order_id: string | null
         }
         Insert: {
           archived_at?: string | null
@@ -24092,8 +24172,14 @@ export type Database = {
           milestone_id?: string | null
           name: string
           org_id?: string
+          procurement_id?: string | null
+          progress_claim_id?: string | null
           project_id: string
           sort_order?: number
+          source_record_id?: string | null
+          source_template_id?: string | null
+          source_template_name?: string | null
+          work_order_id?: string | null
         }
         Update: {
           archived_at?: string | null
@@ -24102,8 +24188,14 @@ export type Database = {
           milestone_id?: string | null
           name?: string
           org_id?: string
+          procurement_id?: string | null
+          progress_claim_id?: string | null
           project_id?: string
           sort_order?: number
+          source_record_id?: string | null
+          source_template_id?: string | null
+          source_template_name?: string | null
+          work_order_id?: string | null
         }
         Relationships: [
           {
@@ -24121,10 +24213,210 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "task_groups_procurement_id_fkey"
+            columns: ["procurement_id"]
+            isOneToOne: false
+            referencedRelation: "procurements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_groups_procurement_id_fkey"
+            columns: ["procurement_id"]
+            isOneToOne: false
+            referencedRelation: "procurements_masked"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_groups_progress_claim_id_fkey"
+            columns: ["progress_claim_id"]
+            isOneToOne: false
+            referencedRelation: "progress_claims"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "task_groups_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_groups_source_template_id_fkey"
+            columns: ["source_template_id"]
+            isOneToOne: false
+            referencedRelation: "task_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_groups_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_billing"
+            referencedColumns: ["work_order_id"]
+          },
+          {
+            foreignKeyName: "task_groups_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_order_uninvoiced_acceptance"
+            referencedColumns: ["work_order_id"]
+          },
+          {
+            foreignKeyName: "task_groups_work_order_id_fkey"
+            columns: ["work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_template_item_dependencies: {
+        Row: {
+          depends_on_item_id: string
+          item_id: string
+          org_id: string
+        }
+        Insert: {
+          depends_on_item_id: string
+          item_id: string
+          org_id?: string
+        }
+        Update: {
+          depends_on_item_id?: string
+          item_id?: string
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_template_item_dependencies_depends_on_item_id_fkey"
+            columns: ["depends_on_item_id"]
+            isOneToOne: false
+            referencedRelation: "task_template_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_template_item_dependencies_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "task_template_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_template_item_dependencies_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_template_items: {
+        Row: {
+          anchor: string | null
+          description: string | null
+          duration_days: number | null
+          id: string
+          name: string
+          org_id: string
+          owner_field: string | null
+          owner_job_role: string | null
+          owner_kind: string
+          parent_item_id: string | null
+          position: number
+          start_offset_days: number | null
+          template_id: string
+        }
+        Insert: {
+          anchor?: string | null
+          description?: string | null
+          duration_days?: number | null
+          id?: string
+          name: string
+          org_id?: string
+          owner_field?: string | null
+          owner_job_role?: string | null
+          owner_kind?: string
+          parent_item_id?: string | null
+          position: number
+          start_offset_days?: number | null
+          template_id: string
+        }
+        Update: {
+          anchor?: string | null
+          description?: string | null
+          duration_days?: number | null
+          id?: string
+          name?: string
+          org_id?: string
+          owner_field?: string | null
+          owner_job_role?: string | null
+          owner_kind?: string
+          parent_item_id?: string | null
+          position?: number
+          start_offset_days?: number | null
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_template_items_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_template_items_parent_item_id_fkey"
+            columns: ["parent_item_id"]
+            isOneToOne: false
+            referencedRelation: "task_template_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_template_items_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "task_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_templates: {
+        Row: {
+          archived_at: string | null
+          auto_event: string | null
+          created_at: string
+          id: string
+          name: string
+          org_id: string
+          record_type: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          auto_event?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          org_id?: string
+          record_type: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          auto_event?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          org_id?: string
+          record_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_templates_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -30213,6 +30505,7 @@ export type Database = {
         Returns: boolean
       }
       actor_may_order_purchases: { Args: never; Returns: boolean }
+      stock_kept_locations: { Args: never; Returns: string[] }
       stock_transfer_receiving_items: { Args: { p_transfer: string }; Returns: { item_id: string; item_code: string; item_name: string; needs_quality_check: boolean; from_name: string; to_name: string; proof_rule: string }[] }
       assign_closeout_item_owner: { Args: { p_item: string; p_role?: string }; Returns: undefined }
       supervisor_loan_crews: { Args: Record<PropertyKey, never>; Returns: string[] }
@@ -30384,6 +30677,7 @@ export type Database = {
         Returns: number
       }
       apply_org_switch_defaults: { Args: { p_org: string }; Returns: undefined }
+      approvals_inbox: { Args: { p_view_role?: Database["public"]["Enums"]["user_role"] }; Returns: Json }
       approve_bill_match_exception: {
         Args: { p_invoice_id: string; p_reason: string }
         Returns: Json
@@ -30753,8 +31047,16 @@ export type Database = {
         }[]
       }
       billing_claim_invoiced: { Args: { p_claim: string }; Returns: boolean }
+      billing_entry_links: {
+        Args: never
+        Returns: {
+          has_board_claims: boolean
+          has_plan_candidates: boolean
+          has_plan_settings: boolean
+        }[]
+      }
       billing_plan_candidates: {
-        Args: { p_project?: string }
+        Args: { p_project?: string; p_work_order?: string }
         Returns: {
           accepted_on: string
           accepted_quantity: number
@@ -30906,6 +31208,10 @@ export type Database = {
           p_treatment: string
         }
         Returns: number
+      }
+      calendar_tasks: {
+        Args: { p_from: string; p_project_id?: string; p_to: string }
+        Returns: Json
       }
       can_add_incident_evidence: {
         Args: { p_incident: string }
@@ -31352,9 +31658,12 @@ export type Database = {
         Args: { p_project_id: string }
         Returns: number
       }
-      clearance_document_done: {
-        Args: { p_person: string; p_type: string }
-        Returns: boolean
+      clearance_documents_done: {
+        Args: never
+        Returns: {
+          person_id: string
+          type_id: string
+        }[]
       }
       clearance_due_on: {
         Args: {
@@ -31363,6 +31672,8 @@ export type Database = {
           p_target_set_at: string
           p_tz: string
         }
+      clearance_file_object_readable: { Args: { p_name: string }; Returns: boolean }
+      clearance_file_object_writable: { Args: { p_name: string }; Returns: boolean }
         Returns: string
       }
       clickup_sweep_tick: { Args: never; Returns: undefined }
@@ -33271,6 +33582,14 @@ export type Database = {
         Args: { p_kind: string; p_record_id: string }
         Returns: Json
       }
+      get_imprest_requester_routes: {
+        Args: { p_ids: string[]; p_kinds: string[] }
+        Returns: {
+          kind: string
+          record_id: string
+          route: Json
+        }[]
+      }
       get_invoice_approval_route: {
         Args: { p_invoice_id: string }
         Returns: Json
@@ -33525,6 +33844,17 @@ export type Database = {
         Args: {
           p_include_zero?: boolean
           p_item_id?: string
+          p_warehouse_id?: string
+        }
+        Returns: Json
+      }
+      get_stock_on_hand_page: {
+        Args: {
+          p_include_zero?: boolean
+          p_page?: number
+          p_page_size?: number
+          p_search?: string
+          p_tag?: string
           p_warehouse_id?: string
         }
         Returns: Json
@@ -34533,6 +34863,15 @@ export type Database = {
         }
         Returns: string[]
       }
+      load_work_order_history: {
+        Args: {
+          p_closed_on: string
+          p_cost: number
+          p_note?: string
+          p_work_order_id: string
+        }
+        Returns: string
+      }
       load_work_order_opening: {
         Args: {
           p_as_of: string
@@ -35391,6 +35730,7 @@ export type Database = {
           title: string
         }[]
       }
+      my_home_needs: { Args: { p_home_role?: Database["public"]["Enums"]["user_role"]; p_waits_only?: boolean }; Returns: Json }
       my_waiting_for_you_count: { Args: never; Returns: number }
       my_waiting_work_order_steps: {
         Args: never
@@ -36075,11 +36415,14 @@ export type Database = {
           document_type_id: string
           document_type_name: string
           done_on: string
+          expected_on: string
           expires_on: string
+          file_path: string
           is_required: boolean
           item_id: string
           name: string
           note: string
+          reference: string
           sort_order: number
           state: string
         }[]
@@ -37768,6 +38111,7 @@ export type Database = {
       }
       revenue_plan_enabled: { Args: { p_org: string }; Returns: boolean }
       reverse_opening_balance: { Args: { p_id: string }; Returns: undefined }
+      reverse_work_order_history: { Args: { p_id: string }; Returns: undefined }
       role_has_capability: {
         Args: { p_capability: string; p_key: string }
         Returns: boolean
@@ -38645,6 +38989,10 @@ export type Database = {
       set_po_needed_by_required: { Args: { p_on: boolean }; Returns: boolean }
       set_procurement_needed_by: { Args: { p_id: string; p_needed_by: string | null; p_lines?: Json | null }; Returns: boolean }
       po_needed_by_required_from_of: { Args: { p_org: string }; Returns: string }
+      set_stand_in_covers_spending: {
+        Args: { p_covers: boolean; p_id: string }
+        Returns: undefined
+      }
       set_stock_handover_scope: { Args: { p_scope: string }; Returns: string }
       set_stock_proof_timing: { Args: { p_timing: string }; Returns: string }
       stock_handover_scope_of: { Args: { p_org: string }; Returns: string }
@@ -38808,9 +39156,29 @@ export type Database = {
         }
         Returns: undefined
       }
-      set_work_order_check_template: {
-        Args: { p_items: Json }
-        Returns: number
+      apply_task_template: {
+        Args: { p_record: string; p_template: string }
+        Returns: Json
+      }
+      archive_task_template: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      set_task_template: {
+        Args: { p_id: string | null; p_payload: Json }
+        Returns: string
+      }
+      task_template_apply_core: {
+        Args: { p_record: string; p_template: string; p_today: string }
+        Returns: Json
+      }
+      task_template_migrate_checks: { Args: never; Returns: number }
+      task_template_record_fields: {
+        Args: { p_record_type: string }
+        Returns: {
+          key: string
+          kind: string
+        }[]
       }
       set_stock_issue_cost_date: {
         Args: { p_effective_on: string | null }
@@ -39212,6 +39580,7 @@ export type Database = {
         Returns: undefined
       }
       stock_my_default_kept_warehouses: { Args: never; Returns: string[] }
+      stock_my_supervised_sites: { Args: never; Returns: string[] }
       stock_org_today: { Args: { p_org: string }; Returns: string }
       stock_post_core: { Args: { p_document_id: string }; Returns: undefined }
       stock_post_leg: {
@@ -39425,6 +39794,7 @@ export type Database = {
         Args: { p_certificate: string }
         Returns: undefined
       }
+      supervisor_task_issue_work_orders: { Args: never; Returns: string[] }
       survey_lock_draft: {
         Args: { p_id: string }
         Returns: {
@@ -40076,6 +40446,9 @@ export type Database = {
           status: string
         }[]
       }
+      work_order_board_progress: { Args: never; Returns: Json }
+      project_orders_table: { Args: { p_project_id: string; p_billing?: boolean; p_cost?: boolean }; Returns: Json }
+      project_work_order_panels: { Args: { p_project_id: string; p_include_cost?: boolean; p_include_discipline?: boolean; p_include_revenue?: boolean }; Returns: Json }
       work_order_checkpoint_flag: {
         Args: { p_date?: string; p_work_order: string }
         Returns: boolean
@@ -40163,6 +40536,23 @@ export type Database = {
           number: string
           po_id: string
           status: string
+        }[]
+      }
+      work_order_history_report: {
+        Args: never
+        Returns: {
+          closed_on: string
+          cost_amount: number
+          currency: string
+          id: string
+          label: string
+          loaded_at: string
+          loaded_by_name: string
+          margin: number
+          note: string
+          project_name: string
+          sales_amount: number
+          work_order_id: string
         }[]
       }
       work_order_idle_cost: {

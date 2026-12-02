@@ -4,14 +4,15 @@ import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { buttonClasses, Button, Checkbox, DataTable, Icon, ListPage, ListState, RecordMenu, SelectField, TextField, useUrlFilters, type Column } from '@/src/components/ui';
+import { buttonClasses, Button, Checkbox, DataTable, Icon, ListPage, ListState, RecordMenu, SelectField, TextField, type Column } from '@/src/components/ui';
 import { StockFilters, StockTabs } from '@/src/components/stock/StockTabs';
 import { ProofChaseCard } from '@/src/components/stock/ProofChaseCard';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useRequestPurchase } from '@/src/components/stock/useRequestPurchase';
-import { useBelowReorder, useMyStockLocations, useStockOnHand, useStockWarehouses } from '@/src/hooks/useStock';
-import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
+import { useBelowReorder, useMyStockLocations, useStockOnHand, useStockOnHandPage, useStockWarehouses } from '@/src/hooks/useStock';
+import { useDebouncedUrlFilters } from '@/src/hooks/useDebouncedUrlFilters';
+import { useStockCurrency } from '@/src/hooks/useStockCurrency';
 import { formatQuantity, formatStockValue, sumDecimal } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { parseRefusal } from '@/src/lib/refusals';
@@ -46,37 +47,45 @@ const StockOnHand: React.FC = () => {
   const may = usePermission();
   const woTransfers = useOrgSwitch('stockWoTransfers').data === true;   // the move between work orders starts here too, not only under Documents
   const { realRole, effectiveRole } = useEffectiveRole();
-  const currency = useOrgCurrency();
+  const currency = useStockCurrency();
   const loc = getNumberLocale();
   // R2: all four filters are URL-owned so Back/refresh keep them; defaults stay out of the URL
   // (empty = all warehouses, zero balances hidden, no search, worklist off).
-  const { values, setFilter, setFilters } = useUrlFilters(['warehouse', 'zero', 'q', 'belowReorder', 'tag', 'page']);
+  // The search text is local and reaches the URL (and the server read) after a typing pause.
+  const { values, setFilter, setFilters, search, setSearch } = useDebouncedUrlFilters(['warehouse', 'zero', 'q', 'belowReorder', 'tag', 'page'], { page: '' });
   const warehouseId = values.warehouse;
   const includeZero = values.zero === '1';
-  const search = values.q;
+  const committedSearch = values.q.trim();
   const belowOnly = values.belowReorder === '1';
   const tag = values.tag;
   const requestedPage = Math.max(1, Number.parseInt(values.page, 10) || 1);
   const setStockFilter = (key: string, value: string) => setFilters({ [key]: value, page: '' });
   const setWarehouseId = (value: string) => setStockFilter('warehouse', value);
   const setIncludeZero = (checked: boolean) => setStockFilter('zero', checked ? '1' : '');
-  const setSearch = (value: string) => setStockFilter('q', value);
   const setBelowOnly = (checked: boolean) => setStockFilter('belowReorder', checked ? '1' : '');
   const navigate = useNavigate();
   const { canRequest, request: requestPurchase } = useRequestPurchase();
 
   const warehouses = useStockWarehouses(false);
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   // The worklist always loads: its size is the one thing on this page that waits on someone.
   const below = useBelowReorder(belowOnly);
-  const onHand = useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) });
+  // The default list is one server page with the whole filtered set's summary (2879). The below-level view merges the worklist
+  // into the balances in the browser, so it keeps reading every balance.
+  const pageSize = 25;
+  const paged = useStockOnHandPage({
+    ...(warehouseId ? { warehouseId } : {}), ...(includeZero ? { includeZero: true } : {}), ...(committedSearch ? { search: committedSearch } : {}),
+    ...(tag ? { tag } : {}), page: requestedPage, pageSize,
+  }, !belowOnly);
+  const full = useStockOnHand({ ...(warehouseId ? { warehouseId } : {}), ...(includeZero || belowOnly ? { includeZero: true } : {}) }, belowOnly);
+  const onHand = belowOnly ? full : paged;
+  const pagedData = belowOnly ? undefined : paged.data;
 
   // Reservations (#2693): off until an Admin turns them on; while off nothing below renders or loads.
   const rsvOn = useReservationsEnabled();
   const figures = useFreeReserved(rsvOn);
   const [reserving, setReserving] = useState<StockOnHandRow | null>(null);
   const [overflowing, setOverflowing] = useState(false);
-  const figureOf = useMemo(() => (figures.data ? withUnreservedFigures(figures.data, onHand.data ?? []) : new Map<string, FreeReservedRow>()), [figures.data, onHand.data]);
   const mayReserveAt = useCallback((r: StockOnHandRow): boolean => r.warehouseKind !== 'vendor'
     && mayReserve(realRole, realRole !== effectiveRole, mine.keeps(r.warehouseId)),
   [realRole, effectiveRole, mine]);
@@ -84,9 +93,9 @@ const StockOnHand: React.FC = () => {
   const canMove = may('create', 'stockDocument', { record: { isKeeper, viewOnly: realRole !== effectiveRole } });
 
   const allRows = useMemo(() => {
-    const have = new Set((onHand.data ?? []).map((r) => `${r.itemId}:${r.warehouseId}`));
+    const have = new Set((full.data ?? []).map((r) => `${r.itemId}:${r.warehouseId}`));
     const low = new Set((below.data ?? []).map((b) => `${b.itemId}:${b.warehouseId}`));
-    const all = (onHand.data ?? []).filter((r) => !belowOnly || low.has(`${r.itemId}:${r.warehouseId}`));
+    const all = (full.data ?? []).filter((r) => !belowOnly || low.has(`${r.itemId}:${r.warehouseId}`));
     // A level set on a never-stocked pair is on the worklist but has no balance row: show it at 0 so the two screens agree.
     if (belowOnly) {
       for (const b of below.data ?? []) {
@@ -98,27 +107,30 @@ const StockOnHand: React.FC = () => {
       }
     }
     return all;
-  }, [onHand.data, belowOnly, below.data, warehouses.data, warehouseId]);
+  }, [full.data, belowOnly, below.data, warehouses.data, warehouseId]);
 
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = committedSearch.toLowerCase();
     const tagged = tag ? allRows.filter((r) => r.tagName === tag) : allRows;
     const visible = q ? tagged.filter((r) => `${r.itemCode} ${r.itemName} ${r.tagName ?? ''}`.toLowerCase().includes(q)) : tagged;
     return [...visible].sort(compareBalanceRows);
-  }, [allRows, search, tag]);
-  const pageSize = 25;
-  const page = Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / pageSize)));
-  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
-  const tagNames = useMemo(() => [...new Set(allRows.flatMap((r) => (r.tagName ? [r.tagName] : [])))].sort((a, b) => a.localeCompare(b)), [allRows]);
+  }, [allRows, committedSearch, tag]);
+  const total = pagedData ? pagedData.total : rows.length;
+  const allTotal = pagedData ? pagedData.allTotal : allRows.length;
+  const page = pagedData ? pagedData.page : Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / pageSize)));
+  const pageRows = useMemo(() => (pagedData ? pagedData.rows : rows.slice((page - 1) * pageSize, page * pageSize)), [pagedData, rows, page]);
+  const figureOf = useMemo(() => (figures.data ? withUnreservedFigures(figures.data, pageRows) : new Map<string, FreeReservedRow>()), [figures.data, pageRows]);
+  const tagNames = useMemo(() => [...(pagedData ? pagedData.tags : new Set(allRows.flatMap((r) => (r.tagName ? [r.tagName] : []))))].sort((a, b) => a.localeCompare(b)), [pagedData, allRows]);
   // Cost columns follow the DATA, not the role: if the server omitted them they are absent, never a fabricated 0.
-  const showCost = maySeePrices && (onHand.data ?? []).some((r) => r.valueOnHand !== undefined);
+  const showCost = maySeePrices && (pagedData ? pagedData.rows : full.data ?? []).some((r) => r.valueOnHand !== undefined);
 
   // The code is only said when two warehouses share a name.
   const sharedNames = useMemo(() => {
+    if (pagedData) return new Set(pagedData.sharedNames);
     const byName = new Map<string, Set<string>>();
     for (const r of allRows) byName.set(r.warehouseName, (byName.get(r.warehouseName) ?? new Set()).add(r.warehouseId));
     return new Set([...byName].filter(([, ids]) => ids.size > 1).map(([name]) => name));
-  }, [allRows]);
+  }, [allRows, pagedData]);
 
   const columns: Column<StockOnHandRow>[] = useMemo(() => {
     const cols: Column<StockOnHandRow>[] = [
@@ -190,15 +202,15 @@ const StockOnHand: React.FC = () => {
 
   const lookupError = warehouses.isError || mine.isError || (belowOnly && below.isError);
   const state: 'loading' | 'empty' | 'error' | undefined =
-    onHand.isError || lookupError ? 'error' : onHand.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
+    onHand.isError || lookupError ? 'error' : onHand.isPending ? 'loading' : total === 0 ? 'empty' : undefined;
   const tooMany = parseRefusal(onHand.error)?.code === 'STK_TOO_MANY';
 
-  const centralCount = rows.filter((r) => r.warehouseKind === 'central').length;
-  const itemCount = new Set(rows.map((r) => r.itemId)).size;
-  const whCount = new Set(rows.map((r) => r.warehouseId)).size;
-  // The total of the Value column on screen; absent whenever the server left the value off.
-  const totalValue = showCost ? sumDecimal(rows.flatMap((r) => (r.valueOnHand === undefined ? [] : [r.valueOnHand]))) : null;
-  const valueIsScoped = Boolean(tag || warehouseId || includeZero || search.trim() || belowOnly);
+  const centralCount = pagedData ? pagedData.central : rows.filter((r) => r.warehouseKind === 'central').length;
+  const itemCount = pagedData ? pagedData.items : new Set(rows.map((r) => r.itemId)).size;
+  const whCount = pagedData ? pagedData.warehouses : new Set(rows.map((r) => r.warehouseId)).size;
+  // The total of the Value column over the whole filtered list; absent whenever the server left the value off.
+  const totalValue = !showCost ? null : pagedData ? (pagedData.totalValue ?? null) : sumDecimal(rows.flatMap((r) => (r.valueOnHand === undefined ? [] : [r.valueOnHand])));
+  const valueIsScoped = Boolean(tag || warehouseId || includeZero || committedSearch || belowOnly);
 
   return (
     <ListPage
@@ -208,11 +220,11 @@ const StockOnHand: React.FC = () => {
       {state === undefined && (
             /* The count is a count OF BALANCES: the title says so, so "21" never stands alone. */
             <span className="ml-2.5 align-middle text-control font-semibold tabular-nums text-muted-foreground">
-              {rows.length < allRows.length
-                ? t('onHand.countOfTotal', 'Showing {{shown}} of {{total}} balances', { shown: rows.length, total: allRows.length })
-                : rows.length === 1
+              {total < allTotal
+                ? t('onHand.countOfTotal', 'Showing {{shown}} of {{total}} balances', { shown: total, total: allTotal })
+                : total === 1
                   ? t('onHand.countOne', '1 balance')
-                  : t('onHand.count', '{{shown}} balances', { shown: rows.length })}
+                  : t('onHand.count', '{{shown}} balances', { shown: total })}
             </span>
           )}
         </>
@@ -286,7 +298,7 @@ const StockOnHand: React.FC = () => {
             <span><b className="font-semibold text-foreground tabular-nums">{itemCount}</b> {t('onHand.tiles.items')}</span>
             <span><b className="font-semibold text-foreground tabular-nums">{whCount}</b> {t('onHand.tiles.warehouses')}</span>
             <span><b className="font-semibold text-foreground tabular-nums">{centralCount}</b> {t('onHand.tiles.central')}</span>
-            <span><b className="font-semibold text-foreground tabular-nums">{rows.length - centralCount}</b> {t('onHand.tiles.site')}</span>
+            <span><b className="font-semibold text-foreground tabular-nums">{total - centralCount}</b> {t('onHand.tiles.site')}</span>
           </p>
         </div>
       )}
@@ -304,14 +316,14 @@ const StockOnHand: React.FC = () => {
         <ListState
           variant="empty"
           icon="folder"
-          title={t(search || warehouseId || belowOnly || tag ? 'onHand.states.noMatch' : 'empty.noStock')}
-          sub={t(search || warehouseId || belowOnly || tag ? 'onHand.states.noMatchSub' : 'onHand.states.emptySub')}
+          title={t(committedSearch || warehouseId || belowOnly || tag ? 'onHand.states.noMatch' : 'empty.noStock')}
+          sub={t(committedSearch || warehouseId || belowOnly || tag ? 'onHand.states.noMatchSub' : 'onHand.states.emptySub')}
         />
       )}
       {state === undefined && (
         <div className="relative order-1 md:order-2"><DataTable<StockOnHandRow>
           rows={pageRows}
-          total={rows.length}
+          total={total}
           pagination={{ page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) }}
           onOverflowChange={setOverflowing}
           columns={columns}

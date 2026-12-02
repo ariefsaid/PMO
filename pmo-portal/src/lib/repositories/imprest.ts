@@ -16,6 +16,7 @@ export const imprestRepository: ImprestRepository = {
   listReplenishments: (floatId) => wrap(() => dal.listReplenishments(floatId)),
   listFloatChanges: (floatId) => wrap(() => dal.listFloatChanges(floatId)),
   getRequesterRoute: (kind, recordId) => wrap(() => dal.getImprestRequesterRoute(kind, recordId)),
+  getRequesterRoutes: (asks) => wrap(() => dal.getImprestRequesterRoutes(asks)),
   listCounts: (floatId) => wrap(() => dal.listCounts(floatId)),
   listPostingStates: (floatId) => wrap(() => dal.listPostingStates(floatId)),
   setCashAccount: (floatId, account) => wrap(() => dal.setCashAccount(floatId, account)),

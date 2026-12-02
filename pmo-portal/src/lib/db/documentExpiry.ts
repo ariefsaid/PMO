@@ -52,6 +52,8 @@ export interface ExpiryDocumentRow {
   medical_status: 'fit' | 'unfit' | null;
   is_medical: boolean;
   archived_at: string | null;
+  /** The live type's name, read with the document on a record's own list (null when the type is archived or unreadable). */
+  type_name?: string | null;
 }
 /** The editable columns (the 0970 update grant). Type and subject are fixed once created. */
 export interface ExpiryDocumentFields {
@@ -76,10 +78,12 @@ const DOC_COLUMNS = 'id, subject_kind, person_id, asset_id, type_id, number, iss
 
 export async function listSubjectDocuments(kind: SubjectKind, subjectId: string): Promise<ExpiryDocumentRow[]> {
   const col = kind === 'person' ? 'person_id' : 'asset_id';
-  const { data, error } = await table('expiry_documents').select(DOC_COLUMNS)
+  // The type's name comes with the document, so a record's card needs no second read of the type list.
+  const { data, error } = await table('expiry_documents').select(`${DOC_COLUMNS}, type:document_types(name, archived_at)`)
     .eq(col, subjectId).is('archived_at', null).order('expires_on', { ascending: true }).order('id', { ascending: true });
   if (error) fail(error);
-  return (data ?? []) as ExpiryDocumentRow[];
+  return ((data ?? []) as Array<ExpiryDocumentRow & { type: { name: string; archived_at: string | null } | null }>)
+    .map(({ type, ...doc }) => ({ ...doc, type_name: type && !type.archived_at ? type.name : null }));
 }
 
 /** Every live person document the caller may read (RLS decides): the people document import's match source. */
@@ -106,12 +110,12 @@ export function attachmentExtension(fileName: string): string {
   return dot >= 0 ? fileName.slice(dot).toLowerCase() : '';
 }
 
-/** Uploads under {org}/{kind}/{subject}/{file}/{filename}; the org segment is read from the subject row, never the caller. */
-export async function uploadExpiryAttachment(kind: SubjectKind, subjectId: string, file: File): Promise<string> {
+/** Uploads under {org}/{kind}/{subject}/{file}/{filename}; the org segment is read from the subject row, never the caller. `clearance`: a person's checklist item proof (2901), kept under the person. */
+export async function uploadExpiryAttachment(kind: SubjectKind | 'clearance', subjectId: string, file: File): Promise<string> {
   const ext = attachmentExtension(file.name);
   if (!(EXPIRY_ATTACHMENT_EXTENSIONS as readonly string[]).includes(ext)) throw new AppError(`File type not allowed (${ext || 'none'})`);
   if (file.size > EXPIRY_ATTACHMENT_MAX_BYTES) throw new AppError('File is larger than 5 MB');
-  const { data: subject, error } = await table(kind === 'person' ? 'people' : 'equipment_assets').select('org_id').eq('id', subjectId).maybeSingle();
+  const { data: subject, error } = await table(kind === 'equipment' ? 'equipment_assets' : 'people').select('org_id').eq('id', subjectId).maybeSingle();
   if (error) fail(error);
   if (!subject) throw new AppError('Record not found');
   const path = `${(subject as { org_id: string }).org_id}/${kind}/${subjectId}/${crypto.randomUUID()}/${sanitizeFilename(file.name)}`;

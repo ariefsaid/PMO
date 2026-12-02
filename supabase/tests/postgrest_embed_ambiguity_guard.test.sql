@@ -278,7 +278,11 @@ select set_eq(
             -- 2790 (#3010): owner_material_reconciliation_events carries previous_step_id AND step_id, both -> the steps table.
             -- Checked before adding: no code in pmo-portal, supabase/functions or scripts reads the table through PostgREST (the reads
             -- go through the om_* RPCs), so no embed exists. Any future embed must name its constraint.
-            ('owner_material_reconciliation_events -> owner_material_reconciliation_steps') $$,
+            ('owner_material_reconciliation_events -> owner_material_reconciliation_steps'),
+            -- 2920 (#3194): a template task's dependency names item_id AND depends_on_item_id; the DAL embed is qualified (!task_template_item_dependencies_item_id_fkey).
+            ('task_template_item_dependencies -> task_template_items'),
+            -- 2903: a past record carries loaded_by AND reversed_by; read only through work_order_history_report(), never embedded.
+            ('work_order_history -> profiles') $$,
   'AC-EMBED-001 the set of multi-FK table pairs is EXACTLY the known set — a new pair here means '
   'every unqualified PostgREST embed of that target is now a runtime error (0177 shipped one, and '
   'it took 19 e2e specs down). Before updating this list: grep the DAL for embeds of the target '

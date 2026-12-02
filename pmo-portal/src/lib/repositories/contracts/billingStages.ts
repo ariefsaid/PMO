@@ -12,13 +12,16 @@ import type { OverdueClaimStep, StepInput, StepPatch, StepTemplate, WaitingStep 
 
 import type { BoardWorkOrderStep, DashboardOpenStep, WaitingWorkOrderStep, WorkOrderStep } from '@/src/lib/db/workOrderBillingSteps';
 import type { BillingBoardResult } from '@/src/lib/db/billingBoard';
+import type { BillingEntryLinks } from '@/src/lib/db/billingEntryLinks';
 import type { PlanCandidatesResult, PlanSettings, UnacceptedProgressResult } from '@/src/lib/db/billingPlan';
 
 export interface BillingStagesRepository {
   /** #2681: the billing board's rows (a read-only view over the claims' own steps). */
   readBoard(projectId: string | null): Promise<BillingBoardResult>;
+  /** Whether the board and plan links show: the full reads' own "has a row", answered without reading them. */
+  readEntryLinks(): Promise<BillingEntryLinks>;
   /** #2682: accepted-not-yet-claimed candidates for the monthly billing plan (read only; never raises a claim). */
-  readPlanCandidates(projectId: string | null): Promise<PlanCandidatesResult>;
+  readPlanCandidates(projectId: string | null, workOrderId?: string): Promise<PlanCandidatesResult>;
   readUnacceptedProgress(projectId: string | null): Promise<UnacceptedProgressResult>;
   /** #2682: the plan's target, its currency, the month overrides and the done-not-claimed reminder switch (off by default). */
   getPlanSettings(): Promise<PlanSettings>;

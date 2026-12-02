@@ -15,7 +15,6 @@ export const siteCheckpointRepository: SiteCheckpointRepository = {
   getList: () => wrap(() => dal.getCheckpointList()),
   setList: (items) => wrap(() => dal.setCheckpointList(items)),
   day: (workOrderId, date) => wrap(() => dal.listDayCheckpoints(workOrderId, date)),
-  flag: (workOrderId, date) => wrap(() => dal.getWorkOrderFlag(workOrderId, date)),
   record: (input) => wrap(() => dal.recordCheckpoint(input)),
   recordRefs: (id) => wrap(() => dal.getCheckpointRecordRefs(id)),
   photoUrl: (path) => wrap(() => dal.checkpointPhotoUrl(path)),

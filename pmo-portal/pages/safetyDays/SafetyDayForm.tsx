@@ -84,7 +84,6 @@ const SafetyDayRecord: React.FC<{ detail: SafetyDayDetail }> = ({ detail }) => {
     const msg = err instanceof Error ? err.message : '';
     if (/needs a note/.test(msg)) return t('lock.errNote', 'A checklist item answered No needs a note. Write the note, then lock again.');
     if (/already locked/.test(msg)) return t('lock.errLocked', 'This day is already locked. Reload the page.');
-    if (/only the author/.test(msg)) return t('lock.errAuthor', 'Only the person who started this safety day can lock it.');
     const { headline, detail: d } = classifyMutationError(err);
     return d ? joinSentences(headline, d) : headline;
   };

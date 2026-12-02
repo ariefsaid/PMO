@@ -1,4 +1,5 @@
 import { supabase } from '@/src/lib/supabase/client';
+import type { Database } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
 import { AppError } from '@/src/lib/appError';
 import { readOrgColumnsStrict } from './orgSettingsBatch';
@@ -72,9 +73,15 @@ export async function archiveLeaveType(id: string): Promise<void> {
 export async function listVisibleLeaveRequests(): Promise<LeaveRequestRow[]> {
   const { data, error } = await supabase.rpc('leave_requests_visible');
   fail(error);
+  return toLeaveRequestRows(data ?? []);
+}
+
+type LeaveVisibleRow = Database['public']['Functions']['leave_requests_visible']['Returns'][number];
+/** The rows of `leave_requests_visible()` as the screen holds them (also what the Approvals inbox reads once for every kind). */
+export function toLeaveRequestRows(data: LeaveVisibleRow[]): LeaveRequestRow[] {
   // `returns table` states no nullability, so the generated row marks every column NOT NULL; the decision, its note and
   // the reason are genuinely absent until a request is decided, and the status is bounded by the database's own CHECK.
-  return (data ?? []).map((r) => ({
+  return data.map((r) => ({
     ...r,
     days: Number(r.days),
     status: r.status as LeaveStatus,

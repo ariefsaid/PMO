@@ -26,23 +26,6 @@ export interface RentalTermInput {
   asset_id: string; vendor_id: string; rate: string; basis: 'hour' | 'day' | 'month'; currency: string; rented_from: string; rented_to?: string | null;
 }
 
-export async function listStatusDays(from: string, to: string, assetIds?: string[]): Promise<StatusDayRow[]> {
-  if (assetIds && !assetIds.length) return [];
-  type Query = { select: (c: string) => Query; in: (c: string, v: string[]) => Query; gte: (c: string, v: string) => Query; lte: (c: string, v: string) => Query; order: (c: string) => Query; range: (from: number, to: number) => Promise<RpcResult> };
-  const client = supabase as unknown as { from: (t: string) => Query };
-  const rows: StatusDayRow[] = [];
-  const size = 1000;
-  for (let offset = 0; ; offset += size) {
-    let query = client.from('equipment_status_days').select('asset_id, status_date, status, note')
-      .gte('status_date', from).lte('status_date', to);
-    if (assetIds) query = query.in('asset_id', assetIds);
-    const { data, error } = await query.order('status_date').order('asset_id').range(offset, offset + size - 1);
-    if (error) throw new AppError(error.message, error.code);
-    const page = (data ?? []) as StatusDayRow[];
-    rows.push(...page);
-    if (page.length < size) return rows;
-  }
-}
 /** Latest recorded state per machine, including previous months. Each response is bounded and deterministically ordered. */
 export async function listLatestStatusDays(assetIds: string[], asOf: string): Promise<StatusDayRow[]> {
   if (!assetIds.length) return [];

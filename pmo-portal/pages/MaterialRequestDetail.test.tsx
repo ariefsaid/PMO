@@ -35,14 +35,13 @@ vi.mock('@/src/hooks/useMaterialRequests', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useStock', () => ({
-  useStockItems: () => ({ data: [{ id: 'i1', code: 'CEM', name: 'Cement' }] }),
-  useStockUnits: () => ({ data: [] }),
   useStockWarehouses: () => ({ data: [{ id: 'w1', code: 'MAIN', name: 'Main store', kind: 'central', archived_at: null }] }),
   useStockKeepers: () => ({ data: h.keepers }),
   useMyStockLocations: () => ((rows: { user_id: string; warehouse_id: string }[], me: string) => { const ids = new Set(rows.filter((k) => k.user_id === me).map((k) => k.warehouse_id)); return { ids, keeps: (id?: string | null) => !!id && ids.has(id), keepsAny: ids.size > 0, isError: false, isPending: false, refetch: () => undefined }; })(h.keepers as { user_id: string; warehouse_id: string }[], h.userId),
 }));
-vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: () => ({ data: { id: 'w', wo_number: 'WO-0042', title: 'Slab pour' } }) }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [{ id: 'p', name: 'Harbour Road', short_name: null, code: null }] }) }));
+// The record carries its work order and project names; these list reads must not be asked for them.
+vi.mock('@/src/hooks/useWorkOrderRecord', () => ({ useWorkOrder: (id?: string) => ({ data: id ? { id: 'w', wo_number: 'WO-WRONG', title: 'list read' } : undefined }) }));
+vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: (on = true) => ({ data: on ? [{ id: 'p', name: 'List read', short_name: null, code: null }] : undefined }) }));
 vi.mock('@/src/hooks/useUsers', () => ({
   useUsers: () => ({ data: [{ id: 'u-author', full_name: 'Eli Engineer' }, { id: 'u-approver', full_name: 'Pia Manager' }, { id: 'u-away', full_name: 'Finn Away' }] }),
 }));
@@ -59,7 +58,8 @@ const step = (position: number, status: string, extra: Record<string, unknown> =
 const request = (over: Record<string, unknown> = {}) => ({
   id: 'r1', number: 'MRQ-0001', workOrderId: 'w', projectId: 'p', toWarehouseId: null, neededBy: '2026-11-25', note: null, status: 'pending', round: 1,
   createdBy: 'u-author', createdAt: '2026-11-19T08:00:00Z', submittedAt: '2026-11-19T08:05:00Z', transferDocumentId: null, transferCancelled: false,
-  lines: [{ id: 'l1', lineNo: 1, itemId: 'i1', quantity: 12, planQty: 10, planSource: null, priorQty: 0, overPlanReason: 'Extra slab' }],
+  workOrder: { wo_number: 'WO-0042', title: 'Slab pour' }, project: { name: 'Harbour Road', short_name: null },
+  lines: [{ id: 'l1', lineNo: 1, itemId: 'i1', itemCode: 'CEM', itemName: 'Cement', quantity: 12, planQty: 10, planSource: null, priorQty: 0, overPlanReason: 'Extra slab' }],
   steps: [step(1, 'approved', { decidedBy: 'u-away', decidedAt: '2026-11-19T09:00:00Z' }), step(2, 'open'), step(3, 'waiting')],
   events: [],
   ...over,
@@ -92,7 +92,7 @@ describe('material request detail', () => {
   it.each([
     ['standard', 'From usage standards'], ['adjusted', 'Adjusted by the planner'], ['allowance', 'From material allowance'], ['none', 'No plan'],
   ])('AC-CUS-008 the approver sees the source of the snapshotted plan figure: %s', (source, label) => {
-    h.req = { data: request({ lines: [{ id: 'l1', lineNo: 1, itemId: 'i1', quantity: 12, planQty: 10, planSource: source, priorQty: 0, overPlanReason: null }] }), isPending: false, isError: false, refetch: vi.fn() };
+    h.req = { data: request({ lines: [{ id: 'l1', lineNo: 1, itemId: 'i1', itemCode: 'CEM', itemName: 'Cement', quantity: 12, planQty: 10, planSource: source, priorQty: 0, overPlanReason: null }] }), isPending: false, isError: false, refetch: vi.fn() };
     renderPage();
     expect(screen.getByTestId('mrq-detail-plan-source')).toHaveTextContent(label);
   });

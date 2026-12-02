@@ -8,6 +8,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const h = vi.hoisted(() => ({
+  readHomeNeeds: vi.fn(),
   list: vi.fn(() => Promise.resolve([])),
   listDueRows: vi.fn((_ids: readonly string[]) => Promise.resolve([
     { project_id: 'p1', status: 'In Progress', end_date: '2026-10-01' },
@@ -50,10 +51,22 @@ vi.mock('@/src/lib/repositories', () => ({
   },
 }));
 
+vi.mock("@/src/lib/db/homeNeeds", () => ({ readHomeNeeds: h.readHomeNeeds }));
+import { homeNeedsSnapshot } from "@/src/test/homeNeedsSnapshot";
 import { useNeedsYou } from './useNeedsYou';
 
 describe('PM overdue-task counts (#1741)', () => {
   it('reads every project\'s tasks in one batched call and keeps the per-project counts', async () => {
+    h.readHomeNeeds.mockResolvedValue(homeNeedsSnapshot({
+      pmProjects: ["p1", "p2", "p3"].map((id) => ({ id, status: "In Progress" })),
+      projectTasks: [
+        { project_id: "p1", status: "In Progress", end_date: "2026-10-01" },
+        { project_id: "p1", status: "Done", end_date: "2026-10-01" },
+        { project_id: "p1", status: "To Do", end_date: "2026-12-01" },
+        { project_id: "p2", status: "To Do", end_date: "2026-10-26" },
+        { project_id: "p2", status: "To Do", end_date: null },
+      ],
+    }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(QueryClientProvider, { client }, children);
     const { result } = renderHook(() => useNeedsYou('Project Manager'), { wrapper });
@@ -61,7 +74,7 @@ describe('PM overdue-task counts (#1741)', () => {
     await waitFor(() => expect(result.current.pmOverdueTasksByProject).toEqual({ p1: 1, p2: 1, p3: 0 }));
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(h.list).not.toHaveBeenCalled();
-    expect(h.listDueRows).toHaveBeenCalledTimes(1);
-    expect(h.listDueRows.mock.calls[0][0]).toEqual(['p1', 'p2', 'p3']);
+    expect(h.listDueRows).not.toHaveBeenCalled();
+    expect(h.readHomeNeeds.mock.calls).toEqual([['Project Manager']]);
   });
 });

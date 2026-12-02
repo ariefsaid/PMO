@@ -9,6 +9,8 @@ import { POLLED_META, pollWhileActive } from '@/src/lib/activePolling';
 export { awaitingApprovalKey } from './approvalsQueryKeys';
 import type { PushNeedingAttention, TimesheetPushState } from '@/src/lib/db/timesheetPush';
 import { listEmployeeMatchReview } from '@/src/lib/repositories/employeeMatchReview';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { pushesNeedingAttentionOf, reopenableOf, timesheetsAwaitingOf } from '@/src/lib/approvals/inboxMappers';
 
 /**
  * P3b (FR-TSP-006, ADR-0059 §3.2): the ERP push is a CONSEQUENCE of approval, dispatched via the
@@ -57,17 +59,19 @@ const proposedLinksKey = (orgId: string | undefined) => ['erp-employee-links-pro
  * Cache key: ['timesheets-awaiting', orgId, userId] (AC-911 hook, FR-TS-011).
  * Disabled when orgId or userId are absent.
  */
-export function useTimesheetsAwaitingApproval() {
+/** `enabled`: a screen that shows nothing from the list for this login (the timesheet page's count for a non-approver) skips it. */
+export function useTimesheetsAwaitingApproval(enabled = true) {
   const { currentUser, role } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
 
+  const queryFn = useInboxQueryFn(() => repositories.timesheet.listAwaitingApproval(userId!, role), (inbox) => timesheetsAwaitingOf(inbox, userId!, role), true);
   return useQuery<TimesheetAwaitingApproval[]>({
     queryKey: awaitingApprovalKey(orgId, userId, role),
-    queryFn: () => repositories.timesheet.listAwaitingApproval(userId!, role),
+    queryFn,
     refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
     meta: POLLED_META,
-    enabled: Boolean(orgId && userId),
+    enabled: Boolean(orgId && userId) && enabled,
   });
 }
 
@@ -104,9 +108,10 @@ export function useReopenableApprovedTimesheets() {
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
 
+  const queryFn = useInboxQueryFn(() => repositories.timesheet.listReopenableApproved(userId!, role), (inbox) => reopenableOf(inbox, userId!, role), true);
   return useQuery<ReopenableApprovedTimesheet[]>({
     queryKey: reopenableApprovedKey(orgId, userId, role),
-    queryFn: () => repositories.timesheet.listReopenableApproved(userId!, role),
+    queryFn,
     refetchInterval: pollWhileActive(ELIGIBILITY_REFRESH_MS),
     meta: POLLED_META,
     enabled: Boolean(orgId && userId),
@@ -232,9 +237,10 @@ export function usePushesNeedingAttention() {
   const userId = currentUser?.id;
   const queryClient = useQueryClient();
 
+  const queryFn = useInboxQueryFn(() => repositories.timesheet.listPushesNeedingAttention(), pushesNeedingAttentionOf);
   const query = useQuery<PushNeedingAttention[]>({
     queryKey: pushesAttentionKey(orgId),
-    queryFn: () => repositories.timesheet.listPushesNeedingAttention(),
+    queryFn,
     enabled: Boolean(orgId),
   });
 

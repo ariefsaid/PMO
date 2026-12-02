@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ProjectStatementCatalogueProvider } from '../ProjectStatementCatalogue';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { formatDay } from '@/src/lib/format';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -106,7 +108,7 @@ describe('ProjectProfitLossSection host binding', () => {
     await waitFor(() => expect(readSpy).toHaveBeenCalledTimes(1));
     expect(readSpy).toHaveBeenCalledWith({
       periodKind: 'month', periodStart: period.currentStart, statement: 'profit_and_loss', projectId, viewKind: 'project_totals',
-    });
+    }, catalogue);
     expect(screen.queryByText('Company Must Not Appear')).not.toBeInTheDocument();
     expect(screen.queryByText(/account|rawSha|filter/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Statement' })).not.toBeInTheDocument();
@@ -147,7 +149,7 @@ describe('ProjectProfitLossSection host binding', () => {
     expect(screen.getByText(captureWindow ?? '')).toBeInTheDocument();
     expect(readSpy).toHaveBeenLastCalledWith({
       periodKind: 'month', periodStart: period.currentStart, statement: 'profit_and_loss', projectId, viewKind: 'project_totals',
-    });
+    }, catalogue);
     expect(screen.queryByText('private refresh failure')).not.toBeInTheDocument();
   });
 
@@ -167,4 +169,19 @@ describe('ProjectProfitLossSection host binding', () => {
     await waitFor(() => expect(noActivity.container).toBeEmptyDOMElement());
     expect(screen.queryByText('No activity in this period')).not.toBeInTheDocument();
   });
+});
+
+it('reuses the early authorized catalogue when the overview section mounts, with no additional catalogue read', async () => {
+ function OverviewGate() {
+  const [ready, setReady] = useState(false);
+  return <ProjectStatementCatalogueProvider projectId={projectId} enabled><button onClick={() => setReady(true)}>Finish overview snapshot</button>{ready && <ProjectProfitLossSection projectId={projectId} />}</ProjectStatementCatalogueProvider>;
+ }
+ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+ render(<QueryClientProvider client={client}><AuthContext.Provider value={authValue}><ImpersonationProvider realRole='Project Manager'><OverviewGate /></ImpersonationProvider></AuthContext.Provider></QueryClientProvider>);
+ await waitFor(() => expect(catalogueSpy).toHaveBeenCalledTimes(1));
+ expect(screen.queryByLabelText('Period', { exact: true })).toBeNull();
+ fireEvent.click(screen.getByRole('button', { name: 'Finish overview snapshot' }));
+ expect(await screen.findByLabelText('Period', { exact: true })).toBeVisible();
+ await screen.findByText('101.00');
+ expect(catalogueSpy).toHaveBeenCalledTimes(1);
 });

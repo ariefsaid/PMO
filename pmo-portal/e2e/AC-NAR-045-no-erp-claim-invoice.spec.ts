@@ -154,6 +154,8 @@ test('AC-NAR-045 a no-ERP org bills a progress claim: claim, evidence, PMO invoi
   await form.getByLabel(localized('Cash received', 'Kas diterima')).fill('222000');
   await form.getByRole('button', { name: localized('Record payment', 'Catat pembayaran') }).click();
   await expect(form).toBeHidden({ timeout: 15_000 });
+  // #3139: the confirmation names the invoice and the status the payment left it in.
+  await expect(page.getByRole('status').filter({ hasText: /INV-\d{10}/ })).toContainText(localized('is now Paid', 'kini berstatus Dibayar'), { timeout: 15_000 });
   await page.goto('/sales-invoices');
   const search = page.getByLabel(localized('Search sales invoices', 'Cari faktur penjualan|Cari invoice penjualan'));
   await search.fill(`${tag} Client`);

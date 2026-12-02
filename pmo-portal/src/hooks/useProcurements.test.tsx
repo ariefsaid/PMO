@@ -108,6 +108,21 @@ describe('useProcurements requested-only (approvals queue)', () => {
     await client.invalidateQueries({ queryKey: ['procurements', 'org-1'] });
     await waitFor(() => expect(listProcurements).toHaveBeenCalledWith({ status: 'Requested' }));
   });
+  it('Payables reads the lean rows of vendor-invoiced purchases only, in its own entry inside the list prefix', async () => {
+    vi.mocked(listProcurements).mockClear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useProcurements({ lean: true, status: 'Vendor Invoiced' }), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(listProcurements).toHaveBeenCalledExactlyOnceWith({ lean: true, status: 'Vendor Invoiced' });
+    expect(client.getQueryData(['procurements', 'org-1', 'lean-list', 'Vendor Invoiced'])).toBe(result.current.data);
+    expect(client.getQueryData(['procurements', 'org-1', 'lean-list'])).toBeUndefined();
+    vi.mocked(listProcurements).mockClear();
+    await client.invalidateQueries({ queryKey: ['procurements', 'org-1'] });
+    await waitFor(() => expect(listProcurements).toHaveBeenCalledWith({ lean: true, status: 'Vendor Invoiced' }));
+  });
 });
 
 describe('useProjectCommittedSpend (AC-IXD-PROC-W5-2, DD-MONEY-3)', () => {

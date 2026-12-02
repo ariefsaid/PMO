@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { baseLevelOf } from '../../src/auth/builtInRoles';
-import { ORG_ID, need, ok, serviceClient, sqlAsOwner } from './jobFixtures';
+import { e2eDbContainer, ORG_ID, need, ok, serviceClient, sqlAsOwner } from './jobFixtures';
 import { execFileSync } from 'node:child_process';
 
 type JobRoleOptions = {
@@ -39,7 +39,7 @@ export async function jobRoleUser({
     id,
     email,
     password,
-    removeLogin: async () => ok('login cleanup', await service.auth.admin.deleteUser(id)),
+    removeLogin: () => cleanup(),
     async signIn(page: Page) {
       await page.context().clearCookies();
       await page.goto('/login');
@@ -50,14 +50,22 @@ export async function jobRoleUser({
       await page.getByRole('button', { name: /sign in/i }).click();
       await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
     },
-    async cleanup() {
-      // Approvals and other journey steps notify the user; the notification would block the profile delete.
-      ok('notification cleanup', await service.from('notifications').delete().eq('owner_id', id));
-      releaseProfileReferences(id);
-      ok('profile cleanup', await service.from('profiles').delete().eq('id', id));
-      ok('login cleanup', await service.auth.admin.deleteUser(id));
-    },
+    cleanup,
   };
+  async function cleanup() {
+    // Approvals and other journey steps notify the user; the notification would block the profile delete.
+    ok('notification cleanup', await service.from('notifications').delete().eq('owner_id', id));
+    releaseProfileReferences(id);
+    // Another journey in the same organisation can notify this holder between the two steps (a purchase submitted for approval
+    // reaches every holder of the role): delete the notices again and retry the profile once.
+    let gone = await service.from('profiles').delete().eq('id', id);
+    if (gone.error) {
+      await service.from('notifications').delete().eq('owner_id', id);
+      gone = await service.from('profiles').delete().eq('id', id);
+    }
+    ok('profile cleanup', gone);
+    ok('login cleanup', await service.auth.admin.deleteUser(id));
+  }
 }
 
 /** Rows the disposable user created (a project it managed, a request it raised, a warehouse it kept) still point at its profile.
@@ -78,7 +86,7 @@ export function releaseProfileReferences(id: string): void {
     update public.profiles set manager_id = null where manager_id = '${id}';
   end $$;`;
   try {
-    execFileSync('docker', ['exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], { input: body, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+    execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], { input: body, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   } catch {
     sqlAsOwner(body);
   }

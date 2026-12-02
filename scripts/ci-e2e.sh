@@ -11,7 +11,9 @@
 # is appended to the shared log $HOME/.ci-e2e.log. The coordinator keeps its reservation ledger
 # beside that log. .claude/hooks/ci-e2e-gate.sh blocks raw `gh workflow run`.
 #
-# usage: scripts/ci-e2e.sh <branch> [--bugfix-proof "<why>" | --owner-ok "<quote>"] [--dry-run]
+# usage: scripts/ci-e2e.sh <branch> [--bugfix-proof "<why>" | --owner-ok "<quote>"] [--full] [--dry-run]
+#        --full: the whole PR-to-main job set (unit, checks, Deno, sharded pgTAP, browser, serial), the one
+#        proof of an integration branch before its PR to dev (#3252)
 #        scripts/ci-e2e.sh --self-test
 set -euo pipefail
 
@@ -36,7 +38,14 @@ decide() {
   echo ok
 }
 
+# protected_branch <branch> → exit 0 for a branch a dispatch must never run on. A dispatch posts its
+# `verify`/`integration` statuses on the branch head, and on dev that is the release PR's head commit:
+# main's protection could read them in place of the PR's own run (#3252).
+protected_branch() { case $1 in dev|main|production|refs/heads/dev|refs/heads/main|refs/heads/production) return 0 ;; *) return 1 ;; esac; }
+
 if [ "${1:-}" = --self-test ]; then
+  for b in dev main production refs/heads/dev; do protected_branch "$b" || { echo "FAIL protected_branch $b"; exit 1; }; done
+  for b in batch/1201-x chore/dev feature/main-menu devx; do ! protected_branch "$b" || { echo "FAIL protected_branch $b"; exit 1; }; done
   t() { [ "$(decide "$1" "$2" "$3" "$4")" = ok ] && r=ok || r=no; [ "$r" = "$5" ] || { echo "FAIL decide $*"; exit 1; }; }
   t 0 0 0 normal ok;       t 1 0 0 normal ok;      t 1 0 0 owner-ok ok
   t 2 0 0 normal no;       t 2 0 0 owner-ok no;    t 3 0 0 normal no; t 3 0 0 owner-ok no
@@ -54,14 +63,16 @@ if [ -z "${CI_E2E_LOCK_HELD:-}" ]; then
     CI_E2E_LOCK_HELD "another session's CI dispatch check" -- "$0" "$@"
 fi
 
-usage() { echo "usage: $0 <branch> [--bugfix-proof \"<why>\" | --owner-ok \"<quote>\"] [--dry-run]" >&2; exit 2; }
+usage() { echo "usage: $0 <branch> [--bugfix-proof \"<why>\" | --owner-ok \"<quote>\"] [--full] [--dry-run]" >&2; exit 2; }
 [ $# -ge 1 ] || usage
 branch=$1; shift
-kind=normal; quote=""; dry=0
+if protected_branch "$branch"; then echo "ci-e2e: refused: never dispatch on $branch (its statuses would land on the release PR's head); dispatch the feature or integration branch" >&2; exit 2; fi
+kind=normal; quote=""; dry=0; full=0
 while [ $# -gt 0 ]; do
   case $1 in
     --bugfix-proof|--owner-ok) [ $# -ge 2 ] && [ -n "$2" ] || usage; kind=${1#--}; quote=$2; shift 2 ;;
     --dry-run) dry=1; shift ;;
+    --full) full=1; shift ;;
     *) usage ;;
   esac
 done
@@ -74,5 +85,6 @@ for rw in "${HEAVY[@]}"; do
   coordinator+=(--observe "$r:$w")
 done
 [ "$dry" -eq 1 ] && coordinator+=(--dry-run)
+[ "$full" -eq 1 ] && coordinator+=(--full)
 exec "${coordinator[@]}"
 # After the run: `node scripts/ci-failed-journeys.mjs <run-id>` prints the failed journeys per lane.

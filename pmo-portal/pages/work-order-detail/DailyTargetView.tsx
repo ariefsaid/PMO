@@ -93,6 +93,7 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
       {caption}
     </div>
   );
+  const waiting = (d: { actual: string; pendingReports: number }) => d.pendingReports > 0 && Number(d.actual) === 0;
   const costFigure = (v: number | null | undefined) => (typeof v === 'number' ? money(toMoney(v)) : '—');
   const none = t('daily.noTarget', 'No target entered');
   const summary = t('daily.chartSummary', 'Daily revenue for {{month}}: target against actual per day.', { month: monthLabel });
@@ -186,9 +187,11 @@ export const DailyTargetView: React.FC<Props> = ({ workOrderId, costGroups = nul
                     </th>
                     <td className={`${cell} pr-4 whitespace-nowrap max-sm:pr-0`} data-label={L.target}>{d.hasTarget ? money(d.target) : '—'}</td>
                     <td className={`${cell} pr-4 whitespace-nowrap max-sm:pr-0`} data-label={L.actual}>
-                      <span>{money(d.actual)}{d.pendingReports > 0 && <span className="block whitespace-normal text-muted-foreground">{t('daily.dayPending', '{{count}} not yet validated', { count: d.pendingReports })}</span>}</span>
+                      {/* #3133: a day whose only revenue waits for validation is waiting, not 0 (the summary counts validated reports only). */}
+                      {waiting(d) ? <span className="text-muted-foreground">{t('daily.waiting', 'Waiting for validation')}</span>
+                        : <span>{money(d.actual)}{d.pendingReports > 0 && <span className="block whitespace-normal text-muted-foreground">{t('daily.dayPending', '{{count}} not yet validated', { count: d.pendingReports })}</span>}</span>}
                     </td>
-                    <td className={`${cell} whitespace-nowrap ${costCols.length || hasCostTotal ? 'pr-4 max-sm:pr-0' : ''}`} data-label={L.gap}>{d.hasTarget ? gapWords(d.gap) : '—'}</td>
+                    <td className={`${cell} whitespace-nowrap ${costCols.length || hasCostTotal ? 'pr-4 max-sm:pr-0' : ''}`} data-label={L.gap}>{d.hasTarget && !waiting(d) ? gapWords(d.gap) : '—'}</td>
                     {costCols.map((k) => <td key={k} className={`${cell} pr-4 max-sm:pr-0`} data-label={t(`daily.cost.${k}`, k)} data-testid={`wo-daily-cost-${k}-${d.date}`}>{costFigure(dayCost?.[k])}</td>)}
                     {hasCostTotal && <td className={`${cell} pr-4 max-sm:pr-0`} data-label={L.total} data-testid={`wo-daily-cost-total-${d.date}`}>{costFigure(dayCost?.total)}</td>}
                     {hasCostTotal && <td className={`${cell} font-medium`} data-label={L.net} data-testid={`wo-daily-cost-net-${d.date}`}>

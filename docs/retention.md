@@ -29,6 +29,7 @@ table or job and on a stale entry. Decision cell starts with `purge, <N days|mon
 | `erp_financial_statement_*` | keep: raw ERP response and cleaned copy kept on purpose as statement evidence; an unfinished capture is replaced by the next one |
 | `procurement_status_events` | keep: procurement status history shown on the record |
 | `material_request_events` | keep: material request approval history shown on the request (who decided, for whom, why) |
+| `work_order_history` | keep: past sales and cost of finished work orders, loaded from the client's files; read-only history feeding sales-against-cost reports |
 | `stock_reservation_events` | keep: reservation history shown with the reservation (who reserved, released, lent and consumed, and for which request) |
 | `work_order_section_readiness_events` | keep: a section's readiness history shown on its record (who, when, note; #2576); removed with the section |
 | `client_requisition_events` | keep: client requisition history and the reservations and releases the figures are derived from; never edited or deleted (#2585) |
@@ -60,6 +61,7 @@ table or job and on a stale entry. Decision cell starts with `purge, <N days|mon
 | `scheduled-report-tick` | keep: queues scheduled reports and purges its own 90-day-old rows (1227) |
 | `clickup-sweep-tick` | keep: trigger only, stores no rows |
 | `clickup-webhook-worker-tick` | keep: trigger only, stores no rows |
+| `ops-metrics-tick` | keep: trigger only, stores no rows (2955) |
 | `erpnext-sweep-tick` | keep: trigger only, stores no rows |
 | `odoo-sweep-tick` | keep: trigger only, stores no rows |
 | `m365-pkce-sweep` | keep: trigger only, stores no rows |

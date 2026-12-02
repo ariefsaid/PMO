@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import { claimBillingTraceQuery } from '@/src/hooks/useBillingStages';
+import { claimBillingTraceQuery, useStagesIncompleteReason } from '@/src/hooks/useBillingStages';
 import { queryClient as fallbackQueryClient } from '@/src/lib/queryClient';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -100,10 +100,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const revenueRouteReady = useRevenueRouteReady(revenueMode);
   const billing = useProjectBilling(projectId);
   const boq = useBoqItems(projectId);
-  const claims = useProjectClaims(projectId);
   const workOrders = useProjectWorkOrders(projectId);
-  const allocations = useProjectWorkOrderLines(projectId);
-  const documents = useDocuments(projectId);
   const mutations = useProgressBillingMutations(projectId);
   const invoiceTmClaimNative = useInvoiceTmClaimNative();
 
@@ -147,18 +144,23 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const [raiseFor, setRaiseFor] = useState<{ claim: ProgressClaimWithInvoice; idempotencyKey: string } | null>(null);
   const [withdrawFor, setWithdrawFor] = useState<ProgressClaimWithInvoice | null>(null);
 
+  // Contract tools initially show only buttons. Their supporting lists belong to the opened drawer.
+  const toolsDataOpen = mode !== 'contract-tools' || contractLinesOpen || Boolean(searchParams.get('open'));
+  const claims = useProjectClaims(toolsDataOpen ? projectId : '');
+  const allocations = useProjectWorkOrderLines(toolsDataOpen ? projectId : '');
+  const documents = useDocuments(toolsDataOpen ? projectId : '');
   const boqRows = useMemo(() => boq.data ?? [], [boq.data]);
   const boqImportDescriptor = useMemo(() => makeContractLineImportDescriptor(projectId, t, currency), [projectId, t, currency]);
   const claimRows = useMemo(() => claims.data ?? [], [claims.data]);
   const [catalogueLocations, setCatalogueLocations] = useState<Record<string, string>>({});
   useEffect(() => {
-    if (!boqRows.some((row) => row.catalogue_variant_id)) return;
+    if (!toolsDataOpen || !boqRows.some((row) => row.catalogue_variant_id)) return;
     let active = true;
     void repositories.rateCatalogue.listVariants(projectId).then((variants) => {
       if (active) setCatalogueLocations(Object.fromEntries(variants.map((variant) => [variant.id, variant.name])));
     }).catch(() => { if (active) setCatalogueLocations({}); });
     return () => { active = false; };
-  }, [boqRows, projectId]);
+  }, [boqRows, projectId, toolsDataOpen]);
   const canViewMoney = may('view', 'salesInvoice');
   const canReadClaims = may('view', 'progressClaim');
   const openRecordId = searchParams.get('open');
@@ -228,6 +230,7 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
   const stagesOpen = (claim: { open_stage_count?: number }) => (claim.open_stage_count ?? 0) > 0;
   const stagesOpenReason = t('projectDetail.billing.claims.errors.stagesIncomplete', 'Complete every billing stage of this claim before raising its invoice.');
 
+  const stagesIncompleteReason = useStagesIncompleteReason(projectId);
   const fail = (err: unknown, headlineOverrides?: Record<string, string>) => {
     const { headline, detail } = classifyMutationError(err, headlineOverrides);
     toast(headline, detail, 'warning');
@@ -270,13 +273,17 @@ const BillingTab: React.FC<BillingTabProps> = ({ projectId, currency, clientId, 
         toast(t('projectDetail.billing.claims.toast.raised', 'Invoice raised in the ERP'), undefined, 'success');
       }
     } catch (err) {
+      // #3151: name the stages the invoice waits for, in the screen's language; the server's English sentence is never shown.
+      if ((err as { code?: string } | null)?.code === 'billing-stages-incomplete') {
+        toast(await stagesIncompleteReason(claim.id), undefined, 'warning');
+        return;
+      }
       // 55000 is the database's own refusal to raise a WITHDRAWN claim's invoice (0250's fence,
       // carried by dispatchClient as AppError code). The generic headline says nothing about the
       // one situation this confirm can hit — name it in the user's language (BW001's precedent,
       // InvoiceWorkOrderModal).
       fail(err, {
         '55000': t('projectDetail.billing.claims.errors.claimWithdrawn', "This claim was withdrawn. Its invoice can't be raised."),
-        'billing-stages-incomplete': stagesOpenReason,
         'claim-already-invoiced': t('projectDetail.billing.claims.errors.alreadyInvoiced', 'This claim already has an invoice.'),
         'no-client': t('projectDetail.billing.claims.errors.noClient', 'This project has no client to invoice. Set the client on the project first.'),
         'claim-total-mismatch': t('projectDetail.billing.claims.errors.totalMismatch', "This claim's lines do not add up to its total. Withdraw it and assemble it again."),

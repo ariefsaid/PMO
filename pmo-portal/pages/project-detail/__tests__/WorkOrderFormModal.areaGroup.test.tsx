@@ -23,7 +23,7 @@ const draft = (over: Partial<WorkOrderRow> = {}) => ({
 const onCreate = vi.fn();
 const onUpdate = vi.fn();
 const renderForm = (workOrder: WorkOrderRow | null) =>
-  render(<WorkOrderFormModal workOrder={workOrder} currencySymbolPrefix="$" onClose={vi.fn()} onCreate={onCreate} onUpdate={onUpdate} />);
+  render(<WorkOrderFormModal workOrder={workOrder} project={{options: [{value: 'p1', label: 'Works', currency: 'USD', tax: {treatment: 'exclusive', rate: 0, numerator: 1, denominator: 1}}], lockedId: 'p1'}} currencySymbolPrefix="$" onClose={vi.fn()} onCreate={onCreate} onUpdate={onUpdate} />);
 
 beforeEach(() => { h.lists = NONE; onCreate.mockReset().mockResolvedValue(undefined); onUpdate.mockReset().mockResolvedValue(undefined); });
 
@@ -47,8 +47,6 @@ describe('AC-WAG-008 area and group pickers', () => {
     expect(Array.from(area.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['No area', 'North']);
     await userEvent.type(screen.getByLabelText(/Title/), 'Phase 2');
     await userEvent.type(screen.getByTestId('wo-order-value'), '500');
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    await userEvent.type(screen.getByTestId('wo-tax-amount'), '0');
     await userEvent.selectOptions(area, 'a-n');
     await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
     await waitFor(() => expect(onCreate).toHaveBeenCalled());

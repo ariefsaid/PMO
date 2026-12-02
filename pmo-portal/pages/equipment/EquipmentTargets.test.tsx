@@ -23,7 +23,6 @@ vi.mock('@/src/hooks/useResolvedLocale', () => ({ useOrgBusinessTimezone: () => 
 vi.mock('./RentalInvoiceCheck', () => ({ default: () => <div>Rental invoice check</div> }));
 vi.mock('@/src/hooks/useCompanies', () => ({ useCompanyOptions: () => ({ data: [] }) }));
 vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
-  useStatusDays: () => ({ data: [], isError: false }),
   useLatestStatusDays: () => ({ data: [] }),
   useEquipmentProofs: () => ({ data: [] }),
   useDowntimeFlags: () => ({ data: [{ asset_id: 'a1', period_start: '2026-09-21', down_days: 6 }] }),

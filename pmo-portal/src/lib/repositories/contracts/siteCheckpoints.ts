@@ -9,7 +9,6 @@ export interface SiteCheckpointRepository {
   getList(): Promise<CheckpointTemplateItem[]>;
   setList(items: CheckpointTemplateItem[]): Promise<number>;
   day(workOrderId: string, date: string): Promise<DayCheckpoint[]>;
-  flag(workOrderId: string, date?: string | null): Promise<boolean>;
   record(input: RecordInput): Promise<void>;
   recordRefs(id: string): Promise<RecordInput['checkpoint']>;
   photoUrl(path: string): Promise<string>;

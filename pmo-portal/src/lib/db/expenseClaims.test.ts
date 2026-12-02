@@ -224,9 +224,9 @@ describe('AC-EXP-050 reads through RPCs', () => {
     expect(h.rpc).not.toHaveBeenCalled();
   });
   it('AC-EXP-050 routes map to the shared ApprovalRoute shape', async () => {
-    h.rpcResult.value = { data: [{ claim_id: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'u2', full_name: 'Ayu' }], request_amount: '400.00', line_budget: '1000.00', line_used: '0', is_exception: false }], error: null };
+    h.rpcResult.value = { data: [{ claim_id: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'u2', full_name: 'Ayu' }, { id: 'u3', full_name: 'Budi', for_name: 'Ayu' }], request_amount: '400.00', line_budget: '1000.00', line_used: '0', is_exception: false }], error: null };
     await expect(getExpenseClaimRoutes(['c1'])).resolves.toEqual([
-      { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'u2', fullName: 'Ayu' }], requestAmount: 400, lineBudget: 1000, lineUsed: 0, isException: false },
+      { claimId: 'c1', route: 'project', reason: 'within_budget', approvers: [{ id: 'u2', fullName: 'Ayu', forName: null }, { id: 'u3', fullName: 'Budi', forName: 'Ayu' }], requestAmount: 400, lineBudget: 1000, lineUsed: 0, isException: false },
     ]);
   });
   it('AC-IMP-023 is_exception from the route read maps to isException', async () => {

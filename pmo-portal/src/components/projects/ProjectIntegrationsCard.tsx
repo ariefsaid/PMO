@@ -47,7 +47,7 @@ export const ProjectIntegrationsCard: React.FC<{ projectId: string; projectName?
     bindingsError,
     refetchBindings,
     getBinding,
-  } = useIntegrations();
+  } = useIntegrations({ loadCompanies: false });
 
   const clickupBinding = getBinding('clickup');
 

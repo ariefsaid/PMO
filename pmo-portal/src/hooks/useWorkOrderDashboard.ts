@@ -13,6 +13,7 @@ import { useDashboardOpenSteps } from './useBillingSteps';
 import { useOpenCloseoutDue } from './useCloseoutChecklist';
 import { useCostDisciplines } from './useWorkOrderCosts';
 import { workOrderDashboardRepository } from '@/src/lib/repositories/workOrderDashboard';
+import type { WorkOrderBoardProgress } from '@/src/lib/db/workOrderDashboard';
 import { buildDashboardRows, type DashboardRow, type DashboardWorkOrder } from '@/src/lib/workOrderDashboard';
 import { closeoutOverdueByWorkOrder, orgToday } from '@/src/lib/checklistDue';
 import { getActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
@@ -36,20 +37,30 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
   const moneyInScope = useContext(ProjectMoneyScopeContext);
   const canBilling = may('view', 'salesInvoice') && moneyInScope;
   const canPlan = may('view', 'workOrderPlan') && moneyInScope;
+  const projectTable = useQuery({
+    queryKey: ['work-order-plan-vs-actual', orgId, 'project-table', pid, currentUser?.id, currentUser?.role, canBilling, canPlan],
+    queryFn: () => workOrderDashboardRepository.project(pid, canBilling, canPlan),
+    enabled: Boolean(orgId) && scoped,
+  });
 
   const allOrders = useAllWorkOrders(!scoped);
-  const projectOrders = useProjectWorkOrders(pid);
-  const allLines = useOrgQuery(['work-order-dashboard', 'lines'], workOrderDashboardRepository.lines, { enabled: !scoped });
-  const allItems = useOrgQuery(['work-order-dashboard', 'items'], workOrderDashboardRepository.items, { enabled: !scoped });
-  const allAcceptances = useOrgQuery(['work-order-dashboard', 'acceptances'], workOrderDashboardRepository.acceptances, { enabled: !scoped });
+  const projectOrders = useProjectWorkOrders(pid, false);
+  // The list's three progress sets arrive in one read (2891); each is handed on like a read of its own.
+  const allProgress = useOrgQuery(['work-order-dashboard', 'progress'], workOrderDashboardRepository.progress, { enabled: !scoped });
+  const part = <K extends keyof WorkOrderBoardProgress>(key: K) => ({
+    data: allProgress.data?.[key], isPending: allProgress.isPending, isError: allProgress.isError, refetch: allProgress.refetch,
+  });
+  const allLines = part('lines');
+  const allItems = part('items');
+  const allAcceptances = part('acceptances');
   const allBilling = useOrgQuery(['work-order-dashboard', 'billing'], workOrderDashboardRepository.billing, { enabled: !scoped && canBilling });
-  const projectLines = useProjectWorkOrderLines(pid);
-  const projectItems = useBoqItems(pid);
-  const projectAcceptances = useWorkOrderAcceptances(pid);
-  const projectBilling = useWorkOrderBilling(pid, canBilling);
-  const steps = useDashboardOpenSteps(projectId);
-  const closeout = useOpenCloseoutDue();
-  const disciplines = useCostDisciplines();
+  const projectLines = useProjectWorkOrderLines('');
+  const projectItems = useBoqItems('');
+  const projectAcceptances = useWorkOrderAcceptances('');
+  const projectBilling = useWorkOrderBilling('', false);
+  const steps = useDashboardOpenSteps(projectId, !scoped);
+  const closeout = useOpenCloseoutDue(!scoped);
+  const disciplines = useCostDisciplines(!scoped);
 
   const orders = scoped ? projectOrders : allOrders;
   const lines = scoped ? projectLines : allLines;
@@ -68,7 +79,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     () => scoped ? [pid] : costProjectIds ? [...new Set(costProjectIds)].sort() : null,
     [scoped, pid, costProjectIds],
   );
-  const readCosts = Boolean(orgId) && canPlan && (costIds === null || costIds.length > 0);
+  const readCosts = !scoped && Boolean(orgId) && canPlan && (costIds === null || costIds.length > 0);
   const costRead = useQuery({
     queryKey: ['work-order-plan-vs-actual', orgId, 'dashboard', costIds ?? 'all', currentUser?.id, currentUser?.role],
     queryFn: () => workOrderFinanceRepository.dashboardCosts(costIds),
@@ -91,6 +102,18 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     today,
   }), [workOrders, lines.data, items.data, acceptances.data, billing.data, canBilling, cost, costState, steps.data, closeout.data, today]);
 
+  if (scoped) return {
+    rows: projectTable.data?.rows ?? [],
+    disciplines: projectTable.data?.disciplines ?? [],
+    isPending: projectTable.isPending,
+    isError: projectTable.isError,
+    refetch: projectTable.refetch,
+    figuresPending: projectTable.isPending,
+    figuresError: projectTable.isError || projectTable.data?.costError === true,
+    retryFigures: projectTable.refetch,
+    canBilling,
+    costState: canPlan ? 'shown' as const : 'hidden' as const,
+  };
   return {
     rows,
     isPending: orders.isPending,

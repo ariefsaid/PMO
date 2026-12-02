@@ -8,6 +8,10 @@ import type { FinancePosition } from '@/src/lib/finance/financePosition';
 const state = vi.hoisted(() => ({ on: false, names: {} as Record<string, string>, position: null as unknown }));
 
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => entity === 'finance' && action === 'view' }));
+vi.mock('@/src/hooks/useThreeWayMatch', () => ({
+  useThreeWayMatchOn: () => ({ on: false }),
+  usePayablesHoldStates: () => ({ data: undefined }),
+}));
 vi.mock('@/src/hooks/usePaymentChannels', () => ({
   usePaymentChannelsOn: () => ({ on: state.on }),
   usePaymentChannelNames: () => ({ data: state.on ? state.names : undefined }),

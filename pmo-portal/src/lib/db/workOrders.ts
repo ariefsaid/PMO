@@ -256,18 +256,70 @@ export async function listOpenWorkOrdersForHome() {
   return data ?? [];
 }
 
-/** One work order by id, or null when not found / not readable. RLS scopes the row. */
-export async function getWorkOrder(id: string): Promise<WorkOrderRow | null> {
-  // #2895: the id is known before either read, so the advisory issue decision travels WITH the row
-  // read instead of one serial round behind it (it gates the header's Issue action). The decision is
-  // still attached only to a Draft, and an unreadable decision still fails closed to null.
-  const [row, decisions] = await Promise.all([
-    supabase.from('work_orders').select('*').eq('id', id).maybeSingle(),
-    issueEligibilityMap([id]),
-  ]);
+/**
+ * The record page's own read (#3249): the order, its project, and the three counts its header shows — in ONE request.
+ *
+ * ⚑ One read feeds what the page would otherwise read separately: the project row (its name, its manager, its client's
+ * name), the open-task count and the incident count the Issues tab badge shows, and the open ahead-of-progress material
+ * alerts the order's badge shows. Counts arrive as `[{ count }]` aggregates over the SAME rows the lists would return
+ * (the filters below are the lists' own), so the number and the list can never disagree.
+ */
+export interface WorkOrderProject {
+  id: string;
+  name: string;
+  project_manager_id: string | null;
+  client: { id: string; name: string } | null;
+}
+
+export interface WorkOrderCounts {
+  /** `listOpenTasksByWorkOrder`: not Done, not archived, not tombstoned. */
+  openTasks: number;
+  /** `incident.list({ workOrderId })`: every incident on the order, as the Issues tab lists them. */
+  openIssues: number;
+  /** `getOpenMaterialAlertCount`: issued ahead of progress and unresolved. */
+  materialAlerts: number;
+}
+
+export type WorkOrderRecord = WorkOrderRow & { project: WorkOrderProject | null; counts: WorkOrderCounts };
+
+const RECORD_SELECT =
+  '*, project:projects!work_orders_project_id_fkey(id, name, project_manager_id, client:companies!projects_client_id_fkey(id, name)),'
+  + ' tasks(count), incident_reports(count), material_installed_usage_alerts(count)';
+
+interface RecordCountRow { count: number }
+interface RecordRow extends WorkOrderRow {
+  project: WorkOrderProject | null;
+  tasks: RecordCountRow[] | null;
+  incident_reports: RecordCountRow[] | null;
+  material_installed_usage_alerts: RecordCountRow[] | null;
+}
+
+const countOf = (rows: RecordCountRow[] | null | undefined): number => rows?.[0]?.count ?? 0;
+
+/** The record's own row, with the embeds lifted into the page's shapes so no caller sees a PostgREST detail. */
+function toRecord({ project, tasks, incident_reports, material_installed_usage_alerts, ...row }: RecordRow): WorkOrderRecord {
+  return {
+    ...row,
+    project: project ?? null,
+    counts: { openTasks: countOf(tasks), openIssues: countOf(incident_reports), materialAlerts: countOf(material_installed_usage_alerts) },
+  };
+}
+
+/** One work order by id, or null when not found / not readable. RLS scopes the row and every embedded row. */
+export async function getWorkOrder(id: string): Promise<WorkOrderRecord | null> {
+  // Eligibility is used only by the Draft issue action. Wait for the row so an issued,
+  // closed, cancelled or unreadable order does not start an unused decision read.
+  const row = await supabase.from('work_orders').select<string, RecordRow>(RECORD_SELECT).eq('id', id)
+    // The three counts, each over the rows its own list would return (#3249).
+    .neq('tasks.status', 'Done').is('tasks.archived_at', null).is('tasks.tombstoned_at', null)
+    .eq('material_installed_usage_alerts.kind', 'issued_ahead').is('material_installed_usage_alerts.resolved_at', null)
+    .maybeSingle();
   if (row.error) throwWrite(row.error);
   if (!row.data) return null;
-  return row.data.status === 'Draft' ? { ...row.data, issue_eligibility: decisions.get(id) ?? null } : row.data;
+  const record = toRecord(row.data);
+  if (record.status !== 'Draft') return record;
+  const decisions = await issueEligibilityMap([id]);
+  return { ...record, issue_eligibility: decisions.get(id) ?? null };
 }
 
 /**

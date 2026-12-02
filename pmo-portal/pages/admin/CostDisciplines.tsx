@@ -33,7 +33,10 @@ export default function CostDisciplines() {
     '42501': t('workOrderCost:disciplines.adminOnly', 'Only an Admin can change the discipline list.'),
   };
   // Every cached discipline list (keyed by org, useCostDisciplines) refreshes: the pickers drop an archived one.
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['cost-disciplines'] });
+  const invalidate = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ['cost-disciplines'] }),
+    qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual'] }),
+  ]);
   const save = useMutation({
     mutationFn: async ({ target, input }: { target: FormTarget; input: CostDisciplineInput }) => {
       if (target.mode === 'create') await workOrderCostRepository.createDiscipline(input);

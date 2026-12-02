@@ -398,6 +398,14 @@ export function classifyMutationError(
 
   if (taskRule || linkCheck) return { headline: 'A task rule applies', detail, rawDetail, classification };
 
+  // #3194: the task-template functions name the line or the existing group after a stable prefix; show that part.
+  const templateRule = /^TTPL_(TEMPLATE|APPLIED|RECORD):\s*(.+)$/s.exec(rawDetail);
+  if (templateRule) {
+    const headline = templateRule[1] === 'APPLIED' ? 'Already created from this template'
+      : templateRule[1] === 'RECORD' ? "This template can't be used on that record" : 'The template needs a fix';
+    return { headline, detail: templateRule[2], rawDetail, classification };
+  }
+
   if (openTaskForRecord) return { headline: 'A task is already open', detail, rawDetail, classification };
 
   if (isPurchaseRule) return { headline: 'A purchase rule applies', detail, rawDetail, classification };

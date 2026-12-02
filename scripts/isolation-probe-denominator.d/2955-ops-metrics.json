@@ -1,0 +1,4 @@
+{
+  "definer_functions": ["ops_metrics_tick()"],
+  "edge_functions": ["ops-metrics"]
+}

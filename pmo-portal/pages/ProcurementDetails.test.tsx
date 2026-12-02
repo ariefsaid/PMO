@@ -185,7 +185,7 @@ vi.mock('@/src/hooks/useFkOptions', () => ({
 }));
 
 vi.mock('@/src/auth/useAuth', () => ({
-  useAuth: () => ({ currentUser: { id: 'u-alice', org_id: 'org-1' }, role: 'Finance' }),
+  useAuth: () => ({ currentUser: { id: 'u-alice', org_id: 'org-1', built_in_role: mockBuiltInRole }, role: 'Finance' }),
 }));
 
 // Default role — overridden in specific tests. ADR-0016: the page now gates write
@@ -193,8 +193,10 @@ vi.mock('@/src/auth/useAuth', () => ({
 // effectiveRole (equal here — no impersonation in these specs). Behavior is unchanged;
 // this mirrors the realRole field already supplied by the Budget/StatusControl tests.
 let mockEffectiveRole = 'Finance';
+let mockBuiltInRole: string | null = null;
+let mockRealRole: string | null = null; // null = same as the effective role
 vi.mock('@/src/auth/impersonation', () => ({
-  useEffectiveRole: () => ({ effectiveRole: mockEffectiveRole, realRole: mockEffectiveRole }),
+  useEffectiveRole: () => ({ effectiveRole: mockEffectiveRole, realRole: mockRealRole ?? mockEffectiveRole }),
 }));
 
 // Toast: the IA-3 detail page emits a success toast on transition. Tabs are
@@ -240,6 +242,7 @@ vi.mock('@/src/hooks/useVendorWithholdingSlips', () => ({
 import ProcurementDetails from './ProcurementDetails';
 
 beforeEach(() => {
+  mockRealRole = null;
   linkedDocsState.isError = false; linkedDocsState.isPending = false;
   receiptWaiting.data = undefined; receiptWaiting.isPending = false; receiptWaiting.isError = false;
   receiptWaiting.refetch.mockReset(); receiptWaiting.calls.length = 0;
@@ -462,6 +465,22 @@ it('AC-PURCHASE-READ keeps an unrelated manager outside the inspection scope', (
   detailState.data = { ...orderedProcurement, requested_by_id: 'other-requester', project: { ...baseProcurement.project, project_manager_id: 'other-manager' } };
   renderPage();
   expect(screen.getByTestId('procurement-no-access')).toBeInTheDocument();
+});
+
+it('AC-EMX-001 an equipment manager opens a rental purchase someone else raised; not a non-rental one (2908)', () => {
+  mockEffectiveRole = 'Project Manager';
+  mockBuiltInRole = 'equipment_manager';
+  purchaseReader.allowed = false;
+  const unrelated = { ...orderedProcurement, requested_by_id: 'other-requester', project: { ...baseProcurement.project, project_manager_id: 'other-manager' } };
+  try {
+    detailState.data = { ...unrelated, rental_from: '2026-11-01', rental_to: '2026-11-30' };
+    const { unmount } = renderPage();
+    expect(screen.queryByTestId('procurement-no-access')).not.toBeInTheDocument();
+    unmount();
+    detailState.data = { ...unrelated, rental_from: null, rental_to: null };
+    renderPage();
+    expect(screen.getByTestId('procurement-no-access')).toBeInTheDocument();
+  } finally { mockBuiltInRole = null; }
 });
 
 // ---------------------------------------------------------------------------
@@ -2384,14 +2403,28 @@ describe('Procurement detail restructure fixes', () => {
 // #1122 Waiting 3: an Ordered purchase (the delivery/receipt wait, NOT a BAST) is assigned to the people the database's
 // receipt list names, instead of advertising every Finance/Executive.
 describe('AC-WAIT-071/073: who an Ordered purchase is assigned to', () => {
-  it('reads the receipt route only while the purchase is Ordered', () => {
-    detailState.data = { ...baseProcurement };
+  it('reads the receipt route only while the purchase is Ordered, and only for someone who cannot record the receipt', () => {
+    mockEffectiveRole = 'Engineer';
+    detailState.data = { ...baseProcurement, requested_by_id: 'u-other' };
     renderPage();
     expect(receiptWaiting.calls.at(-1)).toEqual(['delivery_record', 'proc-001', false]);
 
-    detailState.data = { ...orderedProcurement };
+    detailState.data = { ...orderedProcurement, requested_by_id: 'u-other' };
     renderPage();
     expect(receiptWaiting.calls.at(-1)).toEqual(['delivery_record', 'proc-001', true]);
+
+    // The people who can record it themselves never see the line, so the route is not read for them.
+    mockEffectiveRole = 'Project Manager';
+    renderPage();
+    expect(receiptWaiting.calls.at(-1)).toEqual(['delivery_record', 'proc-001', false]);
+
+    // Viewing as an Engineer changes nothing: the line and its read both follow the real role, so an Admin never sees it.
+    mockEffectiveRole = 'Engineer'; mockRealRole = 'Admin';
+    renderPage();
+    expect(receiptWaiting.calls.at(-1)).toEqual(['delivery_record', 'proc-001', false]);
+    expect(screen.queryByText(/^Waiting for /)).toBeNull();
+    mockRealRole = null;
+    mockEffectiveRole = 'Finance';
   });
 
   it('renders exactly the people the receipt list names, with their actual roles', () => {

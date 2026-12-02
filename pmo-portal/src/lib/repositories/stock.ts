@@ -1,13 +1,13 @@
 /** Stock repository implementation (#1512 S1). */
 import {
-  listStockUnits, listStockItems, listStockWarehouses, listWarehouseKeepers, listMyDefaultKeptWarehouses, createStockUnit, updateStockUnit,
+  listStockUnits, listStockItems, listStockWarehouses, listWarehouseKeepers, listMyDefaultKeptWarehouses, listMySupervisedSites, listKeptLocations, createStockUnit, updateStockUnit,
   createStockItem, updateStockItem, createStockWarehouse, updateStockWarehouse, setArchived as setStockArchived,
   setWarehouseKeeper, listItemTagNames,
 } from '@/src/lib/db/stockMaster';
 import {
   cancelStockDocument, countStockDocuments, createStockDocument, getStockDocument, getStockDocumentCosts, getStockErpState, releaseStockHold, listIssuableWorkItems, listProjectIssueLines, listStockDocuments, postStockDocument, saveStockDraft,
 } from '@/src/lib/db/stockDocuments';
-import { getProjectConsumption, getStockAtRisk, getStockLedgerAll, getStockLedgerPage, getStockOnHand } from '@/src/lib/db/stockReports';
+import { getProjectConsumption, getStockAtRisk, getStockLedgerAll, getStockLedgerPage, getStockOnHand, getStockOnHandPage } from '@/src/lib/db/stockReports';
 import { clearAllowance, listAllowances, setAllowance } from '@/src/lib/db/stockAllowances';
 import { getBelowReorder, getReorderSuggestion, setReorderLevel } from '@/src/lib/db/stockReorder';
 import { dispatchDomainCommand } from '@/src/lib/adapterSeam/dispatchClient';
@@ -31,6 +31,8 @@ export const stockRepository: StockRepository = {
     listWarehouses: (i) => wrap(() => listStockWarehouses(i)),
     listKeepers: () => wrap(() => listWarehouseKeepers()),
     listMyDefaultKept: () => wrap(() => listMyDefaultKeptWarehouses()),
+    listMySupervisedSites: () => wrap(() => listMySupervisedSites()),
+    listKeptLocations: () => wrap(() => listKeptLocations()),
     createUnit: (i) => wrap(() => createStockUnit(i)),
     updateUnit: (id, i) => wrap(() => updateStockUnit(id, i)),
     createItem: (i) => wrap(() => createStockItem(i)),
@@ -82,6 +84,7 @@ export const stockRepository: StockRepository = {
   },
   reports: {
     onHand: (f, tags) => wrap(() => getStockOnHand(f, tags)),
+    onHandPage: (f) => wrap(() => getStockOnHandPage(f)),
     ledgerPage: (f, tags) => wrap(() => getStockLedgerPage(f, tags)),
     ledgerAll: (f) => wrap(() => getStockLedgerAll(f)),
     atRisk: () => wrap(() => getStockAtRisk()),

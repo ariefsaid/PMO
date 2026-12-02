@@ -29,6 +29,8 @@ export interface ReuiGanttModel {
   barCount: number;
   edgeCount: number;
   hiddenEdgeCount: number;
+  /** #3156: tasks that start before a task they depend on ends (not Done), with those predecessors' names. */
+  clashes: { id: string; name: string; predecessors: string[] }[];
   isEmpty: boolean;
 }
 
@@ -73,6 +75,8 @@ export function buildReuiGanttModel(
 
   let edgeCount = 0;
   let hiddenEdgeCount = 0;
+  const clashes: ReuiGanttModel['clashes'] = [];
+  const byId = new Map(dated.map((t) => [t.id, t]));
   const events: GanttEvent<GanttTaskData>[] = dated.map((t) => {
     const start = parseDay((t.start_date ?? t.end_date)!);
     // A reversed range (end before start) collapses to a zero-length bar, never a negative one.
@@ -89,6 +93,12 @@ export function buildReuiGanttModel(
         edgeCount += 1;
       } else hiddenEdgeCount += 1;
     }
+    const late = names.filter((_, i) => {
+      const before = byId.get(dependencies[i]!);
+      const predEnd = before && (before.end_date ?? before.start_date);
+      return t.status !== 'Done' && !!predEnd && toDay(start) < predEnd;
+    });
+    if (late.length) clashes.push({ id: t.id, name: t.name, predecessors: late });
     return {
       id: t.id,
       title: t.name,
@@ -179,6 +189,7 @@ export function buildReuiGanttModel(
     barCount: dated.length,
     edgeCount,
     hiddenEdgeCount,
+    clashes,
     isEmpty: events.length === 0,
   };
 }

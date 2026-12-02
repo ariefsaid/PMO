@@ -38,7 +38,7 @@ export interface ReportsRepository {
 /** Authorized financial statement read envelopes; all scope enforcement remains server-side. */
 export interface FinancialStatementsRepository {
   catalogue(options?: FinancialStatementCatalogueOptions): Promise<FinancialStatementCatalogue>;
-  get(input: GetFinancialStatementInput): Promise<FinancialStatementRead>;
+  get(input: GetFinancialStatementInput, catalogue?: FinancialStatementCatalogue): Promise<FinancialStatementRead>;
   /** "Refresh now": the server derives org and role from the session. */
   refreshNow(): Promise<'accepted' | 'coalesced' | 'unavailable'>;
 }

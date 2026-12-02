@@ -77,6 +77,7 @@ vi.mock('@/src/lib/repositories', () => ({
 }));
 
 import Administration from '../Administration';
+import { warmAdministrationPanels } from './warmPanels';
 
 let i18n: typeof i18next;
 
@@ -89,6 +90,9 @@ beforeEach(async () => {
     resources: { id: { common: idCatalogue }, en: { common: enCatalogue } },
   });
 });
+
+// Each section's panel is its own chunk (#3243): warm them so the heading assertions are about the panel.
+beforeAll(() => warmAdministrationPanels(['users', 'credits']));
 
 const renderPage = (section: 'users' | 'credits') =>
   render(
@@ -106,15 +110,15 @@ const renderPage = (section: 'users' | 'credits') =>
   );
 
 describe('FR-L10N — embedded Users & Credits headings agree with the shell in Bahasa', () => {
-  it('renders the Users embedded section heading as "Pengguna"', () => {
+  it('renders the Users embedded section heading as "Pengguna"', async () => {
     renderPage('users');
-    expect(screen.getByRole('heading', { level: 2, name: 'Pengguna' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Pengguna' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Users' })).not.toBeInTheDocument();
   });
 
-  it('renders the Credits embedded section heading as "Kredit"', () => {
+  it('renders the Credits embedded section heading as "Kredit"', async () => {
     renderPage('credits');
-    expect(screen.getByRole('heading', { level: 2, name: 'Kredit' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Kredit' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Credits' })).not.toBeInTheDocument();
   });
 });

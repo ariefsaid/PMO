@@ -51,8 +51,6 @@ export function subscribeAppUpdate(listener: () => void): () => void {
 }
 export const getAppUpdateState = (): AppUpdateState => state;
 
-/** True when a release is installed and waiting behind the running one. */
-const hasWaiting = (): boolean => Boolean(registration?.waiting);
 
 /** Pure rule: is this build too old to keep running? `builtAt` is this build's own time. */
 export function isClientTooOld(
@@ -68,15 +66,50 @@ export function isClientTooOld(
   return !Number.isNaN(floor) && built < floor;
 }
 
+export const WAITING_REPLY_MS = 1_000;
+
+/**
+ * Is the waiting release different from the page running now? The kept page shell is refreshed from the
+ * network in the background, so a page can already be the newest build while the old worker still controls
+ * it and the same build waits behind it: that is no update. The waiting worker lists its files; the page's
+ * own entry script is among them exactly when it is that build. No reply = assume newer (the safe side).
+ */
+export function waitingIsNewer(waiting: Pick<ServiceWorker, 'postMessage'>, timeoutMs = WAITING_REPLY_MS): Promise<boolean> {
+  const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src^="/assets/"]')?.getAttribute('src');
+  if (!entry) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(true), timeoutMs);
+    channel.port1.onmessage = (e: MessageEvent<{ files?: string[] }>) => {
+      clearTimeout(timer);
+      resolve(!(Array.isArray(e.data?.files) && e.data.files.includes(entry)));
+    };
+    try {
+      waiting.postMessage({ type: 'GET_BUILD' }, [channel.port2]);
+    } catch {
+      clearTimeout(timer);
+      resolve(true);
+    }
+  });
+}
+
 function refreshStatus(): void {
-  if (!hasWaiting()) {
+  const waiting = registration?.waiting;
+  if (!waiting) {
     // Nothing waiting. An update-required client still reloads to the newest shell on tap, so keep the notice.
     setState({ status: required ? 'required' : 'none' });
     return;
   }
-  setState({ status: required ? 'required' : 'ready' });
-  // Next open: a required update on a freshly opened page switches on without a tap; nothing is being entered yet.
-  if (required && Date.now() - pageOpenedAt < JUST_OPENED_MS && !hasUnsavedWork()) applyAppUpdate();
+  void waitingIsNewer(waiting).then((newer) => {
+    if (registration?.waiting !== waiting) return; // switched on or replaced while asking
+    if (!newer && !required) {
+      setState({ status: 'none' });
+      return;
+    }
+    setState({ status: required ? 'required' : 'ready' });
+    // Next open: a required update on a freshly opened page switches on without a tap; nothing is being entered yet.
+    if (required && Date.now() - pageOpenedAt < JUST_OPENED_MS && !hasUnsavedWork()) applyAppUpdate();
+  });
 }
 
 /** Switches the waiting release on and reloads once. Returns false when edits are unsaved (nothing happens). */
@@ -88,6 +121,21 @@ export function applyAppUpdate(): boolean {
   setState({ blockedByEdits: false });
   const waiting = registration?.waiting;
   if (!waiting) {
+    const installing = registration?.installing;
+    if (installing) {
+      // The minimum-version signal can arrive before precaching finishes. Reloading now
+      // serves the old worker's kept shell and loses the person's update request.
+      const installed = (): void => {
+        if (installing.state === 'installed') {
+          installing.removeEventListener('statechange', installed);
+          applyAppUpdate();
+        } else if (installing.state === 'redundant') {
+          installing.removeEventListener('statechange', installed);
+        }
+      };
+      installing.addEventListener('statechange', installed);
+      return true;
+    }
     window.location.reload();
     return true;
   }

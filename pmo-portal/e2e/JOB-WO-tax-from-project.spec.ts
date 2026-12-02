@@ -7,16 +7,16 @@ import { roleJobUser } from './support/roleJobUser';
 
 test.setTimeout(180_000);
 
-test('JOB-WO-tax the issuer creates a work order and its tax is calculated from the project basis', async ({ page }) => {
+test('JOB-WO-tax the PM creates a work order and its tax is calculated from the project basis', async ({ page }) => {
   const svc = serviceClient('JOB-WO-tax');
   const run = runId('JOBWOTAX');
-  const pcm = await roleJobUser(svc, 'project_control_manager', `${run}-pcm`);
+  const pcm = await roleJobUser(svc, 'project_manager', `${run}-pcm`);
   let projectId = '';
   try {
     // PPN 11% on a base of 11/12, exclusive: 900,000,000,000 × 121/1200 = 90,750,000,000.
     projectId = need('project', await svc.from('projects').insert({
       org_id: ORG_ID, name: `${run} harbour`, status: 'Ongoing Project', currency: 'IDR',
-      contract_value: 900_000_000_000, tax_treatment: 'exclusive', tax_amount: 90_750_000_000,
+      project_manager_id: pcm.id, contract_value: 900_000_000_000, tax_treatment: 'exclusive', tax_amount: 90_750_000_000,
       tax_rate: 11, tax_base_numerator: 11, tax_base_denominator: 12,
     }).select('id').single()).id as string;
 
@@ -28,10 +28,8 @@ test('JOB-WO-tax the issuer creates a work order and its tax is calculated from 
     await form.getByTestId('wo-order-value').fill('150000000');
 
     // The basis is the project's, shown and not typed; the tax is calculated: 150,000,000 × 121/1200 = 15,125,000.
-    await expect(form.getByLabel('Nominal tax rate (%)')).toHaveValue('11');
-    await expect(form.getByLabel('Tax base (DPP)')).toHaveValue('11/12');
-    await expect(form.getByTestId('wo-tax-treatment')).toHaveValue('exclusive');
-    await expect(form.getByTestId('wo-tax-amount')).toHaveAttribute('readonly', '');
+    await expect(form.getByTestId('tax-basis')).toContainText('11/12');
+    await expect(form.getByRole('status')).toContainText('15,125,000');
     await form.getByRole('button', { name: 'Create draft' }).click();
 
     await expect(page).toHaveURL(/\/work-orders\/[0-9a-f-]{36}$/, { timeout: 20_000 });

@@ -67,6 +67,7 @@ vi.mock('@/src/auth/impersonation', () => ({
 
 vi.mock('@/src/auth/usePermission', () => ({
   usePermission: () => () => true,
+  useBuiltInRoleKey: () => null,
 }));
 
 // Mock DecisionSupportPanel (needs project data — irrelevant to this test)

@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { StockLinesLoading } from '@/src/components/stock/LinesLoading';
 import { writeOffLinesReserve } from '@/src/components/stock/linesLoadingHeights';
 import { Button, Combobox, ConfirmDialog, FormGrid, FormSection, ListState, MobileActionBar, PageHeader, SelectField, TextArea, TextField, UnsavedChangesDialog, useToast, Icon, type ComboboxOption } from '@/src/components/ui';
+import { FileInput } from '@/src/components/ui/FormFields';
+import { stockSiteWorkRepository } from '@/src/lib/repositories/stockSiteWork';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
 import { StockError } from '@/src/components/stock/StockError';
@@ -13,6 +15,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useUnsavedChangesGuard } from '@/src/hooks/useUnsavedChangesGuard';
 import { useStockDocument, useStockDocumentCosts, useStockDocumentMutations, useStockItems, useMyStockLocations, useStockOnHand, useStockUnits, useStockWarehouses } from '@/src/hooks/useStock';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
+import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
 import { isPositiveDecimal, isWholeQuantity, normalizeDecimal, subtractDecimal } from '@/src/lib/stockFormat';
 import type { StockDocumentDetail, StockDocumentInput, StockLineCost, StockLineInput } from '@/src/lib/db/stockDocuments';
 
@@ -61,7 +64,8 @@ const CountLineCard = React.memo(function CountLineCard({
             options={[{ value: 'out', label: t('count.out') }, { value: 'in', label: t('count.in') }]} />
         )}
         <TextField label={`${t(kind === 'count' ? 'count.counted' : 'form.quantity')}${number}`} required inputMode="decimal" autoComplete="off"
-          value={kind === 'count' ? line.counted : line.quantity} onChange={(x) => onPatch(line.key, kind === 'count' ? { counted: x } : { quantity: x })} error={qtyError} />
+          value={kind === 'count' ? line.counted : line.quantity} onChange={(x) => onPatch(line.key, kind === 'count' ? { counted: x } : { quantity: x })} error={qtyError}
+          helper={unitCode ? t('form.qtyUnitHelp', 'Enter the quantity in {{unit}}.', { unit: stockUnitCode(unitCode, t) }) : t('count.unitAfterItem', 'The unit shows once you pick the item.')} />
         {needsCost && (
           <TextField label={costLabel} required={system === '0' && !line.costOnFile} inputMode="decimal" autoComplete="off" value={line.unitCost} onChange={(x) => onPatch(line.key, { unitCost: x })}
             helper={line.costOnFile ? t('count.costOnFile') : system === '0' ? undefined : t('count.costDefault')} error={costError} />
@@ -121,6 +125,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
   const me = useAuth().currentUser?.id;
+  const currentOrgId = useAuth().currentUser?.org_id;
   const m = useStockDocumentMutations();
 
   const warehouses = useStockWarehouses(false);
@@ -133,6 +138,8 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const [workOrderId, setWorkOrderId] = useState(draft?.work_order_id ?? params.get('workOrder') ?? '');
   const [reason, setReason] = useState(draft?.reason ?? '');
   const [note, setNote] = useState(draft?.note ?? '');
+  const [externalRef, setExternalRef] = useState(draft?.external_ref ?? '');
+  const [signedCopy, setSignedCopy] = useState<File | null>(null);
   const [lines, setLines] = useState<Line[]>(() => draft?.lines.length
     ? draft.lines.map((l, i) => {
       const c = costs?.find((x) => x.lineId === l.id);
@@ -144,8 +151,8 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const [saved, setSaved] = useState(false);
   const [confirmFillOpen, setConfirmFillOpen] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
-  const initialSnapshot = useRef(JSON.stringify({ warehouseId, workOrderId, reason, note, lines: lines.filter((l) => l.itemId || l.counted || l.quantity || l.unitCost).map(({ itemId, counted, quantity, direction, unitCost }) => ({ itemId, counted, quantity, direction, unitCost })) }));
-  const snapshot = JSON.stringify({ warehouseId, workOrderId, reason, note, lines: lines.filter((l) => l.itemId || l.counted || l.quantity || l.unitCost).map(({ itemId, counted, quantity, direction, unitCost }) => ({ itemId, counted, quantity, direction, unitCost })) });
+  const initialSnapshot = useRef(JSON.stringify({ warehouseId, workOrderId, reason, note, externalRef, signedCopy: signedCopy?.name ?? null, lines: lines.filter((l) => l.itemId || l.counted || l.quantity || l.unitCost).map(({ itemId, counted, quantity, direction, unitCost }) => ({ itemId, counted, quantity, direction, unitCost })) }));
+  const snapshot = JSON.stringify({ warehouseId, workOrderId, reason, note, externalRef, signedCopy: signedCopy?.name ?? null, lines: lines.filter((l) => l.itemId || l.counted || l.quantity || l.unitCost).map(({ itemId, counted, quantity, direction, unitCost }) => ({ itemId, counted, quantity, direction, unitCost })) });
   const dirty = !saved && snapshot !== initialSnapshot.current;
   const guardLeave = useUnsavedChangesGuard({ dirty, guardHistory: true, onBlocked: (leave, stay) => setPendingLeave({ leave, stay }) });
   useEffect(() => { if (draft) nextKey.current = draft.lines.length + 1; }, [draft]);
@@ -171,7 +178,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
   const viewOnly = realRole !== effectiveRole;
   const isAdmin = realRole === 'Admin';
   const canSeeCost = may('create', 'stockItem'); // FR-STK-063
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   const usable = useMemo(() => (warehouses.data ?? []).filter((w) => isAdmin || mine.keeps(w.id)), [warehouses.data, isAdmin, mine]);
   const itemById = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   const wholeByUnit = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.whole_only])), [units.data]);
@@ -253,6 +260,7 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       ...woPatch,
       ...(kind === 'adjustment' || hasDifference ? { reason: reason.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
+      ...(kind === 'count' && (externalRef.trim() || draft?.external_ref) ? { externalRef: externalRef.trim() } : {}),
       lines: out,
     };
   }
@@ -269,6 +277,10 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
       } else {
         id = await m.create.mutateAsync({ input, post, clientRequestId: requestId.current });
         requestId.current = crypto.randomUUID();
+      }
+      // #3140: the signed copy goes up once the document exists; a failed upload must not undo the saved count.
+      if (signedCopy && id && currentOrgId) {
+        try { await stockSiteWorkRepository.files.upload(currentOrgId, id, signedCopy, null); } catch { toast(t('count.signedCopyFailed'), '', 'error'); }
       }
       toast(t(post ? 'form.posted' : 'count.saved'), t(`kinds.${kind}`), 'success');
       setSaved(true);
@@ -389,6 +401,16 @@ const WriteOffForm: React.FC<{ kind: WriteOffKind; draft?: StockDocumentDetail; 
           </FormSection>
 
           <FormSection legend={t('form.sections.details')}>
+            {kind === 'count' && (
+              <>
+                <TextField label={t('count.externalRef')} helper={t('count.externalRefHelp')} value={externalRef} onChange={setExternalRef} maxLength={80} autoComplete="off" />
+                <div>
+                  <label htmlFor="count-signed-copy" className="mb-1 block text-sm font-medium">{t('count.signedCopy')}</label>
+                  <FileInput id="count-signed-copy" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={(e) => setSignedCopy(e.currentTarget.files?.[0] ?? null)} />
+                  <p className="mt-1 text-sm text-muted-foreground">{t('count.signedCopyHelp')}</p>
+                </div>
+              </>
+            )}
             <TextArea label={t('form.note')} value={note} onChange={setNote} rows={2} />
           </FormSection>
 

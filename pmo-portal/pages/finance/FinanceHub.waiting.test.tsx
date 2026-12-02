@@ -1,6 +1,6 @@
 /**
  * fix-waiting item 2: the Finance page shows what waits for Finance from the SAME list the home and the Approvals inbox read
- * (`useWaitingForYou`), so the two can never disagree: same rows, and the heading count is the list length.
+ * (the home snapshot's waiting part), so the two can never disagree: same rows, and the heading count is the list length.
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +12,7 @@ import type { FinancePosition } from '@/src/lib/finance/financePosition';
 vi.mock('@/src/hooks/useSetupWorkflows', () => ({ useSetupWorkflows: () => ({ enabled: false, isLoading: false, isError: false, isSaving: false, setEnabled: vi.fn(), refetch: vi.fn() }) }));
 
 const w = vi.hoisted(() => ({ list: { entries: [] as unknown[], count: 0 as number | undefined, isPending: false, isError: false, refetch: () => undefined } }));
-vi.mock('@/src/hooks/useWaitingForYou', () => ({ useWaitingForYou: () => w.list }));
+vi.mock('@/src/hooks/useHomeNeedsSnapshot', () => ({ useHomeNeedsSnapshot: () => ({ waiting: w.list }) }));
 const h = vi.hoisted(() => ({
   figures: vi.fn(),
   monthlyInvoices: vi.fn(),

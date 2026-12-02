@@ -118,8 +118,8 @@
     "action": "What must be done",
     "actionPlaceholder": "e.g. Replace the damaged guard rail",
     "photos": "Photos",
-    "addPhoto": "Add photo",
-    "photoHint": "Up to 10 photos, 15 MB each.",
+    "addPhoto": "Add photo or video",
+    "photoHint": "Up to 10 photos or videos. Photos 15 MB, videos 50 MB.",
     "removePhoto": "Remove",
     "retryUpload": "Retry photo upload",
     "uploadFailed": "The issue was saved, but a photo could not be uploaded. Your text is kept — retry to send the remaining photos.",
@@ -135,7 +135,7 @@
   "close": {
     "note": "Close note",
     "notePlaceholder": "What was done to fix it.",
-    "addPhoto": "Add close photo",
+    "addPhoto": "Add close photo or video",
     "proofRequired": "A close photo is required for a High or Critical issue.",
     "proofOptional": "Optional for this severity."
   },

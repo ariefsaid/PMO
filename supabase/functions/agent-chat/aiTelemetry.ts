@@ -1,10 +1,10 @@
-import { clampUsageValue } from '../_shared/usage.ts';
+import { clampUsageValue, reportedCost } from '../_shared/usage.ts';
 import {
-  emitAiEval, emitAiGeneration, emitAiSpan, emitAiTrace,
+  emitAiAttemptFailures, emitAiEval, emitAiGeneration, emitAiSpan, emitAiTrace,
   type AiAction, type AiLink, type AiMessage,
 } from '../_shared/posthogAi.ts';
 import { emitServerEvent } from '../_shared/posthogServer.ts';
-import type { ModelClient, ModelMessage, ModelResponse } from '../_shared/modelClient.ts';
+import type { ModelAttempt, ModelClient, ModelMessage, ModelResponse } from '../_shared/modelClient.ts';
 import { serverTelemetryEnabled } from '../_shared/posthogServer.ts';
 import { evalSampled, isAllowedJudgeModel, runJudge } from './aiJudge.ts';
 import { detectMissingTool, isEmptyFindResult, routeTemplate } from './missingTool.ts';
@@ -40,8 +40,10 @@ export interface AiRunTelemetry {
   /** Resolves the org's lifecycle once; every emission waits for it (fail closed on error). */
   setOrg(orgId: string, supabase: LifecycleLookup): void;
   setTools(catalog: string[]): void;
-  /** `input` = the messages sent to the model (used only on the demo-text path). */
-  generation(resp: { model: string; usage?: ModelResponse['usage']; message?: ModelResponse['message'] },
+  /** `input` = the messages sent to the model (used only on the demo-text path). `resp.attempts`
+   *  (FR-AIO-001) emits one textless error generation per failed transport attempt before the
+   *  final one — retries read as one trace. */
+  generation(resp: { model: string; usage?: ModelResponse['usage']; message?: ModelResponse['message']; attempts?: ModelAttempt[] },
     latencyMs: number, err?: { code: string; status: number }, input?: ModelMessage[]): void;
   span(toolName: string, latencyMs: number, isError: boolean, io?: { input: unknown; output: unknown }): void;
   /** Watches the event stream: question, last answer, tool outcomes (judge input + demo trace text). */
@@ -97,18 +99,43 @@ export function createAiRunTelemetry(ctx: AiRunContext): AiRunTelemetry {
     setTools(c) { catalog = c; },
     generation(resp, latencyMs, err, input) {
       if (!orgId) return;
-      const spanId = crypto.randomUUID();
-      lastGeneration = spanId;
       const u: Partial<NonNullable<ModelResponse['usage']>> = resp.usage ?? {};
+      // FR-AIO-003: cost is reported ONLY when the provider reported it (with the passthrough
+      // marker, so PostHog keeps our number instead of recomputing). An absent price is OMITTED,
+      // never 0 — PostHog then prices the generation from tokens + its model pricing. A JSON null
+      // cost is "not reported", not a reported $0.
+      const costUsd = reportedCost(u.total_cost);
+      const passthrough = costUsd !== undefined;
+      // FR-AIO-001: one textless error generation per failed transport attempt, then the final
+      // generation at its 1-based ordinal — all under the same trace id (one trace per run).
+      // FR-AIO-002: when EVERY attempt failed, those per-attempt events ARE the terminal record —
+      // no phantom (N+1)th zero-latency event with an impossible ordinal.
+      const failedAttempts = resp.attempts ?? [];
+      const burned = !!err && failedAttempts.length > 0;
+      const spanId = crypto.randomUUID();
+      // A burned call leaves no final generation to parent a span to (spans only follow a
+      // successful round), so a stray span cannot attach to a previous round's generation.
+      lastGeneration = burned ? undefined : spanId;
+      const attemptBase = {
+        traceId: ctx.runId, sessionId: ctx.threadId ?? ctx.runId, model: resp.model,
+        action: ctx.action, orgId, catalogVersion: CATALOG.version, toolMode: ctx.toolMode, link,
+      };
+      later(() => emitAiAttemptFailures('agent-chat', attemptBase, failedAttempts));
+      if (burned) return;
       const out = resp.message;
       later(() => emitAiGeneration('agent-chat', {
-        traceId: ctx.runId, spanId, sessionId: ctx.threadId ?? ctx.runId, model: resp.model,
-        inputTokens: clampUsageValue(u.prompt_tokens), outputTokens: clampUsageValue(u.completion_tokens),
-        costUsd: clampUsageValue(u.total_cost), latencySeconds: latencyMs / 1000,
-        isError: !!err, httpStatus: err?.status ?? 200, action: ctx.action, orgId,
-        cachedTokens: clampUsageValue(u.cached_tokens), reasoningTokens: clampUsageValue(u.reasoning_tokens),
-        errorCode: err?.code, link, catalogVersion: CATALOG.version, toolMode: ctx.toolMode,
-        text: textOk() && input
+        ...attemptBase, spanId,
+        // A failed call's token counts are unknown — omitted, never zero-claimed (FR-AIO-001).
+        inputTokens: err ? undefined : clampUsageValue(u.prompt_tokens),
+        outputTokens: err ? undefined : clampUsageValue(u.completion_tokens),
+        costUsd, latencySeconds: latencyMs / 1000,
+        isError: !!err, httpStatus: err?.status ?? 200,
+        // Same rule for the cache/reasoning split: unreported on a failed call, never a zero claim.
+        cachedTokens: err ? undefined : clampUsageValue(u.cached_tokens),
+        reasoningTokens: err ? undefined : clampUsageValue(u.reasoning_tokens),
+        errorCode: err?.code, attempt: failedAttempts.length + 1,
+        ...(passthrough ? { costPassthrough: true } : {}),
+        text: !err && textOk() && input
           ? {
             input: input.filter((m) => m.role !== 'system').slice(-MAX_CONTEXT_MESSAGES).map(toText),
             output: out ? [toText({ role: 'assistant', content: out.content, tool_calls: out.tool_calls })] : [],
@@ -166,11 +193,16 @@ export function createAiRunTelemetry(ctx: AiRunContext): AiRunTelemetry {
         if (!res) return;
         const base = { traceId: ctx.runId, sessionId: ctx.threadId ?? ctx.runId, orgId, link };
         const u: Partial<NonNullable<ModelResponse['usage']>> = res.usage ?? {};
-        // The judge's own spend (never text): lets the cost tiles match the provider bill.
+        // The judge's own spend (never text): lets the cost tiles match the provider bill. Same
+        // FR-AIO-003 cost rule: absent provider price ⇒ omitted (PostHog computes), reported ⇒
+        // passthrough. The judge makes one noFallback call; its retries are not surfaced.
+        const judgeCost = reportedCost(u.total_cost);
         await emitAiGeneration('agent-chat', {
           ...base, spanId: crypto.randomUUID(), model: res.model,
           inputTokens: clampUsageValue(u.prompt_tokens), outputTokens: clampUsageValue(u.completion_tokens),
-          costUsd: clampUsageValue(u.total_cost), latencySeconds: (Date.now() - t) / 1000,
+          costUsd: judgeCost,
+          ...(judgeCost !== undefined ? { costPassthrough: true } : {}),
+          latencySeconds: (Date.now() - t) / 1000,
           isError: false, httpStatus: 200, action: 'eval',
         });
         if (!res.verdict) return;

@@ -17,13 +17,13 @@ describe('Finance route matching', () => {
     expect(MODULES.find((module) => module.module === 'finance')).toMatchObject({ label: 'Finance', labelKey: 'financeHub:hub.title' });
   });
 
-  it('exposes the five Finance destinations to Exec, Finance and Admin only', () => {
+  it('exposes the five Finance destinations to Exec, Finance and Admin; PM and Engineer get only the gated billing plan', () => {
     const expected = ['/finance', '/finance/billing-board', '/finance/receivables', '/finance/payables', '/finance/reports', '/finance/statements'];
     for (const role of [UserRole.Executive, UserRole.Finance, UserRole.Admin]) {
       expect(modulesForRole(role).filter((item) => item.module.startsWith('finance')).map((item) => item.path)).toEqual(expected);
     }
     for (const role of [UserRole.ProjectManager, UserRole.Engineer]) {
-      expect(modulesForRole(role).some((item) => item.module.startsWith('finance'))).toBe(false);
+      expect(modulesForRole(role).filter((item) => item.module.startsWith('finance')).map((item) => [item.path, item.permission])).toEqual([['/finance/billing-plan', ['view', 'billingPlan']]]);
     }
   });
 });
