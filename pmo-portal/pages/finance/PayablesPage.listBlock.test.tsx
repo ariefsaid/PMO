@@ -25,6 +25,10 @@ vi.mock('@/src/hooks/usePaymentChannels', () => ({
   usePaymentChannelsOn: () => ({ on: false }),
   usePaymentChannelNames: () => ({ data: undefined }),
 }));
+vi.mock('@/src/hooks/useThreeWayMatch', () => ({
+  useThreeWayMatchOn: () => ({ on: false }),
+  usePayablesHoldStates: () => ({ data: null }),
+}));
 vi.mock('@/src/hooks/useProcurements', () => ({
   // The page builds its payables position from the vendor-invoiced purchases this read returns.
   useProcurements: () => ({

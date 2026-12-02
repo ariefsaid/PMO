@@ -45,6 +45,7 @@ vi.mock('@/src/hooks/useIncidentTypes', () => ({ useIncidentTypes: () => ({ data
 vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [{ value: 'p1', label: 'Plant A' }] }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [{ id: 'w1', title: 'Pump install', wo_number: 'WO-0007', status: 'Issued' }] }) }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'o1' }, role: 'Engineer' }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Engineer' }) }));
 
 import { IncidentsList } from './IncidentsList';

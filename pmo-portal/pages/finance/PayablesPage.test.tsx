@@ -1,3 +1,4 @@
+import { addBuilderFilter } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import React from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -682,7 +683,7 @@ describe('#3232 payables bill status — column and filter', () => {
     expect(screen.getByRole('row', { name: /Sinar Supplier/ })).toHaveTextContent('Awaiting payment');
   });
 
-  it('filters to one status from the toolbar select, which owns its value in the URL', async () => {
+  it('filters to one status from the Status chip, which owns its value in the URL', async () => {
     const user = userEvent.setup();
     const base = payablesFixture();
     state.holds = new Map([['p-held', true]]);
@@ -691,7 +692,7 @@ describe('#3232 payables bill status — column and filter', () => {
       payables: [...rowWith(base, 'p-held', 'Bumi Rental').payables, ...rowWith(base, 'p-await', 'Sinar Supplier').payables],
     });
 
-    await user.selectOptions(screen.getByTestId('payables-status-filter'), 'held');
+    await addBuilderFilter(user, 'Status', { value: 'Held' });
 
     expect(screen.getByRole('row', { name: /Bumi Rental/ })).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /Sinar Supplier/ })).not.toBeInTheDocument();
@@ -711,7 +712,7 @@ describe('#3232 payables bill status — column and filter', () => {
     state.holds = new Map([['procurement-1', true]]);
     renderPage('Finance');
 
-    await user.selectOptions(screen.getByTestId('payables-status-filter'), 'scheduled');
+    await addBuilderFilter(user, 'Status', { value: 'Scheduled' });
 
     expect(screen.getByText('No supplier invoices match this status.')).toBeInTheDocument();
   });

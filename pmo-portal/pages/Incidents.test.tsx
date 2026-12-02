@@ -176,7 +176,7 @@ describe('Project Issues list (AC-3283)', () => {
     );
 
     expect(pageCalls.at(-1)?.projectId).toBe('p1');
-    expect(within(screen.getByTestId('list-page-header')).getByRole('heading', { name: 'Incidents' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('list-page-header')).getByRole('heading', { name: 'Project incidents' })).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'workOrder');
 
@@ -185,7 +185,7 @@ describe('Project Issues list (AC-3283)', () => {
     expect(screen.getByRole('link', { name: /open near miss/i })).toHaveAttribute('href', '/incidents/i1');
   });
 
-  it('AC-3283: the project Issues collection filters through the shared filter chips', async () => {
+  it('AC-3283: the project Issues collection filters through the block\'s view pills (the project itself is fixed by the scope)', async () => {
     listState.data = [{ ...seed[0], project_id: 'p1', work_order_id: 'wo-1' }];
     render(
       <ToastProvider>
@@ -195,8 +195,8 @@ describe('Project Issues list (AC-3283)', () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByRole('button', { name: /^Add filter$/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Due time filter options' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Overdue' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: /^Add filter$/i })).not.toBeInTheDocument();
     await waitFor(() => expect(pageCalls.at(-1)?.overdue).toBe(true));
   });
 });

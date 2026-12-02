@@ -307,7 +307,7 @@ it('allows recovery and clearing an overdue filter when the business day fails',
   expect(screen.queryByText('No invoices match your filters')).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /retry/i }));
   expect(h.orgDay.retry).toHaveBeenCalled();
-  await userEvent.click(screen.getByRole('button', { name: /overdue only/i }));
+  await userEvent.click(within(screen.getByTestId('invoice-filter-group')).getByRole('button', { name: /overdue only/i }));
   expect(screen.getByTestId('location')).not.toHaveTextContent('overdue=true');
   expect(screen.getByRole('row', { name: /INV-001/ })).toBeInTheDocument();
 });

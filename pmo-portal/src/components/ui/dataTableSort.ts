@@ -20,6 +20,13 @@ export function extractNodeText(node: React.ReactNode): string {
   return '';
 }
 
+/** A header drawn only for screen readers (`sr-only`): the column holds a control or marker, not data to order. */
+function isVisuallyHiddenHeader(header: React.ReactNode): boolean {
+  if (!React.isValidElement(header)) return false;
+  const { className } = header.props as { className?: unknown };
+  return typeof className === 'string' && /(^|\s)sr-only(\s|$)/.test(className);
+}
+
 /** True when a column header should offer sorting. */
 export function isColumnSortable<Row>(
   column: Column<Row>,
@@ -28,6 +35,7 @@ export function isColumnSortable<Row>(
 ): boolean {
   if (column.kind === 'actions' || column.kind === 'select') return false;
   if (column.sortable === false) return false;
+  if (column.sortable !== true && !column.sortKey && !column.sortValue && isVisuallyHiddenHeader(column.header)) return false;
   if (controlledSort) return Boolean(column.sortKey || column.sortValue || column.sortable === true);
   return tableSortable;
 }

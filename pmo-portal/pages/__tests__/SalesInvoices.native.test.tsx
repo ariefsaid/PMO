@@ -136,7 +136,7 @@ afterEach(() => {
 
 function mockPhoneViewport() {
   vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
-    matches: !query.includes('min-width: 768px'),
+    matches: !query.includes('min-width'),
     media: query,
     onchange: null,
     addEventListener: vi.fn(),
