@@ -13,6 +13,7 @@ export async function addBuilderFilter(
   await user.click(await screen.findByRole('option', { name: field }));
   if (opts.operator !== null) await user.click(await screen.findByRole('option', { name: opts.operator ?? 'is' }));
   for (const v of [opts.value ?? []].flat()) {
+    try { await screen.findByRole('option', { name: v }); } catch (e) { throw new Error('DEBUGOPTS ' + screen.queryAllByRole('option').map((o) => o.textContent).join('|') + ' || ' + screen.queryAllByRole('dialog').map((d) => d.textContent).join('|') + ' || ' + document.body.lastElementChild?.outerHTML.slice(0, 1500)); }
     await user.click(await screen.findByRole('option', { name: v }));
   }
   const apply = screen.queryByRole('button', { name: /^apply$/i });
