@@ -2825,9 +2825,10 @@
       "route": "/work-orders/:id/material-completion",
       "role": "engineer",
       "first": 6,
-      "total": 10,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "+1 read: POST rpc/get_work_order_material_vs_progress from WorkOrderMaterialProgressBanner (shipped in #3132, never counted); folding it into one call is follow-up #3344"
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
