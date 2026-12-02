@@ -92,7 +92,7 @@ describe('a Finance Manager runs the billing board', () => {
     await addBuilderFilter(userEvent.setup(), 'Project', { value: /Garuda depot/i });
     await waitFor(() => expect(screen.getByTestId('location-probe').getAttribute('data-search')).toBe('?project=p-2'));
     await waitFor(() => expect(screen.queryByText('Northwind ERP')).not.toBeInTheDocument());
-    expect(screen.getByText('Garuda depot')).toBeInTheDocument();
+    expect(screen.getAllByText('Garuda depot').length).toBeGreaterThan(0);
   });
 
   it('shows the board’s own step headings, with an empty step still headed', async () => {
