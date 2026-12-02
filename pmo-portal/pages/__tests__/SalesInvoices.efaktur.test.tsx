@@ -134,7 +134,7 @@ describe('SalesInvoices e-Faktur details', () => {
         if (id === 'draft') expect(screen.queryByRole('menuitem', { name: 'Record e-Faktur' })).not.toBeInTheDocument();
         else expect(screen.getByRole('menuitem', { name: 'Record e-Faktur' })).toBeInTheDocument();
         fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
       }
       unmount();
     }
@@ -189,9 +189,7 @@ describe('SalesInvoices e-Faktur details', () => {
       h.projectOptionsPending = scenario.pending;
       h.projectOptionsError = scenario.error;
       const rendered = renderAs('Finance');
-      const action = screen.getAllByRole('button').find((button) => button.getAttribute('aria-haspopup') === 'menu');
-      if (!action) throw new Error('No sales invoice row action');
-      fireEvent.click(action);
+      fireEvent.click(screen.getByRole('button', { name: 'Row actions' }));
       fireEvent.click(screen.getByRole('menuitem', { name: financeTestI18n.t('efaktur.record') }));
       const dialog = screen.getByRole('dialog');
       for (const text of scenario.expected) expect(dialog).toHaveTextContent(text);

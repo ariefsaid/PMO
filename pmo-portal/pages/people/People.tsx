@@ -215,7 +215,7 @@ const PeoplePage: React.FC = () => {
             rowMenu={canEdit || canLeave ? rowMenu : undefined}
             total={sorted.length}
             pagination={{ page: currentPage, pageSize: PAGE_SIZE, onPageChange: setPage }}
-            tableId="people-register"
+            tableId="people-list"
             cardBelow={760}
           />)}
       {editing && <PersonForm person={editing === 'new' ? undefined : editing} profileNames={profileNames} managerMode={managerMode} onClose={() => setEditing(null)} />}

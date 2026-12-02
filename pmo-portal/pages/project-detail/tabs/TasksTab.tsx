@@ -208,7 +208,14 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const [showArchived, setShowArchived] = useState(false);
   // #3278/#3283: the three chips live in the address (?status= ?wo= ?assignee=), so a reload keeps
   // them and an SPK's task list can arrive filtered by `?wo=`.
-  const filterState = useMemo(() => taskListViewFromParams(searchParams), [searchParams]);
+  // Keyed by value: opening a task writes `?open=`, which must not look like a filter change (it
+  // would rebuild the tasks, the outline and every column, and repaint each row — #2905).
+  const parsedFilter = taskListViewFromParams(searchParams);
+  const filterState = useMemo(
+    () => parsedFilter,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the three primitives are the key
+    [parsedFilter.status, parsedFilter.workOrder, parsedFilter.assignee],
+  );
   const setFilterState = useCallback((next: TaskListViewState) => {
     clearSelection();
     setSearchParams(taskListViewToParams(next, searchParams), { replace: true });
