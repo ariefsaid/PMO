@@ -531,7 +531,7 @@ test(
       document.addEventListener('scroll', (event) => {
         const n = event.target as Element | Document;
         const el = n instanceof Document ? document.scrollingElement : (n as Element);
-        log.push({ ...stamp(), kind: 'scroll', who: n instanceof Document ? 'document' : `${(n as Element).tagName}.${((n as Element).className?.toString() ?? '').slice(0, 50)}`, top: el?.scrollTop });
+        log.push({ ...stamp(), kind: 'scroll', who: n instanceof Document ? 'document' : `${(n as Element).tagName}.${((n as Element).className?.toString() ?? '').slice(0, 30)}`, top: el?.scrollTop, sh: el?.scrollHeight, ch: el?.clientHeight });
       }, true);
       for (const [obj, name] of [[Element.prototype, 'scrollIntoView'], [Element.prototype, 'scrollTo'], [Element.prototype, 'focus'], [window, 'scrollTo']] as const) {
         const orig = (obj as unknown as Record<string, (...a: unknown[]) => unknown>)[name];
@@ -541,6 +541,16 @@ test(
           return orig.apply(this, a);
         } });
       }
+      const topDesc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
+      if (topDesc?.set) Object.defineProperty(Element.prototype, 'scrollTop', { configurable: true, get: topDesc.get, set(this: Element, v: number) { log.push({ ...stamp(), kind: 'set-scrollTop', on: this.tagName, v, stack: st() }); topDesc.set!.call(this, v); } });
+      const watch = () => {
+        const main = document.querySelector('.main-scroll');
+        if (!main) return false;
+        let last = main.scrollHeight;
+        new ResizeObserver(() => { const h = main.scrollHeight; if (h !== last) { log.push({ ...stamp(), kind: 'main-height', from: last, to: h, top: main.scrollTop, rows: document.querySelectorAll('tbody tr').length, tables: document.querySelectorAll('table').length, busy: document.querySelectorAll('[aria-busy=true]').length }); last = h; } }).observe(main.firstElementChild ?? main);
+        return true;
+      };
+      const iv = setInterval(() => { if (watch()) clearInterval(iv); }, 50);
       let downEl: Element | null = null;
       const desc = (n: Element | null) => (n ? `${n.tagName}[${(n.getAttribute('aria-label') ?? '').slice(-12)}]@${Math.round(n.getBoundingClientRect().y)}` : 'null');
       for (const type of ['mousedown', 'mouseup'] as const) {
