@@ -34,6 +34,9 @@ export interface WaitRow {
 
 const Chevron = () => <Icon name="chev" className="size-4 shrink-0 text-muted-foreground" />;
 
+/** Waiting is marked, not painted: the card keeps the shared well surface and carries the warning colour on a thin leading edge. */
+const waitingEdge = 'shadow-[inset_3px_0_0_hsl(var(--warning))]';
+
 /**
  * "Waits on you": one row per kind of decision or exception, each a link to the fix. The first row is the
  * screen's dominant thing (largest, first in reading order). Nothing waiting is one plain line.
@@ -74,7 +77,7 @@ export const WaitsOnYou: React.FC<{
   // A band is one row wide on a desktop; on a phone its items stack, so the held state keeps that stacked height.
   const bandHold = band ? 'max-[899px]:min-h-[140px]' : undefined;
   return (
-    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', 'bg-waiting-surface', className)}>
+    <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', waitingEdge, className)}>
       {/* The total sits under the title, outside the heading's name. Every item waiting (each approval, each invoice in a
           row), so it says "in all"; the header link and the summary count approvals alone. */}
       <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
@@ -108,7 +111,7 @@ export const WaitsOnYou: React.FC<{
 /** The waiting total: a quiet line, or (hero) the number as the card's key figure with its words beside it. */
 const WaitsTotal: React.FC<{ hero: boolean; count: number; text: string }> = ({ hero, count, text }) => {
   const base = 'whitespace-nowrap text-warning-foreground tabular';
-  if (!hero) return <span data-testid="waits-count" className={cn(base, 'inline-grid min-w-6 place-items-start bg-waiting-surface align-middle text-control font-medium leading-6')}>{text}</span>;
+  if (!hero) return <span data-testid="waits-count" className={cn(base, 'inline-grid min-w-6 place-items-start align-middle text-control font-medium leading-6')}>{text}</span>;
   // The words keep their language's order around the number ("12 items in all", "Total 12 item").
   const [before, ...after] = text.split(String(count));
   return (

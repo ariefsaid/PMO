@@ -526,8 +526,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             <GridCell phoneOrder={1}><Well>{waits}</Well></GridCell>
             {/* "Is the portfolio healthy": project health beside the money position; both columns end on content. */}
             <GridCell span="half" fill phoneOrder={2}><Well growLast>{healthCard}</Well></GridCell>
-            {/* Purchasing's four stage figures fill the row's remaining height as a grid. Finance has no purchasing: its
-                column ends on content, because a stretched work-in-hand card is only empty space. */}
+            {/* Every card ends on its content: the money well is as tall as its three cards, never stretched to Project health. */}
             {/* The money position is one group: one well, its cards 4px apart. On a phone the well dissolves and each card
                 takes its own place in the one column. */}
             {finance ? (
@@ -539,11 +538,11 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
                 <GridCell ref={bandRef} phoneOrder={3}>{tilesRow('pairs', bandTiles)}</GridCell>
               </GridCell>
             ) : (
-              <GridCell span="half" fill phoneContents>
-                <Well growLast>
+              <GridCell span="half" phoneContents>
+                <Well>
                   <GridCell phoneOrder={4}>{owedCard}</GridCell>
                   <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
-                  <GridCell phoneOrder={8} fill>{purchasing}</GridCell>
+                  <GridCell phoneOrder={8}>{purchasing}</GridCell>
                 </Well>
               </GridCell>
             )}

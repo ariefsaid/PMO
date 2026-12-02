@@ -134,48 +134,96 @@ const PlainTick: React.FC<{ x?: number; y?: number; payload?: { value: string | 
 /** The column chart's top margin: the headroom a value label above the tallest column needs. */
 const COLUMN_PLOT_TOP = 22;
 
-/** `peak` mode: one label on the tallest column and one on the latest month's first series, nothing else. */
-const peakLabel = (data: Array<{ a: number | null; b?: number | null }>, series: 'a' | 'b') => (props: { x?: number | string; y?: number | string; width?: number | string; height?: number | string; index?: number; value?: unknown }) => {
-  const { x = 0, y = 0, width = 0, height, index = 0, value } = props;
-  const { peak, last } = peakLabelIndexes(data);
-  const isPeak = peak?.index === index && peak.series === series;
-  const isLast = series === 'a' && index === last && !(peak?.index === index && peak.series === 'b');
-  if (value == null || value === '' || !(isPeak || isLast)) return null;
-  // Each label sits directly above its own column, also where the column is narrower than the label (a phone).
-  // Near an edge it starts or ends at its column so it never leaves the plot.
-  const anchor = index >= data.length - 2 ? 'end' : index === 0 ? 'start' : 'middle';
-  const anchorX = anchor === 'end' ? Number(x) + Number(width) : anchor === 'start' ? Number(x) : Number(x) + Number(width) / 2;
-  return <text x={anchorX} y={labelTop(data, series, { x: Number(x), y: Number(y), width: Number(width), height: Number(height), index }, String(value), anchor) - 5} textAnchor={anchor} style={LABEL_STYLE}>{String(value)}</text>;
-};
+/** The plot's left edge in `valueAxis` mode: the chart's left margin plus the value axis. */
+const COLUMN_MARGIN_LEFT = 4;
+const VALUE_AXIS_WIDTH = 76;
+const PLOT_LEFT = COLUMN_MARGIN_LEFT + VALUE_AXIS_WIDTH;
+const LABEL_CHAR_WIDTH = LABEL_STYLE.fontSize * 0.62;
+
+type LabelData = Array<{ a: number | null; b?: number | null; labelA?: string; labelB?: string }>;
+type LabelProps = { x?: number | string; y?: number | string; width?: number | string; height?: number | string; index?: number; value?: unknown };
 
 /**
- * The top a value label must clear: a label wider than its column runs over the months beside it, so it sits above
- * the tallest column (either series) under its text. The month step comes from the bar width and MonthColumns' gaps
- * (barGap 2, barCategoryGap 14% each side); the pixel scale from this column's own height.
- * ponytail: text width is estimated (0.62em per character at the 14px label), not measured.
+ * Recharts numbers a series' labels among the columns it drew, and it draws none for a zero month, so after a zero
+ * month its `index` runs one behind the month. The month is the n-th month with a value; the label text confirms it.
  */
-function labelTop(data: Array<{ a: number | null; b?: number | null }>, series: 'a' | 'b', bar: { x: number; y: number; width: number; height: number; index: number }, text: string, anchor: 'start' | 'middle' | 'end') {
-  const own = data[bar.index]?.[series] ?? 0;
-  // A column drawn at its minimum size has no usable scale: keep the label on the column.
-  if (!(bar.height > 2) || !own) return bar.y;
-  const two = data.some((row) => row.b != null);
-  const step = (two ? 2 * bar.width + 2 : bar.width) / 0.72;
-  const textWidth = text.length * LABEL_STYLE.fontSize * 0.62;
-  const anchorX = anchor === 'end' ? bar.x + bar.width : anchor === 'start' ? bar.x : bar.x + bar.width / 2;
-  const left = anchor === 'end' ? anchorX - textWidth : anchor === 'middle' ? anchorX - textWidth / 2 : anchorX;
-  const bandStart = bar.x - 0.14 * step - (series === 'b' ? bar.width + 2 : 0);
-  const from = Math.max(0, bar.index + Math.floor((left - bandStart) / step));
-  const to = Math.min(data.length - 1, bar.index + Math.floor((left + textWidth - bandStart) / step));
-  let tallest = own;
-  for (let index = from; index <= to; index += 1) tallest = Math.max(tallest, data[index].a ?? 0, data[index].b ?? 0);
-  return bar.y + bar.height - tallest * (bar.height / own);
+function monthOf(data: LabelData, series: 'a' | 'b', drawnIndex: number, value: unknown) {
+  const labelKey = series === 'a' ? 'labelA' : 'labelB';
+  const drawn = data.flatMap((point, month) => (point[series] ? [month] : []));
+  const month = drawn[drawnIndex];
+  return month !== undefined && data[month][labelKey] === value ? month : drawnIndex;
 }
 
+/** Where a label sits horizontally: its anchor by month (edges keep it inside the plot) and the span its text covers. */
+function labelSpan(columnX: number, columnWidth: number, month: number, count: number, text: string) {
+  const anchor = month >= count - 2 ? 'end' : month === 0 ? 'start' : 'middle';
+  const anchorX = anchor === 'end' ? columnX + columnWidth : anchor === 'start' ? columnX : columnX + columnWidth / 2;
+  const textWidth = text.length * LABEL_CHAR_WIDTH;
+  const left = anchor === 'end' ? anchorX - textWidth : anchor === 'middle' ? anchorX - textWidth / 2 : anchorX;
+  return { anchor, anchorX, left, right: left + textWidth } as const;
+}
+
+/**
+ * The columns' real geometry, from one drawn column: every month's group is centred on a pitch of
+ * (centre - plot left) / (month + 1/2), and each column keeps the width Recharts gave this one (2px between a pair).
+ */
+function columnBox(data: LabelData, series: 'a' | 'b', bar: { x: number; width: number }, month: number) {
+  const two = data.some((point) => point.b != null);
+  const center = two ? (series === 'a' ? bar.x + bar.width + 1 : bar.x - 1) : bar.x + bar.width / 2;
+  const pitch = (center - PLOT_LEFT) / (month + 0.5);
+  const columnOf = (j: number, which: 'a' | 'b') => {
+    const centre = PLOT_LEFT + (j + 0.5) * pitch;
+    const start = two ? centre - bar.width - 1 : centre - bar.width / 2;
+    const left = which === 'a' ? start : start + bar.width + 2;
+    return { left, right: left + bar.width };
+  };
+  return { columnOf, two };
+}
+
+/**
+ * `peak` mode: one label on the tallest column and one on the latest month's first series, nothing else. A label
+ * wider than its column runs over the months beside it, so it sits above the tallest column (either series) under its
+ * text and never on a column; the latest label gives way when it would touch the peak's.
+ * ponytail: text width is estimated (0.62em per character at the 14px label), not measured.
+ */
+const peakLabel = (data: LabelData, series: 'a' | 'b') => (props: LabelProps) => {
+  const { x = 0, y = 0, width = 0, height, index = 0, value } = props;
+  const { peak, last } = peakLabelIndexes(data);
+  const month = monthOf(data, series, index, value);
+  const isPeak = peak?.index === month && peak.series === series;
+  const isLast = series === 'a' && month === last && !(peak?.index === month && peak.series === 'b');
+  if (value == null || value === '' || !(isPeak || isLast)) return null;
+  const bar = { x: Number(x), y: Number(y), width: Number(width), height: Number(height ?? 0) };
+  const text = String(value);
+  const { columnOf, two } = columnBox(data, series, bar, month);
+  const span = labelSpan(bar.x, bar.width, month, data.length, text);
+  if (!isPeak && peak) {
+    const peakColumn = columnOf(peak.index, peak.series);
+    const peakText = (peak.series === 'a' ? data[peak.index].labelA : data[peak.index].labelB) ?? '';
+    const peakSpan = labelSpan(peakColumn.left, bar.width, peak.index, data.length, peakText);
+    if (span.left < peakSpan.right + 6 && span.right > peakSpan.left - 6) return null;
+  }
+  // A column drawn at its minimum size has no usable scale: keep the label on the column.
+  const own = data[month][series] ?? 0;
+  let tallest = own;
+  if (bar.height > 2 && own) {
+    for (let j = 0; j < data.length; j += 1) {
+      for (const which of two ? (['a', 'b'] as const) : (['a'] as const)) {
+        const column = columnOf(j, which);
+        if (column.right >= span.left - 2 && column.left <= span.right + 2) tallest = Math.max(tallest, data[j][which] ?? 0);
+      }
+    }
+  }
+  const top = bar.height > 2 && own ? bar.y + bar.height - tallest * (bar.height / own) : bar.y;
+  return <text x={span.anchorX} y={top - 5} textAnchor={span.anchor} style={LABEL_STYLE}>{text}</text>;
+};
+
 /** A value label above a column: every non-zero column, or only the latest (`lastOnly`). Zero columns carry no label. */
-const columnLabel = (data: Array<{ a: number | null; b?: number | null }>, series: 'a' | 'b', lastOnly: boolean, side: 'middle' | 'end' | 'start' = 'middle', paired = false, centerOnBar = false) => (props: { x?: number | string; y?: number | string; width?: number | string; index?: number; value?: unknown }) => {
+const columnLabel = (data: LabelData, series: 'a' | 'b', lastOnly: boolean, side: 'middle' | 'end' | 'start' = 'middle', paired = false, centerOnBar = false) => (props: { x?: number | string; y?: number | string; width?: number | string; index?: number; value?: unknown }) => {
   const { x = 0, y = 0, width = 0, index = 0, value } = props;
   const lastNonZero = data.reduce((last, point, pointIndex) => point[series] != null && point[series] !== 0 ? pointIndex : last, -1);
-  if (value == null || value === '' || !data[index]?.[series] || (lastOnly && index !== lastNonZero)) return null;
+  const month = monthOf(data, series, index, value);
+  if (value == null || value === '' || !data[month]?.[series] || (lastOnly && month !== lastNonZero)) return null;
   const barX = Number(x);
   const barWidth = Number(width);
   // Paired labels meet at the midpoint between the columns. Each series keeps its own half of the month,
@@ -229,11 +277,11 @@ export const MonthColumns: React.FC<{
       <div className={[minWidth ? 'overflow-x-auto' : '', fill ? 'flex flex-1 flex-col' : ''].join(' ').trim() || undefined} role={minWidth ? 'region' : undefined} aria-label={minWidth ? ariaLabel : undefined} tabIndex={minWidth ? 0 : undefined}>
         <div role="img" className={fill ? 'flex-1' : undefined} aria-label={`${ariaLabel}. ${points.map((point) => `${point.tick}: ${[point.labelA && `${two && seriesNames?.[0] ? `${seriesNames[0]} ` : ''}${point.labelA}`, point.labelB && `${seriesNames?.[1] ? `${seriesNames[1]} ` : ''}${point.labelB}`].filter(Boolean).join(', ')}`).join('; ')}`} style={fill ? { minHeight: height, minWidth } : { height, minWidth }}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: COLUMN_PLOT_TOP, right: two && !valueAxis ? 40 : 4, bottom: 0, left: 4 }} barGap={2} barCategoryGap="14%">
+            <BarChart data={data} margin={{ top: COLUMN_PLOT_TOP, right: two && !valueAxis ? 40 : 4, bottom: 0, left: COLUMN_MARGIN_LEFT }} barGap={2} barCategoryGap="14%">
               {valueAxis && <CartesianGrid vertical={false} stroke={chartTheme.grid} strokeOpacity={0.45} />}
               <XAxis dataKey="tick" tick={<PlainTick anchor="middle" dy={14} />} tickLine={false} stroke={chartTheme.grid} interval={tickInterval} />
               {valueAxis
-                ? <YAxis width={76} tickCount={4} interval={0} axisLine={false} tickLine={false} domain={[0, 'auto']} tick={<PlainTick anchor="end" dy={4} format={valueAxis} />} />
+                ? <YAxis width={VALUE_AXIS_WIDTH} tickCount={4} interval={0} axisLine={false} tickLine={false} domain={[0, 'auto']} tick={<PlainTick anchor="end" dy={4} format={valueAxis} />} />
                 : <YAxis hide domain={[0, 'auto']} />}
               <Tooltip cursor={tooltipCursorFill} contentStyle={tooltipContentStyle} labelStyle={tooltipLabelStyle} formatter={(_value, key, item) => [(key === 'a' ? item.payload.labelA : item.payload.labelB) ?? '', key === 'a' ? seriesNames?.[0] ?? '' : seriesNames?.[1] ?? '']} />
               <Bar dataKey="a" fill={toneFill.accent} radius={[3, 3, 0, 0]} maxBarSize={COLUMN_MAX} isAnimationActive={!reduced} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
