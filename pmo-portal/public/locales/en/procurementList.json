@@ -89,6 +89,7 @@
     "paid": "Paid"
   },
   "search": {
+    "short": "Search",
     "placeholder": "Search title, number or reference…",
     "label": "Search procurements"
   },
@@ -100,7 +101,9 @@
     "table": "Table",
     "grouped": "Grouped",
     "board": "Board",
-    "label": "Procurement view"
+    "label": "Procurement view",
+    "groupBy": "Group by",
+    "groupNone": "None"
   },
   "age": {
     "oneDay": "1 day",

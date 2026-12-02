@@ -81,6 +81,7 @@ vi.mock('@/src/hooks/useDocuments', () => ({
 
 vi.mock('../tabs/BudgetTab', () => ({ default: () => <div>Budget surface</div> }));
 vi.mock('../tabs/ProcurementTab', () => ({ default: () => <div>Procurement surface</div> }));
+vi.mock('../tabs/IssuesTab', () => ({ default: () => <div>Issues surface</div> }));
 vi.mock('../tabs/TasksTab', () => ({ default: () => <div>Tasks surface</div> }));
 vi.mock('../tabs/DocumentsTab', () => ({ default: () => <div>Documents surface</div> }));
 vi.mock('../tabs/WorkOrdersTab', () => ({
@@ -154,8 +155,6 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
     expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
     expect(within(trail).getByText('Innovate HQ')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('record-shell')).toContainElement(screen.getByRole('tablist', { name: /project sections/i }));
-    // The overview panel mounts with the shell's tab wiring; its content is data-driven (no static
-    // "Overview" text lives inside the panel — that word is the tab's own label).
     expect(screen.getByTestId('project-detail-tabpanel-overview')).toHaveAttribute('aria-labelledby', 'project-detail-tab-overview');
   });
 
@@ -171,6 +170,7 @@ describe('ProjectDetail — section deep links (AC-W2-IA-004)', () => {
     ['/projects/p1/budget', 'Budget'],
     ['/projects/p1/procurement', 'Procurement'],
     ['/projects/p1/tasks', 'Tasks'],
+    ['/projects/p1/issues', 'Issues'],
     ['/projects/p1/contract', 'Contract'],
     ['/projects/p1/documents', 'Documents'],
   ])('AC-W2-IA-004: %s selects the %s section', async (path, label) => {

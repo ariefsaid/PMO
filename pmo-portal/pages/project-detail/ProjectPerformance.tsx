@@ -4,10 +4,9 @@ import { Card, CardHead, CardPad, ListState, RecordSection } from '@/src/compone
 import { PerformanceGate } from '@/src/components/performance/PerformanceGate';
 import { formatIsoDay } from '@/src/lib/format';
 import { useProjectPerformance } from '@/src/hooks/useWorkOrderPerformance';
-import { deriveProjectPerformance, deriveWorkOrderPerformance } from '@/src/lib/workOrderPerformance';
+import { deriveProjectPerformance } from '@/src/lib/workOrderPerformance';
 import { Link } from 'react-router';
 import { PerformanceFigures } from '../work-order-detail/PerformanceIndices';
-import { PvaTable } from './PvaTable';
 import { ProjectMoneyScopeContext } from '@/src/hooks/useProjectMoneyScope';
 
 /**
@@ -65,31 +64,11 @@ const ProjectPerformancePanel: React.FC<{ projectId: string }> = ({ projectId })
           <p data-testid="project-performance-counted">
             {t('performance.counted', '{{included}} work orders counted, {{excluded}} left out because their figures are incomplete or they are not issued or closed', { included: project.includedCount, excluded: project.excludedCount })}
           </p>
+          {workOrders.length > 0 && <Link to={`/projects/${encodeURIComponent(projectId)}/orders?status=performance`} className="inline-flex font-medium text-primary-text hover:underline">
+            {t('performance.workOrdersCount', '{{count}} SPKs in performance', { count: workOrders.length })}
+          </Link>}
           {truncated && <p data-testid="project-performance-truncated">{t('performance.truncated', 'The first 500 work orders are shown; {{count}} more are left out.', { count: omitted })}</p>}
         </div>
-        {workOrders.length > 0 && (
-          <PvaTable
-            dense
-            caption={t('performance.workOrders', 'By work order')}
-            firstColumn={t('col.workOrder', 'Work order')}
-            columns={[
-              { key: 'cpi', label: t('performance.cpi', 'Cost performance index') },
-              { key: 'spi', label: t('performance.spi', 'Schedule performance index') },
-            ]}
-            rows={workOrders.map((row) => {
-              const { cpi, spi } = deriveWorkOrderPerformance(row, bands);
-              return {
-                key: row.workOrderId,
-                testId: `project-performance-row-${row.workOrderId}`,
-                head: <Link to={`/work-orders/${row.workOrderId}`} className="break-words font-medium hover:underline">{row.woNumber ?? row.title}</Link>,
-                cells: [
-                  { text: cpi.state === 'value' ? cpi.value : '–' },
-                  { text: spi.state === 'value' ? spi.value : '–' },
-                ],
-              };
-            })}
-          />
-        )}
       </CardPad>
     </Card>
   );

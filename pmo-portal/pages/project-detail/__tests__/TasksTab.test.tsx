@@ -591,7 +591,6 @@ describe('TasksTab — Mine / All list scope', () => {
   });
 
   it('AC-1402 applies status and search filters consistently to List and Board', async () => {
-    // The status filter is a chip on the list block; its value is the address (?status=).
     renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?status=To%20Do');
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
     expect(screen.queryByText('Mobilise crew')).not.toBeInTheDocument();

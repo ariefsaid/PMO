@@ -33,7 +33,7 @@ export const OVER_VIEW = 'over';
 export const ALL_VIEW = '';
 
 /** The URL parameters this list owns (`q` is the search). */
-export const WORK_ORDER_FILTER_KEYS = ['q', 'status', 'project', 'discipline'] as const;
+export const WORK_ORDER_FILTER_KEYS = ['q', 'status', 'project', 'discipline', 'wo'] as const;
 export type WorkOrderFilterKey = (typeof WORK_ORDER_FILTER_KEYS)[number];
 
 export interface WorkOrderListViewState {
@@ -44,9 +44,11 @@ export interface WorkOrderListViewState {
   project: string;
   /** `''` (all disciplines) · a discipline id. */
   discipline: string;
+  /** `''` (all SPKs) · a work-order id. Used by the project's Orders tab. */
+  wo?: string;
 }
 
-export const EMPTY_WORK_ORDER_LIST_VIEW: WorkOrderListViewState = { q: '', status: '', project: '', discipline: '' };
+export const EMPTY_WORK_ORDER_LIST_VIEW: WorkOrderListViewState = { q: '', status: '', project: '', discipline: '', wo: '' };
 
 /** Direct cost above its planned budget: the work-order page's own variance rule. */
 export function isOverBudget(row: DashboardRow): boolean {
@@ -64,8 +66,11 @@ export function applyWorkOrderListView(
     && (!state.status
       || (state.status === LATE_VIEW ? row.late > 0
         : state.status === OVER_VIEW ? isOverBudget(row)
+          : state.status === 'active' ? row.status !== 'Cancelled'
+            : state.status === 'performance' ? row.status === 'Issued' || row.status === 'Closed'
           : row.status === state.status))
     && (!state.project || row.project_id === state.project)
+    && (!state.wo || row.id === state.wo)
     && (!state.discipline || row.disciplineIds.includes(state.discipline))
   ));
 }
@@ -95,6 +100,8 @@ export function workOrderFilterDefs(
     projects: readonly [string, string][];
     disciplines: readonly { id: string; name: string }[];
     showProject: boolean;
+    orders?: readonly [string, string][];
+    showOrder?: boolean;
   },
 ): ListFilterDef[] {
   return [
@@ -104,6 +111,14 @@ export function workOrderFilterDefs(
         label: t('workOrders:all.filter.project', 'Project'),
         kind: 'select' as const,
         options: options.projects.map(([value, label]) => ({ value, label })),
+      }]
+      : []),
+    ...(options.showOrder && options.orders?.length
+      ? [{
+        key: 'wo',
+        label: t('projectBoard.orderFilter', 'Order'),
+        kind: 'select' as const,
+        options: options.orders.map(([value, label]) => ({ value, label })),
       }]
       : []),
     ...(options.disciplines.length > 0
@@ -122,22 +137,25 @@ export function workOrderFilterValues(state: WorkOrderListViewState): ListFilter
   const values: ListFilterValues = {};
   if (state.project) values.project = state.project;
   if (state.discipline) values.discipline = state.discipline;
+  if (state.wo) values.wo = state.wo;
   return values;
 }
 
-/** The three groupings the list offers (map: Group is on every table). */
-export const WORK_ORDER_GROUPS = ['none', 'status', 'project', 'discipline'] as const;
+/** The groupings the list offers (map: Group is on every table). */
+export const WORK_ORDER_GROUPS = ['none', 'status', 'project', 'discipline', 'area', 'group'] as const;
 export type WorkOrderGroupMode = (typeof WORK_ORDER_GROUPS)[number];
 
 export function workOrderGroupOptions(
   t: TFunction,
-  options: { showProject: boolean; showDiscipline: boolean },
+  options: { showProject: boolean; showDiscipline: boolean; showArea?: boolean; showGroup?: boolean },
 ): { value: WorkOrderGroupMode; label: string }[] {
   return [
     { value: 'none', label: t('projects:groupBy.none', 'Group: None') },
     { value: 'status', label: t('projects:groupBy.status', 'Group: Status') },
     ...(options.showProject ? [{ value: 'project' as const, label: t('workOrders:all.filter.project', 'Project') }] : []),
     ...(options.showDiscipline ? [{ value: 'discipline' as const, label: t('workOrders:all.filter.discipline', 'Discipline') }] : []),
+    ...(options.showArea ? [{ value: 'area' as const, label: t('projectDetail.workOrders.groupBy.area', 'Area') }] : []),
+    ...(options.showGroup ? [{ value: 'group' as const, label: t('projectDetail.workOrders.groupBy.group', 'Group') }] : []),
   ];
 }
 
@@ -148,12 +166,16 @@ export function workOrderGroupOptions(
 export function workOrderViewOptions(
   t: TFunction,
   tStatus: StatusTranslate,
-  options: { costShown: boolean },
+  options: { costShown: boolean; projectMode?: boolean },
 ): { value: string; label: string }[] {
   return [
     { value: ALL_VIEW, label: t('common:ui.filterBar.all', 'All') },
     { value: LATE_VIEW, label: t('workOrders:all.filter.late', 'Late') },
     ...(options.costShown ? [{ value: OVER_VIEW, label: t('workOrders:all.filter.over', 'Over budget') }] : []),
+    ...(options.projectMode ? [
+      { value: 'active', label: t('projectBoard.filter.active', 'Active') },
+      { value: 'performance', label: t('projectBoard.filter.performance', 'Performance') },
+    ] : []),
     ...WORK_ORDER_STATUSES.map((status) => ({ value: status as string, label: statusLabel('workOrder', status, tStatus) })),
   ];
 }

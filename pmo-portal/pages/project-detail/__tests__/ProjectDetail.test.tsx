@@ -111,6 +111,10 @@ vi.mock('@/src/hooks/useProgressBilling', () => ({
   useBoqItems: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useProjectBilling: () => ({ data: { contractLines: [] }, isPending: false, isError: false, refetch: vi.fn() }),
 }));
+vi.mock('@/src/hooks/useErpPurchases', () => ({
+  useErpPurchases: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useErpOrphans: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useProjectProcurements: () => ({ data: projectProcurementsState.data, isPending: false, isError: false, refetch: vi.fn() }),
@@ -220,7 +224,8 @@ const renderAt = async (path: string | { pathname: string; state?: unknown }) =>
   // load-error paths have no tabpanel — their settled views render straight from the mocked
   // record and several tests assert exactly those — so the wait is satisfied there.
   await waitFor(() => {
-    const panel = screen.queryByRole('tabpanel');
+    // The Procurement tab embeds a list with its own tabpanel, so the section's panel is the outermost one.
+    const panel = screen.queryAllByRole('tabpanel').find((candidate) => candidate.id.startsWith('project-detail-tabpanel-'));
     if (panel) expect(within(panel).queryAllByTestId('project-detail-panel-loading')).toHaveLength(0);
   }, { timeout: LAZY_TAB_TIMEOUT });
   return view;
@@ -453,7 +458,7 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(navigate).toHaveBeenCalledWith('/projects/p1/procurement', expect.anything());
     view.unmount();
     await renderAt('/projects/p1/procurement');
-    expect(await within(screen.getByRole('tabpanel')).findByText(/No procurement on this project yet/i, undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();
+    expect(await within(document.getElementById('project-detail-tabpanel-procurement')!).findByText(/No procurements yet/i, undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();
   });
 
   it('AC-LRC-003: a tab switch forwards the current location.state so return context survives it', async () => {

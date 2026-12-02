@@ -68,6 +68,12 @@ vi.mock('./work-order-detail/ClientMaterialSection', () => ({
   ClientMaterialSection: (p: { workOrderId: string; allocationOptions: Array<{ value: string; label: string }> }) =>
     <div data-testid="client-material-stub" data-wo={p.workOrderId}>{p.allocationOptions.map((o) => o.label).join('|')}</div>,
 }));
+vi.mock('./project-detail/WorkOrderCostVariations', () => ({
+  WorkOrderCostVariations: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-cost-variations-stub">{workOrderId}</div>,
+}));
+vi.mock('./materialRequests/WorkOrderUsageWarningBanner', () => ({
+  WorkOrderUsageWarningBanner: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-usage-warning-stub">{workOrderId}</div>,
+}));
 vi.mock('./work-order-detail/WorkOrderDocumentActions', () => ({
   WorkOrderDocumentActions: (p: {
     folderDoc: { id: string } | null;
@@ -518,7 +524,13 @@ describe('WorkOrderDetail', () => {
   it('links an empty scope to the project work orders area', () => {
     h.alloc = q([]);
     renderPage();
-    expect(screen.getByRole('link', { name: 'Allocate lines on the project' }).getAttribute('href')).toBe('/projects/p1/work-orders');
+    expect(screen.getByRole('link', { name: 'Allocate lines on the project' }).getAttribute('href')).toBe('/projects/p1/orders?wo=w1');
+  });
+  it('keeps cost variations and usage warnings reachable from the work order detail areas', async () => {
+    renderPage('cost');
+    expect(screen.getByTestId('wo-cost-variations-stub')).toHaveTextContent('w1');
+    await openArea(/Materials/);
+    expect(screen.getByTestId('wo-usage-warning-stub')).toHaveTextContent('w1');
   });
   it('FR-WORP-027 empty sections say so, never blank', async () => {
     h.alloc = q([]); h.lines = q({}); h.basts = q([]);

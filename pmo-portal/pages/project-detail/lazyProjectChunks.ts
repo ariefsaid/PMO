@@ -24,6 +24,7 @@ export const BudgetTab = lazyWithPreload(() => import('./tabs/BudgetTab'));
 export const ProcurementTab = lazyWithPreload(() => import('./tabs/ProcurementTab'));
 export const MaterialsTab = lazyWithPreload(() => import('./tabs/MaterialsTab'));
 export const TasksTab = lazyWithPreload(() => import('./tabs/TasksTab'));
+export const IssuesTab = lazyWithPreload(() => import('./tabs/IssuesTab'));
 export const DocumentsTab = lazyWithPreload(() => import('./tabs/DocumentsTab'));
 export const WorkOrdersTab = lazyWithPreload(() => import('./tabs/WorkOrdersTab'));
 export const BillingTab = lazyWithPreload(() => import('./tabs/BillingTab'));
@@ -55,6 +56,7 @@ export const PROJECT_TAB_CHUNKS: Partial<Record<Area, Preloadable[]>> = {
   procurement: [ProcurementTab],
   materials: [MaterialsTab],
   tasks: [TasksTab],
+  issues: [IssuesTab],
   documents: [DocumentsTab],
   contract: [ContractCascade, BillingTab, WorkOrdersTab],
 };

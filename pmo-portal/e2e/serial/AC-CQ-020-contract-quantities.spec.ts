@@ -14,6 +14,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { requireServiceRoleKey, signIn, SEED_PASSWORD } from '../helpers';
+import { openWorkOrderArea } from '../support/workOrderArea';
 import { requireMatchingLocalSupabaseUrls } from '../../src/lib/testing/localSupabaseUrl';
 
 test.setTimeout(180_000);
@@ -21,11 +22,12 @@ test.setTimeout(180_000);
 // 49,850,000 whichever grouping separator the profile's number locale uses.
 const CLOSING = /49[.,]850[.,]000/;
 
-async function openQuantities(page: Page, projectId: string, woNumber: string) {
-  await page.goto(`/projects/${projectId}/work-orders`);
-  const summary = page.getByText(new RegExp(`Contract lines and BAST: ${woNumber}`));
-  await expect(summary).toBeVisible({ timeout: 60_000 });
-  await summary.click();
+async function openOrderAction(page: Page, projectId: string, workOrderId: string, woNumber: string, action: string | RegExp) {
+  await page.goto(`/projects/${projectId}/orders?wo=${workOrderId}`);
+  const row = page.getByRole('row').filter({ hasText: woNumber });
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await row.getByRole('button', { name: 'Row actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: action }).click();
 }
 
 test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance confirms; WO closes at 49,850,000 with balance 903 and earned 49,850,000', async ({ page }) => {
@@ -100,11 +102,7 @@ test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance
 
     // --- WHEN the PM allocates 1,000 km to the order ----------------------------------------------------------
     await signIn(page, 'pm@acme.test');
-    await openQuantities(page, projectId, woNumber);
-    // Two controls now read "Edit lines": the billing BOQ's own manage action and this work order's
-    // card. The journey edits THIS order's allocated contract lines, so scope to its card.
-    const orderCard = page.getByTestId(`customer-order-${workOrderId}`);
-    await orderCard.getByRole('button', { name: 'Edit lines' }).click();
+    await openOrderAction(page, projectId, workOrderId, woNumber, 'Allocate contract lines');
     const linesDialog = page.getByRole('dialog', { name: new RegExp(`Contract lines: ${woNumber}`) });
     await expect(linesDialog).toBeVisible();
     await linesDialog.getByLabel(new RegExp(`${itemCode} — ${itemDescription}`)).fill('1000');
@@ -113,10 +111,9 @@ test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance
     await expect(linesDialog.getByTestId(`lines-balance-${boqItemId}`)).toContainText(/900\s*km/, { timeout: 30_000 });
     await linesDialog.getByRole('button', { name: 'Done' }).click();
     await expect(linesDialog).toBeHidden();
-    await expect(page.getByTestId(`wo-lines-${workOrderId}`)).toContainText(/1,?000\s*km/);
 
     // --- ...and prepares the FINAL BAST of 997 km against the signed document --------------------------------
-    await page.getByRole('button', { name: 'Prepare BAST', exact: true }).click();
+    await openOrderAction(page, projectId, workOrderId, woNumber, 'Record delivery');
     const bastDialog = page.getByRole('dialog', { name: new RegExp(`Prepare BAST: ${woNumber}`) });
     await expect(bastDialog).toBeVisible();
     await bastDialog.getByLabel('Signed BAST document').selectOption({ label: `BAST-${suffix} · ${documentTitle} (Issued)` });
@@ -124,31 +121,30 @@ test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance
     await bastDialog.getByLabel(new RegExp(`${itemCode} — ${itemDescription}: accepted to date`)).fill('997');
     await bastDialog.getByRole('button', { name: 'Prepare BAST', exact: true }).click();
     await expect(bastDialog).toBeHidden({ timeout: 30_000 });
-    // The prepared BAST row of THIS order (the pending status reads as a sentence now, not the word "Draft").
-    const draft = orderCard.getByRole('region', { name: 'Acceptances (BAST)' }).getByRole('listitem');
-    await expect(draft).toContainText(/Final/);
-    await expect(draft).toContainText(/997\s*km/);
+    // The Orders row menu exposes the draft BAST to the independent confirmer.
 
     // --- ...and a DIFFERENT user, Finance, confirms ----------------------------------------------------------
     await signIn(page, 'finance@acme.test');
-    await openQuantities(page, projectId, woNumber);
-    await page.getByRole('button', { name: 'Confirm draft BAST' }).click();
+    await openOrderAction(page, projectId, workOrderId, woNumber, /^Confirm draft BAST/);
     const confirmDialog = page.getByRole('alertdialog', { name: 'Confirm the final BAST?' });
     await expect(confirmDialog).toBeVisible();
     await confirmDialog.getByRole('button', { name: 'Confirm final BAST' }).click();
     await expect(confirmDialog).toBeHidden({ timeout: 30_000 });
 
-    // --- THEN the rendered WO is Closed at 49,850,000 --------------------------------------------------------
-    const closedRow = page.getByTestId(`customer-order-${workOrderId}`);
-    await expect(page.getByTestId(`wo-closing-${workOrderId}`)).toContainText(CLOSING, { timeout: 30_000 });
-    await expect(closedRow).toContainText('Closed');
+    // --- THEN the Orders row is Closed at the authoritative 49,850,000 closing value ------------------------
+    await page.goto(`/projects/${projectId}/orders?wo=${workOrderId}`);
+    const closedRow = page.getByRole('row').filter({ hasText: woNumber });
+    await expect(closedRow).toContainText('Closed', { timeout: 30_000 });
+    await expect(page.getByTestId(`wo-closing-${workOrderId}`)).toContainText(CLOSING);
 
-    // ...and after a reload it is still Closed at the closing value, and still-to-invoice uses it (not 50,000,000).
+    // ...and after a reload the closing value persists; the work-order billing area still uses it, not 50,000,000.
     await page.reload();
     await expect(page.getByTestId(`wo-closing-${workOrderId}`)).toContainText(CLOSING, { timeout: 60_000 });
-    await expect(page.getByTestId(`customer-order-${workOrderId}`)).toContainText('Closed');
-    await expect(page.getByTestId(`wo-still-${workOrderId}`)).toContainText(CLOSING);
-    await expect(page.getByTestId(`wo-still-${workOrderId}`)).not.toContainText(/50[.,]000[.,]000/);
+    await expect(closedRow).toContainText('Closed');
+    await page.goto(`/work-orders/${workOrderId}`);
+    await openWorkOrderArea(page, 'billing');
+    await expect(page.getByTestId('billing-remaining')).toContainText(CLOSING);
+    await expect(page.getByTestId('billing-remaining')).not.toContainText(/50[.,]000[.,]000/);
 
     // --- ...and the Billing tab: contract balance 903 km, earned 49,850,000 -----------------------------------
     await page.goto(`/projects/${projectId}/billing`);
@@ -158,8 +154,8 @@ test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance
     await expect(page.getByTestId('work-orders-earned')).toContainText(CLOSING);
 
     // Navigate away and back: the closing value is the server's, not a stale client figure.
-    await page.goto(`/projects/${projectId}/work-orders`);
-    await expect(page.getByTestId(`wo-still-${workOrderId}`)).toContainText(CLOSING, { timeout: 60_000 });
+    await page.goto(`/projects/${projectId}/orders?wo=${workOrderId}`);
+    await expect(page.getByTestId(`wo-closing-${workOrderId}`)).toContainText(CLOSING, { timeout: 60_000 });
   } finally {
     // A Confirmed BAST (and the closed order that references it) is immutable by design, so nothing is deleted.
     // Archiving the unique project keeps the leftover out of every live project list.

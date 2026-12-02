@@ -62,6 +62,7 @@
   },
   "workOrderTasks": {
     "title": "Open tasks",
+    "count": "Open tasks · {{count}}",
     "empty": "No open tasks on this work order.",
     "loading": "Loading tasks…",
     "loadFailed": "Tasks could not be loaded.",

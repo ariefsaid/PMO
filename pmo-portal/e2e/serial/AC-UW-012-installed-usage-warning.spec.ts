@@ -13,6 +13,7 @@ import { signIn } from '../helpers';
 import { orgToday } from '../support/jobJourney';
 import { need, ok, ORG_ID, PM_ID, serviceClient } from '../support/jobFixtures';
 import { ENGINEER_ID, makeItem, runSuffix, SEED_PROJECT_ID, userClient } from '../support/stockFixture';
+import { openWorkOrderArea } from '../support/workOrderArea';
 
 test.setTimeout(240_000);
 
@@ -47,9 +48,10 @@ test('AC-UW-012 installed material past the share tells the engineer who reporte
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, 'admin@acme.test');
-  await page.goto(`/projects/${SEED_PROJECT_ID}/contract?wo=${woId}`);
+  await page.goto(`/work-orders/${woId}`);
+  await openWorkOrderArea(page, 'material');
   // The warning row reads installed 85 of planned 100, past the 80% warning.
-  const warning = page.getByTestId(`customer-order-${woId}`).getByTestId('wo-usage-warning').getByRole('row').filter({ has: page.getByRole('rowheader') });
+  const warning = page.getByTestId('wo-usage-warning').getByRole('row').filter({ has: page.getByRole('rowheader') });
   await expect(warning.getByRole('cell').nth(0)).toHaveText(/^85\b/, { timeout: 20_000 });
   await expect(warning.getByRole('cell').nth(1)).toHaveText(/^100\b/);
   await expect(warning.getByRole('cell').nth(2)).toHaveText('80%');
