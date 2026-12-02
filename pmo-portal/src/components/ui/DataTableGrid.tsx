@@ -237,11 +237,13 @@ export function DataTableGrid<Row>({
             : col.cell(record);
           if (colIndex !== 0) return content;
           const label = accessibleRowLabel(record);
-          const open = onActivate && label !== '' && col.ownActivation !== true;
+          // Only a named row gets the open control (the hand-built table's `canActivate`): an unnamed one
+          // would wrap the cell's own link in a button with no name.
+          const open = onActivate && label && col.ownActivation !== true;
           return (
             <LeadSlot lead={col.lead?.(record)}>
               {open
-                ? <RowOpenControl href={rowHref?.(record)} label={label ?? ''} onActivate={() => onActivate(record)}>{content}</RowOpenControl>
+                ? <RowOpenControl href={rowHref?.(record)} label={label} onActivate={() => onActivate(record)}>{content}</RowOpenControl>
                 : content}
             </LeadSlot>
           );

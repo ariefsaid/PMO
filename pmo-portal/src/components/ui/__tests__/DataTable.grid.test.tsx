@@ -64,6 +64,19 @@ describe('DataTable grid engine', () => {
     expect(onActivate).toHaveBeenLastCalledWith(rows[1]);
   });
 
+  it('without a row label the identity cell is not wrapped in an unnamed open control (no nested interactive)', () => {
+    desktop();
+    render(
+      <AuthContext.Provider value={{ currentUser: { id: USER } } as never}>
+        <DataTable<Row> engine="grid" rows={rows} columns={[{ ...columns[0], cell: (row) => <a href={`/x/${row.id}`}>{row.name}</a> }, columns[1]]}
+          rowKey={(row) => row.id} onActivate={vi.fn()} tableId="grid-test" />
+      </AuthContext.Provider>,
+    );
+    const link = screen.getByRole('link', { name: 'Synthetic tower' });
+    expect(link.closest('button, a:not([href^="/x/"])')).toBeNull();
+    expect(document.querySelector('[aria-label=""]')).toBeNull();
+  });
+
   it('sorts from any header click, the pinned identity column included, with no header menu', async () => {
     desktop();
     const onSortChange = vi.fn<(next: SortState | undefined) => void>();
