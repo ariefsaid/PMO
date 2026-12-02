@@ -25,7 +25,9 @@ function desktop() {
   })));
 }
 
-function renderGrid(props: Partial<React.ComponentProps<typeof DataTable<Row>>> = {}) {
+type GridTestProps = Partial<Pick<React.ComponentProps<typeof DataTable<Row>>, 'onActivate' | 'rowTarget' | 'sort' | 'onSort' | 'onSortChange' | 'groupBy'>>;
+
+function renderGrid(props: GridTestProps = {}) {
   return render(
     <AuthContext.Provider value={{ currentUser: { id: USER } } as never}>
       <DataTable<Row>
