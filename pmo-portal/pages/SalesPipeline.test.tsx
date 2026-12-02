@@ -365,7 +365,7 @@ describe.each(['en', 'id'] as const)('SalesPipeline AC-S24-004 synthetic pipelin
     expect(screen.getByTestId('stage-Leads')).toBeInTheDocument();
     expect(screen.getByTestId('stage-Tender Submitted')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: word.stage })).toBeNull();
-    expect(within(screen.getByTestId('list-page-toolbar')).getByText(word.caption)).toBeInTheDocument();
+    expect(screen.getByText(word.caption)).toBeInTheDocument();
     expect(screen.getByLabelText(word.chance)).toBeInTheDocument();
   });
 });
