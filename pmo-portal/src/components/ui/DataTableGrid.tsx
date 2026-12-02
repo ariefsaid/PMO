@@ -122,7 +122,8 @@ export function DataTableGrid<Row>({
     () => ({ start: pinnedLeft, end: rowMenu ? [ROW_MENU_COLUMN] : [] }),
     [pinnedLeft, rowMenu],
   );
-  const [expanded, setExpanded] = useState<ExpandedState>(true);
+  // Groups start open; the set holds the ones a person closed.
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
   const data = useMemo<GridDatum<Row>[]>(() => {
     const leaves = rows.map((row, index) => ({ kind: 'row' as const, id: rowIds[index] ?? String(index), row }));
@@ -137,6 +138,16 @@ export function DataTableGrid<Row>({
     return [...groups].filter(([, members]) => members.length > 0)
       .map(([label, members]) => ({ kind: 'group' as const, id: `group:${label}`, label, count: members.length, subRows: members }));
   }, [rows, rowIds, groupBy, groupOrder]);
+
+  const expanded = useMemo<ExpandedState>(
+    () => Object.fromEntries(data.filter((datum) => datum.kind === 'group' && !collapsed.has(datum.id)).map((datum) => [datum.id, true])),
+    [data, collapsed],
+  );
+  const onExpandedChange = (updater: Updater<ExpandedState>) => {
+    const next = typeof updater === 'function' ? updater(expanded) : updater;
+    const open = next === true ? null : next;
+    setCollapsed(new Set(data.filter((datum) => datum.kind === 'group' && open !== null && !open[datum.id]).map((datum) => datum.id)));
+  };
 
   const sorting = useMemo<SortingState>(() => {
     if (!sort) return [];
@@ -248,7 +259,7 @@ export function DataTableGrid<Row>({
       const next = typeof updater === 'function' ? updater(columnPinning) : updater;
       setPinnedLeft(next.start ?? []);
     },
-    onExpandedChange: setExpanded,
+    onExpandedChange,
   });
 
   const resizingColumn = table.state.columnResizing.isResizingColumn;

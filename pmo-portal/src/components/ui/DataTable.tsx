@@ -538,6 +538,8 @@ export function DataTable<Row>({
       )}
       {isDesktop && engine === 'grid' ? (
         <DataTableGrid
+          // The grid reads its open groups when it mounts; a new set of groups mounts it afresh.
+          key={groupBy ? `groups:${[...new Set(displayRows.map(groupBy))].join('|')}` : 'flat'}
           columns={columns}
           rows={displayRows}
           rowIds={currentRowIds}
