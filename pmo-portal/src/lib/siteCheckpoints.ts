@@ -13,3 +13,12 @@ export function checkpointState(row: CheckpointTimes, now: Date): CheckpointStat
   if (row.recorded_at) return Date.parse(row.recorded_at) <= limit ? 'on_time' : 'late';
   return now.getTime() > limit ? 'late' : 'pending';
 }
+
+/**
+ * #3249: the work order's checkpoint flag (FR-STC-031), taken from the day the page already lists. The server's
+ * `work_order_checkpoint_flag` is `exists (a checkpoint of the day in state 'late')`, and `site_checkpoints_for_day`
+ * computes that state per row, so one read answers both instead of two.
+ */
+export function checkpointFlag(rows: readonly { state: CheckpointState }[]): boolean {
+  return rows.some((row) => row.state === 'late');
+}

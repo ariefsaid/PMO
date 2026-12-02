@@ -60,7 +60,7 @@ already defined with one (`empty_state_seen`).
 | Event | Purpose | Boundary | Safe properties |
 |---|---|---|---|
 | `demo_persona_selected` | Demo persona interest | `LoginPage` | `persona_role`, `demo_audience`, `demo_account` |
-| `app_route_viewed` | Navigation interest | `AnalyticsProvider` (every route change) | `route`, `module`, `role` |
+| `app_route_viewed` | Navigation interest | `AnalyticsProvider` (every route change) | `route` (pattern), `nav_group`, `module`, `page_type`, `section`, `panel_context` (`page` \| `panel`; every navigation carries it, per the measurement contract MR-2/MR-4), `role` |
 | `route_first_data` | Real-user page speed and the reads behind it | `AnalyticsProvider` (`useRouteFirstData`, once per navigation) | page hierarchy from the route map — `route` (address pattern), `nav_group` (`delivery`\|`sales`\|`finance`\|`my-work`\|`hr`\|`administration`\|`auth`), `module`, `page_type` (`list`\|`record`\|`form`\|`dashboard`), `section` (a tab is a section with its own address); `release` (super property); `duration_ms`, `temperature` (`cold` first load / `warm`), `timed_out` (true: still loading at the 15 s cap, duration = cap), `abandoned` (true: left before settling, duration = elapsed), `tab_hidden`, `network` (`4g`\|`3g`\|`2g`\|`slow-2g`), `since_boot_ms`, `reads_started`, `reads_in_flight`, `slowest_read_ms`, `slow_reads` / `pending_reads` / `failed_reads` (query-key names only, bounded) |
 | `auth_login_succeeded` | Activation / session start | `AuthProvider` / `LoginPage` / `UpdatePasswordPage` | `method` |
 | `auth_login_failed` | Demo / auth friction | same as above | `method`, `reason_code` |

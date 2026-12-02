@@ -3,34 +3,37 @@ import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListState, RecordSection, SelectField } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
-import { useDsrStockMutations, useDsrStockSettings, useSiteLocations, useWorkOrderSiteLocation } from '@/src/hooks/useDsrStockIssue';
+import { useDsrStockMutations, useDsrStockSettings, useSiteLocations } from '@/src/hooks/useDsrStockIssue';
 
-/** #2676: the work order's site location, where validated daily reports take material from. Shown only while the organisation's setting is on. */
-export const SiteLocationSection: React.FC<{ workOrderId: string; projectId: string }> = ({ workOrderId, projectId }) => {
+/**
+ * #2676: the work order's site location, where validated daily reports take material from. Shown only while the organisation's setting is on.
+ *
+ * #3249: the location is the work order's own `site_warehouse_id`, which the page's record read already carries, so this
+ * section reads no second copy of the row; only the project's location options are read.
+ */
+export const SiteLocationSection: React.FC<{ workOrderId: string; projectId: string; siteWarehouseId: string | null }> = ({ workOrderId, projectId, siteWarehouseId }) => {
   const { t } = useTranslation('workOrders');
   const may = usePermission();
   const on = useDsrStockSettings().data?.enabled === true;
-  const current = useWorkOrderSiteLocation(workOrderId, on);
   const options = useSiteLocations(projectId, on);
   const { setLocation } = useDsrStockMutations();
   const [saved, setSaved] = useState<string | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const { hash } = useLocation();
-  const ready = on && current.data !== undefined;
+  const ready = on;
   // The report's "set the site location" link lands here.
   useEffect(() => {
     if (ready && hash === '#site-location') anchor.current?.scrollIntoView?.({ block: 'center' });
   }, [ready, hash]);
   if (!on) return null;
-  if (current.isError || options.isError) return <RecordSection title={t('siteLocation.title', 'Site location')}><ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => { if (current.isError) void current.refetch(); if (options.isError) void options.refetch(); }} /></RecordSection>;
-  if (current.data === undefined) return null;
+  if (options.isError) return <RecordSection title={t('siteLocation.title', 'Site location')}><ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void options.refetch()} /></RecordSection>;
   const canEdit = may('create', 'workOrder');
-  const name = (options.data ?? []).find((o) => o.id === current.data)?.name;
+  const name = (options.data ?? []).find((o) => o.id === siteWarehouseId)?.name;
   return (
     <div ref={anchor} id="site-location">
     <RecordSection title={t('siteLocation.title', 'Site location')} data-testid="wo-site-location">
       {canEdit ? (
-        <SelectField label={t('siteLocation.label', 'Material for daily reports comes from')} value={current.data ?? ''} disabled={setLocation.isPending}
+        <SelectField label={t('siteLocation.label', 'Material for daily reports comes from')} value={siteWarehouseId ?? ''} disabled={setLocation.isPending}
           onChange={(v) => setLocation.mutate({ workOrderId, warehouseId: v || null }, {
             onSuccess: () => setSaved(v ? t('siteLocation.saved', 'Site location saved. The next validated report issues its material from here.') : t('siteLocation.cleared', 'Site location cleared')),
           })}

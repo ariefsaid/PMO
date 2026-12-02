@@ -75,7 +75,7 @@ PostHog alone, without asking a builder to re-derive it.**
 
 | Term | Meaning |
 |---|---|
-| **Nav group** | Top sidebar grouping per #3277: Delivery, Sales, Finance, My work (+ Administration, Auth). A grouping, never a route segment. |
+| **Nav group** | Top sidebar grouping per #3277: Delivery, Sales, Finance, My work, HR (+ Administration, Auth). A grouping, never a route segment. |
 | **Module** | One kind of work with all its pages (Projects, SPK, Stock, Equipment…). Can be switched off per organisation (entitlement). One module per route. |
 | **Page type** | `list`, `record`, `form`, `dashboard` — all at one level (#3277). |
 | **Section** | A part of a page with its own address (a tab is a section). Published as the existing safe `tab_id` token (`SAFE_TAB_ID`). |
@@ -100,7 +100,7 @@ columns:
 | `segments` | string list | App.tsx's path segments verbatim; `:id`-shaped segments are params. |
 | `route` | string | The published pattern, built from the canonical shapes (§5). |
 | `module` | enum token | One of the shipped modules (lowercase, `[a-z-]`); `auth`, `dashboard`, `administration`, `views` are modules too. Never `unknown` for a served route. |
-| `nav_group` | enum | `delivery` \| `sales` \| `finance` \| `my-work` \| `administration` \| `auth`. |
+| `nav_group` | enum | `delivery` \| `sales` \| `finance` \| `my-work` \| `hr` \| `administration` \| `auth`. |
 | `page_type` | enum | `list` \| `record` \| `form` \| `dashboard`. |
 | `sections` | token list | Route-addressed sections (tabs), each matching `SAFE_TAB_ID`; empty when the route has none. |
 | `default_scope` | token | The scope the route opens with (`all`, `project`, `spk`, …). |

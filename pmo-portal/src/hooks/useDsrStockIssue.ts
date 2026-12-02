@@ -2,6 +2,7 @@ import { useContext } from 'react';
 import { QueryClient, QueryClientContext, useMutation, useQuery } from '@tanstack/react-query';
 import { AuthContext } from '@/src/auth/AuthContext';
 import * as dal from '@/src/lib/db/dsrStockIssue';
+import { invalidateWorkOrderRecord } from '@/src/lib/routeQueries/useWorkOrderRecord';
 
 /** #2676 hooks. Keys are org-scoped; the setting read never throws (a failed read means off). */
 /** A screen rendered without a query client (a bare unit test of an older screen) reads nothing and shows no new control. */
@@ -30,11 +31,6 @@ export function useSiteLocations(projectId: string, enabled: boolean) {
   const qc = useClient();
   return useQuery({ queryKey: key(orgId, 'locations', projectId), queryFn: () => dal.listSiteLocations(projectId), enabled: Boolean(orgId) && enabled, retry: false }, qc);
 }
-export function useWorkOrderSiteLocation(workOrderId: string, enabled: boolean) {
-  const orgId = useOrg();
-  const qc = useClient();
-  return useQuery({ queryKey: key(orgId, 'wo-location', workOrderId), queryFn: () => dal.getWorkOrderSiteLocation(workOrderId), enabled: Boolean(orgId) && enabled, retry: false }, qc);
-}
 export function useConsumableFlags(enabled: boolean) {
   const orgId = useOrg();
   const qc = useClient();
@@ -42,10 +38,13 @@ export function useConsumableFlags(enabled: boolean) {
 }
 export function useDsrStockMutations() {
   const qc = useClient();
+  const orgId = useOrg();
   const refresh = () => qc.invalidateQueries({ queryKey: ['dsr-stock-issue'] });
   return {
     setSettings: useMutation({ mutationFn: (v: { enabled: boolean; items: dal.DsrStockItems }) => dal.setDsrStockSettings(v.enabled, v.items), onSuccess: refresh }, qc),
-    setLocation: useMutation({ mutationFn: (v: { workOrderId: string; warehouseId: string | null }) => dal.setWorkOrderSiteLocation(v.workOrderId, v.warehouseId), onSuccess: refresh }, qc),
+    // The location is the order record's `site_warehouse_id` (#3249), so the save also refreshes the record read —
+    // otherwise the select snaps back to the previous value until the stale cache expires.
+    setLocation: useMutation({ mutationFn: (v: { workOrderId: string; warehouseId: string | null }) => dal.setWorkOrderSiteLocation(v.workOrderId, v.warehouseId), onSuccess: () => { refresh(); invalidateWorkOrderRecord(qc, orgId); } }, qc),
     setConsumable: useMutation({ mutationFn: (v: { itemId: string; consumable: boolean }) => dal.setItemConsumable(v.itemId, v.consumable), onSuccess: refresh }, qc),
   };
 }
