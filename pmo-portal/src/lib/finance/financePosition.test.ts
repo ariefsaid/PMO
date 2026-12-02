@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import type { ProcurementWithRefs } from '@/src/lib/db/procurements';
 import { totalsByCurrency } from '@/src/lib/procurement/listModel';
-import { ageingBucket, buildFinancePosition, isProcurementReadyToPay } from './financePosition';
+import { ageingBucket, buildFinancePosition, isProcurementReadyToPay, payablesBillStatus } from './financePosition';
 
 const today = '2026-10-27';
 
@@ -313,5 +313,28 @@ describe('ageing buckets (#1459: one bucket rule for receivables and payables)',
     const ageing = position.receivablesAgeing.IDR;
     expect(ageing.d31_60).toBe(45_000_000);
     expect(Object.values(ageing).reduce((t, v) => t + v, 0) + (position.receivablesRetentionHeld?.IDR ?? 0)).toBe(55_010_000);
+  });
+});
+
+describe('payablesBillStatus (#3232: one rule for the payables list bill status)', () => {
+  const row = (invoiceStatuses: Array<string | null | undefined>, voided = false) => ({
+    procurement: {
+      procurement_invoices: invoiceStatuses.map((status) => ({ status, voided_at: voided ? '2026-07-01T00:00:00Z' : null })),
+    },
+  });
+
+  it('a hold by the match decides before anything else', () => {
+    expect(payablesBillStatus(row(['Scheduled']), true)).toBe('held');
+    expect(payablesBillStatus(row([null]), true)).toBe('held');
+  });
+
+  it('a scheduled live bill reads scheduled; anything else awaiting payment', () => {
+    expect(payablesBillStatus(row(['Scheduled']), false)).toBe('scheduled');
+    expect(payablesBillStatus(row(['Received']), false)).toBe('awaiting');
+    expect(payablesBillStatus(row([]), false)).toBe('awaiting');
+  });
+
+  it('a voided bill never carries the status', () => {
+    expect(payablesBillStatus(row(['Scheduled'], true), false)).toBe('awaiting');
   });
 });

@@ -33,10 +33,6 @@ export function useDayCheckpoints(workOrderId: string | undefined, date: string 
   return useOrgQuery(['site-checkpoints', 'day', workOrderId, date], () => repo.day(workOrderId as string, date as string), { enabled: Boolean(workOrderId && date) });
 }
 
-export function useWorkOrderCheckpointFlag(workOrderId: string | undefined) {
-  return useOrgQuery(['site-checkpoints', 'flag', workOrderId], () => repo.flag(workOrderId as string), { enabled: Boolean(workOrderId) });
-}
-
 export function useRecordCheckpoint() {
   const orgId = useOrgId();
   const qc = useQueryClient();

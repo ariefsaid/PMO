@@ -10,7 +10,6 @@ vi.mock('@/src/hooks/useSafetyDays', () => ({
   useSafetyWorkOrderDays: (...a: unknown[]) => ({ data: (h.args.push(a), h.days), isPending: false, isError: false, refetch: vi.fn() }),
   useSafetyMutations: () => ({ createDay: { mutateAsync: vi.fn(), isPending: false } }),
 }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => ({ data: { project_manager_id: 'pm1' } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role }) }));
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -23,7 +22,7 @@ import { getActiveLocale, resetActiveLocale, setActiveLocale, setActiveOrgTimezo
 const auth = { currentUser: { id: 'u1', org_id: 'o1' } } as never;
 const renderIt = () => render(
   <QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={auth}><ToastProvider><MemoryRouter>
-    <SafetySection workOrderId="w1" projectId="p1" status="Issued" />
+    <SafetySection workOrderId="w1" projectManagerId="pm1" status="Issued" />
   </MemoryRouter></ToastProvider></AuthContext.Provider></QueryClientProvider>);
 beforeEach(() => { h.enabled = false; h.role = 'Engineer'; h.days = []; h.args = []; });
 
@@ -39,7 +38,7 @@ describe('#1126 the day is the organisation\'s, not the browser\'s', () => {
       expect(h.args).toContainEqual(['w1', '2026-10-28', '2026-11-26', true]);
       h.args = [];
       render(<QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={auth}><ToastProvider><MemoryRouter>
-        <SafetyTodayLink workOrderId="w1" projectId="p1" status="Issued" /></MemoryRouter></ToastProvider></AuthContext.Provider></QueryClientProvider>);
+        <SafetyTodayLink workOrderId="w1" projectManagerId="pm1" status="Issued" /></MemoryRouter></ToastProvider></AuthContext.Provider></QueryClientProvider>);
       expect(h.args).toContainEqual(['w1', '2026-11-26', '2026-11-26', true]);
     } finally { resetActiveLocale(); vi.useRealTimers(); }
   });
@@ -48,7 +47,7 @@ describe('#1126 the day is the organisation\'s, not the browser\'s', () => {
 describe('SafetySection', () => {
   it('is omitted when rendered outside the app providers (an isolated page test)', () => {
     h.enabled = true;
-    render(<MemoryRouter><SafetySection workOrderId="w1" projectId="p1" status="Issued" /></MemoryRouter>);
+    render(<MemoryRouter><SafetySection workOrderId="w1" projectManagerId="pm1" status="Issued" /></MemoryRouter>);
     expect(screen.queryByTestId('safety-section')).toBeNull();
   });
 
@@ -94,7 +93,7 @@ describe('SafetyTodayLink', () => {
   const today = formatCalendarDayInTimeZone(new Date(), getActiveLocale().timezone);
   const renderLink = () => render(
     <QueryClientProvider client={new QueryClient()}><AuthContext.Provider value={auth}><ToastProvider><MemoryRouter>
-      <SafetyTodayLink workOrderId="w1" projectId="p1" status="Issued" />
+      <SafetyTodayLink workOrderId="w1" projectManagerId="pm1" status="Issued" />
     </MemoryRouter></ToastProvider></AuthContext.Provider></QueryClientProvider>);
 
   it('AC-SD-003 puts today\'s safety record one tap from the work-order top, and omits it while safety is off', () => {

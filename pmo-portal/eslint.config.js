@@ -201,7 +201,7 @@ export default tseslint.config(
   // co-located adapter tests above, they get a narrow exemption from the SDK rule
   // ONLY — every other boundary still applies.
   {
-    files: ['src/lib/analytics/*.realSdk.test.ts', 'src/lib/analytics/client.deadClickGate.test.ts'],
+    files: ['src/lib/analytics/*.realSdk.test.ts', 'src/lib/analytics/client.deadClickGate.test.ts', 'src/lib/analytics/client.exceptionGate.test.ts'],
     rules: { 'no-restricted-imports': restrictImports(AGENT_RUNTIME) },
   },
   // …runtime tests keep their runtime exemption too.

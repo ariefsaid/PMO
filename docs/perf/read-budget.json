@@ -2424,8 +2424,8 @@
     {
       "route": "/work-orders/:id/material-completion",
       "role": "executive",
-      "first": 13,
-      "total": 13,
+      "first": 6,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2673,7 +2673,7 @@
       "route": "/work-orders/:id/material-completion",
       "role": "pm",
       "first": 6,
-      "total": 13,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -2825,9 +2825,10 @@
       "route": "/work-orders/:id/material-completion",
       "role": "engineer",
       "first": 6,
-      "total": 16,
+      "total": 11,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "+1 read: POST rpc/get_work_order_material_vs_progress from WorkOrderMaterialProgressBanner (shipped in #3132, never counted); folding it into one call is follow-up #3344"
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
@@ -2856,16 +2857,16 @@
     {
       "route": "/work-orders/:id/material-completion",
       "role": "finance",
-      "first": 13,
-      "total": 13,
+      "first": 5,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "admin",
-      "first": 13,
-      "total": 13,
+      "first": 6,
+      "total": 8,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3505,23 +3506,23 @@
       "route": "/administration/people",
       "role": "engineer",
       "first": 2,
-      "total": 16,
+      "total": 12,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/administration/people",
       "role": "executive",
-      "first": 9,
-      "total": 16,
+      "first": 4,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
     {
       "route": "/projects/:projectId/orders",
       "role": "finance",
-      "first": 12,
-      "total": 34,
+      "first": 5,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3568,8 +3569,8 @@
     {
       "route": "/administration/people",
       "role": "admin",
-      "first": 9,
-      "total": 18,
+      "first": 2,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3593,7 +3594,7 @@
       "route": "/administration/people",
       "role": "pm",
       "first": 2,
-      "total": 16,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3720,8 +3721,8 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "admin",
-      "first": 12,
-      "total": 34,
+      "first": 5,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3800,8 +3801,8 @@
     {
       "route": "/administration/people",
       "role": "finance",
-      "first": 9,
-      "total": 16,
+      "first": 2,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3816,8 +3817,8 @@
     {
       "route": "/work-orders/:id",
       "role": "finance",
-      "first": 15,
-      "total": 29,
+      "first": 6,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -3976,8 +3977,8 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "executive",
-      "first": 6,
-      "total": 34,
+      "first": 7,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4041,7 +4042,7 @@
       "route": "/work-orders/:id",
       "role": "admin",
       "first": 7,
-      "total": 29,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4080,8 +4081,8 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "engineer",
-      "first": 4,
-      "total": 24,
+      "first": 8,
+      "total": 13,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4096,8 +4097,8 @@
     {
       "route": "/work-orders/:id",
       "role": "executive",
-      "first": 9,
-      "total": 29,
+      "first": 7,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4168,8 +4169,8 @@
     {
       "route": "/work-orders/:id",
       "role": "pm",
-      "first": 15,
-      "total": 29,
+      "first": 6,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4232,8 +4233,8 @@
     {
       "route": "/work-orders/:id",
       "role": "engineer",
-      "first": 18,
-      "total": 32,
+      "first": 5,
+      "total": 17,
       "expectedOutcome": "content",
       "status": "measured"
     },
@@ -4320,8 +4321,8 @@
     {
       "route": "/projects/:projectId/orders",
       "role": "pm",
-      "first": 12,
-      "total": 25,
+      "first": 7,
+      "total": 15,
       "expectedOutcome": "content",
       "status": "measured"
     },

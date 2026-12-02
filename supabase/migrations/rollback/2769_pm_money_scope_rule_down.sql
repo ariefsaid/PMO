@@ -701,6 +701,12 @@ drop function public.budget_attributed_year_sums(uuid, text[]);
 drop function public.budget_attributed_year_sums_scoped(uuid, text[]);
 alter function public.budget_attributed_year_sums_core(uuid, text[]) rename to budget_attributed_year_sums;
 grant execute on function public.budget_attributed_year_sums(uuid, text[]) to authenticated, service_role;
+-- A later policy that reads it (2903 work_order_history_money_scope) goes first, as its own rollback would, so the drop never meets it.
+do $$ begin
+  if to_regclass('public.work_order_history') is not null then
+    drop policy if exists work_order_history_money_scope on public.work_order_history;
+  end if;
+end $$;
 drop function public.money_read_is_internal();
 create or replace function public.project_money_in_scope(p_project uuid)
   returns boolean language sql stable security invoker set search_path = public, pg_temp as $$

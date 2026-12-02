@@ -8,8 +8,9 @@ import { BahasaProvider } from '@/test/bahasa';
 
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin' as Role, effectiveRole: 'Admin' as Role }) }));
 vi.mock('@/src/hooks/usePeople', () => ({
-  usePeople: () => ({ data: [{ id: 'p1', code: 'P-0001', name: 'Budi', job_title: null, profile_id: null }], isPending: false, isError: false, refetch: vi.fn() }),
+  usePeoplePage: () => ({ data: { rows: [{ id: 'p1', code: 'P-0001', name: 'Budi', job_title: null, profile_id: null }], total: 1 }, isPending: false, isError: false, refetch: vi.fn() }),
   usePeopleMutations: () => ({ create: { mutateAsync: vi.fn() }, update: { mutateAsync: vi.fn() }, markLeft: { mutateAsync: vi.fn(), isPending: false } }),
+  locatePersonPage: vi.fn().mockResolvedValue(1),
 }));
 vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => () => Promise.resolve([]) }));
 // The document import has its own test (PersonDocumentImport.test.tsx); this file is about the register.

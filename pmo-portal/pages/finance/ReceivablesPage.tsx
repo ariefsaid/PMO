@@ -257,7 +257,7 @@ export default function ReceivablesPage() {
         <div>
           {view === 'invoices'
             ? <SalesInvoices embedded onRecordPayment={recordPayment} secondaryAction={canCreatePayment ? { label: t('financeCopy.receivePayment', 'Receive payment'), onSelect: openNewPayment } : undefined} />
-            : <IncomingPayments embedded secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />}
+            : <IncomingPayments embedded onPaidFromInvoice={() => changeView('invoices')} secondaryAction={canCreateInvoice ? { label: t('finance:area.newInvoice', 'New invoice'), onSelect: openNewInvoice } : undefined} />}
         </div>
       </section>
     </div>

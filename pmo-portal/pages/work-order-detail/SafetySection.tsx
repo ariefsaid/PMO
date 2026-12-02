@@ -6,7 +6,6 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useAuth } from '@/src/auth/useAuth';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { useProject } from '@/src/hooks/useProjects';
 import { useSafetyMutations, useSafetyWorkOrderDays } from '@/src/hooks/useSafetyDays';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -23,26 +22,25 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00
  * records on (AC-DSF-018): per day in the last 30 days whether it is complete, what is missing, and which days workers
  * were present with no locked record. `can()` is UX; the database enforces who may record (ADR-0016).
  */
-export const SafetySection: React.FC<{ workOrderId: string; projectId: string; status: string }> = (props) => {
+export const SafetySection: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = (props) => {
   // Rendered outside the app's auth and query providers (an isolated page test), the section is simply omitted.
   const auth = useContext(AuthContext);
   return auth ? <SafetySectionGate {...props} /> : null;
 };
 
-const SafetySectionGate: React.FC<{ workOrderId: string; projectId: string; status: string }> = ({ workOrderId, projectId, status }) => {
+const SafetySectionGate: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = ({ workOrderId, projectManagerId, status }) => {
   const enabled = useOrgSwitch('safetyRecords');
   if (!enabled.data) return null;
-  return <SafetySectionBody workOrderId={workOrderId} projectId={projectId} status={status} />;
+  return <SafetySectionBody workOrderId={workOrderId} projectManagerId={projectManagerId} status={status} />;
 };
 
-const SafetySectionBody: React.FC<{ workOrderId: string; projectId: string; status: string }> = ({ workOrderId, projectId, status }) => {
+const SafetySectionBody: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = ({ workOrderId, projectManagerId, status }) => {
   const { t } = useTranslation('safety');
   const navigate = useNavigate();
   const { toast } = useToast();
   const { realRole } = useEffectiveRole();
   const userId = useAuth().currentUser?.id ?? null;
-  const project = useProject(projectId).data ?? null;
-  const mayEnter = can('create', 'safetyDay', { realRole, currentUserId: userId, record: { project_manager_id: project?.project_manager_id ?? null } });
+  const mayEnter = can('create', 'safetyDay', { realRole, currentUserId: userId, record: { project_manager_id: projectManagerId } });
   const today = useOrgToday();
   const days = useSafetyWorkOrderDays(workOrderId, addDays(today, -29), today, true);
   const m = useSafetyMutations();
@@ -104,25 +102,24 @@ const SafetySectionBody: React.FC<{ workOrderId: string; projectId: string; stat
  * Today's safety record, one line under the work-order header (walk finding: the record was eight screens down).
  * Same switch and the same open/create path as the section below; renders nothing while safety records are off.
  */
-export const SafetyTodayLink: React.FC<{ workOrderId: string; projectId: string; status: string }> = (props) => {
+export const SafetyTodayLink: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = (props) => {
   const auth = useContext(AuthContext);
   return auth ? <SafetyTodayGate {...props} /> : null;
 };
 
-const SafetyTodayGate: React.FC<{ workOrderId: string; projectId: string; status: string }> = (props) => {
+const SafetyTodayGate: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = (props) => {
   const enabled = useOrgSwitch('safetyRecords');
   if (!enabled.data) return null;
   return <SafetyTodayBody {...props} />;
 };
 
-const SafetyTodayBody: React.FC<{ workOrderId: string; projectId: string; status: string }> = ({ workOrderId, projectId, status }) => {
+const SafetyTodayBody: React.FC<{ workOrderId: string; projectManagerId: string | null; status: string }> = ({ workOrderId, projectManagerId, status }) => {
   const { t } = useTranslation('safety');
   const navigate = useNavigate();
   const { toast } = useToast();
   const { realRole } = useEffectiveRole();
   const userId = useAuth().currentUser?.id ?? null;
-  const project = useProject(projectId).data ?? null;
-  const mayEnter = can('create', 'safetyDay', { realRole, currentUserId: userId, record: { project_manager_id: project?.project_manager_id ?? null } });
+  const mayEnter = can('create', 'safetyDay', { realRole, currentUserId: userId, record: { project_manager_id: projectManagerId } });
   const todayIso = useOrgToday();
   const days = useSafetyWorkOrderDays(workOrderId, todayIso, todayIso, true);
   const m = useSafetyMutations();

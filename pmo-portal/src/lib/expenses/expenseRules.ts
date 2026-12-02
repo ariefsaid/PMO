@@ -24,6 +24,8 @@ export interface ExpenseActionContext {
   advanceOutstanding?: number | null;
   /** #1515 DD-IMP-7: the custodian of the float this record is charged to; null/undefined = not a float record. */
   floatCustodianId?: string | null;
+  /** 2895: the viewer's job role key; the Billing Officer never approves, returns or pays a claim (refuse_billing_officer). */
+  builtInRoleKey?: string | null;
 }
 
 export function availableExpenseActions(ctx: ExpenseActionContext): ExpenseAction[] {
@@ -49,7 +51,7 @@ export function availableExpenseActions(ctx: ExpenseActionContext): ExpenseActio
   if (claim.kind === 'advance' && s === 'Paid' && (financeOrAdmin || isCustodian) && !isClaimant && (ctx.advanceOutstanding ?? 0) > 0) {
     out.push('recordReturn');
   }
-  return out;
+  return ctx.builtInRoleKey === 'billing_officer' ? out.filter((a) => a !== 'approve' && a !== 'reject' && a !== 'pay') : out;
 }
 
 const toCents = (v: number): number => Math.round(v * 100);

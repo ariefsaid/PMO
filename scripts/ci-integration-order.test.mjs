@@ -641,7 +641,7 @@ test('AC-TH-006 timing audit reuses every JSON lane after both release jobs and 
 
   const condition = /if: \$\{\{\s*always\(\)\s*&&\s*!cancelled\(\)\s*\}\}/;
   assert.match(auditStep, condition, 'audit must still run after a failed or missing browser shard');
-  assert.match(auditStep, /node scripts\/check-e2e-time-budget\.mjs --summary \/tmp\/pw-time-budget-summary\.json \/tmp\/browser-shards\/1\/pw-chromium-1\.json \/tmp\/browser-shards\/2\/pw-chromium-2\.json \/tmp\/browser-shards\/3\/pw-chromium-3\.json \/tmp\/integration-reports\/pw-serial-1\.json \/tmp\/integration-reports\/pw-serial-2\.json \/tmp\/integration-reports\/pw-consent\.json/);
+  assert.match(auditStep, /node scripts\/check-e2e-time-budget\.mjs --summary \/tmp\/pw-time-budget-summary\.json --markdown "\$GITHUB_STEP_SUMMARY" \/tmp\/browser-shards\/1\/pw-chromium-1\.json \/tmp\/browser-shards\/2\/pw-chromium-2\.json \/tmp\/browser-shards\/3\/pw-chromium-3\.json \/tmp\/integration-reports\/pw-serial-1\.json \/tmp\/integration-reports\/pw-serial-2\.json \/tmp\/integration-reports\/pw-consent\.json/);
   assert.doesNotMatch(auditStep, /npx playwright test/);
   assert.match(uploadStep, condition, 'summary upload must run when the audit or a browser lane failed');
   assert.match(uploadStep, /uses: actions\/upload-artifact@[a-f0-9]{40}/);

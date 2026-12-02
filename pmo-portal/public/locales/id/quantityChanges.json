@@ -201,7 +201,8 @@
     "requested": "Total kuantitas yang diminta ({{unit}})",
     "submit": "Buat draf",
     "title": "Permintaan perubahan kuantitas baru",
-    "workOrder": "$t(common:terms.clientWorkOrder)"
+    "workOrder": "$t(common:terms.clientWorkOrder)",
+    "allRequested": "Setiap baris kontrak yang melebihi kuantitasnya di SPK ini sudah memiliki permintaan terbuka"
   },
   "title": "Permintaan perubahan kuantitas",
   "toast": {
@@ -221,6 +222,7 @@
     "overLines": "{{count}} baris kontrak melebihi kuantitasnya",
     "raise": "Minta perubahan kuantitas",
     "title": "Perubahan kuantitas",
-    "raiseShort": "Minta perubahan"
+    "raiseShort": "Minta perubahan",
+    "overRequested": "{{count}} sudah diajukan"
   }
 }

@@ -7,7 +7,7 @@ import type { LedgerRow } from '@/src/lib/db/procurementLedger';
 import type { ProcurementDetail, ProcurementInvoiceRow } from '@/src/lib/db/procurementLifecycle';
 
 /** #2634 (AC-TWM-023): with the match on, the ledger offers the line editors where a person could use them (the database decides the rest). */
-const h = vi.hoisted(() => ({ role: 'Finance', on: true, statuses: {} as Record<string, string>, matchIds: [] as string[] }));
+const h = vi.hoisted(() => ({ role: 'Finance', on: true, statuses: {} as Record<string, string>, matchIds: [] as string[], lineReasons: [] as string[] }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'user-finance', org_id: 'org-1', role: h.role } }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role, effectiveRole: h.role, canImpersonate: false, viewAs: vi.fn() }) }));
 vi.mock('@/src/hooks/useProcurementRecords', () => ({
@@ -24,7 +24,7 @@ vi.mock('@/src/hooks/useSubcontract', () => ({ useSubcontractMutations: () => ({
 vi.mock('@/src/lib/db/procurementFiles', () => ({ listProcurementFiles: vi.fn(), getSignedDownloadUrl: vi.fn() }));
 vi.mock('@/src/hooks/useThreeWayMatch', () => ({
   useThreeWayMatchOn: () => ({ on: h.on }),
-  useBillMatches: (ids: string[], enabled: boolean) => { h.matchIds = enabled ? ids : []; return ids.map((id) => ({ data: enabled && h.statuses[id] ? { status: h.statuses[id] } : undefined })); },
+  useBillMatches: (ids: string[], enabled: boolean) => { h.matchIds = enabled ? ids : []; return ids.map((id) => ({ data: enabled && h.statuses[id] ? { status: h.statuses[id], reasons: [], lines: [{ reasons: h.lineReasons }] } : undefined })); },
   useApproveBillMatchException: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('./BillMatchDrawer', () => ({ BillMatchDrawer: () => null }));
@@ -40,7 +40,7 @@ const row = (id: string, number: string): LedgerRow => ({
 });
 const invoice = (id: string, number: string, extra: Partial<ProcurementInvoiceRow> = {}) => ({ id, vi_number: number, reference_number: null, voided_at: null, ...extra }) as ProcurementInvoiceRow;
 
-beforeEach(() => { h.role = 'Finance'; h.on = true; h.statuses = {}; h.matchIds = []; });
+beforeEach(() => { h.role = 'Finance'; h.on = true; h.statuses = {}; h.matchIds = []; h.lineReasons = []; });
 
 
 const receiptRow = (id: string, number: string): LedgerRow => ({ ...row(id, number), id: `GR-${id}`, type: 'GR', systemNumber: number, amount: null, poId: undefined } as LedgerRow);
@@ -57,6 +57,16 @@ describe('ProcurementLedger — match line editors (#2634)', () => {
     renderFull([invoice('vi-1', 'VI-1')]);
     fireEvent.click(within(screen.getByTestId('bill-match-held-vi-1')).getByRole('button', { name: 'Edit bill lines' }));
     expect(screen.getByRole('dialog', { name: 'editor bill VI-1' })).toHaveTextContent('vi-1');
+  });
+
+  it('#3144 a bill held for over-billing names why and offers Record received quantities beside it', () => {
+    h.statuses = { 'vi-1': 'held' };
+    h.lineReasons = ['over_received'];
+    renderFull([invoice('vi-1', 'VI-1')], {}, [receiptRow('gr-1', 'GR-1')]);
+    const notice = screen.getByTestId('bill-match-held-vi-1');
+    expect(notice).toHaveTextContent('Billed more than received');
+    fireEvent.click(within(notice).getByRole('button', { name: 'Record received quantities' }));
+    expect(screen.getByRole('dialog', { name: 'editor receipt GR-1' })).toHaveTextContent('gr-1');
   });
 
   it('AC-TWM-023 a matched bill offers the editor from its row menu', () => {

@@ -1,5 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { fetchAllPages } from '@/src/lib/pagedRead';
+import { likeAny } from '@/src/lib/postgrestLike';
 import { AppError, assertWriteLanded } from '@/src/lib/appError';
 
 /**
@@ -31,18 +32,98 @@ export interface PersonInput {
 }
 
 const COLUMNS = 'id, code, name, job_title, profile_id, manager_id, archived_at';
+/** The register's projection (#3257): exactly the columns the list draws, never `select *`. */
+export const PEOPLE_COLUMNS = COLUMNS;
+/** One server page of the register. 50 is the established Odoo-directory / AdminUsers page size. */
+export const PEOPLE_PAGE_SIZE = 50;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const table = (): any => supabase.from('people' as never);
 function fail(error: { message: string; code?: string }): never { throw new AppError(error.message, error.code); }
+/** Quote a PostgREST filter VALUE (a code may hold a comma, period, parenthesis or a quote). */
+function quote(value: string): string { return `"${value.replace(/[\\"]/g, '\\$&')}"`; }
 
 /** Live people by default (#2703 keeps this read unchanged); `former` reads archived people only, `all` both.
- *  Ordered by code then id so the offset scan is total. */
+ *  Ordered by code then id so the offset scan is total.
+ *
+ *  The WHOLE register, for the reads that need completeness: the people import matches rows by code against it,
+ *  and the Users directory checks field-setup links. The register SCREEN reads a page instead (`listPeoplePage`),
+ *  because rendering 3,220 people at once took minutes (#3257). */
 export async function listPeople(status: PeopleListStatus = 'active'): Promise<PersonListRow[]> {
   return fetchAllPages<PersonListRow>((from, to) => {
     const page = table().select(COLUMNS).order('code', { ascending: true }).order('id', { ascending: true });
     const scoped = status === 'former' ? page.not('archived_at', 'is', null) : status === 'all' ? page : page.is('archived_at', null);
     return scoped.range(from, to);
   });
+}
+
+/** One server page of the register, with the exact total over the WHOLE view (#3257). */
+export interface PeoplePage {
+  rows: PersonListRow[];
+  /** The exact count of people matching the staff view and search, over the whole org — never the page length. */
+  total: number;
+}
+
+/**
+ * ONE server page of the People register (#3257), with the exact total, the staff-status view (#2703) and a
+ * name/code search applied on the SERVER *before* the range (so a match on page 40 is found and counted).
+ *
+ * Ordering is TOTAL: `code`, then `id`. Person codes are unique among live people, but an OFFSET page over a
+ * non-total order can repeat one person and skip another.
+ *
+ * org_id is NEVER sent — RLS (`people` policies) scopes the rows; a blank code is assigned by the database on
+ * write. Throws an `AppError` (code preserved) on failure; a page error is never reported as an empty page.
+ */
+export async function listPeoplePage(input: {
+  status?: PeopleListStatus;
+  page: number;
+  pageSize?: number;
+  search?: string;
+}): Promise<PeoplePage> {
+  const pageSize = input.pageSize ?? PEOPLE_PAGE_SIZE;
+  const from = Math.max(0, input.page - 1) * pageSize;
+  const status = input.status ?? 'active';
+  let query = table().select(COLUMNS, { count: 'exact' });
+  if (status === 'former') query = query.not('archived_at', 'is', null);
+  else if (status === 'active') query = query.is('archived_at', null);
+  const term = input.search?.trim();
+  if (term) {
+    const pattern = likeAny(term);
+    query = query.or(`name.ilike.${pattern},code.ilike.${pattern}`);
+  }
+  const { data, error, count } = await query
+    .order('code', { ascending: true })
+    .order('id', { ascending: true })
+    .range(from, from + pageSize - 1);
+  if (error) fail(error);
+  // An absent exact count is the server failing to answer "how many people match". Converting it to `0`
+  // would render a verified-looking empty register over a set that may hold thousands, so the read is
+  // reported as unresolved — the page shows its error + retry instead.
+  if (count === null || count === undefined) {
+    throw new AppError('The people register total could not be resolved.', 'COUNT_UNRESOLVED');
+  }
+  return { rows: (data ?? []) as PersonListRow[], total: count };
+}
+
+/**
+ * The register page that holds ONE person, in the SAME total order the register reads (`code`, then `id`) and
+ * with no search applied — so a person just added (whose code sorts last, thousands of rows down) is SHOWN
+ * rather than silently landing on a page the Admin never sees.
+ *
+ * Bounded: ONE `HEAD` count of the live people who sort before them. It never scans the register.
+ * Throws when the count cannot be resolved: "we could not read it" must not be reported as page one.
+ */
+export async function findPersonPage(input: { id: string; code: string; pageSize?: number }): Promise<number> {
+  const pageSize = input.pageSize ?? PEOPLE_PAGE_SIZE;
+  const code = quote(input.code);
+  const { count, error } = await table()
+    .select('id', { count: 'exact', head: true })
+    .is('archived_at', null)
+    .or(`code.lt.${code},and(code.eq.${code},id.lt.${input.id})`);
+  if (error) fail(error);
+  if (count === null || count === undefined) {
+    throw new AppError('The page holding the new person could not be resolved.', 'COUNT_UNRESOLVED');
+  }
+  return Math.floor(count / pageSize) + 1;
 }
 
 /** `job_title`, `profile_id` and `manager_id` are optional on create (the people import sends code, name, job title and manager). */

@@ -22,8 +22,13 @@ export async function listWorkOrderEarnedBilled(projectId: string): Promise<Work
     if (error.code === '42501') return 'restricted';
     throw new AppError(error.message, error.code);
   }
-  return (data ?? []).map((r) => ({
-    workOrderId: r.work_order_id, currency: r.currency,
+  return parseEarnedBilledRows(data ?? []);
+}
+
+/** The one parser for the read's rows (the bundle read hands it the same shape, #3249). */
+export function parseEarnedBilledRows(rows: ReadonlyArray<Record<string, unknown>>): WorkOrderEarnedBilledRow[] {
+  return rows.map((r) => ({
+    workOrderId: r.work_order_id as string, currency: r.currency as string,
     earned: r.earned === null ? null : money(r.earned),
     earnedLines: Number(r.earned_lines), unratedLines: Number(r.unrated_lines),
     billed: r.billed === null ? null : money(r.billed), billedComplete: r.billed_complete === true,

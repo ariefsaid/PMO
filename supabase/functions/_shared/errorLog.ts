@@ -52,6 +52,7 @@ export const EDGE_FUNCTION_NAMES = [
   'imprest-cash-account',
   'm365-token-custody',
   'odoo-sweep',
+  'ops-metrics',
   'operator-org',
   'purchase-capture',
   'telegram-notify',

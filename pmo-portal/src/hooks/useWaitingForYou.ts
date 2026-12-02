@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useBuiltInRoleKey } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
@@ -68,14 +69,15 @@ export interface WaitingForYou {
 function useLiveWaitingForYou(): WaitingForYou {
   const { currentUser } = useAuth();
   const { realRole } = useEffectiveRole();
+  const builtInRoleKey = useBuiltInRoleKey();
   const orgId = useOrgId();
   const userId = currentUser?.id;
   const signedIn = Boolean(orgId && userId && realRole);
 
-  const procurementRole = can('transition', 'procurement', { realRole });
+  const procurementRole = can('approve', 'procurement', { realRole, builtInRoleKey });
   const procurementAdmin = can('decide', 'procurement', { realRole });
   const invoiceRole = can('transition', 'salesInvoice', { realRole });
-  const expenseRole = ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole ?? '');
+  const expenseRole = ['Admin', 'Executive', 'Finance', 'Project Manager'].includes(realRole ?? '') && builtInRoleKey !== 'billing_officer';
   // Client acceptance (BAST) is confirmable by Admin/Finance only — the same applicability the shipped BAST screen
   // uses to offer its Confirm control (`can('confirm','workOrderAcceptance')`). Not a new gate: the database read
   // enforces the same rule, and a role that cannot confirm issues no read (so it is never reported pending).
@@ -108,10 +110,10 @@ function useLiveWaitingForYou(): WaitingForYou {
     const imprestData = imprest.data;
     const imprestEntries: ApprovalPopulationEntry[] = [
       ...(imprestData?.plans ?? [])
-        .filter((p) => p.float && availablePlanActions({ userId, realRole, custodianId: p.float.custodian_id, plan: p }).includes('approvePlan'))
+        .filter((p) => p.float && availablePlanActions({ userId, realRole, custodianId: p.float.custodian_id, plan: p, builtInRoleKey }).includes('approvePlan'))
         .map((p) => ({ key: `imprest:plan:${p.id}`, kind: 'imprest' as const, createdAt: p.submitted_at ?? '', row: p })),
       ...(imprestData?.replenishments ?? [])
-        .filter((r) => r.float && availableReplenishmentActions({ userId, realRole, custodianId: r.float.custodian_id, rep: r })
+        .filter((r) => r.float && availableReplenishmentActions({ userId, realRole, custodianId: r.float.custodian_id, rep: r, builtInRoleKey })
           .some((a) => a === 'approveReplenishment' || a === 'payReplenishment'))
         .map((r) => ({ key: `imprest:rep:${r.id}`, kind: 'imprest' as const, createdAt: r.requested_at ?? '', row: r })),
     ];
@@ -132,7 +134,7 @@ function useLiveWaitingForYou(): WaitingForYou {
     };
     for (const row of database.data ?? []) byKind[row.kind].push({ key: `${row.kind}:${row.recordId}`, kind: row.kind, createdAt: row.createdAt, row });
     return WAITING_KINDS.flatMap((kind) => byKind[kind]);
-  }, [bast.data, database.data, expenseRole, expenses.data, imprest.data, invoiceRole, invoices.enabled, invoices.rows, leave.data, leave.enabled, material.data, procurementAdmin, release.data, procurementRole, procurements.data, realRole, timesheets.data, userId]);
+  }, [bast.data, builtInRoleKey, database.data, expenseRole, expenses.data, imprest.data, invoiceRole, invoices.enabled, invoices.rows, leave.data, leave.enabled, material.data, procurementAdmin, release.data, procurementRole, procurements.data, realRole, timesheets.data, userId]);
 
   const population = useMemo(() => approvalPopulation(entries, 'all'), [entries]);
 

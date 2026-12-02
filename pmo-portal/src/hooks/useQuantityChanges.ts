@@ -28,6 +28,10 @@ export function useQuantityChangeRequest(id: string | undefined) {
 export function useOverContract(projectId: string | undefined, onlyOver: boolean, enabled = true) {
   return useOrgQuery(['quantity-changes', 'over', projectId, onlyOver], () => repo().overContract(projectId as string, onlyOver), { enabled: Boolean(projectId) && enabled });
 }
+/** The contract lines allocated to one work order (the lines a quantity change on it may name, #3136). */
+export function useWorkOrderAllocatedLines(workOrderId: string | undefined, enabled = true) {
+  return useOrgQuery(['quantity-changes', 'allocated', workOrderId], () => repositories.dailySiteReport.listContractItems(workOrderId as string), { enabled: Boolean(workOrderId) && enabled });
+}
 export function useWorkOrderRequestBudget(workOrderId: string | undefined, enabled = true) {
   return useOrgQuery(['quantity-changes', 'budget', workOrderId], () => repo().workOrderBudget(workOrderId as string), { enabled: Boolean(workOrderId) && enabled });
 }

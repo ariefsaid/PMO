@@ -87,6 +87,11 @@ describe('MinutesEditor — real BlockNote in the DOM', () => {
     expect(onReady.mock.calls[0][0][0].type).toBe('paragraph');
   });
 
+  it('AC-MTG-060 reserves the same minimum height as its Suspense fallback so resolving does not shift Save upward', () => {
+    mount({ initialBlocks: [] });
+    expect(screen.getByTestId('minutes-blocknote')).toHaveClass('min-h-28');
+  });
+
   it('AC-MTG-021 typing reports the edited document through onChange', async () => {
     const user = userEvent.setup();
     const { onChange } = mount({ initialBlocks: [] });

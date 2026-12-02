@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { AppError } from '@/src/lib/appError';
 import { QueryClientTestProvider } from '@/test/QueryClientTestProvider';
 import type { ClaimBillingTrace } from '@/src/lib/db/billingStages';
+import { resetActiveLocale, setActiveOrgTimezone } from '@/src/lib/locale/activeLocale';
 
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string,
@@ -134,6 +135,37 @@ describe('ClaimBillingStages', () => {
     await user.type(screen.getByRole('textbox', { name: "Client's document number" }), 'JS-001');
     await user.click(screen.getByRole('button', { name: 'Complete Joint survey' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Attach every required document before completing this stage.');
+  });
+
+  it('#3153 just after midnight in the organisation zone, the completion date is the organisation day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-28T17:46:00Z')); // 00:46 on 29 Nov in Jakarta, still 28 Nov in UTC
+    setActiveOrgTimezone('Asia/Jakarta');
+    await Promise.resolve();
+    try {
+      const trace0 = trace();
+      trace0.stages[1].startedOn = '2026-11-20';
+      h.trace = trace0;
+      render(<MemoryRouter><QueryClientTestProvider><ClaimBillingStages claimId="c1" projectId="p1" currency="IDR" invoiced={false} withdrawn={false} /></QueryClientTestProvider></MemoryRouter>);
+      const user = userEvent.setup();
+      await user.type(screen.getByRole('textbox', { name: "Client's document number" }), 'JS-001');
+      await user.click(screen.getByRole('button', { name: 'Complete Joint survey' }));
+      expect(h.complete).toHaveBeenCalledWith({ stageId: 's2', completedOn: '2026-11-29', clientReference: 'JS-001', note: null });
+    } finally {
+      vi.useRealTimers();
+      resetActiveLocale();
+    }
+  });
+
+  it.each([
+    ['42501', 'Your role cannot record this stage.'],
+    ['P0002', 'This stage no longer exists. Refresh the page.'],
+  ])('#3153 a %s refusal says why, not only "try again"', async (code, words) => {
+    h.complete.mockRejectedValue(new AppError('only Finance or an Admin can record this stage', code as never));
+    const user = renderIt();
+    await user.type(screen.getByRole('textbox', { name: "Client's document number" }), 'JS-001');
+    await user.click(screen.getByRole('button', { name: 'Complete Joint survey' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(words);
   });
 
   it('NFR-BST-001 an Executive sees the stages but no recording controls', () => {

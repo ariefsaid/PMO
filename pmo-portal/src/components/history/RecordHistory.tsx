@@ -128,6 +128,11 @@ const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, s
       ? t('history.system', 'System')
       : refs.profiles.get(ev.actorId) || t('history.unknownUser', 'Unknown user');
   const actorRole = ev.actorId === null ? null : roles.get(ev.actorId) ?? null;
+  // 2910: a spending decision taken by a stand-in names the person they stood in for.
+  const actingFor = ev.source === 'audit' && Array.isArray(ev.detail?.acting_for)
+    ? (ev.detail.acting_for as unknown[]).filter((id): id is string => typeof id === 'string')
+        .map((id) => refs.profiles.get(id) || t('history.unknownUser', 'Unknown user'))
+    : [];
   const entries = Object.entries(ev.changes);
   const hasDetails = ev.op === 'insert' || entries.length > 0;
   const labels = useMemo(() => fieldLabels(t), [t]);
@@ -169,7 +174,9 @@ const EventRow: React.FC<{ ev: HistoryEvent; refs: RefMaps; roles: Map<string, s
         </p>
       )}
       <div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
-        <span className="break-words text-muted-foreground">{actor}</span>
+        <span className="break-words text-muted-foreground">
+          {actingFor.length > 0 ? t('procurement:routeWhy.actingFor', { defaultValue: '{{actor}} for {{names}}', actor, names: actingFor.join(', ') }) : actor}
+        </span>
         {actorRole && (
           <span className="break-words text-muted-foreground" data-testid="history-actor-role">
             {actorRole}

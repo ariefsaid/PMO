@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocationHeadroom, quantitiesByUnit, readinessRollup, rollupBySection } from '../workOrderSections';
+import { allocationHeadroom, quantitiesByUnit, readinessCountsFromRollup, readinessRollup, rollupBySection, type ReadinessCounts } from '../workOrderSections';
 
 describe('rollupBySection (AC-WOS-002: the roll-up invariant)', () => {
   it('direct budget: A 400.00 + B 350.00 + remainder 250.00 = 1,000.00 exactly', () => {
@@ -65,6 +65,45 @@ describe('readinessRollup (AC-WOS-014: the render of the server counts)', () => 
   it('not ready and not blocked is in progress, and never trusts a stale all_ready flag', () => {
     expect(readinessRollup({ live_sections: 2, ready: 1, not_ready: 1, blocked: 0, all_ready: false }).state).toBe('in_progress');
     expect(readinessRollup({ live_sections: 2, ready: 1, not_ready: 1, blocked: 0, all_ready: true }).allReady).toBe(false);
+  });
+});
+
+describe('readinessCountsFromRollup (#3249: the counts come from the roll-up the page already reads)', () => {
+  const section = (over: { sectionId?: string | null; archivedAt?: string | null; readiness?: string | null }) => ({
+    sectionId: 's1' as string | null, archivedAt: null as string | null, readiness: 'not_ready' as string | null, ...over,
+  });
+
+  it('counts the live sections exactly as the server view does: 2 ready of 3, one blocked', () => {
+    expect(readinessCountsFromRollup([
+      section({ sectionId: 'a', readiness: 'ready' }),
+      section({ sectionId: 'b', readiness: 'ready' }),
+      section({ sectionId: 'c', readiness: 'blocked' }),
+      section({ sectionId: null, readiness: null }),
+    ])).toEqual({ live_sections: 3, not_ready: 0, ready: 2, blocked: 1, all_ready: false });
+  });
+
+  it('an archived section is not live, and the unsectioned remainder is not a section', () => {
+    expect(readinessCountsFromRollup([
+      section({ sectionId: 'a', readiness: 'ready' }),
+      section({ sectionId: 'b', readiness: 'blocked', archivedAt: '2026-11-01T00:00:00.000Z' }),
+      section({ sectionId: null, readiness: null }),
+    ])).toEqual({ live_sections: 1, not_ready: 0, ready: 1, blocked: 0, all_ready: true });
+  });
+
+  it('no live section is no row at all, exactly as the view answers nothing', () => {
+    expect(readinessCountsFromRollup([])).toBeNull();
+    expect(readinessCountsFromRollup([section({ sectionId: 'b', archivedAt: '2026-11-01T00:00:00.000Z' })])).toBeNull();
+    expect(readinessCountsFromRollup([section({ sectionId: null, readiness: null })])).toBeNull();
+  });
+
+  it('feeds readinessRollup the same summary the server counts produced', () => {
+    const derived = readinessCountsFromRollup([
+      section({ sectionId: 'a', readiness: 'ready' }),
+      section({ sectionId: 'b', readiness: 'not_ready' }),
+      section({ sectionId: 'c', readiness: 'blocked' }),
+    ]);
+    const server: ReadinessCounts = { live_sections: 3, ready: 1, not_ready: 1, blocked: 1, all_ready: false };
+    expect(readinessRollup(derived)).toEqual(readinessRollup(server));
   });
 });
 

@@ -64,6 +64,7 @@ vi.mock('@/src/hooks/useBillingStages', () => ({
   useBillingReconciliation: h.reconciliation,
   useClaimBillingTrace: () => ({ data: { stages: [], retention: null, deadline: null }, isPending: false, isError: false, refetch: vi.fn() }),
   useBillingStageMutations: () => ({ attachDocument: { mutateAsync: vi.fn(), isPending: false }, completeStage: { mutateAsync: vi.fn(), isPending: false } }),
+  useStagesIncompleteReason: () => async (claimId: string) => `stages left on ${claimId}: Job sheet`,
 }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => h.billing, useWorkOrderAcceptanceAge: () => h.age }));
 vi.mock('@/src/hooks/useRevenue', () => ({ useSalesInvoices: () => h.invoices }));
@@ -704,6 +705,18 @@ describe('WorkOrdersTab — a claim is billed in PMO when no ERP owns revenue (#
     await user.click(await screen.findByRole('menuitem', { name: 'Raise invoice' }));
     await user.click(within(screen.getByRole('dialog', { name: "Create this claim's invoice?" })).getByRole('button', { name: 'Create invoice' }));
     expect(await findToastAnnouncement('alert', words)).toBeInTheDocument();
+  });
+
+  it('#3151 names the billing stages the invoice still waits for, in the screen language, with no server text', async () => {
+    const { AppError } = await import('@/src/lib/appError');
+    h.m.raiseNativeInvoice.mutateAsync.mockRejectedValue(new AppError('complete every billing stage of this claim (with its documents) before raising its invoice', 'billing-stages-incomplete'));
+    const user = userEvent.setup();
+    renderTab();
+    await rowActions(user);
+    await user.click(await screen.findByRole('menuitem', { name: 'Raise invoice' }));
+    await user.click(within(screen.getByRole('dialog', { name: "Create this claim's invoice?" })).getByRole('button', { name: 'Create invoice' }));
+    expect(await findToastAnnouncement('alert', 'stages left on claim-1: Job sheet')).toBeInTheDocument();
+    expect(screen.queryByText(/complete every billing stage of this claim \(with/)).not.toBeInTheDocument();
   });
 
   it('keeps the ERP raise when the ownership read fails in an ERP-connected organisation (the route is not decided)', async () => {

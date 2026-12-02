@@ -18,6 +18,15 @@ export default [
         query: trend([{ event: 'job_run', label: 'runs' }], { breakdown: 'job', interval: 'hour' }),
       },
       {
+        // Freshness tile for the sixth job (server-telemetry.spec.md): a gap here is a tick that never
+        // reached the function. `skipped` runs count (an empty success is a run; ADR-0094).
+        name: `${NS} Jobs — odoo-sweep freshness (runs per hour)`,
+        query: trend([{ event: 'job_run', label: 'runs' }], {
+          interval: 'hour',
+          properties: [{ key: 'job', value: 'odoo-sweep', operator: 'exact', type: 'event' }],
+        }),
+      },
+      {
         name: `${NS} Jobs — failure rate (all runs vs failed)`,
         query: trend([{ event: 'job_run', label: 'runs' }], { breakdown: 'job' }),
       },

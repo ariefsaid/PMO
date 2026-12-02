@@ -24,7 +24,7 @@ The script never hard-codes secrets — it reads a **PostHog personal API key** 
 so it never touches disk:
 
 ```sh
-export POSTHOG_API_KEY=$(op-get.sh posthog-personal-api AS credential)
+export POSTHOG_API_KEY=$(op-get.sh "<management-item>" "<vault>" "<field>")
 export POSTHOG_PROJECT_ID=465502              # the target project/team id
 export POSTHOG_HOST=https://us.i.posthog.com  # default; override for EU
 node scripts/posthog/provision-dashboards.mjs
@@ -35,9 +35,10 @@ unset POSTHOG_API_KEY
 (a second run reports `+0 / =all`). To force a rebuild of one tile, delete that insight in the
 PostHog UI and re-run.
 
-> The `posthog-personal-api` item in 1Password vault `AS` is the write-scoped management key
-> (`phx_…`). `pmo-posthog-token` is the app's `phc_…` *ingestion* key (client-side, write-only) and
-> **cannot** drive this API.
+> Resolve the placeholder arguments from the private operator access note. Management API
+> permissions are operation-specific; verify the required scopes rather than inferring them
+> from the item name. The app ingestion token cannot drive this API. See the
+> [access and live verification procedure](runbooks/posthog-operations.md#access-and-live-verification).
 
 ## Ceiling (ponytail)
 
@@ -63,12 +64,15 @@ _Owned by slice S1 (#1532)._ Dashboard **[PMO] AI · Cost & Quality** (`scripts/
 | AI tool calls / tool errors by tool | `$ai_span` by `$ai_span_name`; errors filter `$ai_is_error = true` |
 | AI slowest tools (p95 seconds) | `$ai_span` p95 of `$ai_latency` |
 | AI runs per day, run errors per day (alert source), errors by code | `$ai_trace` |
+| AI model-call retries per day (calls that needed more than one transport attempt) | `$ai_generation` filter `attempt` equals 2 |
 | AI feedback by rating | `agent_feedback_rated` by `rating` |
 | AI thumbs-down rate by model | SQL insight: `agent_feedback_rated` joined to the run's latest non-judge `$ai_generation` on `$ai_trace_id` |
 | AI judge (eval) cost per day | `$ai_generation` sum `$ai_total_cost_usd`, filter `action = eval` (the online-eval judge's own calls; also included in every cost tile above, so tiles match the provider bill) |
 | AI online-eval verdicts / failures by name | `ai_eval` by `eval_name`; failures filter `eval_pass = false` |
 
 **Thumbs-down rate by model** is a SQL insight (a cross-event join is not expressible in a `TrendsQuery`). The answering model is the run's latest non-judge generation, so a run that fell back to another model counts under the model that finally answered.
+
+**Cost provenance on the tiles.** `$ai_total_cost_usd` exists on an event only when the provider reported the price (then `$ai_cost_passthrough` is also true); otherwise PostHog computes the cost from tokens and its model pricing and stamps `$ai_cost_model_source` on the event. An event for a model PostHog cannot price and whose provider reported nothing contributes no cost — the tiles read "provider-reported or PostHog-computed"; a flat 0 is never sent for a missing price.
 
 **Owner click-paths (need the owner's PostHog login; not done from code):**
 
@@ -78,7 +82,9 @@ _Owned by slice S1 (#1532)._ Dashboard **[PMO] AI · Cost & Quality** (`scripts/
 
 ## S2 Alerts and source maps
 
-No dashboard tiles: error tracking lives in PostHog's own Error tracking view. Alert click-path, source-map upload and the fire-drill are in `docs/runbooks/posthog-operations.md` § S2. Browser exceptions carry a `release` property (7-char commit id); filter issues by it after a deploy.
+Dashboard `[PMO] Errors` (tiles in `scripts/posthog/spec/errors.mjs`, source `$exception`): exceptions by service (browser `pmo-portal` vs edge `pmo-portal-edge`), by release, by edge function, plus the two alert-source SQL queries (new errors in 24 h after a 30-day quiet look-back; sustained-rate breaches = floor 10 events in each of the last 3 hourly buckets). Run `node scripts/posthog/provision-dashboards.mjs` to create it (idempotent). The two alert DEFINITIONS (new-issue alert with a 1-hour throttle; spike detection with proposed minimum threshold 5 / multiplier 10 / snooze 60 min) live beside the tiles in `errors.mjs`; the Director provisions them with `node scripts/posthog/provision-error-alerts.mjs` (dry-run by default, `--apply` performs, skips with a message without `POSTHOG_API_KEY`; the spike config and alert destinations stay UI steps). Exceptions carry a `release` property (7-char commit id) on both browser and edge; filter issues by it after a deploy.
+
+Alert click-path, source-map upload and the fire-drill are in `docs/runbooks/posthog-operations.md` § S2.
 
 ## S3 Jobs
 
@@ -89,11 +95,12 @@ Dashboard `[PMO] Jobs` (tiles in `scripts/posthog/spec/jobs.mjs`, source `job_ru
 Alerts and destinations need the owner's PostHog account.
 
 1. Open the `[PMO] Jobs` dashboard, then the tile `Jobs — runs per hour`. Insight menu, **Alerts**, **New alert**.
-2. **Missing run** (one per job): series `job_run`, add a filter `job = <job>`, interval hour (minute jobs: use the tile's finest interval). Condition: value **is less than 1**, check **every hour**. Window per job (3x its cadence): `erpnext-sweep` 5 min, `clickup-webhook-worker` 5 min, `clickup-sweep` 20 min, `agent-dispatch` 3 h, `telegram-notify` 3 h. Use the finest check interval the alert offers; if it cannot go below an hour, the minute jobs' absence is caught within that hour, which is acceptable.
+2. **Missing run** (one per job): series `job_run`, add a filter `job = <job>`, interval hour (minute jobs: use the tile's finest interval). Condition: value **is less than 1**, check **every hour**. Window per job (3x its cadence): `erpnext-sweep` 5 min, `clickup-webhook-worker` 5 min, `clickup-sweep` 20 min, `odoo-sweep` 20 min, `agent-dispatch` 3 h, `telegram-notify` 3 h. Use the finest check interval the alert offers; if it cannot go below an hour, the minute jobs' absence is caught within that hour, which is acceptable. (`clickup-webhook-worker` is every 5 minutes since migration 0563 — an earlier "every minute" row here was stale; `odoo-sweep` is every 5 minutes per migration 0421.)
 3. **Failed run**: tile `Jobs — failed runs by job`. Condition: value **is greater than 0**, check hourly.
 4. Destination: the operator channel configured for error alerts (same as S2). Subscribers only; no customer addresses.
 5. The missing-run alert counts every `job_run` of the job whatever its status, so a `skipped` or `failed` run satisfies it: an environment with no ERP-bound org (job reports `skipped`) stays quiet, and failures are the failed-run alert's job (step 3), not this one's.
 6. **Partial ERP org failure** (`erpnext-sweep` reports `failed` only when every bound org errors): on the same dashboard add an alert on `job_run` filtered `job = erpnext-sweep`, math sum of `org_error_count`, condition **is greater than 0**, check hourly. A single failing org then surfaces without a failed run.
+7. **Statements not publishing** (#3307): tile `Jobs — runs per hour`, filter `job = erpnext-sweep`, math **max of `statement_hours_since_publish`**, condition **is greater than 26**, check hourly. This binds to the user-visible outcome — a published snapshot older than a day — and is the alarm that catches the failure class where the tick is `ok` but the native statement pass never publishes. The same number (`STALE_STATEMENT_PUBLISH_HOURS = 26`) also raises a deduped in-app operator action from the tick, so the two signals cannot silently drift. Definitions (machine-readable, self-tested): `scripts/posthog/spec/alerts.mjs`.
 
 ## S4 Push outcomes
 
@@ -129,18 +136,38 @@ separation-of-duties-gated, `src/auth/policy.ts`) stops there; no event is inven
 new description is applied when the dashboard is first created. On an environment where the dashboard already
 exists, add the sentence by hand: Dashboards, open the Demo dashboard, Edit, Description.
 
-## S7 Logs (conditional)
+## S7 Logs and traces
 
-_Owned by slice S7 (#1532)._ **Status: pending owner check. Nothing is built; no forwarder, no env switch.**
+_Owned by the server-telemetry slice (spec `server-telemetry.spec.md`). The seam is BUILT:
+`supabase/functions/_shared/serverTelemetry.ts` — every `withJobRun` job buffers an OTLP log chain +
+root span per run and exports them (OTLP/JSON) to `/i/v1/logs` and `/i/v1/traces` before the function
+returns. It is a hard no-op until `POSTHOG_PROJECT_KEY` reaches the functions environment; no env
+switch, no deploy, and no alert exists yet — everything below is the owner's part (gate G-C/G-D)._
 
-**Owner click-path (needs the owner's PostHog login; not done from code).** In the live project: Settings > Billing (organization level) > the Logs product row. Record three things:
-1. **Free allowance**: GB of logs per month before billing starts.
-2. **Retention**: days logs are kept.
-3. **Ingestion endpoint**: Logs > Start sending logs (or the Logs product docs link on that page) shows the OTLP/HTTP logs URL for your region.
+**Owner click-path (needs the owner's PostHog login; not done from code).** In the live project:
+1. **Allowance + retention** (Settings > Billing > the Logs/Traces row): logs and traces share one
+   10 GB/month free meter with 14-day default retention (docs verified 2026-12-02). Record the live
+   numbers privately.
+2. **Enablement (production change, owner-gated):** set `ENVIRONMENT` (e.g. `staging`) via
+   `supabase secrets set` on the target environment. `POSTHOG_PROJECT_KEY` is already the events
+   pipeline's token — when it lands on the functions environment, the chain starts flowing with the
+   next tick. Tune volume with `SERVER_TELEMETRY_SAMPLE` (percent of OK runs; failed runs always
+   export).
+3. **Acceptance = a stored chain, never a 200.** Filter Logs (or Tracing) by `service.name = pmo-edge`,
+   confirm `job.start` → `job.finish` records sharing one trace id, and that the id equals that tick's
+   `job_run.run_id` in Product analytics. ⚑ The ingestion endpoint returns `200` even for an unknown
+   project token, and PostHog's documented examples all use an OTLP SDK (protobuf) — that OTLP/**JSON**
+   is accepted is an ASSUMPTION this build makes explicit; if the stored-record check fails, the fix is
+   contained to the two pure encoders (`toOtlp*` in `serverTelemetry.ts`), no caller changes.
+4. **Log alerts** (the free 5-minute path; definitions in `scripts/posthog/spec/alerts.mjs`): Logs >
+   Alerts > New alert. (a) `job.finish` at severity ERROR, count > 0 in a rolling 15-minute window;
+   (b) `money.push` at severity ERROR, same window. Both resolve automatically (log alerts send a
+   resolve — verified against https://posthog.com/docs/logs/alerts, 2026-12-02). Confirm whether log
+   alerts draw on the same five-alert free budget before adding a sixth.
 
-**Decide:**
-- **Drop S7** if there is no free allowance, or retention is not materially longer than Supabase's edge-function log retention. Write the two numbers and the reason under this heading and close the slice.
-- **Keep S7** otherwise. Hand the Director the allowance, retention and endpoint. The builder then adds the error-line forwarder (`_shared/posthogLogs.ts`, one line in `logStructuredError`) behind a non-secret switch that is off by default (name to confirm, OQ-P10), and a Logs quota resource is added after a live capture (slice Q).
+**Decide (unchanged from the earlier draft):** if the billing numbers or the stored-record check fail
+and no fix is approved, the pipeline stays dark (no key ⇒ zero fetches) — nothing else in the app
+changes, and that decision is written here, not silently assumed.
 
 ## S9 Feedback and surveys
 
@@ -158,3 +185,29 @@ _Owned by slice S9 (#1532)._ Dashboard **[PMO] Feedback & Surveys** (`scripts/po
 Then press **Launch** on each. Until a survey is launched the app simply shows nothing for it (the Feedback button stays hidden). The names are matched exactly; renaming one hides it.
 
 Checks after launching: in a normal session the Feedback button appears in the header; clicking it opens the survey beside the button; submitting adds a `survey sent` event with `module` and `route`. Opt out on /privacy and reload: the button disappears and no survey loads. Administration > Organization integrations > Feedback and surveys off: the same.
+
+## Capacity (database & provider metrics, #3304)
+
+Dashboard `[PMO] Capacity` (`scripts/posthog/spec/capacity.mjs`, provisioned by `provision-dashboards.mjs`, idempotent). Source: **not an event** — the ops-metrics edge function (migration 2955, every minute) relays an allowlist of ~12 Supabase provider series into PostHog Application Metrics; tiles read `posthog.metrics` in the SQL tab. Spec: `docs/specs/ops-metrics-relay.spec.md`; runbook: `docs/runbooks/posthog-operations.md` § Capacity.
+
+| Tile | Source |
+|---|---|
+| breached thresholds (**alert source**) | SQL: one row per breached concern (`freshness`, `cpu`, `memory`, `connections`, `storage`, `io`, `query`, `size`), each with a normalized `breach_margin` > 0 |
+| relay freshness (sample age per series) | SQL: `max(timestamp)` age per series |
+| load average (30 days) | `node_load1` |
+| database connections (30 days) | `pg_stat_database_num_backends` |
+| database size MB (30 days) | `pg_database_size_mb` |
+
+**Sustained and recovery are inside the query, not the alert settings.** Insight alerts on the Free plan check hourly (15-minute checks need Boost, real-time needs Scale — https://posthog.com/docs/alerts) and never send a resolve payload. So the SQL itself computes 30-minute averages/rates ("sustained"), and the receiving webhook must auto-resolve after ~2 quiet hours ("recovery"). Thresholds are named constants at the top of the SQL (`bounds` CTE), conservative defaults tuned after 7 days of data.
+
+**Freshness** is a query row: the relay quiet for > 10 minutes, or `pg_up < 1`, yields a `freshness` row and fires the same alert. Queue age is deliberately not a provider metric; queue health rides `job_run` / `erp_push_outcome` (S3/S4).
+
+**Owner click-path — one alert (needs the owner's PostHog login; not done by the build; consumes 1 of the 5 free alert slots):**
+
+1. Enable Metrics for the project: Metrics > **Enable metrics** (open alpha; data kept 30 days; no published price — acknowledge before enabling).
+2. Run `node scripts/posthog/provision-dashboards.mjs` to create `[PMO] Capacity`.
+3. Open insight `[PMO] Capacity — breached thresholds (alert source)` > Actions > **Alerts** > New alert. Condition: `breach_margin` **more than** `0`, evaluation on **any row**, check **every hour**. Name it `[PMO] Capacity thresholds breached`.
+4. Destination: the operator webhook used by S2/S3 (Alertmanager v2 JSON, https only). On the receiver, set the auto-resolve timeout to ~2 hours — insight alerts never send a resolved payload.
+5. Verify column names first: open the Metrics SQL tab and run `SELECT * FROM posthog.metrics LIMIT 10`; the alpha's column names (`timestamp`, `metric_name`, `value`) and HogQL spellings must match the insight SQL — adjust the fragment if the alpha moved them, then re-provision.
+6. **Delivery acceptance is a stored-sample check, never a 200** (an unknown project token also returns 200): run `node scripts/posthog/check-stored-metrics.mjs` (operator key, `query:read`) and require `✓ stored samples fresh for all 12/12`.
+7. **Drill (positive control):** an alert never proven to fire is a silent false signal. Temporarily lower one `bounds` constant (e.g. `cpu_load1_max` to 0), re-provision that insight (delete + re-run), wait for the hourly check, confirm the alert arrives on the destination, then restore the constant and re-provision. Record the date + evidence location under `docs/private/` and in the runbook evidence table.

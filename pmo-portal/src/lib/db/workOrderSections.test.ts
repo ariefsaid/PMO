@@ -26,7 +26,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from, rpc: h.rpc } }));
 
 import {
-  createSection, deleteSection, getReadinessCounts, listReadinessEvents, listSectionProgress,
+  createSection, deleteSection, listReadinessEvents, listSectionProgress,
   listSectionRollup, setSectionArchived, setSectionReadiness, updateSection,
 } from './workOrderSections';
 import { AppError } from '@/src/lib/appError';
@@ -80,18 +80,6 @@ describe('listSectionProgress', () => {
     ]);
     h.push({ data: [{ section_id: null, work_order_line_id: 'l1', unit: 'm3', quantity: 'x' }], error: null });
     await expect(listSectionProgress('wo1')).rejects.toMatchObject({ code: 'PMO_MALFORMED' });
-  });
-});
-
-describe('getReadinessCounts', () => {
-  it('maps the readiness view row and treats an absent row as "no section tracked"', async () => {
-    h.push({ data: { live_sections: 3, not_ready: 1, ready: null, blocked: 1, all_ready: false }, error: null });
-    await expect(getReadinessCounts('wo1')).resolves.toEqual({ live_sections: 3, not_ready: 1, ready: 0, blocked: 1, all_ready: false });
-    expect(h.calls.from).toEqual(['work_order_section_readiness']);
-    expect(h.calls.eq).toContainEqual(['work_order_id', 'wo1']);
-
-    h.push({ data: null, error: null });
-    await expect(getReadinessCounts('wo1')).resolves.toBeNull();
   });
 });
 

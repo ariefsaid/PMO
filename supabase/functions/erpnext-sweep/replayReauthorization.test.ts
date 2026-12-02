@@ -107,6 +107,7 @@ function fakeServiceClient(opts: {
       if (fn === 'actor_authorization_state') {
         return Promise.resolve({ data: opts.actorState === undefined ? { role: 'Finance', active: true } : opts.actorState, error: null });
       }
+      if (fn === 'billing_officer_key_held') return Promise.resolve({ data: false, error: null }); // 2895: the actor holds no key
       if (fn === 'pre_cutover_procurement') return Promise.resolve({ data: opts.preCutover === undefined ? false : opts.preCutover, error: null });
       return Promise.resolve({ data: null, error: { message: `unexpected rpc ${fn}` } });
     },

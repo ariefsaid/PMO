@@ -123,6 +123,7 @@
     "owedHelp": "Known outstanding balances on submitted and unpaid client invoices, including tax.",
     "retentionHeld": "Retention held, not due until released: {{amount}}",
     "retentionHeldField": "Retention held",
+    "scheduleRelease": "Schedule the release",
     "dueNow": "Due now",
     "overdueHelp": "Known overdue balances divided by known owed balances in the same currency. Invoice count includes invoices with an unknown balance.",
     "dueHelp": "Open invoices with a due date from today through 30 days from today, using the invoice date, client terms, and ERP due date.",
@@ -279,7 +280,8 @@
       "allocationAlreadyReversed": "This part of the payment was already taken off the invoice.",
       "receiptNotApplicable": "This payment can no longer be applied. It may have been cancelled.",
       "requestIdReused": "This request was already used for a different payment. Close this window and start again."
-    }
+    },
+    "createdOnInvoice": "Payment received. {{invoice}} is now {{status}}."
   },
   "statements": {
     "amountsIn": "Amounts in",

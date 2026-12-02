@@ -1,0 +1,15 @@
+{
+  "tables": [
+    { "table": "task_templates", "has_org": true, "pk": "id", "columns": "id,org_id,name", "b_read": "own-org-only", "by_id": "applicable" },
+    { "table": "task_template_items", "has_org": true, "pk": "id", "columns": "id,org_id,name", "b_read": "own-org-only", "by_id": "applicable" },
+    { "table": "task_template_item_dependencies", "has_org": true, "pk": "item_id", "columns": "*", "b_read": "own-org-only",
+      "by_id": "n/a: composite key (item_id, depends_on_item_id), not a row uuid; the blind read covers the declared B visibility" }
+  ],
+  "definer_functions": [
+    "set_task_template(uuid,jsonb)",
+    "archive_task_template(uuid)",
+    "apply_task_template(uuid,uuid)",
+    "task_template_apply_core(uuid,uuid,date)",
+    "task_template_migrate_checks()"
+  ]
+}

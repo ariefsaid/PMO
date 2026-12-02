@@ -49,6 +49,15 @@ export type IncidentFileRow = Tables<'incident_files'>;
 export type IncidentFileKind = 'at_raise' | 'at_close';
 export const INCIDENT_FILES_BUCKET = 'incident-files';
 export const INCIDENT_FILE_MAX_BYTES = 15 * 1024 * 1024;
+/** #3235: proof can be a video clip too — the common phone-camera formats, up to 50 MB (the bucket's cap). */
+export const INCIDENT_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+export const INCIDENT_FILE_ACCEPT = 'image/*,video/mp4,video/quicktime,video/webm';
+
+/** The size rule one file must pass, in words; null when it passes. Mirrors the bucket's 50 MB and the guard's per-type caps (2877). */
+export function incidentFileSizeRefusal(file: Pick<File, 'size' | 'type'>): string | null {
+  if (file.type.startsWith('video/')) return file.size > INCIDENT_VIDEO_MAX_BYTES ? 'A video can be at most 50 MB.' : null;
+  return file.size > INCIDENT_FILE_MAX_BYTES ? 'A file can be at most 15 MB.' : null;
+}
 
 /** Shape of a PostgREST/Postgres error we surface (only the fields we read). */
 interface PostgrestErrorLike {
@@ -266,9 +275,10 @@ export async function listIncidentFiles(incidentId: string): Promise<IncidentFil
 }
 
 /**
- * Upload one photo/PDF for an issue: the object first ({org}/{incident}/{file_id}/{filename}), then the row that
+ * Upload one photo/video/PDF for an issue: the object first ({org}/{incident}/{file_id}/{filename}), then the row that
  * records it. A failed row insert removes the object so nothing is left orphaned. The org segment comes from the
- * issue row (RLS-scoped), never from the client. The database caps a file at 15 MB, 10 raise files and 5 close files per issue.
+ * issue row (RLS-scoped), never from the client. The database caps a photo at 15 MB, a video at 50 MB, 10 raise files
+ * and 5 close files per issue.
  */
 export async function uploadIncidentFile(input: {
   incident: Pick<IncidentRow, 'id' | 'org_id'>;
@@ -276,7 +286,8 @@ export async function uploadIncidentFile(input: {
   file: File;
 }): Promise<IncidentFileRow> {
   const { incident, kind, file } = input;
-  if (file.size > INCIDENT_FILE_MAX_BYTES) throw new AppError('A file can be at most 15 MB.', 'FILE_TOO_LARGE');
+  const tooLarge = incidentFileSizeRefusal(file);
+  if (tooLarge) throw new AppError(tooLarge, 'FILE_TOO_LARGE');
   const fileId = crypto.randomUUID();
   const path = `${incident.org_id}/${incident.id}/${fileId}/${sanitizeFilename(file.name)}`;
   const up = await supabase.storage.from(INCIDENT_FILES_BUCKET).upload(path, file, { contentType: file.type || undefined });

@@ -245,6 +245,7 @@
         "errors": {
           "claimWithdrawn": "This claim was withdrawn. Its invoice can't be raised.",
           "stagesIncomplete": "Complete every billing stage of this claim before raising its invoice.",
+          "stagesIncompleteNamed": "Complete these billing stages before raising the invoice: {{stages}}.",
           "alreadyInvoiced": "This claim already has an invoice.",
           "erpRaiseInFlight": "An invoice for this claim is still being raised in the ERP. Wait for it to finish.",
           "noClient": "This project has no client to invoice. Set the client on the project first.",
@@ -427,6 +428,8 @@
           "noFile": "The document has no file.",
           "otherProject": "The document must be one of this project's documents.",
           "generic": "The stage could not be saved. Try again.",
+          "role": "Your role cannot record this stage.",
+          "notFound": "This stage no longer exists. Refresh the page.",
           "alreadySkipped": "This stage was marked not needed.",
           "notSkippable": "This stage cannot be marked not needed.",
           "skipReason": "Give a reason of 3 to 500 characters."
@@ -1348,12 +1351,21 @@
         "moved": "Task moved"
       },
       "addGrouping": "Add group",
-      "groupBy": { "label": "Group by", "phase": "By phase", "workOrder": "By work order" },
+      "groupBy": {
+        "label": "Group by",
+        "phase": "By phase",
+        "workOrder": "By work order"
+      },
       "noWorkOrder": "No work order",
       "groupDue": "Due {{date}}",
       "groupStarts": "Starts {{date}}",
       "newTaskGroup": "Task group",
-      "newPhase": "Phase"
+      "newPhase": "Phase",
+      "create": "Create",
+      "createNewTask": "Create new task",
+      "createFromTemplate": "Create from template",
+      "createOptions": "Create options",
+      "createTask": "Create task"
     },
     "workOrders": {
       "acceptanceAge": "Days since acceptance, not invoiced: {{days}}",
@@ -1465,6 +1477,7 @@
         "year": "Year"
       },
       "statusColumn": "Status",
+      "clash": "Starts before the task it depends on ends: {{list}}",
       "ungrouped": "Ungrouped",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out"

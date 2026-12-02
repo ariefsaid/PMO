@@ -181,6 +181,7 @@ vi.mock('@/src/lib/repositories/budgetProjection', () => ({
 }));
 
 import Administration from '../Administration';
+import { warmAdministrationPanels } from './warmPanels';
 
 const renderComposed = (path = '/administration/users') => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -202,6 +203,9 @@ const originalWidth = window.innerWidth;
 afterEach(() => {
   Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: originalWidth });
 });
+
+// Each section's panel is its own chunk (#3243): warm them so the a11y waits measure the shell.
+beforeAll(() => warmAdministrationPanels(['users', 'integrations', 'accounting', 'credits', 'usage', 'features']));
 
 beforeEach(() => {
   isOperatorState.value = false;

@@ -1,0 +1,19 @@
+{
+  "tables": [
+    {
+      "table": "stock_transfer_site_counts",
+      "has_org": true,
+      "pk": "id",
+      "columns": "id,org_id,transfer_id",
+      "b_read": "own-org-only",
+      "by_id": "applicable"
+    }
+  ],
+  "definer_functions": [
+    "stock_supervises_site(uuid)",
+    "stock_my_supervised_sites()",
+    "stock_location_has_keeper(uuid,uuid)",
+    "dsr_supervisor_validates_wo(uuid,uuid,uuid)",
+    "stock_kept_locations()"
+  ]
+}

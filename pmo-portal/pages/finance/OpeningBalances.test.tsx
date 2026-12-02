@@ -25,6 +25,11 @@ const order = (over: Partial<OpeningBalance> = {}): OpeningBalance => ({
   lines: [{ itemCode: 'L1', description: 'Line one', certifiedQuantity: 4, claimedQuantity: 3, claimedAmount: 3000 }], ...over,
 } as OpeningBalance);
 
+const past = (over: Partial<OpeningBalance> = {}): OpeningBalance => ({
+  kind: 'past_work_order', id: 'h1', workOrderId: 'wo1', label: 'SPK-001', subLabel: 'Pipeline', closedOn: '2026-06-30', currency: 'USD',
+  sales: 100000, cost: 60000, margin: 40000, note: 'file row 4', loadedAt: '2026-11-21T08:00:00Z', loadedBy: 'Dewi Admin', ...over,
+} as OpeningBalance);
+
 const renderPage = () => render(<MemoryRouter><OpeningBalances /></MemoryRouter>);
 beforeEach(() => { state.allowed = true; state.setupEnabled = true; state.loading = false; state.error = false; state.data = []; state.refetch.mockReset(); });
 afterEach(cleanup);
@@ -75,6 +80,18 @@ describe('Opening balances screen (AC-OBS-004..006)', () => {
     renderPage();
     expect(state.enabled).toBe(false);
     expect(screen.getByText('Opening balances are turned off for this organisation. Ask an Admin to enable setup workflows.')).toBeTruthy();
+  });
+
+  it('AC-OPB-015 lists each finished work order with its sales against cost, totalled per currency', () => {
+    state.data = [past(), past({ id: 'h2', workOrderId: 'wo2', label: 'SPK-002', sales: 50000, cost: 55000.5, margin: -5000.5, note: null } as Partial<OpeningBalance>)];
+    renderPage();
+    const card = screen.getByRole('region', { name: 'Finished work orders: sales against cost' });
+    const row = within(card).getByRole('row', { name: /SPK-001/ });
+    expect(row.textContent).toMatch(/Pipeline/);
+    expect(row.textContent).toMatch(/100,000.*60,000.*40,000/);
+    expect(within(card).getByRole('row', { name: /SPK-002/ }).textContent).toMatch(/[-−]\s?\$?5,000\.50|\(\$?5,000\.50\)/);
+    expect(within(card).getByTestId('past-total').textContent).toMatch(/150,000.*115,000\.50.*34,999\.50/);
+    expect(screen.queryByText('No opening balances are loaded')).toBeNull();
   });
 
   it('shows the empty state, the loading state and a retry on error', () => {
