@@ -195,7 +195,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     || Boolean(figures.pipeline?.projects?.length);
   if (!figures.todayPending && !figures.periodPending && !figures.pipelinePending && !(finance && procurements.isPending) && !needs.isPending
     && !figures.dashboardError && !figures.periodError && !figures.pipelineError && !needs.isError && figures.isEmpty && !hasEvidence) {
-    return <div><PageHeader title={t('dashboard:hub.company.title', 'Dashboard')} /><ListState variant="empty" icon="grid" title={t('dashboard:hub.company.emptyTitle', 'No company activity yet')} sub={t('dashboard:hub.company.emptySub', 'Projects, sales, billing, and purchasing will appear here as records are added.')} /></div>;
+    return <div><PageHeader title={t('dashboard:hub.company.title', 'Dashboard')} /><Card><ListState variant="empty" icon="grid" title={t('dashboard:hub.company.emptyTitle', 'No company activity yet')} sub={t('dashboard:hub.company.emptySub', 'Projects, sales, billing, and purchasing will appear here as records are added.')} /></Card></div>;
   }
 
   // "Waits on you": one row per kind, each a link to the fix.
@@ -561,7 +561,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         {managementViewsEnabled && <ProjectPortfolioTable rows={portfolioRows} pending={portfolioPending} error={portfolioError} retry={retryPortfolio} />}
         {finance ? tilesRow('band', positionTiles) : (
           // Executive: the position tiles and the Sales card share one row on desktop (Sales at half width); stacked on a phone.
-          <DashboardGrid>
+          <DashboardGrid data-testid="figures-sales-row">
             <GridCell span="half">{tilesRow('pairs', positionTiles)}</GridCell>
             <GridCell span="half">{salesCard}</GridCell>
           </DashboardGrid>

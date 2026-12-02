@@ -237,17 +237,17 @@ export const PMDashboard: React.FC = () => {
         <Stack data-home-layout="overview">
           {header}
           <DashboardGrid>
-            <GridCell span={contractShown ? 'threeQuarters' : 'full'} fill phoneOrder={1}>
+            <GridCell span={contractShown ? 'threeQuarters' : 'full'} row={1} fill>
               {/* Exception colour once per group: a neutral panel where only overdue counts are coloured. */}
               <DashboardWaitsOnYou band overdueOnly rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={refresh} />
             </GridCell>
+            <GridCell row={2}>{projectsEl}</GridCell>
             {/* Read after My projects (and drawn there on a phone); on a wide screen it sits beside Waits on you. */}
-            <GridCell span="quarter" fill phoneOrder={3}>{contractRow}</GridCell>
-            <GridCell phoneOrder={2}>{projectsEl}</GridCell>
+            <GridCell span="quarter" row={1} end fill>{contractRow}</GridCell>
             {/* Work in hand and work orders share one row and end together. */}
-            <GridCell ref={workInHandRef} span="half" fill phoneOrder={4}><WorkInHandSummary testId="dashboard-work-in-hand" enabled={workInHandNear} /></GridCell>
-            <GridCell ref={workOrdersRef} span="half" fill phoneOrder={5}><WorkOrdersTile enabled={workOrdersNear} /></GridCell>
-            <GridCell phoneOrder={6}>
+            <GridCell ref={workInHandRef} span="half" fill><WorkInHandSummary testId="dashboard-work-in-hand" enabled={workInHandNear} /></GridCell>
+            <GridCell ref={workOrdersRef} span="half" fill><WorkOrdersTile enabled={workOrdersNear} /></GridCell>
+            <GridCell>
               <Card>
                 <CardHead level={2}>{planTitle}</CardHead>
                 <CardPad>

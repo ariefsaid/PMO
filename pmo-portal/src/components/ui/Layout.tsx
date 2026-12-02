@@ -78,9 +78,17 @@ type GridCellProps = React.HTMLAttributes<HTMLDivElement> & {
   stack?: boolean;
   /** On a phone the cell dissolves and its blocks take their own `phoneOrder`. */
   phoneContents?: boolean;
+  /**
+   * Desktop placement that differs from reading order: `row` pins the cell to a grid row and `end` puts it at the
+   * row's right edge, so a block read later (a figure after the list) can sit beside the first block.
+   */
+  row?: 1 | 2;
+  end?: boolean;
 };
+const ROW = { 1: 'min-[900px]:row-start-1', 2: 'min-[900px]:row-start-2' } as const;
+const END_START: Partial<Record<keyof typeof SPAN, string>> = { quarter: 'min-[900px]:col-start-10', half: 'min-[900px]:col-start-7', third: 'min-[900px]:col-start-7 min-[1280px]:col-start-9' };
 
-export const GridCell = React.forwardRef<HTMLDivElement, GridCellProps>(({ span = 'full', phoneOrder, fill = false, stack = false, phoneContents = false, className, ...rest }, ref) => (
+export const GridCell = React.forwardRef<HTMLDivElement, GridCellProps>(({ span = 'full', phoneOrder, fill = false, stack = false, phoneContents = false, row, end = false, className, ...rest }, ref) => (
   <div
     ref={ref}
     className={cn(
@@ -91,6 +99,8 @@ export const GridCell = React.forwardRef<HTMLDivElement, GridCellProps>(({ span 
       stack && 'gap-[var(--space-panel-gap)]',
       fill && '[&>:last-child]:flex-1',
       phoneContents && 'max-[899px]:contents',
+      row ? ROW[row] : undefined,
+      end ? END_START[span] : undefined,
       className,
     )}
     {...rest}
