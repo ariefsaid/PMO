@@ -1,7 +1,7 @@
 // @e2e-isolation: self-isolated — creates unique project names (Date.now()), full CRUD journey creates/edits/archives own data; no seed coupling.
 import { test, expect, type Page } from '@playwright/test';
 import { throwawayLike } from './support/throwawaySession';
-import { login, pickComboboxOption, openPipelineCard, visibleToast, stubErpProjectSync } from './helpers';
+import { login, pickComboboxOption, visibleToast, stubErpProjectSync } from './helpers';
 
 /**
  * AC-PRJ-001  Projects CRUD — real user journeys (binding BDD authoring principle).
@@ -22,6 +22,13 @@ test.afterEach(async () => { await pm?.cleanup(); pm = undefined; });
 
 async function waitProjectsReady(page: Page) {
   await expect(page.getByTestId('projects-loading')).not.toBeVisible({ timeout: 20_000 });
+}
+
+// Desktop cards open a record panel; wait for its full-page link before following it.
+async function openProjectPage(page: Page, name: string) {
+  await page.getByText(name, { exact: true }).first().click();
+  await page.getByRole('link', { name: 'Open full page', exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/u);
 }
 
 // ── AC-PRJ-003 / AC-PRJ-004 / AC-PRJ-005 — full delivery CRUD journey ──────────
@@ -63,9 +70,8 @@ test(
     await expect(page.getByText(dealName).first()).toBeVisible({ timeout: 15_000 });
 
     // ── Step 2: AC-PRJ-004 — PM edits the header on the canonical detail page ───
-    // openPipelineCard retries the click until /projects/:id is reached (the card click→navigate
-    // can be swallowed if fired pre-hydration under parallel-suite load).
-    await openPipelineCard(page, dealName);
+    // Follow the record panel’s full-page link to edit the canonical project page.
+    await openProjectPage(page, dealName);
     await page.getByRole('button', { name: /^Edit$/i }).click();
 
     const editDialog = page.getByRole('dialog');
@@ -87,7 +93,7 @@ test(
     await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
     await login(page, 'exec@acme.test');
     await page.goto('/sales');
-    await openPipelineCard(page, editedName);
+    await openProjectPage(page, editedName);
 
     await page.getByRole('button', { name: 'Project actions' }).click();
     await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();

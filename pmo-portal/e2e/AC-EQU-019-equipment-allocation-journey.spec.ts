@@ -135,6 +135,8 @@ test('AC-EQU-019 log on two projects, approve, set actual-cost basis, see both a
   for (const [projectId, amount] of [[projectA, /^\D*600(?:[.,]0+)?\D*$/], [projectB, /^\D*200(?:[.,]0+)?\D*$/]] as const) {
     await page.goto(`/projects/${projectId}`);
     await page.getByRole('region', { name: 'Money position' }).getByRole('button', { name: 'Details', exact: true }).click();
+    // Wait for the disclosure’s independent equipment read before checking its amounts.
+    await page.getByText('Loading equipment…', { exact: true }).waitFor({ state: 'hidden' });
     // The figure lives in this machine's own row, in the Allocated cell: an exact cell match, so a digit run inside a random asset id cannot match.
     const machineRow = page.getByTestId('project-equipment-panel').getByRole('row', { name: new RegExp(run) });
     await expect(machineRow.getByRole('cell', { name: amount })).toBeVisible({ timeout: 20_000 });
