@@ -53175,6 +53175,13 @@
     },
     {
       "schema": "public",
+      "name": "ops_metrics_tick",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
+    },
+    {
+      "schema": "public",
       "name": "order_receiving_approval_current",
       "arguments": "p_request uuid",
       "argumentNames": [
