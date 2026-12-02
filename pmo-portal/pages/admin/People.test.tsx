@@ -117,6 +117,14 @@ describe('People register screen', () => {
     expect(screen.queryByRole('button', { name: /Mark Budi Santoso as left/ })).toBeNull();
   });
 
+  it('#3291 the HR Officer job role is offered Mark as left on the register (owner ruling, 1 Dec 2026)', () => {
+    // The register reads the rule from `person.archive` (src/auth/policy.ts; policy.jobRoleRights.test.ts); the
+    // may-not journeys are the Finance and Project Manager tests above.
+    h.role = 'Engineer';
+    renderPage({ id: 'u4', built_in_role: 'hr_officer' });
+    expect(screen.getByRole('button', { name: /Mark Budi Santoso as left/ })).toBeInTheDocument();
+  });
+
   it('shows the empty state with an add action for an Admin', () => {
     h.people = { data: { rows: [], total: 0 }, isPending: false, isError: false, refetch: vi.fn() };
     renderPage();

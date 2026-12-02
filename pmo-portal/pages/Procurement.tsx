@@ -20,6 +20,7 @@ import {
   useUrlFilters,
   type Column,
 } from '@/src/components/ui';
+import { useUpdateQuery } from '@/src/components/ui/useUrlFilters';
 import { ExportButton, withCurrencyColumn } from '@/src/components/export';
 import { ImportWizard } from '@/src/components/import/ImportWizard';
 import { ProcurementCycleImportWizard } from '@/src/components/import/procurementCycle/ProcurementCycleImportWizard';
@@ -219,8 +220,12 @@ const ProcurementPage: React.FC = () => {
       setRefreshingRefs(false);
     }
   };
+  const [moreOpen, setMoreOpen] = useState(false);
   const beginImport = async (kind: 'bulk' | 'cycle') => {
-    if (await refreshReferences()) setImportKind(kind);
+    if (await refreshReferences()) {
+      setMoreOpen(false);
+      setImportKind(kind);
+    }
   };
   const importDescriptor = useMemo(() => makeProcurementImportDescriptor(importRefs.projects, importRefs.suppliers, userId ?? ''), [importRefs, userId]);
   const cycleProjectLookup = useMemo(() => makeRefLookup(importRefs.projects, 'Project', true), [importRefs.projects]);
@@ -228,15 +233,9 @@ const ProcurementPage: React.FC = () => {
 
   const { workingSet, setWorkingSet } = useListWorkingSet('procurement', { sessionView: readProcurementView() });
   const urlFilters = useUrlFilters(['q', 'project', 'supplier', 'raisedBy', 'category', 'status', 'stage']);
-  const updateQuery = useCallback((updates: Record<string, string | null>) => {
-    const params = new URLSearchParams(location.search);
-    for (const [key, value] of Object.entries(updates)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    const next = params.toString();
-    navigate(`${location.pathname}${next ? `?${next}` : ''}`, { replace: true, state: location.state });
-  }, [location.pathname, location.search, location.state, navigate]);
+  // Live-address writer (1201): tab / view / stage changes must compose onto whatever the router
+  // has committed — a row click's `?open=` in particular — not onto this render's captured copy.
+  const updateQuery = useUpdateQuery();
   const search = urlFilters.values.q;
   const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
@@ -435,7 +434,8 @@ const ProcurementPage: React.FC = () => {
       {tab !== 'orphans' && ready && isDesktop && <ViewToggle<ProcurementRouteView> options={routeViewOptions} value={currentView} onChange={onViewChange} ariaLabel={t('view.label', 'Procurement view')} />}
       <MobileToolbarDisclosure
         label={t('more', 'More')}
-        onOpenChange={(open) => { if (open) setReferencesWanted(true); }}
+        open={moreOpen}
+        onOpenChange={(open) => { setMoreOpen(open); if (open) setReferencesWanted(true); }}
         className="relative shrink-0"
         panelClassName="absolute left-0 right-auto top-full z-30 sm:left-auto sm:right-0 mt-1 flex w-auto min-w-56 flex-col gap-1 rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-md"
       >

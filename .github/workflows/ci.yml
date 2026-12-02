@@ -549,6 +549,12 @@ jobs:
         working-directory: .
         run: node scripts/odoo-replay-recheck-mutation.mjs
 
+      # The money path's telemetry signal (#3307/#3305): disable the outbox write-back's trace hand-off
+      # and the money-transition span test must go red, while every write-back result stays green.
+      - name: Money telemetry mutation witness
+        working-directory: .
+        run: node scripts/ph-money-telemetry-mutation.mjs
+
       # A push to `dev` is the full suite that backstops every PR's narrowed run; when it fails, say
       # which merge it ran on (a squash merge's subject ends in the PR number).
       - name: Name the merged change

@@ -6,7 +6,7 @@
  * shared seams; presentation through turnPresentation; the catalog through actionCatalog.
  */
 import type { AgentEvent, AgentRunStatus, AgentAction } from '../../../pmo-portal/src/lib/agent/runtime/port.ts';
-import type { ModelClient, ModelMessage } from '../_shared/modelClient.ts';
+import type { ModelAttempt, ModelClient, ModelMessage } from '../_shared/modelClient.ts';
 import { recordUsage } from '../_shared/usage.ts';
 import { wrapUntrustedToolResult } from './untrustedEnvelope.ts';
 import { compactTranscript, DEFAULT_COMPACTION } from '../_shared/transcriptCompaction.ts';
@@ -699,13 +699,16 @@ export async function* runToolLoop(opts: RunToolLoopOptions): AsyncGenerator<Age
       console.error('[agent-chat] SYNTHESIS_FAILED', { errorCode: 'SYNTHESIS_FAILED' }, err);
     }
     yield statusEvent('completed', {}, 'reached step limit');
-  } catch {
+  } catch (err) {
     // ── Upstream error → scrub, never echo raw error (AC-AR-005, NFR-AR-SEC-005)
     console.error('[agent-chat] UPSTREAM_ERROR', {
       errorCode: 'UPSTREAM_ERROR',
       round: 'unknown',
     });
-    deps.ai?.generation({ model: deps.model }, 0, { code: 'UPSTREAM_ERROR', status: 502 });
+    // Retry observability (FR-AIO-002): the transport attaches its failed-attempt record to the
+    // thrown error, so a burned retry budget shows as one error generation per attempt.
+    const attempts = (err as { attempts?: ModelAttempt[] } | undefined)?.attempts;
+    deps.ai?.generation({ model: deps.model, ...(attempts ? { attempts } : {}) }, 0, { code: 'UPSTREAM_ERROR', status: 502 });
     yield statusEvent('errored', { error: 'UPSTREAM_ERROR' });
   }
 }

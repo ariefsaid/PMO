@@ -64,12 +64,15 @@ _Owned by slice S1 (#1532)._ Dashboard **[PMO] AI · Cost & Quality** (`scripts/
 | AI tool calls / tool errors by tool | `$ai_span` by `$ai_span_name`; errors filter `$ai_is_error = true` |
 | AI slowest tools (p95 seconds) | `$ai_span` p95 of `$ai_latency` |
 | AI runs per day, run errors per day (alert source), errors by code | `$ai_trace` |
+| AI model-call retries per day (calls that needed more than one transport attempt) | `$ai_generation` filter `attempt` equals 2 |
 | AI feedback by rating | `agent_feedback_rated` by `rating` |
 | AI thumbs-down rate by model | SQL insight: `agent_feedback_rated` joined to the run's latest non-judge `$ai_generation` on `$ai_trace_id` |
 | AI judge (eval) cost per day | `$ai_generation` sum `$ai_total_cost_usd`, filter `action = eval` (the online-eval judge's own calls; also included in every cost tile above, so tiles match the provider bill) |
 | AI online-eval verdicts / failures by name | `ai_eval` by `eval_name`; failures filter `eval_pass = false` |
 
 **Thumbs-down rate by model** is a SQL insight (a cross-event join is not expressible in a `TrendsQuery`). The answering model is the run's latest non-judge generation, so a run that fell back to another model counts under the model that finally answered.
+
+**Cost provenance on the tiles.** `$ai_total_cost_usd` exists on an event only when the provider reported the price (then `$ai_cost_passthrough` is also true); otherwise PostHog computes the cost from tokens and its model pricing and stamps `$ai_cost_model_source` on the event. An event for a model PostHog cannot price and whose provider reported nothing contributes no cost — the tiles read "provider-reported or PostHog-computed"; a flat 0 is never sent for a missing price.
 
 **Owner click-paths (need the owner's PostHog login; not done from code):**
 
@@ -92,11 +95,12 @@ Dashboard `[PMO] Jobs` (tiles in `scripts/posthog/spec/jobs.mjs`, source `job_ru
 Alerts and destinations need the owner's PostHog account.
 
 1. Open the `[PMO] Jobs` dashboard, then the tile `Jobs — runs per hour`. Insight menu, **Alerts**, **New alert**.
-2. **Missing run** (one per job): series `job_run`, add a filter `job = <job>`, interval hour (minute jobs: use the tile's finest interval). Condition: value **is less than 1**, check **every hour**. Window per job (3x its cadence): `erpnext-sweep` 5 min, `clickup-webhook-worker` 5 min, `clickup-sweep` 20 min, `agent-dispatch` 3 h, `telegram-notify` 3 h. Use the finest check interval the alert offers; if it cannot go below an hour, the minute jobs' absence is caught within that hour, which is acceptable.
+2. **Missing run** (one per job): series `job_run`, add a filter `job = <job>`, interval hour (minute jobs: use the tile's finest interval). Condition: value **is less than 1**, check **every hour**. Window per job (3x its cadence): `erpnext-sweep` 5 min, `clickup-webhook-worker` 5 min, `clickup-sweep` 20 min, `odoo-sweep` 20 min, `agent-dispatch` 3 h, `telegram-notify` 3 h. Use the finest check interval the alert offers; if it cannot go below an hour, the minute jobs' absence is caught within that hour, which is acceptable. (`clickup-webhook-worker` is every 5 minutes since migration 0563 — an earlier "every minute" row here was stale; `odoo-sweep` is every 5 minutes per migration 0421.)
 3. **Failed run**: tile `Jobs — failed runs by job`. Condition: value **is greater than 0**, check hourly.
 4. Destination: the operator channel configured for error alerts (same as S2). Subscribers only; no customer addresses.
 5. The missing-run alert counts every `job_run` of the job whatever its status, so a `skipped` or `failed` run satisfies it: an environment with no ERP-bound org (job reports `skipped`) stays quiet, and failures are the failed-run alert's job (step 3), not this one's.
 6. **Partial ERP org failure** (`erpnext-sweep` reports `failed` only when every bound org errors): on the same dashboard add an alert on `job_run` filtered `job = erpnext-sweep`, math sum of `org_error_count`, condition **is greater than 0**, check hourly. A single failing org then surfaces without a failed run.
+7. **Statements not publishing** (#3307): tile `Jobs — runs per hour`, filter `job = erpnext-sweep`, math **max of `statement_hours_since_publish`**, condition **is greater than 26**, check hourly. This binds to the user-visible outcome — a published snapshot older than a day — and is the alarm that catches the failure class where the tick is `ok` but the native statement pass never publishes. The same number (`STALE_STATEMENT_PUBLISH_HOURS = 26`) also raises a deduped in-app operator action from the tick, so the two signals cannot silently drift. Definitions (machine-readable, self-tested): `scripts/posthog/spec/alerts.mjs`.
 
 ## S4 Push outcomes
 
@@ -132,18 +136,38 @@ separation-of-duties-gated, `src/auth/policy.ts`) stops there; no event is inven
 new description is applied when the dashboard is first created. On an environment where the dashboard already
 exists, add the sentence by hand: Dashboards, open the Demo dashboard, Edit, Description.
 
-## S7 Logs (conditional)
+## S7 Logs and traces
 
-_Owned by slice S7 (#1532)._ **Status: pending owner check. Nothing is built; no forwarder, no env switch.**
+_Owned by the server-telemetry slice (spec `server-telemetry.spec.md`). The seam is BUILT:
+`supabase/functions/_shared/serverTelemetry.ts` — every `withJobRun` job buffers an OTLP log chain +
+root span per run and exports them (OTLP/JSON) to `/i/v1/logs` and `/i/v1/traces` before the function
+returns. It is a hard no-op until `POSTHOG_PROJECT_KEY` reaches the functions environment; no env
+switch, no deploy, and no alert exists yet — everything below is the owner's part (gate G-C/G-D)._
 
-**Owner click-path (needs the owner's PostHog login; not done from code).** In the live project: Settings > Billing (organization level) > the Logs product row. Record three things:
-1. **Free allowance**: GB of logs per month before billing starts.
-2. **Retention**: days logs are kept.
-3. **Ingestion endpoint**: Logs > Start sending logs (or the Logs product docs link on that page) shows the OTLP/HTTP logs URL for your region.
+**Owner click-path (needs the owner's PostHog login; not done from code).** In the live project:
+1. **Allowance + retention** (Settings > Billing > the Logs/Traces row): logs and traces share one
+   10 GB/month free meter with 14-day default retention (docs verified 2026-12-02). Record the live
+   numbers privately.
+2. **Enablement (production change, owner-gated):** set `ENVIRONMENT` (e.g. `staging`) via
+   `supabase secrets set` on the target environment. `POSTHOG_PROJECT_KEY` is already the events
+   pipeline's token — when it lands on the functions environment, the chain starts flowing with the
+   next tick. Tune volume with `SERVER_TELEMETRY_SAMPLE` (percent of OK runs; failed runs always
+   export).
+3. **Acceptance = a stored chain, never a 200.** Filter Logs (or Tracing) by `service.name = pmo-edge`,
+   confirm `job.start` → `job.finish` records sharing one trace id, and that the id equals that tick's
+   `job_run.run_id` in Product analytics. ⚑ The ingestion endpoint returns `200` even for an unknown
+   project token, and PostHog's documented examples all use an OTLP SDK (protobuf) — that OTLP/**JSON**
+   is accepted is an ASSUMPTION this build makes explicit; if the stored-record check fails, the fix is
+   contained to the two pure encoders (`toOtlp*` in `serverTelemetry.ts`), no caller changes.
+4. **Log alerts** (the free 5-minute path; definitions in `scripts/posthog/spec/alerts.mjs`): Logs >
+   Alerts > New alert. (a) `job.finish` at severity ERROR, count > 0 in a rolling 15-minute window;
+   (b) `money.push` at severity ERROR, same window. Both resolve automatically (log alerts send a
+   resolve — verified against https://posthog.com/docs/logs/alerts, 2026-12-02). Confirm whether log
+   alerts draw on the same five-alert free budget before adding a sixth.
 
-**Decide:**
-- **Drop S7** if there is no free allowance, or retention is not materially longer than Supabase's edge-function log retention. Write the two numbers and the reason under this heading and close the slice.
-- **Keep S7** otherwise. Hand the Director the allowance, retention and endpoint. The builder then adds the error-line forwarder (`_shared/posthogLogs.ts`, one line in `logStructuredError`) behind a non-secret switch that is off by default (name to confirm, OQ-P10), and a Logs quota resource is added after a live capture (slice Q).
+**Decide (unchanged from the earlier draft):** if the billing numbers or the stored-record check fail
+and no fix is approved, the pipeline stays dark (no key ⇒ zero fetches) — nothing else in the app
+changes, and that decision is written here, not silently assumed.
 
 ## S9 Feedback and surveys
 

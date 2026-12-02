@@ -20,13 +20,20 @@ const LINK = ['$session_id', 'user_id'] as const;
  *  plans-S4 `agent_missing_tool`. */
 export const SERVER_EVENT_ALLOWLIST: Record<ServerEventName, ReadonlySet<string>> = {
   job_run: new Set(['job', 'status', 'items_processed', 'duration_ms', 'error_code', 'org_count',
-    'recovered', 'reconcile_errors', 'org_error_count', ...COMMON]),
+    'recovered', 'reconcile_errors', 'org_error_count',
+    // Server telemetry correlation + statement freshness (serverTelemetry.ts, spec server-telemetry.spec.md):
+    // run_id = the run's OTLP trace id; the statement fields are the native statement pass's aggregate
+    // outcome for the tick; org_error_codes is a comma-joined list of STABLE error-step tokens only
+    // (never free text). See also: 'native-statement' and friends come from the per-org error prefixes.
+    'run_id', 'statement_status', 'statement_error_code', 'statement_hours_since_publish', 'org_error_codes',
+    ...COMMON]),
   erp_push_outcome: new Set(['tier', 'domain', 'operation', 'outcome', 'error_code', 'attempt_count',
     'duration_ms', 'outbox_id', 'needs_human', ...COMMON]),
   $ai_generation: new Set(['$ai_trace_id', '$ai_session_id', '$ai_span_id', '$ai_parent_id', '$ai_model',
     '$ai_provider', '$ai_input_tokens', '$ai_output_tokens', '$ai_total_cost_usd', '$ai_latency',
     '$ai_is_error', '$ai_http_status', 'action', 'cached_tokens', 'reasoning_tokens', 'error_code',
-    'catalog_version', 'tool_mode', ...COMMON, ...LINK]),
+    'catalog_version', 'tool_mode', 'attempt', 'repair_attempts', '$ai_cost_passthrough',
+    ...COMMON, ...LINK]),
   $ai_span: new Set(['$ai_trace_id', '$ai_span_id', '$ai_parent_id', '$ai_span_name', '$ai_latency',
     '$ai_is_error', ...COMMON, ...LINK]),
   $ai_trace: new Set(['$ai_trace_id', '$ai_session_id', '$ai_latency', '$ai_is_error', 'error_code', 'action',
