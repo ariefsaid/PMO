@@ -7,15 +7,16 @@ import { AuthContext, type AuthContextValue, type Role } from '@/src/auth/AuthCo
 
 const h = vi.hoisted(() => ({
   role: 'Admin' as string,
-  people: { data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() },
+  people: { data: { rows: [] as unknown[], total: 0 }, isPending: false, isError: false, refetch: vi.fn() },
   create: vi.fn(), update: vi.fn(), markLeft: vi.fn(),
   // one stable function, like the real hook: a Combobox reloads when its loader's identity changes
   loadProfiles: () => Promise.resolve([{ id: 'u1', full_name: 'Sari Dewi', status: 'active' }, { id: 'u2', full_name: 'Former Boss', status: 'disabled' }, { id: 'u3', full_name: 'Rina Putri', status: 'active' }]),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
 vi.mock('@/src/hooks/usePeople', () => ({
-  usePeople: () => h.people,
+  usePeoplePage: () => h.people,
   usePeopleMutations: () => ({ create: { mutateAsync: h.create }, update: { mutateAsync: h.update }, markLeft: { mutateAsync: h.markLeft, isPending: false } }),
+  locatePersonPage: vi.fn().mockResolvedValue(1),
 }));
 vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({
   useOrgProfilesLoader: () => h.loadProfiles,
@@ -35,7 +36,7 @@ const renderPage = (me?: { id: string; built_in_role: string | null }) => render
 describe('People register screen', () => {
   beforeEach(() => {
     h.role = 'Admin';
-    h.people = { data: [person()], isPending: false, isError: false, refetch: vi.fn() };
+    h.people = { data: { rows: [person()], total: 1 }, isPending: false, isError: false, refetch: vi.fn() };
     h.create.mockReset().mockResolvedValue({}); h.update.mockReset().mockResolvedValue(undefined); h.markLeft.mockReset().mockResolvedValue(undefined);
   });
 
@@ -125,7 +126,7 @@ describe('People register screen', () => {
   });
 
   it('shows the empty state with an add action for an Admin', () => {
-    h.people = { data: [], isPending: false, isError: false, refetch: vi.fn() };
+    h.people = { data: { rows: [], total: 0 }, isPending: false, isError: false, refetch: vi.fn() };
     renderPage();
     expect(screen.getByText(/^No people yet/)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Add person' }).length).toBeGreaterThan(0);

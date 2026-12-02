@@ -103,7 +103,8 @@ export const WorkOrderDocumentActions: React.FC<Props> = ({
 
   const handleCreate = async (input: ProjectDocumentInput, file?: File) => {
     const created = await createDoc.mutateAsync(input);
-    if (file) uploadNewFile(created.id, file);
+    // Q2: the dialog stays open with the refusal until the file has landed — a failed attach never reads as done.
+    if (file && !(await uploadNewFile(created.id, file))) return;
     setShowAdd(false);
   };
 

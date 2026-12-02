@@ -1,0 +1,10 @@
+{
+  "name": "pmo-availability-probe",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker availability probe (#3306): frontend + API health + read-only synthetic journey, ingested to PostHog as probe_run events. Zero runtime dependencies; tests run on plain node --test.",
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts test/*.test.mjs",
+    "probe:local": "node --experimental-strip-types probe-local.ts"
+  }
+}

@@ -16,14 +16,15 @@ const asNumeric = (v: string) => v as unknown as number;
 
 export interface RevenuePlanSettings { enabled: boolean; workingWeekdays: number[] }
 
-const WEEKDAYS = [1, 2, 3, 4, 5];
+/** Monday to Friday: the default of `org_revenue_plan_settings.working_weekdays`, and the answer when there is no row. */
+export const DEFAULT_WORKING_WEEKDAYS: readonly number[] = [1, 2, 3, 4, 5];
 
 /** The caller's own organisation's settings; no row = off with Monday to Friday (FR-WRP-001). */
 export async function getRevenuePlanSettings(): Promise<RevenuePlanSettings> {
   const { data, error } = await supabase.from('org_revenue_plan_settings').select('enabled, working_weekdays').maybeSingle();
   if (error) fail(error);
-  if (!data) return { enabled: false, workingWeekdays: WEEKDAYS };
-  return { enabled: data.enabled === true, workingWeekdays: Array.isArray(data.working_weekdays) ? data.working_weekdays.map(Number) : WEEKDAYS };
+  if (!data) return { enabled: false, workingWeekdays: [...DEFAULT_WORKING_WEEKDAYS] };
+  return { enabled: data.enabled === true, workingWeekdays: Array.isArray(data.working_weekdays) ? data.working_weekdays.map(Number) : [...DEFAULT_WORKING_WEEKDAYS] };
 }
 export async function setRevenuePlanSettings(enabled: boolean, weekdays: number[]): Promise<void> {
   const { error } = await supabase.rpc('set_revenue_plan_settings', { p_enabled: enabled, p_weekdays: weekdays });

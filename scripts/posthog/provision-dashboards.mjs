@@ -19,11 +19,37 @@
  */
 
 import { SPEC } from './dashboardSpec.mjs';
+import { ALERT } from './spec/slowOpens.mjs';
 import { provision } from './provision.mjs';
 
 const HOST = (process.env.POSTHOG_HOST || 'https://us.i.posthog.com').replace(/\/$/, '');
 const KEY = process.env.POSTHOG_API_KEY;
 const PID = process.env.POSTHOG_PROJECT_ID;
+if (process.argv.includes('--dry-run')) {
+  // No network, no key, no production write: print exactly what a real run WOULD create, so the
+  // Director reviews the plan (dashboards, insights, alert) before authorising it.
+  const dashboards = [...new Set(SPEC.map((entry) => entry.dashboard))];
+  const insights = SPEC.flatMap((entry) => entry.insights.map((insight) => insight.name));
+  console.log(`DRY RUN — ${dashboards.length} dashboards, ${insights.length} insights, 1 alert\n`);
+  for (const entry of SPEC) {
+    console.log(`dashboard  ${entry.dashboard}`);
+    for (const insight of entry.insights) {
+      console.log(`  insight  ${insight.name}  (${insight.query.kind})`);
+    }
+  }
+  console.log(`\nalert      ${ALERT.name}`);
+  console.log(`  fires when ${ALERT.insight} is ${ALERT.condition} ${ALERT.threshold} (${ALERT.check_interval})`);
+  console.log(`  POST ${HOST}/api/projects/<project>/alerts/ ${JSON.stringify({
+    name: ALERT.name,
+    insight: '<id of the insight above>',
+    threshold: ALERT.threshold,
+    condition: ALERT.condition,
+    check_interval: ALERT.check_interval,
+    calculation: ALERT.calculation,
+    subscribed: true,
+  })}`);
+  process.exit(0);
+}
 if (!KEY || !PID) {
   console.error('Missing POSTHOG_API_KEY and/or POSTHOG_PROJECT_ID env.');
   process.exit(2);

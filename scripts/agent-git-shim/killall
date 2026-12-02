@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# A `killall` shim for ORCA AGENT SESSIONS: name-based kills are refused — kill exact PIDs only.
+# Same rule and scope as the `pkill` shim in this folder (AUDIT-rules-report.md row 12): killall
+# is name-only by design, so an agent session never gets it. The owner's shell keeps the real one.
+set -uo pipefail
+
+if [ -n "${ORCA_AGENT_SESSION_ID:-}" ]; then
+  cat >&2 <<'MSG'
+✗ blocked: `killall` matches process NAMES — it killed other sessions' vite/vitest runs (7 Oct, 25 Nov).
+Kill by exact PID only: find it with `pgrep -f '<pattern>'`, verify with `ps -p <pid>`, then `kill <pid>`.
+MSG
+  exit 1
+fi
+
+# Pass through to the first real killall on PATH that is not this shim's own directory — never
+# recurse into ourselves.
+self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+real=
+oldIFS=$IFS
+IFS=:
+for dir in ${PATH:-}; do
+  [ -n "$dir" ] || continue
+  [ -x "$dir/killall" ] || continue
+  # Canonicalize before comparing: a PATH entry spelling the same directory differently
+  # (//, a trailing slash, a symlink) must not hit this shim itself — that would re-exec us
+  # forever. pwd -P compares physical directories, not spellings.
+  cand=$(CDPATH= cd -- "$dir" 2>/dev/null && pwd -P) || continue
+  [ "$cand" = "$self_dir" ] && continue
+  real="$dir/killall"
+  break
+done
+IFS=$oldIFS
+[ -n "$real" ] || real=/usr/bin/killall
+exec "$real" "$@"

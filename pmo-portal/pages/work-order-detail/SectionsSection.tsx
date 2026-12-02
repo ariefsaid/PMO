@@ -8,10 +8,10 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';
 import {
-  useArchiveSection, useDeleteSection, useSetSectionReadiness, useWorkOrderSectionReadiness, useWorkOrderSectionRollup, useWorkOrderSectionProgress,
+  useArchiveSection, useDeleteSection, useSetSectionReadiness, useWorkOrderSectionRollup, useWorkOrderSectionProgress,
 } from '@/src/hooks/useWorkOrderSections';
 import { READINESS_VALUES, type Readiness, type SectionRollupRow } from '@/src/lib/repositories/workOrderSections';
-import { quantitiesByUnit, readinessRollup } from '@/src/lib/workOrderSections';
+import { quantitiesByUnit, readinessCountsFromRollup, readinessRollup } from '@/src/lib/workOrderSections';
 import { useSectionRefusal } from './useSectionRefusal';
 import { formatTableMoney } from '@/src/lib/format';
 import { SectionFormModal } from './SectionFormModal';
@@ -41,10 +41,12 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
   const { realRole, effectiveRole } = useEffectiveRole();
   const userId = useAuth().currentUser?.id ?? null;
   const roll = useWorkOrderSectionRollup(workOrder.id);
-  // An empty roll-up has no sections to summarize; do not read unused readiness counts.
+  // #3249: the readiness counts are the live sections of this same roll-up — the view they used to read aggregates the
+  // same rows — so the page reads the sections once. No section means no counts (as the view answers no row).
+  const counts = useMemo(() => readinessCountsFromRollup(roll.data ?? []), [roll.data]);
   const hasSections = (roll.data ?? []).some((section) => section.sectionId !== null);
-  const counts = useWorkOrderSectionReadiness(hasSections ? workOrder.id : undefined);
-  const progress = useWorkOrderSectionProgress(workOrder.id);
+  // Validated quantities are the sections' own measure: an order with no section shows none, so it reads none.
+  const progress = useWorkOrderSectionProgress(hasSections ? workOrder.id : undefined);
   const setReadiness = useSetSectionReadiness(workOrder.id);
   const archive = useArchiveSection(workOrder.id);
   const remove = useDeleteSection(workOrder.id);
@@ -83,7 +85,7 @@ export const SectionsSection: React.FC<Props> = ({ workOrder }) => {
     return () => { live = false; };
   }, [loadProfiles, needsNames]);
   const hasArchived = sections.some((r) => r.archivedAt !== null);
-  const summary = readinessRollup(counts.data);
+  const summary = readinessRollup(counts);
   const showPlan = rows.some((r) => r.directBudget !== null || r.indirectBudget !== null);
   const sectionWord = terms.section.toLowerCase();
   const vars = { section: sectionWord, sections: terms.sections.toLowerCase() };

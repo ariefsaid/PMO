@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -326,8 +326,45 @@ function printHumanSummary(result) {
   console.log(`Timing audit: complete=${result.complete} executed=${result.counts.executed} skipped=${result.counts.skipped} warnings=${result.counts.warnings} failures=${result.counts.failures}`);
 }
 
+const mKey = m => `${m.file}:${m.project}:${m.suite} > ${m.test}`;
+
+// Tests that got slower than the baseline summary by more than `threshold` and now use >= 50% of
+// their timeout (warn only). Baseline = a previous run's --summary JSON.
+export function growth(measurements, baseline, threshold = 0.3) {
+  const was = new Map((baseline?.measurements ?? []).filter(m => m.attempt === undefined || m.attempt === 1).map(m => [mKey(m), m.durationMs]));
+  return measurements
+    .filter(m => m.attempt === 1 && was.get(mKey(m)) > 0 && m.durationMs > was.get(mKey(m)) * (1 + threshold) && m.durationMs >= m.timeoutMs * 0.5)
+    .map(m => ({ ...m, was: was.get(mKey(m)) }));
+}
+
+export function markdown(result, grown = []) {
+  const s = ms => `${(ms / 1000).toFixed(1)} s`;
+  const rows = result.measurements.filter(m => m.classification !== 'pass').sort((a, b) => b.utilization - a.utilization);
+  const out = ['### E2E timing budget', '', `executed ${result.counts.executed}, warnings ${result.counts.warnings}, failures ${result.counts.failures}`];
+  if (rows.length) {
+    out.push('', '| level | test | status | duration | timeout | share |', '|---|---|---|---|---|---|');
+    for (const m of rows) out.push(`| ${m.classification === 'warning' ? 'WARN' : 'FAIL'} | ${m.file}:${m.line} ${m.test} | ${m.status} | ${s(m.durationMs)} | ${s(m.timeoutMs)} | ${(m.utilization * 100).toFixed(0)}% |`);
+  }
+  if (grown.length) {
+    out.push('', 'Grew > 30% against the baseline (warn only):', '', '| test | was | now |', '|---|---|---|');
+    for (const m of grown) out.push(`| ${m.file}:${m.line} ${m.test} | ${s(m.was)} | ${s(m.durationMs)} |`);
+  }
+  return `${out.join('\n')}\n`;
+}
+
+function downloadedReports(dir) {
+  const found = [];
+  for (const name of readdirSync(dir)) {
+    const p = path.join(dir, name);
+    if (statSync(p).isDirectory()) found.push(...downloadedReports(p));
+    else if (/^pw-.*\.json$/.test(name) && !/list/.test(name)) found.push(p);
+  }
+  return found;
+}
+
 function usage() {
-  console.error('usage: node scripts/check-e2e-time-budget.mjs --summary <output> <chromium.json> [serial.json ...]');
+  console.error('usage: node scripts/check-e2e-time-budget.mjs --summary <output> [--markdown <file>] [--baseline <prev-summary.json>] <chromium.json> [serial.json ...]');
+  console.error('       node scripts/check-e2e-time-budget.mjs --run <github-run-id>   # downloads that run\'s reports with gh');
   console.error('       node scripts/check-e2e-time-budget.mjs --self-test');
 }
 
@@ -342,10 +379,33 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   let summaryPath;
+  let markdownPath;
+  let baselinePath;
   const reports = [];
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--summary') {
+    if (arg === '--markdown' || arg === '--baseline') {
+      if (index + 1 >= argv.length || argv[index + 1].startsWith('--')) {
+        usage();
+        return 2;
+      }
+      if (arg === '--markdown') markdownPath = argv[index + 1]; else baselinePath = argv[index + 1];
+      index += 1;
+    } else if (arg === '--run') {
+      if (!/^\d+$/.test(argv[index + 1] ?? '')) {
+        usage();
+        return 2;
+      }
+      const dir = mkdtempSync(path.join(tmpdir(), 'time-budget-'));
+      const gh = spawnSync('gh', ['run', 'download', argv[index + 1], '-D', dir, '-p', 'browser-chromium-*', '-p', 'integration-e2e-reports-*'], { stdio: 'inherit' });
+      if (gh.status !== 0) {
+        console.error('ERROR code=gh-download-failed');
+        return 1;
+      }
+      reports.push(...downloadedReports(dir));
+      summaryPath ??= path.join(dir, 'time-budget-summary.json');
+      index += 1;
+    } else if (arg === '--summary') {
       if (summaryPath !== undefined || index + 1 >= argv.length || argv[index + 1].startsWith('--')) {
         usage();
         return 2;
@@ -389,6 +449,14 @@ export async function main(argv = process.argv.slice(2)) {
     return 1;
   }
   printHumanSummary(result);
+  let baseline;
+  if (baselinePath) {
+    try { baseline = JSON.parse(readFileSync(baselinePath, 'utf8')); } catch { console.error('ERROR code=baseline-unreadable'); }
+  }
+  const grown = growth(result.measurements, baseline);
+  for (const m of grown) console.log(`GROWTH ${m.file}:${m.line} | ${m.test} | ${m.was}ms -> ${m.durationMs}ms (timeout ${m.timeoutMs}ms)`);
+  // ponytail: summary output is informational; a failed write never changes the audit's exit code.
+  if (markdownPath) { try { appendFileSync(markdownPath, markdown(result, grown)); } catch { console.error('ERROR code=markdown-write-failed'); } }
   return result.ok ? 0 : 1;
 }
 
@@ -804,6 +872,12 @@ function runSelfTest() {
     const retrySummary = JSON.parse(readFileSync(retrySummaryPath, 'utf8'));
     check(retryCli.status === 1 && retrySummary.measurements.length === 2, 'CLI preserves failed attempt before later pass');
 
+    const grownNow = growth([{ file: 'a', project: 'c', suite: 's', test: 't', attempt: 1, durationMs: 600, timeoutMs: 1000 }], { measurements: [{ file: 'a', project: 'c', suite: 's', test: 't', attempt: 1, durationMs: 400 }] });
+    check(grownNow.length === 1 && growth([{ file: 'a', project: 'c', suite: 's', test: 't', attempt: 1, durationMs: 500, timeoutMs: 1000 }], { measurements: [{ file: 'a', project: 'c', suite: 's', test: 't', attempt: 1, durationMs: 400 }] }).length === 0, 'growth over 30% listed, under it quiet');
+    check(growth([{ file: 'a', project: 'c', suite: 's', test: 't', attempt: 1, durationMs: 600, timeoutMs: 1000 }], { measurements: [{ file: 'a', project: 'c', suite: 's', test: 't', attempt: 1, durationMs: 400 }] }, Infinity).length === 0, 'mutation: a disabled growth check lists nothing, so the check above bites');
+    const mdPath = path.join(tempDirectory, 'summary.md');
+    spawnSync(process.execPath, [script, '--summary', path.join(tempDirectory, 'md-summary.json'), '--markdown', mdPath, retryPath], { encoding: 'utf8' });
+    check(readFileSync(mdPath, 'utf8').includes('| FAIL |'), 'markdown summary lists the failing test');
     const noArgs = spawnSync(process.execPath, [script], { encoding: 'utf8' });
     const badFlag = spawnSync(process.execPath, [script, '--summary', summaryPath, '--unknown', validPath], { encoding: 'utf8' });
     const missingReports = spawnSync(process.execPath, [script, '--summary', summaryPath], { encoding: 'utf8' });

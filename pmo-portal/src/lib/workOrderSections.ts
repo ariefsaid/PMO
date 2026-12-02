@@ -85,6 +85,38 @@ export type ReadinessCounts = {
 
 export type ReadinessState = 'none' | 'all_ready' | 'blocked' | 'in_progress';
 
+/** A section as the page's roll-up read already reports it, for the readiness counts (#3249). */
+export interface ReadinessRollupRow {
+  /** null = the unsectioned remainder, which is not a section. */
+  sectionId: string | null;
+  archivedAt: string | null;
+  readiness: string | null;
+}
+
+/**
+ * #3249: the counts the `work_order_section_readiness` view aggregates, taken from the roll-up the page ALREADY holds.
+ * The view counts the LIVE sections of `work_order_sections` (`archived_at is null`) per readiness, and the roll-up
+ * carries every one of them — archived included — with its readiness. Same table, same RLS, same rows, so the counts
+ * are the same by construction; one read feeds both instead of two. Null when the work order has no live section,
+ * exactly as the view answers no row.
+ */
+export function readinessCountsFromRollup(rows: readonly ReadinessRollupRow[]): ReadinessCounts | null {
+  let live = 0;
+  let notReady = 0;
+  let ready = 0;
+  let blocked = 0;
+  for (const row of rows) {
+    if (row.sectionId === null || row.archivedAt !== null) continue;
+    live += 1;
+    if (row.readiness === 'ready') ready += 1;
+    else if (row.readiness === 'blocked') blocked += 1;
+    // `readiness` is NOT NULL with a 'not_ready' default and a CHECK over the three values, so this is that value.
+    else notReady += 1;
+  }
+  if (live === 0) return null;
+  return { live_sections: live, not_ready: notReady, ready, blocked, all_ready: ready === live };
+}
+
 export interface ReadinessSummary {
   live: number;
   notReady: number;

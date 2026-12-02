@@ -61,6 +61,7 @@ table or job and on a stale entry. Decision cell starts with `purge, <N days|mon
 | `scheduled-report-tick` | keep: queues scheduled reports and purges its own 90-day-old rows (1227) |
 | `clickup-sweep-tick` | keep: trigger only, stores no rows |
 | `clickup-webhook-worker-tick` | keep: trigger only, stores no rows |
+| `ops-metrics-tick` | keep: trigger only, stores no rows (2955) |
 | `erpnext-sweep-tick` | keep: trigger only, stores no rows |
 | `odoo-sweep-tick` | keep: trigger only, stores no rows |
 | `m365-pkce-sweep` | keep: trigger only, stores no rows |

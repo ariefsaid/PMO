@@ -310,6 +310,36 @@ describe('ChecklistPart', () => {
     expect(screen.queryByRole('button', { name: 'Answer all yes' })).not.toBeInTheDocument();
   });
 
+  it('#3127 All yes shows its pending state and refuses clicks while an answer is in flight', async () => {
+    const user = userEvent.setup();
+    h.m.answerChecklist.isPending = true;
+    try {
+      view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'Harnesses inspected', position: 1, answer: null, note: null }] }} editable />);
+      const button = screen.getByRole('button', { name: 'Answer all yes' });
+      expect(button).toBeDisabled();
+      await user.click(button);
+      expect(h.m.answerChecklist.mutateAsync).not.toHaveBeenCalled();
+    } finally {
+      h.m.answerChecklist.isPending = false;
+    }
+  });
+
+  it('#3127 All yes answers one question at a time and reports every failure as ONE summary sentence', async () => {
+    const user = userEvent.setup();
+    h.m.answerChecklist.mutateAsync.mockRejectedValue(new Error('boom'));
+    const checklist = [
+      { id: 'c1', label: 'Harnesses inspected', position: 1, answer: null, note: null },
+      { id: 'c2', label: 'Permits displayed', position: 2, answer: null, note: null },
+    ];
+    view(<ChecklistPart detail={{ ...base, checklist }} editable />);
+    await user.click(screen.getByRole('button', { name: 'Answer all yes' }));
+    // the fan-out is sequential: the second answer starts only after the first settled
+    await waitFor(() => expect(h.m.answerChecklist.mutateAsync).toHaveBeenCalledTimes(2));
+    // ONE summary toast (its sentence renders visually and in the assertive mirror region), never one per failed answer
+    expect(await screen.findAllByText('Could not answer 2 questions. Try again.')).toHaveLength(2);
+    expect(screen.queryByText('Update failed')).not.toBeInTheDocument();
+  });
+
   it('offers a note once the answer is no, and commits it on blur', async () => {
     const user = userEvent.setup();
     view(<ChecklistPart detail={{ ...base, checklist: [{ id: 'c1', label: 'Harnesses inspected', position: 1, answer: 'no', note: null }] }} editable />);

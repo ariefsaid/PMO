@@ -37,12 +37,6 @@ const ODOO_BED_RESTORE = 'Run under the Odoo and DB locks with the Odoo bed up a
 
 export const ALLOWED_SKIPS = [
   {
-    file: 'AC-IMP-CYCLE-001-procurement-cycle-import.spec.ts',
-    reason: 'Known app bug #3311: a row click right after the cycle import often opens no panel (owner shipped v0.49.0 with it parked, 2026-12-02).',
-    restore: 'Fix #3311, change test.fixme back to test and delete this entry.',
-    verified: '2026-12-02',
-  },
-  {
     file: 'AC-LEG-024-mobile-account-menu.spec.ts',
     reason: 'owner hid legal links from the account menu 2026-10-30',
     restore: 'Unhide the Terms and Privacy links in the account menu.',

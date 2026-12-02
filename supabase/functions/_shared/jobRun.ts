@@ -1,7 +1,7 @@
 import { emitServerEvent } from './posthogServer.ts';
 import { beginServerRun, type ServerRunTrace } from './serverTelemetry.ts';
 
-export const JOB_NAMES = ['erpnext-sweep', 'clickup-sweep', 'clickup-webhook-worker', 'agent-dispatch', 'telegram-notify', 'odoo-sweep'] as const;
+export const JOB_NAMES = ['erpnext-sweep', 'clickup-sweep', 'clickup-webhook-worker', 'agent-dispatch', 'telegram-notify', 'odoo-sweep', 'ops-metrics'] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
 export interface JobSummary {

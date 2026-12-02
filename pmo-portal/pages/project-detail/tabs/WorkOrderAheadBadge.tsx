@@ -30,13 +30,19 @@ export const WorkOrderAlertCountsProvider: React.FC<{ workOrderIds: string[]; ch
   return Boolean(auth) && Boolean(queries) ? <ProviderInner workOrderIds={workOrderIds}>{children}</ProviderInner> : <>{children}</>;
 };
 
-interface Props { workOrderId: string; onOpen?: () => void; href?: string }
-const Inner: React.FC<Props> = ({ workOrderId, onOpen, href }) => {
+interface Props {
+  workOrderId: string;
+  onOpen?: () => void;
+  href?: string;
+  /** The count a caller already holds (the work-order record carries it, #3249): given, no read is made. */
+  alertCount?: number;
+}
+const Inner: React.FC<Props> = ({ workOrderId, onOpen, href, alertCount }) => {
   const { t } = useTranslation('stock');
   const ownership = useSyncExternalStore(subscribeOwnershipCache, () => isOwnershipCacheSynced() ? routeDomainWrite('inventory') : 'unknown');
   const batched = useContext(AlertCountsContext);
-  const q = useWorkOrderMaterialAlertCount(workOrderId, ownership === 'pmo' && batched === null);
-  const count = batched ? batched[workOrderId] ?? 0 : q.data?.itemCount ?? 0;
+  const q = useWorkOrderMaterialAlertCount(workOrderId, alertCount === undefined && ownership === 'pmo' && batched === null);
+  const count = alertCount ?? (batched ? batched[workOrderId] ?? 0 : q.data?.itemCount ?? 0);
   if (ownership !== 'pmo' || count === 0) return null;
   const label = `${t('siteWork.materialProgress.alert.badge', { count })}. ${t('siteWork.materialProgress.alert.badgeHint')}`;
   const pill = <StatusPill variant="warn">{t('siteWork.materialProgress.alert.badge', { count })}</StatusPill>;
@@ -46,7 +52,7 @@ const Inner: React.FC<Props> = ({ workOrderId, onOpen, href }) => {
     : <button type="button" data-testid={`wo-ahead-badge-${workOrderId}`} onClick={onOpen} aria-label={label} title={t('siteWork.materialProgress.alert.badgeHint')} className={cls}>{pill}</button>;
 };
 
-export const WorkOrderAheadBadge: React.FC<Props> = ({ workOrderId, onOpen, href }) => {
+export const WorkOrderAheadBadge: React.FC<Props> = ({ workOrderId, onOpen, href, alertCount }) => {
   const auth = useContext(AuthContext);
-  return auth ? <Inner workOrderId={workOrderId} onOpen={onOpen} href={href} /> : null;
+  return auth ? <Inner workOrderId={workOrderId} onOpen={onOpen} href={href} alertCount={alertCount} /> : null;
 };

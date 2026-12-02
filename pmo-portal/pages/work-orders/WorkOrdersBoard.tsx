@@ -33,7 +33,7 @@ const FILTER_KEYS = ['q', 'status', 'project', 'discipline'] as const;
 /** Direct cost above its planned budget: the work-order page's own variance rule. */
 const isOver = (r: DashboardRow) => Boolean(r.cost) && planVariance(r.cost!.plan, r.cost!.direct).state === 'over';
 
-export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId }) => {
+export const WorkOrdersBoard: React.FC<{ projectId?: string; projectManagerId?: string | null }> = ({ projectId, projectManagerId }) => {
   const { t } = useTranslation('workOrders');
   const { t: ts } = useTranslation();
   const terms = useTerms();
@@ -255,7 +255,9 @@ export const WorkOrdersBoard: React.FC<{ projectId?: string }> = ({ projectId })
       {creating && projectChoices.data && (
         <NewWorkOrderModal projects={projectChoices.data} projectId={projectId ?? undefined} onClose={() => setCreating(false)} />
       )}
-      {(projectId || values.project) && <WorkOrderProjectPanels projectId={projectId ?? values.project} />}
+      {(projectId || values.project) && (
+        <WorkOrderProjectPanels projectId={projectId ?? values.project} projectManagerId={projectManagerId ?? null} />
+      )}
     </ListPage>
   );
 };

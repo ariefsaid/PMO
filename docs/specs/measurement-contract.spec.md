@@ -75,7 +75,7 @@ PostHog alone, without asking a builder to re-derive it.**
 
 | Term | Meaning |
 |---|---|
-| **Nav group** | Top sidebar grouping per #3277: Delivery, Sales, Finance, My work (+ Administration, Auth). A grouping, never a route segment. |
+| **Nav group** | Top sidebar grouping per #3277: Delivery, Sales, Finance, My work, HR (+ Administration, Auth). A grouping, never a route segment. |
 | **Module** | One kind of work with all its pages (Projects, SPK, Stock, Equipment…). Can be switched off per organisation (entitlement). One module per route. |
 | **Page type** | `list`, `record`, `form`, `dashboard` — all at one level (#3277). |
 | **Section** | A part of a page with its own address (a tab is a section). Published as the existing safe `tab_id` token (`SAFE_TAB_ID`). |
@@ -100,7 +100,7 @@ columns:
 | `segments` | string list | App.tsx's path segments verbatim; `:id`-shaped segments are params. |
 | `route` | string | The published pattern, built from the canonical shapes (§5). |
 | `module` | enum token | One of the shipped modules (lowercase, `[a-z-]`); `auth`, `dashboard`, `administration`, `views` are modules too. Never `unknown` for a served route. |
-| `nav_group` | enum | `delivery` \| `sales` \| `finance` \| `my-work` \| `administration` \| `auth`. |
+| `nav_group` | enum | `delivery` \| `sales` \| `finance` \| `my-work` \| `hr` \| `administration` \| `auth`. |
 | `page_type` | enum | `list` \| `record` \| `form` \| `dashboard`. |
 | `sections` | token list | Route-addressed sections (tabs), each matching `SAFE_TAB_ID`; empty when the route has none. |
 | `default_scope` | token | The scope the route opens with (`all`, `project`, `spk`, …). |
@@ -277,23 +277,29 @@ their own products/allowances, not the navigation budget; their sizing lives in
 ## 11. The availability-oracle slot (for the probe worker, #3306)
 
 **AV-1.** The app's own signals cannot prove availability (a browser that cannot reach the app
-cannot report it). Availability is an **external probe's** verdict. The decision draft fixes the
-runner (a GitHub Actions workflow in this repo, cadence **every 10 minutes**, per-request timeout
-10 s) and the event contract this spec adopts: one `probe_run` per run via the capture API with
-the project token — `check` (`fe`/`api`/`journey`), `ok`, `duration_ms`, `status_code`, `release`
-(from the deployed version string), `location` (`github-actions`), `error_code` — never a URL
-with ids, never a credential, never page text. The journey check is read-only (a synthetic,
-least-privilege identity; no writes of any kind; if the owner refuses the identity, the fallback
-is unauthenticated fe/api checks and the runbook says plainly that sign-in and data-read health
-are then unverified).
+cannot report it). Availability is an **external probe's** verdict. Per the 2026-12-01 owner
+ruling (#3306, `docs/specs/ph-availability-probe.spec.md`), the runner is a **Cloudflare Worker**
+(`workers/availability-probe/`, cron `*/15 * * * *` — **every 15 minutes**, per-request timeout
+10 s; overriding the earlier 10-minute GitHub Actions draft). Each run emits four `probe_run`
+events via the capture API (`/i/v0/e/`) with the project token — three per-check events
+(`check`: `fe`/`api`/`journey`) plus one aggregate (`check`: `run`, `failed_checks`: 0–3) —
+carrying `ok`, `duration_ms`, `status_code`, `release` (`api` only, from the deployed health
+version string), `location` (`cloudflare-worker`, or `test-box`/`local` in acceptance runs),
+`environment`, `run_id`, and `error_code`, with synthetic distinct id `probe:availability` and
+`$process_person_profile: false` — never a URL with ids, never a credential, never page text.
+The journey check is read-only (a synthetic, least-privilege identity; no writes of any kind; if
+the owner refuses the identity, the fallback is unauthenticated fe/api checks and the runbook
+says plainly that sign-in and data-read health are then unverified).
 
-**AV-2 (staleness).** At the 10-minute cadence the probe is **stale when fewer than 6 runs have
-arrived in the last hour** — the workflow silently stopping is the single most dangerous failure
-(a dead probe otherwise reads as "all healthy"). The journey-failure condition is expressed in
-the query as repeated failure (3 consecutive runs, or ≥ 2 failures in 3 runs) so a single blip
-never pages. Stale and repeated-failure compose **one** alert slot (§12 slot 3). When PostHog
-itself is down, the probe must not try to record that through PostHog — the workflow's own red
-run (GitHub notifies watchers) is the loud path.
+**AV-2 (staleness).** At the 15-minute Cloudflare Worker cadence the probe is **stale when fewer
+than 1 aggregate `check = 'run'` event has arrived in the last 35 minutes** (2 missed cron
+periods + 5-minute ingestion-lag margin, tolerating Cloudflare's documented missed invocations)
+— the worker silently stopping is the single most dangerous failure (a dead probe otherwise reads
+as "all healthy"). The repeated-failure condition evaluates the latest 3 aggregate `check = 'run'`
+events and fires only when **3 consecutive runs fail** so a single blip never pages. Stale and
+repeated-failure compose **one** alert slot (§12 slot 3). When PostHog itself is down, the probe
+must not try to record that through PostHog — the Worker calls the independent Telegram
+notification path directly (existing approved bot, ADR-0047).
 
 **AV-3 (not a customer promise).** Probe results, ratios and staleness alarms are internal
 measurement (#3301 boundary — see `posthog-flags-and-provisioning.spec.md` §8).
@@ -315,7 +321,7 @@ expressing "sustained" inside the query window) so the budget stretches:
 |---|---|---|---|
 | 1 | Background job missing **or** failed **or** org errors (one composite, any-row SQL) | `job_run` (#1532 S3) | missing run per cadence window; failed > 0; `org_error_count > 0` |
 | 2 | Money push failed / held / quarantined (one composite) | `erp_push_outcome` (#1532 S4) | failed > 0; held > 0; quarantine (ERP outage) in the four money domains |
-| 3 | Probe stale or repeatedly failed (one composite) | `probe_run` (§11) | stale (< 6 runs/h); journey failure 3-in-3 |
+| 3 | Probe stale or repeatedly failed (one composite) | `probe_run` (§11) | stale (< 1 aggregate run / 35 min); 3 consecutive failed runs |
 | 4 | Sustained capacity (one composite over the metrics table) | DB/capacity relay (#3304) | 30-min average breach of a whitelisted series, threshold set after 7 days of data |
 | 5 | Slow page opens | `route_first_data` | opens over 10 s > 5 in the hour (attribution branch's printed recipe) |
 
@@ -335,9 +341,9 @@ a silent false signal — runbook posture, applies to all five).
 
 - **N=30** minimum completed samples for percentile claims (CP-4); **10 opens/week** low-volume
   route cutoff; **≥ 90%** release-share for any before/after claim (CP-5).
-- Probe staleness **< 6 runs/hour** at the 10-minute Actions cadence (AV-2), with repeated
-  journey failure = 3 consecutive runs or ≥ 2 in 3 — adopted from the decision draft, not invented
-  here; revisit only with the cadence.
+- Probe staleness **< 1 aggregate run in 35 minutes** at the 15-minute Cloudflare Worker cadence
+  (AV-2, #3306 owner ruling 2026-12-01), with repeated failure = 3 consecutive failed aggregate
+  runs; revisit only with the cadence.
 - Slow-open alert threshold **> 5 opens over 10 s per hour** (from the attribution branch's
   printed recipe; revisit after 7 days of live data, like every threshold here).
 - `'/unknown'` share threshold **< 5%** of `app_route_viewed` over a trailing week (AC-MC-002);
@@ -384,10 +390,12 @@ a silent false signal — runbook posture, applies to all five).
 **Volume, probe, alerts**
 - **FR-MC-011** — When any contract consumer proposes a new event name, the provisioning gate
   shall reject it unless its per-navigation cost is declared and the daily quota check covers it.
-- **FR-MC-012** — Where the availability probe emits, when fewer than 6 `probe_run` events have
-  arrived in the last hour, the contract's staleness condition shall hold (AV-2), and repeated
-  journey failure shall mean 3 consecutive runs or ≥ 2 in 3; the probe family stays the only
-  availability oracle, and a PostHog outage is never reported through PostHog itself.
+- **FR-MC-012** — Where the availability probe emits on its 15-minute Cloudflare Worker cron
+  (#3306), when fewer than 1 aggregate `probe_run` (`check = 'run'`) event has arrived in the
+  last 35 minutes, the contract's staleness condition shall hold (AV-2), and repeated failure
+  shall mean 3 consecutive failed aggregate runs; the probe family stays the only availability
+  oracle, and a PostHog outage is reported via the Worker's independent Telegram path, never
+  through PostHog itself.
 - **FR-MC-013** — When alert provisioning would exceed the free-tier cap of 5 insight alerts,
   the system shall refuse with the count, names and the decision needed (AL-2).
 
@@ -447,10 +455,11 @@ what is provable without crossing their seams and files the rest as acceptance f
   shows release coverage, and the over-10 s alert (slot 5) is provisioned within the five-alert
   cap and fire-drilled once. Evidence recorded privately; runbook row filled. *(FR-MC-006,
   AL-1/2/3)*
-- **AC-MC-012 [O]** Given the availability probe on its 10-minute cadence, when a drill stops
-  probe emission for an hour (fewer than 6 `probe_run` events), then the staleness condition
-  fires on slot 3 and delivery is proven; a second drill (a deliberately broken journey URL,
-  3 consecutive failures) proves the repeated-failure condition; restoring the probe resolves
+- **AC-MC-012 [O]** Given the availability probe on its 15-minute Cloudflare Worker cron (#3306),
+  when a drill stops probe emission for 35+ minutes (0 aggregate `probe_run` events in the
+  35-minute window), then the staleness condition fires on slot 3 and delivery is proven; a
+  second drill (3 consecutive failed runs) proves the repeated-failure condition; a third drill
+  (PostHog ingestion blocked) proves the independent Telegram path; restoring the probe resolves
   nothing automatically (insight alerts carry no resolved payload) and the drill records the
   receiver's auto-resolve behaviour. *(FR-MC-012, AL-3 — drill owned by the probe slice +
   operator)*

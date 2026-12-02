@@ -42,8 +42,7 @@ it('#3063 starts the record, allocation and contract-line reads together in the 
   expect(reads.wo).toHaveBeenCalledTimes(1);
   expect(reads.allocations).toHaveBeenCalledTimes(1);
   expect(reads.boq).not.toHaveBeenCalled();
-  // the project-scoped reads wait for the record that names the project — they are not dropped either
-  expect(reads.project).not.toHaveBeenCalled();
+  // the BAST list waits for the record that names the project — it is not dropped either
   expect(reads.acceptances).not.toHaveBeenCalled();
 });
 
@@ -52,22 +51,25 @@ it('seeds the cache keys the page hooks subscribe to (record, allocations, this 
   preloadWorkOrder(qc, 'org', 'w1');
   await vi.waitFor(() => expect(qc.getQueryData(workOrderQuery('org', 'w1').queryKey)).toEqual({ id: 'w1', project_id: 'p1' }));
   expect(qc.getQueryData(workOrderBoqQuery('org', 'w1').queryKey)).toEqual({ allocations: [], boq: [] });
-  await vi.waitFor(() => expect(reads.project).toHaveBeenCalledTimes(1));
   await vi.waitFor(() => expect(qc.getQueryData(workOrderAcceptancesQuery('org', 'p1', 'w1').queryKey)).toEqual([]));
 });
 
-it('#3063 starts the project row and the BAST list the moment the record names the project, together', async () => {
+it('#3063 starts the BAST list the moment the record names the project', async () => {
   const qc = client();
   let resolveWo: (row: unknown) => void = () => undefined;
   reads.wo.mockImplementation(() => new Promise((resolve) => { resolveWo = resolve; }));
   preloadWorkOrder(qc, 'org', 'w1');
-  expect(reads.project).not.toHaveBeenCalled();
   expect(reads.acceptances).not.toHaveBeenCalled();
   resolveWo({ id: 'w1', project_id: 'p1' });
-  await vi.waitFor(() => expect(reads.project).toHaveBeenCalledTimes(1));
-  expect(reads.acceptances).toHaveBeenCalledTimes(1);
-  expect(reads.project).toHaveBeenCalledWith('p1');
+  await vi.waitFor(() => expect(reads.acceptances).toHaveBeenCalledTimes(1));
   expect(reads.acceptances).toHaveBeenCalledWith('p1', 'w1');
+});
+
+it('#3249 the route never reads the project row on its own: the record read carries it', async () => {
+  const qc = client();
+  preloadWorkOrder(qc, 'org', 'w1');
+  await vi.waitFor(() => expect(reads.acceptances).toHaveBeenCalledTimes(1));
+  expect(reads.project).not.toHaveBeenCalled();
 });
 
 it('a record that resolves unreadable (null) starts no project read', async () => {
@@ -93,12 +95,12 @@ it('a failed record read leaves the project reads to the mounted queries instead
 it('a second navigation to the same order re-requests nothing the first navigation already read', async () => {
   const qc = client();
   preloadWorkOrder(qc, 'org', 'w1');
-  await vi.waitFor(() => expect(reads.project).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(reads.acceptances).toHaveBeenCalledTimes(1));
   preloadWorkOrder(qc, 'org', 'w1');
   await new Promise((r) => setTimeout(r, 20));
   expect(reads.wo).toHaveBeenCalledTimes(1);
   expect(reads.allocations).toHaveBeenCalledTimes(1);
   expect(reads.boq).not.toHaveBeenCalled();
-  expect(reads.project).toHaveBeenCalledTimes(1);
+  expect(reads.project).not.toHaveBeenCalled();
   expect(reads.acceptances).toHaveBeenCalledTimes(1);
 });

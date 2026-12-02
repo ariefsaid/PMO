@@ -69,6 +69,7 @@ import { useReturnNavigate } from '@/src/hooks/useListReturn';
 import { lazyWithPreload } from '@/src/lib/lazyWithPreload';
 import { preloadNamespaces } from '@/src/lib/i18n';
 import { preloadMinutesEditor } from '@/src/components/meetings/minutesEditorChunk';
+import { preloadAdministrationSection } from './pages/admin/panels';
 import { PROJECT_TAB_CHUNKS } from './pages/project-detail/lazyProjectChunks';
 // A2 (ADR-0040): AssistantPanel + provider + hotkey — flag-gated, absent when off.
 import { AgentRuntimeProvider } from '@/src/lib/agent/runtime/AgentRuntimeProvider';
@@ -257,6 +258,11 @@ interface PreloadRule {
   path: string;
   chunks: PreloadableRouteChunk[];
   namespaces?: readonly string[];
+  /**
+   * Path-only code to start with the route's chunks. Unlike `data` it needs no signed-in context, so it
+   * fires on the very first navigation — the point for a chunk that depends on a URL segment (#3243).
+   */
+  preload?: (params: Readonly<Record<string, string | undefined>>) => void;
   data?: (params: Readonly<Record<string, string | undefined>>, context: RouteDataContext, search: URLSearchParams) => void;
 }
 
@@ -376,8 +382,10 @@ const PRELOAD_RULES: PreloadRule[] = [
   { path: '/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
   { path: '/administration/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration'] },
   { path: '/administration/all-settings', chunks: [AllSettingsPage] },
-  { path: '/administration/scheduled-reports', chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
-  { path: '/administration/:section', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks'] },
+  // #3243: the section's panel is its own chunk, so the URL starts BOTH downloads here rather than the
+  // panel's one render after the shell — a cold open fetches shell and panel together.
+  { path: '/administration/scheduled-reports', preload: () => { preloadAdministrationSection('scheduled-reports'); }, chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
+  { path: '/administration/:section', preload: ({ section }) => { preloadAdministrationSection(section); }, chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks'] },
   { path: '/administration', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
   { path: '/finance', chunks: [FinanceHubPage], namespaces: ['finance', 'financeHub'] },
   { path: '/finance/receivables', chunks: [ReceivablesPage], namespaces: ['finance', 'financeHub', 'commonPages'] },
@@ -473,10 +481,11 @@ export function preloadForPath(pathname: string, context?: RouteDataContext): vo
   if (!rule) return;
   if (rule.namespaces?.length) void preloadNamespaces(rule.namespaces);
   for (const chunk of rule.chunks) void chunk.preload();
-  if (context && rule.data) {
-    const match = matchPath(rule.path, normalizePath(pathname));
+  const match = matchPath(rule.path, normalizePath(pathname));
+  if (match && rule.preload) rule.preload(match.params);
+  if (match && context && rule.data) {
     const [, search] = pathname.split('#', 1)[0].split('?', 2);
-    if (match) rule.data(match.params, context, new URLSearchParams(search));
+    rule.data(match.params, context, new URLSearchParams(search));
   }
 }
 
