@@ -188,7 +188,7 @@ self_test() {
     # Capture output and status separately: the shim exits 1 when it blocks (correctly!), and
     # pipefail would turn the probe pipeline false on that honest exit regardless of the match.
     probe_rc=0
-    probe_out=$(zsh -l -c 'pkill -f definitely-not-a-real-process-0123456789' 2>&1) || probe_rc=$?
+    probe_out=$(ORCA_AGENT_SESSION_ID=agent-shim-proof zsh -l -c 'pkill -f definitely-not-a-real-process-0123456789' 2>&1) || probe_rc=$?
     if [ "$probe_rc" -ne 0 ] && printf '%s' "$probe_out" | grep -i blocked >/dev/null; then
       pass "fresh zsh -l with ORCA_AGENT_SESSION_ID blocks name-based pkill"
     else
