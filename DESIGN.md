@@ -247,7 +247,7 @@ Job-text floor: 14px. Micro: chart ticks, count badges, shortcuts, timestamps an
 | `--space-content-inset` | 16px |
 | `--panel-inset` / `--space-panel-gap` | 16px / 16px |
 | `--space-section` / `--space-group` | 24px / 16px |
-| `--rail-w` / `--header-h` | 256px / 56px |
+| `--rail-w` / `--header-h` | 256px / 56px; rail rows 32px with 16px icons (44px on touch screens) |
 | `--drawer-width` / `--drawer-body-inset` | 448px / 16px |
 | Coarse-pointer hit target | 44px minimum |
 
