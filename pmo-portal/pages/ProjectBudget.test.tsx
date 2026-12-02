@@ -340,34 +340,30 @@ afterEach(() => resetActiveLocale());
 // Core states (AC-726, NFR-BV-UI-001)
 // ---------------------------------------------------------------------------
 describe('ProjectBudget Bahasa confirmation copy (BU-2)', () => {
-  it('renders all six confirmation descriptions in Bahasa in an id locale session', async () => {
+  it.each([
+    { kind: 'create', versions: [], trigger: /Buat anggaran/i, fill: true, confirm: /^Buat$/i, body: 'Ini membuat versi anggaran Draf baru bernama' },
+    { kind: 'activate', versions: [draftVersion], trigger: /Activate v2|Aktifkan v2/i, confirm: /Aktifkan versi/i, body: 'Ini menjadikan Draft v2 (v2) sebagai anggaran aktif' },
+    { kind: 'clone', versions: [activeVersion], trigger: /Perbarui anggaran/i, confirm: /Salin versi/i, body: 'Ini menyalin Version 1 (v1) menjadi Draf baru' },
+    { kind: 'archive', versions: [activeVersion], trigger: /Arsipkan/i, confirm: /Arsipkan versi/i, body: 'Ini menonaktifkan Version 1 (v1) sebagai anggaran aktif', openVersions: true, waitForArchiveInventory: true },
+    { kind: 'delete draft', versions: [draftVersion], trigger: /Hapus draf/i, confirm: /Hapus draf/i, body: 'Ini menghapus draf Draft v2 (v2) secara permanen', openVersions: true },
+    { kind: 'delete line', versions: [draftVersion], trigger: /Hapus item anggaran/i, confirm: /^Hapus$/i, body: 'Ini menghapus item anggaran dari draf secara permanen' },
+  ])('renders $kind confirmation description in Bahasa in an id locale session', async (scenario) => {
     await financeTestI18n.changeLanguage('id');
     roleState.realRole = 'Finance';
-    const cases = [
-      { versions: [], trigger: /Buat anggaran/i, fill: true, confirm: /^Buat$/i, body: 'Ini membuat versi anggaran Draf baru bernama' },
-      { versions: [draftVersion], trigger: /Activate v2|Aktifkan v2/i, confirm: /Aktifkan versi/i, body: 'Ini menjadikan Draft v2 (v2) sebagai anggaran aktif' },
-      { versions: [activeVersion], trigger: /Perbarui anggaran/i, confirm: /Salin versi/i, body: 'Ini menyalin Version 1 (v1) menjadi Draf baru' },
-      { versions: [activeVersion], trigger: /Arsipkan/i, confirm: /Arsipkan versi/i, body: 'Ini menonaktifkan Version 1 (v1) sebagai anggaran aktif', openVersions: true, waitForArchiveInventory: true },
-      { versions: [draftVersion], trigger: /Hapus draf/i, confirm: /Hapus draf/i, body: 'Ini menghapus draf Draft v2 (v2) secara permanen', openVersions: true },
-      { versions: [draftVersion], trigger: /Hapus item anggaran/i, confirm: /^Hapus$/i, body: 'Ini menghapus item anggaran dari draf secara permanen' },
-    ];
-    for (const scenario of cases) {
-      budgetState.data = 0;
-      versionsState.data = scenario.versions;
-      const view = renderPage();
-      if (scenario.fill) {
-        await userEvent.click(screen.getByRole('button', { name: scenario.trigger }));
-        await userEvent.type(screen.getByPlaceholderText(/nama versi/i), 'Anggaran baru');
-      } else {
-        if (scenario.openVersions) await userEvent.click(screen.getByRole('button', { name: /^(Manage versions|Kelola versi)$/i }));
-        await userEvent.click(screen.getByRole('button', { name: scenario.trigger }));
-      }
-      if (scenario.waitForArchiveInventory) await screen.findByRole('alertdialog');
-      if (scenario.fill) await userEvent.click(screen.getByRole('button', { name: scenario.confirm }));
-      const dialog = screen.queryByRole('dialog') ?? screen.getByRole('alertdialog');
-      expect(dialog).toHaveTextContent(scenario.body);
-      view.unmount();
+    budgetState.data = 0;
+    versionsState.data = scenario.versions;
+    renderPage();
+    if (scenario.fill) {
+      await userEvent.click(screen.getByRole('button', { name: scenario.trigger }));
+      await userEvent.type(screen.getByPlaceholderText(/nama versi/i), 'Anggaran baru');
+    } else {
+      if (scenario.openVersions) await userEvent.click(screen.getByRole('button', { name: /^(Manage versions|Kelola versi)$/i }));
+      await userEvent.click(screen.getByRole('button', { name: scenario.trigger }));
     }
+    if (scenario.waitForArchiveInventory) await screen.findByRole('alertdialog');
+    if (scenario.fill) await userEvent.click(screen.getByRole('button', { name: scenario.confirm }));
+    const dialog = screen.queryByRole('dialog') ?? screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent(scenario.body);
   });
 });
 
