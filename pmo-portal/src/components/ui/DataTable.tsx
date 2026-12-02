@@ -557,7 +557,6 @@ export function DataTable<Row>({
           columnSizing={columnSizing}
           onColumnSizingChange={onColumnSizingChange}
           persistColumnSizing={persistColumnSizing}
-          dense={compactRows}
           emptyMessage={listStateNode}
         />
       ) : isDesktop ? (

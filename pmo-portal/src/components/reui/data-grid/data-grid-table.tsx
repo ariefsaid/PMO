@@ -46,13 +46,11 @@ import { IconPlaceholder } from "@/src/components/shadcn/icon-placeholder"
 
 // Static spacing lookups; called once per cell, so they stay plain string
 // picks instead of runtime variant machinery.
-// pmo: restyled to DESIGN.md table tokens (cell inset, head height, row min height);
-// density changes the row height only, never the inset.
-const headerCellSpacingVariants = (_variant: { size?: "dense" | "default" }) =>
-  "px-[var(--table-cell-inset)]"
+const headerCellSpacingVariants = ({ size }: { size?: "dense" | "default" }) =>
+  size === "dense" ? "px-2 h-8" : "px-3"
 
 const bodyCellSpacingVariants = ({ size }: { size?: "dense" | "default" }) =>
-  size === "dense" ? "h-[var(--table-row-min-height)] px-[var(--table-cell-inset)] py-0.5" : "h-[var(--table-row-min-height)] px-[var(--table-cell-inset)] py-2"
+  size === "dense" ? "px-2 py-1.5" : "px-3 py-2"
 
 // The truncation wrapper used when cell selection is on: it consumes the
 // td padding with negative margins and restores it as its own, so its
@@ -64,11 +62,11 @@ const bodyCellTruncateWrapVariants = ({
   size?: "dense" | "default"
 }) =>
   size === "dense"
-    ? "-mx-[var(--table-cell-inset)] -my-0.5 truncate px-[var(--table-cell-inset)] py-0.5"
-    : "-mx-[var(--table-cell-inset)] -my-2 truncate px-[var(--table-cell-inset)] py-2"
+    ? "-mx-2 -my-1.5 truncate px-2 py-1.5"
+    : "-mx-3 -my-2 truncate px-3 py-2"
 
 const footerCellSpacingVariants = ({ size }: { size?: "dense" | "default" }) =>
-  size === "dense" ? "px-[var(--table-cell-inset)] py-0.5" : "px-[var(--table-cell-inset)] py-2"
+  size === "dense" ? "px-2 py-1.5" : "px-3 py-2"
 
 function getPinningStyles<TData extends object>(
   column: Column<DataGridFeatures, TData, unknown>
@@ -1099,7 +1097,7 @@ function DataGridTableBase({ children }: { children: ReactNode }) {
           : undefined
       }
       className={cn(
-        "text-foreground caption-bottom text-left align-middle text-control font-normal rtl:text-right",
+        "text-foreground caption-bottom text-left align-middle text-sm font-normal rtl:text-right",
         /* Opaque surfaces (pinned cells, the footer band, their premixed
            tints) read --data-grid-surface and fall back to --background;
            inside a Card that is the wrong token, so they follow --card. The
@@ -1462,10 +1460,10 @@ function DataGridTableHeadRowCell<TData extends object>({
         isLastStartPinned ? "start" : isFirstEndPinned ? "end" : undefined
       }
       className={cn(
-        "text-foreground relative h-[var(--table-head-height)] text-left align-middle text-control font-semibold rtl:text-right [&:has([role=checkbox])]:pe-0",
+        "text-foreground relative h-10 text-left align-middle font-medium rtl:text-right [&:has([role=checkbox])]:pe-0",
         headerCellSpacing,
         isBanded && "align-bottom",
-        props.tableLayout?.headerBackground && "bg-surface-table-head",
+        props.tableLayout?.headerBackground && "bg-muted",
         props.tableLayout?.cellBorder && "border-e",
         // Multi-level rows end on different columns, so each cell checks
         // its own last leaf instead of the row's last-child rule.
@@ -2014,7 +2012,7 @@ function DataGridTableBodyRowSkeleton({ children }: { children: ReactNode }) {
   return (
     <tr
       className={cn(
-        "hover:bg-surface-hover data-[state=selected]:bg-surface-selected",
+        "hover:bg-muted/40 data-[state=selected]:bg-muted/50",
         props.onRowClick && "cursor-pointer",
         !props.tableLayout?.stripped &&
           props.tableLayout?.rowBorder &&
@@ -2150,7 +2148,7 @@ function DataGridTableBodyRow<TData extends object>({
         context.props.onRowClick?.(row.original)
       }}
       className={cn(
-        "hover:bg-surface-hover data-[state=selected]:bg-surface-selected",
+        "hover:bg-muted/40 data-[state=selected]:bg-muted/50",
         /* With the pin affordance on, pinned cells hide scrolled content
            behind an OPAQUE background, which also hides the row's translucent
            hover and selected tints; they get the same tints premixed over the

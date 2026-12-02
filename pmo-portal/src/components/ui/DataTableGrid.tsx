@@ -11,7 +11,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { DataGrid, dataGridFeatures, type DataGridFeatures } from '@/src/components/reui/data-grid/data-grid';
 import type { DataGridI18nOverrides } from '@/src/components/reui/data-grid/data-grid-i18n';
-import { DataGridTable, DataGridTableRowExpand } from '@/src/components/reui/data-grid/data-grid-table';
+import { ChevronRightIcon } from 'lucide-react';
+import { DataGridTable } from '@/src/components/reui/data-grid/data-grid-table';
 import { DataGridColumnHeader } from '@/src/components/reui/data-grid/data-grid-column-header';
 import { cn } from './cn';
 import { RowMenu, type RowMenuItem } from './RowMenu';
@@ -162,6 +163,27 @@ export function DataTableGrid<Row>({
     onSortChange({ key: column?.sortKey ?? first.id, dir: first.desc ? 'desc' : 'asc' });
   };
 
+  // The hand-built table let the browser shrink columns toward their minimums so a list fits its
+  // scroller; fixed library widths do not. Until a person resizes, default widths shrink evenly
+  // toward each column's minimum to fit the scroller's measured width.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [available, setAvailable] = useState<number>();
+  useEffect(() => {
+    const element = scrollerRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setAvailable(element.clientWidth || undefined));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const fittedSize = useMemo(() => {
+    const base = columns.map((col) => columnDefaultSize(col) ?? 150);
+    const min = columns.map((col, index) => Math.min(base[index], columnMinSize(col) ?? 120));
+    const total = base.reduce((sum, size) => sum + size, 0) + (rowMenu ? 40 : 0);
+    const room = base.reduce((sum, size, index) => sum + size - min[index], 0);
+    const factor = available && total > available && room > 0 ? Math.min(1, (total - available) / room) : 0;
+    return new Map(columns.map((col, index) => [col.key, Math.floor(base[index] - (base[index] - min[index]) * factor)]));
+  }, [columns, rowMenu, available]);
+
   const gridColumns = useMemo<ColumnDef<DataGridFeatures, GridDatum<Row>>[]>(() => {
     const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
       const spoken = (typeof col.header === 'string' ? col.header : extractNodeText(col.header)).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
@@ -174,12 +196,13 @@ export function DataTableGrid<Row>({
         enableSorting: sortableColumn(col),
         enablePinning: colIndex === 0,
         enableResizing: true,
-        ...(columnDefaultSize(col) !== undefined ? { size: columnDefaultSize(col) } : {}),
+        size: fittedSize.get(col.key),
         minSize: columnMinSize(col) ?? 120,
         ...(columnMaxSize(col) !== undefined ? { maxSize: columnMaxSize(col) } : {}),
         meta: {
           headerTitle: title,
           headerAriaLabel: spoken || title,
+          headerMenu: false, // a header click sorts on every column (the list block's contract); the identity column stays pinned
           headerClassName: cn(alignClass, columnAlignmentClass(col) === 'text-right' && '[&>div]:justify-end'),
           // DESIGN.md: no blanket body-cell nowrap; the library truncates resizable cells.
           cellClassName: cn(alignClass, 'break-words whitespace-normal! overflow-visible! text-clip!'),
@@ -193,11 +216,19 @@ export function DataTableGrid<Row>({
           const datum = row.original;
           if (datum.kind === 'group') {
             if (colIndex !== 0) return null;
+            const open = row.getIsExpanded();
+            // The group's name is the toggle's name (the hand-built table's contract); the hint says what a click does.
             return (
-              <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-                <DataGridTableRowExpand row={row} />
+              <button
+                type="button"
+                aria-expanded={open}
+                title={open ? gridI18n.labels?.collapseRow : gridI18n.labels?.expandRow}
+                onClick={(event) => { event.stopPropagation(); row.toggleExpanded(); }}
+                className="inline-flex items-center gap-1.5 rounded-lg font-semibold text-foreground"
+              >
+                <ChevronRightIcon aria-hidden className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')} />
                 {groupLabel ? groupLabel(datum.label) : <>{datum.label}<span className="font-normal text-muted-foreground">{datum.count}</span></>}
-              </span>
+              </button>
             );
           }
           const record = datum.row;
@@ -240,7 +271,7 @@ export function DataTableGrid<Row>({
       });
     }
     return defs;
-  }, [columns, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, t]);
+  }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, t, gridI18n]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
@@ -296,13 +327,11 @@ export function DataTableGrid<Row>({
       }}
     >
       {/* A native scroll container bounds the grid so its sticky header stays in view (the library's
-          custom scroll area needs the Web Animations API and adds nothing the browser lacks here).
-          Dense rows: 40px, the compact list height the hand-built table already used. */}
-      <div style={{ maxHeight }} className={cn(
+          custom scroll area needs the Web Animations API and adds nothing the browser lacks here). */}
+      <div ref={scrollerRef} data-testid="dt-table-branch" style={{ maxHeight }} className={cn(
         'w-full overflow-auto',
         // Rules use the border token (the hand-built table's row rule is the same 70% border).
         '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
-        dense && '[--table-row-min-height:40px]',
       )}>
         <DataGridTable />
       </div>

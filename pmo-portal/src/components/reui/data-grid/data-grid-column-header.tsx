@@ -85,7 +85,8 @@ function DataGridColumnHeaderInner<TData extends object, TValue>({
     if (pendingUnpinFocus.delete(column)) menuTriggerRef.current?.focus()
   })
   const canSort = column.getCanSort()
-  const canPin = column.getCanPin()
+  // pmo: a column whose meta.headerMenu is false stays pinned but offers no pin controls.
+  const canPin = column.getCanPin() && column.columnDef.meta?.headerMenu !== false
   const canResize = column.getCanResize()
 
   // Move neighbours come from what is RENDERED: the column's own pin bucket,
@@ -168,12 +169,12 @@ function DataGridColumnHeaderInner<TData extends object, TValue>({
   }
 
   const headerLabelClassName = cn(
-    "text-foreground inline-flex h-full items-center gap-1.5 text-control font-semibold [&_svg]:opacity-60 [&_svg]:size-3.5" /* pmo: DESIGN.md table head label */,
+    "text-secondary-foreground/80 inline-flex h-full items-center gap-1.5 font-normal [&_svg]:opacity-60 text-[0.8125rem] leading-[calc(1.125/0.8125)] [&_svg]:size-3.5",
     className
   )
 
   const headerButtonClassName = cn(
-    "text-foreground hover:bg-surface-hover data-[state=open]:bg-surface-hover px-2 text-control font-semibold h-[var(--control-height-sm)] rounded-sm" /* pmo: DESIGN.md compact control */,
+    "text-secondary-foreground/80 hover:bg-secondary data-[state=open]:bg-secondary hover:text-foreground data-[state=open]:text-foreground px-2 font-normal h-6 rounded-lg",
     className
   )
 

@@ -64,15 +64,15 @@ describe('DataTable grid engine', () => {
     expect(onActivate).toHaveBeenLastCalledWith(rows[1]);
   });
 
-  it('sorts from the header: a click cycles, the identity column menu sets a direction', async () => {
+  it('sorts from any header click, the pinned identity column included, with no header menu', async () => {
     desktop();
     const onSortChange = vi.fn<(next: SortState | undefined) => void>();
     renderGrid({ sort: undefined, onSort: vi.fn(), onSortChange });
     await userEvent.click(within(screen.getByRole('columnheader', { name: /Amount/ })).getByRole('button'));
     expect(onSortChange).toHaveBeenLastCalledWith({ key: 'amount', dir: 'asc' });
-    await userEvent.click(within(screen.getByRole('columnheader', { name: /Project/ })).getAllByRole('button')[0]);
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Sort descending/ }));
-    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'name', dir: 'desc' });
+    await userEvent.click(within(screen.getByRole('columnheader', { name: /Project/ })).getByRole('button'));
+    expect(onSortChange).toHaveBeenLastCalledWith({ key: 'name', dir: 'asc' });
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('a drag of many moves writes the width to storage once, and a fresh mount reads it back', () => {
@@ -104,24 +104,22 @@ describe('DataTable grid engine', () => {
     expect(setItem.mock.calls.filter(([key]) => key === STORAGE_KEY)).toHaveLength(2);
   });
 
-  it('speaks Bahasa in its own menu and group toggle, with no English default left', async () => {
+  it('speaks Bahasa in its group toggle and resize handle, with no English default left', async () => {
     desktop();
     i18nextTest.addResourceBundle('id', 'ui', uiId, true, true);
     await act(async () => { await i18nextTest.changeLanguage('id'); });
     renderGrid({ groupBy: (row) => row.phase });
-    const toggles = screen.getAllByRole('button', { name: 'Tutup grup' });
-    expect(toggles).toHaveLength(2);
-    await userEvent.click(within(screen.getByRole('columnheader', { name: /Project/ })).getAllByRole('button')[0]);
-    const menu = await screen.findByRole('menu');
-    expect(within(menu).getByText('Urutkan naik')).toBeInTheDocument();
-    expect(within(menu).getByText('Sematkan ke kiri')).toBeInTheDocument();
-    const english = ['Asc', 'Desc', 'Sort ascending', 'Sort descending', 'Pin to left', 'Pin to right', 'Collapse row', 'Expand row', 'Collapse group'];
+    const toggles = [screen.getByRole('button', { name: /Build/ }), screen.getByRole('button', { name: /Design/ })];
+    for (const toggle of toggles) expect(toggle).toHaveAttribute('title', 'Tutup grup');
+    expect(screen.getByRole('separator', { name: 'Ubah lebar kolom Project' })).toBeInTheDocument();
+    const english = ['Asc', 'Desc', 'Sort ascending', 'Sort descending', 'Pin to left', 'Pin to right', 'Collapse row', 'Expand row', 'Collapse group', 'Resize Project column'];
     for (const label of english) {
       expect(screen.queryByText(label)).toBeNull();
       expect(screen.queryByRole('button', { name: label })).toBeNull();
+      expect(document.querySelector(`[title="${label}"]`)).toBeNull();
     }
-    await userEvent.keyboard('{Escape}');
     await userEvent.click(toggles[0]);
-    expect(screen.getByRole('button', { name: 'Buka grup' })).toBeInTheDocument();
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'false');
+    expect(toggles[0]).toHaveAttribute('title', 'Buka grup');
   });
 });

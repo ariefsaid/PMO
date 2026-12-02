@@ -112,6 +112,8 @@ export interface DataGridColumnMeta<TData> {
   headerTitle?: string
   /** pmo: the header's accessible name when it differs from the visible title (a qualifier read only to AT). */
   headerAriaLabel?: string
+  /** pmo: false keeps a pinned column fixed with no header menu, so a header click sorts (the list block's contract). */
+  headerMenu?: boolean
   headerClassName?: string
   cellClassName?: string
   skeleton?: ReactNode
