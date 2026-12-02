@@ -74,7 +74,7 @@ describe('MyTasks page — component states (B-1, AC-W2-IXD-002)', () => {
     expect(screen.getByText('Linked task')).toBeInTheDocument();
     expect(screen.queryByText('Unlinked task')).not.toBeInTheDocument();
     await removeBuilderFilter(user, 'Filter by work order');
-    await addBuilderFilter(user, 'Filter by work order', { value: 'No work order' });
+    try { await addBuilderFilter(user, 'Filter by work order', { value: 'No work order' }); } catch (e) { throw new Error('DIAG ' + screen.queryAllByRole('option').map((o) => o.textContent).join('|') + ' CHIPS ' + (screen.queryByRole('toolbar', { name: /active filters/i })?.textContent ?? 'none') + ' DIALOG ' + (document.querySelector('[role=dialog],[role=listbox],[cmdk-root]')?.textContent ?? 'none')); }
     expect(screen.getByText('Unlinked task')).toBeInTheDocument();
     expect(screen.queryByText('Linked task')).not.toBeInTheDocument();
   });

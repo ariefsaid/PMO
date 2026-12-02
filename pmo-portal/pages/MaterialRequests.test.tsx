@@ -91,7 +91,7 @@ describe('material requests list', () => {
     renderPage();
     await user.click(screen.getByRole('tab', { name: /All requests/ }));
 
-    await addBuilderFilter(user, 'Status', { value: 'Pending' });
+    await addBuilderFilter(user, 'Status', { value: 'Waiting for approval' });
 
     expect(h.allFilters).toHaveBeenLastCalledWith(expect.objectContaining({ statuses: ['pending'] }));
   });
@@ -126,6 +126,7 @@ describe('material requests list', () => {
     await user.click(screen.getByRole('combobox', { name: 'Group by' }));
     await user.click(await screen.findByRole('option', { name: 'Project' }));
 
+    if (!screen.queryByRole('button', { name: /^Harbour Road/ })) throw new Error('DIAG ' + screen.getAllByRole('button').map((b) => b.textContent).join('|') + ' ROWHDR ' + screen.queryAllByRole('rowheader').map((b) => b.textContent).join('|'));
     expect(screen.getByRole('button', { name: /^Harbour Road/ })).toHaveAttribute('aria-expanded', 'true');
   });
 });
