@@ -533,10 +533,10 @@ test(
         const el = n instanceof Document ? document.scrollingElement : (n as Element);
         log.push({ ...stamp(), kind: 'scroll', who: n instanceof Document ? 'document' : `${(n as Element).tagName}.${((n as Element).className?.toString() ?? '').slice(0, 30)}`, top: el?.scrollTop, sh: el?.scrollHeight, ch: el?.clientHeight });
       }, true);
-      for (const [obj, name] of [[Element.prototype, 'scrollIntoView'], [Element.prototype, 'scrollTo'], [Element.prototype, 'focus'], [window, 'scrollTo']] as const) {
+      for (const [obj, name] of [[Element.prototype, 'scrollIntoView'], [Element.prototype, 'scrollTo'], [HTMLElement.prototype, 'focus'], [window, 'scrollTo']] as const) {
         const orig = (obj as unknown as Record<string, (...a: unknown[]) => unknown>)[name];
         Object.defineProperty(obj, name, { configurable: true, value(this: unknown, ...a: unknown[]) {
-          const t = this instanceof Element ? `${this.tagName}[${(this.getAttribute('aria-label') ?? '').slice(-10)}]` : 'window';
+          const t = this instanceof Element ? `${this.tagName}[${(this.getAttribute('aria-label') ?? this.textContent ?? '').slice(0, 30)}]@${Math.round(this.getBoundingClientRect().y)}` : 'window';
           log.push({ ...stamp(), kind: `call-${name}`, on: t, args: JSON.stringify(a).slice(0, 80), stack: st() });
           return orig.apply(this, a);
         } });
