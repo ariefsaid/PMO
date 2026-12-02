@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
@@ -76,6 +76,8 @@ const mount = (entry = '/sales?view=table') => renderWithQueryClient(
   </MemoryRouter>,
 );
 
+const inTable = async () => within(await screen.findByRole('table'));
+
 const url = () => screen.getByTestId('location-probe').getAttribute('data-search') ?? '';
 
 beforeEach(() => {
@@ -85,12 +87,13 @@ beforeEach(() => {
 describe('a Project Manager runs the sales pipeline list', () => {
   it('finds a deal by what they know about it, and narrows the list to the deals waiting on them', async () => {
     mount();
-    expect(await screen.findByText('Northwind ERP Rollout')).toBeInTheDocument();
-    expect(screen.getByText('Regional Services')).toBeInTheDocument();
+    const table = await inTable();
+    expect(await table.findByText('Northwind ERP Rollout')).toBeInTheDocument();
+    expect(table.getByText('Regional Services')).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Search projects'), 'northwind');
-    await waitFor(() => expect(screen.queryByText('Regional Services')).not.toBeInTheDocument());
-    expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
+    await waitFor(() => expect(table.queryByText('Regional Services')).not.toBeInTheDocument());
+    expect(table.getByText('Northwind ERP Rollout')).toBeInTheDocument();
 
     await userEvent.clear(screen.getByLabelText('Search projects'));
     await userEvent.click(screen.getByRole('tab', { name: 'Needs attention' }));
@@ -99,7 +102,7 @@ describe('a Project Manager runs the sales pipeline list', () => {
 
   it('exports the deals on screen from the list’s own export control', async () => {
     mount('/sales?view=table&scope=Open');
-    await screen.findByText('Northwind ERP Rollout');
+    await (await inTable()).findByText('Northwind ERP Rollout');
     // The block keeps ONE Export & import menu in the header.
     await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
     await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));

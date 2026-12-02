@@ -354,7 +354,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
         module: 'incomingPayments',
         resultCount: displayed.length,
       } : undefined}
-      viewsConfig={state !== 'loading' ? {
+      viewsConfig={state !== 'loading' && mode !== undefined ? {
         options: statusFilters.map((f) => ({ value: f, label: incomingPaymentStatusLabel(f, t) })),
         value: statusFilter,
         onChange: (v) => {

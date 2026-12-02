@@ -16,6 +16,7 @@ import {
   ListState,
   DataTable,
   cycleSort,
+  ViewToggle,
   sortTableRows,
   useColumnVisibility,
   type SortState,
@@ -548,6 +549,16 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
 
   const filtersNode = state !== 'loading' && (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {mode === undefined && (
+            <div data-testid="status-filters-pending" aria-busy="true" className="pointer-events-none">
+              <ViewToggle<StatusFilter>
+                options={[{ value: 'All', label: salesInvoiceStatusLabel('All', t) }]}
+                value="All"
+                onChange={() => undefined}
+                ariaLabel={t('financeCopy.filterByStatus', 'Filter by status')}
+              />
+            </div>
+          )}
           <ListFilterChips
             defs={invoiceFilterDefs}
             values={{
@@ -631,7 +642,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         module: 'salesInvoices',
         resultCount: filtered.length,
       } : undefined}
-      viewsConfig={state !== 'loading' ? {
+      viewsConfig={state !== 'loading' && mode !== undefined ? {
         options: statusFilters.map((value) => ({ value, label: salesInvoiceStatusLabel(value, t) })),
         value: statusFilter,
         onChange: (value) => {

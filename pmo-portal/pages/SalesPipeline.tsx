@@ -159,7 +159,7 @@ const SalesPipeline: React.FC = () => {
             }))}
             testId="sales-filters"
           />}
-          <PhoneStageSelect m={m} />
+          {m.scope !== 'Lost' && m.scope !== 'Won' && <PhoneStageSelect m={m} />}
         </div>
       ) : undefined}
       groupConfig={m.state !== 'loading' && m.view === 'table' ? {

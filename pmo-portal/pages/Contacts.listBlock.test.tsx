@@ -129,7 +129,7 @@ describe('a Project Manager runs the contacts directory', () => {
 
     await userEvent.clear(screen.getByLabelText('Search contacts'));
     await waitFor(() => expect(screen.getByText('Jane Doe')).toBeInTheDocument());
-    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(screen.getByRole('combobox', { name: /compan/i }));
     await userEvent.click(await screen.findByRole('option', { name: /Cascade Port Authority/i }));
     await waitFor(() => expect(h.lastInput?.companyId).toBe('co-1'));
     expect(screen.queryByText('Marcus Webb')).not.toBeInTheDocument();

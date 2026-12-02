@@ -23,7 +23,7 @@ const h = vi.hoisted(() => ({
 const invoice = (over: Partial<SalesInvoiceRow> & { id: string }): SalesInvoiceRow => ({
   org_id: 'org-1', project_id: null, customer_id: 'cust-1', customer_name: 'Acme Energy',
   si_number: 'ACC-SINV-2026-00001', reference_number: 'PO-1', invoice_date: '2026-07-01', amount: 10_000,
-  currency: 'USD', tax_treatment: 'inclusive', erp_outstanding_amount: 5_000, status: 'Unpaid',
+  currency: 'USD', tax_treatment: 'inclusive', erp_outstanding_amount: 10_000, status: 'Unpaid',
   erp_docstatus: 1, erp_modified: null, erp_amended_from: null, erp_cancelled_at: null,
   created_at: '2026-07-01T00:00:00Z', author_user_id: 'u-pm', ...over,
 } as SalesInvoiceRow);

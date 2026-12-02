@@ -315,7 +315,7 @@ describe('Contacts index — server paging (#1989)', () => {
     h.total = 16;
     renderPage();
     await selectCompanyFilter('Cascade Port Authority');
-    expect(await screen.findByText('Showing 2 of 16')).toBeInTheDocument();
+    expect((await screen.findAllByText('Showing 2 of 16')).length).toBeGreaterThan(0);
     expect(screen.getByText('1–2 of 2')).toBeInTheDocument();
     expect(h.totalEnabled).toBe(true);
   });
@@ -327,10 +327,10 @@ describe('Contacts index — server paging (#1989)', () => {
     const header = screen.getByTestId('list-page-header');
     expect(await within(header).findByText(/^Showing \d+ of 16$/)).toBeInTheDocument();
     const toolbar = screen.getByTestId('list-page-toolbar');
-    expect(within(toolbar).queryByText(/^Showing /)).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('list-page-search-group')).getByRole('searchbox', { name: 'Search contacts' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('list-page-filter-group')).getByRole('combobox', { name: /Filter by company/ })).toBeInTheDocument();
-    expect(within(screen.getByTestId('list-page-filter-group')).getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+    expect(within(toolbar).getByText(/^Showing \d+ of 16$/)).toBeInTheDocument();
+    expect(within(toolbar).getByRole('searchbox', { name: 'Search contacts' })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('combobox', { name: /Filter by company/ })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
   });
 
   it('move 3: the directory shows a contact title and phone number', () => {
@@ -396,12 +396,13 @@ describe('Contacts create form (AC-CRM-030)', () => {
     expect(within(company).queryByRole('option', { name: 'Steelforge Fabrication' })).not.toBeInTheDocument();
   });
 
-  it('explains the mapping prerequisite before contact entry or import', () => {
+  it('explains the mapping prerequisite before contact entry or import', async () => {
     setTaskOwnership([{ domain: 'companies', externalTier: 'erpnext' }]);
     partyMappings.ids = [];
     renderPage('Admin');
     expect(screen.queryByRole('button', { name: /New contact/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Import/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    expect(screen.queryByRole('button', { name: /^Import$/i })).not.toBeInTheDocument();
     expect(screen.getByText(/map.*company/i)).toBeInTheDocument();
   });
 

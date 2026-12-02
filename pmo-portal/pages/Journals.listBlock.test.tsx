@@ -12,24 +12,24 @@ import { ToastProvider } from '@/src/components/ui';
  */
 
 const h = vi.hoisted(() => ({
+  mutation: () => ({ mutateAsync: () => undefined, isPending: false }),
   list: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn() },
   setup: { data: { tier: 'odoo', desk_journal_id: '7', needs_desk_journal: false } as unknown },
   listArgs: [] as unknown[][],
   exportXlsx: vi.fn(async () => undefined),
 }));
 
-const mutation = () => ({ mutateAsync: vi.fn(), isPending: false });
 vi.mock('@/src/hooks/useJournals', () => ({
   useJournals: (from: string, to: string) => { h.listArgs.push([from, to]); return h.list; },
   useJournal: () => ({ data: undefined, isPending: false, isError: false, refetch: vi.fn() }),
   useJournalLedgerSetup: () => h.setup,
   useMayApproveJournal: () => ({ data: undefined }),
-  useSaveJournalDraft: mutation,
-  useSubmitJournal: mutation,
-  useApproveJournal: mutation,
-  useReturnJournal: mutation,
-  useRequestJournalReversal: mutation,
-  usePostJournal: mutation,
+  useSaveJournalDraft: h.mutation,
+  useSubmitJournal: h.mutation,
+  useApproveJournal: h.mutation,
+  useReturnJournal: h.mutation,
+  useRequestJournalReversal: h.mutation,
+  usePostJournal: h.mutation,
 }));
 vi.mock('@/src/hooks/useProjects', () => ({ useProjectPickerOptions: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'IDR' }));

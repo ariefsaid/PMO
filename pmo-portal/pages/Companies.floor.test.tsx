@@ -111,7 +111,8 @@ describe('Companies floor controls', () => {
     h.directory = [...matches, seed[1], seed[2]];
     h.exportAll.mockResolvedValue(matches);
     renderPage('Admin', '/companies?type=Client&q=Atlas');
-    await userEvent.click(screen.getByRole('button', { name: /^export$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
 
     await waitFor(() => expect(h.exportAll).toHaveBeenCalledWith({ type: 'Client', search: 'Atlas' }));
     await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledOnce());
@@ -124,7 +125,8 @@ describe('Companies floor controls', () => {
 
   it('floor: Import opens the company wizard and refreshes the directory after a committed batch', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('button', { name: /^import$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^import$/i }));
     const wizard = screen.getByRole('dialog', { name: 'Import companies' });
     await userEvent.click(within(wizard).getByRole('button', { name: 'Finish imported batch' }));
 

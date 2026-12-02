@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
 import type { BoardRow } from '@/src/lib/billingBoard';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 /**
  * #3286 role-job test — Billing board, job role Finance Manager.
@@ -88,8 +89,7 @@ describe('a Finance Manager runs the billing board', () => {
     expect(screen.getByText('Northwind ERP')).toBeInTheDocument();
 
     await userEvent.clear(screen.getByLabelText('Search claims'));
-    await userEvent.click(screen.getByRole('combobox'));
-    await userEvent.click(await screen.findByRole('option', { name: /Garuda depot/i }));
+    await addBuilderFilter(userEvent.setup(), 'Project', { value: /Garuda depot/i });
     await waitFor(() => expect(screen.getByTestId('location-probe').getAttribute('data-search')).toBe('?project=p-2'));
     await waitFor(() => expect(screen.queryByText('Northwind ERP')).not.toBeInTheDocument());
     expect(screen.getByText('Garuda depot')).toBeInTheDocument();
