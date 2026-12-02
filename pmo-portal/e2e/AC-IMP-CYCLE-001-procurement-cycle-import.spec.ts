@@ -561,6 +561,23 @@ test(
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
+      new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          const t = m.target as Element;
+          const st2 = t.getAttribute?.('style') ?? '';
+          if (/display:\s*none/.test(st2) || t.hasAttribute?.('hidden') || t.getAttribute?.('inert') !== null && m.attributeName === 'inert') {
+            log.push({ ...stamp(), kind: 'hide', attr: m.attributeName, el: `${t.tagName}.${(t.className?.toString() ?? '').slice(0, 40)}`, aria: t.getAttribute('aria-label'), style: st2.slice(0, 80), tr: t.querySelectorAll('tr').length });
+          }
+        }
+      }).observe(document, { attributes: true, subtree: true, attributeFilter: ['style', 'hidden', 'inert'] });
+      new MutationObserver((mutations) => {
+        for (const m of mutations) for (const n of m.removedNodes) {
+          if (n instanceof Element && n.querySelector('table, tr')) log.push({ ...stamp(), kind: 'removed-table', el: `${n.tagName}.${(n.className?.toString() ?? '').slice(0, 40)}`, parent: `${(m.target as Element).tagName}.${((m.target as Element).className?.toString() ?? '').slice(0, 40)}` });
+        }
+        for (const m of mutations) for (const n of m.addedNodes) {
+          if (n instanceof Element && n.querySelector('table')) log.push({ ...stamp(), kind: 'added-table', el: `${n.tagName}.${(n.className?.toString() ?? '').slice(0, 40)}` });
+        }
+      }).observe(document, { childList: true, subtree: true });
       let downEl: Element | null = null;
       const desc = (n: Element | null) => (n ? `${n.tagName}[${(n.getAttribute('aria-label') ?? '').slice(-12)}]@${Math.round(n.getBoundingClientRect().y)}` : 'null');
       for (const type of ['mousedown', 'mouseup'] as const) {
