@@ -223,8 +223,12 @@ select is(
   'AC-SLV-005 Erin saves and reads her own org-A view while she is an org-A member');
 
 reset role;
+-- DD-ORG-2 forbids moving a profile in production; the fixture lifts the guard for this one
+-- statement (owner session, rolled back with the test) to reach the org leg of the policies.
+alter table profiles disable trigger profiles_org_id_immutable;
 update profiles set org_id = '29560000-0000-0000-0000-00000000000b'
   where id = '29560000-0000-0000-0000-0000000000a5';
+alter table profiles enable trigger profiles_org_id_immutable;
 
 set local role authenticated;
 select pg_temp.act_as('29560000-0000-0000-0000-0000000000a5');
