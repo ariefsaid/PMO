@@ -98,7 +98,7 @@ const Materials: React.FC = () => {
 
   const filterDefs = useMemo<ListFilterDef[]>(() => [
     { key: 'category', label: t('materialList.filters.category', 'Category'), kind: 'select', options: (categories.data ?? []).map((c) => ({ value: c.id, label: c.name })) },
-    { key: 'heat', label: t('materialList.filters.heatNumber', 'Needs heat number'), kind: 'select', options: [{ value: 'true', label: t('materialList.filters.heatNumberRows', 'Needs heat number') }] },
+    { key: 'heat', label: t('materialList.filters.heatNumber', 'Needs heat number'), kind: 'select', options: [{ value: 'true', label: t('materialList.heatRequired', 'Required') }] },
     { key: 'archived', label: t('setup.showArchived'), kind: 'select', options: [{ value: 'true', label: t('materialList.filters.archivedRows', 'Show archived rows') }] },
   ], [categories.data, t]);
 
