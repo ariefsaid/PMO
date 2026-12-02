@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { render, screen, within, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, within, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/ui';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
@@ -175,7 +175,10 @@ describe('AC-CQ-014 WorkOrderLinesModal allocation editor', () => {
     const done = screen.getByRole('button', { name: 'Done' });
     expect(done).toBeDisabled();
     await user.click(done);
+    // Enter in a field submits the form even though the button is disabled.
+    fireEvent.submit(done.closest('form')!);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
     finish();
     await waitFor(() => expect(done).toBeEnabled());
     await user.click(done);
