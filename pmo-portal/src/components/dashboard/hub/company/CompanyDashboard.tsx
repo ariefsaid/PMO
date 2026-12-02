@@ -523,9 +523,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           {/* One 12-column grid; below 900px one column, ordered: waits, health, figures, owed, billing, then the rest. */}
           <DashboardGrid data-testid="home-grid">
             {/* The lead block answers "what needs me now": the whole width, the waiting total as its figure. */}
-            <GridCell phoneOrder={1}>{waits}</GridCell>
+            <GridCell phoneOrder={1}><Well>{waits}</Well></GridCell>
             {/* "Is the portfolio healthy": project health beside the money position; both columns end on content. */}
-            <GridCell span="half" fill phoneOrder={2}>{healthCard}</GridCell>
+            <GridCell span="half" fill phoneOrder={2}><Well growLast>{healthCard}</Well></GridCell>
             {/* Purchasing's four stage figures fill the row's remaining height as a grid. Finance has no purchasing: its
                 column ends on content, because a stretched work-in-hand card is only empty space. */}
             {/* The money position is one group: one well, its cards 4px apart. On a phone the well dissolves and each card
@@ -548,16 +548,18 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               </GridCell>
             )}
             {!finance && <GridCell ref={bandRef} phoneOrder={3}>{band}</GridCell>}
-            <GridCell ref={billingRef} phoneOrder={5}>{billingCard}</GridCell>
+            <GridCell ref={billingRef} phoneOrder={5}><Well>{billingCard}</Well></GridCell>
             {finance ? (
               <>
-                <GridCell phoneOrder={6}>{overdueCard}</GridCell>
-                <GridCell ref={readyRef} phoneOrder={7}>{readyCard}</GridCell>
+                <GridCell phoneOrder={6}><Well>{overdueCard}</Well></GridCell>
+                <GridCell ref={readyRef} phoneOrder={7}><Well>{readyCard}</Well></GridCell>
               </>
             ) : (
               <GridCell ref={salesRef} phoneOrder={6}>
-                <SalesOverviewCard wide readsEnabled={salesReads} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
+                <Well>
+                  <SalesOverviewCard wide readsEnabled={salesReads} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
                   aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} enabled={salesReads} />} />
+                </Well>
               </GridCell>
             )}
             {/* Open work orders: a list when there are some, one quiet line when there are none. */}
