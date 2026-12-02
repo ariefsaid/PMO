@@ -277,11 +277,9 @@ describe.each(ENGINES)('DataTable contract (%s engine)', (engine) => {
 });
 
 describe.each(ENGINES)('DataTable contract, a parent re-render with the same data (%s engine)', (engine) => {
-  // it.fails is deliberate and must stay until the engine actually skips: the hand-built table's
-  // row/body memo (#2102) repaints nothing on a parent pass; the library grid repaints every row
-  // (observed on this base: 12 cell renders for 3 rows × 2 cells — every cell, on every parent pass).
-  const repaintCase = engine === 'grid' ? it.fails : it;
-  repaintCase('re-renders no row', () => {
+  // The hand-built table's row/body memo (#2102) and the grid's per-row cell cache both repaint
+  // nothing on a parent pass with the same data.
+  it('re-renders no row', () => {
     desktopViewport();
     const record: string[] = [];
     const countingColumns: Column<Row>[] = [

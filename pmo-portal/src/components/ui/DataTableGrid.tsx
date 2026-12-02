@@ -184,6 +184,17 @@ export function DataTableGrid<Row>({
     return new Map(columns.map((col, index) => [col.key, Math.floor(base[index] - (base[index] - min[index]) * factor)]));
   }, [columns, rowMenu, available]);
 
+  // Cached cells call the newest handler, not the one from the pass that painted them.
+  const latest = useRef({ onActivate });
+  useEffect(() => { latest.current = { onActivate }; });
+  // Painted cells per row object; a new column set, language or activation drops them all.
+  // ponytail: whole-cache reset on any column change; per-column invalidation if that ever shows up in a profile.
+  const cellCache = useMemo(
+    () => new WeakMap<object, Map<string, { key: string; node: React.ReactNode }>>(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the cache is keyed on what changes a cell's output
+    [columns, t, Boolean(onActivate)],
+  );
+
   const gridColumns = useMemo<ColumnDef<DataGridFeatures, GridDatum<Row>>[]>(() => {
     const defs: ColumnDef<DataGridFeatures, GridDatum<Row>>[] = columns.map((col, colIndex) => {
       const spoken = (typeof col.header === 'string' ? col.header : extractNodeText(col.header)).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
@@ -232,21 +243,30 @@ export function DataTableGrid<Row>({
             );
           }
           const record = datum.row;
+          const label = colIndex === 0 ? accessibleRowLabel(record) : undefined;
+          const href = colIndex === 0 ? rowHref?.(record) : undefined;
+          // A cell is painted once per row object (#2102, the hand-built table's row memo): the same
+          // element is handed back on a parent pass, so React skips it. Name and link are part of the key.
+          const key = `${col.key}\u0000${label ?? ''}\u0000${href ?? ''}`;
+          let painted = cellCache.get(record as object);
+          if (!painted) cellCache.set(record as object, (painted = new Map()));
+          const hit = painted.get(col.key);
+          if (hit && hit.key === key) return hit.node;
           const content = col.kind === 'primary'
             ? <PrimaryCell title={col.cell(record)} titleText={col.primaryTitle?.(record)} secondary={col.secondaryCell?.(record)} />
             : col.cell(record);
-          if (colIndex !== 0) return content;
-          const label = accessibleRowLabel(record);
           // Only a named row gets the open control (the hand-built table's `canActivate`): an unnamed one
           // would wrap the cell's own link in a button with no name.
-          const open = onActivate && label && col.ownActivation !== true;
-          return (
+          const open = colIndex === 0 && onActivate && label && col.ownActivation !== true;
+          const node = colIndex !== 0 ? content : (
             <LeadSlot lead={col.lead?.(record)}>
               {open
-                ? <RowOpenControl href={rowHref?.(record)} label={label} onActivate={() => onActivate(record)}>{content}</RowOpenControl>
+                ? <RowOpenControl href={href} label={label} onActivate={() => latest.current.onActivate?.(record)}>{content}</RowOpenControl>
                 : content}
             </LeadSlot>
           );
+          painted.set(col.key, { key, node });
+          return node;
         },
       };
     });
@@ -273,7 +293,7 @@ export function DataTableGrid<Row>({
       });
     }
     return defs;
-  }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, t, gridI18n]);
+  }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, t, gridI18n, cellCache]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,
