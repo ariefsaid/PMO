@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
-import { KPITile } from '../KPITile';
+import { KPIRow, KPITile, KPITileError } from '../KPITile';
 
 describe('KPITile', () => {
   it('AC-IXD-DASH-W5-C2A: only a drillable (link) tile carries the hover-lift affordance; a plain tile is static (design-review I1)', () => {
@@ -218,5 +218,25 @@ describe('KPITile', () => {
     // The sentence is in the page once (not a hidden copy plus drawn pieces), and never split into pieces.
     expect(screen.getAllByText(/IDR 1,623,456/)).toHaveLength(1);
     expect(screen.queryByText('(using IDR 18,500 rate)')).toBeNull();
+  });
+});
+
+describe('KPIRow variant="well"', () => {
+  it('keeps each tile a named figure group and its link, and a failed tile keeps its label with Retry', async () => {
+    const retry = vi.fn();
+    render(
+      <MemoryRouter>
+        <KPIRow variant="well" layout="band" aria-label="Company figures">
+          <KPITile icon="invoices" tone="blue" label="Invoiced" value="$9.49M" caption="Year to date" to="/finance/receivables" linkLabel="Open invoiced" />
+          <KPITileError label="Collected" caption="Year to date" onRetry={retry} />
+        </KPIRow>
+      </MemoryRouter>,
+    );
+    const row = screen.getByRole('region', { name: 'Company figures' });
+    expect(within(row).getByRole('link', { name: 'Open invoiced' })).toHaveAttribute('href', '/finance/receivables');
+    expect(within(row).getByText('$9.49M')).toBeInTheDocument();
+    expect(within(row).getByText('Collected')).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('button', { name: /retry/i }));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

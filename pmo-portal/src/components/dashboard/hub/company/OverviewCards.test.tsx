@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
-import { InvoicedCollectedCard } from './OverviewCards';
+import { InvoicedCollectedCard, PurchasingCard } from './OverviewCards';
 
 const renderCard = (months: Array<{ month: string; amount: number }> | undefined, collectedByMonth: Map<string, number> | undefined, periodMonths?: string[]) => render(
   <MemoryRouter>
@@ -54,5 +54,20 @@ describe('InvoicedCollectedCard', () => {
     expect(screen.getByTestId('chart-invoiced-collected')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /collected/i })).toBeInTheDocument();
     expect(screen.getByTestId('invoiced-collected-gap')).toHaveTextContent('Invoiced is incomplete; collected amounts are shown.');
+  });
+});
+
+describe('PurchasingCard', () => {
+  const counts = [{ status: 'Request' as const, count: 12 }, { status: 'Order' as const, count: 3 }, { status: 'Receive' as const, count: 1 }, { status: 'Pay' as const, count: 9 }];
+  it('opens each stage from its figure and says how many are open in all', () => {
+    render(<MemoryRouter><PurchasingCard counts={counts} stageName={(stage) => stage} pending={false} error={false} retry={() => {}} /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Request: 12' })).toHaveAttribute('href', '/procurement?stage=request');
+    expect(screen.getByRole('link', { name: 'Pay: 9' })).toHaveAttribute('href', '/procurement?stage=pay');
+    expect(screen.getByText('25 procurements open')).toBeInTheDocument();
+  });
+  it('says so plainly when there is nothing to show', () => {
+    render(<MemoryRouter><PurchasingCard counts={counts.map((row) => ({ ...row, count: 0 }))} stageName={(stage) => stage} pending={false} error={false} retry={() => {}} /></MemoryRouter>);
+    expect(screen.getByText('No procurements to show')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Request/ })).toBeNull();
   });
 });

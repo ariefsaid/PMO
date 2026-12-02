@@ -530,14 +530,24 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
                 column ends on content, because a stretched work-in-hand card is only empty space. */}
             {/* The money position is one group: one well, its cards 4px apart. On a phone the well dissolves and each card
                 takes its own place in the one column. */}
-            <GridCell span="half" fill={!finance} phoneContents>
-              <Well growLast={!finance} className="max-[899px]:contents">
+            {finance ? (
+              // Finance has no purchasing: its figures, two by two, fill the column under the money position, so the
+              // column ends level with Project health instead of leaving a hole beside it.
+              <GridCell span="half" stack phoneContents>
                 <GridCell phoneOrder={4}>{owedCard}</GridCell>
                 <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
-                {!finance && <GridCell phoneOrder={8} fill>{purchasing}</GridCell>}
-              </Well>
-            </GridCell>
-            <GridCell ref={bandRef} phoneOrder={3}>{band}</GridCell>
+                <GridCell ref={bandRef} phoneOrder={3}>{tilesRow('pairs', bandTiles)}</GridCell>
+              </GridCell>
+            ) : (
+              <GridCell span="half" fill phoneContents>
+                <Well growLast className="max-[899px]:contents">
+                  <GridCell phoneOrder={4}>{owedCard}</GridCell>
+                  <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
+                  <GridCell phoneOrder={8} fill>{purchasing}</GridCell>
+                </Well>
+              </GridCell>
+            )}
+            {!finance && <GridCell ref={bandRef} phoneOrder={3}>{band}</GridCell>}
             <GridCell ref={billingRef} phoneOrder={5}>{billingCard}</GridCell>
             {finance ? (
               <>

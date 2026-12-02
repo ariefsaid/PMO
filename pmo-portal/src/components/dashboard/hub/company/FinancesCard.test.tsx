@@ -39,4 +39,20 @@ describe('LeftToBillSection', () => {
     expect(bars.join(' ')).not.toContain('Project 6');
     expect(within(section).getByRole('link', { name: /open reports/i })).toHaveAttribute('href', '/finance/reports');
   });
+
+  it('draws one project alone as the share of its contract still to bill, never as a full bar', () => {
+    render(<MemoryRouter><LeftToBillSection currency="USD" rows={[{ id: 'p1', name: 'Solo', amount: 2_000_000, contract: 8_000_000 }]} pending={false} error={false} retry={() => {}} /></MemoryRouter>);
+    const bar = within(screen.getByTestId('left-to-bill-projects')).getByRole('img');
+    expect(bar).toHaveAccessibleName(/^Solo: .*2.*of .*8/);
+    // The filled mark is a quarter of the track: what is left of the signed work, not 100% of a one-row ranking.
+    expect(bar.querySelectorAll('rect')[1]).toHaveAttribute('width', '25%');
+  });
+
+  it('falls back to the largest row as the scale when a contract value is unknown', () => {
+    render(<MemoryRouter><LeftToBillSection currency="USD" rows={[{ id: 'a', name: 'A', amount: 400, contract: null }, { id: 'b', name: 'B', amount: 100, contract: null }]} pending={false} error={false} retry={() => {}} /></MemoryRouter>);
+    const [a, b] = within(screen.getByTestId('left-to-bill-projects')).getAllByRole('img');
+    expect(a.querySelectorAll('rect')[1]).toHaveAttribute('width', '100%');
+    expect(b.querySelectorAll('rect')[1]).toHaveAttribute('width', '25%');
+    expect(a).toHaveAccessibleName(/^A: [^o]*$/);
+  });
 });

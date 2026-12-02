@@ -231,13 +231,15 @@ export function KPITile({
       {(!inRow || well) && <span
         className={cn(
           'grid shrink-0 place-items-center [&_svg]:size-4',
-          well ? 'size-8 rounded-md' : 'size-[30px] rounded-lg',
+          // In a well on a phone the label takes the tile's whole width (a long label beside the icon ran to three lines).
+          well ? 'size-8 rounded-md max-sm:hidden' : 'size-[30px] rounded-lg',
           TONE_CLASS[tone]
         )}
       >
         <Icon name={icon} />
       </span>}
-      <span className={cn('text-control', well ? 'text-muted-foreground' : 'font-medium text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
+      {/* In a well on a phone the shared row lines are off, so the label holds two lines: figures of a pair stay level. */}
+      <span className={cn('text-control', well ? 'text-muted-foreground max-[899px]:min-h-[2lh]' : 'font-medium text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
         <Tooltip content={help} title={helpLabel}>
