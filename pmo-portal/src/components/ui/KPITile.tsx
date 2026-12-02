@@ -124,6 +124,19 @@ export interface KPIRowProps {
    * figure and caption sit on lines shared across the row (a label that wraps never drops its figure).
    */
   panelInset?: boolean;
+  /**
+   * The strip's columns, chosen by tile count so a page never sets them:
+   *   'band'  — two per row on a phone; one row from 900px; five tiles sit three over two until 1280px.
+   *   'pairs' — two per row at every width.
+   */
+  layout?: 'band' | 'pairs';
+}
+
+const FIVE_UP = 'min-[900px]:max-[1279px]:grid-cols-6 min-[900px]:max-[1279px]:[&>*]:col-span-2 min-[900px]:max-[1279px]:[&>*:nth-child(n+4)]:col-span-3 min-[1280px]:grid-flow-col min-[1280px]:auto-cols-fr';
+function layoutClass(layout: KPIRowProps['layout'], count: number) {
+  if (layout === 'pairs') return 'grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2';
+  if (layout === 'band') return cn('grid-cols-2 max-[899px]:[&>*:last-child:nth-child(odd)]:col-span-2', count >= 5 ? FIVE_UP : 'min-[900px]:grid-flow-col min-[900px]:auto-cols-fr');
+  return undefined;
 }
 
 /**
@@ -131,12 +144,13 @@ export interface KPIRowProps {
  * so a row of figures reads as one group rather than a grid of identical cards. A last odd cell spans the
  * row on the two-column phone layout instead of leaving a grey hole.
  */
-export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false }) => (
+export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, layout }) => (
   <section
     aria-label={ariaLabel}
     className={cn(
       'grid min-w-0 gap-px overflow-hidden rounded-lg border border-border bg-border [&>*]:bg-card max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
       panelInset && 'min-[900px]:grid-rows-[auto_auto_auto]',
+      layoutClass(layout, React.Children.toArray(children).length),
       className,
     )}
   >

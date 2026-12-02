@@ -96,15 +96,20 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
 });
 CardHead.displayName = 'CardHead';
 
-type CardPadProps = React.HTMLAttributes<HTMLDivElement> & { flush?: boolean };
+type CardPadProps = React.HTMLAttributes<HTMLDivElement> & {
+  flush?: boolean;
+  /** The body's blocks stacked with a gap (group 16px, tight 12px). */
+  stack?: 'group' | 'tight';
+};
 
 export const CardPad: React.FC<CardPadProps> = ({
   flush = false,
+  stack,
   className,
   children,
   ...rest
 }) => (
-  <div className={cn(flush ? 'p-0' : 'p-[var(--panel-inset)]', className)} {...rest}>
+  <div className={cn(flush ? 'p-0' : 'p-[var(--panel-inset)]', stack && 'grid min-w-0', stack === 'group' && 'gap-[var(--space-group)]', stack === 'tight' && 'gap-3', className)} {...rest}>
     {children}
   </div>
 );
