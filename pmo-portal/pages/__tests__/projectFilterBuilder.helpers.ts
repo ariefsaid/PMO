@@ -7,11 +7,12 @@ import type { UserEvent } from '@testing-library/user-event';
  * step only (a range field that then needs its own inputs).
  */
 export async function addBuilderFilter(
-  user: UserEvent, field: string | RegExp, opts: { operator?: string | RegExp; value?: string | RegExp | (string | RegExp)[] } = {},
+  user: UserEvent, field: string | RegExp, opts: { operator?: string | RegExp | null; value?: string | RegExp | (string | RegExp)[] } = {},
 ) {
   await user.click(screen.getByRole('button', { name: /^add filter$/i }));
   await user.click(await screen.findByRole('option', { name: field }));
-  await user.click(await screen.findByRole('option', { name: opts.operator ?? 'is' }));
+  // A field with one condition has no condition step: pass `operator: null` to go straight to its values.
+  if (opts.operator !== null) await user.click(await screen.findByRole('option', { name: opts.operator ?? 'is' }));
   for (const v of [opts.value ?? []].flat()) {
     await user.click(await screen.findByRole('option', { name: v }));
   }
