@@ -14,12 +14,13 @@ const h = vi.hoisted(() => ({
   planEnabled: true,
   bulk: vi.fn(),
   proof: vi.fn(),
+  refetch: vi.fn(),
   statusRows: [] as { asset_id: string; status_date: string; status: string }[],
 }));
 vi.mock('@/src/hooks/useEquipment', () => ({
   useEquipmentAssetPages: () => ({
     data: { pages: [{ rows: [{ id: 'a1', code: 'EX-1', name: 'Excavator', default_unit: 'hours', ownership: 'owned', archived_at: null }, { id: 'a2', code: 'CR-2', name: 'Crane', default_unit: 'hours', ownership: 'rented', archived_at: null }], truncated: false }] },
-    isPending: false, isError: false, refetch: vi.fn(), hasNextPage: false, total: 2,
+    isPending: false, isError: false, refetch: h.refetch, hasNextPage: false, total: 2,
   }),
   useCreateAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCreateRentedAsset: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -38,6 +39,7 @@ vi.mock('@/src/hooks/useEquipmentAvailability', () => ({
   useAttachProof: () => ({ mutateAsync: h.proof, isPending: false }),
 }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.role as Role, effectiveRole: h.role as Role }) }));
+vi.mock('./EquipmentAssetImport', () => ({ EquipmentAssetImport: ({ onImported }: { onImported: () => void }) => <button onClick={onImported}>Import</button> }));
 vi.mock('./EquipmentUsage', () => ({ default: () => <div>Hours log page</div> }));
 
 import EquipmentHome from './EquipmentHome';
@@ -82,6 +84,18 @@ describe('Equipment home', () => {
     h.role = 'Engineer';
     renderAt();
     expect(screen.queryByRole('button', { name: 'New equipment' })).not.toBeInTheDocument();
+  });
+
+  it('#3268 the equipment manager gets Import beside New equipment and the machines refresh after it; a field controller gets none', async () => {
+    h.refetch.mockClear();
+    const first = renderAt();
+    const actions = screen.getByRole('button', { name: 'New equipment' }).parentElement as HTMLElement;
+    await userEvent.click(within(actions).getByRole('button', { name: 'Import' }));
+    expect(h.refetch).toHaveBeenCalledTimes(1);
+    first.unmount();
+    h.role = 'Engineer';
+    renderAt();
+    expect(screen.queryByRole('button', { name: 'Import' })).not.toBeInTheDocument();
   });
 
   it('AC-EQM-006 with the plan on, the monthly equipment plan is one tap away', () => {

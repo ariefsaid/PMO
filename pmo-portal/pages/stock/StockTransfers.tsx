@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Button, DataTable, ListState, PageHeader, StatusPill, type Column } from '@/src/components/ui';
+import {
+  Button, DataTable, ListPage, ListState, StatusPill, useColumnVisibility, type Column,
+} from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useIsTwoStep, useProofStatus, useStockTransfers } from '@/src/hooks/useStockTransfers';
@@ -9,6 +12,7 @@ import { useStockWarehouses } from '@/src/hooks/useStock';
 import { formatDay, formatInstantTime } from '@/src/lib/format';
 import type { StockTransfer } from '@/src/lib/repositories/stockTransfers';
 import { TRANSFER_VARIANT, openShortfalls } from './transferStatus';
+import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 
 /** The groups in the order a person acts on them: a shortfall waits for a decision, then what is still on the road. */
 const GROUPS = ['short', 'inTransit', 'closed'] as const;
@@ -19,6 +23,9 @@ const groupOf = (r: StockTransfer): (typeof GROUPS)[number] =>
  * Two-step transfers as ONE table in three groups (short, in transit, closed): a row per transfer with its
  * route, when it left, how many lines and its state. The open shortfalls and missing proof sit under the
  * number, inside the row's link. On a phone each row is a card: the receiver is often on site.
+ *
+ * List block (#3278): the three groups are the default grouping, the view pills are the same three (plus
+ * All), search reads the number and both stores, status is a chip, and Export sits in the header menu.
  */
 const StockTransfers: React.FC = () => {
   const { t } = useTranslation('stock');
@@ -28,9 +35,13 @@ const StockTransfers: React.FC = () => {
   const proof = useProofStatus('outstanding');
   const warehouses = useStockWarehouses(true);
   const { realRole, effectiveRole } = useEffectiveRole();
+  const [search, setSearch] = useState('');
+  const [group, setGroup] = useState<'urgency' | 'none'>('urgency');
+  const [status, setStatus] = useState('');
+  const [view, setView] = useState<'all' | (typeof GROUPS)[number]>('all');
   const nameOf = (id: string) => (warehouses.data ?? []).find((w) => w.id === id)?.name ?? '';
   const outstanding = new Set((proof.data ?? []).map((p) => p.movementId));
-  const rows = transfers.data ?? [];
+  const all = transfers.data ?? [];
   const flags = (r: StockTransfer) => {
     const short = openShortfalls(r).length;
     const parts = [
@@ -41,34 +52,90 @@ const StockTransfers: React.FC = () => {
   };
   const columns: Column<StockTransfer>[] = [
     { key: 'number', header: t('transfers.columns.transfer'), kind: 'primary', size: 220, cell: (r) => r.number, primaryTitle: (r) => r.number, secondaryCell: flags },
-    { key: 'from', header: t('transfers.print.from'), cell: (r) => nameOf(r.fromWarehouseId) },
-    { key: 'to', header: t('transfers.print.to'), cell: (r) => nameOf(r.toWarehouseId) },
-    { key: 'lines', header: t('transfers.lines'), align: 'num', size: 88, cell: (r) => <span className="tabular-nums">{r.lines.length}</span> },
-    { key: 'sent', header: t('transfers.columns.sent'), kind: 'date', size: 140, cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatDay(r.sentAt)}, {formatInstantTime(r.sentAt)}</span> },
-    { key: 'status', header: t('receiving.status'), kind: 'status', size: 216, cell: (r) => <StatusPill variant={TRANSFER_VARIANT[r.status]}>{t(`transfers.status.${r.status}`)}</StatusPill> },
+    { key: 'from', header: t('transfers.print.from'), cell: (r) => nameOf(r.fromWarehouseId), exportValue: (r) => nameOf(r.fromWarehouseId) },
+    { key: 'to', header: t('transfers.print.to'), cell: (r) => nameOf(r.toWarehouseId), exportValue: (r) => nameOf(r.toWarehouseId) },
+    { key: 'lines', header: t('transfers.lines'), align: 'num', size: 88, cell: (r) => <span className="tabular-nums">{r.lines.length}</span>, exportValue: (r) => r.lines.length },
+    { key: 'sent', header: t('transfers.columns.sent'), kind: 'date', size: 140, cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatDay(r.sentAt)}, {formatInstantTime(r.sentAt)}</span>, exportValue: (r) => r.sentAt },
+    { key: 'status', header: t('receiving.status'), kind: 'status', size: 216, cell: (r) => <StatusPill variant={TRANSFER_VARIANT[r.status]}>{t(`transfers.status.${r.status}`)}</StatusPill>, exportValue: (r) => r.status },
   ];
+  const columnVisibility = useColumnVisibility('stock-transfers', columns);
+
+  const rows = useMemo(() => {
+    const text = search.trim().toLowerCase();
+    return all
+      .filter((r) => !status || r.status === status)
+      .filter((r) => view === 'all' || groupOf(r) === view)
+      .filter((r) => !text || `${r.number} ${nameOf(r.fromWarehouseId)} ${nameOf(r.toWarehouseId)}`.toLowerCase().includes(text));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nameOf derives from the warehouse list
+  }, [all, status, view, search, warehouses.data]);
+
+  const filterDefs = [{ key: 'status', label: t('receiving.status'), kind: 'select' as const, options: (['Sent', 'Received', 'Closed', 'Cancelled'] as const).map((s) => ({ value: s, label: t(`transfers.status.${s}`) })) }];
+
   return (
     <div>
-      <PageHeader title={t('transfers.title')} action={twoStep && realRole === effectiveRole ? <Link to="/stock/transfers/new"><Button variant="primary">{t('transfers.send')}</Button></Link> : undefined} />
-      {twoStep && <StockTabs />}
-      {!twoStep ? <ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} />
-        : transfers.isPending ? <ListState variant="loading" rows={4} />
-        : transfers.isError ? <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void transfers.refetch()} />
-        : rows.length === 0 ? <ListState variant="empty" icon="folder" title={t('transfers.empty.title')} sub={t('transfers.empty.sub')} />
-        : <DataTable<StockTransfer>
-          rows={rows}
-          columns={columns}
-          rowKey={(r) => r.id}
-          onActivate={(r) => navigate(`/stock/transfers/${r.id}`)}
-          rowHref={(r) => `/stock/transfers/${r.id}`}
-          rowLabel={(r) => r.number}
-          tableId="stock-transfers"
-          accessibleName={t('transfers.title')}
-          groupBy={groupOf}
-          groupOrder={GROUPS.filter((g) => rows.some((r) => groupOf(r) === g))}
-          groupLabel={(key) => `${t(`transfers.groups.${key}`)} (${rows.filter((r) => groupOf(r) === key).length})`}
-          groupHeaderSpan
-        />}
+      <ListPage
+        title={t('transfers.title')}
+        count={twoStep ? rows.length : undefined}
+        primaryAction={twoStep && realRole === effectiveRole ? <Link to="/stock/transfers/new"><Button variant="primary">{t('transfers.send')}</Button></Link> : undefined}
+        viewsConfig={twoStep ? {
+          options: [
+            { value: 'all', label: t('stock:block.all', 'All') },
+            { value: 'short', label: t('transfers.groups.short') },
+            { value: 'inTransit', label: t('transfers.groups.inTransit') },
+            { value: 'closed', label: t('transfers.groups.closed') },
+          ],
+          value: view,
+          onChange: (next) => setView(next as typeof view),
+          ariaLabel: t('stock:block.views', 'Views'),
+        } : undefined}
+        searchConfig={twoStep ? {
+          value: search, onChange: setSearch,
+          placeholder: t('transfers.columns.transfer'),
+          ariaLabel: t('transfers.columns.transfer'),
+          module: 'stock', searchSurface: 'stock-transfers', resultCount: rows.length,
+        } : undefined}
+        filterBuilder={twoStep ? (
+          <ListFilterChips
+            defs={filterDefs}
+            values={{ status }}
+            onChange={(next) => setStatus(next.status ?? '')}
+            testId="stock-transfers-filters"
+          />
+        ) : undefined}
+        groupConfig={twoStep ? {
+          label: t('stock:block.groupBy', 'Group by'),
+          options: [
+            { value: 'urgency', label: t('receiving.status') },
+            { value: 'none', label: t('stock:block.groupNone', 'No grouping') },
+          ],
+          value: group,
+          onChange: (next) => setGroup(next as typeof group),
+        } : undefined}
+        columnsConfig={twoStep ? columnVisibility.columnsConfig : undefined}
+        exportImport={twoStep ? { content: <ExportButton rows={rows} columns={columns} entity={t('transfers.title')} /> } : undefined}
+        showing={twoStep ? { shown: rows.length, total: all.length } : undefined}
+      >
+        <StockTabs />
+        {!twoStep ? <ListState variant="empty" icon="folder" title={t('transfers.off.title')} sub={t('transfers.off.sub')} />
+          : transfers.isPending ? <ListState variant="loading" rows={4} />
+          : transfers.isError ? <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')} onRetry={() => void transfers.refetch()} />
+          : rows.length === 0 ? <ListState variant="empty" icon="folder" title={t('transfers.empty.title')} sub={t('transfers.empty.sub')} />
+          : <DataTable<StockTransfer>
+            rows={rows}
+            columns={columns}
+            hiddenColumns={columnVisibility.hiddenColumns}
+            rowKey={(r) => r.id}
+            onActivate={(r) => navigate(`/stock/transfers/${r.id}`)}
+            rowHref={(r) => `/stock/transfers/${r.id}`}
+            rowLabel={(r) => r.number}
+            tableId="stock-transfers"
+            accessibleName={t('transfers.title')}
+            groupBy={group === 'none' ? undefined : groupOf}
+            groupOrder={GROUPS.filter((g) => rows.some((r) => groupOf(r) === g))}
+            groupLabel={(key) => `${t(`transfers.groups.${key}`)} (${rows.filter((r) => groupOf(r) === key).length})`}
+            groupHeaderSpan
+          />}
+      </ListPage>
     </div>
   );
 };

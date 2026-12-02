@@ -7,7 +7,8 @@
     "tabsLabel": "Stock master data",
     "tabs": {
       "units": "Units",
-      "warehouses": "Warehouses"
+      "warehouses": "Warehouses",
+      "items": "Items"
     },
     "showArchived": "Show archived",
     "archivedBadge": "Archived",
@@ -276,7 +277,8 @@
       "noMatchSub": "Clear a filter to see more."
     },
     "loadMoreFailed": "Couldn't load more documents",
-    "countUnavailable": "Document count unavailable"
+    "countUnavailable": "Document count unavailable",
+    "search": "Search document number"
   },
   "detail": {
     "title": "Document",
@@ -1252,5 +1254,13 @@
       "quality": "Group: Quality check",
       "noCategory": "No category"
     }
+  },
+  "block": {
+    "all": "All",
+    "exposed": "Exposed only",
+    "views": "Views",
+    "groupBy": "Group by",
+    "groupNone": "No grouping",
+    "noProject": "No project"
   }
 }

@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, ConfirmDialog, DataTable, Icon, ListPage, ListState, useToast, type Column,
+  Button, ConfirmDialog, DataTable, Icon, ListPage, ListState, useColumnVisibility, useToast, type Column,
 } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
+import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { AssetFormModal } from './AssetFormModal';
 import { EquipmentAssetImport } from './EquipmentAssetImport';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
@@ -31,8 +33,16 @@ const EquipmentAssetsPage: React.FC = () => {
   const [editing, setEditing] = useState<EquipmentAssetRow | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [ownership, setOwnership] = useState('');
+  const [unit, setUnit] = useState('');
+  const [group, setGroup] = useState<'none' | 'ownership'>('none');
   const pages = data?.pages ?? [];
-  const rows = pages.flatMap((page) => page.rows);
+  const loaded = pages.flatMap((page) => page.rows);
+  const rows = loaded
+    .filter((a) => !ownership || a.ownership === ownership)
+    .filter((a) => !unit || a.default_unit === unit)
+    .filter((a) => !search.trim() || `${a.code} ${a.name} ${a.external_ref ?? ''} ${a.default_unit}`.toLowerCase().includes(search.trim().toLowerCase()));
   const total = exactTotal;
 
   const run = async () => {
@@ -62,14 +72,58 @@ const EquipmentAssetsPage: React.FC = () => {
       cell: (a) => a.external_ref ? <span className="record-id">{a.external_ref}</span> : null },
   ];
 
+  const columnVisibility = useColumnVisibility('equipment-assets', columns);
+  const filterDefs = [
+    { key: 'ownership', label: t('equipment:assets.ownership', 'Owned or rented'), kind: 'select' as const, options: [
+      { value: 'owned', label: t('equipment:assets.owned', 'Owned') },
+      { value: 'rented', label: t('equipment:assets.rented', 'Rented') },
+    ] },
+    { key: 'unit', label: t('equipment:assets.unit', 'Default unit'), kind: 'select' as const, options: [...new Set(loaded.map((a) => a.default_unit))].map((u) => ({ value: u, label: unitLabel(t, u) })) },
+  ];
+
   return (
     <ListPage
       title={t('equipment:assets.title', 'Assets')}
       count={total}
       primaryAction={<CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
-        <span className="flex flex-wrap items-center gap-2"><EquipmentAssetImport onImported={() => void refetch()} />
-        <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:assets.new', 'New asset')}</Button></span>
+        <span className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" />{t('equipment:assets.new', 'New asset')}</Button>
+        </span>
       </CanWrite>}
+      searchConfig={{
+        value: search, onChange: setSearch,
+        placeholder: t('equipment:assets.search', 'Search assets'),
+        ariaLabel: t('equipment:assets.search', 'Search assets'),
+        module: 'equipment', searchSurface: 'equipment-assets', resultCount: rows.length,
+      }}
+      filterBuilder={<ListFilterChips
+        defs={filterDefs}
+        values={{ ownership, unit }}
+        onChange={(next) => { setOwnership(next.ownership ?? ''); setUnit(next.unit ?? ''); }}
+        testId="equipment-assets-filters"
+      />}
+      groupConfig={{
+        label: t('equipment:block.groupBy', 'Group by'),
+        options: [
+          { value: 'none', label: t('equipment:block.groupNone', 'No grouping') },
+          { value: 'ownership', label: t('equipment:assets.ownership', 'Owned or rented') },
+        ],
+        value: group,
+        onChange: (next) => setGroup(next as typeof group),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      exportImport={{
+        content: (
+          <span className="flex flex-col items-stretch gap-2">
+            {/* Reading and exporting the register needs no write right; the import does (#3268). */}
+            <ExportButton rows={rows} columns={columns} entity={t('equipment:assets.title', 'Assets')} />
+            <CanWrite entity="equipmentAsset" action="create" ctx={writeCtx}>
+              <EquipmentAssetImport onImported={() => void refetch()} />
+            </CanWrite>
+          </span>
+        ),
+      }}
+      showing={{ shown: rows.length, total: total ?? rows.length }}
     >
       {problem && <p role="alert" className="mb-3 text-destructive-text">{problem}</p>}
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
@@ -82,7 +136,7 @@ const EquipmentAssetsPage: React.FC = () => {
         <>
           {pages[0]?.truncated && rows.length <= LIST_LIMIT && <p role="status" className="mb-2 text-sm text-muted-foreground">
             {t('equipment:assets.truncated', 'Showing the first {{count}} assets. Archive the ones you no longer use.', { count: LIST_LIMIT })}</p>}
-          <DataTable<EquipmentAssetRow> rows={rows} columns={columns} rowKey={(a) => a.id} tableId="equipment-assets-table"
+          <DataTable<EquipmentAssetRow> rows={rows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} rowKey={(a) => a.id} tableId="equipment-assets-table"
             onActivate={(a) => navigate(`/equipment/assets/${a.id}`)}
             rowHref={(a) => `/equipment/assets/${a.id}`}
             rowLabel={(a) => t('equipment:assets.rowLabel', 'Open {{name}}', { name: a.name })}
@@ -96,6 +150,8 @@ const EquipmentAssetsPage: React.FC = () => {
             isLoadingMore={isFetchingNextPage}
             onLoadMore={() => void fetchNextPage()}
             loadMoreLabel={t('equipment:assets.loadMore', 'Load more')}
+            groupBy={group === 'none' ? undefined : (a) => (a.ownership === 'rented' ? t('equipment:assets.rented', 'Rented') : t('equipment:assets.owned', 'Owned'))}
+            groupHeaderSpan
             state={rows.length === 0 ? 'empty' : undefined}
             emptyTitle={t('equipment:assets.empty', 'No assets yet')}
             emptySub={t('equipment:assets.emptySub', 'Add the machines crews log their hours against.')}

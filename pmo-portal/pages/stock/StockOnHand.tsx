@@ -4,8 +4,10 @@ import { stockUnitCode } from "@/src/lib/i18n/stockUnitLabel";
 import React, { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { buttonClasses, Button, Checkbox, DataTable, Icon, ListPage, ListState, RecordMenu, SelectField, TextField, type Column } from '@/src/components/ui';
-import { StockFilters, StockTabs } from '@/src/components/stock/StockTabs';
+import { buttonClasses, Button, DataTable, Icon, ListPage, ListState, RecordMenu, useColumnVisibility, type Column } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
+import { StockTabs } from '@/src/components/stock/StockTabs';
+import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { ProofChaseCard } from '@/src/components/stock/ProofChaseCard';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -52,17 +54,15 @@ const StockOnHand: React.FC = () => {
   // R2: all four filters are URL-owned so Back/refresh keep them; defaults stay out of the URL
   // (empty = all warehouses, zero balances hidden, no search, worklist off).
   // The search text is local and reaches the URL (and the server read) after a typing pause.
-  const { values, setFilter, setFilters, search, setSearch } = useDebouncedUrlFilters(['warehouse', 'zero', 'q', 'belowReorder', 'tag', 'page'], { page: '' });
+  const { values, setFilter, setFilters, search, setSearch } = useDebouncedUrlFilters(['warehouse', 'zero', 'q', 'belowReorder', 'tag', 'kind', 'page'], { page: '' });
+  const [group, setGroup] = useState<'none' | 'warehouse'>('none');
   const warehouseId = values.warehouse;
   const includeZero = values.zero === '1';
   const committedSearch = values.q.trim();
   const belowOnly = values.belowReorder === '1';
   const tag = values.tag;
+  const kind = values.kind;
   const requestedPage = Math.max(1, Number.parseInt(values.page, 10) || 1);
-  const setStockFilter = (key: string, value: string) => setFilters({ [key]: value, page: '' });
-  const setWarehouseId = (value: string) => setStockFilter('warehouse', value);
-  const setIncludeZero = (checked: boolean) => setStockFilter('zero', checked ? '1' : '');
-  const setBelowOnly = (checked: boolean) => setStockFilter('belowReorder', checked ? '1' : '');
   const navigate = useNavigate();
   const { canRequest, request: requestPurchase } = useRequestPurchase();
 
@@ -112,9 +112,10 @@ const StockOnHand: React.FC = () => {
   const rows = useMemo(() => {
     const q = committedSearch.toLowerCase();
     const tagged = tag ? allRows.filter((r) => r.tagName === tag) : allRows;
-    const visible = q ? tagged.filter((r) => `${r.itemCode} ${r.itemName} ${r.tagName ?? ''}`.toLowerCase().includes(q)) : tagged;
+    const ofKind = kind ? tagged.filter((r) => r.warehouseKind === kind) : tagged;
+    const visible = q ? ofKind.filter((r) => `${r.itemCode} ${r.itemName} ${r.tagName ?? ''}`.toLowerCase().includes(q)) : ofKind;
     return [...visible].sort(compareBalanceRows);
-  }, [allRows, committedSearch, tag]);
+  }, [allRows, committedSearch, tag, kind]);
   const total = pagedData ? pagedData.total : rows.length;
   const allTotal = pagedData ? pagedData.allTotal : allRows.length;
   const page = pagedData ? pagedData.page : Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / pageSize)));
@@ -200,6 +201,7 @@ const StockOnHand: React.FC = () => {
     return cols;
   }, [t, loc, currency, showCost, maySeePrices, sharedNames, belowOnly, canRequest, below.data, requestPurchase, rsvOn, figureOf, mayReserveAt]);
 
+  const columnVisibility = useColumnVisibility('stock-on-hand', columns);
   const lookupError = warehouses.isError || mine.isError || (belowOnly && below.isError);
   const state: 'loading' | 'empty' | 'error' | undefined =
     onHand.isError || lookupError ? 'error' : onHand.isPending ? 'loading' : total === 0 ? 'empty' : undefined;
@@ -214,21 +216,65 @@ const StockOnHand: React.FC = () => {
 
   return (
     <ListPage
-      title={
-        <>
-          {t('onHand.title')}
-      {state === undefined && (
-            /* The count is a count OF BALANCES: the title says so, so "21" never stands alone. */
-            <span className="ml-2.5 align-middle text-control font-semibold tabular-nums text-muted-foreground">
-              {total < allTotal
-                ? t('onHand.countOfTotal', 'Showing {{shown}} of {{total}} balances', { shown: total, total: allTotal })
-                : total === 1
-                  ? t('onHand.countOne', '1 balance')
-                  : t('onHand.count', '{{shown}} balances', { shown: total })}
-            </span>
-          )}
-        </>
-      }
+      title={t('onHand.title')}
+      viewsConfig={{
+        options: [
+          { value: 'all', label: t('stock:block.all', 'All') },
+          { value: 'below', label: t('onHand.filters.belowReorder') },
+          { value: 'zero', label: t('onHand.filters.includeZero') },
+        ],
+        value: belowOnly ? 'below' : includeZero ? 'zero' : 'all',
+        onChange: (next) => {
+          setFilters({ belowReorder: next === 'below' ? '1' : '', zero: next === 'zero' ? '1' : '', page: '' });
+        },
+        ariaLabel: t('stock:block.views', 'Views'),
+      }}
+      searchConfig={{
+        value: search, onChange: setSearch,
+        placeholder: t('onHand.filters.search'),
+        ariaLabel: t('onHand.filters.search'),
+        module: 'stock', searchSurface: 'stock-on-hand', resultCount: total,
+      }}
+      filterBuilder={<ListFilterChips
+        defs={[
+          { key: 'warehouse', label: t('onHand.filters.warehouse'), kind: 'select', options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` })) },
+          { key: 'kind', label: t('onHand.columns.warehouse'), kind: 'select', options: (['central', 'site', 'yard', 'staging', 'vendor'] as const).map((k) => ({ value: k, label: t(`setup.kinds.${k}`) })) },
+          ...(tagNames.length > 0 ? [{ key: 'tag', label: t('onHand.filters.tag', 'Tag'), kind: 'select' as const, options: tagNames.map((n) => ({ value: n, label: n })) }] : []),
+        ]}
+        values={{ warehouse: warehouseId, kind, tag }}
+        onChange={(next) => setFilters({ warehouse: next.warehouse ?? '', kind: next.kind ?? '', tag: next.tag ?? '', page: '' })}
+        testId="stock-on-hand-filters"
+      />}
+      groupConfig={{
+        label: t('stock:block.groupBy', 'Group by'),
+        options: [
+          { value: 'none', label: t('stock:block.groupNone', 'No grouping') },
+          { value: 'warehouse', label: t('onHand.columns.warehouse') },
+        ],
+        value: group,
+        onChange: (next) => setGroup(next as typeof group),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      exportImport={{ content: <ExportButton rows={pageRows} columns={columns} entity={t('onHand.title')} /> }}
+      showing={{ shown: total, total: allTotal }}
+      summary={state === undefined ? {
+        summaryLabel: t('onHand.summary.label', 'Balances'),
+        exceptions: [
+          ...(totalValue !== null ? [{ key: 'value', label: valueIsScoped ? t('onHand.valueShown', 'Value of shown balances') : t('onHand.columns.value'), value: formatStockValue(totalValue, currency, loc) }] : []),
+          { key: 'items', label: t('onHand.tiles.items'), value: itemCount },
+          { key: 'warehouses', label: t('onHand.tiles.warehouses'), value: whCount },
+          {
+            key: 'central', label: t('onHand.tiles.central'), value: centralCount,
+            active: kind === 'central',
+            onClick: () => setFilters({ kind: kind === 'central' ? '' : 'central', page: '' }),
+          },
+          {
+            key: 'site', label: t('onHand.tiles.site'), value: total - centralCount,
+            active: kind === 'site',
+            onClick: () => setFilters({ kind: kind === 'site' ? '' : 'site', page: '' }),
+          },
+        ],
+      } : undefined}
       primaryAction={canMove && (
         <div className="flex items-center gap-2">
           {/* Receiving goods is what a keeper does first in the day, so it leads; the other movements sit in the menu. */}
@@ -246,62 +292,8 @@ const StockOnHand: React.FC = () => {
     >
       <StockTabs />
       <ProofChaseCard />
-      <StockFilters>
-        {/* One row of fields on a phone (the labels are hidden), then the two boxes on one line,
-            so the four filters take two rows instead of half of the first screen. */}
-        <div className="grid w-full grid-cols-2 gap-2 md:contents">
-          <SelectField
-            label={t('onHand.filters.warehouse')}
-            hideLabel
-            value={warehouseId}
-            onChange={setWarehouseId}
-            options={(warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))}
-            placeholder={t('onHand.filters.allWarehouses')}
-          />
-          {tagNames.length > 0 && (
-            <SelectField label={t('onHand.filters.tag', 'Tag')} hideLabel value={tag} onChange={(value) => setStockFilter('tag', value)}
-              options={tagNames.map((n) => ({ value: n, label: n }))} placeholder={t('onHand.filters.allTags', 'All tags')} />
-          )}
-          <TextField label={t('onHand.filters.search')} hideLabel value={search} onChange={setSearch} placeholder={t('onHand.filters.search')} type="search" />
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-2" data-testid="stock-onhand-toolbar-controls">
-          {/* The shared Checkbox carries its own visible words inside the hit target (A2's `children`
-              API), so the words toggle it and a screen reader hears the name once. The 32px box keeps
-              the control's centre on the same line as the fields beside it. */}
-          <div className="flex h-8 items-center">
-            <Checkbox checked={belowOnly} onChange={setBelowOnly} label={t('onHand.filters.belowReorder')} className="font-medium">
-              {t('onHand.filters.belowReorder')}
-            </Checkbox>
-          </div>
-          <div className="flex h-8 items-center">
-            <Checkbox checked={includeZero} onChange={setIncludeZero} label={t('onHand.filters.includeZero')}>
-              {t('onHand.filters.includeZero')}
-            </Checkbox>
-          </div>
-          {!maySeePrices && onHand.isSuccess && <div className="ml-auto max-sm:w-full"><WithheldPrice /></div>}
-        </div>
-      </StockFilters>
+      {!maySeePrices && onHand.isSuccess && <WithheldPrice />}
       <div className="flex flex-col">
-      {state === undefined && (
-        <div className="mb-3 order-2 md:order-1">
-          {totalValue !== null && (
-            <figure className="mb-2">
-              <figcaption className="text-sm font-medium text-muted-foreground">
-                {valueIsScoped ? t('onHand.valueShown', 'Value of shown balances') : t('onHand.columns.value')}
-              </figcaption>
-              <div className="text-[30px] font-semibold leading-tight tabular-nums text-foreground">
-                {formatStockValue(totalValue, currency, loc)}
-              </div>
-            </figure>
-          )}
-          <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-            <span><b className="font-semibold text-foreground tabular-nums">{itemCount}</b> {t('onHand.tiles.items')}</span>
-            <span><b className="font-semibold text-foreground tabular-nums">{whCount}</b> {t('onHand.tiles.warehouses')}</span>
-            <span><b className="font-semibold text-foreground tabular-nums">{centralCount}</b> {t('onHand.tiles.central')}</span>
-            <span><b className="font-semibold text-foreground tabular-nums">{total - centralCount}</b> {t('onHand.tiles.site')}</span>
-          </p>
-        </div>
-      )}
       {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
       {state === 'error' && (
         <ListState
@@ -323,6 +315,9 @@ const StockOnHand: React.FC = () => {
       {state === undefined && (
         <div className="relative order-1 md:order-2"><DataTable<StockOnHandRow>
           rows={pageRows}
+          hiddenColumns={columnVisibility.hiddenColumns}
+          groupBy={group === 'none' ? undefined : (r) => r.warehouseName}
+          groupHeaderSpan
           total={total}
           pagination={{ page, pageSize, onPageChange: (p) => setFilter('page', p <= 1 ? '' : String(p)) }}
           onOverflowChange={setOverflowing}

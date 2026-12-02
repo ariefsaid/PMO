@@ -1,7 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { stockUnitCode } from '@/src/lib/i18n/stockUnitLabel';
-import { Button, ConfirmDialog, DataTable, ListPage, ListState, SelectField, TextField, UnsavedChangesDialog, useToast, type Column } from '@/src/components/ui';
+import { Button, ConfirmDialog, DataTable, ListPage, ListState, SelectField, TextField, UnsavedChangesDialog, useColumnVisibility, useToast, type Column } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
+import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { StockTabs } from '@/src/components/stock/StockTabs';
 import { StockError } from '@/src/components/stock/StockError';
 import { ItemPicker } from '@/src/components/stock/ItemPicker';
@@ -43,6 +45,8 @@ const StockReorder: React.FC = () => {
   const [pendingLeave, setPendingLeave] = useState<{ leave: () => void; stay: () => void } | null>(null);
   const [formErrors, setFormErrors] = useState<{ level?: string; quantity?: string }>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
+  const [search, setSearch] = useState('');
+  const [group, setGroup] = useState<'none' | 'warehouse'>('none');
   const [clearTarget, setClearTargetRaw] = useState<ClearTarget | null>(null);
   const setClearTarget = (target: ClearTarget | null) => { setSubmitError(null); setClearTargetRaw(target); };
 
@@ -92,7 +96,13 @@ const StockReorder: React.FC = () => {
     void save({ level, quantity: quantity === '' ? null : quantity }, 'saved');
   };
 
-  const rows = worklist.data ?? [];
+  const loaded = useMemo(() => worklist.data ?? [], [worklist.data]);
+  const rows = useMemo(() => {
+    const text = search.trim().toLowerCase();
+    return loaded
+      .filter((r) => !warehouseId || r.warehouseId === warehouseId)
+      .filter((r) => !text || `${r.itemCode} ${r.itemName} ${r.warehouseCode}`.toLowerCase().includes(text));
+  }, [loaded, warehouseId, search]);
   const state: 'loading' | 'empty' | 'error' | undefined = worklist.isError ? 'error' : worklist.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
 
   const columns: Column<BelowReorderRow>[] = useMemo(() => {
@@ -131,9 +141,38 @@ const StockReorder: React.FC = () => {
   }, [t, loc, canEdit, canRequest, requestPurchase]);
 
   const whOption = (w: { id: string; code: string; name: string }) => ({ value: w.id, label: `${w.code} - ${w.name}` });
+  const columnVisibility = useColumnVisibility('stock-reorder', columns);
+  const filterDefs = [{ key: 'warehouse', label: t('reorder.worklist.columns.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map(whOption) }];
 
   return (
-    <ListPage title={t('reorder.title')} count={state === undefined ? rows.length : undefined}>
+    <ListPage
+      title={t('reorder.title')}
+      count={state === undefined ? rows.length : undefined}
+      searchConfig={{
+        value: search, onChange: setSearch,
+        placeholder: t('reorder.worklist.columns.item'),
+        ariaLabel: t('reorder.worklist.columns.item'),
+        module: 'stock', searchSurface: 'stock-reorder', resultCount: rows.length,
+      }}
+      filterBuilder={<ListFilterChips
+        defs={filterDefs}
+        values={{ warehouse: warehouseId }}
+        onChange={(next) => pick(itemId, next.warehouse ?? '')}
+        testId="stock-reorder-filters"
+      />}
+      groupConfig={{
+        label: t('stock:block.groupBy', 'Group by'),
+        options: [
+          { value: 'none', label: t('stock:block.groupNone', 'No grouping') },
+          { value: 'warehouse', label: t('reorder.worklist.columns.warehouse') },
+        ],
+        value: group,
+        onChange: (next) => setGroup(next as typeof group),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('reorder.worklist.title')} /> }}
+      showing={{ shown: rows.length, total: loaded.length }}
+    >
       <StockTabs />
       {!canEdit && <p className="mb-3 text-control text-muted-foreground">{t('reorder.readOnlyHint')}</p>}
 
@@ -147,6 +186,9 @@ const StockReorder: React.FC = () => {
         <DataTable<BelowReorderRow>
           rows={rows}
           columns={columns}
+          hiddenColumns={columnVisibility.hiddenColumns}
+          groupBy={group === 'none' ? undefined : (r) => r.warehouseCode}
+          groupHeaderSpan
           rowKey={(r) => `${r.itemId}:${r.warehouseId}`}
           tableId="stock-below-reorder"
           accessibleName={t('reorder.worklist.title')}

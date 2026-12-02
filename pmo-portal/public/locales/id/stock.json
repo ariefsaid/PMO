@@ -7,7 +7,8 @@
     "tabsLabel": "Data induk stok",
     "tabs": {
       "units": "Satuan",
-      "warehouses": "Gudang"
+      "warehouses": "Gudang",
+      "items": "Barang"
     },
     "showArchived": "Tampilkan yang diarsipkan",
     "archivedBadge": "Diarsipkan",
@@ -276,7 +277,8 @@
       "noMatchSub": "Hapus filter untuk melihat lebih banyak."
     },
     "loadMoreFailed": "Gagal memuat dokumen berikutnya",
-    "countUnavailable": "Jumlah dokumen tidak tersedia"
+    "countUnavailable": "Jumlah dokumen tidak tersedia",
+    "search": "Cari nomor dokumen"
   },
   "detail": {
     "title": "Dokumen",
@@ -1252,5 +1254,13 @@
       "quality": "Kelompok: Pemeriksaan mutu",
       "noCategory": "Tanpa kategori"
     }
+  },
+  "block": {
+    "all": "Semua",
+    "exposed": "Hanya yang terpapar",
+    "views": "Tampilan",
+    "groupBy": "Kelompokkan menurut",
+    "groupNone": "Tanpa pengelompokan",
+    "noProject": "Tanpa proyek"
   }
 }
