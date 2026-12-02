@@ -30,6 +30,16 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
 - **Slots.** Each box has four slots: own checkout, own Supabase stack, own DB lock. A run takes the
   first free slot (stderr prints `[test-box] slot N`), or waits until one frees. Never open your own
   checkout on a box to skip the queue, and never run `supabase` against another slot's stack.
+- **Net lock (box-wide).** Any slot's Docker churn — stack start/stop, `db reset` — creates and
+  destroys host veth interfaces, and Chromium aborts in-flight requests on every interface change
+  (`net::ERR_NETWORK_CHANGED`): one slot's reset failed another slot's browser journeys mid-run
+  (2 Dec, contabo-test2 slot 4 — 77 asset loads, a lazy chunk import, two red journeys that pass
+  elsewhere). The box runner exports `PMO_NET_LOCK=~/net.lock`: every container create/destroy
+  step takes it EXCLUSIVE via `scripts/lib/net-lock.sh x` (db reset, supabase-start-lean.sh), and
+  e2e-local.sh holds it SHARED for its whole Playwright phase. A reset may therefore wait minutes
+  while another slot's e2e finishes — that serialization is the fix. Hand-running `supabase
+  start`/`stop`/`db reset` on a box? Take the same exclusive hold:
+  `scripts/lib/net-lock.sh x supabase db reset`.
 - **Use the script, not a copy.** A copied wrapper misses fixes; call the repo's `scripts/test-box.sh`
   (it pipes `scripts/test-box-remote.sh` to the box).
 - **No whole unit suite on a box:** 90+ minutes there vs about 8 on CI's split run. Pass the test files.

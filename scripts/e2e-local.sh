@@ -79,7 +79,10 @@ seed_count() {
 seed_org=""
 if [ "$reset" -eq 1 ]; then
   echo "[e2e-local] db reset (branch: $(git branch --show-current))"
-  supabase db reset >/dev/null
+  # EXCLUSIVE box net lock (scripts/lib/net-lock.sh): the reset stops/recreates the DB
+  # container — veth churn that aborts another slot's in-flight requests. On a lone machine
+  # (no PMO_NET_LOCK / no flock) this is a pass-through.
+  "$REPO/scripts/lib/net-lock.sh" x supabase db reset >/dev/null
   seed_org="$(seed_count)"   # #2638: a reset that reports success may still not have seeded
 else
   echo "[e2e-local] no db reset (pass --reset if your branch adds/changes a migration or seed)"
@@ -91,7 +94,7 @@ else
   # making reset + preflight + Playwright atomic.
   if [ "$seed_org" != 1 ]; then
     echo "[e2e-local] seed org $seed_org_id not found in $seed_where — resetting inside this lock hold (#2638)" >&2
-    supabase db reset >/dev/null
+    "$REPO/scripts/lib/net-lock.sh" x supabase db reset >/dev/null
     seed_org="$(seed_count)"
   fi
 fi
@@ -102,6 +105,17 @@ if [ "$seed_org" != 1 ]; then
   echo "[e2e-local]        result:  '$seed_org' (empty = that container did not answer — is the local stack up?)" >&2
   echo "[e2e-local]        this run reset the DB inside its own lock hold (holder: $(cat "$_holder_path" 2>/dev/null || echo 'record unavailable')) and the org is still missing — the seed itself failed; check supabase/seed.sql and the reset output above." >&2
   exit 1
+fi
+# SHARED box net lock for the whole Playwright phase (scripts/lib/net-lock.sh): the resets
+# above ran under the EXCLUSIVE hold; from here until exit no slot may churn Docker
+# interfaces (stack start/stop, db reset take the same lock exclusive), so Chromium never
+# sees a netlink change mid-flight (net::ERR_NETWORK_CHANGED, 2 Dec box finding). Pass-through
+# on a lone machine (no PMO_NET_LOCK / no flock). fd 8 stays open for the script's lifetime;
+# the kernel releases the shared hold on exit, crash included.
+if [ -n "${PMO_NET_LOCK:-}" ] && command -v flock >/dev/null 2>&1; then
+  exec 8>>"$PMO_NET_LOCK"
+  flock -s 8
+  echo "[e2e-local] box net lock shared: $PMO_NET_LOCK"
 fi
 # E2E_SECOND_ORG=1 (#621): make the seed org a NON-seed org. Every business table defaults org_id to the
 # seed literal; the app never sends it; a second tenant relies on the stamp triggers to fix it up. With

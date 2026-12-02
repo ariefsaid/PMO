@@ -20,6 +20,7 @@ const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const DB_LOCK = path.join(SCRIPTS, 'with-db-lock.sh');
 const E2E_LOCAL = path.join(SCRIPTS, 'e2e-local.sh');
 const FLOCK_RUN = path.join(SCRIPTS, 'lib/flock-run.sh');
+const NET_LOCK = path.join(SCRIPTS, 'lib/net-lock.sh');
 const TEST_LOCK = path.join(SCRIPTS, 'with-test-lock.sh');
 const RENUMBER = path.join(SCRIPTS, 'renumber-migration.sh');
 
@@ -235,6 +236,7 @@ test('AC-822-002: e2e-local reuses an inherited DB lock without re-acquiring it'
       [E2E_LOCAL, path.join(scriptsDir, 'e2e-local.sh')],
       [DB_LOCK, path.join(scriptsDir, 'with-db-lock.sh')],
       [FLOCK_RUN, path.join(scriptsDir, 'lib/flock-run.sh')],
+      [NET_LOCK, path.join(scriptsDir, 'lib/net-lock.sh')],
     ];
     for (const [source, destination] of copies) {
       fs.copyFileSync(source, destination);
@@ -313,6 +315,7 @@ const spawnE2EUnderDbLock = (dir, { seedQuery, onDbReset, args = [], npx }) => {
     [E2E_LOCAL, path.join(scriptsDir, 'e2e-local.sh')],
     [DB_LOCK, path.join(scriptsDir, 'with-db-lock.sh')],
     [FLOCK_RUN, path.join(scriptsDir, 'lib/flock-run.sh')],
+    [NET_LOCK, path.join(scriptsDir, 'lib/net-lock.sh')],
   ]) {
     fs.copyFileSync(source, destination);
     fs.chmodSync(destination, 0o755);
