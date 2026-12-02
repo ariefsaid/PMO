@@ -16,6 +16,7 @@ import { runBudgetGate, type BudgetGateProjectRow, type BudgetGateResult, type B
 import { isPermittedErpSiteUrl } from '../_shared/erpHostGuard.ts';
 import { resolveErpAuthPair, type ErpAuthPairCache } from '../_shared/erpAuthPair.ts';
 import { canonicalCommandDigest, createDbMoneyOutboxDeps } from '../adapter-dispatch/moneyOutboxDeps.ts';
+import type { ServerRunTrace } from '../_shared/serverTelemetry.ts';
 import { checkErpnextCommandAuthorization, checkOutboxReplayAuthorization, replayMayIssueErpWrite } from '../adapter-dispatch/authGuard.ts';
 import { assertNotPreCutover, PRE_CUTOVER_CODE } from '../../../pmo-portal/src/lib/adapterSeam/cutoverGate.ts';
 import { checkQueuedProcurementCreate } from '../adapter-dispatch/procurementGateGuard.ts';
@@ -126,7 +127,7 @@ async function recordHeldRefusal(serviceClient: SupabaseClient, orgId: string, r
  * + its persisted `payload.erp_doc_kind`. Inert in practice until an org is flipped AND a money command
  * leaves a candidate (no employing org ⇒ no candidate ⇒ this never fires — "inert-by-empty-map").
  */
-export async function buildReconcileDepsLive(serviceClient: SupabaseClient, org: OrgBinding, row: OutboxRow, cache?: ErpAuthPairCache): Promise<DispatchMoneyWriteDeps> {
+export async function buildReconcileDepsLive(serviceClient: SupabaseClient, org: OrgBinding, row: OutboxRow, cache?: ErpAuthPairCache, trace?: ServerRunTrace): Promise<DispatchMoneyWriteDeps> {
   // Re-read the persisted operation + payload (the OutboxRow projection drops them) to reconstruct the command.
   // `actor_user_id` (0108): the ORIGINAL command's verified caller. Without it a sweep-finalized SI
   // mirror lands `author_user_id = NULL`, and the approver≠author SoD check then passes for everyone.
@@ -215,7 +216,7 @@ export async function buildReconcileDepsLive(serviceClient: SupabaseClient, org:
     idempotencyKey: row.idempotencyKey,
   };
   return buildMoneyWriteDepsLive(serviceClient, org,
-    { command, actorUserId: rowExtra.actor_user_id, outboxRecordId: row.pmoRecordId, persistPayload: false, trustedReceiptSnapshot }, cache);
+    { command, actorUserId: rowExtra.actor_user_id, outboxRecordId: row.pmoRecordId, persistPayload: false, trustedReceiptSnapshot }, cache, trace);
 }
 
 /**
@@ -255,6 +256,7 @@ export async function buildMoneyWriteDepsLive(
   org: OrgBinding,
   args: { command: AdapterCommand; actorUserId: string | null; outboxRecordId: string; persistPayload: boolean; trustedReceiptSnapshot?: boolean },
   cache?: ErpAuthPairCache,
+  trace?: ServerRunTrace,
 ): Promise<DispatchMoneyWriteDeps & SweepAfterSuccess> {
   const command = args.command;
   const operation = command.operation as 'create' | 'update' | 'transition';
@@ -304,6 +306,9 @@ export async function buildMoneyWriteDepsLive(
     orgId: org.orgId,
     externalTier: ERPNEXT_TIER,
     operation,
+    // Server telemetry (#3305): when the recovery pass holds the run's trace, transitions report a
+    // correlated money.push span on it. Absent for every other caller — byte-for-byte unchanged.
+    ...(trace ? { trace } : {}),
     // C-1 per-kind reissue policy: a mutable-anchor (PE) inconclusive recovery is HELD, never reissued.
     // ⚑ HIGH-1: an `upsertOnGrain` kind (ERP `Budget`) has no anchor at ALL, but ERP itself enforces its
     // natural grain, so the dispatch factory's server-derived grain read is a conclusive probe and a

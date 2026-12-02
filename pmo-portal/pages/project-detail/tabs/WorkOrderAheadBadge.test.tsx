@@ -67,6 +67,15 @@ describe('WorkOrderAheadBadge', () => {
     expect(link.getAttribute('href')).toBe('/projects/p1/work-orders');
   });
 
+  it('#3249 a caller that already holds the count passes it, and no read is made', async () => {
+    const inst = i18n.createInstance();
+    await inst.use(initReactI18next).init({ lng: 'en', fallbackLng: 'en', ns: ['stock'], defaultNS: 'stock', resources: { en: { stock: en } }, interpolation: { escapeValue: false } });
+    render(<MemoryRouter><AuthContext.Provider value={auth}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><I18nextProvider i18n={inst}>
+      <WorkOrderAheadBadge workOrderId="wo1" alertCount={2} href="/projects/p1/work-orders" /></I18nextProvider></QueryClientProvider></AuthContext.Provider></MemoryRouter>);
+    expect(screen.getByTestId('wo-ahead-badge-wo1').textContent).toBe('2 items ahead of progress');
+    expect(h.openCount).not.toHaveBeenCalled();
+  });
+
   it('AC-MVP-011 outside the app providers it renders nothing and reads nothing', () => {
     const { container } = render(<WorkOrderAheadBadge workOrderId="wo1" onOpen={() => undefined} />);
     expect(container.textContent).toBe('');

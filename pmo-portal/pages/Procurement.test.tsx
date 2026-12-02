@@ -157,6 +157,17 @@ describe('Procurement index — IA-3 (real data)', () => {
     expect(refs.vendor.refetch).toHaveBeenCalledTimes(3);
   });
 
+  it('closes the More disclosure when an import wizard opens (1201)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const more = screen.getByRole('button', { name: 'More' });
+    await user.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('button', { name: 'Import cycle data' }));
+    expect(await screen.findByTestId('cycle-refs')).toBeInTheDocument();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('does not start an import when the supplier refresh returns an error alongside cached data', async () => {
     refs.vendor.refetch.mockResolvedValueOnce({ data: refs.vendor.data, error: new Error('offline'), isError: false });
     const user = userEvent.setup(); renderPage();

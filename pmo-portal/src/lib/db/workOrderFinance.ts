@@ -37,10 +37,35 @@ const SOURCES: readonly FinanceCostSource[] = ['purchase_request', 'purchase_ord
 const REASONS: readonly CostReason[] = ['counted', 'commitment', 'stocked', 'transfer', 'no-rate', 'not-posted', 'unassigned', 'split-when-custom', 'outside-basis', 'unresolved-direct', 'other-revenue', 'hours-only'];
 const KINDS: readonly PlanKind[] = ['direct_budget', 'indirect_budget', 'equipment_hours', 'crew_hours'];
 
-interface CostAmountRow {
-  source: string; record_id: string; project_id: string | null; work_order_id: string | null; discipline_id: string | null;
+/** One cost record as `work_order_cost_amounts` returns it. `record_id` is null on a Project Manager's aggregated labour row. */
+export interface CostAmountRow {
+  source: string; record_id: string | null; project_id: string | null; work_order_id: string | null; discipline_id: string | null;
   occurred_on: string | null; reference: string | null; currency: string | null; amount: string | null; reason: string;
   quantity: number | string | null; quantity_unit: string | null; person_id: string | null; labour_class_id?: string | null;
+}
+
+/**
+ * One cost row as the panels bundle returns it (`to_jsonb(record)`): the same columns, validated field by field, so a
+ * renamed RPC column fails at the parser instead of becoming an `undefined` figure. `quantity` is a JSON number on this
+ * wire and a decimal string on the RPC's, which is why the row type allows both.
+ */
+export function costAmountRowFromWire(row: Record<string, unknown>): CostAmountRow {
+  return {
+    source: v.str(row.source, 'costAmount.source'),
+    record_id: v.strOrNull(row.record_id, 'costAmount.record_id'),
+    project_id: v.strOrNull(row.project_id, 'costAmount.project_id'),
+    work_order_id: v.strOrNull(row.work_order_id, 'costAmount.work_order_id'),
+    discipline_id: v.strOrNull(row.discipline_id, 'costAmount.discipline_id'),
+    occurred_on: v.strOrNull(row.occurred_on, 'costAmount.occurred_on'),
+    reference: v.strOrNull(row.reference, 'costAmount.reference'),
+    currency: v.strOrNull(row.currency, 'costAmount.currency'),
+    amount: v.strOrNull(row.amount, 'costAmount.amount'),
+    reason: v.str(row.reason, 'costAmount.reason'),
+    quantity: v.numOrNull(row.quantity, 'costAmount.quantity'),
+    quantity_unit: v.strOrNull(row.quantity_unit, 'costAmount.quantity_unit'),
+    person_id: v.strOrNull(row.person_id, 'costAmount.person_id'),
+    ...(row.labour_class_id == null ? {} : { labour_class_id: v.str(row.labour_class_id, 'costAmount.labour_class_id') }),
+  };
 }
 
 /** Every cost record of one project with what it costs. A malformed row is an error, never a plausible figure. */
@@ -83,7 +108,21 @@ export function parseCostAmountRows(rows: CostAmountRow[]): CostAmountLine[] {
   });
 }
 
-interface PlanRow { id: string; work_order_id: string; section_id: string | null; discipline_id: string | null; kind: string; value: number | string; note: string | null }
+/** One plan figure as the project's read selects it (`value::text`). */
+export interface PlanRow { id: string; work_order_id: string; section_id: string | null; discipline_id: string | null; kind: string; value: string; note: string | null }
+
+/** One plan row as the panels bundle returns it: the same columns, validated field by field. */
+export function planRowFromWire(row: Record<string, unknown>): PlanRow {
+  return {
+    id: v.str(row.id, 'planLine.id'),
+    work_order_id: v.str(row.work_order_id, 'planLine.work_order_id'),
+    section_id: v.strOrNull(row.section_id, 'planLine.section_id'),
+    discipline_id: v.strOrNull(row.discipline_id, 'planLine.discipline_id'),
+    kind: v.str(row.kind, 'planLine.kind'),
+    value: v.decimal(row.value, 'planLine.value'),
+    note: v.strOrNull(row.note, 'planLine.note'),
+  };
+}
 
 /** The project's plan figures (money as exact scale-two text, hours as a decimal string). */
 export async function listProjectPlanLines(projectId: string): Promise<PlanLine[]> {
@@ -115,13 +154,21 @@ export async function setWorkOrderPlan(projectId: string, workOrderId: string, c
 
 /** The saved custom split, or null when the project uses the default. */
 export async function getSharedSplit(projectId: string): Promise<SplitPercent[] | null> {
-  const rows = await fetchAllPages<{ work_order_id: string; percent: number | string }>((from, to) =>
+  const rows = await fetchAllPages<SplitRow>((from, to) =>
     supabase.from('project_shared_cost_splits').select('work_order_id, percent').eq('project_id', projectId)
       .order('work_order_id', { ascending: true }).range(from, to));
   return parseSplitRows(rows);
 }
 
-export function parseSplitRows(rows: { work_order_id: string; percent: number | string }[]): SplitPercent[] | null {
+/** One shared-cost split row as the project's read selects it. */
+export interface SplitRow { work_order_id: string; percent: number | string }
+
+/** One split row as the panels bundle returns it: the same columns, validated field by field. */
+export function splitRowFromWire(row: Record<string, unknown>): SplitRow {
+  return { work_order_id: v.str(row.work_order_id, 'sharedSplit.work_order_id'), percent: v.num(row.percent, 'sharedSplit.percent') };
+}
+
+export function parseSplitRows(rows: SplitRow[]): SplitPercent[] | null {
   if (rows.length === 0) return null;
   return rows.map((r) => {
     const p = v.num(r.percent, 'percent');

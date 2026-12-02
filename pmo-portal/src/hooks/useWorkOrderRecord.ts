@@ -1,5 +1,5 @@
-import { workOrderAllocationsQuery, workOrderBoqQuery, workOrderQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
-export { workOrderAllocationsQuery, workOrderBoqQuery, workOrderQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
+import { workOrderAllocationsQuery, workOrderBoqQuery, workOrderIssuesQuery, workOrderOpenTasksQuery, workOrderQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
+export { workOrderAllocationsQuery, workOrderBoqQuery, workOrderIssuesQuery, workOrderOpenTasksQuery, workOrderQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 import { useQuery } from '@tanstack/react-query';
 import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
@@ -32,14 +32,9 @@ export function useWorkOrderClaimDocuments(id: string | undefined, enabled = tru
   });
 }
 
-/** Issues (#2521) that name this work order, for its record page (FR-WORP-025). */
+/** Issues (#2521) that name this work order, for its record page (FR-WORP-025). The tab's count rides the record read (#3249). */
 export function useWorkOrderIssues(id: string | undefined, enabled = true) {
-  const orgId = useAuth().currentUser?.org_id;
-  return useQuery({
-    queryKey: ['incidents', orgId, 'work-order', id],
-    queryFn: () => repositories.incident.list({ workOrderId: id as string }),
-    enabled: enabled && Boolean(orgId) && Boolean(id),
-  });
+  return useQuery(workOrderIssuesQuery(useAuth().currentUser?.org_id, id, enabled));
 }
 
 /**
@@ -53,4 +48,9 @@ export function useWorkOrderTaskCount(id: string | undefined) {
     queryFn: () => repositories.task.countByWorkOrder(id as string),
     enabled: Boolean(orgId) && Boolean(id),
   });
+}
+
+/** Open tasks (#2531) that name this work order; same key as the project tab's open-task list. Count rides the record read (#3249). */
+export function useWorkOrderOpenTasks(id: string | undefined, enabled = true) {
+  return useQuery(workOrderOpenTasksQuery(useAuth().currentUser?.org_id, id, enabled));
 }

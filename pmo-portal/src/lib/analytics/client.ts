@@ -232,6 +232,13 @@ export interface CaptureExceptionInput {
 }
 
 /**
+ * AC-PHO-100 (#1532 S2 round 2, RC-1): every browser $exception names its tier so PostHog groups
+ * browser vs edge errors by `service` (the edge emits 'pmo-portal-edge'). A constant, not user data;
+ * the SDK merges it into the event alongside the registered `release` super property.
+ */
+const EXCEPTION_SERVICE = 'pmo-portal';
+
+/**
  * Redact query strings from captured network request URLs in session replay.
  * Accepts the full CapturedNetworkRequest shape from @posthog/types but only
  * touches `name` (the URL field) to strip query strings.
@@ -355,6 +362,17 @@ export function buildPosthogInitOptions(config: AnalyticsConfig): Parameters<typ
     // text, ever. See client.deadClickGate.test.ts, which inits the REAL (unmocked) SDK and asserts
     // this against posthog-js's own gating function, not a mock that could never have caught this.
     capture_dead_clicks: false,
+    // SECURITY (2026-12-02, must stay false): the SDK's own exception autocapture (ExceptionObserver
+    // → wrapOnError / wrapUnhandledRejection) is a SECOND, `service`-less $exception producer that
+    // bypasses our facade entirely. Left undefined, `capture_exceptions` defers to the project-level
+    // `autocaptureExceptions` REMOTE toggle — one PostHog settings flip would double-send every
+    // unhandled error (one event with our `service` from AnalyticsProvider → captureException, one
+    // without), doubling issue counts and growing a null bucket in the [PMO] Errors by-service tile
+    // while FR-PHO-100 reads as if every browser $exception carries `service`. An explicit false is
+    // consulted on every remote-config change (ExceptionObserver.onRemoteConfig re-runs
+    // _requiredConfig), so the toggle can never resurrect it. See client.exceptionGate.test.ts,
+    // which inits the REAL SDK and flips the toggle at the running instance.
+    capture_exceptions: false,
     // FR-PHG-001: web vitals yes, network timing no (URLs/payload shapes are a leak surface).
     capture_performance: { web_vitals: true, network_timing: false },
     enable_recording_console_log: false,
@@ -381,6 +399,20 @@ export function buildPosthogInitOptions(config: AnalyticsConfig): Parameters<typ
   };
 }
 
+/**
+ * The build stamp (ADR-0042 §4 / AC-PHO-012) as a PostHog super property, so every event — ours,
+ * the SDK's own ($web_vitals, $exception, heatmap) and any future one — is attributable to its
+ * release without every call site passing it.
+ *
+ * ⚑ It MUST be re-applied after `posthog.reset()`: reset() clears persistence, which is where
+ * super properties live, so the stamp vanished on the logout path and every event in the rest of
+ * that page load reported `release: null` (the third of production events seen on 1 Dec 2026).
+ * Proven with the real SDK in client.release.realSdk.test.ts — a mock keeps what the real one drops.
+ */
+function registerRelease(ph: Posthog): void {
+  ph.register({ release: __GIT_SHA__ });
+}
+
 function doInit(config: AnalyticsConfig, defer = false): void {
   activeConfig = config;
   if (!config.enabled || initialized || loading || !config.posthogKey || readOptOut() || isDoNotTrack()) return;
@@ -404,7 +436,7 @@ function doInit(config: AnalyticsConfig, defer = false): void {
       }
       ph.init(key, buildPosthogInitOptions(config));
       // AC-PHO-012: same id the source-map upload uses, so PostHog filters issues by release.
-      ph.register({ release: __GIT_SHA__ });
+      registerRelease(ph);
       sdk = ph;
       const pending = queue;
       queue = [];
@@ -492,7 +524,7 @@ export const analyticsClient = {
       err.componentStack = input.componentStack;
     }
     withSdk((ph) => {
-      if (!readOptOut()) ph.captureException(err);
+      if (!readOptOut()) ph.captureException(err, { service: EXCEPTION_SERVICE });
     });
   },
 
@@ -573,7 +605,9 @@ export const analyticsClient = {
 
   register(properties: SafeProperties) {
     if (!isLive()) return;
-    const safe = buildEventProperties('app_route_viewed', properties, activeConfig!.isProd);
+    // `release` rides along on every re-register: reset() clears super properties, and the
+    // provider re-registers its context right after a logout — this is what heals the stamp.
+    const safe = buildEventProperties('app_route_viewed', { ...properties, release: __GIT_SHA__ }, activeConfig!.isProd);
     withSdk((ph) => {
       if (!readOptOut()) ph.register(safe);
     });
@@ -585,9 +619,15 @@ export const analyticsClient = {
       ph.reset();
       // `posthog.reset()` DELETES the SDK's own consent key, so its internal state reads PENDING
       // (i.e. "allowed") again and `is_capturing()`/captures resume for the rest of the session even
-      // though this browser is still opted out in OUR storage. Log out → capture silently resumes —
-      // a privacy promise must not depend on SDK-internal state surviving a call we don't control.
-      if (readOptOut()) ph.opt_out_capturing();
+      // though this browser is still opted out in OUR storage. Re-assert opt-out FIRST and skip
+      // registering `release` so an opted-out logout never writes super-property state to persistence.
+      if (readOptOut()) {
+        ph.opt_out_capturing();
+        return;
+      }
+      // posthog.reset() clears super properties — including the release stamp — so every event
+      // for the REST of the page load would report `release: null`. Re-apply it immediately.
+      registerRelease(ph);
     });
   },
 

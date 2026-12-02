@@ -105,12 +105,13 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
     }
   }, [isOpen]);
 
-  // A parent may close this controlled disclosure after an action such as Export.
+  // A parent may close this controlled disclosure after an action such as Export or Import.
   // Its focused action then unmounts and focus falls to <body>. Return focus to the
-  // surviving trigger, but leave it alone when another disclosure has taken focus.
+  // surviving trigger (without scrolling, and without stealing from a dialog that just opened),
+  // leaving focus alone when another disclosure or dialog has taken it.
   useEffect(() => {
-    if (wasOpenRef.current && !isOpen && (document.activeElement === document.body || panelRef.current?.contains(document.activeElement))) {
-      triggerRef.current?.focus();
+    if (wasOpenRef.current && !isOpen && !hasActiveDialog() && (document.activeElement === document.body || panelRef.current?.contains(document.activeElement))) {
+      triggerRef.current?.focus({ preventScroll: true });
     }
     wasOpenRef.current = isOpen;
   }, [isOpen]);
@@ -119,9 +120,9 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
   // are only attached while open, and cleaned up when it closes/unmounts.
   useEffect(() => {
     if (!isOpen) return;
-    const closeAndRestoreFocus = () => {
+    const closeAndRestoreFocus = (preventScroll = false) => {
       setOpen(false);
-      triggerRef.current?.focus();
+      triggerRef.current?.focus(preventScroll ? { preventScroll: true } : undefined);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -130,7 +131,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
       // is open on top — the wizard must stay mounted for its full lifecycle (DD-BIMP-3).
       if (hasActiveDialog()) return;
       e.preventDefault();
-      closeAndRestoreFocus();
+      closeAndRestoreFocus(false);
     };
     const onPointerDown = (e: Event) => {
       // A pointer-down anywhere outside the wrapper (incl. the trigger) closes — unless
@@ -143,7 +144,10 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
       // before click fires, so the pointer could miss the intended control.
       if (target instanceof Element && target.closest('[data-mobile-toolbar-disclosure-trigger]')) return;
       if (wrapperRef.current && !wrapperRef.current.contains(target)) {
-        closeAndRestoreFocus();
+        // Never scroll the viewport back to an off-screen trigger on pointerdown (1201):
+        // scrolling here shifts the page under the pointer before mouseup/click, so a click
+        // on a row below misses its button and lands on a common ancestor <div>.
+        closeAndRestoreFocus(true);
         // Browser mousedown runs after pointerdown and can move focus back to
         // <body> when the outside target is non-interactive (for example a page
         // heading). Restore it after that default action, without stealing focus
@@ -151,7 +155,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
         window.setTimeout(() => {
           const active = document.activeElement;
           if ((active === document.body || active?.tagName === 'MAIN') && !hasActiveDialog()) {
-            triggerRef.current?.focus();
+            triggerRef.current?.focus({ preventScroll: true });
           }
         }, 0);
       }

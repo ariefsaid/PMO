@@ -153,6 +153,8 @@ export type Entity =
   | 'scheduledReport'
   | 'costAttribution'
   | 'workOrderPlan'
+  | 'workOrderMoney'
+  | 'workOrderRevenue'
   | 'workOrderSection'
   | 'workOrderPerformance'
   | 'orgPerformanceIndices'
@@ -1410,6 +1412,16 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
   // #2519 plan vs actual per work order. UX ONLY — work_order_plan_lines RLS (0997), set/clear_shared_cost_split (0998)
   // and work_order_cost_amounts (0999) are the authority (ADR-0016).
   workOrderPlan: { view: (role, ctx) => has(WORK_ORDER_MONEY, role) || (holds(ctx, 'engineer') && !ctx.record?.pricesHidden), manage: (role, ctx) => has(WORK_ORDER_MONEY, role) || (holds(ctx, 'engineer') && !ctx.record?.pricesHidden) },
+  // #3249: who `work_order_cost_amounts` returns money to (0999 gates the roles, not the plan right: an engineer holding the
+  // engineer job role reads the plan but not the cost amounts). The Orders tab's one-read bundle calls that function, so it
+  // asks this before it calls at all — bundling for a refused reader would be one request more, not fewer. UX ONLY.
+  workOrderMoney: { view: allow(WORK_ORDER_MONEY) },
+  // #3249: mirrors `dsr_may_see_revenue` (1041): the finance roles, the project's own manager, or the project-control-manager
+  // job role. The bundle's two discipline reads and its two revenue reads all gate on it, so the Orders tab asks the same
+  // question before it starts the one read. UX ONLY — the definer functions are the authority.
+  workOrderRevenue: { view: (role, ctx) =>
+    has(['Admin', 'Executive', 'Finance'], role) || holds(ctx, 'project_control_manager')
+    || (role === 'Project Manager' && ctx.record?.managesProject === true) },
   // #2597: cost and schedule indices. UX ONLY: get_work_order_performance refuses anyone who cannot read revenue and cost,
   // and the organisation setting is written by an Admin only (RLS on organizations).
   workOrderPerformance: { view: allow(WORK_ORDER_MONEY) },
@@ -1616,15 +1628,18 @@ const POLICY: Partial<Record<Entity, Partial<Record<Action, Predicate>>>> = {
       || (holds(ctx, 'hr_manager') && ctx.record?.applies_to === 'person' && ctx.record?.medical !== true)),
   },
   /**
-   * The People register (#2542 follow-up, migration 1008). UX ONLY — RLS (0970 people_* policies) and the column grants are the
-   * authority (ADR-0016). The crews policy change grants basic reads to members and create/edit to Admin and Project Manager; archive remains Admin-only. View-as is view-only.
+   * The People register (#2542 follow-up, migration 1008). UX ONLY — RLS (0970 people_* policies), the archived_at
+   * trigger (1042, moved by 2958) and the person_mark_left RPC (1610, moved by 2958) are the authority (ADR-0016).
+   * The crews policy change grants basic reads to members and create/edit to Admin and Project Manager; marking a person
+   * as left went to the HR Officer job role as well (#3291, owner ruling 1 Dec 2026). View-as is view-only.
    */
   person: {
     view: allow(ALL),
-    // 2042: the HR Officer job role adds and edits people (actor_may_write_people); archive stays Admin-only.
+    // 2042: the HR Officer job role adds and edits people (actor_may_write_people).
     create: (role, ctx) => ctx.record?.viewOnly !== true && (has(['Admin', 'Project Manager'], role) || holds(ctx, 'hr_officer')),
     edit: (role, ctx) => ctx.record?.viewOnly !== true && (has(['Admin', 'Project Manager'], role) || holds(ctx, 'hr_officer')),
-    archive: allowUnlessViewOnly(ADMIN),
+    // 2958 (#3291, owner ruling 1 Dec 2026): the HR Officer job role marks a person as left and undoes it (the database rule moved with it).
+    archive: (role, ctx) => ctx.record?.viewOnly !== true && (role === 'Admin' || holds(ctx, 'hr_officer')),
     /** The direct manager link (1930): an Admin or the people team (the people-documents right). The trigger is the authority. */
     setManager: (role, ctx) => ctx.record?.viewOnly !== true
       && (role === 'Admin' || roleHasCapability(ctx.builtInRoleKey, 'people_documents_view')),

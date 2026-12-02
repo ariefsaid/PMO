@@ -153,6 +153,9 @@ export class RouteRepositoryGraph {
 /** Route/section code and its implementation modules download in the SAME wave. */
 export function transformRouteImports(code: string, file: string, graph: RouteRepositoryGraph): string | null {
   if (file.includes('/src/lib/repositories/') || file.includes('/src/lib/build/')) return null;
+  // These two entry boundaries load code. Bulk implementation warming here queues unrelated
+  // modules ahead of first-paint catalogues; actual page/section prefetches retain ownership.
+  if (['Startup.tsx', 'routePreload.ts'].some((entry) => file === path.join(graph.root, entry))) return null;
   const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const edits: { from: number; to: number; code: string }[] = [];
   const loaders = new Map<string, number>();

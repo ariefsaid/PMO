@@ -2,16 +2,17 @@ import React, { useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, buttonClasses, Combobox, DataTable, EntityFormModal, FormGrid, Icon, ListState, StatusPill, TextField, ViewToggle, useToast,
+  Button, buttonClasses, Combobox, DataTable, EntityFormModal, FormGrid, Icon, ListState, SearchMini, StatusPill, TextField, ViewToggle, useToast,
   type Column, type SubmitError,
 } from '@/src/components/ui';
 
 import { useUrlFilters } from '@/src/components/ui/useUrlFilters';
 import { useEntityForm } from '@/src/components/ui/useEntityForm';
+import { useUrlSearchInput } from '@/src/hooks/useListWorkingSet';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { AuthContext } from '@/src/auth/AuthContext';
-import { usePeople, usePeopleMutations } from '@/src/hooks/usePeople';
+import { locatePersonPage, usePeopleMutations, usePeoplePage } from '@/src/hooks/usePeople';
 import { useOrgProfilesLoader } from '@/src/hooks/useOrgProfilesLoader';
 import { PersonDocumentImport } from './PersonDocumentImport';
 import { ImportButton } from '@/src/components/import';
@@ -19,7 +20,7 @@ import { makePeopleImportDescriptor, type ManagerChoice } from '@/src/lib/import
 import { repositories } from '@/src/lib/repositories';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { MarkLeftDialog } from './MarkLeftDialog';
-import type { PersonListRow, PeopleListStatus } from '@/src/lib/db/people';
+import { PEOPLE_PAGE_SIZE, type PersonListRow, type PeopleListStatus } from '@/src/lib/db/people';
 
 interface FormValues { name: string; code: string; job_title: string; profile_id: string; manager_id: string }
 
@@ -29,7 +30,7 @@ const initial = (p?: PersonListRow): FormValues => ({ name: p?.name ?? '', code:
 /** Who may set the manager link (1930, the database decides): `any` (an Admin), `others` (the people team: never themselves), `none`. */
 export type ManagerMode = { kind: 'any' } | { kind: 'others'; self: string | null } | { kind: 'none' };
 
-export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<string, string>; managerMode: ManagerMode; onClose: () => void }> = ({ person, profileNames, managerMode, onClose }) => {
+export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<string, string>; managerMode: ManagerMode; onCreated?: (person: PersonListRow) => void; onClose: () => void }> = ({ person, profileNames, managerMode, onCreated, onClose }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { create, update } = usePeopleMutations();
@@ -56,7 +57,12 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
       const base = { name: v.name.trim(), job_title: v.job_title.trim() || null, profile_id: v.profile_id || null, manager_id: v.manager_id || null };
       try {
         if (person) await update.mutateAsync({ id: person.id, input: { ...base, code: v.code.trim() } });
-        else await create.mutateAsync({ ...base, code: v.code.trim() || null });
+        else {
+          const created = await create.mutateAsync({ ...base, code: v.code.trim() || null });
+          // #3257: a new person's code sorts last, so they land thousands of rows past page one. Hand the
+          // created row back so the register can show them rather than look like nothing happened.
+          if (created?.id && created?.code) onCreated?.(created);
+        }
         toast(t('administration:people.saved', 'Person saved'), undefined, 'success');
         onClose();
       } catch (err) {
@@ -100,20 +106,28 @@ export const PersonForm: React.FC<{ person?: PersonListRow; profileNames: Map<st
 /** The People register (#2542 follow-up): everyone who holds expiring documents, app user or not. Writes are gated by
  *  `can()` (UX only; RLS and the column grants decide). A row opens the person record, where documents are added.
  *  A staff-status filter (#2703) keeps former staff out of the way while leaving them on record: Active is the
- *  default and the pre-#2703 read; Former staff and All are opt-in views, held in the URL. */
+ *  default and the pre-#2703 read; Former staff and All are opt-in views, held in the URL.
+ *
+ *  #3257: the register is READ ONE SERVER PAGE AT A TIME — 3,220 people on a large organisation, where
+ *  drawing every row took 53 s on CI and over two minutes on a laptop. The staff view, the search and the page are
+ *  all held in the URL, so a shared link and Back return to the same slice of the register. */
 const People: React.FC = () => {
   const { t } = useTranslation();
   const { realRole, effectiveRole } = useEffectiveRole();
   const may = usePermission();
   const ctx = useMemo(() => ({ record: { viewOnly: realRole !== effectiveRole } }), [realRole, effectiveRole]);
-  const { values: filters, setFilter } = useUrlFilters(['staff']);
+  const { values: filters, setFilters } = useUrlFilters(['staff', 'q', 'page']);
   const staffView: PeopleListStatus = filters.staff === 'former' ? 'former' : filters.staff === 'all' ? 'all' : 'active';
-  const q = usePeople(staffView);
+  const page = Math.max(1, Number.parseInt(filters.page || '1', 10) || 1);
+  const search = filters.q;
+  const q = usePeoplePage({ status: staffView, page, pageSize: PEOPLE_PAGE_SIZE, search });
   const [editing, setEditing] = useState<PersonListRow | 'new' | null>(null);
   const [leaving, setLeaving] = useState<PersonListRow | null>(null);
   const loadProfiles = useOrgProfilesLoader();
   const [profileNames, setProfileNames] = useState<Map<string, string>>(new Map());
-  const rows = q.data ?? [];
+  const rows = q.data?.rows ?? [];
+  const total = q.data?.total ?? 0;
+  const filtering = search.trim() !== '';
   const [managerChoices, setManagerChoices] = useState<ManagerChoice[]>([]);
   const me = useContext(AuthContext)?.currentUser?.id ?? null;
   const mayManager = may('setManager', 'person', ctx);
@@ -126,13 +140,42 @@ const People: React.FC = () => {
   );
   const canEdit = may('edit', 'person', ctx);
   const canLeave = may('archive', 'person', ctx);
-  const setStaffView = (next: typeof staffView) => setFilter('staff', next === 'active' ? '' : next);
+  // A committed filter or search change makes the old page number meaningless: always land on page 1.
+  const setStaffView = (next: typeof staffView) => setFilters({ staff: next === 'active' ? '' : next, page: '' });
+  const goToPage = (next: number) => setFilters({ page: next <= 1 ? '' : String(next) });
+  // The box stays local and responsive; the SERVER search is issued once the typing pauses, so one keystroke
+  // never becomes one whole-register read.
+  const [typed, setTyped] = useUrlSearchInput(search, (next) => setFilters({ q: next, page: '' }));
 
   React.useEffect(() => {
     let live = true;
     void loadProfiles().then((ps) => { if (live) { setProfileNames(new Map(ps.map((p) => [p.id, p.full_name]))); setManagerChoices(ps.filter((p) => p.status === 'active' && p.email).map((p) => ({ id: p.id, email: p.email }))); } }).catch(() => undefined);
     return () => { live = false; };
   }, [loadProfiles]);
+
+  // Out-of-range correction (the AdminUsers ruling): a narrowing filter, a deletion or an old link can leave the
+  // page past the last one — an empty page-N is corrected down instead of shown as an empty register.
+  React.useEffect(() => {
+    if (!q.data || page <= 1) return;
+    const last = Math.max(1, Math.ceil(q.data.total / PEOPLE_PAGE_SIZE));
+    if (page > last) goToPage(last);
+    // goToPage is a URL write; it is re-created each render, so key on what decides the outcome.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.data, page]);
+
+  /**
+   * #3257: a just-added person's code sorts LAST, so on a large organisation they land thousands of rows past page
+   * one and the register would look as if nothing happened. Read their page (one bounded count) and show it. If that
+   * count cannot be read the person is still saved — the register simply stays where the Admin was.
+   */
+  const showPerson = (person: PersonListRow) => {
+    void (async () => {
+      let target: number;
+      try { target = await locatePersonPage({ id: person.id, code: person.code, pageSize: PEOPLE_PAGE_SIZE }); }
+      catch { return; }
+      setFilters({ staff: '', q: '', page: target > 1 ? String(target) : '' });
+    })();
+  };
 
   const columns: Column<PersonListRow>[] = [
     { key: 'name', header: t('administration:people.name', 'Name'), kind: 'primary', rowHeader: true,
@@ -177,17 +220,33 @@ const People: React.FC = () => {
           </CanWrite>
         </div>
       </div>
+      {!q.isPending && !q.isError && (
+        <div className="mb-[var(--space-group)]">
+          {/* #3257: the search reads the SERVER, across every person — not just the visible page. */}
+          <SearchMini
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={t('administration:people.searchPlaceholder', 'Search by name or code…')}
+            aria-label={t('administration:people.searchLabel', 'Search people')}
+            containerClassName="w-full sm:w-80"
+          />
+        </div>
+      )}
       {q.isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!q.isPending && q.isError && <ListState variant="error" title={t('administration:people.error', "Couldn't load people")}
         sub={t('administration:people.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('administration:people.retry', 'Retry')} />}
       {!q.isPending && !q.isError && (rows.length === 0
         ? <ListState variant="empty" quiet className="mt-3"
-            title={staffView === 'former'
-              ? t('administration:people.formerEmpty', 'No former staff. People you mark as left appear here.')
-              : t('administration:people.empty', 'No people yet. Add the first person to record their documents.')}
-            action={staffView === 'active' && canEdit ? { label: t('administration:people.add', 'Add person'), onClick: () => setEditing('new') } : undefined} />
-        : <DataTable<PersonListRow> rows={rows} columns={columns} rowKey={(p) => p.id} tableId="people-register" cardBelow={760} />)}
-      {editing && <PersonForm person={editing === 'new' ? undefined : editing} profileNames={profileNames} managerMode={managerMode} onClose={() => setEditing(null)} />}
+            title={filtering
+              ? t('administration:people.noMatch', 'No people match your search')
+              : staffView === 'former'
+                ? t('administration:people.formerEmpty', 'No former staff. People you mark as left appear here.')
+                : t('administration:people.empty', 'No people yet. Add the first person to record their documents.')}
+            sub={filtering ? t('administration:people.noMatchSub', 'Try a different name or person code.') : undefined}
+            action={!filtering && staffView === 'active' && canEdit ? { label: t('administration:people.add', 'Add person'), onClick: () => setEditing('new') } : undefined} />
+        : <DataTable<PersonListRow> rows={rows} columns={columns} rowKey={(p) => p.id} tableId="people-register" cardBelow={760}
+            total={total} pagination={{ page, pageSize: PEOPLE_PAGE_SIZE, onPageChange: goToPage }} />)}
+      {editing && <PersonForm person={editing === 'new' ? undefined : editing} profileNames={profileNames} managerMode={managerMode} onCreated={showPerson} onClose={() => setEditing(null)} />}
       <MarkLeftDialog person={leaving} onClose={() => setLeaving(null)} />
     </div>
   );

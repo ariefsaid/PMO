@@ -16,7 +16,8 @@ vi.mock('@/src/lib/lazyWithPreload', () => {
   return { lazyWithPreload: inert };
 });
 
-import { preloadsForPath, namespacesForPath, preloadForPath, subscribeToRoutePreloads } from './App';
+import { preloadForPath, subscribeToRoutePreloads } from './App';
+import { preloadsForPath, namespacesForPath } from './routePreload';
 import { ProjectSCurve } from './pages/project-detail/lazyProjectChunks';
 import { QueryClient } from '@tanstack/react-query';
 
@@ -73,7 +74,7 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     ['/projects', ['projects']],
     // PH1 "one home at every width": / is the phone's landing route too, and its bottom bar
     // labels (PhoneNavBar) come from `home`, so the dashboard's first paint needs that catalogue.
-    ['/', ['dashboard', 'home']],
+    ['/', ['dashboard', 'home', 'waitingList']],
     ['/procurement', ['procurement', 'procurementList']],
     ['/finance/receivables', ['finance', 'financeHub', 'commonPages']],
     ['/administration/users', ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks']],  // #3194: the Task templates section

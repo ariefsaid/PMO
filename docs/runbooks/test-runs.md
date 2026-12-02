@@ -27,9 +27,19 @@ scripts/test-box.sh <branch> run  <command...>        # anything else, from the 
 
 e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-script-tests.mjs`.
 
-- **Slots.** Each box has four slots: own checkout, own Supabase stack, own DB lock. A run takes the
+- **Slots.** The box (`contabo-test`, the only one) has four slots: own checkout, own Supabase stack, own DB lock. A run takes the
   first free slot (stderr prints `[test-box] slot N`), or waits until one frees. Never open your own
   checkout on a box to skip the queue, and never run `supabase` against another slot's stack.
+- **Net lock (box-wide).** Any slot's Docker churn — stack start/stop, `db reset` — creates and
+  destroys host veth interfaces, and Chromium aborts in-flight requests on every interface change
+  (`net::ERR_NETWORK_CHANGED`): one slot's reset failed another slot's browser journeys mid-run
+  (2 Dec, slot 4 — 77 asset loads, a lazy chunk import, two red journeys that pass
+  elsewhere). The box runner exports `PMO_NET_LOCK=~/net.lock`: every container create/destroy
+  step takes it EXCLUSIVE via `scripts/lib/net-lock.sh x` (db reset, supabase-start-lean.sh), and
+  e2e-local.sh holds it SHARED for its whole Playwright phase. A reset may therefore wait minutes
+  while another slot's e2e finishes — that serialization is the fix. Hand-running `supabase
+  start`/`stop`/`db reset` on a box? Take the same exclusive hold:
+  `scripts/lib/net-lock.sh x supabase db reset`.
 - **Use the script, not a copy.** A copied wrapper misses fixes; call the repo's `scripts/test-box.sh`
   (it pipes `scripts/test-box-remote.sh` to the box).
 - **No whole unit suite on a box:** 90+ minutes there vs about 8 on CI's split run. Pass the test files.
@@ -39,19 +49,6 @@ e.g. the CI script suite: `scripts/test-box.sh <branch> run node scripts/run-scr
 - **Never** open ports, change the firewall, or put secrets or a `.env` with real keys on the box. The local
   stack's keys are the public demo keys. Need a system package? Ask the Director.
 - Cancelled a run? The box ends it within about five minutes (dead-connection check) and frees its slot.
-
-### Second box (temporary)
-
-A second identical box, alias `contabo-test2`, is available **until it is shut down without notice**
-(expected within about a week of 2026-12-01). Use it when the first box is queued. Check it first:
-
-```
-ssh -o BatchMode=yes -o ConnectTimeout=5 contabo-test2 true && echo up || echo gone
-PMO_TEST_BOX=contabo-test2 scripts/test-box.sh <branch> db
-```
-
-`gone` = it was shut down: use the first box, and delete this section. Never keep the only copy of
-anything on it.
 
 ## Locks (Mac and box)
 

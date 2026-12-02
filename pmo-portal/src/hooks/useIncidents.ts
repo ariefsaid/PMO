@@ -5,6 +5,7 @@ import type { IncidentRow, IncidentDetailRow, IncidentStatus, IncidentInput, Inc
 import { useAuth } from '@/src/auth/useAuth';
 import { withTimeout } from '@/src/lib/withTimeout';
 import { useOrgQuery } from '@/src/hooks/useOrgQuery';
+import { invalidateWorkOrderRecord } from '@/src/lib/routeQueries/useWorkOrderRecord';
 
 /**
  * Org-scoped Incidents list over the repository seam (ADR-0017). queryKey includes
@@ -95,9 +96,13 @@ export interface TransitionIncidentArgs {
  */
 export function useIncidentMutations() {
   const qc = useQueryClient();
+  const { currentUser } = useAuth();
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['incidents'] });
     qc.invalidateQueries({ queryKey: ['incident'] });
+    // The work order page's Issues tab badge counts open issues from its own record read (#3249) — a write here
+    // must refresh that read, or the badge keeps counting a closed issue until the stale cache expires.
+    invalidateWorkOrderRecord(qc, currentUser?.org_id);
   };
 
   const create = useMutation({
@@ -155,10 +160,13 @@ export function useSupervisorMayTask(incidentId: string | null | undefined, enab
 
 export function useIncidentEvidenceMutations() {
   const qc = useQueryClient();
+  const { currentUser } = useAuth();
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['incident'] });
     qc.invalidateQueries({ queryKey: ['incidents'] });
     qc.invalidateQueries({ queryKey: ['tasks'] });
+    // A task added from an issue moves the work order page's open-task count, which rides the record read (#3249).
+    invalidateWorkOrderRecord(qc, currentUser?.org_id);
   };
   const upload = useMutation({
     mutationFn: (args: { incident: Pick<IncidentRow, 'id' | 'org_id'>; kind: IncidentFileKind; file: File }) =>

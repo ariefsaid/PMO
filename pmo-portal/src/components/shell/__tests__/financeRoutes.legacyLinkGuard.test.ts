@@ -36,6 +36,10 @@ const LEGACY: { address: string; re: RegExp }[] = [
 
 /** Legitimate occurrences per file (repo-root-relative), each with its reason. Stale entries fail (see file header). */
 const ALLOWED: Record<string, { re: RegExp; why: string }[]> = {
+  'pmo-portal/src/lib/analytics/route.ts': [
+    // Classifies incoming URLs for telemetry and never links to them.
+    { re: /^ {2}\{ segments: \[.*route: .*page_type: /m, why: 'incoming URL telemetry classification, never navigation' },
+  ],
   'pmo-portal/App.tsx': [
     // The redirects themselves — kept for old bookmarks and external links (#1469).
     { re: /path: '\/(reports|sales-invoices|incoming-payments|revenue-by-project|financial-statements)'/, why: 'FinanceLegacyRedirect route definition (bookmark compat)' },

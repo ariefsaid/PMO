@@ -185,6 +185,25 @@ export function catalogueBase(): string {
  * A failed fetch reports the error to i18next rather than throwing: a catalogue that 404s degrades
  * to FR-L10N-041's English source string, it does not white-screen the app.
  */
+const DEFAULT_CATALOGUE_READ_TIMEOUT_MS = 8000;
+let catalogueReadTimeoutMs = DEFAULT_CATALOGUE_READ_TIMEOUT_MS;
+/** Test-only: shorten (or, with no argument, restore) the time one catalogue read may take. */
+export function setCatalogueReadTimeoutForTests(ms: number = DEFAULT_CATALOGUE_READ_TIMEOUT_MS): void {
+  catalogueReadTimeoutMs = ms;
+}
+
+/**
+ * An attempt the per-attempt time limit or the departing document stopped — terminal for the whole
+ * read: the unversioned retry exists for a retired versioned address, which fails fast with an
+ * HTTP-status or JSON-parse error, so retrying a stopped attempt would only double the wait (#3267).
+ */
+class CatalogueReadStoppedError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'CatalogueReadStoppedError';
+  }
+}
+
 export const catalogueBackend: BackendModule = {
   type: 'backend',
   init: () => {},
@@ -194,15 +213,34 @@ export const catalogueBackend: BackendModule = {
       callback(new Error('Catalogue document departed'), false);
       return;
     }
-    const load = (base: string): Promise<ResourceKey> =>
-      fetch(`${base}/${language}/${namespace}.json`, { signal }).then((res) =>
-        res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`)),
-      );
+    // Each attempt also ends at a time limit: a request that never answers would hold i18next's language switch open
+    // forever, leaving the form in the previous language while the switch shows the new choice (#3267).
+    const load = (base: string): Promise<ResourceKey> => {
+      // A departed document starts no request: the abort listener below would be registered on an
+      // already-aborted signal and never fire, leaving the fetch running past the document (#3267).
+      if (signal.aborted) return Promise.reject(new Error('Catalogue document departed'));
+      const attempt = new AbortController();
+      const stop = () => attempt.abort();
+      signal.addEventListener('abort', stop, { once: true });
+      const timer = setTimeout(stop, catalogueReadTimeoutMs);
+      return fetch(`${base}/${language}/${namespace}.json`, { signal: attempt.signal })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+        .catch((err: unknown) => {
+          // The time limit or the departing document stopped this attempt: terminal, so the
+          // unversioned fallback below is not attempted — that would double the wait (#3267).
+          if (attempt.signal.aborted) return Promise.reject(new CatalogueReadStoppedError(err));
+          throw err;
+        })
+        .finally(() => { clearTimeout(timer); signal.removeEventListener('abort', stop); });
+    };
     const base = catalogueBase();
     // A tab kept open across a release asks for the previous build's versioned address, which the
     // SPA fallback answers with HTML (invalid JSON) or the host no longer has: retry ONCE on the
-    // unversioned copy, which always holds the current catalogue.
-    (base === '/locales' ? load(base) : load(base).catch(() => load('/locales')))
+    // unversioned copy, which always holds the current catalogue — but only for those fast
+    // failures. A stopped attempt (time limit, departed document) is terminal (#3267).
+    (base === '/locales'
+      ? load(base)
+      : load(base).catch((err: unknown) => (err instanceof CatalogueReadStoppedError ? Promise.reject(err) : load('/locales'))))
       .then((data) => callback(null, data))
       .catch((err: unknown) => callback(err instanceof Error ? err : new Error(String(err)), false));
   },
@@ -520,13 +558,19 @@ export function initI18n(
   extraNamespaces: readonly string[] = [],
 ): Promise<I18nInstance> {
   if (!initPromise) {
-    const merged = [...extraNamespaces, ...queuedPreloadNamespaces];
+    // Opening-route catalogues precede speculative shell catalogues in the first network wave.
+    const merged = [...queuedPreloadNamespaces, ...extraNamespaces];
     queuedPreloadNamespaces.clear();
+    const options = i18nInitOptions(locale, i18next, merged);
     initPromise = i18next
       .use(catalogueBackend)
       .use(orgTermsPlugin)
       .use(initReactI18next)
-      .init(i18nInitOptions(locale, i18next, merged))
+      // Initialize translation semantics before loading resources. Route fences can then wait
+      // for their own catalogues instead of inheriting the slowest unrelated shell response.
+      .init({ ...options, ns: [] })
+      .then(() => i18next.loadNamespaces(options.ns as string[]))
+      // Keep the public completion promise (including fallback scheduling) on the full wave.
       .then(() => i18next);
   }
   return initPromise;

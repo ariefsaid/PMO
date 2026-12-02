@@ -1,0 +1,37 @@
+# wrangler.toml — availability probe worker (#3306, owner ruling 2026-12-01: Cloudflare Worker
+# cron, NOT GitHub Actions). NO secrets are committed: every value below marked [SECRET] is set
+# at deploy time with `npx wrangler secret put <NAME>`; plain vars are non-sensitive coordinates
+# and may be set here or as secrets. Deploy (owner gate G-E):
+#   npx wrangler deploy
+# Docs: https://developers.cloudflare.com/workers/configuration/cron-triggers/
+
+name = "pmo-availability-probe"
+main = "src/index.ts"
+compatibility_date = "2026-11-18"
+
+[triggers]
+# Owner ruling: every 15 minutes. UTC (Cloudflare cron triggers run on UTC time).
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true
+
+# ── Vars (non-sensitive; safe to inline) ─────────────────────────────────────
+# [vars]
+# FRONTEND_URL = "https://<pages-project>.pages.dev"   # deployed SPA origin
+# SUPABASE_URL = "https://<ref>.supabase.co"           # project origin (health fn, auth, PostgREST)
+# PROBE_LOCATION = "cloudflare-worker"                  # event dimension
+# PROBE_ENVIRONMENT = "prod"                            # event dimension
+# FRONTEND_MARKER = "id=\"root\""                       # SPA mount marker (see spec, reversible choice 2)
+# JOURNEY_TABLE = "companies"                           # the read-only journey's table (spec choice 3)
+# POSTHOG_HOST = "https://us.i.posthog.com"             # region ingestion host
+
+# ── Secrets (set with `npx wrangler secret put <NAME>`; NEVER committed) ─────
+# SUPABASE_ANON_KEY    — the project's public anon key (auth apikey header; RLS scopes reads)
+# POSTHOG_PROJECT_KEY  — PostHog project token `phc_…` (capture API api_key)
+# PROBE_EMAIL          — the owner-created probe identity (role Engineer, least-privilege, G-F)
+# PROBE_PASSWORD       — its password (rotate per the runbook recovery section)
+# TELEGRAM_BOT_TOKEN   — [OPTIONAL] the EXISTING operator bot (same as telegram-notify, ADR-0047);
+#                        unset => the independent notification path is a no-op
+# TELEGRAM_CHAT_ID     — [OPTIONAL] the operator chat id
+# TRIGGER_SECRET       — [OPTIONAL] bearer for the `GET /__probe/run` drill endpoint; unset => 401 always

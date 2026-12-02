@@ -14,6 +14,7 @@ import { ListPage,
   useUrlFilters,
 } from '@/src/components/ui';
 import { ListFilterChips, type ListFilterDef } from './lists/ListFilterChips';
+import { useUpdateQuery } from '@/src/components/ui/useUrlFilters';
 import { ExportButton } from '@/src/components/export';
 import { ImportWizard } from '@/src/components/import/ImportWizard';
 import { ProcurementCycleImportWizard } from '@/src/components/import/procurementCycle/ProcurementCycleImportWizard';
@@ -223,8 +224,12 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       setRefreshingRefs(false);
     }
   };
+  const [moreOpen, setMoreOpen] = useState(false);
   const beginImport = async (kind: 'bulk' | 'cycle') => {
-    if (await refreshReferences()) setImportKind(kind);
+    if (await refreshReferences()) {
+      setMoreOpen(false);
+      setImportKind(kind);
+    }
   };
   const importProjects = useMemo(() => fixedProjectId
     ? [{ id: fixedProjectId, name: projectName ?? importRefs.projects.find((project) => project.id === fixedProjectId)?.name ?? fixedProjectId }]
@@ -243,15 +248,9 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
 
   const { workingSet, setWorkingSet } = useListWorkingSet('procurement', { sessionView: readProcurementView() });
   const urlFilters = useUrlFilters(['q', 'project', 'supplier', 'raisedBy', 'category', 'status', 'stage', 'groupBy']);
-  const updateQuery = useCallback((updates: Record<string, string | null>) => {
-    const params = new URLSearchParams(location.search);
-    for (const [key, value] of Object.entries(updates)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    const next = params.toString();
-    navigate(`${location.pathname}${next ? `?${next}` : ''}`, { replace: true, state: location.state });
-  }, [location.pathname, location.search, location.state, navigate]);
+  // Live-address writer (1201): tab / view / stage changes must compose onto whatever the router
+  // has committed — a row click's `?open=` in particular — not onto this render's captured copy.
+  const updateQuery = useUpdateQuery();
   const search = urlFilters.values.q;
   const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
@@ -434,9 +433,10 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
     status: statusValue,
   }), [fixedProjectId, urlFilters.values.category, urlFilters.values.project, urlFilters.values.q, urlFilters.values.raisedBy, urlFilters.values.supplier, statusValue]);
 
-  const setMoreOpen = useCallback((open: boolean) => {
+  const onMoreOpenChange = useCallback((open: boolean) => {
     // The import wizards' project and supplier lists are read when the Export & import menu (their
     // only entry) first opens.
+    setMoreOpen(open);
     if (open) setReferencesWanted(true);
   }, []);
   const onChipChange = useCallback((next: Record<string, string>) => {
@@ -514,7 +514,8 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
       // The whole list is loaded (the block pages it in the browser), so Export list is already complete.
       exportImport={tab !== 'orphans' ? {
         icon: 'export' as const,
-        onOpenChange: setMoreOpen,
+        open: moreOpen,
+        onOpenChange: onMoreOpenChange,
         content: (
           <>
             <ExportButton rows={filtered} columns={exportColumns} entity="Procurement" label={t('moreTools.exportList', 'Export list')} className="w-full justify-start" />

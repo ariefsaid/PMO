@@ -2,7 +2,7 @@
  * The two work-order write forms (#566).
  *
  * Both exist to enforce one owner ruling in the UI: OD-TAX-1 — a money figure states its tax basis
- * or it is not written at all, and NO treatment is ever pre-selected. A defaulted marker is a wrong
+ * or it is not written at all. New drafts inherit the project setup. A defaulted marker is a wrong
  * answer indistinguishable from a deliberate one, and #478 established that ambiguity cannot be
  * recovered afterwards. Everything else here follows from what the server will accept:
  *   • the body form drops the value + basis in EDIT mode, because 0197 §5(a) revoked those three
@@ -67,10 +67,14 @@ beforeEach(() => {
 });
 afterEach(() => resetActiveLocale());
 
-const renderCreate = () =>
+const projectSetup = (rate = 11, treatment = 'exclusive', numerator = 1, denominator = 1) => ({
+  options: [{value: 'p1', label: 'Project', currency: 'USD', tax: {treatment, rate, numerator, denominator}}], lockedId: 'p1',
+});
+const renderCreate = (rate = 11, treatment = 'exclusive', numerator = 1, denominator = 1) =>
   render(
     <WorkOrderFormModal
       workOrder={null}
+      project={projectSetup(rate, treatment, numerator, denominator)}
       currencySymbolPrefix="$"
       onClose={vi.fn()}
       onCreate={onCreate}
@@ -85,6 +89,7 @@ describe('WorkOrderFormModal — create', () => {
       <ToastProvider>
         <WorkOrderFormModal
           workOrder={null}
+          project={projectSetup(0)}
           currencySymbolPrefix="$"
           onClose={vi.fn()}
           onCreate={onCreate}
@@ -95,8 +100,6 @@ describe('WorkOrderFormModal — create', () => {
     const title = screen.getByLabelText(/Title/);
     await userEvent.type(title, 'Phase 2');
     await userEvent.type(screen.getByTestId('wo-order-value'), '500000');
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    await userEvent.type(screen.getByTestId('wo-tax-amount'), '0');
     await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
 
     const error = await screen.findByLabelText('Save failed');
@@ -133,9 +136,11 @@ describe('WorkOrderFormModal — create', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('OD-TAX-1: the tax treatment starts UNCHOSEN — nothing is pre-selected', () => {
+  it('OD-TAX-1: create defaults the editable treatment to the stated project basis', () => {
     renderCreate();
-    expect(screen.getByTestId('wo-tax-treatment')).toHaveValue('');
+    expect(screen.getByTestId('wo-tax-treatment')).toHaveValue('exclusive');
+    expect(screen.getByTestId('wo-tax-treatment')).toBeEnabled();
+    expect(screen.getByTestId('tax-basis')).toHaveTextContent('excl.');
   });
 
   it('blocks submit until the value AND its basis are both stated', async () => {
@@ -147,46 +152,32 @@ describe('WorkOrderFormModal — create', () => {
     expect(submit).toBeDisabled();
 
     await userEvent.type(screen.getByTestId('wo-order-value'), '500000');
-    expect(submit).toBeDisabled(); // a value with no basis is exactly what OD-TAX-1 forbids
-
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    await userEvent.type(screen.getByTestId('wo-tax-amount'), '55000');
     expect(submit).toBeEnabled();
   });
 
   it('accepts a tax amount of 0 — "no tax" is an answer, not a blank', async () => {
-    renderCreate();
+    renderCreate(0);
     await userEvent.type(screen.getByLabelText(/Title/), 'Phase 2');
     await userEvent.type(screen.getByTestId('wo-order-value'), '500000');
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    await userEvent.type(screen.getByTestId('wo-tax-amount'), '0');
     await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
 
     expect(onCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ orderValue: 500_000, taxTreatment: 'exclusive', taxAmount: 0 }),
+      expect.objectContaining({ orderValue: 500_000, taxTreatment: 'exclusive', taxAmount: 0 }), 'p1',
     );
   });
 
-  it('refuses an inclusive value whose tax exceeds it — that inverts the ceiling (0197 §6)', async () => {
-    renderCreate();
+  it('calculates an inclusive amount within the ceiling instead of accepting a typed tax', async () => {
+    renderCreate(100, 'inclusive');
     await userEvent.type(screen.getByLabelText(/Title/), 'Phase 2');
     await userEvent.type(screen.getByTestId('wo-order-value'), '1000');
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'inclusive');
-    await userEvent.type(screen.getByTestId('wo-tax-amount'), '9000');
     await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
-
-    expect(onCreate).not.toHaveBeenCalled();
-    expect(
-      screen.getAllByText(/tax cannot be larger than the value itself/).length,
-    ).toBeGreaterThan(0);
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({orderValue: 1000, taxAmount: 500}), 'p1');
   });
 
   it('sends the whole granted body, with blanks as null rather than empty strings', async () => {
     renderCreate();
     await userEvent.type(screen.getByLabelText(/Title/), 'Phase 2');
     await userEvent.type(screen.getByTestId('wo-order-value'), '500000');
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    await userEvent.type(screen.getByTestId('wo-tax-amount'), '55000');
     await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
 
     expect(onCreate).toHaveBeenCalledWith({
@@ -196,31 +187,26 @@ describe('WorkOrderFormModal — create', () => {
       orderValue: 500_000,
       taxTreatment: 'exclusive',
       taxAmount: 55_000,
-      taxRate: null,
+      taxRate: 11,
+      currency: 'USD',
       taxBaseNumerator: 1,
       taxBaseDenominator: 1,
       orderDate: null,
       startDate: null,
       endDate: null,
-    });
+    }, 'p1');
   });
 
-  it('AC-DPP-001: submits the nominal rate and authored fraction with calculated tax', async () => {
-    renderCreate();
+  it('AC-DPP-001: submits the inherited nominal rate and fraction with calculated tax', async () => {
+    renderCreate(12, 'exclusive', 11, 12);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/Title/), 'Reduced base');
     await user.type(screen.getByTestId('wo-order-value'), '1000');
-    await user.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    await user.type(screen.getByLabelText('Nominal tax rate (%)'), '12');
-    await user.clear(screen.getByLabelText('Tax base (DPP)'));
-    await user.type(screen.getByLabelText('Tax base (DPP)'), '11/12');
-    expect(screen.getByTestId('wo-tax-amount')).toHaveValue('110');
-    expect(screen.getByTestId('wo-tax-amount')).toHaveAttribute('readonly');
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({
       orderValue: 1000, taxTreatment: 'exclusive', taxAmount: 110,
       taxRate: 12, taxBaseNumerator: 11, taxBaseDenominator: 12,
-    }));
+    }), 'p1');
   });
 
   it('AC-PLC-009: rejects an en-US order value with excess precision before creating the draft', async () => {
@@ -228,8 +214,6 @@ describe('WorkOrderFormModal — create', () => {
     renderCreate();
     await userEvent.type(screen.getByLabelText(/Title/), 'Phase 2');
     await userEvent.type(screen.getByTestId('wo-order-value'), '1.234');
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    await userEvent.type(screen.getByTestId('wo-tax-amount'), '0');
     await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
 
     expect(await screen.findByText(/Enter the order value as a non-negative amount with at most 2 decimal places/i, {
@@ -243,11 +227,9 @@ describe('WorkOrderFormModal — create', () => {
     renderCreate();
     await userEvent.type(screen.getByLabelText(/Title/), 'Phase 2');
     await userEvent.type(screen.getByTestId('wo-order-value'), '1.234');
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    await userEvent.type(screen.getByTestId('wo-tax-amount'), '0');
     await userEvent.click(screen.getByRole('button', { name: 'Create draft' }));
 
-    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ orderValue: 1234 }));
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ orderValue: 1234 }), 'p1');
   });
 });
 

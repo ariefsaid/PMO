@@ -30,6 +30,7 @@ export async function throwawayLike(seedEmail: string, opts: { operator?: boolea
   } catch (error) { await cleanup(); throw error; }
   return {
     email,
+    password,
     cleanup,
     async signIn(page: Page) {
       await page.goto('/login');

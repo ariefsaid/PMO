@@ -74,7 +74,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const [creating, setCreating] = useState(false);
   // The project list is read when the form is asked for, not when the page opens: the page itself shows none of it.
   const projectChoices = useWorkOrderProjectChoices(canCreate && creating);
-  useEffect(() => { if (creating && projectChoices.isError) setCreating(false); }, [creating, projectChoices.isError]);
+  useEffect(() => { if (creating && projectChoices.isError && !projectChoices.data) setCreating(false); }, [creating, projectChoices.isError, projectChoices.data]);
   const newButton = canCreate ? (
     <Button id="new-work-order" variant="primary" onClick={() => setCreating(true)} disabled={creating && !projectChoices.data}>
       <Icon name="plus" />
@@ -477,9 +477,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         </p>
       )}
       {creating && projectChoices.data && (
-        <NewWorkOrderModal projects={projectChoices.data} projectId={projectId ?? undefined} onClose={() => setCreating(false)} />
+        <NewWorkOrderModal refreshProjects={async () => { const result = await projectChoices.refetch(); if (result.error) throw result.error; }} projects={projectChoices.data} projectId={projectId ?? undefined} onClose={() => setCreating(false)} />
       )}
-      {(projectId || values.project) && <WorkOrderProjectPanels projectId={projectId ?? values.project} />}
+      {(projectId || values.project) && (
+        <WorkOrderProjectPanels projectId={projectId ?? values.project} projectManagerId={projectManagerId ?? null} />
+      )}
     </ListPage>
   );
 };

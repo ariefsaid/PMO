@@ -25,6 +25,19 @@ function fixture() {
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe('route-owned repository loading', () => {
+  it.each(['Startup.tsx', 'routePreload.ts'])('keeps %s code-only so cold /projects does not wait for shell repository downloads', async (entry) => {
+    const { root, put, graph } = fixture();
+    put('pages/Projects.tsx', "import './part'; export default {};");
+    put('startupApp.tsx', "import './App'; export default {};");
+    const target = entry === 'Startup.tsx' ? './startupApp' : './pages/Projects';
+    const source = `const open = () => import(${JSON.stringify(target)});`;
+    const transformed = transformRouteImports(source, path.join(root, entry), graph) ?? source;
+    const load = vi.fn(async (_file: string) => ({ default: 'Projects first content' }));
+    const open = new Function('load', transformed.replaceAll('import(', 'load(') + '; return open;')(load) as () => Promise<object>;
+    await expect(open()).resolves.toEqual({ default: 'Projects first content' });
+    expect(load.mock.calls.map((call) => call[0])).toEqual([target]);
+  });
+
   it('includes runtime static descendants and the shell, excluding type-only and other-route lazy imports', () => {
     const { root, graph } = fixture();
     expect(graph.modulesFor(path.join(root, 'pages/Own.tsx'), true)).toEqual(['/src/lib/repositories/alpha.ts']);

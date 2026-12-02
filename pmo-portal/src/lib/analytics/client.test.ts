@@ -244,6 +244,24 @@ describe('analyticsClient', () => {
       expect(posthog.capture).not.toHaveBeenCalledWith('$exception', expect.anything());
     });
 
+    it('AC-PHO-100: exceptions carry service=pmo-portal (grouping by service) and redaction stays wired', async () => {
+      analyticsClient.__resetForTests();
+      analyticsClient.init({ ...base, enabled: true, posthogKey: 'phc_' + 'a'.repeat(20) });
+      await analyticsClient.ready();
+      analyticsClient.captureException({ name: 'TypeError', message: 'boom' });
+      // RC-1: every browser $exception names its tier, so PostHog groups browser vs edge by service.
+      expect(posthog.captureException).toHaveBeenCalledWith(expect.any(Error), { service: 'pmo-portal' });
+      // Positive control (FR-PHO-109): the init-time release registration and the before_send redaction
+      // hook are both unchanged — an email-shaped message must still be scrubbed.
+      expect(posthog.register).toHaveBeenCalledWith(expect.objectContaining({ release: expect.any(String) }));
+      const [, initOpts] = posthog.init.mock.calls[0];
+      const out = (initOpts.before_send as (cr: unknown) => { properties: { $exception_message: string } })({
+        event: '$exception',
+        properties: { $exception_message: 'failed for a.b@example.com' },
+      });
+      expect(out.properties.$exception_message).not.toContain('a.b@example.com');
+    });
+
     it('AC-OF-009: componentStack is attached to the synthetic Error when supplied', async () => {
       analyticsClient.__resetForTests();
       analyticsClient.init({ ...base, enabled: true, posthogKey: 'phc_' + 'a'.repeat(20) });

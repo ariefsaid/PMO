@@ -615,6 +615,11 @@
     "retry": "Retry"
   },
   "admin": {
+    "accountingFinding": {
+      "categories_one": "{{count}} category not mapped",
+      "categories_other": "{{count}} categories not mapped",
+      "expensePostingOff": "Expense posting off"
+    },
     "modules": {
       "intro": "Each module switches a group of features on or off for everyone in your organisation. Turning a module off hides its screens and settings. Nothing is deleted, and turning it back on brings everything back.",
       "peopleCrews": {
@@ -1034,6 +1039,7 @@
     "navGroup": "HR",
     "searchPlaceholder": "Search people…",
     "searchLabel": "Search people",
+    "noMatchSub": "Try a different name or person code.",
     "noMatch": "No people match your search",
     "linkedYes": "Linked to a person",
     "linkedNo": "Not linked",

@@ -2109,9 +2109,6 @@
       "orderValue": "Order value",
       "save": "Save work order",
       "startDate": "Start date",
-      "taxAmount": "Tax amount",
-      "taxAmountHelper": "Enter 0 if there is no tax.",
-      "taxTreatment": "Tax treatment",
       "title": "Title",
       "titlePlaceholder": "e.g. Phase 1 fabrication",
       "valueLegend": "Value and tax basis"
