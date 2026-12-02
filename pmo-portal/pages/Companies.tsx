@@ -25,7 +25,6 @@ import { companyImportDescriptor } from '@/src/lib/import';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
-import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useCompaniesExportAll, useCompaniesPage, useCompaniesTotal, useCompanyMutations } from '@/src/hooks/useCompanies';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -60,7 +59,6 @@ const Companies: React.FC = () => {
   const ownershipReady = ownership.mode === 'pmo' || ownership.mode === 'external';
   const may = usePermission();
   const { realRole } = useEffectiveRole();
-  const currentUser = useAuth().currentUser;
   const navigate = useNavigate();
   const { toast } = useToast();
   // `?? IDLE_PENDING_PUSH` — existing hook mocks (RBAC/export test suites) predate this field.
@@ -206,7 +204,7 @@ const Companies: React.FC = () => {
   }, [groupMode, t, typeLabel]);
 
   // ── States ──────────────────────────────────────────────────────────────
-  const columnVisibility = useColumnVisibility('companies-list', columns, currentUser?.id);
+  const columnVisibility = useColumnVisibility('companies-list', columns);
   const state: 'loading' | 'empty' | 'error' | undefined = directory.isPending
     ? 'loading'
     : directory.isError || !directory.data

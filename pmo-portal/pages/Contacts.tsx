@@ -19,7 +19,6 @@ import {
 import { ExportAllButton } from '@/src/components/export';
 import { ImportButton } from '@/src/components/import';
 import { makeContactImportDescriptor } from '@/src/lib/import';
-import { useAuth } from '@/src/auth/useAuth';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
@@ -229,8 +228,7 @@ const Contacts: React.FC = () => {
   ];
   const exportColumns = columns.filter((column) => column.key !== 'phone');
 
-  const currentUser = useAuth().currentUser;
-  const columnVisibility = useColumnVisibility('contacts-list', columns, currentUser?.id);
+  const columnVisibility = useColumnVisibility('contacts-list', columns);
   const filterDefs = useMemo<ListFilterDef[]>(() => [
     { key: 'title', label: t('crm:contacts.filters.title', 'Job title'), kind: 'text' },
     {

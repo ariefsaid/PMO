@@ -20,7 +20,6 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { usePayablesPagePosition } from '@/src/hooks/usePayablesPagePosition';
 import { NewVendorBillDialog } from './NewVendorBillDialog';
 import { usePermission } from '@/src/auth/usePermission';
-import { useAuth } from '@/src/auth/useAuth';
 
 /** The age bars sit in a panel on the same inset as the figure strip and the table beside it: one left edge below the page gutter. */
 const AGEING_PANEL = 'panel-card mb-5 min-w-0 p-[var(--space-content-inset)]';
@@ -171,8 +170,7 @@ const PayablesPage: React.FC = () => {
     },
   ], [ageError, agePending, channelNames.data, channelsOn, lateRows, projectManagers, t]);
 
-  const currentUserId = useAuth().currentUser?.id;
-  const columnVisibility = useColumnVisibility('finance-payables', columns, currentUserId);
+  const columnVisibility = useColumnVisibility('finance-payables', columns);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
   const sortedRows = useMemo(() => (sort ? sortTableRows(visibleRows, columns, sort) : visibleRows), [visibleRows, columns, sort]);
   const filterDefs = useMemo<ListFilterDef[]>(() => {

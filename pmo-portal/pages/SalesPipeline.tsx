@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { AccessDenied, FigureHiddenLine, FigureScope, ListPage, ListState, cycleSort, useColumnVisibility, useFigureReport, type HiddenFigure, type SortState } from '@/src/components/ui';
-import { useAuth } from '@/src/auth/useAuth';
 import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { AWARD_TYPES, BIDDING_ENTITIES, classificationValueOptions } from '@/src/lib/projectClassification';
 import { FigureContent } from '@/src/components/ui/FigureContent';
@@ -58,8 +57,7 @@ const SalesPipeline: React.FC = () => {
   const m = useSalesModel();
   const { t } = m;
   const [preview, setPreview] = useState<PipelineProject | null>(null);
-  const currentUserId = useAuth().currentUser?.id;
-  const columnVisibility = useColumnVisibility('sales-pipeline', m.tableColumns, currentUserId);
+  const columnVisibility = useColumnVisibility('sales-pipeline', m.tableColumns);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
   const [groupMode, setGroupMode] = useState<'none' | 'stage' | 'client' | 'sector'>('none');
   const { allDeals } = m;

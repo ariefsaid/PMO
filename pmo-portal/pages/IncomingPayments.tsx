@@ -22,7 +22,6 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { ExportButton } from '@/src/components/export';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { useAuth } from '@/src/auth/useAuth';
 import { useIncomingPayments, useSalesInvoices, useRevenueMutations } from '@/src/hooks/useRevenue';
 import { useInvoiceProjectOptions } from '@/src/hooks/useFkOptions';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -87,8 +86,7 @@ const IncomingPayments: React.FC<IncomingPaymentsProps> = ({ embedded = false, s
   );
 
   const { columns, exportColumns } = receiptColumns({ t, embedded, location, invoiceNumberById, odoo });
-  const viewerId = useAuth().currentUser?.id;
-  const columnVisibility = useColumnVisibility('incoming-payments-list', columns, viewerId);
+  const columnVisibility = useColumnVisibility('incoming-payments-list', columns);
   const [sort, setSort] = useState<SortState | undefined>(undefined);
 
   const canView = may('view', 'incomingPayment');
