@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -109,10 +109,16 @@ describe('ExpenseClaims empty state (ruling 1)', () => {
     expect(headerAction).toHaveClass(buttonClasses('primary'));
     const emptyAction = screen.getByRole('button', { name: 'New claim' });
     expect(recorded.buttons.filter((button) => button.variant === 'primary')).toEqual([]);
-    expect(recorded.buttons.filter((button) => button.variant === 'outline')).toEqual([
-      { variant: 'outline', label: 'Request advance' },
+    // Scoped to the empty state: the list block's own toolbar buttons (Export, Columns) are not its concern.
+    let region: HTMLElement | null = emptyAction;
+    while (region && !within(region).queryByText('No expenses here yet')) region = region.parentElement;
+    const inRegion = new Set(within(region!).getAllByRole('button').map((b) => b.textContent?.trim()));
+    expect(recorded.buttons.filter((button) => button.variant === 'outline' && inRegion.has(button.label))).toEqual([
       { variant: 'outline', label: 'New claim' },
     ]);
+    // The header's secondary action keeps the outline variant too.
+    expect(recorded.buttons.filter((button) => button.label === 'Request advance').every((button) => button.variant === 'outline')).toBe(true);
+    expect(recorded.buttons.some((button) => button.label === 'Request advance')).toBe(true);
     await userEvent.click(emptyAction);
     expect(mockNavigate).toHaveBeenCalledWith('/expenses/new');
   });
