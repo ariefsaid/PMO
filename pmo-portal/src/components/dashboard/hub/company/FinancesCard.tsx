@@ -11,7 +11,7 @@ import type { OwedSplit } from '@/src/components/dashboard/restructure/useCompan
 import { CardLink } from './OverviewCards';
 import { owedShares, owedTotals } from './owedSplit';
 
-const money = (amount: number, currency: string) => formatTileMoney(amount, currency) ?? '';
+const money = (amount: number, currency: string, home?: string) => formatTileMoney(amount, currency, { code: home !== undefined && currency !== home }) ?? '';
 
 /**
  * One side of what is owed: the known total (one currency per line), one shared split bar of not yet due
@@ -39,8 +39,8 @@ const OwedFigure: React.FC<{
   // The shared split bar paint the known total split in two: not yet due, and overdue in the exception
   // colour. A side with no known balance paints nothing, so the bar draws no part and names nothing.
   const barParts: SplitBarPart[] = shares ? [
-    { key: 'notDue', amount: shares.notDueAmount, color: chartTheme.series.primary, label: t('home.notYetDue', 'Not yet due'), amountLabel: money(shares.notDueAmount, barCurrency), testId: `${testId}-not-due` },
-    { key: 'overdue', amount: shares.overdueAmount, color: chartTheme.series.destructive, label: t('home.overdueShort', 'Overdue'), amountLabel: money(shares.overdueAmount, barCurrency), testId: `${testId}-overdue` },
+    { key: 'notDue', amount: shares.notDueAmount, color: chartTheme.series.primary, label: t('home.notYetDue', 'Not yet due'), amountLabel: money(shares.notDueAmount, barCurrency, currency), testId: `${testId}-not-due` },
+    { key: 'overdue', amount: shares.overdueAmount, color: chartTheme.series.destructive, label: t('home.overdueShort', 'Overdue'), amountLabel: money(shares.overdueAmount, barCurrency, currency), testId: `${testId}-overdue` },
   ] : [];
   return (
     <section data-testid={testId} aria-label={title} className="grid min-w-0 content-start gap-2 px-[var(--panel-inset)] py-4">
@@ -60,8 +60,8 @@ const OwedFigure: React.FC<{
               />
               {shares && (
                 <div className="flex flex-wrap justify-between gap-x-4 text-control tabular">
-                  {shares.notDueAmount > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px] bg-primary" />{t('home.notYetDue', 'Not yet due')} {money(shares.notDueAmount, barCurrency)}</span>}
-                  {shares.overdueAmount > 0 && <span className="inline-flex items-center gap-1.5 text-destructive-text"><span aria-hidden className="size-2.5 rounded-[3px] bg-destructive" />{t('home.overdueShort', 'Overdue')} {money(shares.overdueAmount, barCurrency)}</span>}
+                  {shares.notDueAmount > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px] bg-primary" />{t('home.notYetDue', 'Not yet due')} {money(shares.notDueAmount, barCurrency, currency)}</span>}
+                  {shares.overdueAmount > 0 && <span className="inline-flex items-center gap-1.5 text-destructive-text"><span aria-hidden className="size-2.5 rounded-[3px] bg-destructive" />{t('home.overdueShort', 'Overdue')} {money(shares.overdueAmount, barCurrency, currency)}</span>}
                 </div>
               )}
               <p className="text-control text-muted-foreground">{/* The dot travels with the clause after it, so a wrapped line never ends on a separator. */}
@@ -81,7 +81,7 @@ const OwedFigure: React.FC<{
 const RankedBars: React.FC<{ rows: Array<{ id: string; name: string; value: number; label: string }>; ariaLabel: string }> = ({ rows, ariaLabel }) => {
   const max = Math.max(1, ...rows.map((row) => row.value));
   return (
-    <ol aria-label={ariaLabel} className="grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-x-[var(--space-panel-gap)] gap-y-3 p-0">
+    <ol aria-label={ariaLabel} className="grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-x-[var(--space-panel-gap)] gap-y-3 p-0">
       {rows.map((row) => (
         <li key={row.id} data-record-row className="grid gap-1.5">
           <div aria-hidden className="flex items-baseline justify-between gap-4 text-control">

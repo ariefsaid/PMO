@@ -21,7 +21,8 @@ import { projectDisplayName } from '@/src/lib/projectDisplayName';
 import { useNeedsYou } from './restructure/useNeedsYou';
 import { Button } from '@/src/components/ui/Button';
 import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
-import { cn } from '@/src/components/ui/cn';
+import { Cluster, DashboardGrid, GridCell, Stack } from '@/src/components/ui/Layout';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { ListState } from '@/src/components/ui/ListState';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { KPIRow, KPITile, KPITileError } from '@/src/components/ui/KPITile';
@@ -61,6 +62,9 @@ export const PMDashboard: React.FC = () => {
   const procurementsQuery = useProcurements({ status: 'Requested' });
   const orgCurrency = useOrgCurrency();
   const overview = useHomeLayout().homeLayout === 'overview';
+  // Lower sections read only once they come near the screen.
+  const [workInHandRef, workInHandNear] = useNearViewport('0px');
+  const [workOrdersRef, workOrdersNear] = useNearViewport('0px');
 
   const projects = useMemo(
     () => (projectsQuery.data ?? []).filter((project) => DELIVERY_PROJECT_STATUSES.has(project.status)),
@@ -147,10 +151,10 @@ export const PMDashboard: React.FC = () => {
   }, [assignedProjectIds, budgetPositionsQuery, deliveryQuery, orgId, projectIds, projectsQuery, procurementsQuery, queryClient, timesheetsQuery, userId]);
 
   const budgetUseStatus = budgetPositionsQuery.isError
-    ? <span className="inline-flex items-center gap-2" role="status">
+    ? <Cluster as="span" role="status">
       <span>{t('home.budgetUseError', "Budget use couldn't be checked.")}</span>
       <Button variant="ghost" size="sm" onClick={() => void budgetPositionsQuery.refetch()}>{t('home.retry', 'Retry')}</Button>
-    </span>
+    </Cluster>
     : budgetPositionsPending
       ? t('home.budgetUseChecking', 'Checking budget use…')
       : undefined;
@@ -170,15 +174,15 @@ export const PMDashboard: React.FC = () => {
   const projectsPending = projectsQuery.isPending;
 
   const header = (
-    <div>
+    <Stack gap="tight">
       <PageHeader
-        className="mb-2"
+        flush
         title={t('hub.pm.title', 'My dashboard')}
         help={t('home.pm.help', 'Delivery projects assigned to you. Spent as a share of budget, before tax.')}
         action={<Button variant="outline" size="sm" onClick={refresh} aria-label={t('hub.pm.refresh', 'Refresh')}><Icon name="refresh" /><span className="hidden sm:inline">{t('hub.pm.refresh', 'Refresh')}</span></Button>}
       />
       <FigureHiddenLine compact />
-    </div>
+    </Stack>
   );
   const waitsEl = <DashboardWaitsOnYou rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={refresh} />;
   const projectsEl = (
@@ -218,9 +222,9 @@ export const PMDashboard: React.FC = () => {
   // A tile with nothing to show draws nothing (it still reports why to the hidden-figures line): no empty box, no
   // stray rule, and its neighbour closes the gap.
   const contractShown = projectsQuery.isPending || projectsError || contract != null;
-  const contractRow = (className: string) => (contractShown
-    ? <KPIRow panelInset aria-label={t('hub.pm.kpiBand', 'My project figures')} className={className}>{contractTile}</KPIRow>
-    : contractTile);
+  const contractRow = contractShown
+    ? <KPIRow panelInset aria-label={t('hub.pm.kpiBand', 'My project figures')} className="grid-cols-1">{contractTile}</KPIRow>
+    : contractTile;
 
   if (overview) {
     // One question: what needs me today across my projects. Waits on you is a short band (with my contract value
@@ -230,42 +234,45 @@ export const PMDashboard: React.FC = () => {
     const planTitle = t('hub.company.planVsActual.title', 'Plan vs actual');
     return (
       <FigureScope>
-        <div className="space-y-[var(--space-panel-gap)]" data-home-layout="overview">
+        <Stack data-home-layout="overview">
           {header}
-          <div className="grid items-stretch gap-[var(--space-panel-gap)] min-[900px]:grid-cols-12">
-            <div className={cn('min-w-0 min-[900px]:row-start-1', contractShown ? 'min-[900px]:col-span-9' : 'min-[900px]:col-span-12')}>
+          <DashboardGrid>
+            <GridCell span={contractShown ? 'threeQuarters' : 'full'} row={1} fill>
               {/* Exception colour once per group: a neutral panel where only overdue counts are coloured. */}
-              <DashboardWaitsOnYou className="h-full" band overdueOnly rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={refresh} />
-            </div>
-            <div className="min-w-0 min-[900px]:col-span-12 min-[900px]:row-start-2">{projectsEl}</div>
+              <DashboardWaitsOnYou band overdueOnly rows={waitRows} pending={needs.isPending} error={needs.isError} onRetry={refresh} />
+            </GridCell>
+            <GridCell row={2}>{projectsEl}</GridCell>
             {/* Read after My projects (and drawn there on a phone); on a wide screen it sits beside Waits on you. */}
-            {contractRow('grid-cols-1 min-[900px]:col-span-3 min-[900px]:col-start-10 min-[900px]:row-start-1')}
-            <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection></div>
-            <div className="min-w-0 min-[900px]:col-span-12"><HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection></div>
-          </div>
-          <Card>
-            <CardHead level={2}>{planTitle}</CardHead>
-            <CardPad className="min-w-0">
-              {projectsQuery.isPending ? <ListState variant="loading" shape="bars" rows={8} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-16" />
-                : projectsQuery.isError ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={() => { void projectsQuery.refetch(); }} quiet />
-                  : <PlanVsActualChart dense projects={projects} currency={orgCurrency} />}
-            </CardPad>
-          </Card>
-        </div>
+            <GridCell span="quarter" row={1} end fill>{contractRow}</GridCell>
+            {/* Work in hand and work orders share one row and end together. */}
+            <GridCell ref={workInHandRef} span="half" fill><WorkInHandSummary compactFor={orgCurrency} testId="dashboard-work-in-hand" enabled={workInHandNear} /></GridCell>
+            <GridCell ref={workOrdersRef} span="half" fill><WorkOrdersTile enabled={workOrdersNear} /></GridCell>
+            <GridCell>
+              <Card>
+                <CardHead level={2}>{planTitle}</CardHead>
+                <CardPad>
+                  {projectsQuery.isPending ? <ListState variant="loading" shape="bars" rows={8} className="max-[899px]:[&_[data-skeleton-shape]>div]:min-h-16" />
+                    : projectsQuery.isError ? <ListState variant="error" title={t('home.projectsError', "Couldn't load projects")} onRetry={() => { void projectsQuery.refetch(); }} quiet />
+                      : <PlanVsActualChart dense projects={projects} currency={orgCurrency} />}
+                </CardPad>
+              </Card>
+            </GridCell>
+          </DashboardGrid>
+        </Stack>
       </FigureScope>
     );
   }
 
   return (
     <FigureScope>
-      <div className="space-y-[var(--space-panel-gap)]" data-home-layout="focused">
+      <Stack data-home-layout="focused">
         {header}
         {waitsEl}
         {projectsEl}
-        {contractRow('grid-cols-1 min-[900px]:max-w-sm')}
-        <HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection>
+        <DashboardGrid><GridCell span="quarter">{contractRow}</GridCell></DashboardGrid>
+        <HomeSection>{(enabled) => <WorkInHandSummary compactFor={orgCurrency} testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection>
         <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
-      </div>
+      </Stack>
     </FigureScope>
   );
 };

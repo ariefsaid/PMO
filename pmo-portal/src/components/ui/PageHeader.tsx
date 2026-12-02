@@ -26,6 +26,8 @@ export interface PageHeaderProps {
    * because ~80 callers still pass one; `scripts/check-date-formatting.mjs` lists them and blocks new ones.
    */
   subtitle?: React.ReactNode;
+  /** No space below: the header sits in a Stack that sets the gap to what follows. */
+  flush?: boolean;
   className?: string;
   'data-testid'?: string;
 }
@@ -41,13 +43,14 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   action,
   help,
   helpSubject,
+  flush = false,
   className,
   'data-testid': dataTestId = 'page-header',
 }) => {
   const hasFigureHelp = (useFigureScope()?.help.length ?? 0) > 0;
   const hasHelp = (help != null && help !== false) || hasFigureHelp;
   return (
-  <div data-testid={dataTestId} className={cn('mb-4 flex flex-wrap items-center justify-between gap-3', className)}>
+  <div data-testid={dataTestId} className={cn(!flush && 'mb-4', 'flex flex-wrap items-center justify-between gap-3', className)}>
     <div className="flex min-w-0 items-center gap-2.5">
       {headingLevel === 2 ? (
         <h2 className="text-section font-semibold">{title}</h2>

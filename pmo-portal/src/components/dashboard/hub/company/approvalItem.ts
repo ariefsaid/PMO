@@ -21,9 +21,10 @@ const daysSince = (iso: string | null | undefined, now: number) => {
 };
 
 /** One approval as what · who · amount · how long it has waited, linked to where it is decided. */
-export function approvalItem(entry: ApprovalPopulationEntry, t: (key: string, fallback: string, options?: Record<string, unknown>) => string, now = Date.now()): ApprovalItem {
+export function approvalItem(entry: ApprovalPopulationEntry, t: (key: string, fallback: string, options?: Record<string, unknown>) => string, now = Date.now(), home?: string): ApprovalItem {
   const days = daysSince(entry.createdAt, now);
-  const money = (amount: number | null | undefined, currency: string) => (amount == null ? null : formatTileMoney(amount, currency) ?? null);
+  // A currency other than the organisation's is named by its code, as on every home figure ("USD 22.5K").
+  const money = (amount: number | null | undefined, currency: string) => (amount == null ? null : formatTileMoney(amount, currency, { code: home !== undefined && currency !== home }) ?? null);
   switch (entry.kind) {
     case 'procurement': {
       const row = entry.row as ProcurementWithRefs;

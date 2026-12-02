@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReadState } from '@/src/components/ui';
+import { PageHeader } from '@/src/components/ui/PageHeader';
+import { PhonePage } from '@/src/components/ui/Layout';
 import { useAuth } from '@/src/auth/useAuth';
 import { useMyDeliveries, useMyHome, useMyNotices, useMyTaskStatus } from '@/src/hooks/useMyHome';
 import { HomeSection } from '@/src/components/dashboard/HomeSection';
@@ -31,8 +33,8 @@ const MyHome: React.FC = () => {
   const isForeman = currentUser?.built_in_role === 'foreman';
 
   return (
-    <main className="mx-auto w-full max-w-xl space-y-4 p-4" aria-label={t('myHome:title', 'My work')}>
-      <h1 className="text-page font-semibold tracking-[-0.01em]">{t('myHome:title', 'My work')}</h1>
+    <PhonePage aria-label={t('myHome:title', 'My work')}>
+      <PageHeader flush title={t('myHome:title', 'My work')} />
       <ReadState query={home} loading={{ rows: 4 }} errorTitle={t('myHome:error', "Couldn't load your work")}>
         {(data) => (
           <>
@@ -41,14 +43,14 @@ const MyHome: React.FC = () => {
             <MyTasks tasks={data.tasks} busyId={status.isPending ? (status.variables?.id ?? null) : null}
               onSetStatus={(id, s) => status.mutate({ id, status: s })} />
             {data.work_orders.length === 0 && <MyWorkOrders workOrders={data.work_orders} />}
-            {data.work_orders.some((wo) => wo.my_worker_id) && <HomeSection className="empty:absolute [&>section:first-child]:border-t [&>section:first-child]:pt-4">{(near) => near ? <AbsentTodaySection today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
-            {isForeman && <HomeSection className="empty:absolute [&>section:first-child]:border-t [&>section:first-child]:pt-4">{(near) => near ? <CrewRoster today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
-            <HomeSection className="empty:absolute [&>section:first-child]:border-t [&>section:first-child]:pt-4">{(near) => near ? <HomeDeliveries /> : null}</HomeSection>
+            {data.work_orders.some((wo) => wo.my_worker_id) && <HomeSection divided>{(near) => near ? <AbsentTodaySection today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
+            {isForeman && <HomeSection divided>{(near) => near ? <CrewRoster today={data.today} workOrders={data.work_orders} /> : null}</HomeSection>}
+            <HomeSection divided>{(near) => near ? <HomeDeliveries /> : null}</HomeSection>
             <MyIssues issues={data.issues} />
           </>
         )}
       </ReadState>
-    </main>
+    </PhonePage>
   );
 };
 

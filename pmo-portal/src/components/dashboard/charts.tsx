@@ -327,9 +327,10 @@ export const ChartCard: React.FC<{
     );
   }
   return (
-    <Card className={className} data-testid={testId} aria-label={title}>
+    <Card className={`flex flex-col ${className ?? ''}`} data-testid={testId} aria-label={title}>
       <CardHead level={2} actions={actions}>{title}</CardHead>
-      <div className="px-[var(--panel-inset)] pb-4">
+      {/* The body takes a stretched card's height, so a body built to fill (a figure grid) can. */}
+      <div className="flex flex-1 flex-col px-[var(--panel-inset)] pb-4">
         {body}
       </div>
     </Card>

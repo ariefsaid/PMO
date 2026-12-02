@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
-import { Icon } from '@/src/components/ui/icons';
 import { ListState } from '@/src/components/ui/ListState';
 import { useProjectStatusLabel } from '@/src/hooks/useProjectStatusLabel';
 import { lostReasonLabel } from '@/src/lib/lostReasons';
@@ -17,10 +16,9 @@ import { WinRateCard } from '@/src/components/dashboard/WinRateCard';
 import { useLossBreakdown, type WinRateRange } from '@/src/hooks/useDashboard';
 import { openPipelineStages, stageCurrencyState } from './pipelineStages';
 
-const linkClass = 'inline-flex items-center gap-1 text-control font-medium text-primary-text hover:underline pointer-coarse:min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-export const CardLink: React.FC<{ to: string; children: React.ReactNode }> = ({ to, children }) => (
-  <Link to={to} className={linkClass}><span>{children}</span><Icon name="chev" className="size-4" /></Link>
-);
+import { CardLink } from '@/src/components/ui/CardLink';
+import { Columns, Stack } from '@/src/components/ui/Layout';
+export { CardLink };
 
 const money = (amount: number, currency: string) => formatTileMoney(amount, currency) ?? '';
 const cnJoin = (...parts: Array<string | undefined>) => parts.filter(Boolean).join(' ');
@@ -57,8 +55,9 @@ export const SalesOverviewCard: React.FC<{
   return (
     <Card data-testid="sales-overview" className={cnJoin('flex flex-col', className)}>
       <CardHead level={2} actions={<CardLink to="/sales">{t('dashboard:hub.company.openSales', 'Open sales')}</CardLink>}>{t('home.sales', 'Sales')}</CardHead>
-      <CardPad className={wide ? 'grid flex-1 gap-x-[var(--space-panel-gap)] gap-y-4 min-[900px]:grid-cols-2' : 'grid gap-4'}>
-        <div className={wide ? 'flex flex-col gap-4' : 'contents'}>
+      <CardPad className="flex-1">
+       <Columns two={wide}>
+        <Stack gap="group" className={wide ? undefined : 'contents'}>
         {/* The two sales figures as one pair: labels on one line, values on one baseline, the same size. */}
         <div className="grid grid-cols-2 items-start gap-x-[var(--space-panel-gap)]">
           {pending && [0, 1].map((key) => <div key={key} aria-hidden className="grid gap-1.5 py-0.5"><div className="skel h-4 w-2/5" /><div className="skel h-8 w-3/5" /></div>)}
@@ -90,7 +89,7 @@ export const SalesOverviewCard: React.FC<{
                       <li key={String(stage.status)}>
                         <Link to={`/sales?status=${encodeURIComponent(stage.status as string)}`} aria-label={value ? `${name}: ${value}` : name}
                           className="grid min-h-11 grid-cols-[minmax(7rem,12.5rem)_minmax(0,1fr)] items-center gap-x-3 text-control text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                          <span className="min-w-0 break-words py-1 text-right leading-tight">{name}</span>
+                          <span className="min-w-0 break-words py-1 leading-tight">{name}</span>
                           <span className="flex min-w-0 items-center gap-2">
                             {state.complete && state.currencies.size === 1 && <span aria-hidden className="h-[18px] min-w-0.5 rounded-r bg-primary" style={{ width: `${Math.max(1, (stage.weighted_value / max) * 75)}%` }} />}
                             <span className="shrink-0 font-semibold tabular">{value}</span>
@@ -101,11 +100,12 @@ export const SalesOverviewCard: React.FC<{
                   })}
                 </ul>
               )}
-        </div>
-        <div className={wide ? 'grid content-start gap-4' : 'contents'}>
+        </Stack>
+        <Stack gap="group" className={wide ? undefined : 'contents'}>
           <WinRateCard currency={currency} range={range} hidePeriodControl embedded helpInPage enabled={readsEnabled} />
           {aside}
-        </div>
+        </Stack>
+       </Columns>
       </CardPad>
     </Card>
   );
@@ -185,13 +185,13 @@ export const PurchasingCard: React.FC<{ counts: Array<{ status: ProcurementStage
       {empty
         ? <p className="text-control text-muted-foreground">{t('dashboard:hub.company.noPurchases', 'No procurements to show')}</p>
         : (
-          <ol aria-label={`${title}. ${PROCUREMENT_STAGES.map((stage) => `${stageName(stage)} ${countOf(stage)}`).join(', ')}`} className="-mt-1 grid list-none grid-cols-2 gap-x-[var(--space-panel-gap)] p-0 min-[1200px]:grid-cols-4">
+          <ol aria-label={`${title}. ${PROCUREMENT_STAGES.map((stage) => `${stageName(stage)} ${countOf(stage)}`).join(', ')}`} className="-mt-1 grid flex-1 auto-rows-fr list-none grid-cols-2 gap-x-[var(--space-panel-gap)] p-0">
             {PROCUREMENT_STAGES.map((stage) => (
-              <li key={stage} className="min-w-0 border-b border-border [&:nth-last-child(-n+2)]:border-b-0 min-[1200px]:border-b-0">
+              <li key={stage} className="min-w-0 border-b border-border [&:nth-last-child(-n+2)]:border-b-0">
                 <Link to={`/procurement?stage=${stage.toLowerCase()}`} aria-label={`${stageName(stage)}: ${countOf(stage)}`}
-                  className="flex min-h-11 items-center justify-between gap-2 text-foreground min-[1200px]:flex-col min-[1200px]:items-start min-[1200px]:justify-start min-[1200px]:gap-0 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  className="flex h-full min-h-11 items-center justify-between gap-2 text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <span className="min-w-0 text-control">{stageName(stage)}</span>
-                  <span className="text-metric font-semibold tabular min-[1200px]:leading-none">{countOf(stage)}</span>
+                  <span className="text-metric font-semibold tabular">{countOf(stage)}</span>
                 </Link>
               </li>
             ))}

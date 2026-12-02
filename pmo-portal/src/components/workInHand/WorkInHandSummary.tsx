@@ -5,7 +5,7 @@ import { Card, CardHead, CardPad, ListState } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
 import { useWorkInHand } from '@/src/hooks/useWorkInHand';
 import { formatExactCents } from '@/src/lib/exactDecimal';
-import { formatExactMoney } from '@/src/lib/format';
+import { formatExactMoney, formatTileMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatBacklogTenths, workInHandSummary } from '@/src/lib/workInHand';
 
@@ -19,6 +19,11 @@ export interface WorkInHandSummaryProps {
   testId?: string;
   /** False until the summary is near the screen: it shows its loading state and reads nothing (#3180). */
   enabled?: boolean;
+  /**
+   * A home figure: compact money ("$20.6M", the exact amount on hover), the same form as every figure beside it; a
+   * currency other than this one (the organisation's) is named by its code.
+   */
+  compactFor?: string;
 }
 
 /**
@@ -37,7 +42,9 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   className,
   testId = 'work-in-hand-summary',
   enabled = true,
+  compactFor,
 }) => {
+  const compact = compactFor !== undefined;
   const { t } = useTranslation('workInHand');
   const locale = getNumberLocale();
   const may = usePermission();
@@ -48,8 +55,12 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
 
   if (!canView) return null;
 
-  const money = (cents: bigint, currency: string) =>
+  const exactMoney = (cents: bigint, currency: string) =>
     formatExactMoney(formatExactCents(cents), currency, locale, { wholeUnits: true }) ?? `${currency} ${formatExactCents(cents)}`;
+  // Compact: the shared tile form; a currency other than the organisation's is named by its code, as on every home figure.
+  const money = (cents: bigint, currency: string) => (compact
+    ? formatTileMoney(Number(cents) / 100, currency, { code: currency !== compactFor }) ?? exactMoney(cents, currency)
+    : exactMoney(cents, currency));
 
   const title = isProjectManager
     ? t('titleManaged', 'My work in hand')
@@ -98,18 +109,22 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
   const otherCurrencyCodes = summary.otherCurrencies.map((item) => item.currency).join(', ');
 
   return (
-    <Card role="region" aria-label={title} data-testid={testId} className={className}>
+    <Card role="region" aria-label={title} data-testid={testId} className={`flex flex-col ${className ?? ''}`}>
       {showHeader && <CardHead level={2} actions={actions}>{title}</CardHead>}
-      <div className={`grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 ${showHeader ? '[&>:first-child]:pt-0 sm:[&>*]:pt-0' : ''}`}>
+      <div className={`grid flex-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0 ${showHeader ? '[&>:first-child]:pt-0 sm:[&>*]:pt-0' : ''}`}>
         <div className="flex min-w-0 flex-col gap-1.5 px-[var(--panel-inset)] py-4" data-testid={`${testId}-value`}>
           <div className="text-control font-medium text-foreground">
             {t('sort.leftToBill', 'Left to bill')}
           </div>
-          <div className="text-metric font-semibold tracking-[-0.02em] tabular text-foreground">
+          <div className="text-metric font-semibold tracking-[-0.02em] tabular text-foreground" title={compact ? exactMoney(summary.orgLeftToBillCents, summary.orgCurrency) : undefined}>
             {money(summary.orgLeftToBillCents, summary.orgCurrency)}
           </div>
           {summary.otherCurrencies.length > 0 && (
-            <div className="mt-auto text-control text-muted-foreground" data-testid={`${testId}-other-currencies`}>
+            <div
+              className="mt-auto text-control text-muted-foreground"
+              data-testid={`${testId}-other-currencies`}
+              title={compact ? summary.otherCurrencies.map((item) => exactMoney(item.leftToBillCents, item.currency)).join(' · ') : undefined}
+            >
               {t('summary.otherCurrencies', 'Other currencies (not included in months): {{amounts}}', {
                 amounts: otherCurrencyTexts.join(' · '),
               })}

@@ -13,7 +13,8 @@ import { Card, CardHead, CardPad } from '@/src/components/ui';
 import { recentEntries } from '@/src/lib/timesheet-derive';
 import { Button } from '@/src/components/ui/Button';
 import { Icon } from '@/src/components/ui/icons';
-import { cn } from '@/src/components/ui/cn';
+import { DashboardGrid, GridCell, Stack } from '@/src/components/ui/Layout';
+import { useNearViewport } from '@/src/hooks/useNearViewport';
 import { PageHeader } from '@/src/components/ui/PageHeader';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
 import { ChartCard, StackedBar } from './charts';
@@ -70,6 +71,7 @@ export const EngineerDashboard: React.FC = () => {
   const { t } = useTranslation('dashboard');
   const { currentUser } = useAuth();
   const overview = useHomeLayout().homeLayout === 'overview';
+  const [workOrdersRef, workOrdersNear] = useNearViewport('0px');
   // The landing shows this week and the latest entries: a few weeks of sheets, not the whole history.
   const timesheets = useTimesheets(true, undefined, RECENT_WEEKS);
   const tasks = useMyTasks();
@@ -176,7 +178,7 @@ export const EngineerDashboard: React.FC = () => {
 
   const header = (
     <PageHeader
-      className="mb-0"
+      flush
       title={t('hub.engineer.title', 'My dashboard')}
       action={<Button variant="outline" size="sm" onClick={refresh} aria-label={t('hub.engineer.refresh', 'Refresh')}><Icon name="refresh" /><span className="hidden sm:inline">{t('hub.engineer.refresh', 'Refresh')}</span></Button>}
     />
@@ -194,41 +196,46 @@ export const EngineerDashboard: React.FC = () => {
   if (overview) {
     const hoursTitle = t('home.eng.hoursByProject', 'Hours by project this week');
     const returned = !claimsError && returnedClaims.length > 0;
+    // With no hours this week the chart is left out (and counted in the hidden line); work orders take the row.
+    const hoursHidden = !timeLoading && !timeError && projectParts.length === 0;
     return (
       <FigureScope>
-        <div className="space-y-[var(--space-panel-gap)]" data-home-layout="overview">
-          <div>{header}<FigureHiddenLine compact /></div>
+        <Stack data-home-layout="overview">
+          <Stack gap="tight">{header}<FigureHiddenLine compact /></Stack>
           <EngineerWaitingCard />
           {returned && <EngineerReturnedCard claims={returnedClaims} />}
           {/* With no open task at all, the week leads the page and the all-clear sits under it as one line, not a tall empty card. */}
-          <div className={cn('grid gap-[var(--space-panel-gap)]', !noOpenTasks && 'min-[900px]:grid-cols-2')}>
+          <DashboardGrid>
             {noOpenTasks
-              ? <><EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} chart /><EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} /></>
-              : <><EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} /><EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} chart /></>}
-          </div>
-          <div>
+              ? <><GridCell><EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} chart /></GridCell><GridCell><EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} /></GridCell></>
+              : <><GridCell span="half" fill><EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} /></GridCell><GridCell span="half" fill><EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} chart /></GridCell></>}
+          </DashboardGrid>
+          {/* The week's split by project and the open work orders share one row and end together. */}
+          <DashboardGrid>
+            <GridCell span="half" fill className={hoursHidden ? 'hidden' : undefined}>
             <ChartCard title={hoursTitle} known={projectParts.length > 0} hiddenReason={t('home.eng.reasonNoHours', 'no time is logged this week')} pending={timeLoading} error={timeError ? { title: t('hub.engineer.timesheetsError', "Couldn't load your timesheets"), retry: refresh } : undefined} testId="chart-hours-by-project">
               <StackedBar ariaLabel={hoursTitle} parts={projectParts} />
             </ChartCard>
-          </div>
-          <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
+            </GridCell>
+            <GridCell ref={workOrdersRef} span={hoursHidden ? 'full' : 'half'} fill><WorkOrdersTile enabled={workOrdersNear} /></GridCell>
+          </DashboardGrid>
           {recentEl}
-        </div>
+        </Stack>
       </FigureScope>
     );
   }
 
   return (
-    <div className="space-y-[var(--space-panel-gap)]" data-home-layout="focused">
+    <Stack data-home-layout="focused">
       {header}
       <EngineerWaitingCard />
       {!claimsError && <EngineerReturnedCard claims={returnedClaims} />}
-      <div className="grid gap-[var(--space-panel-gap)] min-[900px]:grid-cols-2 min-[900px]:items-start">
-        <EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} />
-        <EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} />
-      </div>
+      <DashboardGrid>
+        <GridCell span="half" fill><EngineerTasksCard overdue={overdueTasks} dueThisWeek={dueTasks} undated={undatedTasks} today={organizationDay.day} dayError={dayError} loading={taskLoading} error={taskError} onRetry={refresh} /></GridCell>
+        <GridCell span="half" fill><EngineerTimesheetCard loading={timeLoading} error={timeError} onRetry={refresh} status={currentStatus} days={hoursByDay} hours={hoursThisWeek} /></GridCell>
+      </DashboardGrid>
       <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
       {recentEl}
-    </div>
+    </Stack>
   );
 };

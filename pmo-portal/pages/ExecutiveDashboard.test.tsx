@@ -282,8 +282,10 @@ describe('company home — executive (one question: is the company OK, what wait
     renderPage();
     const tiles = screen.getByRole('region', { name: 'Company figures' });
     const sales = screen.getByRole('heading', { name: 'Sales' }).closest('.panel-card') as HTMLElement;
-    expect(tiles.parentElement).toBe(sales.parentElement);
-    expect(sales.parentElement?.className).toMatch(/min-\[900px\]:grid-cols-2/);
+    // One row of the dashboard grid holds both (the row's columns come from the shared grid, not the page).
+    const row = screen.getByTestId('figures-sales-row');
+    expect(row).toContainElement(tiles);
+    expect(row).toContainElement(sales);
     expect(sales.querySelectorAll('.bg-primary, .bg-success').length).toBe(0);
     const won = within(sales).getByRole('button', { name: /Won · 2/ });
     expect(won.querySelector('[aria-hidden="true"]')).toBeNull();
