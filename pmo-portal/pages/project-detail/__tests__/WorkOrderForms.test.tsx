@@ -136,9 +136,10 @@ describe('WorkOrderFormModal — create', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('OD-TAX-1: create uses the stated project basis without an editable treatment', () => {
+  it('OD-TAX-1: create defaults the editable treatment to the stated project basis', () => {
     renderCreate();
-    expect(screen.queryByTestId('wo-tax-treatment')).not.toBeInTheDocument();
+    expect(screen.getByTestId('wo-tax-treatment')).toHaveValue('exclusive');
+    expect(screen.getByTestId('wo-tax-treatment')).toBeEnabled();
     expect(screen.getByTestId('tax-basis')).toHaveTextContent('excl.');
   });
 
