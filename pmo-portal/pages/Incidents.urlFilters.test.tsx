@@ -58,6 +58,7 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
 
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 import Incidents from './Incidents';
 
 // 120 rows across three pages at INCIDENTS_PAGE_SIZE = 50: page 2 holds 51–100 and page 3 exists.
