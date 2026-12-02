@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -71,7 +71,7 @@ describe('ProcurementBlock company list is numbered pages of 50 over the whole s
   });
   it('Buyer finds a purchase by number that lies on page 3 by search, and a search starts again at page 1', async () => {
     renderBlock('/procurement?page=2');
-    await userEvent.type(screen.getByRole('searchbox'), 'PR-110');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'PR-110' } });
     expect(await screen.findByRole('button', { name: 'Open Purchase PR-110' })).toBeInTheDocument();
     expect(screen.getByTestId('where')).not.toHaveTextContent('page=');
   });

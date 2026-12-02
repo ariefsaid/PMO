@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { addBuilderFilter, builderChips } from '@/pages/__tests__/projectFilterBuilder.helpers';
+import { addBuilderFilter, builderChips, removeBuilderFilter } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import { screen, waitFor, within } from '@testing-library/react';
 // Harness: the board now mounts DraggableSalesBoard (useQueryClient), so the page renders under a QueryClientProvider (#1637).
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -51,7 +51,7 @@ it.each(['kanban', 'table'])('UIP-004 Pipeline %s starts with no active filter c
   expect(screen.getByText(state.data.projects[0].name)).toBeVisible();
   expect(screen.queryByText(state.data.projects[1].name)).not.toBeInTheDocument();
   expect(builderChips().getByText('Engineering')).toBeVisible();
-  await user.click(screen.getByRole('button', { name: /^clear all$/i }));
+  await removeBuilderFilter(user, 'Service line');
   expect(screen.getByText(state.data.projects[1].name)).toBeVisible();
   expect(screen.getByTestId('url')).toHaveTextContent(`view=${view}`);
   expect(screen.getByTestId('url')).toHaveTextContent('q=Harbor');
