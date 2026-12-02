@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from './useAuth';
 import { cn } from '../components/ui/cn';
 import { Icon } from '../components/ui/icons';
 import { setPreSessionLocale, usePreSessionLocale, type PreSessionLocale } from '../lib/locale/preSessionLocale';
@@ -128,6 +129,10 @@ const LANGUAGE_CHOICES: ReadonlyArray<{ value: PreSessionLocale; label: string }
 export const LanguageSwitch: React.FC<{ className?: string }> = ({ className }) => {
   const current = usePreSessionLocale();
   const { t } = useTranslation('auth');
+  const { currentUser } = useAuth();
+  // With a signed-in profile the profile's language is authoritative (FR-L10N-003), so a tap here would
+  // show a button pressed while the form kept the other language (#3267): offer the switch only before a session.
+  if (currentUser) return null;
   return (
     <div role="group" aria-label={t('login.language', 'Language')} className={cn('flex justify-end gap-1', className)}>
       {LANGUAGE_CHOICES.map(({ value, label }) => (
