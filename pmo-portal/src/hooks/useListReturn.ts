@@ -206,11 +206,14 @@ export function useListReturn({
     }
 
     const currentPath = `${location.pathname}${location.search}`;
+    // Prefer a fresh per-entry scroll captured when leaving this history entry (e.g. a second
+    // open→Back cycle after an explicit breadcrumb return) over the entry's original one-shot
+    // `pmoListScrollRestore` state, which stays attached to `location.state` on the pushed entry.
     const scrollTop =
-      explicitScrollRestore(location.state, list, currentPath) ??
-      storedEntryScroll(historyState, list, location.key, currentPath);
-    const focusTarget = focusTargetFor(location.state, list, currentPath, location.key)
-      ?? focusTargetFor(historyState, list, currentPath, location.key);
+      storedEntryScroll(historyState, list, location.key, currentPath) ??
+      explicitScrollRestore(location.state, list, currentPath);
+    const focusTarget = focusTargetFor(historyState, list, currentPath, location.key)
+      ?? focusTargetFor(location.state, list, currentPath, location.key);
     if (scrollTop === undefined && !focusTarget) return;
 
     // Defer past AppShell's pathname reset and the ready list's commit. Rows now own the actual
