@@ -83,6 +83,10 @@
     "rowLabel": "Buka {{memo}}",
     "status": "Status",
     "title": "Jurnal",
+    "export": "Ekspor",
+    "period": "Periode",
+    "groupNone": "Tidak ada",
+    "other": "Lainnya",
     "to": "Sampai",
     "total": "Total"
   },

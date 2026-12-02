@@ -78,5 +78,32 @@
       "empty": "A meeting shows here when this person was an attendee.",
       "error": "Minuted meetings could not be loaded."
     }
+  },
+  "companies": {
+    "filters": {
+      "riskActive": "Active / clear",
+      "supplyRisk": "Supply risk"
+    },
+    "group": {
+      "label": "Group by",
+      "none": "Group: None",
+      "risk": "Group: Supply risk",
+      "type": "Group: Type"
+    }
+  },
+  "contacts": {
+    "filters": {
+      "hasEmail": "Has email",
+      "noEmail": "Missing email",
+      "title": "Job title"
+    },
+    "group": {
+      "company": "Group: Company",
+      "label": "Group by",
+      "noCompany": "No company",
+      "noTitle": "No title",
+      "none": "Group: None",
+      "title": "Group: Title"
+    }
   }
 }

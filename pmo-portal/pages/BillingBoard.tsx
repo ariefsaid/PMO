@@ -1,16 +1,17 @@
 import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ListState, PageHeader } from '@/src/components/ui';
+import { ListPage, ListState } from '@/src/components/ui';
 import { BillingPlanLink } from '@/src/components/finance/BillingPlanLink';
-import { Combobox, type ComboboxOption } from '@/src/components/ui/Combobox';
 import { StatusPill } from '@/src/components/ui/StatusPill';
 import { useBillingBoard } from '@/src/hooks/useBillingBoard';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
-import { groupBoard, type BoardCard, type BoardColumn } from '@/src/lib/billingBoard';
+import { groupBoard, type BoardCard, type BoardColumn, type BoardRow } from '@/src/lib/billingBoard';
+import { stageDaysPastTargetDate } from '@/src/lib/billingStages';
 import { BOARD_LIMIT } from '@/src/lib/db/billingBoard';
 import { formatExactMoney } from '@/src/lib/format';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { BillingBoardWorkOrderSteps } from './BillingBoardWorkOrderSteps';
 
 /**
@@ -75,58 +76,166 @@ const Column: React.FC<{ column: BoardColumn }> = ({ column }) => {
   );
 };
 
+type BillingBoardGroup = 'step' | 'project' | 'owner';
+
+function groupBoardByKey(
+  rows: ReadonlyArray<BoardRow>,
+  keyOf: (row: BoardRow) => { key: string; name: string },
+): BoardColumn[] {
+  const byKey = new Map<string, { name: string; rows: BoardRow[] }>();
+  for (const row of rows) {
+    const { key, name } = keyOf(row);
+    const entry = byKey.get(key) ?? { name, rows: [] };
+    entry.rows.push(row);
+    byKey.set(key, entry);
+  }
+  return [...byKey.entries()]
+    .sort(([, a], [, b]) => a.name.localeCompare(b.name))
+    .map(([key, entry]) => {
+      const grouped = groupBoard(entry.rows);
+      const cards = grouped.flatMap((c) => c.cards);
+      const totals = grouped.length === 1 ? grouped[0].totals : [];
+      return {
+        key,
+        name: entry.name,
+        allDone: false,
+        claimCount: cards.length,
+        totals,
+        cards,
+      };
+    });
+}
+
 const BillingBoard: React.FC = () => {
   const { t } = useTranslation('finance');
+  const roles = useRoleOptions();
   const [params, setParams] = useSearchParams();
   const all = useBillingBoard(null);
   const wantedProject = params.get('project');
-  const projectOptions: ComboboxOption[] = useMemo(() => {
+  const ownerFilter = params.get('owner') ?? '';
+  const overdueFilter = params.get('overdue') === 'true';
+  const rawGroup = params.get('group');
+  const groupMode: BillingBoardGroup = rawGroup === 'project' || rawGroup === 'owner' ? rawGroup : 'step';
+
+  const projectOptions = useMemo(() => {
     const seen = new Map<string, string>();
     for (const r of all.data?.rows ?? []) seen.set(r.projectId, r.projectName);
     return [...seen.entries()].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
   }, [all.data]);
+  const ownerOptions = useMemo(() => {
+    const seen = new Set<string>();
+    for (const r of all.data?.rows ?? []) {
+      if (r.ownerRole) seen.add(r.ownerRole);
+    }
+    return [...seen].map((value) => ({ value, label: roles.label(value) })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [all.data, roles]);
   // An unknown ?project= is ignored (the filter simply shows everything).
   const projectId = wantedProject && projectOptions.some((o) => o.value === wantedProject) ? wantedProject : null;
   const filtered = useBillingBoard(projectId, projectId !== null);
   const query = projectId ? filtered : all;
-  const columns = useMemo(() => groupBoard(query.data?.rows ?? []), [query.data]);
+  const search = params.get('q') ?? '';
+  const rows = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase();
+    const loaded = query.data?.rows ?? [];
+    return loaded.filter((row) => {
+      if (ownerFilter && row.ownerRole !== ownerFilter) return false;
+      if (overdueFilter && (row.allDone || stageDaysPastTargetDate({ completedOn: null, targetOn: row.dueOn }, row.today) === null)) return false;
+      if (!needle) return true;
+      return row.projectName.toLocaleLowerCase().includes(needle)
+        || (row.woNumber ?? '').toLocaleLowerCase().includes(needle);
+    });
+  }, [query.data, search, ownerFilter, overdueFilter]);
+  const columns = useMemo(() => {
+    if (groupMode === 'project') {
+      return groupBoardByKey(rows, (row) => ({ key: row.projectId, name: row.projectName }));
+    }
+    if (groupMode === 'owner') {
+      return groupBoardByKey(rows, (row) => ({
+        key: row.ownerRole ?? '__none__',
+        name: row.ownerRole ? roles.label(row.ownerRole) : t('billingBoard.noOwner', 'No owner'),
+      }));
+    }
+    return groupBoard(rows);
+  }, [groupMode, rows, roles, t]);
   const total = columns.reduce((n, c) => n + c.cards.length, 0);
 
-  const setProject = (value: string | null) => {
+  const filterDefs = useMemo<ListFilterDef[]>(() => [
+    { key: 'project', label: t('billingBoard.filterProject', 'Project'), kind: 'select', options: projectOptions },
+    { key: 'owner', label: t('billingBoard.filterOwner', 'Waiting on'), kind: 'select', options: ownerOptions },
+    {
+      key: 'overdue',
+      label: t('billingBoard.filterOverdue', 'Past target'),
+      kind: 'select',
+      options: [{ value: 'true', label: t('billingBoard.filterOverdueOnly', 'Past target only') }],
+    },
+  ], [ownerOptions, projectOptions, t]);
+
+  const setSearch = (value: string) => {
     const next = new URLSearchParams(params);
-    if (value) next.set('project', value); else next.delete('project');
+    if (value) next.set('q', value); else next.delete('q');
+    setParams(next, { replace: true });
+  };
+
+  const setGroup = (value: BillingBoardGroup) => {
+    const next = new URLSearchParams(params);
+    if (value === 'step') next.delete('group'); else next.set('group', value);
     setParams(next, { replace: true });
   };
 
   return (
-    <div className="min-w-0">
-      <PageHeader
-        title={t('billingBoard.title', 'Billing board')}
-        count={query.isSuccess ? total : undefined}
-        action={<BillingPlanLink />}
-      />
-      <div className="mb-4 max-w-sm">
-        <Combobox
-          label={t('billingBoard.filterProject', 'Project')}
-          value={projectId}
-          selectedOption={projectOptions.find((o) => o.value === projectId) ?? null}
-          onChange={(v) => setProject(v)}
-          loadOptions={() => Promise.resolve(projectOptions)}
-          placeholder={t('billingBoard.allProjects', 'All projects')}
-          noun={t('billingBoard.projectNoun', 'project')}
-          clearable
-          onClear={() => setProject(null)}
+    <ListPage
+      title={t('billingBoard.title', 'Billing board')}
+      count={query.isSuccess ? total : undefined}
+      headerSecondaryActions={<BillingPlanLink />}
+      banner={query.isSuccess && query.data.truncated ? (
+        <p role="status" data-testid="billing-board-truncated" className="mb-3 text-control text-muted-foreground">
+          {t('billingBoard.truncated', { defaultValue: 'Showing the {{count}} oldest. Filter by project to see the rest.', count: BOARD_LIMIT })}
+        </p>
+      ) : undefined}
+      searchConfig={{
+        value: search,
+        onChange: setSearch,
+        placeholder: t('billingBoard.search', 'Search claims…'),
+        ariaLabel: t('billingBoard.searchAria', 'Search claims'),
+        searchSurface: 'billing-board',
+        module: 'finance',
+        resultCount: total,
+      }}
+      filterBuilder={(
+        <ListFilterChips
+          defs={filterDefs}
+          values={{
+            project: projectId ?? '',
+            owner: ownerFilter,
+            overdue: overdueFilter ? 'true' : '',
+          }}
+          onChange={(next) => {
+            const updated = new URLSearchParams(params);
+            for (const key of ['project', 'owner', 'overdue'] as const) {
+              if (next[key]) updated.set(key, next[key]);
+              else updated.delete(key);
+            }
+            setParams(updated, { replace: true });
+          }}
+          testId="billing-board-filters"
         />
-      </div>
+      )}
+      groupConfig={{
+        label: t('billingBoard.groupBy', 'Group by'),
+        value: groupMode,
+        onChange: (value) => setGroup(value as BillingBoardGroup),
+        options: [
+          { value: 'step', label: t('billingBoard.groupStep', 'Group: Step') },
+          { value: 'project', label: t('billingBoard.groupProject', 'Group: Project') },
+          { value: 'owner', label: t('billingBoard.groupOwner', 'Group: Waiting on') },
+        ],
+      }}
+      showing={{ shown: total, total }}
+    >
       {query.isPending && <ListState variant="loading" shape="cards" rows={3} />}
       {query.isError && <ListState variant="error" onRetry={() => { void query.refetch(); }} title={t('billingBoard.error', 'The billing board could not be loaded')} />}
       {query.isSuccess && columns.length === 0 && (
         <ListState variant="empty" title={t('billingBoard.empty', 'No claims to show')} sub={t('billingBoard.emptySub', 'Claims appear here once they have billing steps.')} />
-      )}
-      {query.isSuccess && query.data.truncated && (
-        <p role="status" data-testid="billing-board-truncated" className="mb-3 text-control text-muted-foreground">
-          {t('billingBoard.truncated', { defaultValue: 'Showing the {{count}} oldest. Filter by project to see the rest.', count: BOARD_LIMIT })}
-        </p>
       )}
       {query.isSuccess && columns.length > 0 && (
         <div role="region" aria-label={t('billingBoard.claimSteps', 'Claim steps')} tabIndex={0} className="flex flex-col gap-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring md:flex-row md:items-start md:overflow-x-auto md:pb-2">
@@ -134,7 +243,7 @@ const BillingBoard: React.FC = () => {
         </div>
       )}
       <BillingBoardWorkOrderSteps projectId={projectId} />
-    </div>
+    </ListPage>
   );
 };
 

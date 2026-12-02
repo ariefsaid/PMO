@@ -4,8 +4,8 @@ import { supplyRiskLabel, supplyRiskPillVariant } from '@/src/lib/supplyRiskLabe
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ListPage,
-  SearchMini,
-  ViewToggle,
+  useColumnVisibility,
+  useUrlFilters,
   ListState,
   DataTable,
   StatusPill,
@@ -18,6 +18,7 @@ import {
   type Column,
   type RowMenuItem,
 } from '@/src/components/ui';
+import { ListFilterChips, type ListFilterDef } from '@/pages/lists/ListFilterChips';
 import { ExportAllButton } from '@/src/components/export';
 import { ImportButton } from '@/src/components/import';
 import { companyImportDescriptor } from '@/src/lib/import';
@@ -77,19 +78,38 @@ const Companies: React.FC = () => {
   const { workingSet, setWorkingSet, search, setSearch, clearFilters } =
     useListSearchWorkingSet('companies');
   const filter = workingSet.type;
+  const extraFilters = useUrlFilters(['risk', 'group']);
+  const riskFilter = extraFilters.values.risk;
+  type CompanyGroupMode = 'none' | 'type' | 'risk';
+  const groupMode: CompanyGroupMode = extraFilters.values.group === 'type' || extraFilters.values.group === 'risk'
+    ? extraFilters.values.group
+    : 'none';
   const [page, setPage] = useState(1);
   // #1989 (the Master-data pattern): the directory reads ONE server page with the type filter and
   // search applied SERVER-side, plus the exact matching total. The whole directory is no longer
   // loaded to filter it in the browser.
   const directory = useCompaniesPage({ type: filter, search: workingSet.q, page, pageSize: PAGE_SIZE });
   const { openRecord } = useListReturn({ list: 'companies', contentReady: !directory.isPending && !directory.isError });
-  const unfiltered = filter === 'All' && !workingSet.q.trim();
+  const unfiltered = filter === 'All' && !workingSet.q.trim() && !riskFilter;
   // "Showing X of Y" keeps its meaning on a filtered view: Y is the whole directory, read as one
   // head count only while a filter/search is active (unfiltered, X IS Y — one request, not two).
   const totalCount = useCompaniesTotal({ enabled: !unfiltered });
-  const pageRows = useMemo(() => directory.data?.rows ?? [], [directory.data]);
+  const rawPageRows = useMemo(() => directory.data?.rows ?? [], [directory.data]);
+  const pageRows = useMemo(() => {
+    if (!riskFilter) return rawPageRows;
+    return rawPageRows.filter((c) => {
+      if (riskFilter === 'at_risk') return c.supply_risk_status === 'at_risk';
+      if (riskFilter === 'inactive') return c.supply_risk_status === 'inactive';
+      if (riskFilter === 'active') return c.supply_risk_status !== 'at_risk' && c.supply_risk_status !== 'inactive';
+      return true;
+    });
+  }, [rawPageRows, riskFilter]);
   const total = directory.data?.total ?? 0;
   const directoryTotal = unfiltered ? total : (totalCount.data ?? total);
+  const clearAllFilters = () => {
+    clearFilters();
+    if (riskFilter) extraFilters.setFilter('risk', '', { replace: true });
+  };
 
   // A committed filter/search change (typing pause, a tab switch, or a Back-restore of the URL
   // working set) makes the old page number meaningless — always land on page 1.
@@ -160,7 +180,31 @@ const Companies: React.FC = () => {
   // filtered zero-match; the collection-empty case is the page-level `state === 'empty'`), so a
   // zero-match result there is always a filtered zero-match — clearing both controls is safe.
 
+  const filterDefs = useMemo<ListFilterDef[]>(() => [
+    {
+      key: 'risk',
+      label: t('crm:companies.filters.supplyRisk', 'Supply risk'),
+      kind: 'select',
+      options: [
+        { value: 'at_risk', label: supplyRiskLabel(t as never, 'at_risk') },
+        { value: 'inactive', label: supplyRiskLabel(t as never, 'inactive') },
+        { value: 'active', label: t('crm:companies.filters.riskActive', 'Active / clear') },
+      ],
+    },
+  ], [t]);
+
+  const groupByFn = useMemo<((c: CompanyListRow) => string) | undefined>(() => {
+    if (groupMode === 'type') return (c) => typeLabel[c.type];
+    if (groupMode === 'risk') {
+      return (c) => (c.supply_risk_status === 'at_risk' || c.supply_risk_status === 'inactive'
+        ? supplyRiskLabel(t as never, c.supply_risk_status)
+        : t('crm:companies.filters.riskActive', 'Active / clear'));
+    }
+    return undefined;
+  }, [groupMode, t, typeLabel]);
+
   // ── States ──────────────────────────────────────────────────────────────
+  const columnVisibility = useColumnVisibility('companies-list', columns);
   const state: 'loading' | 'empty' | 'error' | undefined = directory.isPending
     ? 'loading'
     : directory.isError || !directory.data
@@ -287,66 +331,71 @@ const Companies: React.FC = () => {
           </GateNotice>
         )
       }
-      filters={
-        state !== 'loading' && (
-          <ViewToggle<TypeFilter>
-            options={TYPE_FILTERS.map((f) => ({ value: f, label: filterLabel(f) }))}
-            value={filter}
-            onChange={(v) => {
-              setWorkingSet((ws) => ({ ...ws, type: v }));
-              trackFilterApplied('type', TYPE_FILTERS.length, 'companies');
-            }}
-            ariaLabel={t('companies.filters.ariaLabel', 'Filter by type')}
-          />
-        )
-      }
-      search={
-        state !== 'loading' && (
-          <SearchMini
-            placeholder={t('companies.search.placeholder', 'Search companies…')}
-            aria-label={t('companies.search.ariaLabel', 'Search companies')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            searchSurface="companies-list"
-            module="companies"
-            resultCount={total}
-            // Below `sm` the toolbar stacks: `basis-full` forces the search onto
-            // its own full-width row and `min-w-0` drops the base min-w-[190px]
-            // clip, so it shrinks to the viewport and stays reachable at 375px. At
-            // `sm`+ it right-aligns at its natural width (ml-auto).
-            containerClassName="max-sm:basis-full max-sm:w-full max-sm:min-w-0 sm:ml-auto"
-          />
-        )
-      }
-      exportAction={
-        state !== 'loading' && (
-          // #1989: the page holds ONE server page, but Export still delivers EVERY company
-          // matching the current filter/search — the full set is read at click time.
-          <ExportAllButton
-            entity="Companies"
-            columns={columns}
-            hasRows={total > 0}
-            fetchRows={() =>
-              exportAll.mutateAsync({
-                type: filter === 'All' ? undefined : filter,
-                search: search.trim() || undefined,
-              })
-            }
-          />
-        )
-      }
-      /* Bulk import (ADR-0027): role-gated via can('create','company'); reuses the
-         entity's create repository so RLS stamps org_id + gates the write role. On a
-         successful import the wizard close refetches the list. */
-      importAction={
-        state !== 'loading' && canCreate && (
-          <ImportButton
-            entity="company"
-            descriptor={companyImportDescriptor}
-            onImported={() => void directory.refetch()}
-          />
-        )
-      }
+      viewsConfig={state !== 'loading' ? {
+        options: TYPE_FILTERS.map((f) => ({ value: f, label: filterLabel(f) })),
+        value: filter,
+        onChange: (v) => {
+          setWorkingSet((ws) => ({ ...ws, type: v as TypeFilter }));
+          trackFilterApplied('type', TYPE_FILTERS.length, 'companies');
+        },
+        ariaLabel: t('companies.filters.ariaLabel', 'Filter by type'),
+        semantics: 'tabs',
+      } : undefined}
+      searchConfig={state !== 'loading' ? {
+        value: search,
+        onChange: setSearch,
+        placeholder: t('companies.search.placeholder', 'Search companies…'),
+        ariaLabel: t('companies.search.ariaLabel', 'Search companies'),
+        searchSurface: 'companies-list',
+        module: 'companies',
+        resultCount: total,
+      } : undefined}
+      filterBuilder={state !== 'loading' ? (
+        <ListFilterChips
+          defs={filterDefs}
+          values={{ risk: riskFilter }}
+          onChange={(next) => extraFilters.setFilter('risk', next.risk ?? '', { replace: true })}
+          testId="companies-filters"
+        />
+      ) : undefined}
+      groupConfig={state !== 'loading' ? {
+        label: t('crm:companies.group.label', 'Group by'),
+        value: groupMode,
+        onChange: (next) => extraFilters.setFilter('group', next === 'none' ? '' : next, { replace: true }),
+        options: [
+          { value: 'none', label: t('crm:companies.group.none', 'Group: None') },
+          { value: 'type', label: t('crm:companies.group.type', 'Group: Type') },
+          { value: 'risk', label: t('crm:companies.group.risk', 'Group: Supply risk') },
+        ],
+      } : undefined}
+      columnsConfig={state !== 'loading' ? columnVisibility.columnsConfig : undefined}
+      showing={state !== 'loading' ? { shown: riskFilter ? pageRows.length : total, total: directoryTotal } : undefined}
+      exportImport={state !== 'loading' ? {
+        /* One menu: every company matching the current filter/search, then bulk import (ADR-0027,
+           role-gated via can('create','company')). The wizard stays mounted for its lifecycle (DD-BIMP-3). */
+        content: (
+          <>
+            <ExportAllButton
+              entity="Companies"
+              columns={columns}
+              hasRows={total > 0}
+              fetchRows={() =>
+                exportAll.mutateAsync({
+                  type: filter === 'All' ? undefined : filter,
+                  search: search.trim() || undefined,
+                })
+              }
+            />
+            {canCreate && (
+              <ImportButton
+                entity="company"
+                descriptor={companyImportDescriptor}
+                onImported={() => void directory.refetch()}
+              />
+            )}
+          </>
+        ),
+      } : undefined}
     >
       {/* Body */}
       {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
@@ -385,6 +434,11 @@ const Companies: React.FC = () => {
             mobileCardDetails={() => null}
             rows={pageRows}
             columns={columns}
+            hiddenColumns={columnVisibility.hiddenColumns}
+            groupBy={groupByFn}
+            // A server page (25 of the directory) has no order of its own to sort: the read's
+            // stable order stands until the directory gains a server sort.
+            sortable={false}
             rowKey={(c) => c.id}
             // CW-4b: rows now NAVIGATE to the routable `/companies/:id` record page (the
             // drawer-as-record is retired). Create/edit-in-modal are unchanged.
@@ -398,7 +452,7 @@ const Companies: React.FC = () => {
             state={pageRows.length === 0 ? 'empty' : undefined}
             emptyTitle={t('companies.table.emptyTitle', 'No companies match your filters')}
             emptyActionVariant="outline"
-            emptyAction={{ label: t('companies.table.clearFilters', 'Clear filters'), onClick: clearFilters }}
+            emptyAction={{ label: t('companies.table.clearFilters', 'Clear filters'), onClick: clearAllFilters }}
             tableId="companies-table"
           />
 

@@ -2,7 +2,7 @@ import React from 'react';
 import ProjectClassificationFilters from '../../components/ProjectClassificationFilters';
 import { ExportButton } from '@/src/components/export';
 import {
-  Button, SelectField, Combobox, FigureHiddenLine, FigureScope, Icon, LifecycleStepper, RecordHeader, RecordShell, SearchMini, StatTiles, StatusPill, TaxBasisLabel, ViewToggle,
+  Button, SelectField, Combobox, FigureHiddenLine, FigureScope, Icon, LifecycleStepper, RecordHeader, RecordShell, SearchMini, StatTiles, StatusPill, TaxBasisLabel, ViewToggle, type SortState,
 } from '@/src/components/ui';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import type { PipelineProject } from '@/src/lib/db/dashboard';
@@ -169,16 +169,30 @@ export const NeedsAttentionCard: React.FC<{ m: SalesModel; onOpen: (p: PipelineP
 };
 
 /** The deals body: board / table / phone stage list, with every state (the default page's component). */
-export const DealResults: React.FC<{ m: SalesModel; view?: PipelineView; onOpen?: (p: PipelineProject) => void }> = ({ m, view, onOpen }) => (
+export const DealResults: React.FC<{
+  m: SalesModel;
+  view?: PipelineView;
+  onOpen?: (p: PipelineProject) => void;
+  filtered?: PipelineProject[];
+  kanbanFiltered?: PipelineProject[];
+  hiddenColumns?: ReadonlySet<string>;
+  sort?: SortState;
+  onSort?: (key: string) => void;
+  groupBy?: (row: PipelineProject) => string;
+}> = ({ m, view, onOpen, filtered, kanbanFiltered, hiddenColumns, sort, onSort, groupBy }) => (
   <PipelineResults
     state={m.state}
     view={view ?? m.view}
     isDesktop={m.isDesktop}
     scope={m.scope}
     scopeCount={m.scopeRows.length}
-    filtered={m.filtered}
-    kanbanFiltered={m.boardRows}
+    filtered={filtered ?? m.filtered}
+    kanbanFiltered={kanbanFiltered ?? m.boardRows}
     tableColumns={m.tableColumns}
+    hiddenColumns={hiddenColumns}
+    sort={sort}
+    onSort={onSort}
+    groupBy={groupBy}
     onOpen={onOpen ?? m.onOpen}
     stageIndex={m.stageIndex}
     selectedStatus={m.selectedStatus}

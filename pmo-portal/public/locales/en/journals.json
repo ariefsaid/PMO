@@ -83,6 +83,10 @@
     "rowLabel": "Open {{memo}}",
     "status": "Status",
     "title": "Journals",
+    "export": "Export",
+    "period": "Period",
+    "groupNone": "None",
+    "other": "Other",
     "to": "To",
     "total": "Total"
   },

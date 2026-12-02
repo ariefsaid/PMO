@@ -204,7 +204,13 @@
       "button": "New vendor bill"
     },
     "openBills": "Open bills and match",
-    "openingBalances": "Opening balances"
+    "openingBalances": "Opening balances",
+    "group": {
+      "label": "Group by",
+      "none": "Group: None",
+      "supplier": "Group: Supplier",
+      "project": "Group: Project"
+    }
   },
   "nav": {
     "finance": "Finance",

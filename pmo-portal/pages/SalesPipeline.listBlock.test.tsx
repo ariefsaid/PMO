@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router';
+import React from 'react';
+import { renderWithQueryClient } from '@/test/renderWithQueryClient';
+
+/**
+ * #3286 role-job test — Sales pipeline, job role Project Manager.
+ *
+ * The person signs in as their own job role (the REAL role policy decides, not a mocked permission) and does
+ * the job: find a deal, narrow to the deals waiting on them, export what they see. The list block (#3278)
+ * must keep all three working on this page; the floor they replace is
+ * `docs/plans/2026-12-01-3286-floor.md` §1.
+ */
+
+const h = vi.hoisted(() => ({
+  exportXlsx: vi.fn(async () => undefined),
+}));
+
+vi.mock('@/src/components/ui/useIsDesktop', () => ({ useIsDesktop: () => true }));
+vi.mock('@/src/auth/impersonation', () => ({
+  useEffectiveRole: () => ({ realRole: 'Project Manager', effectiveRole: 'Project Manager' }),
+}));
+vi.mock('@/src/auth/useAuth', () => ({
+  useAuth: () => ({
+    currentUser: { id: 'u-pm', org_id: 'org-1', built_in_role: 'project_manager' },
+    role: 'Project Manager',
+  }),
+}));
+vi.mock('@/src/hooks/useOrgCurrency', () => ({ useOrgCurrency: () => 'USD' }));
+vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
+
+const stages = [
+  { status: 'Tender Submitted', count: 2, total_value: 2_000_000, win_probability: 0.5, weighted_value: 1_000_000 },
+  { status: 'Negotiation', count: 1, total_value: 400_000, win_probability: 0.75, weighted_value: 300_000 },
+];
+const projects = [
+  {
+    id: 'p1', name: 'Northwind ERP Rollout', short_name: null, client_name: 'Northwind', pmo_project_number: 'PMO-26-7712',
+    code: 'CLIENT-82', status: 'Tender Submitted', contract_value: 1_200_000, currency: 'USD', go_probability: 0.5,
+    win_probability: 0.25, last_update: '2026-11-02', stage_started_at: '2026-11-01',
+  },
+  {
+    id: 'p2', name: 'Regional Services', short_name: null, client_name: 'Garuda', status: 'Tender Submitted',
+    contract_value: 800_000, currency: 'USD', win_probability: 0.25, last_update: '2026-11-10', stage_started_at: '2026-11-08',
+  },
+  {
+    id: 'p3', name: 'Depot upgrade', short_name: null, client_name: 'Garuda', status: 'Negotiation',
+    contract_value: 400_000, currency: 'USD', win_probability: 0.75, last_update: '2026-10-01', stage_started_at: '2026-09-20',
+  },
+];
+
+vi.mock('@/src/hooks/useDashboard', () => ({
+  useSalesPipeline: () => ({ data: { stages, projects }, isPending: false, isError: false, refetch: vi.fn() }),
+  useLostDeals: () => ({ data: [], isPending: false, isError: false }),
+  useWonDeals: () => ({ data: [], isPending: false, isError: false }),
+}));
+vi.mock('@/src/hooks/useProjects', () => ({
+  useProjectMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false } }),
+  useClientCompanies: () => ({ data: [] }),
+  useProjectManagers: () => ({ data: [] }),
+}));
+
+import SalesPipeline from './SalesPipeline';
+
+const LocationProbe: React.FC = () => {
+  const location = useLocation();
+  return <div data-testid="location-probe" data-search={location.search} />;
+};
+
+const mount = (entry = '/sales?view=table') => renderWithQueryClient(
+  <MemoryRouter initialEntries={[entry]}>
+    <LocationProbe />
+    <SalesPipeline />
+  </MemoryRouter>,
+);
+
+const inTable = async () => within(await screen.findByRole('table'));
+
+const url = () => screen.getByTestId('location-probe').getAttribute('data-search') ?? '';
+
+beforeEach(() => {
+  h.exportXlsx.mockClear();
+});
+
+describe('a Project Manager runs the sales pipeline list', () => {
+  it('finds a deal by what they know about it, and narrows the list to the deals waiting on them', async () => {
+    mount();
+    const table = await inTable();
+    expect(await table.findByText('Northwind ERP Rollout')).toBeInTheDocument();
+    expect(table.getByText('Regional Services')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Search projects'), 'northwind');
+    await waitFor(() => expect(table.queryByText('Regional Services')).not.toBeInTheDocument());
+    expect(table.getByText('Northwind ERP Rollout')).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByLabelText('Search projects'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Needs attention' }));
+    await waitFor(() => expect(url()).toContain('scope=Needs+attention'));
+  });
+
+  it('exports the deals on screen from the list’s own export control', async () => {
+    mount('/sales?view=table&scope=Open');
+    await (await inTable()).findByText('Northwind ERP Rollout');
+    // The block keeps ONE Export & import menu in the header.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^export$/i }));
+    await waitFor(() => expect(h.exportXlsx).toHaveBeenCalledTimes(1));
+    const [rows, , entity] = h.exportXlsx.mock.calls[0] as unknown as [Array<{ id: string }>, unknown, string];
+    expect(entity).toBe('Pipeline');
+    expect(rows.map((row) => row.id)).toEqual(['p1', 'p2', 'p3']);
+  });
+});

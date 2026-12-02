@@ -78,5 +78,32 @@
       "empty": "Rapat muncul di sini bila orang ini menjadi peserta.",
       "error": "Rapat berminut tidak dapat dimuat."
     }
+  },
+  "companies": {
+    "filters": {
+      "riskActive": "Aktif / kosongkan",
+      "supplyRisk": "Risiko pasokan"
+    },
+    "group": {
+      "label": "Kelompokkan",
+      "none": "Kelompok: Tanpa",
+      "risk": "Kelompok: Risiko pasokan",
+      "type": "Kelompok: Jenis"
+    }
+  },
+  "contacts": {
+    "filters": {
+      "hasEmail": "Punya email",
+      "noEmail": "Tanpa email",
+      "title": "Jabatan"
+    },
+    "group": {
+      "company": "Kelompok: Perusahaan",
+      "label": "Kelompokkan",
+      "noCompany": "Tanpa perusahaan",
+      "noTitle": "Tanpa jabatan",
+      "none": "Kelompok: Tanpa",
+      "title": "Kelompok: Jabatan"
+    }
   }
 }

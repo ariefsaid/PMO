@@ -277,7 +277,7 @@ describe('Payables page', () => {
     const user = userEvent.setup();
     renderPage('Finance', { ...base, payables: [base.payables[0], recent] });
 
-    const toolbar = screen.getByTestId('finance-payables-table-toolbar');
+    const toolbar = screen.getByTestId('list-page-toolbar');
     const toggle = within(toolbar).getByRole('button', { name: 'Overdue only · 1' });
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('row', { name: /Bumi Rental/ })).toBeInTheDocument();
@@ -300,16 +300,19 @@ describe('Payables page', () => {
     expect(screen.queryByText(/IDR\s*0\b/)).not.toBeInTheDocument();
   });
 
-  it('keeps Export disabled while the payable read is pending or failed', () => {
+  it('keeps Export disabled while the payable read is pending or failed', async () => {
+    const user = userEvent.setup();
     state.payablesPending = true;
     renderPage();
-    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /export & import/i }));
+    expect(await screen.findByRole('button', { name: 'Export' })).toBeDisabled();
 
     cleanup();
     state.payablesPending = false;
     state.payablesError = true;
     renderPage();
-    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /export & import/i }));
+    expect(await screen.findByRole('button', { name: 'Export' })).toBeDisabled();
   });
 
   it('does not surface unrelated receivable errors as a payables table error', () => {
@@ -422,12 +425,12 @@ describe('Payables page', () => {
     expect(within(screen.getByRole('table', { name: 'Supplier invoices waiting to be paid' })).getAllByText(/62,400,000/).length).toBeGreaterThan(0);
   });
 
-  it('AC-1405-PAY-004: keeps search and export in the table card beside the table', () => {
+  it('AC-1405-PAY-004: keeps search in the list toolbar, export in its menu, and the table in its own card', () => {
     renderPage();
 
     const tableCard = screen.getByTestId('finance-payables-table-card');
-    expect(tableCard).toContainElement(screen.getByRole('searchbox', { name: 'Search payables' }));
-    expect(tableCard).toContainElement(screen.getByRole('button', { name: 'Export' }));
+    expect(within(screen.getByTestId('list-page-toolbar')).getByRole('searchbox', { name: 'Search payables' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /export & import/i })).toBeInTheDocument();
     expect(tableCard).toContainElement(screen.getByRole('table', { name: 'Supplier invoices waiting to be paid' }));
     expect(tableCard).not.toContainElement(screen.getByRole('region', { name: 'Payables figures' }));
   });
@@ -441,7 +444,8 @@ describe('Payables page', () => {
     cleanup();
     renderPage();
     await user.click(screen.getByRole('checkbox', { name: /Select supplier invoice/ }));
-    await user.click(screen.getByRole('button', { name: 'Export selected' }));
+    await user.click(screen.getByRole('button', { name: /export & import/i }));
+    await user.click(await screen.findByRole('button', { name: 'Export selected' }));
     expect(state.exportXlsx).toHaveBeenCalledTimes(1);
     expect(state.exportXlsx.mock.calls[0][0]).toHaveLength(1);
   });
@@ -458,7 +462,8 @@ describe('Payables page', () => {
     renderPage('Finance', { ...base, payables: [base.payables[0], second] });
 
     await user.click(screen.getByRole('checkbox', { name: 'Select all rows' }));
-    await user.click(screen.getByRole('button', { name: 'Export selected' }));
+    await user.click(screen.getByRole('button', { name: /export & import/i }));
+    await user.click(await screen.findByRole('button', { name: 'Export selected' }));
 
     expect(state.exportXlsx).toHaveBeenCalledTimes(1);
     expect(state.exportXlsx.mock.calls[0][0]).toHaveLength(2);
@@ -475,7 +480,8 @@ describe('Payables page', () => {
     const user = userEvent.setup();
     renderPage('Finance', { ...base, payables: [base.payables[0], second] });
 
-    await user.click(screen.getByRole('button', { name: 'Export' }));
+    await user.click(screen.getByRole('button', { name: /export & import/i }));
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
 
     expect(state.exportXlsx).toHaveBeenCalledTimes(1);
     expect(state.exportXlsx.mock.calls[0][0]).toHaveLength(2);
@@ -502,10 +508,11 @@ describe('Payables page', () => {
     expect(screen.getByRole('status', { name: 'Current path' })).toHaveTextContent('/procurement/procurement-1');
   });
 
-  it('AC-1405-PAY-003: Executive has read and export access without money actions', () => {
+  it('AC-1405-PAY-003: Executive has read and export access without money actions', async () => {
     renderPage('Executive');
 
-    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    expect(await screen.findByRole('button', { name: 'Export' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Record payment|Edit|Cancel|Pay supplier/i })).not.toBeInTheDocument();
   });
 
@@ -616,7 +623,8 @@ describe('Payables procurement reference (plain-words C20-3a)', () => {
     const row = screen.getByRole('row', { name: /Bumi Rental/ });
     expect(row).not.toHaveTextContent('3f9a1b2c');
 
-    await user.click(screen.getByRole('button', { name: 'Export' }));
+    await user.click(screen.getByRole('button', { name: /export & import/i }));
+    await user.click(await screen.findByRole('button', { name: 'Export' }));
     const columns = state.exportXlsx.mock.calls[0][1] as Array<{ key: string; exportValue?: (row: unknown) => unknown }>;
     const procurementColumn = columns.find((column) => column.key === 'procurement')!;
     expect(procurementColumn.exportValue!(codeLess)).toBe('Equipment inspection · Bumi Rental');

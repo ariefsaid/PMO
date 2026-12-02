@@ -36,6 +36,11 @@ const SalesInvoicesFilters: React.FC<{
   onToggleOverdue: () => void;
   groupMode: InvoiceGroupMode;
   onGroupChange: (value: InvoiceGroupMode) => void;
+  /**
+   * The assembled list block (#3278) carries the search, the status pills and the Group selector in its
+   * own toolbar, so the page asks this control for the chips and the overdue toggle only.
+   */
+  hideSearchStatus?: boolean;
 }> = ({
   embedded,
   isDesktop,
@@ -60,6 +65,7 @@ const SalesInvoicesFilters: React.FC<{
   onToggleOverdue,
   groupMode,
   onGroupChange,
+  hideSearchStatus = false,
 }) => {
   const { t } = useTranslation();
   return (
@@ -74,7 +80,7 @@ const SalesInvoicesFilters: React.FC<{
           : 'flex min-w-0 max-w-full flex-col gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
         : 'min-w-0 max-w-full flex flex-col gap-2 overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'}
     >
-      <FilterBar
+      {!hideSearchStatus && <FilterBar
         searchKey="q"
         searchLabel={t('financeCopy.searchSalesInvoices', "Search sales invoices")}
         searchPlaceholder={t('financeCopy.searchInvoices', "Search invoices…")}
@@ -109,7 +115,7 @@ const SalesInvoicesFilters: React.FC<{
           clear: t('finance:financeCopy.clearAll', 'Clear all'),
           filters: t('finance:receivables.filters', 'Filters'),
         }}
-      />
+      />}
       <div data-testid="invoice-filter-group" className={embedded ? (isDesktop ? 'flex shrink-0 items-center gap-2' : 'flex min-w-0 max-w-full flex-wrap items-center gap-2') : 'mt-2 flex flex-wrap items-end gap-2'}>
         {requestedCustomerId && (
           <div data-testid="customer-filter" className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5">
@@ -156,7 +162,7 @@ const SalesInvoicesFilters: React.FC<{
               : 'text-muted-foreground hover:text-foreground',
           )}
         >{t('uxs05.overdueOnly', 'Overdue only')}</Button>
-        {embedded && <div className="flex flex-wrap items-center gap-2">
+        {embedded && !hideSearchStatus && <div className="flex flex-wrap items-center gap-2">
           <span className="text-control font-medium text-muted-foreground">{t('finance:receivables.groupBy', 'Group by')}</span>
           <ViewToggle<InvoiceGroupMode>
             options={[

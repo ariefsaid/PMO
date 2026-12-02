@@ -94,5 +94,12 @@
   },
   "funnel": {
     "unavailable": "Tidak tersedia"
+  },
+  "group": {
+    "label": "Kelompokkan",
+    "noneOption": "Kelompok: Tanpa",
+    "stage": "Kelompok: Tahap",
+    "client": "Kelompok: Klien",
+    "sector": "Kelompok: Sektor"
   }
 }
