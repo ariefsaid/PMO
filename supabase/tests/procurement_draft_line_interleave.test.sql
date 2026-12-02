@@ -10,6 +10,8 @@ insert into draft_edit_backend select pid from dblink('draft_edit', 'select pg_b
 create function pg_temp.wait_for_draft_lock(p_pid integer) returns boolean language plpgsql as $$
 begin
   for n in 1..30 loop
+    -- Activity state is cached for this transaction; each poll needs a fresh snapshot.
+    perform pg_stat_clear_snapshot();
     if exists (select 1 from pg_stat_activity where pid=p_pid and state='active' and wait_event_type='Lock') then return true; end if;
     perform pg_sleep(0.1);
   end loop;
@@ -35,6 +37,8 @@ select lives_ok($$ select dblink_exec('draft_lane', $sql$ begin; set local role 
 select dblink_exec('draft_lane', 'begin');
 select dblink_exec('draft_lane', $$ set local request.jwt.claims = '{"sub":"e6040000-0000-0000-0000-000000000002","role":"authenticated"}' $$);
 select dblink_exec('draft_lane', $$ update procurement_items set quantity=2 where id='e6040000-0000-0000-0000-000000000004' $$);
+-- Prime the idle backend snapshot so this test also covers refresh-before-poll.
+select count(*) from pg_stat_activity;
 select dblink_send_query('draft_edit', $$ insert into external_command_outbox(org_id,domain,pmo_record_id,idempotency_key,external_tier,operation,state,payload,payload_digest,actor_user_id) values ('e6040000-0000-0000-0000-000000000001','procurement','generic-child','generic-a','erpnext','create','pending','{"procurementId":"E6040000000000000000000000000003","erp_doc_kind":"purchase-request"}','digest','e6040000-0000-0000-0000-000000000002') returning id::text $$);
 select ok(pg_temp.wait_for_draft_lock((select pid from draft_edit_backend)), 'Generic enqueue reaches parent lock after edit');
 select is(dblink_is_busy('draft_edit'), 1, 'Generic enqueue waits for the in-flight edit');
