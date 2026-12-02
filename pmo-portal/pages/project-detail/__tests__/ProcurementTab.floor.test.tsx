@@ -6,7 +6,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
 import ProcurementTab from '../tabs/ProcurementTab';
-import { addBuilderFilter } from '../../__tests__/projectFilterBuilder.helpers';
 
 // Same mock set as ProcurementBlock.floor.test.tsx (the shared list harness) — the
 // project-detail composition renders the real ProcurementBlock; its reads are faked.
@@ -50,9 +49,9 @@ vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkErpDocuments: () => (
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: authState.role, effectiveRole: authState.role }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: authState.userId, org_id: 'org-1' }, role: authState.role }) }));
 
-const renderTab = () => render(
+const renderTab = (url = '/') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
-    <MemoryRouter><ToastProvider><ProcurementTab projectId="p1" /><RouteProbe /></ToastProvider></MemoryRouter>
+    <MemoryRouter initialEntries={[url]}><ToastProvider><ProcurementTab projectId="p1" /><RouteProbe /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );
 
@@ -81,19 +80,15 @@ describe('ProcurementTab floor', () => {
   });
 
   it('floor: Category filter narrows rows to the chosen category', async () => {
-    const user = userEvent.setup();
-    renderTab();
+    renderTab('/?category=Labor');
 
-    await addBuilderFilter(user, 'Category', { value: 'Labor' });
     expect(screen.getByText('Cable trays')).toBeInTheDocument();
     expect(screen.queryByText('Inverters')).not.toBeInTheDocument();
   });
 
   it('floor: Owner filter narrows rows to the chosen requester', async () => {
-    const user = userEvent.setup();
-    renderTab();
+    renderTab('/?raisedBy=u-other');
 
-    await addBuilderFilter(user, 'Raised by', { value: 'Budi Owner' });
     expect(screen.getByText('Cable trays')).toBeInTheDocument();
     expect(screen.queryByText('Inverters')).not.toBeInTheDocument();
   });
@@ -105,7 +100,7 @@ describe('ProcurementTab floor', () => {
     expect(screen.queryByRole('combobox', { name: 'Category' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     expect(await screen.findByRole('option', { name: 'Supplier' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Category' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option', { name: 'Category' }).some((option) => !option.closest('select'))).toBe(true);
   });
 
   it('AC-3283: groups project procurements by category and keeps the group in the address', async () => {

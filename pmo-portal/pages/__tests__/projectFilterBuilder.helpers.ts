@@ -13,18 +13,7 @@ export async function addBuilderFilter(
   await user.click(screen.getByRole('button', { name: /^add filter$/i }));
   // A native <select> on the page (Group by) can carry an option of the same name; the builder's are not in one.
   await user.click(await screen.findAllByRole('option', { name: field }).then((all) => all.find((o) => !o.closest('select')) ?? all[0]));
-  // The shared list chips (ListFilterChips) have one condition per field: the chip opens straight onto a value
-  // combobox named for the field. The Projects builder has several, so it lists them first.
-  if (opts.operator === undefined) {
-    const combo = await screen.findByRole('combobox', { name: field }).catch(() => null);
-    if (combo) {
-      await user.click(combo);
-      for (const v of [opts.value ?? []].flat()) {
-        await user.click(await screen.findAllByRole('option', { name: v }).then((all) => all.at(-1)!));
-      }
-      return;
-    }
-  }
+  // A field with one condition opens straight onto its value; only fields with several list the conditions.
   const operator = await screen.findByRole('option', { name: opts.operator ?? 'is' }).catch(() => null);
   if (operator) await user.click(operator);
   for (const v of [opts.value ?? []].flat()) {

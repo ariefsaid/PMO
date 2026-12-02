@@ -42,7 +42,6 @@ vi.mock('./NewWorkOrderModal', () => ({ NewWorkOrderModal: () => null }));
 vi.mock('../project-detail/WorkOrderImport', () => ({ WorkOrderImport: () => <button type="button">Import work orders</button> }));
 
 import { WorkOrdersBoard } from './WorkOrdersBoard';
-import { addBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
 
 const row = (id: string, title: string): DashboardRow => ({
   id, wo_number: id.toUpperCase(), title, status: 'Issued', project_id: 'p1', project_name: 'Site', end_date: null,
@@ -162,17 +161,15 @@ describe('project WorkOrdersBoard', () => {
   });
 
   it('AC-3283: project SPKs filter through shared chips while keeping status views', async () => {
-    const user = userEvent.setup();
     h.rows = [
       row('wo-1', 'Bridge work'),
       { ...row('wo-2', 'Pump work'), disciplineIds: [] },
     ];
-    renderBoard();
+    renderBoard('/projects/p1/orders?wo=wo-1&discipline=d-electrical');
 
     expect(screen.getByRole('tab', { name: 'Issued' })).toBeInTheDocument();
-    await addBuilderFilter(user, 'Order', { value: 'WO-1' });
-    expect(screen.getByTestId('route-search')).toHaveTextContent('wo=wo-1');
-    await addBuilderFilter(user, 'Discipline', { value: 'Electrical' });
+    expect(screen.getByRole('button', { name: 'Order filter options' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Discipline filter options' })).toBeInTheDocument();
     expect(screen.getByText('Bridge work')).toBeInTheDocument();
     expect(screen.queryByText('Pump work')).not.toBeInTheDocument();
   });

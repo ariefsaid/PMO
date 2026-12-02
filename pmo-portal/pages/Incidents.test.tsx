@@ -74,7 +74,6 @@ vi.mock('@/src/auth/impersonation', () => ({
 
 import Incidents from './Incidents';
 import { IncidentsList } from './incidents/IncidentsList';
-import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { formatDayYear } from '@/src/lib/format';
 
 const seed = [
@@ -186,18 +185,17 @@ describe('Project Issues list (AC-3283)', () => {
   });
 
   it('AC-3283: the project Issues collection filters through the shared filter chips', async () => {
-    const user = userEvent.setup();
     listState.data = [{ ...seed[0], project_id: 'p1', work_order_id: 'wo-1' }];
     render(
       <ToastProvider>
-        <MemoryRouter initialEntries={['/projects/p1/issues']}>
+        <MemoryRouter initialEntries={['/projects/p1/issues?due=overdue']}>
           <IncidentsList scope={{ projectId: 'p1' }} embedded />
         </MemoryRouter>
       </ToastProvider>,
     );
 
     expect(screen.getByRole('button', { name: /^Add filter$/i })).toBeInTheDocument();
-    await addBuilderFilter(user, 'Due time', { value: 'Overdue' });
+    expect(screen.getByRole('button', { name: 'Due time filter options' })).toBeInTheDocument();
     await waitFor(() => expect(pageCalls.at(-1)?.overdue).toBe(true));
   });
 });

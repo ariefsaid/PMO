@@ -220,7 +220,8 @@ const renderAt = async (path: string | { pathname: string; state?: unknown }) =>
   // load-error paths have no tabpanel — their settled views render straight from the mocked
   // record and several tests assert exactly those — so the wait is satisfied there.
   await waitFor(() => {
-    const panel = screen.queryByRole('tabpanel');
+    // The Procurement tab embeds a list with its own tabpanel, so the section's panel is the outermost one.
+    const panel = screen.queryAllByRole('tabpanel').find((candidate) => candidate.id.startsWith('project-detail-tabpanel-'));
     if (panel) expect(within(panel).queryAllByTestId('project-detail-panel-loading')).toHaveLength(0);
   }, { timeout: LAZY_TAB_TIMEOUT });
   return view;
