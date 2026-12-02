@@ -48,6 +48,7 @@ import type {
   UsageRepository,
   UserViewRepository,
 } from './contracts/admin';
+import type { SavedListViewRepository } from './contracts/savedViews';
 import type {
   StockRepository,
 } from './contracts/stock';
@@ -193,6 +194,7 @@ export interface Repositories {
   odooLedger: OdooLedgerRepository;
   contact: ContactRepository;
   meeting: MeetingRepository;
+  savedListView: SavedListViewRepository;
   userView: UserViewRepository;
   operator: OperatorRepository;
   usage: UsageRepository;
@@ -262,5 +264,6 @@ export type { VendorWithholdingSlipsRepository } from './contracts/vendorWithhol
 export type { SupplyRiskRepository } from './contracts/supplyRisk';
 export type { OrgDefaultsRepository } from './orgDefaults';
 export type { CreditsRepository, ExternalDomainOwnershipRepository, OperatorRepository, OrgFeatureRepository, OrgSettingsRepository, ProfileRepository, UsageRepository, UserViewRepository } from './contracts/admin';
+export type { SavedListViewRepository } from './contracts/savedViews';
 export type { ErpSnapshotsRepository, FinancialStatementsRepository, FxCommitCounts, FxRateInput, FxRateMatch, FxRatePage, FxRateRow, FxRatesRepository, ReportsRepository } from './contracts/reporting';
 export type { AccountSendGroup, CompanyDefaultOptions, CompanyDefaultSlot, CompanyDefaultsSetResponse, ClickUpListItem, ConnectCredential, ConnectCensusRow, ConnectCounts, ConnectDomain, ConnectKind, ConnectProposal, ConnectReviewChoice, ConnectStatus, ConnectStagedRecord, ConnectTier, ConnectAcceptResult, ConnectResponse, DisconnectResponse, ErpProjectLink, ErpProjectOption, ErpSetupReadiness, ExternalTier, IntegrationBinding, IntegrationHealth, IntegrationStatus, IntegrationsRepository, LinkClickUpProjectInput, LinkDirection, LinkInput, LinkResponse, ProjectBinding, UnlinkInput, UnlinkResponse } from './contracts/integrations';
