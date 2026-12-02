@@ -191,8 +191,9 @@ export const PurchasingCard: React.FC<{ counts: Array<{ status: ProcurementStage
         : (
           // Four stage figures on one line (two over two on a narrow card), then the stages' shares as one thin bar
           // with the open total under it: the card is as tall as its facts, and a stretched card's slack sits above the bar.
-          <div className="flex flex-1 flex-col gap-3">
-            <ol aria-label={`${title}. ${PROCUREMENT_STAGES.map((stage) => `${stageName(stage)} ${countOf(stage)}`).join(', ')}`} className="grid list-none grid-cols-4 gap-x-3 p-0 max-[379px]:grid-cols-2 max-[379px]:gap-y-2">
+          // Four across when the card has room for the longest stage name, else two by two (never a word cut in half).
+          <div className="@container flex flex-1 flex-col gap-3">
+            <ol aria-label={`${title}. ${PROCUREMENT_STAGES.map((stage) => `${stageName(stage)} ${countOf(stage)}`).join(', ')}`} className="grid list-none grid-cols-2 gap-x-3 gap-y-2 p-0 @md:grid-cols-4">
               {PROCUREMENT_STAGES.map((stage) => (
                 <li key={stage} className="min-w-0">
                   <Link to={`/procurement?stage=${stage.toLowerCase()}`} aria-label={`${stageName(stage)}: ${countOf(stage)}`}
