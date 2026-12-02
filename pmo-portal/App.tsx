@@ -197,7 +197,7 @@ export function preloadForPath(pathname: string, context?: RouteDataContext): vo
   if (context && rule?.data) {
     const match = matchPath(rule.path, normalizePath(pathname));
     const [, search] = pathname.split('#', 1)[0].split('?', 2);
-    rule.data(match.params, context, new URLSearchParams(search));
+    if (match) rule.data(match.params, context, new URLSearchParams(search));
   }
 }
 

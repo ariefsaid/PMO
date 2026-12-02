@@ -219,7 +219,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
     { path: '/administration/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration'] },
     { path: '/administration/all-settings', chunks: [AllSettingsPage] },
-    { path: '/administration/scheduled-reports', chunks: [AdministrationPage, { preload: () => preloadAdministrationSection('scheduled-reports') }], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
+    { path: '/administration/scheduled-reports', chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
     { path: '/administration/:section', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks'] },
     { path: '/administration', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages'] },
     { path: '/finance', chunks: [FinanceHubPage], namespaces: ['finance', 'financeHub'] },
@@ -313,5 +313,6 @@ export function preloadForPath(pathname: string): void {
   if (!rule) return;
   if (rule.namespaces?.length) void preloadNamespaces(rule.namespaces);
   for (const chunk of rule.chunks) void chunk.preload();
+  if (rule.path === '/administration/scheduled-reports') preloadAdministrationSection('scheduled-reports');
   if (rule.path === '/administration/:section') preloadAdministrationSection(normalizePath(pathname).split('/')[2]);
 }
