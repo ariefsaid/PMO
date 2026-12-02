@@ -701,7 +701,9 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
           }
           // One INSERT carries the reference (no empty intermediate row).
           const created = await create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input);
-          if (file) uploadNewFile(created.id, file);
+          // Q2: the create is not "added" until its file has landed or been refused out loud — a failed
+          // attach keeps the form open with the refusal, it never reads as a success.
+          if (file && !(await uploadNewFile(created.id, file))) return;
           toast(t('projectDetail.documents.toast.added', 'Document added'), input.title, 'success');
           setFormTarget(null);
         }}
