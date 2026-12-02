@@ -344,6 +344,7 @@ describe('WorkOrderDetail', () => {
   it('#3282 places ResponsiblePersonSection in the Scope tab', () => {
     renderPage();
     expect(screen.getByTestId('responsible-person-stub').textContent).toBe('w1');
+  });
   it('#1126 the Issues and Tasks tabs say how many are open before they are opened, from the record read (#3249)', () => {
     // Neither list has been read: the count rides the record read, so each tab counts before its list lands.
     h.wo = q({ ...WO, counts: { openTasks: 3, openIssues: 1, materialAlerts: 0 } });
