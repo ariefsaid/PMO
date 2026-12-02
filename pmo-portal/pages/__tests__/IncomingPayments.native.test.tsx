@@ -337,7 +337,7 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     renderPage(true, '/finance/receivables?view=payments');
     await user.click(screen.getByRole('button', { name: 'Options' }));
     await user.click(screen.getByRole('button', { name: 'Export' }));
-    expect(h.exportXlsx).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: 'ip-a' })]), expect.any(Array), 'Incoming Payments');
+    expect((h.exportedRows as IncomingPaymentRow[]).map((row) => row.id)).toEqual(['ip-a']);
   });
 
   it('UX-010 a Project Manager gets the responsible team and a useful project destination', () => {

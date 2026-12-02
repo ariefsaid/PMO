@@ -78,7 +78,7 @@ const renderPage = () => {
 /** Fills the create form with a real customer + line item and presses Create invoice. */
 async function submitAnInvoice(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getAllByRole('button', { name: /New Invoice/i })[0]);
-  await user.click(screen.getByRole('combobox', { name: 'Customer' }));
+  await user.click(await screen.findByRole('combobox', { name: 'Customer' }));
   await user.click(await screen.findByRole('option', { name: /Acme Energy/ }));
   await user.click(screen.getByRole('combobox', { name: 'ERP item' }));
   await user.click(await screen.findByRole('option', { name: /ITEM-001/ }));

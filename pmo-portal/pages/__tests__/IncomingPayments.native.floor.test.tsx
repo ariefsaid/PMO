@@ -228,7 +228,7 @@ describe('Incoming payments floor controls', () => {
     renderPayments('/finance/receivables?view=payments');
     await user.click(screen.getByRole('button', { name: 'Options' }));
     await user.click(screen.getByRole('button', { name: 'Export' }));
-    expect(h.exportXlsx).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ id: 'ip-a' })]), expect.any(Array), 'Incoming Payments');
+    expect((h.exportedRows as IncomingPaymentRow[]).map((row) => row.id)).toEqual(['ip-a']);
   });
 
   it('floor: on a phone the New invoice action is on the receivables header', async () => {
