@@ -1508,9 +1508,16 @@
       "noProjects": "There is no project to add a work order to yet.",
       "project": "Project",
       "projectPlaceholder": "Choose a project",
-      "useProjectBasis": "Use the project’s tax basis",
+      "calculatedTax": "Tax: {{currency}} {{amount}}",
+      "setupMissing": "Project tax is not configured. Ask Finance, an Executive or an Admin to set it up.",
+      "openTaxSetup": "Open project tax setup (new tab)",
+      "chooseProjectTax": "Choose a project to see its tax setup.",
+      "refreshTax": "Refresh project tax",
+      "refreshingTax": "Refreshing project tax…",
+      "refreshTaxFailed": "Could not refresh project tax. Try again.",
+      "taxTreatment": "Tax treatment",
       "overrideBasis": "Use a different tax basis for this order",
-      "basisFromProject": "From the project."
+      "useProjectBasis": "Use the project’s tax basis"
     }
   },
   "common": {

@@ -1508,9 +1508,16 @@
       "noProjects": "Belum ada proyek untuk ditambahi $t(common:terms.clientWorkOrder).",
       "project": "Proyek",
       "projectPlaceholder": "Pilih proyek",
-      "useProjectBasis": "Pakai dasar pajak proyek",
-      "overrideBasis": "Pakai dasar pajak lain untuk order ini",
-      "basisFromProject": "Dari proyek."
+      "calculatedTax": "Pajak: {{currency}} {{amount}}",
+      "setupMissing": "Pajak proyek belum diatur. Minta Finance, Executive, atau Admin untuk mengaturnya.",
+      "openTaxSetup": "Buka pengaturan pajak proyek (tab baru)",
+      "chooseProjectTax": "Pilih proyek untuk melihat pengaturan pajaknya.",
+      "refreshTax": "Muat ulang pajak proyek",
+      "refreshingTax": "Memuat ulang pajak proyek…",
+      "refreshTaxFailed": "Pajak proyek gagal dimuat ulang. Coba lagi.",
+      "taxTreatment": "Perlakuan pajak",
+      "overrideBasis": "Gunakan dasar pajak berbeda untuk SPK ini",
+      "useProjectBasis": "Gunakan dasar pajak proyek"
     }
   },
   "common": {

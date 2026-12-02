@@ -2114,9 +2114,6 @@
       "orderValue": "Nilai order",
       "save": "Simpan $t(common:terms.clientWorkOrder)",
       "startDate": "Tanggal mulai",
-      "taxAmount": "Jumlah pajak",
-      "taxAmountHelper": "Isi 0 jika tidak ada pajak.",
-      "taxTreatment": "Perlakuan pajak",
       "title": "Judul",
       "titlePlaceholder": "mis. Fabrikasi Fase 1",
       "valueLegend": "Nilai dan dasar pajak"
