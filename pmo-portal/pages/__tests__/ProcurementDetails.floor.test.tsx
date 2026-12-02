@@ -546,7 +546,7 @@ describe('Procurement record floor controls', () => {
   });
 
   it.each([
-    ['Timeline', 'timeline'],
+    ['Overview', 'overview'],
     ['Files', 'files'],
     ['Details', 'details'],
   ])('floor: %s tab opens its panel and writes its URL', async (label, tab) => {

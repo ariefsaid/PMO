@@ -48,7 +48,10 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.us
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: h.realRole, effectiveRole: h.realRole }) }));
 vi.mock('@/src/auth/usePermission', async () => {
   const { can } = await import('@/src/auth/policy');
-  return { usePermission: () => (action: never, entity: never, ctx?: object) => can(action, entity, { realRole: h.realRole, ...ctx }) };
+  return {
+    useBuiltInRoleKey: () => 'buyer',
+    usePermission: () => (action: never, entity: never, ctx?: object) => can(action, entity, { realRole: h.realRole, ...ctx }),
+  };
 });
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 

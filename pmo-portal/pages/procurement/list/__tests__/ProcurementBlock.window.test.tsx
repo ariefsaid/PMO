@@ -16,6 +16,7 @@ const row = (id: string, status: string) => ({
 const many = Array.from({ length: 120 }, (_, i) => ({ ...row(String(i + 1).padStart(3, '0'), 'Ordered'), title: `Purchase PR-${String(i + 1).padStart(3, '0')}`, code: `PR-${String(i + 1).padStart(3, '0')}`, created_at: new Date(Date.UTC(2026, 9, 1) - i * 60_000).toISOString() }));
 const procState = { data: many, isPending: false, isError: false, refetch: vi.fn() };
 
+vi.mock('@/src/hooks/useOrderJobRoles', () => ({ useMayOrderPurchases: () => false }));
 vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkErpDocuments: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpPurchases: () => ({ data: [], isError: false, refetch: vi.fn() }),
@@ -30,7 +31,7 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-1
 
 const Where = () => <output data-testid="where">{useLocation().search}</output>;
 const renderBlock = (url = '/procurement') => render(
-  <QueryClientProvider client={new QueryClient()}>
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={[url]} useTransitions={false}><ToastProvider><ProcurementBlock showCreate={false} /><Where /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );

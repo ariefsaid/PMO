@@ -9,6 +9,7 @@
  * `pages/SalesPipeline.test.tsx` (same hook mocks, same QueryClient wrapper, same real router).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { addBuilderFilter, builderChips } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import userEvent from '@testing-library/user-event';
@@ -199,13 +200,11 @@ describe('Sales pipeline floor — classification filters', () => {
       ],
     };
     renderPage('/sales?view=table');
-    await userEvent.click(screen.getByRole('button', { name: /^Classification$/ }));
-
-    await userEvent.selectOptions(screen.getByLabelText('Filter by sector'), 'Energy');
+    await addBuilderFilter(userEvent.setup(), 'Sector', { value: 'Energy' });
 
     await waitFor(() => expect(screen.queryByText('Regional Services')).not.toBeInTheDocument());
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sector: Energy/ })).toBeInTheDocument();
+    expect(builderChips().getByText('Energy')).toBeInTheDocument();
   });
 
   it('floor: the bidding-entity filter leaves only the deals bid alone and shows the chip', async () => {
@@ -217,13 +216,11 @@ describe('Sales pipeline floor — classification filters', () => {
       ],
     };
     renderPage('/sales?view=table');
-    await userEvent.click(screen.getByRole('button', { name: /^Classification$/ }));
-
-    await userEvent.selectOptions(screen.getByLabelText('Filter by bidding entity'), 'alone');
+    await addBuilderFilter(userEvent.setup(), 'Bidding entity', { value: 'Alone' });
 
     await waitFor(() => expect(screen.queryByText('Regional Services')).not.toBeInTheDocument());
     expect(screen.getByText('Northwind ERP Rollout')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Bidding entity: Alone/ })).toBeInTheDocument();
+    expect(builderChips().getByText('Alone')).toBeInTheDocument();
   });
 });
 

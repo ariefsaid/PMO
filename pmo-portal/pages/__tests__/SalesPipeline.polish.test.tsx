@@ -1,5 +1,6 @@
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { addBuilderFilter, builderChips } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import { screen, waitFor, within } from '@testing-library/react';
 // Harness: the board now mounts DraggableSalesBoard (useQueryClient), so the page renders under a QueryClientProvider (#1637).
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
@@ -42,35 +43,30 @@ it('shows the pipeline figures and filters the sales table from Needs attention'
   expect(screen.queryByText(deal)).not.toBeInTheDocument();
 });
 
-it.each(['kanban', 'table'])('UIP-004 Pipeline %s starts with Classification collapsed, narrows the real rows and clears without changing search/view', async (view) => {
+it.each(['kanban', 'table'])('UIP-004 Pipeline %s starts with no active filter chips, narrows the real rows and clears without changing search/view', async (view) => {
   page(`/sales?view=${view}&q=Harbor`);
   const user = userEvent.setup();
-  const trigger = screen.getByRole('button', { name: /^Classification$/ });
-  expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  expect(screen.queryByLabelText('Filter by service line')).not.toBeInTheDocument();
-  await user.click(trigger);
-  await user.selectOptions(screen.getByLabelText('Filter by service line'), 'Engineering');
+  expect(screen.queryByRole('toolbar', { name: /active filters/i })).not.toBeInTheDocument();
+  await addBuilderFilter(user, 'Service line', { value: 'Engineering' });
   expect(screen.getByText(state.data.projects[0].name)).toBeVisible();
   expect(screen.queryByText(state.data.projects[1].name)).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /^Classification\s*1/ })).toBeVisible();
-  await user.keyboard('{Escape}');
-  expect(screen.getByText('Service line: Engineering')).toBeVisible();
-  await user.click(screen.getByRole('button', { name: 'Clear classifications' }));
+  expect(builderChips().getByText('Engineering')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: /^clear all$/i }));
   expect(screen.getByText(state.data.projects[1].name)).toBeVisible();
   expect(screen.getByTestId('url')).toHaveTextContent(`view=${view}`);
   expect(screen.getByTestId('url')).toHaveTextContent('q=Harbor');
 });
 
-it('UIP-004 URL-owned classification stays visible collapsed on arrival and zero-match recovery retains existing clear behavior', async () => {
+it('UIP-004 URL-owned classification stays visible as chips on arrival and zero-match recovery retains existing clear behavior', async () => {
   page('/sales?view=kanban&serviceLine=Engineering&location=Bali');
-  expect(screen.getByRole('button', { name: /^Classification\s*2/ })).toHaveAttribute('aria-expanded', 'false');
-  expect(screen.getByText('Location: Bali')).toBeVisible();
+  expect(builderChips().getByText('Engineering')).toBeVisible();
+  expect(builderChips().getByText('Bali')).toBeVisible();
   expect(screen.getByText('No projects match these classifications')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   await waitFor(() => expect(screen.getByText(state.data.projects[0].name)).toBeVisible());
 });
 
-it.each(['kanban', 'table'])('UIP-004 phone %s keeps a single search/core scope, one presentation, and expands classification in flow', async (view) => {
+it.each(['kanban', 'table'])('UIP-004 phone %s keeps a single search/core scope, one presentation, and filters classification in flow', async (view) => {
   vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: false, media, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   page(`/sales?view=${view}`);
   const user = userEvent.setup();
@@ -79,18 +75,15 @@ it.each(['kanban', 'table'])('UIP-004 phone %s keeps a single search/core scope,
   // honoured and no Board/Table switcher or Export is offered; the core scope control stays.
   expect(screen.queryByRole('tablist', { name: 'Pipeline view' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
-  expect(screen.getAllByRole('combobox', { name: 'Project scope' })).toHaveLength(1);
+  expect(screen.getAllByRole('tablist', { name: 'Project scope' })).toHaveLength(1);
   const stageList = screen.getByTestId('sales-phone-stage-list');
   expect(stageList).toBeInTheDocument();
   expect(stageList.firstElementChild).toBeInTheDocument();
   const summary = screen.getByTestId('sales-phone-summary-details');
   expect(summary).not.toHaveAttribute('open');
   expect(stageList.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: /^Classification$/ }));
-  expect(screen.getByRole('region', { name: /^Classification$/ })).toBeVisible();
-  await user.selectOptions(screen.getByLabelText('Filter by sector'), 'Energy');
-  await user.keyboard('{Escape}');
-  expect(screen.getByText('Sector: Energy')).toBeVisible();
+  await addBuilderFilter(user, 'Sector', { value: 'Energy' });
+  expect(builderChips().getByText('Energy')).toBeVisible();
   expect(screen.queryByText(state.data.projects[1].name)).not.toBeInTheDocument();
 });
 

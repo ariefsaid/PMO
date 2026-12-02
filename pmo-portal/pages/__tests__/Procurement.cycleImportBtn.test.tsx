@@ -76,9 +76,9 @@ beforeEach(() => {
 });
 
 describe('Procurement — Import cycle data button (AC-E15-E17)', () => {
-  it('AC-E15-E17: renders "Import cycle data" button (not "Import cycle") in More for a canCreate Admin role', async () => {
+  it('AC-E15-E17: renders "Import cycle data" button (not "Import cycle") in Export & import for a canCreate Admin role', async () => {
     renderAs('Admin');
-    await userEvent.setup().click(screen.getByRole('button', { name: /^More$/i }));
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Export & import$/i }));
     // E15: new label "Import cycle data"
     expect(screen.getByRole('button', { name: /import cycle data/i })).toBeInTheDocument();
     // Confirm the old label is gone
@@ -87,14 +87,14 @@ describe('Procurement — Import cycle data button (AC-E15-E17)', () => {
 
   it('AC-E15-E17: "Import cycle data" button is enabled for a canCreate Admin', async () => {
     renderAs('Admin');
-    await userEvent.setup().click(screen.getByRole('button', { name: /^More$/i }));
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Export & import$/i }));
     const btn = screen.getByRole('button', { name: /import cycle data/i });
     expect(btn).toBeEnabled();
   });
 
   it('AC-E15-E17: "Import cycle data" button is also visible for Engineer (any member can raise)', async () => {
     renderAs('Engineer');
-    await userEvent.setup().click(screen.getByRole('button', { name: /^More$/i }));
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Export & import$/i }));
     // Engineers CAN create procurement (any member may raise a PR — policy.test line 30).
     // The button is shown (canCreate=true for Engineer).
     expect(screen.getByRole('button', { name: /import cycle data/i })).toBeInTheDocument();

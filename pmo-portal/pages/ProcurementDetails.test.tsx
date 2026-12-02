@@ -903,7 +903,7 @@ describe('AC-805: Approve/Reject notes input (OD-PROC-1 optional Notes)', () => 
     await waitFor(() => expect(mockTransition).toHaveBeenCalledTimes(2));
     expect(mockTransition).toHaveBeenNthCalledWith(1, { to: 'Rejected', notes: 'Over budget.' });
     expect(mockTransition).toHaveBeenNthCalledWith(2, { to: 'Rejected', notes: 'Over budget.' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('AC-805: notes input is NOT shown when no Approve/Reject action is available', () => {
@@ -1935,7 +1935,7 @@ describe('UI-POLISH: procurement detail surface refinements', () => {
     expect(mockTransition).not.toHaveBeenCalled();
     expect(screen.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested');
     await userEvent.click(within(dialog).getByRole('button', { name: /cancel/i }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(mockTransition).not.toHaveBeenCalled();
     expect(screen.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Requested');
   });

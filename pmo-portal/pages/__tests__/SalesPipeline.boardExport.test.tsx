@@ -71,8 +71,8 @@ describe('SalesPipeline — PGA05-007: active presentation export selection', ()
   it('exports all board cards (open, won, and lost) when exporting from desktop board', () => {
     renderAt('/sales?view=kanban');
 
-    const exportBtn = screen.getByRole('button', { name: /export/i });
-    fireEvent.click(exportBtn);
+    fireEvent.click(screen.getByRole('button', { name: /^Export & import$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Export$/i }));
 
     expect(exportXlsx).toHaveBeenCalledTimes(1);
     const [rows] = exportXlsx.mock.calls[0] as [PipelineProject[], Column<PipelineProject>[], string];
@@ -86,8 +86,8 @@ describe('SalesPipeline — PGA05-007: active presentation export selection', ()
   it('exports only scoped rows when exporting from table view', () => {
     renderAt('/sales?view=table&scope=Open');
 
-    const exportBtn = screen.getByRole('button', { name: /export/i });
-    fireEvent.click(exportBtn);
+    fireEvent.click(screen.getByRole('button', { name: /^Export & import$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Export$/i }));
 
     expect(exportXlsx).toHaveBeenCalledTimes(1);
     const [rows] = exportXlsx.mock.calls[0] as [PipelineProject[], Column<PipelineProject>[], string];

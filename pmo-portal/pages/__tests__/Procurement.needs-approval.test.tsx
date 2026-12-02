@@ -72,9 +72,15 @@ const renderAs = (realRole: Role, path = '/') => {
 };
 
 const statusOptionNames = async () => {
-  await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
-  const names = (await screen.findAllByRole('option')).map((option) => option.textContent);
-  await userEvent.keyboard('{Escape}');
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: /^add filter$/i }));
+  const statusField = (await screen.findAllByRole('option', { name: /^Status$/ })).find((el) => !el.closest('select'))!;
+  await user.click(statusField);
+  await user.click(await screen.findByRole('button', { name: /^select…$/i }));
+  const names = (await screen.findAllByRole('option'))
+    .filter((el) => !el.closest('select'))
+    .map((option) => option.textContent);
+  await user.keyboard('{Escape}');
   return names;
 };
 
