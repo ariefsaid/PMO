@@ -527,6 +527,32 @@ test(
         const me = event as MouseEvent;
         log.push({ ...stamp(), kind: 'click', target: target ? `${target.tagName}[${target.getAttribute('aria-label') ?? target.getAttribute('data-testid') ?? ''}]` : '?', x: me.clientX, y: me.clientY, cls: (target?.className?.toString() ?? '').slice(0, 120), role: target?.getAttribute('role'), text: (target?.textContent ?? '').slice(0, 80), rows: document.querySelectorAll('tbody tr, [role=row]').length, mine, path: event.composedPath().slice(0, 6).map((n) => (n as Element).tagName).join('>') });
       }, true);
+      let downEl: Element | null = null;
+      const desc = (n: Element | null) => (n ? `${n.tagName}[${(n.getAttribute('aria-label') ?? '').slice(-12)}]@${Math.round(n.getBoundingClientRect().y)}` : 'null');
+      for (const type of ['mousedown', 'mouseup'] as const) {
+        document.addEventListener(type, (event) => {
+          const t = event.target instanceof Element ? event.target : null;
+          if (type === 'mousedown') downEl = t;
+          log.push({ ...stamp(), kind: type, y: (event as MouseEvent).clientY, target: desc(t), downConnected: downEl?.isConnected, sameAsDown: downEl === t });
+        }, true);
+      }
+      const origFetch = window.fetch.bind(window);
+      window.fetch = (...args: Parameters<typeof fetch>) => {
+        const u = String(args[0] instanceof Request ? args[0].url : args[0]);
+        if (/\/procurements|procurement_/.test(u)) {
+          log.push({ ...stamp(), kind: 'fetch-start', url: u.slice(-110) });
+          return origFetch(...args).then((r) => { log.push({ ...stamp(), kind: 'fetch-end', url: u.slice(-60), status: r.status }); return r; });
+        }
+        return origFetch(...args);
+      };
+      new MutationObserver((mutations) => {
+        let added = 0; let removed = 0;
+        for (const m of mutations) {
+          for (const n of m.addedNodes) if (n instanceof Element && (n.matches('tr') || n.querySelector?.('tr'))) added += 1;
+          for (const n of m.removedNodes) if (n instanceof Element && (n.matches('tr') || n.querySelector?.('tr'))) removed += 1;
+        }
+        if (added || removed) log.push({ ...stamp(), kind: 'rows-mutated', added, removed, rows: document.querySelectorAll('tbody tr').length });
+      }).observe(document.documentElement, { childList: true, subtree: true });
       window.addEventListener('popstate', () => log.push({ ...stamp(), kind: 'popstate' }));
       window.addEventListener('keydown', (event) => log.push({ ...stamp(), kind: 'keydown', url: event.key }), true);
       new MutationObserver((mutations) => {
