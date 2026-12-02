@@ -25,11 +25,11 @@ let open: Batch | null = null;
 
 /**
  * The columns every signed-in screen needs in its first second (currency and locale, lifecycle, leave, people-and-crews
- * module). Every shared read fetches them with whatever else was asked, so one request serves the shell's readers.
+ * module, and the clearance switch the rail's HR group reads on every page, #3275). Every shared read fetches them with whatever else was asked, so one request serves the shell's readers.
  */
 export const SHELL_ORG_COLUMNS = [
   'default_currency', 'default_locale', 'default_number_locale', 'default_timezone', 'lifecycle_state',
-  'leave_requests_enabled', 'leave_approver_role', 'module_people_crews',
+  'leave_requests_enabled', 'leave_approver_role', 'module_people_crews', 'clearance_checklist_enabled',
 ] as const;
 
 /** How long a finished read serves later readers of columns it already holds. */
