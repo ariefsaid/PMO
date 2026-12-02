@@ -4,6 +4,8 @@
 -- drop the "another paper form exists" test in dsr_remove_paper_form_photo -> the "keeps one" assertion goes red;
 -- drop the uploader/Admin test -> the "other member" assertion goes red.
 begin;
+-- Match the Storage API session while still exercising authenticated RLS.
+set local storage.allow_delete_query = 'true';
 create extension if not exists pgtap;
 select plan(10);
 
