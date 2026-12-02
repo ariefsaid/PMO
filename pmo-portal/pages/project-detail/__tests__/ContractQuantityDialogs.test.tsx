@@ -165,6 +165,23 @@ describe('AC-CQ-014 WorkOrderLinesModal allocation editor', () => {
     return { ...fns, user: userEvent.setup() };
   }
 
+  it('AC-CQ-014 waits for an allocation save before allowing Done', async () => {
+    let finish!: () => void;
+    const onCreate = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const { user, onClose } = renderModal({ allocations: [], onCreate });
+    await user.type(screen.getByLabelText(/SURVEY —/), '1000');
+    await user.click(screen.getByRole('button', { name: 'Save SURVEY' }));
+    expect(onCreate).toHaveBeenCalledWith('b1', 1000);
+    const done = screen.getByRole('button', { name: 'Done' });
+    expect(done).toBeDisabled();
+    await user.click(done);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    finish();
+    await waitFor(() => expect(done).toBeEnabled());
+    await user.click(done);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('AC-CQ-014 each line shows its contract balance and this order\'s quantity', () => {
     renderModal();
     expect(screen.getByLabelText(/SURVEY —/)).toHaveValue('1,000');
