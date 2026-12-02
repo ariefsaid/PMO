@@ -412,7 +412,7 @@ describe('SalesPipeline view toggle (AC-SP-206) + kanban default (AC-SP-204)', (
     expect(card).not.toBeNull();
     expect(within(wonColumn).getByText(formatCurrency(400_000, 'USD'))).toBeVisible();
     await userEvent.click(card!);
-    await userEvent.click(await screen.findByRole('button', { name: 'Open deal' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Open full page' }));
     await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveAttribute('data-pathname', '/projects/won-route-1'));
   });
 
@@ -531,7 +531,7 @@ describe('SalesPipeline drill-down (Model B canonical route)', () => {
   it('AC-IXD-PROJ-001 / AC-LRC-004: clicking a card navigates to the canonical /projects/:id detail route, carrying Sales return context', async () => {
     renderPage();
     fireEvent.click(screen.getByText('Northwind ERP Rollout').closest('[role="button"]')!);
-    await userEvent.click(await screen.findByRole('button', { name: 'Open deal' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Open full page' }));
     const probe = screen.getByTestId('location-probe');
     await waitFor(() => expect(probe.dataset.pathname).toBe('/projects/p2'));
     const state = JSON.parse(probe.dataset.state ?? 'null') as Record<string, unknown>;
@@ -542,7 +542,7 @@ describe('SalesPipeline drill-down (Model B canonical route)', () => {
     renderPage();
     await userEvent.click(screen.getByRole('tab', { name: /Table/i }));
     fireEvent.click(screen.getByText('Northwind ERP Rollout').closest('tr')!);
-    await userEvent.click(await screen.findByRole('button', { name: 'Open deal' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Open full page' }));
     const probe = screen.getByTestId('location-probe');
     await waitFor(() => expect(probe.dataset.pathname).toBe('/projects/p2'));
     const state = JSON.parse(probe.dataset.state ?? 'null') as Record<string, unknown>;
@@ -1137,9 +1137,35 @@ describe('SalesPipeline floor: phone figures, the attention rows, the won-deal r
     expect(within(attention).getByText('Untouched for 40 days')).toBeInTheDocument();
 
     await user.click(within(attention).getByRole('button', { name: /Stale Harbour Deal/ }));
-    expect(await screen.findByRole('button', { name: 'Open deal' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open full page' })).toBeInTheDocument();
     const drawer = screen.getByRole('dialog');
     expect(drawer).toHaveTextContent('Stale Harbour Deal');
     expect(within(drawer).getByRole('status')).toHaveTextContent('Untouched for 40 days');
+  });
+});
+
+// JOB-SALES-OPEN: the deal quick view is a side panel over the same record (map #3277 rule 8), so the
+// address carries it: `?open=<deal id>` opens it, a card click writes it, and closing returns the list.
+describe('SalesPipeline deal panel is addressable (?open=)', () => {
+  it('JOB-SALES-OPEN ?open=<deal id> opens that deal’s panel, and closing it returns the list', async () => {
+    renderPage('/sales?open=p2');
+    const drawer = within(await screen.findByRole('dialog'));
+    // The panel's header names the record (the trail names it too).
+    expect(drawer.getByRole('heading', { name: 'Northwind ERP Rollout' })).toBeInTheDocument();
+
+    await userEvent.click(drawer.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('location-probe').getAttribute('data-search')).not.toContain('open=');
+  });
+
+  it('JOB-SALES-OPEN opening a deal from the board writes it into the address, so a reload shows the same panel', async () => {
+    const user = userEvent.setup();
+    renderPage('/sales');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // The card itself (its actions menu is a second button whose name starts with "Actions for").
+    await user.click(screen.getAllByRole('button', { name: /^Northwind ERP Rollout/ })[0]);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('location-probe').getAttribute('data-search')).toContain('open=p2');
   });
 });

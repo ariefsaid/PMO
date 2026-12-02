@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ListState, RecordHeader, RecordSection, RecordStack, StatusPill, buttonClasses } from '@/src/components/ui';
+import { BackBar } from '@/src/components/shell';
 import { usePersonChecklist } from '@/src/hooks/useClearance';
 import { usePerson } from '@/src/hooks/useDocumentExpiry';
 import { ExpiryDocumentsCard } from './ExpiryDocumentsCard';
@@ -22,14 +23,17 @@ const PersonDetail: React.FC = () => {
   const mayViewClearance = usePermission()('view', 'personClearance');
   const showClearance = clearanceOn && mayViewClearance;
   const checklist = usePersonChecklist(personId, showClearance);
-  if (q.isPending) return <ListState variant="loading" rows={3} />;
-  if (q.isError) return <ListState variant="error" title={t('equipment:people.error', "Couldn't load this person")}
-    sub={t('equipment:expiry.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} />;
-  if (!q.data) return <ListState variant="empty" title={t('equipment:people.notFound', 'This person was not found')}
+  // The trail: the shell's breadcrumb carries it on a desktop; on a phone this is the way back (map #3277 rule 9).
+  const back = <BackBar phoneOnly label={t('equipment:people.title', 'People')} onBack={() => navigate('/equipment/people')} />;
+  if (q.isPending) return <>{back}<ListState variant="loading" rows={3} /></>;
+  if (q.isError) return <>{back}<ListState variant="error" title={t('equipment:people.error', "Couldn't load this person")}
+    sub={t('equipment:expiry.errorSub', 'The request failed. Check your connection and try again.')} onRetry={() => void q.refetch()} retryLabel={t('equipment:usage.retry', 'Retry')} /></>;
+  if (!q.data) return <>{back}<ListState variant="empty" title={t('equipment:people.notFound', 'This person was not found')}
     sub={t('equipment:people.notFoundSub', 'They may have been archived, or you may not have access.')}
-    action={{ label: t('equipment:expiry.title', 'Expiring documents'), onClick: () => navigate('/equipment/expiring') }} />;
+    action={{ label: t('equipment:expiry.title', 'Expiring documents'), onClick: () => navigate('/equipment/expiring') }} /></>;
   return (
     <div>
+      {back}
       {/* One header: name, the on-record state, the code; Mark as left is a record action in the menu. */}
       <RecordHeader panelInset clampNameOnMobile actionsOnTitleRow name={q.data.name}
         status={<StatusPill variant="neutral">{t('equipment:people.active', 'Active')}</StatusPill>}

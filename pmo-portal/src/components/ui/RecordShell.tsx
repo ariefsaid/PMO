@@ -19,6 +19,11 @@ export interface RecordPanelOptions {
   subtitle?: React.ReactNode;
   /** The real canonical record route (not the list or a tab). */
   openFullPageHref: string;
+  /**
+   * Open the page through the caller's own seam instead of a plain link. A list's panel passes its
+   * list-return capture here, so Back on the opened page still returns to the filtered list.
+   */
+  onOpenFullPage?: () => void;
   openFullPageLabel?: string;
   overviewLabel?: string;
   backLabel?: string;
@@ -119,6 +124,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
             to={panel.openFullPageHref}
             state={location.state}
             replace
+            onClick={panel.onOpenFullPage ? (event) => { event.preventDefault(); panel.onOpenFullPage?.(); } : undefined}
             className={buttonClasses('outline', 'sm')}
           >
             <Icon name="chev" />

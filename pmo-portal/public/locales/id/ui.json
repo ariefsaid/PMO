@@ -28,5 +28,10 @@
     "overview": "Ikhtisar",
     "openFullPage": "Buka halaman penuh",
     "updated": "Diperbarui {{when}}"
+  },
+  "listPage": {
+    "searchPlaceholder": "Cari…",
+    "searchAria": "Cari di daftar ini",
+    "groupNone": "Tanpa kelompok"
   }
 }

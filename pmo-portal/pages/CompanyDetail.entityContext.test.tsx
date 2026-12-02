@@ -92,6 +92,7 @@ const renderPage = (mount = true) => {
         <AgentContextProvider>
           <Probe />
           <Routes>
+            <Route path="/companies/:companyId/:tab" element={mount ? <CompanyDetail /> : <div />} />
             <Route path="/companies/:companyId" element={mount ? <CompanyDetail /> : <div />} />
           </Routes>
         </AgentContextProvider>

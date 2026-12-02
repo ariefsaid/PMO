@@ -43,5 +43,23 @@
   "toast": {
     "restored": "Meeting restored"
   },
-  "addActionItem": "Add action item"
+  "addActionItem": "Add action item",
+  "record": {
+    "tabs": {
+      "label": "Meeting sections",
+      "minutes": "Minutes"
+    },
+    "actionItems": {
+      "emptyTitle": "No action items yet",
+      "filter": {
+        "open": "Still open",
+        "done": "Done"
+      },
+      "group": {
+        "label": "Group by",
+        "owner": "Group: Owner",
+        "status": "Group: Status"
+      }
+    }
+  }
 }

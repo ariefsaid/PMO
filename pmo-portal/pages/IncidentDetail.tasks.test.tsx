@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import React from 'react';
@@ -44,12 +44,15 @@ const base = {
   ],
 };
 
-const renderPage = (role: Role) => {
+const renderPage = (role: Role, tab: string = 'overview') => {
   realRole = role;
   return render(
     <ToastProvider>
-      <MemoryRouter initialEntries={['/incidents/i1']}>
-        <Routes><Route path="/incidents/:incidentId" element={<IncidentDetail />} /></Routes>
+      <MemoryRouter initialEntries={[`/incidents/i1${tab === 'overview' ? '' : `/${tab}`}`]}>
+        <Routes>
+          <Route path="/incidents/:incidentId/:tab" element={<IncidentDetail />} />
+          <Route path="/incidents/:incidentId" element={<IncidentDetail />} />
+        </Routes>
       </MemoryRouter>
     </ToastProvider>,
   );
@@ -64,39 +67,40 @@ beforeEach(() => {
 
 describe('IncidentDetail tasks and root cause (#2677)', () => {
   it('AC-ITR-009: lists every task of the issue with its status and a link', () => {
-    renderPage('Project Manager');
-    const rows = screen.getAllByTestId('incident-task-row');
-    expect(rows).toHaveLength(2);
+    renderPage('Project Manager', 'tasks');
+    // One row per task, each opening its own record.
     expect(screen.getByRole('link', { name: 'Replace the rail' })).toHaveAttribute('href', '/projects/p1/tasks?open=t1');
-    expect(screen.getByRole('link', { name: 'Order the part' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Order the part' })).toHaveAttribute('href', '/projects/p1/tasks?open=t2');
+    expect(screen.getByRole('columnheader', { name: 'Person in charge' })).toBeInTheDocument();
   });
 
   it('AC-ITR-009: a manager sees "Add a task" and it calls the repository seam', async () => {
     const user = userEvent.setup();
-    renderPage('Project Manager');
+    renderPage('Project Manager', 'tasks');
     await user.click(screen.getByTestId('incident-add-task'));
-    await user.type(await screen.findByLabelText(/^Task/), 'Inspect the weld');
+    await user.type(within(await screen.findByRole('dialog')).getByLabelText(/Task/), 'Inspect the weld');
     await user.click(screen.getByRole('button', { name: 'Add a task', hidden: false }));
     expect(addTask).toHaveBeenCalledWith({ incidentId: 'i1', name: 'Inspect the weld', assigneeId: null, dueDate: null });
   });
 
   it('JOB-PC17: an Engineer reporter may add tasks and record the cause of their open issue', () => {
     auth.id = base.reported_by;
-    renderPage('Engineer');
+    renderPage('Engineer', 'tasks');
     expect(screen.getByTestId('incident-add-task')).toBeInTheDocument();
     expect(screen.getByTestId('incident-root-cause-add')).toBeInTheDocument();
     expect(screen.queryByTestId('incident-advance')).not.toBeInTheDocument();
   });
 
   it('AC-ITR-009: an Engineer does not see "Add a task"', () => {
-    renderPage('Engineer');
+    renderPage('Engineer', 'tasks');
     expect(screen.queryByTestId('incident-add-task')).not.toBeInTheDocument();
-    expect(screen.getAllByTestId('incident-task-row')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Replace the rail' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Order the part' })).toBeInTheDocument();
   });
 
   it('AC-ITR-009: a task hidden by row security shows a plain line with no name', () => {
     detail.data = { ...base, incident_tasks: [{ created_at: 'x', tasks: null }] };
-    renderPage('Engineer');
+    renderPage('Engineer', 'tasks');
     expect(screen.getByText('A task you cannot view')).toBeInTheDocument();
   });
 
@@ -136,9 +140,9 @@ describe('IncidentDetail tasks and root cause (#2677)', () => {
   it('F17-2 a manager can add a task with a name, person and due day before any task exists', async () => {
     const user = userEvent.setup();
     detail.data = { ...base, incident_tasks: [] };
-    renderPage('Project Manager');
+    renderPage('Project Manager', 'tasks');
     await user.click(screen.getByTestId('incident-add-task'));
-    await user.type(await screen.findByLabelText(/^Task/), 'Inspect the weld');
+    await user.type(within(await screen.findByRole('dialog')).getByLabelText(/Task/), 'Inspect the weld');
     await user.click(screen.getByRole('button', { name: 'Add a task', hidden: false }));
     expect(addTask).toHaveBeenCalledWith({ incidentId: 'i1', name: 'Inspect the weld', assigneeId: null, dueDate: null });
   });

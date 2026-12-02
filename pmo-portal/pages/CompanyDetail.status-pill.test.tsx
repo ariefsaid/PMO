@@ -97,11 +97,12 @@ const clientCompany = {
   created_at: '2026-01-01T00:00:00Z',
 };
 
-const renderPage = () =>
+const renderPage = (entry = '/companies/co-client-1') =>
   render(
     <ToastProvider>
-      <MemoryRouter initialEntries={['/companies/co-client-1']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<div>Companies index</div>} />
           <Route path="/projects/:id" element={<div>Project page</div>} />
@@ -134,7 +135,8 @@ beforeEach(() => {
 
 describe('CompanyDetail — related-project status pill (fix #9)', () => {
   it('AC-FIX9-PILL-01: related-project row contains a StatusPill (not bare text)', () => {
-    renderPage();
+    // The client's projects are the record's Projects section (map #3277 rule 6).
+    renderPage('/companies/co-client-1/projects');
     // StatusPill renders its label inside a rounded pill carrying a paired `bg-status-*` surface
     const pills = document.querySelectorAll('span[class*="bg-status-"]');
     expect(pills.length).toBeGreaterThan(0);
@@ -142,7 +144,7 @@ describe('CompanyDetail — related-project status pill (fix #9)', () => {
   });
 
   it('AC-FIX9-PILL-02: status text is wrapped in a StatusPill, not a bare muted span', () => {
-    renderPage();
+    renderPage('/companies/co-client-1/projects');
     // The status text "Ongoing" must be inside a pill, not a bare <span>
     // with only text-muted-foreground styling. The pill itself contains the text.
     const statusText = screen.getByText('Ongoing');

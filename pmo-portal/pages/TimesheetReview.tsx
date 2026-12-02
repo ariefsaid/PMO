@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
@@ -21,6 +21,7 @@ import {
 import { buttonClasses } from '@/src/components/ui/buttonClasses';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useTimesheetsForReview } from '@/src/hooks/useTimesheets';
+import { useOpenParam } from '@/src/hooks/useOpenParam';
 import type { TimesheetForReview } from '@/src/lib/db/timesheets';
 import { formatDay, formatNumberMax2 } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -67,9 +68,12 @@ const TimesheetReviewPage: React.FC = () => {
 
   const query = useTimesheetsForReview(undefined, canReview);
   const projectsQuery = useProjectPickerOptions();
-  const [openId, setOpenId] = useState<string | null>(null);
-
+  // One week's entries are a side panel over the same record (map #3277 rule 8): `?open=<sheet id>` is
+  // the panel, so a shared link or a reload opens the same week and Back closes the panel. The id is
+  // looked up across EVERY sheet, not just the filtered page, so a filter never breaks an older link.
+  const [openId, setOpenId] = useOpenParam();
   const allSheets = useMemo(() => query.data ?? [], [query.data]);
+  const openSheet = openId ? allSheets.find((s) => s.id === openId) ?? null : null;
 
   const personOptions = useMemo(() => {
     const byId = new Map<string, string>();
@@ -220,7 +224,7 @@ const TimesheetReviewPage: React.FC = () => {
       ) : (
         <div className="space-y-3">
           <Card clip data-testid="timesheet-review-list">
-            <ReviewTable rows={pagedRows} projectFilterId={projectId} openId={openId} onOpen={setOpenId} />
+            <ReviewTable rows={pagedRows} projectFilterId={projectId} openSheet={openSheet} onOpen={setOpenId} />
           </Card>
           {pageCount > 1 && (
             <nav
@@ -265,9 +269,10 @@ function sheetView(sheet: TimesheetForReview, projectFilterId: string) {
 const ReviewTable: React.FC<{
   rows: TimesheetForReview[];
   projectFilterId: string;
-  openId: string | null;
+  /** The week the address names — looked up across every sheet, so a filtered or paged-out row still opens. */
+  openSheet: TimesheetForReview | null;
   onOpen: (id: string | null) => void;
-}> = ({ rows, projectFilterId, openId, onOpen }) => {
+}> = ({ rows, projectFilterId, openSheet, onOpen }) => {
   const { t } = useTranslation(['common', 'timesheets']);
   const personName = (sheet: TimesheetForReview) => sheet.owner?.full_name ?? t('timesheets:review.unknownPerson', 'Team member');
   const week = (sheet: TimesheetForReview) => `${formatDay(sheet.week_start_date)} – ${formatDay(shiftIsoDays(sheet.week_start_date, 6))}`;
@@ -278,13 +283,12 @@ const ReviewTable: React.FC<{
     { key: 'hours', header: t('timesheets:review.hours', 'Hours'), kind: 'number', size: 104, cell: (s) => formatNumberMax2(sheetView(s, projectFilterId).hours) },
     { key: 'status', header: t('timesheets:review.status', 'Status'), kind: 'status', size: 128, cell: (s) => <StatusPill record="timesheet" state={s.status} /> },
   ];
-  const open = rows.find((s) => s.id === openId) ?? null;
   return (
     <>
       <DataTable<TimesheetForReview> embedded rows={rows} columns={columns} rowKey={(s) => s.id} tableId="timesheet-review-table"
-        onActivate={(s) => onOpen(s.id)} selectedKey={open?.id}
+        onActivate={(s) => onOpen(s.id)} selectedKey={openSheet?.id}
         rowLabel={(s) => t('timesheets:review.showEntriesFor', 'Show entries for {{name}}', { name: personName(s) })} />
-      {open && <ReviewDrawer sheet={open} projectFilterId={projectFilterId} title={`${personName(open)} ·\u00a0${week(open)}`} onClose={() => onOpen(null)} />}
+      {openSheet && <ReviewDrawer sheet={openSheet} projectFilterId={projectFilterId} title={`${personName(openSheet)} ·\u00a0${week(openSheet)}`} onClose={() => onOpen(null)} />}
     </>
   );
 };

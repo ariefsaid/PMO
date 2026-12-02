@@ -64,6 +64,7 @@ export const CORE_ROUTES = {
   '/meetings': 'meetings — not a catalogue module (D5; no switch key)',
   '/meetings/new': 'meetings — not a catalogue module',
   '/meetings/:meetingId': 'meetings — not a catalogue module',
+  '/meetings/:meetingId/:tab': 'meetings — a record section with its own address (#3277 rule 10), same module as the record',
   '/expenses': 'expense_claims — core',
   '/expenses/new': 'expense_claims — core',
   '/expenses/:claimId': 'expense_claims — core',

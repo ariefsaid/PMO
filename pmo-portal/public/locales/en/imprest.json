@@ -92,7 +92,10 @@
     "positionError": "Couldn't load the cash position",
     "positionErrorSub": "No figure is shown and actions are paused until the position loads.",
     "archived": "Archived",
-    "floatRef": "Ref. {{id}}"
+    "floatRef": "Ref. {{id}}",
+    "overview": "Overview",
+    "sections": "Site cash sections",
+    "unknownProject": "Site cash"
   },
   "establish": {
     "amount": "Limit",
@@ -217,7 +220,18 @@
     "none": "Nothing has been charged to this site cash yet.",
     "replenished": "Paid, topped up",
     "title": "Receipts",
-    "waiting": "Paid, waiting for top-up"
+    "waiting": "Paid, waiting for top-up",
+    "col": {
+      "receipt": "Receipt",
+      "what": "For",
+      "amount": "Amount",
+      "status": "Status",
+      "ref": "Top-up / ERP"
+    },
+    "group": {
+      "label": "Group by",
+      "status": "Group: Status"
+    }
   },
   "rep": {
     "actions": "Actions",
@@ -282,8 +296,14 @@
       "request": "Request",
       "workOrder": "Work order",
       "status": "Status",
-      "amount": "Amount"
+      "amount": "Amount",
+      "purpose": "Purpose"
     },
-    "source": "Project requests for planning, not float expenditure."
+    "source": "Project requests for planning, not float expenditure.",
+    "group": {
+      "label": "Group by",
+      "purpose": "Group: Purpose"
+    },
+    "emptyTitle": "No open purchase requests"
   }
 }

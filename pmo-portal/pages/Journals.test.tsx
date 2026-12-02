@@ -58,7 +58,7 @@ const detail = (over: Record<string, unknown> = {}, authors = ['u-maker'], origi
   authorIds: authors,
   originalAuthorIds: original,
 });
-const renderPage = () => render(<MemoryRouter><ToastProvider><JournalsPage /></ToastProvider></MemoryRouter>);
+const renderPage = (initialEntry = '/journals') => render(<MemoryRouter initialEntries={[initialEntry]}><ToastProvider><JournalsPage /></ToastProvider></MemoryRouter>);
 const openRow = async (name: RegExp) => { await userEvent.click(screen.getByRole('button', { name })); return screen.findByRole('dialog'); };
 
 beforeEach(() => {
@@ -368,5 +368,27 @@ describe('/journals (#895)', () => {
     h.list = { data: undefined, isPending: false, isError: true, refetch: vi.fn() };
     renderPage();
     expect(screen.getByText("Couldn't load journals")).toBeInTheDocument();
+  });
+});
+
+// JOB-FIN-OPEN: a journal's side panel is a quick look at the same record (map #3277 rule 8), so the
+// address carries it — a link to `?open=<id>` opens that journal, and closing it returns the list.
+describe('Journal panel is addressable (?open=)', () => {
+  it('JOB-FIN-OPEN ?open=<id> opens that journal, and closing it returns the list', async () => {
+    renderPage('/journals?open=j1');
+    const drawer = within(await screen.findByRole('dialog'));
+    // The panel's header names the journal; the body repeats it as the memo, so read the heading.
+    expect(drawer.getByRole('heading', { name: 'Bank fee November' })).toBeInTheDocument();
+
+    await userEvent.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('JOB-FIN-OPEN a journal outside the visible date range still opens from its own link', async () => {
+    h.list = { data: [], isPending: false, isError: false, refetch: vi.fn() };
+    h.details = { j9: detail({ id: 'j9', memo: 'Older bank fee' }) };
+    renderPage('/journals?open=j9');
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(await drawer.findByRole('heading', { name: 'Older bank fee' })).toBeInTheDocument();
   });
 });

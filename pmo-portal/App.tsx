@@ -336,17 +336,21 @@ const PRELOAD_RULES: PreloadRule[] = [
   { path: '/approvals', chunks: [ApprovalsPage], namespaces: ['procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages'] },
   { path: '/companies', chunks: [CompaniesPage], namespaces: ['crm'] },
   { path: '/master-data/:kind', chunks: [MasterDataPage], namespaces: ['administration'] },
+  { path: '/companies/:companyId/:tab', chunks: [CompanyDetailPage], namespaces: ['crm', 'supplyRisk', 'commonPages'] },
   { path: '/companies/:companyId', chunks: [CompanyDetailPage], namespaces: ['crm', 'supplyRisk', 'commonPages'] },
   { path: '/contacts', chunks: [ContactsPage], namespaces: ['crm', 'commonPages'] },
+  { path: '/contacts/:contactId/:tab', chunks: [ContactDetailPage], namespaces: ['crm', 'commonPages'] },
   { path: '/contacts/:contactId', chunks: [ContactDetailPage], namespaces: ['crm', 'commonPages'] },
   { path: '/incidents', chunks: [IncidentsPage], namespaces: ['incidents'] },
   { path: '/incidents/closing-time', chunks: [ClosingTimeReportPage], namespaces: ['incidents'] },
+  { path: '/incidents/:incidentId/:tab', chunks: [IncidentDetailPage], namespaces: ['incidents'] },
   { path: '/incidents/:incidentId', chunks: [IncidentDetailPage], namespaces: ['incidents'] },
   { path: '/my-tasks', chunks: [MyTasksPage], namespaces: ['tasks'] },
   { path: '/tasks/:id', data: ({ id }, { orgId, client }) => { if (id) preloadTask(client, orgId, id); }, chunks: [TaskDetailPage], namespaces: ['project', 'tasks', 'status', 'commonPages', 'refusals'] },
   { path: '/calendar', chunks: [CalendarPage], namespaces: ['calendar'] },
   { path: '/meetings', chunks: [MeetingsPage], namespaces: ['meetings'] },
   { path: '/meetings/new', chunks: [MeetingCreatePage, { preload: preloadMinutesEditor }], namespaces: ['meetingCreate', 'meetings', 'commonPages'] },
+  { path: '/meetings/:meetingId/:tab', chunks: [MeetingDetailPage, { preload: preloadMinutesEditor }], namespaces: ['meetings', 'commonPages'] },
   { path: '/meetings/:meetingId', chunks: [MeetingDetailPage, { preload: preloadMinutesEditor }], namespaces: ['meetings', 'commonPages'] },
   { path: '/expenses', chunks: [ExpenseClaimsPage], namespaces: ['expenseClaims'] },
   { path: '/expenses/new', chunks: [ExpenseClaimNewPage], namespaces: ['expenseClaims', 'imprest'] },
@@ -635,15 +639,18 @@ export const appRouteConfig: RouteObject[] = [
   // #1504 S5 (FR-ODC-111): the Odoo directories, read from PMO's mirror. Reached from the Odoo card.
   { path: '/master-data/:kind', element: <MasterDataPage /> },
   // CW-4b: /companies/:id — the routable Company record page (retires the drawer-as-record).
+  { path: '/companies/:companyId/:tab', element: gated('crm', <CompanyDetailPage />) },
   { path: '/companies/:companyId', element: gated('crm', <CompanyDetailPage />) },
   { path: '/contacts', element: gated('crm', <ContactsPage />) },
   // CW-4b: /contacts/:id — the routable Contact record page (retires the drawer-as-record).
+  { path: '/contacts/:contactId/:tab', element: gated('crm', <ContactDetailPage />) },
   { path: '/contacts/:contactId', element: gated('crm', <ContactDetailPage />) },
   // Incidents is hidden behind the interim `incidents` UI feature flag (UI-hide-first):
   //   FeatureRoute renders the page when enabled, else redirects deep-links to home instead of
   //   404. CW-4a: /incidents/:id is the routable detail page when the module is on.
   { path: '/incidents', element: <FeatureRoute feature="incidents" element={<IncidentsPage />} /> },
   { path: '/incidents/closing-time', element: <FeatureRoute feature="incidents" element={<ClosingTimeReportPage />} /> },
+  { path: '/incidents/:incidentId/:tab', element: <FeatureRoute feature="incidents" element={<IncidentDetailPage />} /> },
   { path: '/incidents/:incidentId', element: <FeatureRoute feature="incidents" element={<IncidentDetailPage />} /> },
   // B-1 (AC-W2-IXD-001/002): My Tasks — IC-scoped own-assigned cross-project task list.
   { path: '/my-tasks', element: <MyTasksPage /> },
@@ -656,6 +663,7 @@ export const appRouteConfig: RouteObject[] = [
   //   exist for every role; the detail renders a calm not-found for an unshared meeting.
   { path: '/meetings', element: <MeetingsPage /> },
   { path: '/meetings/new', element: <MeetingCreatePage /> },
+  { path: '/meetings/:meetingId/:tab', element: <MeetingDetailPage /> },
   { path: '/meetings/:meetingId', element: <MeetingDetailPage /> },
   // #775: expense claims and cash advances.
   { path: '/expenses', element: <ExpenseClaimsPage /> },

@@ -7,9 +7,9 @@ import { useParams, useNavigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   RecordHeader,
-  Card,
-  CardHead,
-  CardPad,
+  RecordShell,
+  tabId,
+  tabPanelId,
   Button,
   Icon,
   StatusPill,
@@ -23,13 +23,15 @@ import { VendorTaxDefaultsCard } from './company/VendorTaxDefaultsCard';
 import { SupplyRiskCard } from './company/SupplyRiskCard';
 import { CompanyFormModal } from './company/CompanyFormModal';
 import { AccountActivityCard } from './company/AccountActivityCard';
-import { PrimaryContactField, CompanyContactsList } from './company/CompanyContacts';
-import { RelatedProjects, RelatedProcurement } from './company/CompanyRelatedRecords';
+import { PrimaryContactField } from './company/CompanyContacts';
+import {
+  CompanyContactsList, CompanyProjectsList, CompanyProcurementList,
+} from './company/CompanyLists';
 import { CompanyCollections } from '@/src/components/companies/CompanyCollections';
 import { usePermission } from '@/src/auth/usePermission';
 import { useListReturn } from '@/src/hooks/useListReturn';
-import { useCompany, useCompanyMutations, useCompanyTaxNumber } from '@/src/hooks/useCompanies';
-import { useContactMutations } from '@/src/hooks/useContacts';
+import { useCompany, useCompanyMutations, useCompanyTaxNumber, useProjectsByClient, useProcurementsByVendor } from '@/src/hooks/useCompanies';
+import { useContactsByCompany, useContactMutations } from '@/src/hooks/useContacts';
 import { ContactFormModal } from './contact/ContactFormModal';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { useAgentContextPublisher } from '@/src/lib/agent/context/useAgentContext';
@@ -63,6 +65,13 @@ const CompanyDetail: React.FC = () => {
   const { toast } = useToast();
 
   const query = useCompany(companyId);
+  // The record's tabs and their counts (map #3277 rules 6, 10): one collection per tab, the count answering
+  // "how much is in here" while the list's own toolbar answers "what am I looking at". Each read is the same
+  // query the tab's card makes, so the page adds no request.
+  const { tab: tabParam } = useParams<{ companyId: string; tab?: string }>();
+  const contactsInCompany = useContactsByCompany(companyId);
+  const projectsOfCompany = useProjectsByClient(companyId);
+  const procurementOfCompany = useProcurementsByVendor(companyId);
   const ownership = useDomainOwnershipMode('companies');
   const ownershipReady = ownership.mode === 'pmo' || ownership.mode === 'external';
   const externalCompanies = ownership.mode === 'external';
@@ -210,19 +219,24 @@ const CompanyDetail: React.FC = () => {
   };
 
 
-  return (
-    <div className="record-page">
-      {/* Mobile escape route — the top-bar breadcrumb owns desktop wayfinding, the rail
-          collapses ≤920px so the BackBar is the only in-content escape there. */}
-      <div data-testid="mobile-back-bar" className="hidden max-[920px]:block">
-        <BackBar label={t('companyDetail.backToCompanies', 'Companies')} onBack={goBack} />
-      </div>
+  // One collection per tab (rules 6, 10). A company that is not a vendor only offers Procurement when it
+  // actually has purchase requests — a tab with nothing in it is not offered.
+  type CompanyTab = 'overview' | 'contacts' | 'projects' | 'procurement';
+  const procurementTabVisible = company.type === 'Vendor' || (procurementOfCompany.data?.length ?? 0) > 0;
+  const tabs: { value: CompanyTab; label: string; count?: number }[] = [
+    { value: 'overview', label: t('crm:companyRecord.tabs.overview', 'Overview') },
+    { value: 'contacts', label: t('companyDetail.contacts.title', 'Contacts'), count: (contactsInCompany.data ?? []).filter((c) => c.archived_at === null).length },
+    { value: 'projects', label: t('companyDetail.relatedProjects.heading', 'Related projects'), count: projectsOfCompany.data?.length ?? 0 },
+    ...(procurementTabVisible ? [{ value: 'procurement' as const, label: t('companyDetail.relatedProcurement.heading', 'Procurement'), count: procurementOfCompany.data?.length ?? 0 }] : []),
+  ];
+  const knownTab: CompanyTab = tabs.some((item) => item.value === tabParam) ? (tabParam as CompanyTab) : 'overview';
+  const goTab = (next: string) => navigate(`/companies/${company.id}${next === 'overview' ? '' : `/${next}`}`);
 
-      {/* The ONE RecordHeader anatomy — icon + name + categorical company-type pill (CW-2
-          registry) + the role-allowed action zone (Edit + Archive). */}
-      {/* The pill reads the one shared type-label map (the directory's filter, form and pills read
-          it too) — never the raw stored enum. */}
-      <RecordHeader
+  return (
+    <RecordShell
+      trail={[{ label: t('companyDetail.backToCompanies', 'Companies'), href: '/companies' }, { label: companyDisplayName(company) }]}
+      back={{ label: t('companyDetail.backToCompanies', 'Companies'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
+      header={<RecordHeader
         panelInset
         meta={<dl><PrimaryContactField companyId={company.id} /></dl>}
         stats={[
@@ -243,51 +257,31 @@ const CompanyDetail: React.FC = () => {
           </Button>
         ) : undefined}
         menuItems={canArchive ? [{ key: 'archive', testId: 'company-archive', label: t('companyDetail.archive', 'Archive'), onSelect: () => setArchiveOpen(true) }] : undefined}
-      />
+      />}
+      items={tabs}
+      value={knownTab}
+      onChange={goTab}
+      ariaLabel={t('crm:companyRecord.tabs.label', 'Company sections')}
+      idBase="company-detail"
+    >
+      <div
+        role="tabpanel"
+        id={tabPanelId('company-detail', knownTab)}
+        aria-labelledby={tabId('company-detail', knownTab)}
+        data-testid={`company-tabpanel-${knownTab}`}
+        className="pt-4 md:pt-6"
+      >
 
       {!ownershipReady && <p className="mb-3 text-sm text-muted-foreground">{ownership.mode === 'error' ? t('crm:ownershipError', 'Ownership could not be loaded. Try again.') : t('crm:ownershipChecking', 'Checking ownership…')}{ownership.mode === 'error' && <Button variant="ghost" size="sm" onClick={ownership.retry}>{t('crm:retry', 'Retry')}</Button>}</p>}
+      {knownTab === 'overview' && (
+        <>
       {/* #876 slice 2 (OD-VWH-1): the vendor's default tax treatment pre-fills its bills. */}
       {company.type === 'Vendor' && <VendorTaxDefaultsCard company={company} />}
       {/* #2583: the supplier's supply-risk status, the payables-age suggestion and the exposed work orders. */}
       {company.type === 'Vendor' && <SupplyRiskCard company={company} />}
 
-      {/* FR-CRM-008: the company's non-archived contacts — moved here off the retired drawer.
-          T14: "Add contact" in-context button in the CardHead (CanWrite-gated). */}
-      <Card variant="bare" className="mb-4">
-        <CardHead
-          actions={
-            canCreateContact && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setAddContactOpen(true)}
-              >
-                <Icon name="plus" />
-                {t('companyDetail.contacts.addContact', 'Add contact')}
-              </Button>
-            )
-          }
-        >
-          {t('companyDetail.contacts.title', 'Contacts')}
-        </CardHead>
-        <CardPad>
-          {externalCompanies && may('create', 'contact') && !canCreateContact && (
-            <p className="mb-3 text-sm text-muted-foreground">
-              {mappings.isError ? t('crm:mappingUnavailable', 'Company mappings could not be loaded. Try again later.')
-                : mappings.isPending ? t('crm:mappingLoading', 'Checking company mappings…')
-                  : t('crm:companyMappingRequired', 'Map this company to ERP before adding a contact.')}
-            </p>
-          )}
-          <CompanyContactsList companyId={company.id} />
-        </CardPad>
-      </Card>
-
-      {/* AC-IFW-COMPANY-01 + AC-G3C-CD-3: related projects (always) and procurement
-          (always fetch; visible for Vendors or any type when vendor PRs exist). */}
-      <RelatedProjects companyId={company.id} />
-      <RelatedProcurement companyId={company.id} isVendor={company.type === 'Vendor'} />
+      {/* The customer's aging doorway belongs to the account, not to a collection of its own. */}
       {company.type === 'Client' && canViewSalesInvoices && <CompanyCollections companyId={company.id} />}
-
       {/* T17: Account-level activity timeline — aggregated across all company contacts.
           CD-4: pass the add-contact opener so the cold-start card can surface it. */}
       <AccountActivityCard
@@ -295,7 +289,38 @@ const CompanyDetail: React.FC = () => {
         onAddContact={canCreateContact ? () => setAddContactOpen(true) : undefined}
       />
 
-      {/* #719 (spec D5): read-only change history — a collapsed Card section (this page has no tab bar). */}
+        </>
+      )}
+
+      {/* The record's three collections, each on the one list block (#3278): header with count,
+          Export & import and New; search, + Add filter, Group, Columns and "Showing n of N"; the table
+          with its own sort and pager. */}
+      {knownTab === 'contacts' && (
+        <CompanyContactsList
+          query={contactsInCompany}
+          primaryAction={canCreateContact ? (
+            <Button variant="outline" size="sm" onClick={() => setAddContactOpen(true)}>
+              <Icon name="plus" />
+              {t('companyDetail.contacts.addContact', 'Add contact')}
+            </Button>
+          ) : undefined}
+          headerSecondaryActions={externalCompanies && may('create', 'contact') && !canCreateContact ? (
+            <p className="text-control text-muted-foreground">
+              {mappings.isError ? t('crm:mappingUnavailable', 'Company mappings could not be loaded. Try again later.')
+                : mappings.isPending ? t('crm:mappingLoading', 'Checking company mappings…')
+                  : t('crm:companyMappingRequired', 'Map this company to ERP before adding a contact.')}
+            </p>
+          ) : undefined}
+        />
+      )}
+
+      {knownTab === 'projects' && <CompanyProjectsList query={projectsOfCompany} />}
+
+      {knownTab === 'procurement' && <CompanyProcurementList query={procurementOfCompany} />}
+
+      </div>
+
+      {/* #719 (spec D5): read-only change history — record-wide, so it sits under the tabs on every one. */}
       <HistorySection entityType="company" entityId={company.id} />
 
       {/* T14: Add contact modal — the ONE shared contact form in its locked-company mode
@@ -360,7 +385,7 @@ const CompanyDetail: React.FC = () => {
         onConfirm={onArchiveConfirm}
         onCancel={() => setArchiveOpen(false)}
       />
-    </div>
+    </RecordShell>
   );
 };
 

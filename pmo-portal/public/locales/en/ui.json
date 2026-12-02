@@ -28,5 +28,10 @@
     "overview": "Overview",
     "openFullPage": "Open full page",
     "updated": "Updated {{when}}"
+  },
+  "listPage": {
+    "searchPlaceholder": "Search…",
+    "searchAria": "Search this list",
+    "groupNone": "No group"
   }
 }
