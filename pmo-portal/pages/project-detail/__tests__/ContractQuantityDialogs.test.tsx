@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { render, screen, within, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, within, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '@/src/components/ui';
 import type { BoqItemRow } from '@/src/lib/db/progressBilling';
@@ -164,6 +164,26 @@ describe('AC-CQ-014 WorkOrderLinesModal allocation editor', () => {
       {...fns} {...over} /></ToastProvider>);
     return { ...fns, user: userEvent.setup() };
   }
+
+  it('AC-CQ-014 waits for an allocation save before allowing Done', async () => {
+    let finish!: () => void;
+    const onCreate = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const { user, onClose } = renderModal({ allocations: [], onCreate });
+    await user.type(screen.getByLabelText(/SURVEY —/), '1000');
+    await user.click(screen.getByRole('button', { name: 'Save SURVEY' }));
+    expect(onCreate).toHaveBeenCalledWith('b1', 1000);
+    const done = screen.getByRole('button', { name: 'Done' });
+    expect(done).toBeDisabled();
+    await user.click(done);
+    // Enter in a field submits the form even though the button is disabled.
+    fireEvent.submit(done.closest('form')!);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(done).toBeEnabled());
+    await user.click(done);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 
   it('AC-CQ-014 each line shows its contract balance and this order\'s quantity', () => {
     renderModal();
