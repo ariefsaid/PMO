@@ -101,7 +101,7 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
 
-import { removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
+import { addBuilderFilter, removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import Meetings from './Meetings';
 import MeetingCreate from './MeetingCreate';
 import { projectDisplayName, sortProjectOptions } from '@/src/lib/projectDisplayName';
@@ -535,10 +535,9 @@ describe('AC-PLC-005/006 (#684): New-meeting "When" prefill and submit follow th
 describe('Meetings index — list working set + return context (AC-LRC-008)', () => {
   it('AC-002 #1325: project filter offers the short name only (no contractual suffix) on the stable UUID', async () => {
     renderPage('Admin');
-    await userEvent.click(screen.getByRole('button', { name: /^add filter$/i }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Filter by project' }));
-    await userEvent.click(await screen.findByRole('button', { name: /^select…$/i }));
-    expect(await screen.findByRole('option', { name: 'North Terminal' })).toBeInTheDocument();
+    await addBuilderFilter(userEvent.setup(), 'Filter by project', { value: 'North Terminal' });
+    // Picking the short name writes its stable id to the address.
+    await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toContain('project=33333333-3333-4333-8333-333333333333'));
   });
 
   it('AC-LRC-001: a direct URL with ?project= restores the selected filter and queries the server for it', () => {
