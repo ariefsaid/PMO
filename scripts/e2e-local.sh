@@ -149,26 +149,6 @@ echo "[e2e-local] env ready (service key: ${SUPABASE_SERVICE_ROLE_KEY:+set})"
 
 cd pmo-portal
 
-# E2E_SERVER=build (CI parity; the test box's default): pre-build OUTSIDE Playwright's 120 s webServer
-# window. On a loaded box the vite build itself does not fit in that window (three box runs died there
-# on 2 Dec before any test ran), so build first — the webServer command (playwright.config.ts) still
-# runs e2e-build-cache.sh, and E2E_BUILD_CACHE=1 opens that script's CI-only cache gate so the same
-# commit/env/.env.local hashes to the same key: the webServer finds the cache and only starts
-# `vite preview`. A cache miss here would degrade to today's in-window rebuild; CI is untouched (it
-# never runs this script, and CI=true keeps the cache gate open there regardless of this variable).
-if [ "${E2E_SERVER:-}" = build ]; then
-  export E2E_BUILD_CACHE=1
-  echo "[e2e-local] E2E_SERVER=build: pre-building dist before Playwright (webServer then only serves)"
-  bash "$REPO/scripts/e2e-build-cache.sh" dist
-  if [ "${E2E_CONSENT_LANE:-0}" = 1 ]; then
-    # Same build-time analytics env the consent webServer bakes in (playwright.config.ts, build-time
-    # import.meta.env substitution). The cache key hashes VITE_* — if these drift from the config,
-    # the webServer cache-misses and rebuilds (slow, never wrong), so keep the two in step.
-    echo "[e2e-local] pre-building dist-consent with the consent webServer's baked analytics env"
-    VITE_ANALYTICS_ENABLED=true VITE_POSTHOG_KEY=phc_e2econsentlanefakekey00000 VITE_POSTHOG_HOST=https://ph-e2e.invalid \
-      bash "$REPO/scripts/e2e-build-cache.sh" dist-consent
-  fi
-fi
 # #1862: keep :3000 (local GoTrue only allows redirects to localhost:3000, so auth-email journeys such as
 # the password reset need it) and fall back to a free port only when another worktree's server holds it.
 # A caller-pinned E2E_PORT / E2E_CONSENT_PORT wins. playwright.config.ts reads both; CI never runs this
@@ -182,6 +162,28 @@ case " $* " in
   *consent*|*AC-CON-*|*AC-VISUAL-CHECKBOX*) export E2E_CONSENT_LANE=1 ;;
   *) export E2E_CONSENT_LANE=0 ;;
 esac
+
+# E2E_SERVER=build (CI parity; the test box's default): pre-build OUTSIDE Playwright's 120 s webServer
+# window. On a loaded box the vite build itself does not fit in that window (three box runs died there
+# on 2 Dec before any test ran), so build first — the webServer command (playwright.config.ts) still
+# runs e2e-build-cache.sh, and E2E_BUILD_CACHE=1 opens that script's CI-only cache gate so the same
+# commit/env/.env.local hashes to the same key: the webServer finds the cache and only starts
+# `vite preview`. A cache miss here would degrade to today's in-window rebuild; CI is untouched (it
+# never runs this script, and CI=true keeps the cache gate open there regardless of this variable).
+# Placed AFTER the consent-lane decision above so a consent-lane run also pre-builds dist-consent.
+if [ "${E2E_SERVER:-}" = build ]; then
+  export E2E_BUILD_CACHE=1
+  echo "[e2e-local] E2E_SERVER=build: pre-building dist before Playwright (webServer then only serves)"
+  bash "$REPO/scripts/e2e-build-cache.sh" dist
+  if [ "$E2E_CONSENT_LANE" = 1 ]; then
+    # Same build-time analytics env the consent webServer bakes in (playwright.config.ts, build-time
+    # import.meta.env substitution). The cache key hashes VITE_* — if these drift from the config,
+    # the webServer cache-misses and rebuilds (slow, never wrong), so keep the two in step.
+    echo "[e2e-local] pre-building dist-consent with the consent webServer's baked analytics env"
+    VITE_ANALYTICS_ENABLED=true VITE_POSTHOG_KEY=phc_e2econsentlanefakekey00000 VITE_POSTHOG_HOST=https://ph-e2e.invalid \
+      bash "$REPO/scripts/e2e-build-cache.sh" dist-consent
+  fi
+fi
 # Playwright CLEARS its outputDir at the start of every invocation, so two phases sharing the config
 # default (`os.tmpdir()/pmo-portal-test-results`, playwright.config.ts) delete each other's evidence:
 # phase 2 used to wipe phase 1's traces/videos/error-context, and a red chromium spec could no longer
