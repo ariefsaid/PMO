@@ -2,7 +2,8 @@ import { getNumberLocale } from "@/src/lib/locale/activeLocale";
 import React, { memo, useMemo, useRef } from 'react';
 import { rowContentKey, useLiveRowProps } from './useLiveRowProps';
 import { RowOpenControl } from './RowOpenControl';
-import type { Table, Row as TableRow } from '@tanstack/react-table';
+import type { Table } from '@tanstack/react-table';
+import type { DataTableFeatures, GridRow, TableRow } from './DataTableShared';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { Icon } from './icons';
@@ -566,7 +567,7 @@ const DataTableTableBody = memo(DataTableTableBodyInner, tableBodyPropsEqual) as
 
 export interface DataTableDesktopProps<Row> {
   columns: Column<Row>[];
-  table: Table<Row>;
+  table: Table<DataTableFeatures, GridRow<Row>>;
   groupedRows: GroupedRowEntry<Row>[];
   collapsedGroups: Set<string>;
   groupToggle: (key: string, count: number) => React.ReactNode;
@@ -811,12 +812,12 @@ export function DataTableDesktop<Row>({
                           const startWidth = header.getSize();
                           // TanStack resize pattern (#2102): flag the drag so the memoised body
                           // freezes; widths still paint live through the <table> CSS variables.
-                          table.setColumnSizingInfo((info) => ({ ...info, isResizingColumn: header.column.id }));
+                          table.setColumnResizing((info) => ({ ...info, isResizingColumn: header.column.id }));
                           const resize = (clientX: number) => table.setColumnSizing((sizing) => ({ ...sizing, [header.column.id]: Math.min(max, Math.max(min, startWidth + clientX - startX)) }));
                           // ONE end path for every gesture-terminal signal (#2102 C1): clear the
                           // freeze and write widths once, even when the mouseup never arrives.
                           beginResizeGesture<MouseEvent>('mousemove', (moveEvent) => resize(moveEvent.clientX), () => {
-                            table.setColumnSizingInfo((info) => ({ ...info, isResizingColumn: false }));
+                            table.setColumnResizing((info) => ({ ...info, isResizingColumn: false }));
                             // One persisted write per gesture, here on release — never per move.
                             persistColumnSizing();
                           });
@@ -825,12 +826,12 @@ export function DataTableDesktop<Row>({
                           const startX = event.touches[0]?.clientX;
                           if (startX === undefined) return;
                           const startWidth = header.getSize();
-                          table.setColumnSizingInfo((info) => ({ ...info, isResizingColumn: header.column.id }));
+                          table.setColumnResizing((info) => ({ ...info, isResizingColumn: header.column.id }));
                           beginResizeGesture<TouchEvent>('touchmove', (moveEvent) => {
                             const clientX = moveEvent.touches[0]?.clientX;
                             if (clientX !== undefined) table.setColumnSizing((sizing) => ({ ...sizing, [header.column.id]: Math.min(max, Math.max(min, startWidth + clientX - startX)) }));
                           }, () => {
-                            table.setColumnSizingInfo((info) => ({ ...info, isResizingColumn: false }));
+                            table.setColumnResizing((info) => ({ ...info, isResizingColumn: false }));
                             // One persisted write per gesture, here on release — never per move.
                             persistColumnSizing();
                           });

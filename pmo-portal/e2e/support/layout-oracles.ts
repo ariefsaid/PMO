@@ -582,14 +582,15 @@ export async function assertProjectsTableLayout(page: Page) {
   for (const width of [1440] as const) {
     await page.setViewportSize({ width, height: 900 });
     const headerBox = await projectHeader.boundingBox();
-    const indicator = handle.locator('.datatable-resize-indicator');
-    const indicatorBox = await indicator.boundingBox();
+    // The resize handle's hit area reaches the column's right edge (its own drawing is the library's).
+    const handleBox = await handle.boundingBox();
     expect(headerBox).not.toBeNull();
-    expect(indicatorBox).not.toBeNull();
-    expect(indicatorBox!.width).toBe(2);
-    expect(Math.abs(indicatorBox!.x + indicatorBox!.width / 2 - (headerBox!.x + headerBox!.width))).toBeLessThanOrEqual(1);
+    expect(handleBox).not.toBeNull();
+    const edge = headerBox!.x + headerBox!.width;
+    expect(handleBox!.x).toBeLessThanOrEqual(edge);
+    expect(handleBox!.x + handleBox!.width).toBeGreaterThanOrEqual(edge - 1);
     await projectHeader.hover();
-    await expect.poll(() => handle.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
+    await expect(handle).toBeVisible();
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   const projectCell = scroller.locator('tbody tr').first().locator('td').first();

@@ -14,7 +14,27 @@
     "export": "Ekspor",
     "exportImport": "Ekspor & impor",
     "options": "Opsi",
-    "summary": "Ringkasan"
+    "summary": "Ringkasan",
+    "grid": {
+      "sortAscending": "Urutkan naik",
+      "sortDescending": "Urutkan turun",
+      "pinColumnStart": "Sematkan ke kiri",
+      "pinColumnEnd": "Sematkan ke kanan",
+      "moveColumnStart": "Pindah ke kiri",
+      "moveColumnEnd": "Pindah ke kanan",
+      "columnsMenu": "Kolom",
+      "unpinColumn": "Lepas sematan kolom {{column}}",
+      "toggleColumns": "Tampilkan atau sembunyikan kolom",
+      "selectRow": "Pilih baris",
+      "selectAll": "Pilih semua",
+      "expandRow": "Buka grup",
+      "collapseRow": "Tutup grup",
+      "loading": "Memuat…",
+      "empty": "Belum ada data",
+      "allRowsLoaded": "Semua data sudah dimuat",
+      "rowActions": "Tindakan baris",
+      "resizeColumn": "Ubah lebar kolom {{column}}"
+    }
   },
   "listPage": {
     "groupBy": "Kelompokkan berdasarkan",

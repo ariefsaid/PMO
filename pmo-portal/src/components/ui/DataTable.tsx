@@ -1,6 +1,7 @@
 import React, { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PaginationFooter, type PaginationState } from './PaginationFooter';
-import { getCoreRowModel, useReactTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
+import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
+import { dataTableFeatures, type DataTableFeatures, type GridRow } from './dataTableFeatures';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { ListState } from './ListState';
@@ -14,6 +15,7 @@ import {
   columnMaxSize,
   columnDefaultSize,
 } from './useTableColumnSizing';
+import { DataTableGrid } from './DataTableGrid';
 import { DataTableDesktop } from './DataTableDesktop';
 import { DataTableMobile } from './DataTableMobile';
 import { dropBlankColumns } from './dataTableColumns';
@@ -155,6 +157,14 @@ interface DataTablePropsBase<Row> {
   selectedKey?: string;
   sort?: SortState;
   onSort?: (key: string) => void;
+  /** Sets the sort exactly (the grid engine's header menu picks a direction). Falls back to `onSort`. */
+  onSortChange?: (next: SortState | undefined) => void;
+  /**
+   * Desktop body engine. `table` (default) is the hand-built table; `grid` is the vendored library
+   * data grid (header menus, resize, pinned identity column, sticky header, density). Phone cards,
+   * list states and the pager are the same for both.
+   */
+  engine?: 'table' | 'grid';
   /** Enable built-in client-side sorting when `onSort` is not provided (default `true`). */
   sortable?: boolean;
   /** Initial sort state for built-in uncontrolled sorting. */
@@ -278,6 +288,8 @@ export function DataTable<Row>({
   selectedKey,
   sort,
   onSort,
+  onSortChange,
+  engine = 'table',
   sortable = true,
   defaultSort,
   hiddenColumns: controlledHiddenColumns,
@@ -333,6 +345,8 @@ export function DataTable<Row>({
     ? onSort
     : (key: string) => setInternalSort((current) => cycleSort(current, key));
 
+  const setSortExact = onSortChange
+    ?? (isControlledSort ? (next: SortState | undefined) => { const key = next?.key ?? activeSort?.key; if (key) onSort?.(key); } : setInternalSort);
   const displayRows = useMemo(
     () => (isControlledSort || !activeSort ? rows : sortTableRows(rows, allColumns, activeSort)),
     [isControlledSort, activeSort, rows, allColumns],
@@ -384,7 +398,7 @@ export function DataTable<Row>({
   useLayoutEffect(() => {
     if (!isDesktop) onOverflowChange?.(false);
   }, [isDesktop, onOverflowChange]);
-  const tableColumns = useMemo<ColumnDef<Row>[]>(() => columns.map((column) => {
+  const tableColumns = useMemo<ColumnDef<DataTableFeatures, GridRow<Row>>[]>(() => columns.map((column) => {
     return {
       id: column.key,
       accessorFn: (row) => row,
@@ -410,13 +424,12 @@ export function DataTable<Row>({
     }
     selection.onChange(nextIds);
   };
-  const table = useReactTable({
-    data: displayRows,
+  const table = useTable<DataTableFeatures, GridRow<Row>>({
+    features: dataTableFeatures,
+    data: displayRows as GridRow<Row>[],
     columns: tableColumns,
     getRowId: (_row, index) => currentRowIds[index] ?? String(index),
-    getCoreRowModel: getCoreRowModel(),
     manualSorting: true,
-    columnResizeMode: 'onChange',
     enableColumnResizing: isDesktop,
     enableRowSelection: Boolean(selection),
     state: {
@@ -431,7 +444,7 @@ export function DataTable<Row>({
   // True only between a pointer resize's down and up (#2102): the body freezes while the
   // drag moves (widths travel via CSS variables on <table>), so per-move renders touch the
   // ~10 header cells and never the 200×N body cells.
-  const isResizingColumn = Boolean(table.getState().columnSizingInfo.isResizingColumn);
+  const isResizingColumn = Boolean(table.state.columnResizing.isResizingColumn);
   const toggleGroup = (group: string) => setCollapsedGroups((current) => {
     const next = new Set(current);
     if (next.has(group)) next.delete(group);
@@ -523,7 +536,30 @@ export function DataTable<Row>({
           <ColumnChooser {...internalVisibility.columnsConfig} />
         </div>
       )}
-      {isDesktop ? (
+      {isDesktop && engine === 'grid' ? (
+        <DataTableGrid
+          // The grid reads its open groups when it mounts; a new set of groups mounts it afresh.
+          key={groupBy ? `groups:${[...new Set(displayRows.map(groupBy))].join('|')}` : 'flat'}
+          columns={columns}
+          rows={displayRows}
+          rowIds={currentRowIds}
+          groupBy={groupBy}
+          groupOrder={groupOrder}
+          groupLabel={groupLabel}
+          onActivate={onActivate}
+          accessibleRowLabel={accessibleRowLabel}
+          rowHref={rowHref}
+          rowTarget={rowTarget}
+          rowMenu={rowMenu}
+          sort={activeSort}
+          onSortChange={setSortExact}
+          sortableColumn={(column) => isColumnSortable(column, isControlledSort, sortable)}
+          columnSizing={columnSizing}
+          onColumnSizingChange={onColumnSizingChange}
+          persistColumnSizing={persistColumnSizing}
+          emptyMessage={listStateNode}
+        />
+      ) : isDesktop ? (
         <DataTableDesktop
           columns={columns}
           table={table}

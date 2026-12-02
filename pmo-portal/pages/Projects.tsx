@@ -6,6 +6,8 @@ import { ProjectsFinding } from './projects/ProjectsFinding';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ListPage,
+  ListBody,
+  CardGrid,
   ListState,
   DataTable,
   FigureScope,
@@ -14,7 +16,6 @@ import {
   Button,
   Icon,
   useToast,
-  cn,
   cycleSort,
   sortTableRows,
   useColumnVisibility,
@@ -44,7 +45,7 @@ import { readProjectExportData } from './projects/projectExportData';
 const ProjectsHiddenFigures: React.FC<{ reason: string | null; setupLink?: { to: string; label: string } }> = ({ reason, setupLink }) => {
   const { t } = useTranslation();
   useFigureReport(reason ? [{ label: t('projects:columns.spent', 'Spent'), reason, link: setupLink }] : []);
-  return <FigureHiddenLine className="mb-2 text-control text-muted-foreground" />;
+  return <FigureHiddenLine />;
 };
 
 /**
@@ -312,7 +313,28 @@ const Projects: React.FC = () => {
       paginationShown={view === 'cards' ? pageRows.length : undefined}
       {...toolbar}
     >
-      {/* Body */}
+      <ListBody
+        data-testid={view === 'table' ? 'projects-table-container' : undefined}
+        onPointerOver={view === 'table' ? (e) => {
+          const tr = (e.target as HTMLElement).closest('tr');
+          if (tr?.id) prefetchProject(tr.id);
+        } : undefined}
+        onFocusCapture={view === 'table' ? (e) => {
+          const tr = (e.target as HTMLElement).closest('tr');
+          if (tr?.id) prefetchProject(tr.id);
+        } : undefined}
+        notes={view === 'table' && (
+          <>
+            <FigureScope>
+              <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
+            </FigureScope>
+            {sharedBasis && canViewMoney && <p>{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
+            {sharedManager && <p>{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
+          </>
+        )}
+        footnote={view === 'table' && absenceNote && displayFiltered.length > 0 && <p data-testid="projects-absence-note">{absenceNote}</p>}
+        after={<WorkInHandSummary testId="projects-work-in-hand" />}
+      >
       {projectScopeRead && tasksError && (
         <ListState variant="error" title={t('projectDetail.tasks.errorTitle', "Couldn't load tasks")} onRetry={() => void refetchTasks()} />
       )}
@@ -351,22 +373,6 @@ const Projects: React.FC = () => {
           }}
         />
       ) : view === 'table' ? (
-        <div
-          data-testid="projects-table-container"
-          onPointerOver={(e) => {
-            const tr = (e.target as HTMLElement).closest('tr');
-            if (tr?.id) prefetchProject(tr.id);
-          }}
-          onFocusCapture={(e) => {
-            const tr = (e.target as HTMLElement).closest('tr');
-            if (tr?.id) prefetchProject(tr.id);
-          }}
-        >
-          <FigureScope>
-            <ProjectsHiddenFigures reason={actualHiddenReason} setupLink={canManageAccounting ? { to: '/administration/accounting#budget-account-map', label: t('projects:coverage.setUp', 'Set up') } : undefined} />
-          </FigureScope>
-          {sharedBasis && canViewMoney && <p className="mb-2 text-control text-muted-foreground md:hidden">{t('projects:contractBasisNote', 'Contract amounts are {{basis}}.', { basis: sharedBasis })}</p>}
-          {sharedManager && <p className="mb-2 text-control text-muted-foreground">{t('projects:sharedManagerNote', 'Project manager: {{name}}', { name: sharedManager })}</p>}
           <DataTable<ProjectWithRefs>
             rows={tableShellLoading ? [] : pageRows}
             total={displayFiltered.length}
@@ -376,8 +382,8 @@ const Projects: React.FC = () => {
             groupBy={groupByFn}
             sort={sort}
             onSort={handleSort}
-            // A shared contract basis hangs under its header: the head row makes room for that second line.
-            className={cn('[--table-row-min-height:40px]', sharedBasis && canViewMoney && '[--table-head-height:64px]')}
+            onSortChange={setSort}
+            engine="grid"
             compactRows
             mobileCardTitle={mobileCardTitle}
             mobileCardDetails={mobileCardDetails}
@@ -392,10 +398,6 @@ const Projects: React.FC = () => {
             emptySub={emptyState.sub}
             emptyAction={emptyState.action}
           />
-          {absenceNote && displayFiltered.length > 0 && (
-            <p data-testid="projects-absence-note" className="mt-2 text-control text-muted-foreground">{absenceNote}</p>
-          )}
-        </div>
       ) : displayFiltered.length === 0 && !secondaryReadUnavailable ? (
         <ListState
           variant="empty"
@@ -405,10 +407,7 @@ const Projects: React.FC = () => {
           action={emptyState.action}
         />
       ) : (
-        <div
-          className="grid gap-3.5"
-          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}
-        >
+        <CardGrid>
           {pageRows.map((p) => (
             <div
               key={p.id}
@@ -426,7 +425,7 @@ const Projects: React.FC = () => {
               />
             </div>
           ))}
-        </div>
+        </CardGrid>
       )}
 
       <ProjectListActions
@@ -446,8 +445,7 @@ const Projects: React.FC = () => {
           toast(headline, detail, 'warning');
         }}
       />
-      {/* M8: Work in hand value and capacity-based months under Projects for eligible roles. */}
-      <WorkInHandSummary testId="projects-work-in-hand" className="mt-6 [--panel-inset:var(--table-cell-inset)]" />
+      </ListBody>
     </ListPage>
   );
 };
