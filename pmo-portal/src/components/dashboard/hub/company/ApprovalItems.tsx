@@ -11,13 +11,15 @@ export const ApprovalItems: React.FC<{
   limit?: number;
   /** Kinds still loading, each one row ("Purchases: Loading…"). */
   pendingLabels?: string[];
-}> = ({ entries = [], limit = 4, pendingLabels = [] }) => {
+  /** The organisation's currency: an amount in another one is named by its code. */
+  home?: string;
+}> = ({ entries = [], limit = 4, pendingLabels = [], home }) => {
   const { t } = useTranslation('dashboard');
   const translate = (key: string, fallback: string, options?: Record<string, unknown>) => t(key, { defaultValue: fallback, ...(options ?? {}) });
   return (
     <>
       {entries.slice(0, limit).map((entry) => {
-        const item = approvalItem(entry, translate);
+        const item = approvalItem(entry, translate, undefined, home);
         const waited = item.days === null ? null : item.days === 0 ? t('home.waitingSinceToday', 'waiting since today')
           : t('home.waitingDays', { count: item.days, defaultValue_one: 'waiting {{count}} day', defaultValue_other: 'waiting {{count}} days' });
         return (

@@ -185,11 +185,11 @@ export const PurchasingCard: React.FC<{ counts: Array<{ status: ProcurementStage
       {empty
         ? <p className="text-control text-muted-foreground">{t('dashboard:hub.company.noPurchases', 'No procurements to show')}</p>
         : (
-          <ol aria-label={`${title}. ${PROCUREMENT_STAGES.map((stage) => `${stageName(stage)} ${countOf(stage)}`).join(', ')}`} className="-mt-1 grid list-none grid-cols-2 gap-x-[var(--space-panel-gap)] p-0">
+          <ol aria-label={`${title}. ${PROCUREMENT_STAGES.map((stage) => `${stageName(stage)} ${countOf(stage)}`).join(', ')}`} className="-mt-1 grid flex-1 auto-rows-fr list-none grid-cols-2 gap-x-[var(--space-panel-gap)] p-0">
             {PROCUREMENT_STAGES.map((stage) => (
               <li key={stage} className="min-w-0 border-b border-border [&:nth-last-child(-n+2)]:border-b-0">
                 <Link to={`/procurement?stage=${stage.toLowerCase()}`} aria-label={`${stageName(stage)}: ${countOf(stage)}`}
-                  className="flex min-h-11 items-center justify-between gap-2 text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  className="flex h-full min-h-11 items-center justify-between gap-2 text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                   <span className="min-w-0 text-control">{stageName(stage)}</span>
                   <span className="text-metric font-semibold tabular">{countOf(stage)}</span>
                 </Link>

@@ -64,6 +64,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('WorkInHandSummary (M8)', () => {
+  it('on the home writes money in the compact form of the figures beside it, naming another currency by its code, with the exact amount kept', () => {
+    setData([row('c1', 'IDR', '25000000.00')], null);
+    render(<MemoryRouter><WorkInHandSummary compactFor="USD" /></MemoryRouter>);
+    const value = within(screen.getByTestId('work-in-hand-summary-value')).getByText(/IDR/);
+    expect(value).toHaveTextContent(/^IDR\s?25M$/);
+    expect(value).toHaveAttribute('title', expect.stringMatching(/25,000,000/));
+  });
+
   it('AC-M8-005 shows org-currency value, months divided by capacity, and other currencies labelled as not included in months', () => {
     setData([row('c1', 'IDR', '25000000.00'), row('c2', 'USD', '900000.00')], '2500000.00');
     render(<MemoryRouter><WorkInHandSummary /></MemoryRouter>);

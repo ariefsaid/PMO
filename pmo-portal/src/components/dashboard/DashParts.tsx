@@ -62,7 +62,12 @@ export const WaitsOnYou: React.FC<{
   band?: boolean;
   /** Rows the loading and failed states hold, so the panel keeps its filled height (default 3). */
   skeletonRows?: number;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain: _plain = false, count, linkCount, band = false, skeletonRows = 3 }) => {
+  /**
+   * The screen's lead block (the company home): the total is the card's key figure, and on a wide screen the lead
+   * items (the approvals themselves) sit in one column beside the other waiting kinds.
+   */
+  hero?: boolean;
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId = 'waits-on-you', lead, actions, className, plain: _plain = false, count, linkCount, band = false, skeletonRows = 3, hero = false }) => {
   const badge = count && count !== linkCount ? count : undefined;
   const { t } = useTranslation('dashboard');
   const held = band ? 1 : skeletonRows;
@@ -75,14 +80,20 @@ export const WaitsOnYou: React.FC<{
         <span className="inline-flex flex-col items-start gap-y-1">
           <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
           {/* Every item waiting (each approval, each invoice in a row), so it says "in all"; the header link and the summary count approvals alone. */}
-          {badge ? <span data-testid="waits-count" className="inline-grid whitespace-nowrap min-w-6 place-items-start bg-waiting-surface align-middle text-control font-medium leading-6 text-warning-foreground tabular">{t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })}</span> : null}
+          {badge ? <WaitsTotal hero={hero} count={badge} text={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : null}
         </span>
       </CardHead>
       <div className="flex flex-1 flex-col px-[var(--panel-inset)] pb-1">
         {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} className={bandHold} />
           : error && rows.length === 0 && !lead ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
             : rows.length === 0 && !lead ? <p className="py-2.5 text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>
-              : (
+              : hero ? (
+                // Two columns read row by row, so both end within one row of each other whatever the mix of items.
+                <ul className="grid gap-x-[var(--space-panel-gap)] min-[900px]:grid-cols-2 [&>li]:border-t [&>li]:border-border [&>li:first-child]:border-t-0 min-[900px]:[&>li:nth-child(2)]:border-t-0">
+                  {lead}
+                  {rows.map((row) => <WaitItem key={row.id} row={row} />)}
+                </ul>
+              ) : (
                 <ul className={cn('divide-y divide-border', band && 'min-[900px]:grid min-[900px]:grid-flow-col min-[900px]:auto-cols-fr min-[900px]:divide-x min-[900px]:divide-y-0 min-[900px]:pb-3')}>
                   {lead}
                   {rows.map((row) => <WaitItem key={row.id} row={row} band={band} />)}
@@ -93,6 +104,19 @@ export const WaitsOnYou: React.FC<{
           : pending && !lead ? <ListState variant="loading" shape="items" rows={1} /> : null)}
       </div>
     </Card>
+  );
+};
+
+/** The waiting total: a quiet line, or (hero) the number as the card's key figure with its words beside it. */
+const WaitsTotal: React.FC<{ hero: boolean; count: number; text: string }> = ({ hero, count, text }) => {
+  const base = 'whitespace-nowrap text-warning-foreground tabular';
+  if (!hero) return <span data-testid="waits-count" className={cn(base, 'inline-grid min-w-6 place-items-start bg-waiting-surface align-middle text-control font-medium leading-6')}>{text}</span>;
+  // The words keep their language's order around the number ("12 items in all", "Total 12 item").
+  const [before, ...after] = text.split(String(count));
+  return (
+    <span data-testid="waits-count" className={cn(base, 'inline-block text-control font-medium')}>
+      {before}<span className="text-metric font-semibold leading-none">{count}</span>{after.join(String(count))}
+    </span>
   );
 };
 
@@ -151,7 +175,8 @@ export const DashboardWaitsOnYou: React.FC<{
   /** Colour only counts that are overdue (red); every other count, waiting ones included, reads neutral. */
   overdueOnly?: boolean;
   skeletonRows?: number;
-}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows }) => {
+  hero?: boolean;
+}> = ({ rows, pending = false, error = false, onRetry, title, emptyLabel, testId, lead, actions, className, plain, count, linkCount, band, overdueOnly = false, skeletonRows, hero = false }) => {
   const { t } = useTranslation('dashboard');
   const tasks = useMyTasks();
   const today = useOrgToday();
@@ -198,6 +223,7 @@ export const DashboardWaitsOnYou: React.FC<{
       onRetry={retry}
       title={title}
       emptyLabel={emptyLabel}
+      hero={hero}
       testId={testId}
       lead={lead}
       actions={actions}

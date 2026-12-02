@@ -270,6 +270,14 @@ describe('CompanyDashboard work orders entry (JOB-NAV-WO, Defect 4)', () => {
       expect(within(tile).getByText('No open work orders')).toBeInTheDocument();
     });
 
+    it('with no open work order the home keeps one quiet line, not a card: its title, the absence and the way in', () => {
+      h.workOrders.data = [];
+      renderDashboard('Executive');
+      const tile = screen.getByTestId('work-orders-tile');
+      expect(within(tile).getByRole('heading', { level: 2 })).toBeInTheDocument();
+      expect(within(tile).getByRole('link', { name: /See all/ })).toHaveAttribute('href', '/work-orders');
+    });
+
     it('renders loading state when work orders query is pending', () => {
       h.workOrders = {
         data: undefined,

@@ -138,5 +138,17 @@ export const SubPanel: React.FC<React.HTMLAttributes<HTMLDivElement> & { holdsAc
 
 /** Equal columns inside a card body: two from 900px (`two`), else one; blocks 16px apart, columns one gutter apart. */
 export const Columns: React.FC<React.HTMLAttributes<HTMLDivElement> & { two?: boolean }> = ({ two = true, className, ...rest }) => (
-  <div className={cn('grid min-w-0 gap-x-[var(--space-panel-gap)] gap-y-[var(--space-group)] [&>*]:min-w-0', two && 'min-[900px]:grid-cols-2', className)} {...rest} />
+  <div className={cn('grid min-w-0 gap-x-[var(--space-panel-gap)] gap-y-[var(--space-group)] [&>*]:min-w-0', two && 'min-[900px]:grid-cols-2 min-[900px]:[&>:only-child]:col-span-2', className)} {...rest} />
+);
+
+/**
+ * A block with nothing to show, kept as one quiet line on the canvas instead of a card: its title, what is absent,
+ * and the way in. It weighs less than the blocks with content around it, and keeps its heading for screen readers.
+ */
+export const QuietLine: React.FC<{ title: React.ReactNode; note: React.ReactNode; action?: React.ReactNode }> = ({ title, note, action }) => (
+  <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border pt-[var(--space-group)]">
+    <h2 className="text-control font-semibold text-foreground">{title}</h2>
+    <p className="text-control text-muted-foreground">{note}</p>
+    {action != null && <div className="ml-auto">{action}</div>}
+  </div>
 );

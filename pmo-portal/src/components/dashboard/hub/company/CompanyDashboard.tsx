@@ -472,9 +472,9 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     const pendingKinds = (needs.approvalsPendingKinds ?? []).map((kind) => scopeLabelText(kind, (key, fallback) => t(key, fallback)));
     const waits = (
-      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits}
+      <DashboardWaitsOnYou hero plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
-        lead={availableApprovals?.length || pendingKinds.length ? <ApprovalItems entries={availableApprovals ?? []} pendingLabels={pendingKinds} /> : undefined}
+        lead={availableApprovals?.length || pendingKinds.length ? <ApprovalItems entries={availableApprovals ?? []} pendingLabels={pendingKinds} home={orgCurrency} /> : undefined}
         actions={!needs.approvalsPending && !needs.approvalsError && approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
     );
     const purchasing = <PurchasingCard counts={stageCounts} stageName={stageName} pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry} />;
@@ -498,8 +498,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const portfolio = managementViewsEnabled
       ? <ProjectPortfolioTable rows={portfolioRows} pending={portfolioPending} error={portfolioError} retry={retryPortfolio} />
       : null;
-    const workOrders = <WorkOrdersTile enabled={near(workOrdersNear)} />;
-    const workInHand = <WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} />;
+    const workOrders = <WorkOrdersTile quietWhenEmpty enabled={near(workOrdersNear)} />;
+    const workInHand = <WorkInHandSummary compactFor={orgCurrency} testId="dashboard-work-in-hand" enabled={near(workInHandNear)} />;
     return (
       <FigureScope>
         <UncheckedReport count={unchecked} />
@@ -517,32 +517,31 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           </Stack>
           {/* One 12-column grid; below 900px one column, ordered: waits, health, figures, owed, billing, then the rest. */}
           <DashboardGrid data-testid="home-grid">
-            <GridCell span="half" stack fill phoneContents>
-              <GridCell phoneOrder={1}>{waits}</GridCell>
-              <GridCell phoneOrder={4} fill>{owedCard}</GridCell>
-            </GridCell>
+            {/* The lead block answers "what needs me now": the whole width, the waiting total as its figure. */}
+            <GridCell phoneOrder={1}>{waits}</GridCell>
+            {/* "Is the portfolio healthy": project health beside the money position; both columns end on content. */}
             <GridCell span="half" fill phoneOrder={2}>{healthCard}</GridCell>
+            <GridCell span="half" stack fill phoneContents>
+              <GridCell phoneOrder={4}>{owedCard}</GridCell>
+              {/* The column's last card takes the row's remaining height: purchasing's four stage figures fill it as a grid. */}
+              <GridCell ref={workInHandRef} phoneOrder={7} fill={finance}>{workInHand}</GridCell>
+              {!finance && <GridCell phoneOrder={8} fill>{purchasing}</GridCell>}
+            </GridCell>
             <GridCell ref={bandRef} phoneOrder={3}>{band}</GridCell>
             <GridCell ref={billingRef} phoneOrder={5}>{billingCard}</GridCell>
             {finance ? (
               <>
                 <GridCell phoneOrder={6}>{overdueCard}</GridCell>
                 <GridCell ref={readyRef} phoneOrder={7}>{readyCard}</GridCell>
-                <GridCell ref={workOrdersRef} span="half" fill phoneOrder={8}>{workOrders}</GridCell>
-                <GridCell ref={workInHandRef} span="half" fill phoneOrder={9}>{workInHand}</GridCell>
               </>
             ) : (
-              <>
-                {/* Sales as one full-width band; purchasing and work orders share the row under it. */}
-                <GridCell ref={salesRef} phoneOrder={6}>
-                  <SalesOverviewCard wide readsEnabled={salesReads} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
-                    aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} enabled={salesReads} />} />
-                </GridCell>
-                <GridCell span="half" fill phoneOrder={7}>{purchasing}</GridCell>
-                <GridCell ref={workOrdersRef} span="half" fill phoneOrder={8}>{workOrders}</GridCell>
-                <GridCell ref={workInHandRef} phoneOrder={9}>{workInHand}</GridCell>
-              </>
+              <GridCell ref={salesRef} phoneOrder={6}>
+                <SalesOverviewCard wide readsEnabled={salesReads} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
+                  aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} enabled={salesReads} />} />
+              </GridCell>
             )}
+            {/* Open work orders: a list when there are some, one quiet line when there are none. */}
+            <GridCell ref={workOrdersRef} phoneOrder={9}>{workOrders}</GridCell>
             {portfolio && <GridCell ref={portfolioRef} phoneOrder={10}>{portfolio}</GridCell>}
             {finance && <GridCell phoneOrder={11}><Analysis title={t('home.analysis', 'Analysis')}><FinanceAnalysis /></Analysis></GridCell>}
           </DashboardGrid>
