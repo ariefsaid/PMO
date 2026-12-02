@@ -87,8 +87,9 @@ export interface KPITileProps {
   className?: string;
 }
 
-/** Inside a KPIRow the tiles become cells of one joined strip: no own frame, no decorative icon tile. */
+/** Inside a KPIRow the tiles become the library's stat cards: each its own bordered surface, equal height, caption pinned to a shared foot line. */
 /** The tile's one caption: a single truncated line, or (wrap) shown whole. */
+/** An equivalent (amount and rate phrase together) never breaks inside. */
 const UNBREAKABLE = /(≈ IDR [\d.,]+ \([^)]*\)|≈ IDR [\d.,]+|\([^)]*\))/;
 const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; action?: { to: string; label: string } }> = ({ children, wrap, note, action }) => {
   const tail = (
@@ -100,47 +101,46 @@ const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; actio
   return wrap ? (
     // A phone has no hover: a caption that carries a fact is shown whole, never cut to a title.
     // An equivalent (amount and rate phrase together) is one unbreakable unit: a line may break before or after it, never inside it.
-    <div className="mt-auto break-words text-control text-muted-foreground">
+    <div className="break-words text-control text-muted-foreground">
       {children.split(UNBREAKABLE).map((part, i) => UNBREAKABLE.test(part) ? <span key={i} className="whitespace-nowrap">{part}</span> : part)}
       {tail}
     </div>
   ) : (
-    <div className="mt-auto truncate text-control text-muted-foreground" title={children}>{children}{tail}</div>
+    <div className="truncate text-control text-muted-foreground" title={children}>{children}{tail}</div>
   );
 };
 
-/** Inside a row: 'tile' (its own 16px inset) or 'panel' (the panels' inset, figures on shared rows). */
-const KPIRowContext = React.createContext<false | 'tile' | 'panel'>(false);
-/** A tile in a panel-inset row lays label, figure and caption on the row's shared lines from 900px up. */
-export const PANEL_TILE_LINES = 'min-[900px]:row-span-3 min-[900px]:grid min-[900px]:grid-rows-subgrid min-[900px]:gap-y-2.5';
+/** The tile's caption line under its full-width hairline, pinned to the tile's foot so a band's captions end together. */
+const CaptionFoot: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="-mx-4 mt-auto border-t border-border px-4 pt-2.5">{children}</div>
+);
+
+/** Inside a row the tile is a framed stat card like its siblings; standalone it keeps the same frame. */
+const KPIRowContext = React.createContext<boolean>(false);
 
 export interface KPIRowProps {
   children: React.ReactNode;
-  /** Column classes for the strip, e.g. `grid-cols-2 lg:grid-cols-4`. */
+  /** Column classes for the band, e.g. `grid-cols-2 min-[900px]:grid-flow-col min-[900px]:auto-cols-fr`. */
   className?: string;
   'aria-label'?: string;
-  /**
-   * Tiles take the panels' inset, so a strip above panels shares their left edge; from 900px each tile's label,
-   * figure and caption sit on lines shared across the row (a label that wraps never drops its figure).
-   */
+  /** @deprecated Tiles are the library's own framed stat cards now; kept so callers pass it unnoticed. */
   panelInset?: boolean;
 }
 
 /**
- * One figure row: tiles share a single bordered frame split by hairlines (the procurement summary strip),
- * so a row of figures reads as one group rather than a grid of identical cards. A last odd cell spans the
- * row on the two-column phone layout instead of leaving a grey hole.
+ * One figure row: the library's stat band — separate bordered tiles, one gutter, equal heights, captions
+ * pinned to a shared foot line. A last odd cell spans the row on the two-column phone layout instead of
+ * leaving a hole.
  */
-export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false }) => (
+export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel }) => (
   <section
     aria-label={ariaLabel}
     className={cn(
-      'grid min-w-0 gap-px overflow-hidden rounded-lg border border-border bg-border [&>*]:bg-card max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
-      panelInset && 'min-[900px]:grid-rows-[auto_auto_auto]',
+      'grid min-w-0 gap-x-[var(--space-panel-gap)] gap-y-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
       className,
     )}
   >
-    <KPIRowContext.Provider value={panelInset ? 'panel' : 'tile'}>{children}</KPIRowContext.Provider>
+    <KPIRowContext.Provider value>{children}</KPIRowContext.Provider>
   </section>
 );
 
@@ -170,8 +170,7 @@ export function KPITile({
   className,
 }: KPITileProps) {
   const { t } = useTranslation();
-  const row = React.useContext(KPIRowContext);
-  const inRow = row !== false;
+  const inRow = React.useContext(KPIRowContext);
   const caption = captionProp ?? vs ?? delta?.text;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
   const kept = unknownRaw && keepWhenUnknown;
@@ -185,19 +184,16 @@ export function KPITile({
   if (unknown && inScope) return null;
   const isLink = to != null;
   const rootClass = cn(
-    'relative flex min-w-0 flex-col gap-2.5 bg-card pb-3.5 pt-4',
-    row === 'panel' ? cn('px-[var(--panel-inset)]', PANEL_TILE_LINES) : 'px-4',
-    !inRow && 'rounded-lg border border-border',
+    'relative flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-4 pb-3 pt-4',
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
     // so a plain tile reads as a static surface and never promises a click it can't honor
     // (design-review I1: shared hover lift was a false affordance on plain tiles).
-    isLink && (inRow ? 'transition-colors hover:bg-accent/60' : 'transition-shadow hover:shadow-[0_2px_10px_hsl(240_6%_10%/0.06)]'),
+    isLink && 'transition-shadow hover:shadow-[0_2px_10px_hsl(240_6%_10%/0.06)]',
     className
   );
 
   const head = (
-    // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
-    <div className={cn('flex items-center gap-2', inRow && 'min-h-10 items-start', row === 'panel' && 'min-[900px]:self-start')}>
+    <div className="flex items-center gap-2">
       {!inRow && <span
         className={cn(
           'grid size-[30px] shrink-0 place-items-center rounded-lg [&_svg]:size-4',
@@ -232,7 +228,7 @@ export function KPITile({
           aria-label={linkLabel ?? label}
           className={cn('absolute inset-0 z-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', inRow ? 'focus-visible:-outline-offset-2' : 'rounded-lg focus-visible:outline-offset-2')}
         />
-        <div className={cn('relative z-10 flex min-w-0 flex-1 flex-col gap-2.5 pointer-events-none', row === 'panel' && PANEL_TILE_LINES)}>
+        <div className="relative z-10 flex min-w-0 flex-1 flex-col pointer-events-none">
           {head}
           {loading && !error ? (
             <div data-testid="kpi-skeleton" className="skel h-9 w-2/3" />
@@ -247,7 +243,7 @@ export function KPITile({
               <FigureContent value={shownValue} exactValue={exactValue} unavailableReason={shownReason} />
             </div>
           )}
-          {caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
+          {caption && !error && <CaptionFoot><Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption></CaptionFoot>}
         </div>
       </div>
     );
@@ -271,7 +267,7 @@ export function KPITile({
         </div>
       )}
 
-      {caption && !error && <Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption>}
+      {caption && !error && <CaptionFoot><Caption wrap={captionWrap} note={captionNote} action={kept ? hiddenLink : undefined}>{caption}</Caption></CaptionFoot>}
     </div>
   );
 }
@@ -282,13 +278,14 @@ export function KPITile({
  */
 export function KPITileError({ label, caption, onRetry, testId }: { label: string; caption?: string; onRetry: () => void; testId?: string }) {
   const { t } = useTranslation('dashboard');
-  const row = React.useContext(KPIRowContext);
   // The same quiet error line as every other failed panel on the screen (icon, message, Retry inline after it).
   return (
-    <div data-testid={testId} className={cn('flex min-w-0 flex-col gap-2.5 bg-card pb-3.5 pt-4', row === 'panel' ? cn('px-[var(--panel-inset)]', PANEL_TILE_LINES) : 'px-4')}>
-      <span className="break-words text-control font-medium text-foreground min-[900px]:self-start">{label}</span>
+    <div data-testid={testId} className="flex min-w-0 flex-col rounded-lg border border-border bg-card px-4 pb-3 pt-4">
+      <span className="break-words text-control font-medium text-foreground">{label}</span>
       <ListState variant="error" quiet title={t('home.figureError', "Couldn't load")} onRetry={onRetry} />
-      {caption !== undefined && <span aria-hidden className="mt-auto text-control text-muted-foreground">{caption || '\u00a0'}</span>}
+      {caption !== undefined && (
+        <CaptionFoot><span aria-hidden className="text-control text-muted-foreground">{caption || '\u00a0'}</span></CaptionFoot>
+      )}
     </div>
   );
 }

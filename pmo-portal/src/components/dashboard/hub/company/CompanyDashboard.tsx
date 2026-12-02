@@ -12,7 +12,7 @@ import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { LateText } from '@/src/components/ui/LateText';
 import { isMostUrgentLateRow } from '@/src/components/ui/lateTextRows';
 import { ListState } from '@/src/components/ui/ListState';
-import { PageHeader } from '@/src/components/ui/PageHeader';
+import { DashboardCell, DashboardGrid, DashboardPageHead, DashboardStack } from '@/src/components/ui/DashboardLayout';
 import { ClaimsBoardLink } from '@/src/components/finance/ClaimsBoardLink';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useOrgSwitch } from '@/src/hooks/useOrgSwitch';
@@ -237,7 +237,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     }
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
-    return <KPITile key={figure.id} icon="grid" tone="blue" label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
+    return <KPITile key={figure.id} icon="grid" tone="blue" label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} nowrapLabel caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
   };
 
   const supplier = todayFigure('supplier-payables');
@@ -408,15 +408,12 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     />
   );
   const header = (
-    <div>
-      <PageHeader
-        className="mb-2"
-        title={t('dashboard:hub.company.title', 'Dashboard')}
-        help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
-        action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
-      />
-      <FigureHiddenLine compact />
-    </div>
+    <DashboardPageHead
+      title={t('dashboard:hub.company.title', 'Dashboard')}
+      help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
+      action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
+      summary={<FigureHiddenLine compact />}
+    />
   );
   // Each tile carries its own error, so one failed read never hides the healthy figures beside it.
   const tilesRow = (cols: string, tileList: React.ReactNode[]) => <KPIRow panelInset aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')} className={cols}>{tileList}</KPIRow>;
@@ -456,13 +453,13 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     const overdue = needs.overdueInvoices;
     const retryOwed = () => { figures.todayRetry(); figures.periodRetry(); refetchPurchaseRows(); };
     const owedCard = (
-      <FinancesCard className="max-[899px]:order-5" currency={orgCurrency}
+      <FinancesCard currency={orgCurrency}
         receivables={figures.receivables} receivablesPending={figures.receivablesPending} receivablesError={figures.receivablesError}
         payables={figures.payables} payablesPending={figures.payablesPending} payablesError={figures.payablesError || erpPurchases.isError}
         retry={retryOwed} />
     );
     const healthCard = (
-      <ProjectHealthCard className={cn('min-w-0 min-[900px]:col-span-6', 'min-[900px]:col-start-7 min-[900px]:row-start-1', 'max-[899px]:order-4')} rows={healthRows} delivery={healthDelivery.data}
+      <ProjectHealthCard rows={healthRows} delivery={healthDelivery.data}
         pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry}
         budgetLinkOnOverBudget={finance} />
     );
@@ -473,7 +470,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     // The badge counts the items themselves (each approval, each invoice in a row), never the number of rows.
     const waitingTotal = approvalsTotal + otherWaits.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0);
     const waits = (
-      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} className="max-[899px]:order-3" rows={otherWaits}
+      <DashboardWaitsOnYou plain count={needs.approvalsPending || needs.approvalsError ? undefined : waitingTotal || undefined} linkCount={approvalsTotal} skeletonRows={finance ? 5 : 3} rows={otherWaits}
         pending={needs.approvalsPending || (nothingYet && needs.isPending)} error={needs.approvalsError || (nothingYet && needs.isError)} onRetry={needs.refetch}
         lead={availableApprovals?.length || needs.approvalsPendingKinds?.length ? <>
           {availableApprovals && <ApprovalItems entries={availableApprovals} />}
@@ -481,20 +478,8 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
         </> : undefined}
         actions={!needs.approvalsPending && !needs.approvalsError && approvalsTotal > 0 ? cardLink('/approvals', t('home.allApprovals', { count: approvalsTotal, defaultValue_one: 'All {{count}} approvals', defaultValue_other: 'All {{count}} approvals' })) : undefined} />
     );
-    const firstRow = (
-      <>
-        {/* Waiting decisions lead the overview at every width. */}
-        <div className={cn('flex min-w-0 flex-col gap-[var(--space-panel-gap)] min-[900px]:col-span-6', 'min-[900px]:col-start-1 min-[900px]:row-start-1', 'max-[899px]:contents')}>
-          {waits}
-          {owedCard}
-          {!finance && <PurchasingCard className="max-[899px]:order-7" counts={stageCounts} stageName={stageName} pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry} />}
-        </div>
-        {healthCard}
-      </>
-    );
     // Money in: invoiced and collected by month beside what is left to bill on signed work (one band, one card).
-    const billingBand = (
-      <div ref={billingRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-6')}>
+    const billingCard = (
       <Card data-testid="billing">
         <CardHead level={2} actions={billingActions}>{t('home.billing', 'Billing')}</CardHead>
         {/* With the monthly chart withheld (too few months), what is left to bill takes the whole card. */}
@@ -507,62 +492,59 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           </div>
         </CardPad>
       </Card>
-      </div>
     );
     const portfolio = managementViewsEnabled
       ? <ProjectPortfolioTable rows={portfolioRows} pending={portfolioPending} error={portfolioError} retry={retryPortfolio} />
       : null;
-    // Finance: who owes us (worst first), then what is ready to pay.
-    // Executive and Admin: Sales as one full-width band (purchasing by stage sits under Finances).
+    // One grid, rows that end together. First row: what waits on the person beside how the portfolio runs;
+    // then the queues (each beside its neighbour), the position figures, money in motion, the long records.
     const lowerRows = finance ? (
-      <>
-        <div className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-7')}>{overdueCard}</div>
-        <div ref={readyRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-9')}>{readyCard}</div>
-      </>
+      <DashboardCell span={12} order={7}>{overdueCard}</DashboardCell>
     ) : (
-      <>
-        <div ref={salesRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-8')}>
+      <DashboardCell span={12} order={8} ref={salesRef}>
         <SalesOverviewCard wide readsEnabled={salesReads} weighted={weighted} forecastMargin={safeMargin} stages={pipeline.data?.stages ?? []} projects={pipelineProjects} pending={pipeline.isPending} error={pipeline.isError} retry={() => { void pipeline.refetch(); }} currency={orgCurrency} period="" won={wonAmounts} range={lossRange}
           aside={<LossReasonsCard embedded range={lossRange} refreshToken={refreshToken} enabled={salesReads} />} />
-        </div>
-      </>
+      </DashboardCell>
     );
     return (
       <FigureScope>
         <UncheckedReport count={unchecked} />
         {!finance && <PipelineCurrencyReport mixed={pipelineMixed} margin={marginMismatch} />}
-        <div className="space-y-[var(--space-panel-gap)]" data-company-role={role} data-home-layout="overview">
-          <div>
-            <PageHeader
-              className="mb-1"
-              title={t('dashboard:hub.company.title', 'Dashboard')}
-              help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
-              action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
-            />
-            {/* The summary keeps its row in every state: a skeleton while it loads, one line and Retry when it fails. */}
-            <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-              {figures.dashboardPending || needs.approvalsPending ? <div aria-hidden className="flex gap-2"><div className="skel h-7 w-52 rounded-full" /><div className="skel h-7 w-64 rounded-full max-[639px]:hidden" /></div> : null}
+        <DashboardStack data-company-role={role} data-home-layout="overview">
+          <DashboardPageHead
+            title={t('dashboard:hub.company.title', 'Dashboard')}
+            help={t('home.help.basis', 'Position today in each record currency. Invoiced, collected and won cover the period chosen.')}
+            action={<div className="flex flex-wrap items-end gap-2"><PeriodPicker period={periodState.period} selectPeriod={periodState.selectPeriod} setCustomMonth={periodState.setCustomMonth} compact /><Button variant="outline" size="sm" onClick={refresh} aria-label={t('dashboard:hub.company.refresh', 'Refresh dashboard')}><Icon name="refresh" /><span className="hidden sm:inline">{t('dashboard:hub.company.refresh', 'Refresh')}</span></Button></div>}
+            pending={figures.dashboardPending || needs.approvalsPending}
+            summary={<>
               <FindingLine offTrack={figures.dashboardPending || figures.dashboardError ? undefined : { count: offTrackCount, atLeast: offTrackSaturated, total: activeProjectCount, unchecked }} overdue={overdue /* undefined until its own invoices read and the org day resolve */} approvals={needs.approvals?.length}
                 failed={!figures.dashboardPending && !needs.approvalsPending && (figures.dashboardError || needs.isError)} onRetry={refresh} />
               <FigureHiddenLine compact />
-            </div>
-          </div>
+            </>}
+          />
           {/* Every card ends at its own content in every state: a column may end higher than its neighbour, never a blank band inside a card. */}
-          <div data-testid="home-grid" className="grid items-start gap-[var(--space-panel-gap)] max-[899px]:grid-cols-1 min-[900px]:grid-cols-12">
-            {firstRow}
-            <div ref={bandRef} className="min-w-0 max-[899px]:order-5 min-[900px]:col-span-12">{band}</div>
-            {billingBand}
+          <DashboardGrid testId="home-grid">
+            {/* Waiting decisions lead the overview at every width. */}
+            <DashboardCell span={6} order={1}>{waits}</DashboardCell>
+            <DashboardCell span={6} order={2}>{healthCard}</DashboardCell>
+            {/* What is owed each way sits beside its neighbour so the row ends together. */}
+            <DashboardCell span={6} order={3}>{owedCard}</DashboardCell>
+            {finance
+              ? <DashboardCell span={6} order={4} ref={readyRef}>{readyCard}</DashboardCell>
+              : <DashboardCell span={6} order={4}><PurchasingCard counts={stageCounts} stageName={stageName} pending={figures.dashboardPending} error={figures.dashboardError} retry={figures.dashboardRetry} /></DashboardCell>}
+            <DashboardCell span={12} order={5} ref={bandRef}>{band}</DashboardCell>
             {lowerRows}
-            <div ref={workOrdersRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-10')}>
+            <DashboardCell span={12} order={finance ? 8 : 7} ref={billingRef}>{billingCard}</DashboardCell>
+            <DashboardCell span={12} order={finance ? 9 : 10} ref={workOrdersRef}>
               <WorkOrdersTile enabled={near(workOrdersNear)} />
-            </div>
-            <div ref={workInHandRef} className={cn('min-w-0 min-[900px]:col-span-12', 'max-[899px]:order-11')}>
+            </DashboardCell>
+            <DashboardCell span={12} order={finance ? 10 : 11} ref={workInHandRef}>
               <WorkInHandSummary testId="dashboard-work-in-hand" enabled={near(workInHandNear)} />
-            </div>
-          </div>
+            </DashboardCell>
+          </DashboardGrid>
           {portfolio && <div ref={portfolioRef}>{portfolio}</div>}
           {finance && <Analysis title={t('home.analysis', 'Analysis')}><FinanceAnalysis /></Analysis>}
-        </div>
+        </DashboardStack>
       </FigureScope>
     );
   }

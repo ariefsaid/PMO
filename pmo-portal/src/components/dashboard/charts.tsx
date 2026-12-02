@@ -1,6 +1,7 @@
 import React from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card, CardHead } from '@/src/components/ui/Card';
+import { cn } from '@/src/components/ui/cn';
 import { chartTheme } from '@/src/components/ui/chartTheme';
 import { ListState, type SkeletonSpec } from '@/src/components/ui/ListState';
 import { useFigureReport } from '@/src/components/ui/useFigureScope';
@@ -327,9 +328,10 @@ export const ChartCard: React.FC<{
     );
   }
   return (
-    <Card className={className} data-testid={testId} aria-label={title}>
+    <Card className={cn('flex flex-col', className)} data-testid={testId} aria-label={title}>
       <CardHead level={2} actions={actions}>{title}</CardHead>
-      <div className="px-[var(--panel-inset)] pb-4">
+      {/* A stretched cell centres its body, so a short card never leaves its content stranded at the top. */}
+      <div className="flex flex-1 flex-col justify-center px-[var(--panel-inset)] pb-4">
         {body}
       </div>
     </Card>

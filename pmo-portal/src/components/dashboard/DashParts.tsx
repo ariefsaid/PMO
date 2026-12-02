@@ -83,7 +83,7 @@ export const WaitsOnYou: React.FC<{
           : error && rows.length === 0 && !lead ? <ListState variant="error" title={t('home.waitsError', "Couldn't load what waits on you")} onRetry={onRetry} quiet />
             : rows.length === 0 && !lead ? <p className="py-2.5 text-control text-muted-foreground">{emptyLabel ?? t('home.waitsNone', 'Nothing waits on you.')}</p>
               : (
-                <ul className={cn('divide-y divide-border', band && 'min-[900px]:grid min-[900px]:grid-flow-col min-[900px]:auto-cols-fr min-[900px]:divide-x min-[900px]:divide-y-0 min-[900px]:pb-3')}>
+                <ul className={cn('flex flex-1 flex-col divide-y divide-border', band && 'min-[900px]:grid min-[900px]:grid-flow-col min-[900px]:auto-cols-fr min-[900px]:divide-x min-[900px]:divide-y-0 min-[900px]:pb-3')}>
                   {lead}
                   {rows.map((row) => <WaitItem key={row.id} row={row} band={band} />)}
                 </ul>
@@ -116,10 +116,12 @@ const WaitItem: React.FC<{ row: WaitRow; band?: boolean }> = ({ row, band = fals
     </Link>
   </li>
 ) : (
-  <li>
+  // A stretched cell shares its height out over the rows (each grows up to the cap), so the card of a row
+  // ends level with its neighbour and the list reads as one even rhythm, not content with a hole under it.
+  <li className="flex flex-1 flex-col max-h-24">
     <Link
       to={row.href}
-      className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 py-2.5 text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="grid min-h-11 flex-1 content-center grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 py-2.5 text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <span className="min-w-0">
         <span className="block break-words text-control font-medium"><span className={cn('tabular', COUNT_TONE[row.tone])}>{row.count}</span> {row.label}</span>
