@@ -39,7 +39,7 @@ const SERVER_SORT: Record<string, 'code' | 'name' | 'lead_time_days'> = {
  * "Showing n of N". Body: the table with sortable columns, the row menu (Edit / Archive / Restore)
  * and the server pager underneath.
  *
- * Stated exceptions: no heat-number column exists in the schema, units carry no conversions, the
+ * Stated exceptions: units carry no conversions, the
  * category is read-only to clients, and export waits for a server-side exporter.
  */
 const Materials: React.FC = () => {
@@ -51,11 +51,12 @@ const Materials: React.FC = () => {
   const refusal = useRefusalText();
   const { toast } = useToast();
 
-  const { values: filters, setFilters } = useUrlFilters(['q', 'page', 'archived', 'category', 'qc', 'group']);
+  const { values: filters, setFilters } = useUrlFilters(['q', 'page', 'archived', 'category', 'qc', 'heat', 'group']);
   const page = Math.max(1, Number(filters.page) || 1);
   const includeArchived = filters.archived === 'true';
   const categoryId = filters.category;
   const view: QualityView = filters.qc === 'qc' ? 'qc' : 'all';
+  const needsHeatNumber = filters.heat === 'true';
   type GroupMode = 'none' | 'category' | 'unit' | 'quality';
   const groupMode: GroupMode = filters.group === 'category' || filters.group === 'unit' || filters.group === 'quality' ? filters.group : 'none';
   const [search, setSearch] = useUrlSearchInput(filters.q, (q) => setFilters({ q, page: '' }, { replace: true }));
@@ -63,7 +64,7 @@ const Materials: React.FC = () => {
   const sortKey = sort ? SERVER_SORT[sort.key] : undefined;
 
   const items = useStockItemsPage({
-    search: filters.q, categoryId: categoryId || undefined, needsQualityCheck: view === 'qc',
+    search: filters.q, categoryId: categoryId || undefined, needsQualityCheck: view === 'qc', needsHeatNumber,
     includeArchived, sortKey, sortDir: sort?.dir, page, pageSize: PAGE_SIZE,
   });
   const units = useStockUnits(true);
@@ -97,12 +98,13 @@ const Materials: React.FC = () => {
 
   const filterDefs = useMemo<ListFilterDef[]>(() => [
     { key: 'category', label: t('materialList.filters.category', 'Category'), kind: 'select', options: (categories.data ?? []).map((c) => ({ value: c.id, label: c.name })) },
+    { key: 'heat', label: t('materialList.filters.heatNumber', 'Needs heat number'), kind: 'select', options: [{ value: 'true', label: t('materialList.filters.heatNumberRows', 'Needs heat number') }] },
     { key: 'archived', label: t('setup.showArchived'), kind: 'select', options: [{ value: 'true', label: t('materialList.filters.archivedRows', 'Show archived rows') }] },
   ], [categories.data, t]);
 
   const rows = items.data?.rows ?? [];
   const total = items.data?.total ?? 0;
-  const filtered = Boolean(filters.q.trim() || categoryId || view === 'qc' || includeArchived);
+  const filtered = Boolean(filters.q.trim() || categoryId || view === 'qc' || needsHeatNumber || includeArchived);
   const state: 'loading' | 'empty' | 'error' | undefined = items.isPending || (tagsEnabled && tags.isPending)
     ? 'loading'
     : items.isError || !items.data || (tagsEnabled && tags.isError)
@@ -140,6 +142,11 @@ const Materials: React.FC = () => {
     { key: 'unit', header: t('setup.columns.unit'), label: t('setup.columns.unit'), cell: (r) => <span>{unitName.get(r.unit_id) ?? ''}</span> },
     { key: 'category', header: t('materialList.columns.category', 'Category'), label: t('materialList.columns.category', 'Category'), cell: (r) => (r.material_category_id ? <span>{categoryName.get(r.material_category_id) ?? '–'}</span> : <span className="text-muted-foreground">–</span>) },
     { key: 'quality', header: t('materialList.columns.qualityCheck', 'Quality check'), label: t('materialList.columns.qualityCheck', 'Quality check'), cell: (r) => (r.needs_quality_check ? <StatusPill variant="warn">{t('materialList.qcRequired', 'On receipt')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('materialList.qcNone', 'Not needed')}</span>) },
+    {
+      key: 'heat', header: t('materialList.columns.heatNumber', 'Heat number'), label: t('materialList.columns.heatNumber', 'Heat number'),
+      cell: (r) => (r.needs_heat_number ? <StatusPill variant="warn">{t('materialList.heatRequired', 'Required')}</StatusPill> : <span className="text-sm text-muted-foreground">{t('materialList.heatNone', 'Not needed')}</span>),
+      exportValue: (r) => (r.needs_heat_number ? 'yes' : 'no'),
+    },
     ...(tagsEnabled && tags.data && tags.data.length > 0 ? [{ key: 'tag', header: t('setup.form.item.tag'), label: t('setup.form.item.tag'), cell: (r: StockItemPageRow) => <span>{tagName.get(r.tag_id ?? '') ?? '–'}</span> } as Column<StockItemPageRow>] : []),
     { key: 'onHand', header: t('setup.columns.onHand', 'On hand'), label: t('setup.columns.onHand', 'On hand'), align: 'num', cell: (r) => <span className="tabular-nums">{formatQuantity(onHandByItem.get(r.id) ?? '0', getNumberLocale())}</span>, exportValue: (r) => onHandByItem.get(r.id) ?? '0' },
     { key: 'lead', header: t('setup.columns.leadTime'), label: t('setup.columns.leadTime'), align: 'num', sortKey: 'lead_time_days', cell: (r) => <span className="tabular-nums">{r.lead_time_days === null ? '–' : `${r.lead_time_days} ${t('setup.leadTimeDays')}`}</span> },
@@ -211,8 +218,8 @@ const Materials: React.FC = () => {
       filterBuilder={(
         <ListFilterChips
           defs={filterDefs}
-          values={{ category: categoryId, archived: includeArchived ? 'true' : '' }}
-          onChange={(next) => setFilters({ category: next.category ?? '', archived: next.archived ?? '', page: '' }, { replace: true })}
+          values={{ category: categoryId, heat: needsHeatNumber ? 'true' : '', archived: includeArchived ? 'true' : '' }}
+          onChange={(next) => setFilters({ category: next.category ?? '', heat: next.heat ?? '', archived: next.archived ?? '', page: '' }, { replace: true })}
           testId="stock-materials-filters"
         />
       )}

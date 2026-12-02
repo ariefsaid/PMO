@@ -43,7 +43,7 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 import Materials from './Materials';
 
 const unit = { id: 'u1', org_id: 'org-1', code: 'bag', name: 'Bag', whole_only: true, archived_at: null, created_at: '2026-01-01T00:00:00Z' };
-const item = { id: 'i1', org_id: 'org-1', code: 'CEM-50', name: 'Cement 50kg', description: null, unit_id: 'u1', lead_time_days: 7, archived_at: null, created_at: '2026-01-01T00:00:00Z', consumable: false, needs_quality_check: false, tag_id: null, material_category_id: null };
+const item = { id: 'i1', org_id: 'org-1', code: 'CEM-50', name: 'Cement 50kg', description: null, unit_id: 'u1', lead_time_days: 7, archived_at: null, created_at: '2026-01-01T00:00:00Z', consumable: false, needs_quality_check: false, needs_heat_number: false, tag_id: null, material_category_id: null };
 const mortar = { ...item, id: 'i2', code: 'MOR-10', name: 'Mortar 10kg', material_category_id: 'c1' };
 
 const LocationProbe = () => {
@@ -170,5 +170,38 @@ describe('the material writes', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(master.archive).toHaveBeenCalledWith('stock_items', 'i1', true));
+  });
+});
+
+describe('the needs-heat-number flag (#3292)', () => {
+  it('shows which materials need a heat number, as a column', async () => {
+    master.listItemsPage.mockResolvedValue({
+      rows: [{ ...item, needs_heat_number: true }, { ...item, id: 'i2', code: 'SAND-01', name: 'Sand', needs_heat_number: false }],
+      total: 2,
+    });
+    renderPage();
+    const table = await screen.findByRole('table', { name: 'Materials' });
+    expect(within(table).getByRole('columnheader', { name: 'Heat number' })).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: /CEM-50/ })).toHaveTextContent('Required');
+    expect(within(table).getByRole('row', { name: /SAND-01/ })).toHaveTextContent('Not needed');
+  });
+
+  it('filters the list to the materials that need one, on the server', async () => {
+    // The filter is a chip on the list block; its state lives in the URL (?heat=true).
+    renderPage('Admin', 'Admin', '/stock/materials?heat=true');
+    await screen.findByRole('row', { name: /CEM-50/ });
+    await waitFor(() => expect(master.listItemsPage).toHaveBeenCalledWith(expect.objectContaining({ needsHeatNumber: true })));
+  });
+
+  it('the material form sets the flag when creating an item', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'New item' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/^Code/), 'PIPE-6');
+    await userEvent.type(within(dialog).getByLabelText(/^Name/), 'Pipe 6 inch');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Unit/), 'u1');
+    await userEvent.click(within(dialog).getByLabelText(/Needs a heat number on receipt/));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create item' }));
+    await waitFor(() => expect(master.createItem).toHaveBeenCalledWith(expect.objectContaining({ code: 'PIPE-6', needsHeatNumber: true })));
   });
 });

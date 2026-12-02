@@ -56,6 +56,16 @@ describe('stock items', () => {
     await d.create(d.toInput({ code: 'A', name: 'Alpha', unit: 'EA' }));
     expect(h.createItem).toHaveBeenCalledWith({ code: 'A', name: 'Alpha', description: null, unitId: 'u1', leadTimeDays: null });
   });
+  it('#3292: the needs-heat-number column reads yes/no and is sent as the flag', () => {
+    const v = run(d, ['Item code', 'Name', 'Unit', 'Needs heat number'], [['A', 'Alpha', 'EA', 'Yes'], ['B', 'Beta', 'EA', 'No'], ['C', 'Gamma', 'EA', 'Maybe']]);
+    expect(v[0].valid).toBe(true);
+    expect(v[1].valid).toBe(true);
+    expect(v[2].errors.needsHeatNumber).toMatch(/yes or no/);
+    expect(d.toInput({ code: 'A', name: 'Alpha', unit: 'EA', needsHeatNumber: 'Yes' })).toMatchObject({ needsHeatNumber: true });
+    expect(d.toInput({ code: 'B', name: 'Beta', unit: 'EA', needsHeatNumber: 'No' })).toMatchObject({ needsHeatNumber: false });
+    // A sheet written before the column existed leaves the item as it is today: no heat number.
+    expect(d.toInput({ code: 'C', name: 'Gamma', unit: 'EA' })).not.toHaveProperty('needsHeatNumber');
+  });
 });
 
 describe('stock locations', () => {

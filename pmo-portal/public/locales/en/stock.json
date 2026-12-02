@@ -91,7 +91,9 @@
         "consumable": "Consumable (used up on site, such as welding rod or nails)",
         "consumableHelp": "Consumables are issued from the site store as the daily site report says they were used.",
         "qualityCheck": "Needs a quality check on receipt",
-        "qualityCheckHelp": "A receipt of this item records a quality result before the stock is accepted."
+        "qualityCheckHelp": "A receipt of this item records a quality result before the stock is accepted.",
+        "needsHeatNumber": "Needs a heat number on receipt",
+        "needsHeatNumberHelp": "A receipt of this item records the heat number from its mill certificate before the stock is accepted."
       },
       "warehouse": {
         "newTitle": "New warehouse",
@@ -1208,14 +1210,18 @@
     "title": "Materials",
     "columns": {
       "category": "Category",
-      "qualityCheck": "Quality check"
+      "qualityCheck": "Quality check",
+      "heatNumber": "Heat number"
     },
     "qcRequired": "On receipt",
     "qcNone": "Not needed",
+    "heatRequired": "Required",
+    "heatNone": "Not needed",
     "filters": {
       "quality": "Quality check",
       "all": "All items",
       "qc": "Quality check",
+      "heatNumber": "Needs heat number",
       "category": "Category",
       "allCategories": "All categories",
       "archivedRows": "Show archived rows"

@@ -22034,6 +22034,7 @@ export type Database = {
           lead_time_days: number | null
           material_category_id: string | null
           name: string
+          needs_heat_number: boolean
           needs_quality_check: boolean
           org_id: string
           tag_id: string | null
@@ -22049,6 +22050,7 @@ export type Database = {
           lead_time_days?: number | null
           material_category_id?: string | null
           name: string
+          needs_heat_number?: boolean
           needs_quality_check?: boolean
           org_id?: string
           tag_id?: string | null
@@ -22064,6 +22066,7 @@ export type Database = {
           lead_time_days?: number | null
           material_category_id?: string | null
           name?: string
+          needs_heat_number?: boolean
           needs_quality_check?: boolean
           org_id?: string
           tag_id?: string | null
