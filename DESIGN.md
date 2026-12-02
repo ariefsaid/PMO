@@ -3,8 +3,8 @@ name: PMO Portal
 description: >
   A cool-neutral operator workspace with clear canvas and work-surface roles,
   indigo actions, differentiated status colors, and a first-class dark theme.
-  The reference design system is the visual target; WCAG AA, accessibility,
-  Hanken Grotesk, and PMO's existing icon family take precedence.
+  The vendored component library (ReUI) is the visual target: its geometry and
+  density, with PMO's colours, Hanken Grotesk and icon family. WCAG AA wins.
 colors:
   background: "hsl(210 40% 96.0784%)"
   surface-canvas: "hsl(210 40% 96.0784%)"
@@ -118,7 +118,7 @@ components:
 ---
 # Design System: PMO Portal
 
-This file defines shared color, type, shape, elevation, and component tokens. The reference design system is the visual target. WCAG AA contrast, accessible interaction, the self-hosted Hanken Grotesk font, and PMO's existing icon family take precedence whenever they conflict. Composition remains governed by owner-approved rendered screens.
+This file defines shared color, type, shape, elevation, and component tokens. The vendored component library (ReUI) is the visual target (OD-VISUAL-1): take its geometry and density; keep PMO's colours, the self-hosted Hanken Grotesk font and the existing icon family. WCAG AA contrast and accessible interaction take precedence whenever they conflict. Where a size below still differs from the library's default, the library's default is the target and this file is behind. Composition remains governed by owner-approved rendered screens.
 
 ## 1. Overview
 

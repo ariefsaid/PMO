@@ -37,4 +37,4 @@ A screen passes when a person can see what waits on them without reading. The ch
 (nothing under 12px, at most 15% under 14px) and screens that gain words (a tracked budget).
 
 ## Visual authority
-DESIGN.md is the visual-system authority. Preserve its established identity and tokens.
+DESIGN.md holds the tokens; the vendored component library is the visual target (OD-VISUAL-1). Screens are assembled from it and should stand beside its reference screens without looking cheaper.
