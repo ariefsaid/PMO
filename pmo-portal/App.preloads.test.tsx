@@ -16,7 +16,8 @@ vi.mock('@/src/lib/lazyWithPreload', () => {
   return { lazyWithPreload: inert };
 });
 
-import { preloadsForPath, namespacesForPath, preloadForPath, subscribeToRoutePreloads } from './App';
+import { preloadForPath, subscribeToRoutePreloads } from './App';
+import { preloadsForPath, namespacesForPath } from './routePreload';
 import { ProjectSCurve } from './pages/project-detail/lazyProjectChunks';
 import { QueryClient } from '@tanstack/react-query';
 

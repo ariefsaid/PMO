@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 // Same stance as App.preloads.test: only the rules are under test, never a real chunk download.
 vi.mock('@/src/lib/lazyWithPreload', () => ({ lazyWithPreload: () => ({ preload: async () => ({}) }) }));
 
-import { namespacesForPath } from '../../../App';
+import { namespacesForPath } from '../../../routePreload';
 import { PAGES_NS } from './index';
 
 /**

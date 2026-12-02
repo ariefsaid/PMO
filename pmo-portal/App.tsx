@@ -19,9 +19,7 @@ import { TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthCon
   StockTransfersPage, StockTransferSendPage, StockTransferDetailPage, WorkOrderMaterialCompletionPage,
   StockTransferPrintPage, StockWorkOrderTransferPage, StockWorkOrderTransferDetailPage, UsageStandardsPage,
   StockAtRiskPage, StockOpeningHistoryPage, preloadForPath as preloadRouteCode, preloadRuleForPath,
-  normalizePath } from './routePreload';
-// eslint-disable-next-line react-refresh/only-export-components -- compatibility exports for navigation consumers
-export { preloadsForPath, namespacesForPath } from './routePreload';
+  normalizePath, namespacesForPath } from './routePreload';
 import { isPriceVisibilityResolved, subscribeHidePrices } from '@/src/lib/priceReadPath';
 import type { ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
@@ -46,11 +44,8 @@ import { queryClient } from '@/src/lib/queryClient';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
 import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadWorkOrder } from '@/src/lib/routeData';
 import { LoadingFallback } from './components/LoadingFallback';
-import { AppProviders } from '@/src/auth/AppProviders';
-import { I18nProvider } from '@/src/lib/i18n/I18nProvider';
 import { DEFAULT_NS } from '@/src/lib/i18n';
 import { RouteCatalogues } from '@/src/lib/i18n/RouteCatalogues';
-import { namespacesForPath } from './routePreload';
 import { RequireAuth } from '@/src/auth/RequireAuth';
 import { RequireInviteAccepted } from '@/src/auth/RequireInviteAccepted';
 import { AnalyticsProvider } from '@/src/lib/analytics';
@@ -967,6 +962,3 @@ export const RoutedApp: React.FC<AppProps> = ({ router: injectedRouter }) => {
   );
 };
 
-const App: React.FC<AppProps> = (props) => <AppProviders><I18nProvider><RoutedApp {...props} /></I18nProvider></AppProviders>;
-
-export default App;

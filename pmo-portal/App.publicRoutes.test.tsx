@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import type React from 'react';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
@@ -78,7 +78,16 @@ vi.mock('@/src/lib/supabase/client', () => ({
   },
 }));
 
-import App from './App';
+// The shipped entry mounts Startup (providers + lazy app chunk); the router reads the URL when
+// that chunk loads, so each test loads a fresh module graph after it sets the URL.
+async function mountShippedStack() {
+  vi.resetModules();
+  const { default: Startup } = await import('./Startup');
+  const view = render(<Startup />);
+  // Let the app chunk's first transform finish inside act, as the browser's preload would.
+  await act(async () => { await import('./startupApp'); });
+  return view;
+}
 
 beforeEach(() => {
   coldI18n.initialized = false;
@@ -99,7 +108,7 @@ describe('cold public routes', () => {
     expect(instance.isInitialized).toBeFalsy();
     window.history.pushState({}, '', '/login');
 
-    render(<App />);
+    await mountShippedStack();
 
     expect(await screen.findByRole('textbox', { name: /^email$/i })).toBeVisible();
     expect(screen.getByLabelText(/password/i)).toBeVisible();
@@ -112,7 +121,7 @@ describe('cold public routes', () => {
     expect(instance.isInitialized).toBeFalsy();
     window.history.pushState({}, '', '/terms');
 
-    render(<App />);
+    await mountShippedStack();
 
     expect(await screen.findByRole('heading', { level: 1, name: /terms of service/i })).toBeVisible();
     expect(instance.isInitialized).toBe(true);

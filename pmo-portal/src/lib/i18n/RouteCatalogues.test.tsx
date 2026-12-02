@@ -129,4 +129,20 @@ describe('cold lazy route catalogue readiness', () => {
     expect(await screen.findByRole('heading', { name: 'ready route' })).toBeVisible();
   });
 
+  it('a person signing in adds a catalogue without React warning about a changing hook dependency list', async () => {
+    authState.loading = false;
+    authState.session = { user: { id: 'u1' } };
+    authState.currentUser = { id: 'u1', org_id: 'org-1', role: 'Finance', locale: 'en', timezone: 'Asia/Jakarta' };
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) })));
+    const tree = (namespaces: string[]) => (
+      <I18nProvider><React.Suspense fallback={<p>Loading</p>}><RouteCatalogues namespaces={namespaces}><p>Shell</p></RouteCatalogues></React.Suspense></I18nProvider>
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(<QueryClientProvider client={client}>{tree(['common'])}</QueryClientProvider>);
+    expect(await screen.findByText('Shell')).toBeVisible();
+    view.rerender(<QueryClientProvider client={client}>{tree(['common', 'home'])}</QueryClientProvider>);
+    expect(await screen.findByText('Shell')).toBeVisible();
+    expect(warn.mock.calls.map((call) => String(call[0]) + String(call[1] ?? '')).filter((text) => /changed size/i.test(text))).toEqual([]);
+  });
 });

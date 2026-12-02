@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('@/src/lib/supabase/client', () => ({
   supabase: {
@@ -15,7 +15,18 @@ vi.mock('@/src/lib/supabase/client', () => ({
   },
 }));
 
-import App from './App';
+// The shipped entry mounts Startup (providers + lazy app chunk); the router reads the URL when
+// that chunk loads, so each test loads a fresh module graph after it sets the URL.
+async function mountShippedStack() {
+  vi.resetModules();
+  const { default: Startup } = await import('./Startup');
+  const view = render(<Startup />);
+  // Let the app chunk's first transform finish inside act, as the browser's preload would.
+  await act(async () => { await import('./startupApp'); });
+  return view;
+}
+
+beforeEach(() => { vi.clearAllMocks(); });
 
 afterEach(() => {
   cleanup();
@@ -25,14 +36,14 @@ afterEach(() => {
 describe('Real application root: unauthenticated guard', () => {
   it('AC-AUTH-001 unauthenticated visit to / redirects to /login', async () => {
     window.history.pushState({}, '', '/');
-    render(<App />);
+    await mountShippedStack();
     expect(await screen.findByRole('heading', { name: /sign in/i })).toBeVisible();
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
   });
 
   it('AC-AUTH-002 deep-link to a protected route redirects to /login when logged out', async () => {
     window.history.pushState({}, '', '/projects/40000000-0000-0000-0000-000000000001');
-    render(<App />);
+    await mountShippedStack();
     expect(await screen.findByRole('heading', { name: /sign in/i })).toBeVisible();
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
   });
