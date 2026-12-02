@@ -234,6 +234,9 @@ const renderAt = async (path: string | { pathname: string; state?: unknown }) =>
 
 describe('ProjectDetail shell (decomposition)', () => {
   // Prime the lazy tab chunks before the first test so cold imports never eat into a test's timeout (#1905).
+  // The four chunks' first transform on a loaded box (contabo) can exceed the 15s default hookTimeout —
+  // the box run of 2026-12-02 died right here with all 35 tests skipped. A local module import cannot
+  // hang (it resolves or throws), so the larger cap only delays failure reporting; it never masks a hang.
   beforeAll(async () => {
     await Promise.all([
       import('../tabs/BudgetTab'),
@@ -241,7 +244,7 @@ describe('ProjectDetail shell (decomposition)', () => {
       import('../tabs/TasksTab'),
       import('../tabs/DocumentsTab'),
     ]);
-  });
+  }, 120_000);
 
   beforeEach(() => {
     statementStartup.overview.isLoading = false;

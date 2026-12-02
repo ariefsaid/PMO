@@ -212,7 +212,11 @@ const renderAt = async (path: string) => {
   // mocked settled, so the fallback clears with the record commit — the wait refuses to
   // return before it has.
   const panel = screen.getByRole('tabpanel');
-  await waitFor(() => expect(within(panel).queryByTestId('project-detail-panel-loading')).not.toBeInTheDocument());
+  // The default 1s window races the primed chunk's first COMMIT (a full TasksTab mount) on a loaded
+  // box — the 2026-12-02 round measured >1s for the tasks deep-link while Budget cleared in 0.5s.
+  // This wait is the gate that refuses to return before the tab's real content landed, so widening
+  // it only makes every not-rendered oracle below stricter (they run after the commit), never weaker.
+  await waitFor(() => expect(within(panel).queryByTestId('project-detail-panel-loading')).not.toBeInTheDocument(), { timeout: 5000 });
   return view;
 };
 

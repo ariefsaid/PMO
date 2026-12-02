@@ -9,7 +9,7 @@ import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { AuthContext, type Role } from '@/src/auth/AuthContext';
 import { BahasaProvider } from '@/test/bahasa';
 import type { TimesheetForReview } from '@/src/lib/db/timesheets';
-import { addBuilderFilter, removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
+import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
 const h = vi.hoisted(() => ({
   role: 'Engineer' as Role,
@@ -245,27 +245,39 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     expect(screen.queryByRole('button', { name: /return/i })).toBeNull();
   });
 
-  it('AC-HTR-004 filters by period, project and person and keeps filter values in the URL', async () => {
+  // AC-HTR-004 was one test driving all three filter journeys back to back. One builder journey of
+  // popover interactions costs ~4s on the shared box (contabo), so the combined test measured 12.8s
+  // in the 020f4ba85 round and tipped over the 15s budget on the next round. One journey per test
+  // keeps every oracle below; the assertions are unchanged (vite.config.ts: "if a test legitimately
+  // approaches 15s, fix the test" — the journey length is the test, so the fix is the split).
+  it('AC-HTR-004 (a) filters by person and keeps the value in the URL', async () => {
     const user = userEvent.setup();
     mountReview();
     const list = within(await screen.findByTestId('timesheet-review-list'));
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
 
-    // Filter by person
     await addBuilderFilter(user, 'Person', { value: 'Sari Putri' });
     expect(list.getByText('Sari Putri')).toBeInTheDocument();
     expect(list.queryByText('Budi Santoso')).toBeNull();
     expect(screen.getByTestId('url-search').textContent).toContain('person=u-sari');
+  });
 
-    // Clear person, filter by project
-    await removeBuilderFilter(user, 'Person');
+  it('AC-HTR-004 (b) filters by project and keeps the value in the URL', async () => {
+    const user = userEvent.setup();
+    mountReview();
+    const list = within(await screen.findByTestId('timesheet-review-list'));
+
     await addBuilderFilter(user, 'Project', { value: 'Beta Tank' });
     expect(list.getByText('Budi Santoso')).toBeInTheDocument();
     expect(list.queryByText('Sari Putri')).toBeNull();
     expect(screen.getByTestId('url-search').textContent).toContain('project=p-beta');
+  });
 
-    // Clear project, filter by period (From / To)
-    await removeBuilderFilter(user, 'Project');
+  it('AC-HTR-004 (c) filters by period (From) and keeps the value in the URL, filtering client-side', async () => {
+    const user = userEvent.setup();
+    mountReview();
+    const list = within(await screen.findByTestId('timesheet-review-list'));
+
     await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
     await user.click(await screen.findByRole('option', { name: 'From' }));
     await user.click(await screen.findByRole('option', { name: 'is on or after' }));
