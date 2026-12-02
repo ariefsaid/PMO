@@ -120,7 +120,11 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
             {money(summary.orgLeftToBillCents, summary.orgCurrency)}
           </div>
           {summary.otherCurrencies.length > 0 && (
-            <div className="mt-auto text-control text-muted-foreground" data-testid={`${testId}-other-currencies`}>
+            <div
+              className="mt-auto text-control text-muted-foreground"
+              data-testid={`${testId}-other-currencies`}
+              title={compact ? summary.otherCurrencies.map((item) => exactMoney(item.leftToBillCents, item.currency)).join(' · ') : undefined}
+            >
               {t('summary.otherCurrencies', 'Other currencies (not included in months): {{amounts}}', {
                 amounts: otherCurrencyTexts.join(' · '),
               })}

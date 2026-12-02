@@ -34,6 +34,9 @@ interface RpcContract {
   incomplete: boolean;
 }
 
+/** The exact amount, as a pattern over a title that may name several amounts. */
+const exactly = (digits: string) => new RegExp(digits.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
 test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on dashboard and under Projects', async ({ page }) => {
   const svc = serviceClient('JOB-M8');
   const run = runId('m8');
@@ -112,10 +115,11 @@ test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on da
     const unsetDashCard = page.getByTestId('dashboard-work-in-hand');
     await unsetDashCard.scrollIntoViewIfNeeded();
     await expect(unsetDashCard).toBeVisible();
-    await expect(unsetDashCard.getByTestId('dashboard-work-in-hand-value')).toContainText(expectedOrgDigits);
+    // The home writes the figure in its compact form; the exact amount is the figure's hover title.
+    await expect(unsetDashCard.getByTestId('dashboard-work-in-hand-value').locator('[title]').first()).toHaveAttribute('title', exactly(expectedOrgDigits));
     await expect(unsetDashCard.getByTestId('dashboard-work-in-hand-months')).toContainText('No monthly capacity set');
     await expect(unsetDashCard.getByTestId('dashboard-work-in-hand-other-currencies')).toContainText('Other currencies (not included in months)');
-    await expect(unsetDashCard.getByTestId('dashboard-work-in-hand-other-currencies')).toContainText(expectedOtherDigits);
+    await expect(unsetDashCard.getByTestId('dashboard-work-in-hand-other-currencies')).toHaveAttribute('title', exactly(expectedOtherDigits));
 
     await page.goto('/projects');
     const unsetProjectsCard = page.getByTestId('projects-work-in-hand');
@@ -140,11 +144,11 @@ test('JOB-M8 Admin sets monthly capacity and Executive checks work in hand on da
     const dashCard = page.getByTestId('dashboard-work-in-hand');
     await dashCard.scrollIntoViewIfNeeded();
     await expect(dashCard).toBeVisible();
-    await expect(dashCard.getByTestId('dashboard-work-in-hand-value')).toContainText(expectedOrgDigits);
+    await expect(dashCard.getByTestId('dashboard-work-in-hand-value').locator('[title]').first()).toHaveAttribute('title', exactly(expectedOrgDigits));
     await expect(dashCard.getByTestId('dashboard-work-in-hand-months')).toContainText(expectedMonths);
     await expect(dashCard.getByTestId('dashboard-work-in-hand-months')).toContainText(`${otherCurrency} not included in months (no conversion)`);
     await expect(dashCard.getByTestId('dashboard-work-in-hand-other-currencies')).toContainText('Other currencies (not included in months)');
-    await expect(dashCard.getByTestId('dashboard-work-in-hand-other-currencies')).toContainText(expectedOtherDigits);
+    await expect(dashCard.getByTestId('dashboard-work-in-hand-other-currencies')).toHaveAttribute('title', exactly(expectedOtherDigits));
 
     await page.goto('/projects');
     const projectsCard = page.getByTestId('projects-work-in-hand');

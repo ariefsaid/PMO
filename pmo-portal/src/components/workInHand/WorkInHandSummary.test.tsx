@@ -72,6 +72,14 @@ describe('WorkInHandSummary (M8)', () => {
     expect(value).toHaveAttribute('title', expect.stringMatching(/25,000,000/));
   });
 
+  it('on the home keeps the exact amount of every other currency on hover', () => {
+    setData([row('c1', 'IDR', '25000000.00'), row('c2', 'USD', '900000.00')], null);
+    render(<MemoryRouter><WorkInHandSummary compactFor="IDR" /></MemoryRouter>);
+    const other = screen.getByTestId('work-in-hand-summary-other-currencies');
+    expect(other).toHaveTextContent('USD 900K');
+    expect(other).toHaveAttribute('title', expect.stringMatching(/900,000/));
+  });
+
   it('AC-M8-005 shows org-currency value, months divided by capacity, and other currencies labelled as not included in months', () => {
     setData([row('c1', 'IDR', '25000000.00'), row('c2', 'USD', '900000.00')], '2500000.00');
     render(<MemoryRouter><WorkInHandSummary /></MemoryRouter>);
