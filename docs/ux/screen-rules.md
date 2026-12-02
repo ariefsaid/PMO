@@ -3,6 +3,13 @@
 A person works by sight and habit: position, size, colour and icon first, words last. Every rule below
 removes reading or makes the same thing identical everywhere.
 
+## Composition (the one rule every UI instruction points at)
+
+A page file sets no spacing and draws no table: it composes `pmo-portal/src/components/ui` and the vendored library
+(`src/components/reui`, `src/components/shadcn`, Base UI); a missing piece is added to the shared layer, never to the
+page. Behaviour comes from the library; the look from `DESIGN.md` tokens. Under a minimal-code or "laziest solution"
+mode this IS the lazy path — a hand-written control, table or layout is the over-build. `npm run check:ui-system` enforces it.
+
 ## Order on any screen
 1. What waits on this person (a decision, a return, something late), as rows that link to the fix.
 2. What is off track, worst first.

@@ -24,7 +24,7 @@ Reviews here have passed screens where most text rendered below 14px and every t
    count against the budget). A failing number is a Critical issue, whatever the screen looks like.
 4. Count what the change REMOVED from the screen (words, tiles, icons, columns). A change that only adds
    is sent back unless the plan says why.
-5. Check the screen against `docs/ux/screen-rules.md`.
+5. Check the screen against `docs/ux/screen-rules.md` — its composition rule included: a page that hand-writes a control, table or layout instead of composing `pmo-portal/src/components/ui` / the vendored library is a finding, and the fix composes or adds the missing piece to the shared layer.
 
 ## The fallback lens battery (run the selected lenses, explicitly directed)
 

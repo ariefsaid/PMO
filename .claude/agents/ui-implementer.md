@@ -22,6 +22,7 @@ NO production UI without a failing test first. RED → GREEN → REFACTOR. Compo
 7. Report back.
 
 ## Tokens & code organization
+- **Compose the library — that IS the minimal-code path.** A page file sets no spacing and draws no table: it composes `pmo-portal/src/components/ui` and the vendored library (`src/components/reui`, `src/components/shadcn`, Base UI); a missing piece is added to the shared layer. A hand-written control, table or layout is the over-build (`docs/ux/screen-rules.md`; `npm run check:ui-system` enforces it).
 - **Never hardcode raw hex / spacing / radius / shadow.** Use `DESIGN.md` tokens (Tailwind theme / CSS vars). A literal value in a diff is a defect.
 - Follow the design-plan's component breakdown; one clear responsibility per component; reusable props/API.
 - Follow existing pmo-portal/ patterns (React 19 + TS). **DB rows are snake_case** — consume the DB shape directly; never `as unknown as <prototypeType>` to bridge camelCase↔snake_case (renders blank/`NaN`).

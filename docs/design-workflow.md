@@ -6,6 +6,7 @@ For screen composition and rendered judgement, read and follow [restructure](../
 
 - `DESIGN.md` owns shared tokens; `design-architect` maintains them against shipped primitives, and the owner approves identity changes.
 - `docs/ux/screen-rules.md` governs screens; external design skills supply craft inside that identity.
+- Screens are assembled, not drawn: a page composes `pmo-portal/src/components/ui` and the vendored library (`src/components/reui`, `src/components/shadcn`, Base UI), a missing piece is added to the shared layer, and `npm run check:ui-system` enforces it (`docs/ux/screen-rules.md`).
 - `docs/orca-dispatch.md` owns executor routing; role names describe worker contracts rather than authorization to build in the main session.
 
 ## Engineering and acceptance
