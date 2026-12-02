@@ -5,7 +5,7 @@
  *   uppercase   a CSS `uppercase` class (labels are sentence case; codes are typed in caps)
  *   button      a <Button> className that sets its own height or text size, or a <Link>/<a>/<button>
  *               hand-styled as a button (rounded + border-input or bg-primary): use <Button> /
- *               buttonClasses(variant, size) with the DESIGN.md sizes (default 38px, sm 30px, icon)
+ *               buttonClasses(variant, size) with the DESIGN.md sizes (default 32px, sm 28px, icon)
  *   button-default a <Button> without an explicit variant (defaults to a filled primary action)
  *   raw-control  a native <input>, <select> or <textarea> outside an approved control exception
  *   avatar      a hand-built initials circle (rounded-full + place-items-center + bg-secondary) or the

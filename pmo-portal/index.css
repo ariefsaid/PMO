@@ -422,7 +422,9 @@
   --color-avatar-2: hsl(var(--avatar-2));
   --radius-lg: var(--radius);
   --radius-md: var(--control-radius);
-  --radius-sm: var(--control-radius-sm);
+  /* rounded-sm stays 4px: checkboxes, legend swatches and focus outlines on text links are tiny boxes that an 8px
+     curve turns into circles. Small controls take --control-radius-sm explicitly (buttonClasses). */
+  --radius-sm: 4px;
   --radius-overlay: var(--overlay-radius);
   --spacing-section: var(--space-section);
   --spacing-group: var(--space-group);
@@ -947,7 +949,7 @@
     font-size: 1em;
     background: hsl(var(--muted));
     padding: 0.125rem 0.25rem;
-    border-radius: calc(var(--radius) - 4px); /* 4px */
+    border-radius: calc(var(--radius) - 4px); /* 6px */
   }
 
   /* Code blocks: monospace, bg, padding, scroll */

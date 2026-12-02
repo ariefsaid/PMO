@@ -41,8 +41,8 @@ const sizeClasses: Record<ButtonSize, string> = {
   default: 'touch-target min-h-[var(--control-height)] px-[var(--button-inset)] py-1',
   // C6 touch-target sweep (OD-W4-4 / WCAG 2.5.5): compact controls are 28px tall.
   // The `.touch-target` utility extends their hit area to 44px on coarse pointers.
-  sm: 'touch-target rounded-sm min-h-[var(--control-height-sm)] px-[var(--button-inset)] py-0.5 text-control',
-  icon: 'touch-target rounded-sm size-[var(--control-height-sm)] p-0',
+  sm: 'touch-target rounded-[var(--control-radius-sm)] min-h-[var(--control-height-sm)] px-[var(--button-inset)] py-0.5 text-control',
+  icon: 'touch-target rounded-[var(--control-radius-sm)] size-[var(--control-height-sm)] p-0',
 };
 
 export const buttonClasses = (
