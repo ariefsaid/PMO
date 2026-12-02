@@ -5,7 +5,8 @@ import { roleJobUser } from './support/roleJobUser';
 
 test.setTimeout(180_000);
 
-test('AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/Group', async ({page, browser}, testInfo) => {
+for (const treatment of ['exclusive', 'inclusive'] as const) {
+test(`AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/Group (${treatment})`, async ({page, browser}, testInfo) => {
   const svc = serviceClient('SPKT');
   const run = runId('SPKT');
   const actor = await roleJobUser(svc, 'project_manager', run);
@@ -63,6 +64,9 @@ test('AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/
     await dialog.getByRole('button', {name: 'Refresh project tax', exact: true}).click();
     await expect(dialog.getByLabel('Title', {exact: false})).toHaveValue(run + ' order');
     await expect(dialog.getByRole('button', {name: 'Create draft'})).toBeEnabled();
+    await expect(dialog.getByTestId('wo-tax-treatment')).toHaveValue('exclusive');
+    await dialog.getByTestId('wo-tax-treatment').selectOption(treatment);
+    await dialog.getByTestId('wo-order-value').fill('1321');
     await dialog.getByTestId('wo-area').selectOption(areaId);
     await dialog.getByTestId('wo-group').selectOption(groupId);
     await dialog.getByTestId('tax-basis').scrollIntoViewIfNeeded();
@@ -70,10 +74,17 @@ test('AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/
     await page.setViewportSize({width: 390, height: 844});
     await expect(dialog.getByRole('button', {name: 'Create draft'})).toBeVisible();
     await page.screenshot({path: testInfo.outputPath('configured-project-tax-phone.png'), fullPage: true});
+    // The database must calculate tax even if a client submits a different amount.
+    await page.route('**/rest/v1/work_orders*', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const payload = route.request().postDataJSON();
+      const tamper = (row: Record<string, unknown>) => ({...row, tax_amount: 1});
+      await route.continue({postData: JSON.stringify(Array.isArray(payload) ? payload.map(tamper) : tamper(payload))});
+    });
     await dialog.getByRole('button', {name: 'Create draft'}).click();
     await expect(page).toHaveURL(/\/work-orders\/[^/]+$/);
-    const row = need('persisted draft', await svc.from('work_orders').select('tax_amount,tax_rate,tax_base_numerator,tax_base_denominator,area_id,group_id').eq('project_id', projectId).single());
-    expect(row).toMatchObject({tax_amount: 121.61, tax_rate: 11, tax_base_numerator: 11, tax_base_denominator: 12, area_id: areaId, group_id: groupId});
+    const row = need('persisted draft', await svc.from('work_orders').select('order_value,tax_treatment,tax_amount,tax_rate,tax_base_numerator,tax_base_denominator,area_id,group_id').eq('project_id', projectId).single());
+    expect(row).toMatchObject({order_value: 1321, tax_treatment: treatment, tax_amount: treatment === 'inclusive' ? 121 : 133.2, tax_rate: 11, tax_base_numerator: 11, tax_base_denominator: 12, area_id: areaId, group_id: groupId});
   } finally {
     await cleanupAll(svc, [
       ['work_orders', 'project_id', projectId ? [projectId] : []],
@@ -85,3 +96,5 @@ test('AC-SPKT-JOB-001 PM creates an SPK using project tax and organisation Area/
     await administrator.cleanup();
   }
 });
+
+}

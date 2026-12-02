@@ -1514,7 +1514,10 @@
       "chooseProjectTax": "Pilih proyek untuk melihat pengaturan pajaknya.",
       "refreshTax": "Muat ulang pajak proyek",
       "refreshingTax": "Memuat ulang pajak proyek…",
-      "refreshTaxFailed": "Pajak proyek gagal dimuat ulang. Coba lagi."
+      "refreshTaxFailed": "Pajak proyek gagal dimuat ulang. Coba lagi.",
+      "taxTreatment": "Perlakuan pajak",
+      "overrideBasis": "Gunakan dasar pajak berbeda untuk SPK ini",
+      "useProjectBasis": "Gunakan dasar pajak proyek"
     }
   },
   "common": {

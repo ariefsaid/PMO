@@ -1514,7 +1514,10 @@
       "chooseProjectTax": "Choose a project to see its tax setup.",
       "refreshTax": "Refresh project tax",
       "refreshingTax": "Refreshing project tax…",
-      "refreshTaxFailed": "Could not refresh project tax. Try again."
+      "refreshTaxFailed": "Could not refresh project tax. Try again.",
+      "taxTreatment": "Tax treatment",
+      "overrideBasis": "Use a different tax basis for this order",
+      "useProjectBasis": "Use the project’s tax basis"
     }
   },
   "common": {

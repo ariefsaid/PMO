@@ -44,11 +44,30 @@ describe("project tax setup", () => {
   });
   it.each([[PPN, 1206, 121.61], [FLAT, 1100, 100], [{...PPN, tax: {...PPN.tax!, rate: 0}}, 500, 0]] as const)("AC-SPKT-002 inherits configured facts including zero %#", async (p, value, tax) => {
     open([p], p.value);
-    expect(screen.queryByTestId("wo-tax-basis-override")).not.toBeInTheDocument();
+    expect(screen.getByTestId("wo-tax-treatment")).toHaveValue(p.tax!.treatment);
     expect(screen.queryByLabelText("Nominal tax rate (%)")).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Title/), "Phase 1");
     await userEvent.type(screen.getByTestId("wo-order-value"), String(value));
     expect(await create()).toMatchObject({taxTreatment: p.tax!.treatment, taxRate: p.tax!.rate, taxAmount: tax, currency: p.currency});
+  });
+  it('AC-SPKT-007 records an inclusive PO under an exclusive project', async () => {
+    open([PPN], 'p1');
+    await userEvent.type(screen.getByLabelText(/Title/), 'Inclusive PO');
+    await userEvent.type(screen.getByTestId('wo-order-value'), '1321');
+    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'inclusive');
+    expect(await create()).toMatchObject({orderValue: 1321, taxTreatment: 'inclusive', taxRate: 11, taxAmount: 121, taxBaseNumerator: 11, taxBaseDenominator: 12});
+  });
+  it('AC-SPKT-008 deliberately overrides and restores the order basis', async () => {
+    open([PPN], 'p1');
+    await userEvent.type(screen.getByLabelText(/Title/), 'Different basis');
+    await userEvent.type(screen.getByTestId('wo-order-value'), '1200');
+    await userEvent.click(screen.getByTestId('wo-tax-basis-override'));
+    await userEvent.clear(screen.getByLabelText('Tax base (DPP)'));
+    await userEvent.type(screen.getByLabelText('Tax base (DPP)'), '1');
+    expect(await create()).toMatchObject({taxRate: 11, taxAmount: 132, taxBaseNumerator: 1, taxBaseDenominator: 1});
+    onCreate.mockClear();
+    await userEvent.click(screen.getByTestId('wo-tax-basis-override'));
+    expect(await create()).toMatchObject({taxAmount: 121, taxBaseNumerator: 11, taxBaseDenominator: 12});
   });
   it("AC-SPKT-003 refreshes delayed and updated project facts without losing title", async () => {
     const props = {workOrder: null, currencySymbolPrefix: "Rp", onClose: vi.fn(), onCreate};
