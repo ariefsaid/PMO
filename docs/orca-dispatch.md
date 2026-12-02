@@ -169,10 +169,7 @@ not the symptom (CLAUDE.md, "Don't waste CI minutes").
 Workhorse models (Luna, Flash) are strong builders but weak readers of intent: spell out the
 seams — exact files, names and the one behaviour each test must prove.
 
-A brief whose task adds or changes a page carries the same composition rule as a redesign brief
-(`docs/ux/screen-rules.md`): the page composes `pmo-portal/src/components/ui` and the vendored library
-(`src/components/reui`, `src/components/shadcn`, Base UI), a missing piece is added to the shared layer, and under
-minimal-code mode composing IS the lazy path — a hand-written control, table or layout is the over-build.
+A brief that adds or changes a page carries the composition rule like a redesign brief (`docs/ux/screen-rules.md`, Composition).
 
 ## Verifying a worker
 

@@ -34,7 +34,7 @@ NO production code without a failing test first. **RED → GREEN → REFACTOR.**
 
 ## Code organization
 - Follow the reference slice (`pages/Companies.tsx` + `src/lib/db/companies.ts`) and the binding architecture patterns (CLAUDE.md): repository seam, `can()` for UX + RLS as authority, shared form primitives, `DESIGN.md` tokens only.
-- UI composes, never hand-writes: a page file sets no spacing and draws no table — it composes `pmo-portal/src/components/ui` and the vendored library (`src/components/reui`, `src/components/shadcn`, Base UI), and a missing piece is added to the shared layer. Under minimal-code mode this IS the lazy path; a hand-written control, table or layout is the over-build (`docs/ux/screen-rules.md`; `npm run check:ui-system` enforces it).
+- Compose shared and library components; never hand-write a control, table or spacing in a page (`docs/ux/screen-rules.md`, Composition).
 - Improve code you touch, but if a file grows beyond the task's intent, **stop and report** — don't split files on your own.
 - Production-grade: loading / empty / error / edge states, responsive, WCAG-AA a11y.
 
