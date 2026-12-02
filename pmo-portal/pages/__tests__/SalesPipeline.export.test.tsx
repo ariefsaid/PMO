@@ -14,7 +14,7 @@ import type { PipelineProject } from '@/src/lib/db/dashboard';
  * current table view. The dishonest disabled "arrives with Reports" stub has been
  * replaced with the shared <ExportButton>.
  *
- * Per the CLAUDE.md authoring rule this is a deliberate UX change: the goal (Export is
+ * Per the BDD authoring rule (docs/spec-and-test-conventions.md) this is a deliberate UX change: the goal (Export is
  * reachable and honest) is unchanged; the journey step changed (live button, not a
  * disabled-with-tooltip stub). The stub text must be PROVABLY GONE, not merely
  * superseded.

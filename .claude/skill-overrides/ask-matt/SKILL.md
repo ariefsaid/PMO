@@ -9,7 +9,7 @@ disable-model-invocation: true
 You don't remember every skill, so ask.
 
 A **flow** is a path through the skills. In this repo most work travels **the per-issue loop**
-(CLAUDE.md "Operating model"), driven by the **Director** — the human owner does not schedule
+(`docs/director-playbook.md` §2), driven by the **Director** — the human owner does not schedule
 sessions or carry context between them; the Director dispatches each phase and the owner decides at
 checkpoints. Two on-ramps merge onto the loop. Everything else is standalone, or a vocabulary layer
 underneath.
@@ -103,5 +103,5 @@ titles, test names, and specs; drift to synonyms is a signal.
 ## Not in this router
 
 The design/UI skill family (impeccable, taste, ui-ux-pro-max, design-review…) is owned per
-CLAUDE.md's skill-ownership table; gstack's `/qa` `/cso` `/ship` own browser-QA/security/deploy.
-When two skills could own a concern, the CLAUDE.md table wins.
+the skill-ownership table in `docs/agents/skills.md`; gstack's `/qa` `/cso` `/ship` own browser-QA/security/deploy.
+When two skills could own a concern, that table wins.

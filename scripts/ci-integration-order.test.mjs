@@ -595,8 +595,8 @@ test('auth setup exposes transient login failures to Playwright flake detection'
   assert.doesNotMatch(setup, /SIGN_IN_ATTEMPTS|SIGN_IN_BACKOFF_MS/);
 });
 
-test('the project instructions name CI as the PR-to-main gate and verify-main-pr.sh as its local reproduction', () => {
-  const instructions = readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8');
+test('the quality gates name CI as the PR-to-main gate and verify-main-pr.sh as its local reproduction', () => {
+  const instructions = readFileSync(new URL('../docs/quality-gates.md', import.meta.url), 'utf8');
   assert.match(instructions, /PRs to `main` gate on CI's `verify` \+ `integration`/);
   assert.match(instructions, /scripts\/verify-main-pr\.sh[\s\S]*reproduces CI's PR-to-`main` run/);
 });
@@ -655,11 +655,10 @@ test('AC-TH-006 timing audit reuses every JSON lane after both release jobs and 
 });
 
 test('post-merge cleanup is verify-first and removes worktrees before branches', () => {
-  const instructions = readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8');
   const playbook = readFileSync(new URL('../docs/director-playbook.md', import.meta.url), 'utf8');
   const environments = readFileSync(new URL('../docs/environments.md', import.meta.url), 'utf8');
 
-  for (const source of [instructions, playbook, environments]) {
+  for (const source of [playbook, environments]) {
     const verifyMerge = source.search(/verify[^.\n]*merge/i);
     const captureHeadOid = source.search(/headRefOid/);
     const verifyLocalTip = source.search(/git rev-parse <branch>/i);

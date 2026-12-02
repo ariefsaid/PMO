@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Money / SoD mutation proof for #1512 (ADR-0030 Layer 1; CLAUDE.md "mutation-check anything security-critical").
+// Money / SoD mutation proof for #1512 (ADR-0030 Layer 1; docs/quality-gates.md "Never red": mutation-check anything security-critical).
 // Usage: scripts/with-db-lock.sh node scripts/stock-mutation-proof.mjs [caseId ...]    (refuses without the DB lock)
 import { spawnSync } from 'node:child_process';
 const DB = process.env.DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';

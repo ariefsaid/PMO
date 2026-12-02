@@ -1164,7 +1164,7 @@ spec's locator can never match. It is **stale against a deliberate UI change, no
 
 **Do:** rewrite the journey steps against the split inbox (`QueueGroup` → `selectedKey` → approve in the
 preview pane) while keeping the **same goal oracle** — the PM approves and the queue count settles.
-Per the BDD rule in `CLAUDE.md`, never weaken the assertion to "an element exists". Then delete its
+Per the BDD rule in `docs/spec-and-test-conventions.md`, never weaken the assertion to "an element exists". Then delete its
 entry from `ALLOWED_SKIPS` in `scripts/check-e2e-skips.mjs` (a stale entry fails the gate, so this
 cannot be left half-done). It stays in `e2e/serial/` either way — it mutates the org-shared queue.
 

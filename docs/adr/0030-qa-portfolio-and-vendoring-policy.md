@@ -41,7 +41,7 @@ Anything with a right answer is a test, not an opinion — chart-position/golden
 ### D. What is retired / kept / added
 
 - **Demoted from default — NOT deleted (kept fully runnable as the reversible fallback; see "Reversibility" below):** the narrative 4-lens **×2** battery and the **full-lens audit of the static mockup** stop being the *default* path. Their unknown-unknown value is preserved in the **Discover** layer (same skills, same agents). The `design-reviewer` agent, the 4-lens skills, and `docs/archive/design-workflow-lens-battery.md` §1a/§2.3 stay intact in-repo so the old battery can be re-enabled with a single switch. Within the new default: Lens A → visual-regression + token-lint; Lens B/C/D → enumerated sweep + vision discovery; taste → owner-at-boundaries.
-- **Kept, right-sized:** the **3 code reviewers** (spec/quality/security — orthogonal, cheap; depth right-sized per CLAUDE.md model-tiering), the **intake grill**, and the mockup **only as a ~30-second owner "right shape?" sketch-glance** (directional alignment), never an agent battery.
+- **Kept, right-sized:** the **3 code reviewers** (spec/quality/security — orthogonal, cheap; depth right-sized per the model-routing rule in docs/orca-dispatch.md), the **intake grill**, and the mockup **only as a ~30-second owner "right shape?" sketch-glance** (directional alignment), never an agent battery.
 - **Added:** the deterministic gate-tests (C), the enumerated `routes×oracles` sweep (B), the retention KB / graduation step (A), and a **vision rendered-acceptance** pass with a fixed per-screen question bank.
 
 ### E. Adversarial review is a **launch / version gate**, not per-PR

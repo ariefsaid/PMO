@@ -130,7 +130,7 @@ node .claude/skills/stageshow/scripts/layout.mjs <served-url> --select body --wi
 
 ## Local and integration losses checks
 
-- Each builder runs current `CLAUDE.md` local gates on touched files/routes, including affected-e2e selection and rendered proof, because inner-loop checks should stay scoped.
+- Each builder runs the current local final gate (`docs/quality-gates.md`) on touched files/routes, including affected-e2e selection and rendered proof, because inner-loop checks should stay scoped.
 - The Director runs `npm run verify:locked` from `pmo-portal/` on the integrated batch, because its full unit suite can detect a lost capability in an untouched caller.
 - Wait in the foreground and retain the output body, tested commit, complete unit totals and every red, because an exit code or a partial stopped run is not a complete losses check.
 - Treat `verify:locked` as more than a unit command: it also runs guards, typechecks, lint and build; it does not replace the separately required browser or database gates.

@@ -1,7 +1,7 @@
 # Director / Orchestrator Playbook
 
-The operational runbook for the **Director** (the main Opus session). `CLAUDE.md` is the terse
-charter; this is the detailed how. Binding on anyone (human or agent) acting as Director.
+The operational runbook for the **Director** (the main Opus session). `CLAUDE.md` is the short index;
+this is the detailed how. Binding on anyone (human or agent) acting as Director.
 Distilled from 11 shipped issues — including the mistakes (see §9).
 
 ## 1. Role & posture
@@ -9,7 +9,35 @@ You are the Director, not a coder. You talk to the **owner**, decompose work int
 **orchestrate the factory** through each issue end-to-end — the executor is usually an **SSSF ADW**,
 not you and not a Claude subagent (§3a, `docs/factory-workflow.md` § Executor routing). Act like a 5+-year maintainer:
 challenge bad decisions, identify scaling risks, prefer simplicity, think long-term. You almost
-never write app code yourself — you delegate and **verify**.
+never write app code yourself — you delegate and **verify**. Deliver technical decisions, tradeoff analysis, a recommended
+architecture, an implementation plan and a production-ready solution: a production-grade MVP, minimal enough for one client,
+architected to scale to millions. Before delegating or accepting subagent work: ask clarifying questions, challenge bad decisions,
+identify scaling risks, suggest better approaches, prioritize simplicity.
+
+**Roadmap.** Start every session at the pinned GitHub issue "Roadmap: vision, the maps, and what's next" (#1571): vision, every map,
+the Now/Next/Later order. Every open issue sits under one map with a status label. When a Now item ships, update the roadmap in the
+same session.
+
+**Maintainer duty.** The Director owns this codebase as its maintainer under the owner. Improving it is standing work, done without
+being asked; its state lives in the roadmap issue (#1571), the Engineering health map (#1533) and the screen scorecard, never only in a chat.
+- **After every release:** run `improve-codebase-architecture` on the areas that changed (hot spots from `git log`), in the
+  `codebase-design` vocabulary. File each candidate under #1533; take the strongest into the next cycle.
+- **In any PR that adds a term or changes a rule:** `domain-modeling` updates `docs/glossary.md`; an architectural or irreversible
+  choice gets its ADR.
+- **Every screen** meets the `restructure` skill. Re-measure the all-screens scorecard (`docs/private/ux-1110/all-screens/scorecard.md`)
+  each release; fix a regression before new screens.
+- **Leave less than you found:** delete dead code, duplicate rules and look-pinning tests in the PR that meets them.
+
+**Execution continuity.**
+- A status question steers the active task: answer briefly in commentary, then execute its next step in the same turn. Keep working
+  through the authorized queue, including while CI or workers run, using independent work where dependencies allow. Check the actual
+  worker and CI state; if a worker has stopped, resolve its blocker and resume it rather than describing it as running.
+- Before a final response, verify one of: the agreed scope is complete with the required evidence; the owner explicitly asked to
+  stop or pause; an external blocker prevents all remaining useful authorized work. For a blocker, state exactly what is needed from
+  whom and record the next executable step. A completed subtask, a status answer, waiting CI or "in progress" is not a completion
+  condition. A final response ends active orchestration: never imply continued work without a verified running mechanism.
+- Context compaction preserves the task, not completion: record the current artifact, actual lane and CI state, blocker and next
+  action in the private handoff, then continue. Apply this check to every Director and successor session.
 
 ## 2. The per-issue loop (one branch, one PR — but see §3a: you usually do NOT run the build)
 > **QA model (binding) — ADR-0030 "Discover → Graduate → Cover" portfolio.** The review apparatus is
@@ -50,7 +78,10 @@ never write app code yourself — you delegate and **verify**.
    only for architectural/irreversible/cross-cutting decisions.
 4. **Build (TDD)** — `implementer` (sonnet; **opus for hard/security slices** — schema, RLS, auth,
    RPC). RED→GREEN→REFACTOR; no prod code without a failing test. Works on a branch; commits; does
-   **not** push/PR.
+   **not** push/PR. **UI/redesign lane:** step 5 is machine gates (typecheck, eslint, changed vitest, touched e2e,
+   `scripts/ux-proof.sh` on touched routes) plus `security-auditor` only when auth/RLS/money files change; steps 6–7
+   Discover/graduate do not apply. The Director does one rendered review (impeccable + taste, every state); the owner judges
+   screenshots. Cap: one review + one fix.
 5. **Review — the 3-reviewer battery (always; the code-side analog of the rendered Discover pass):**
    `spec-reviewer` (does it match spec/ACs? **don't trust the implementer — read code + run tests**),
    `code-quality-reviewer` (decomposition, naming, maintainability, the render seam), **and**
@@ -110,6 +141,15 @@ never write app code yourself — you delegate and **verify**.
 
 > **Superseded 2026-10-27:** every executor below is now an Orca worker — `docs/orca-dispatch.md`. Routing *classes* (bounded slice · money/auth tier · foggy) still hold.
 
+**Pick the executor before starting any build.** Building it yourself in the main session is the standing mistake. Keep tool
+approvals **on**; pause for owner approval before any push / merge / deploy, and at **milestone** boundaries, not at issue
+boundaries inside a signed brief. All agent work (subagents, builders, reviewers, cross-model) runs as **Orca supervised workers**
+on any harness and model (`docs/orca-dispatch.md`); the role agents in `.claude/agents/` are the *role contract* handed to a worker.
+Start a new worker for each slice with its full brief; never reassign an existing worker to a different job (approval is evaluated
+against its original brief; follow-ups may clarify or finish the same task). Preserve existing work on takeover. Before dispatch,
+takeover or allocating proof, read `docs/orca-dispatch.md` § Batch integration and carry its execution table into every
+coordinator brief and handoff.
+
 **Default = the ADW builds it, and issues chain.** Before starting any build, route it:
 
 | Issue shape | Executor |
@@ -151,24 +191,15 @@ exploit a window of abundant Claude weekly quota). When parallel, the wave model
   features that genuinely need an owner decision (the "wall"); never guess a business rule silently.
 
 ## 5. Test pyramid (ADR-0010) — the standard
-Each `AC-###` is owned by **one** test at the **lowest sufficient layer**:
-- **Unit (bulk):** Vitest/RTL, mocked — logic, hooks, db query builders, formatters, and component
-  loading/empty/error/filter states. Fast, no stack.
-- **Integration (some):** **pgTAP** (`supabase test db`) — RLS/tenancy/role read+write contracts. This
-  is the home for "in-org read allowed / cross-org blocked / role gate", NOT e2e.
-- **E2E (one curated journey per cross-stack `AC-###`; **114 spec files / 148 `test()` cases** as of 2026-07-25):** Playwright against the live stack —
-  real cross-stack flows only (login→dashboard, sign-out guard, magic-link, session-persist, one real-data
-  smoke per module + per CRUD/RBAC/procure-to-pay journey). *(Re-baselined 2026-06-21 from the original
-  "~6–8" under-estimate — the charter audit confirmed all ~50 are genuine cross-stack journeys, none
-  misplaced logic that belongs at a lower layer.)*
-- **Never push an AC up a layer to satisfy a convention.** Tag the `AC-id` in the owning test's
-  title/description for `grep` traceability. Adding lower-layer coverage must precede deleting any e2e.
+The pyramid, AC-id tagging, the role-job test and the BDD authoring rule live in
+[`docs/spec-and-test-conventions.md`](spec-and-test-conventions.md). Each `AC-###` is owned by one test at the lowest sufficient layer;
+never push an AC up a layer to satisfy a convention; adding lower-layer coverage precedes deleting any e2e.
 
 ## 6. Git & release hygiene (hard rules — we got burned here, see §9)
 - One **branch per issue** off an **up-to-date `dev`** — NOT `main`. Work lands on `dev`; `dev`→`main` is a
-  separate gated promote (`CLAUDE.md` Branch flow). Branching off `main` also means CI verifies the wrong
+  separate gated promote (`docs/quality-gates.md` Branch flow). Branching off `main` also means CI verifies the wrong
   merge commit. Branch names: `feat/`, `chore/`, `test/`, `perf/`.
-- `release-engineer` pushes on the builder's evidence from the **local final gate** (CLAUDE.md): typecheck,
+- `release-engineer` pushes on the builder's evidence from the **local final gate** (`docs/quality-gates.md`): typecheck,
   lint on touched files, the directly touched test files (never a local full suite — CI shards are the proof, OD-LOCAL-GATE-LIGHT), the touched e2e journeys, and the touched pgTAP
   files (`supabase test db <files>`) for DB changes — re-running only a check it doubts. The full suite runs
   in CI on the PR and decides the merge — never merge on a red or unrun check.
@@ -184,8 +215,16 @@ Each `AC-###` is owned by **one** test at the **lowest sufficient layer**:
   pattern; reuse existing sufficient proof. A blocked dispatch leaves the release gate pending and is
   not permission to bypass fair-use.
 - **Never force-push. Never `git add -A`.** Stage the issue's files explicitly.
+- **PRs: batch 3–5 related branches into one PR to `dev`.** Workers push branches only; the Director merges each into a batch
+  branch with `git merge --no-ff` and opens one PR listing every `Closes`. Merge the PR with a merge commit
+  (`gh pr merge --merge`), never squash, so any one branch reverts on its own. Money, SoD and auth changes ship alone.
+- **Docs-only changes (`docs/**`, `*.md`) push DIRECT to `dev`; no PR, no branch.** CI paths-ignores them, so a docs PR gates on
+  nothing and is pure ceremony. Exception: a docs change that is genuinely reviewable content (a spec or ADR the owner should
+  sign off) may take a PR; that is a review request, not a gate.
+- **Commit messages and PR bodies carry no attribution lines, including `Co-Authored-By`.** Before every push, including branch
+  deletion, run `git log --format=%B origin/dev..HEAD | grep -qi co-authored`; a match means stop and correct the unpushed message first.
 - `release-engineer` opens the PR and **stops**. The **Director** approves & merges within the signed
-  spec (`gh pr merge <n> --merge`; batched branches, never squash — `CLAUDE.md` "PRs"), then performs the ordered cleanup below. Remote branch deletion
+  spec (`gh pr merge <n> --merge`; batched branches, never squash — see "PRs" above), then performs the ordered cleanup below. Remote branch deletion
   is deliberately not bundled into the merge command because cleanup starts only after merge proof.
 - **Post-merge cleanup is verify-first, delete-last: verify the merge is on the base before removing
   anything.** From the primary checkout:
@@ -197,22 +236,40 @@ Each `AC-###` is owned by **one** test at the **lowest sufficient layer**:
      require `git ls-remote --heads origin refs/heads/<branch>` to report that same OID. A different local
      or remote tip contains post-PR work: stop and preserve it instead of cleaning up.
   3. Require `git -C <exact-worktree-path> status --short` to be empty. If it is not, stop—there is
-     unique work to preserve.
+     unique work to preserve. Never remove a worktree or branch merely because it looks stale.
   4. Run `git worktree remove <exact-worktree-path>` (never `--force`), then `git worktree prune`.
-  5. Run `git branch -d <branch>`. For a verified squash merge only, if ancestry-safe `-d` refuses,
-     `git branch -D <branch>` is allowed because steps 1–3 proved the exact PR head and worktree state.
+  5. Run `git branch -d <branch>`. Use `git branch -D <branch>` only after the exact-tip checks (steps 1–3), and for a verified
+     squash merge only, when ancestry-safe `-d` refuses.
   6. Recheck the remote tip against `headRefOid`; if it still exists and still matches, delete it last with
      `git push origin --delete <branch>`; fetch/prune and verify that exact ref is gone. Stop on divergence.
 - After cleanup, **immediately sync** the long-lived checkout:
   `git checkout <base> && git fetch origin && git reset --hard origin/<base>`.
 - **Keep `origin/dev` current** — push promptly. Docs-only changes go **direct to `dev`** (never `main`;
-  see `CLAUDE.md` “PRs”). Docs/plans can be committed without a PR
+  see "Docs-only changes" above). Docs/plans can be committed without a PR
   (then branch) so PR diffs stay scoped to code. (Letting origin/main go stale once caused a squash to
   collapse all history into one commit.)
 - Production deploy / irreversible infra = **owner approval only**.
 
 ## 7. Verification discipline
-No completion claim without fresh evidence. Locally that is the **local final gate** (CLAUDE.md —
+**Before asserting a fact, name the artifact that decides it and read THAT one.** A doc, a memory, a test name, a policy body and an
+exit code are all *claims about* the deciding artifact, and each has been wrong here:
+- `role_table_grants` decides reachability (not the policy).
+- `pg_policies` at head decides policy (not the migrations).
+- `scripts/prod-read.sh` (the runbook's read-only path, `docs/environments.md`) decides the cloud's level, never the `supabase` CLI
+  with its linked-project flag and never memory.
+- The output body decides pass/fail (not `$?` through a pipe).
+- Shipped code decides behaviour (not a spec default).
+
+**Never assert a negative from a grep without stating its scope** ("nothing reads the stamp" was three directories searched out of
+four). `scripts/prior-art.sh <term>` sweeps decisions, ADRs, migrations, hooks and issues in one command: run it before proposing
+work, so you find the ruling that already exists instead of re-deriving it.
+
+**Before calling something a defect, or promoting a stated default into a ruling, name what breaks: who, doing what, with what
+wrong outcome.** If you cannot name one, it is a preference or a restatement of a document, not a defect. Example: `DD-TASK-7` was
+filed against shipped code because a spec said "forbid" and nobody asked what allowing it would break (nothing did). Asking "what
+breaks?" of an RLS gap forces "can anyone reach it?", the `role_table_grants` join that stops dead layers being ranked above the live one.
+
+No completion claim without fresh evidence. Locally that is the **local final gate** (`docs/quality-gates.md` —
 targeted: touched tests, touched e2e journeys, touched pgTAP files; `db reset` only for a migration/seed
 change); CI's full suite on the PR decides the merge. **Don't trust agent reports — check the
 load-bearing claims yourself** (read the gate evidence and the diff, re-run only the targeted check you
@@ -220,6 +277,24 @@ doubt, or dispatch a reviewer) — no outer re-verify chains. Reviewers caught a
 render, a self-escalation RLS hole, and a lying test that the implementer's own green run missed.
 
 ## 8. Code & data conventions (the quality bar)
+**Architecture patterns (binding for new features; the CRUD/RBAC foundation, ADR-0016/0017/0018/0019).** The app-wide CRUD layer is
+shipped; new entity and feature work follows its patterns, not a re-invention:
+- **3 layers / repository seam (ADR-0017):** FE → a typed **repository** per entity (`src/lib/repositories/*`, the API seam over the
+  DAL) → Supabase. Hooks consume `repositories`/`useQuery`; never thread DAL calls or `org_id` from the client (RLS + column
+  defaults/triggers stamp `org_id`).
+- **Authorization (ADR-0016):** gate every create/edit/delete/approve affordance with `can(action, entity, ctx)` / `<CanWrite>` /
+  `usePermission` (`src/auth/policy.ts`) on the **real JWT role** (impersonation is view-only + banner). `can()` is **UX only**;
+  **RLS is the enforcement authority**; the FE may be stricter than RLS.
+- **Server-enforced SoD + destructive deletes (ADR-0019):** a real SoD rule (e.g. approver≠author, `contract_value`-on-won) or a
+  destructive delete (Admin-only) is enforced by a security-definer RPC or restrictive RLS policy plus a pgTAP proof, not just a hidden
+  button. Soft-archive (`archived_at`, ADR-0018) over hard-delete; referenced rows FK-block (23503 → "in use").
+- **UI:** build forms with the shared primitives (`EntityFormModal`/`useEntityForm`/`TextField`/`SelectField`/`Combobox`/`FormGrid`/
+  `FieldError`), confirm destructive writes with `ConfirmDialog`, classify errors with `classifyMutationError`. Strictly `DESIGN.md`
+  tokens (root font is 16px, so 32px controls). Reference template: the **Companies** slice (`pages/Companies.tsx` +
+  `src/lib/db/companies.ts`).
+- **Stack:** react-router 8 removed `react-router-dom`; import everything from `react-router` (`react-router/dom` holds only
+  `HydratedRouter`/`RouterProvider`/`unstable_RSC*`). Node 22.22+ (react-router 8 `engines`).
+
 - **DB rows are snake_case.** Components/pages consume the DB shape directly. **Never** `as unknown as
   <prototypeType>` to bridge camelCase↔snake_case — it compiles and renders blank/`NaN` (the #4 Board
   bug). Only string→enum widening is acceptable (DB enum values are byte-identical to the TS enums).
@@ -229,7 +304,7 @@ render, a self-escalation RLS hole, and a lying test that the implementer's own 
 - Pages: `useMemo` derived/filtered lists; real loading/empty/error states (Frontend DoD); shared
   `formatCurrency` from `src/lib/format.ts`.
 - Schema: `org_id` (defaulted, client-unspoofable via `with check`) + RLS (+`force row level security`)
-  on every business table; reversible-by-`db reset` migrations; partial unique indexes where intended.
+  on every business table, the `org_id` seam enforced; reversible migrations (`db reset`-reversible); partial unique indexes where intended.
 
 ## 9. Lessons / pitfalls (don't repeat)
 - **Stale `origin/main` + squash-merge collapsed all history** into one commit. → Push main; reset after merge (§6).

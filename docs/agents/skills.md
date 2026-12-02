@@ -39,7 +39,30 @@ questions reach the owner, and add the executor axis (`owner` / `director` / `fa
 tickets and `/to-tickets` output. `ask-matt` was refreshed at the same time — it predated the SSSF
 adoption by ten days and had no factory on its map at all.
 
-## Ownership boundaries (collisions resolved by CLAUDE.md's table)
+## Skill ownership (one owner per concern; this table resolves collisions)
+
+| Concern | Owner |
+|---|---|
+| Reverse-engineer prototype → spec | spec-miner (`.claude/skills/`) |
+| User stories + acceptance criteria | feature-forge (`.claude/skills/`) |
+| Design + task planning | superpowers (brainstorming, writing-plans) |
+| Screen composition + rendered judgement | restructure (taste + stageshow) |
+| TDD build / debugging / verification | superpowers (tdd, systematic-debugging, verification) |
+| Code review | superpowers spec + quality reviewers |
+| Design-system reverse-eng / maintenance (`DESIGN.md`) | design-architect (impeccable, design-consultation) |
+| UI build (to tokens + design-plan) | ui-implementer (ui-ux-pro-max, taste) |
+| Visual design review (render + screenshot audit) | design-reviewer (design-review, impeccable, taste) |
+| Browser QA · security · ship/deploy/monitor | gstack (`/qa`, `/cso`, `/ship`, `/land-and-deploy`, `/canary`) |
+| Human friction: walk a role's jobs (`docs/jtbd.md` §6) as a first-time person | friction-walk (project skill) |
+| Multi-session fuzzy efforts → decision-ticket map | wayfinder (mattpocock set; maps live on GitHub issues, `docs/agents/issue-tracker.md`) |
+| Skill routing ("which skill fits?") | ask-matt (override; main flow = the per-issue loop) |
+| Conversation→spec synthesis (no interview) | to-spec (override; feature-forge keeps the interview workshop) |
+| Ticket decomposition · inbound triage · cross-session handoff · throwaway spikes | to-tickets · triage (`docs/agents/triage-labels.md`) · handoff · prototype (mattpocock set) |
+
+superpowers' planning tier owns planning; do not also use gstack's planning tier. spec-miner's `Bash` tool is stripped (read-only).
+gstack telemetry stays `off`.
+
+## Ownership boundaries
 
 - **superpowers (plugin)** owns planning/TDD/debugging **in Claude Director sessions**. The
   vendored `tdd`/`implement` carry the same discipline to **pi dispatches**, which cannot load

@@ -4,7 +4,7 @@
 # the raw subagent dispatch that bypasses every skill.
 #
 # Added 2026-08-19 (#476, pattern proven in the sibling MOS repo). The gap it closes:
-# CLAUDE.md and docs/factory-workflow.md carry the routing, but nothing FIRES at the
+# docs/director-playbook.md §3a and docs/factory-workflow.md carry the routing, but nothing FIRES at the
 # dispatch seam — the other PreToolUse hooks gate `gh pr create` and `git push` only.
 # Evidence it was needed: the routing text was corrected earlier the same day and three
 # raw Agent dispatches still went out without any check running.

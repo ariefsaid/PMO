@@ -2,8 +2,8 @@
 
 This document is **binding on the Director and all role agents**. Part A is the product charter
 (the owner's expectations, verbatim). Part B is the per-layer Definition of Done. Part C is the
-cross-cutting policy (quality gates, checkpoints, design & data rules). `CLAUDE.md` carries the
-enforced summary; this file is the full source of truth.
+cross-cutting policy (quality gates, checkpoints, design & data rules). `CLAUDE.md` is the index of
+hard stops; this file is the full source of truth, and `docs/quality-gates.md` holds the gate mechanics.
 
 ---
 

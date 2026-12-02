@@ -26,7 +26,7 @@ test.describe.configure({ retries: 0 });
 // AC-IXD-TS-W5-3  — /approvals inbox: timesheet bulk-approve persists
 // AC-IXD-PROC-W5-3-role — role gating: Finance=procurement-only; Engineer=denied
 //
-// BDD authoring rule (CLAUDE.md §spec-conventions): each test encodes the user's
+// BDD authoring rule (docs/spec-and-test-conventions.md): each test encodes the user's
 // REAL, INTUITIVE JOURNEY to the goal and asserts the GOAL/post-state.  The app
 // conforms to the test; never weaken an assertion to match current app state.
 //

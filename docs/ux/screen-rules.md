@@ -3,6 +3,11 @@
 A person works by sight and habit: position, size, colour and icon first, words last. Every rule below
 removes reading or makes the same thing identical everywhere.
 
+## Done, tokens and tests
+- `DESIGN.md` holds tokens only; screens follow this page. Composition is accepted by the owner on the rendered screen.
+- Tests assert user actions, never looks. Delete look-pinning tests when recomposing; keep behaviour, a11y, money and role tests.
+- Done = `scripts/ux-proof.sh` clean on the touched routes (it fails small text and a screen that gained words).
+
 ## Order on any screen
 1. What waits on this person (a decision, a return, something late), as rows that link to the fix.
 2. What is off track, worst first.

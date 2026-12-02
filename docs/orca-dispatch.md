@@ -2,7 +2,7 @@
 
 Every subagent, builder, reviewer and cross-model job runs as an **Orca supervised worker**. Orca
 launches any harness with any model, gives each worker its own worktree, and reports back when it
-finishes. It replaces pi-delegation and the SSSF ADW as the default executor. The gates, checkpoints and ceilings in `CLAUDE.md` are unchanged; only *who
+finishes. It replaces pi-delegation and the SSSF ADW as the default executor. The gates, checkpoints and ceilings in `CLAUDE.md` and `docs/quality-gates.md` are unchanged; only *who
 runs the work* changed.
 
 ## Batch integration (owner, 2026-11-23)
@@ -107,7 +107,9 @@ orca orchestration worker-start --spec "<brief or path>" --agent <harness> \
 **Intelligence ranking (owner, 2026-10-29; DeepSeek added 2026-11-02):** Sol > Terra > DeepSeek V4.1 Flash > Gemini 3.8 Flash > GLM-5.3-flash > Luna. GLM runs at most
 **2 parallel tasks**; DeepSeek free at most **3** (no published cap; raise once sustained load holds). Heavy local runs (DB, e2e) stay capped at 2 across all workers; prefer the test box (`docs/runbooks/test-runs.md`). Match the model to
 the task's difficulty (e.g. money, auth and data-loss fixes → Terra; bounded UI fixes and refactors →
-Flash; mechanical deletions and renames → Luna; orchestration and final review → Sol).
+Flash; mechanical deletions and renames → Luna; orchestration and final review → Sol). Right-size per dispatch, up or down from the
+role agent's default (`model:` in `.claude/agents/<role>.md`): use the cheapest capable model, but never skimp on opus-grade work
+(deep design, security and spec review, hard slices).
 
 **Cheapest first (owner, 2026-10-28):** spend quota in this order and stop at the first model that can do
 the job well: DeepSeek V4.1 Flash free → Gemini Flash → GLM-5.3-flash → GPT (Luna, then Terra, then Sol) → Claude (Sonnet, then Opus). Claude
@@ -150,7 +152,7 @@ Screen-by-screen UX/IA/IxD work runs with the `/restructure` skill.
 
 A worker sees nothing of your session; the brief stands alone.
 A CI-failure fix brief also says: download the run's artifacts, state the root cause from the trace and video, and fix that,
-not the symptom (CLAUDE.md, "Don't waste CI minutes").
+not the symptom (`docs/quality-gates.md`, "Don't waste CI minutes").
 
 1. The task in one line, with the role contract (`.claude/agents/<role>.md`) it works to.
 2. A read-first list of exact paths (spec, plan, reference slice, ADRs); the worker reads them itself.
@@ -182,7 +184,7 @@ Never accept a completion report on its word:
   load-bearing, run both.
 
 Known failure tendencies: e2e assertions softened to "element exists" or wrapped in `.catch`
-(reject on sight, BDD rule in `CLAUDE.md`); honest-UX shortcuts such as fake progress; stopping
+(reject on sight, BDD rule in `docs/spec-and-test-conventions.md`); honest-UX shortcuts such as fake progress; stopping
 partway on long briefs; tests copied instead of importing the shipped code.
 
 ## Shared local database

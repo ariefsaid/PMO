@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Money mutation proof for #2588 opening balances (CLAUDE.md "mutation-check anything security-critical"). Each case breaks
+// Money mutation proof for #2588 opening balances (docs/quality-gates.md "Never red": mutation-check anything security-critical). Each case breaks
 // one `-- mut:` line of supabase/migrations/1046_opening_balances.sql; supabase/tests/opening_balances.test.sql must go red.
 // Usage: scripts/with-db-lock.sh node scripts/opening-balances-mutation-proof.mjs [caseId ...]
 import { runProof } from './stock-mutation-proof.mjs';

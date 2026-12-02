@@ -187,7 +187,7 @@ def _run(spec: QualityCheckSpec, run) -> QualityCheckResult:
 
 # PMO wiring: app commands run from pmo-portal/ (CLAUDE.md). `test` runs only the tests affected by the
 # branch's changes (`vitest --changed origin/dev`: every test that imports a changed module), the same
-# local final gate CLAUDE.md sets for every builder; CI's full suite on the PR decides the merge. It holds
+# local final gate docs/quality-gates.md sets for every builder; CI's full suite on the PR decides the merge. It holds
 # the lock scripts/with-test-lock.sh uses (~/.pmo-test.lock, PMO_TEST_LOCK override, shared with MOS),
 # and the timeout starts once the lock is held (#704). No `origin/dev` ref → the full suite, the safe
 # direction.
@@ -241,7 +241,7 @@ def build(run) -> QualityCheckResult:
 def pgtap(run) -> QualityCheckResult:
     """RLS/tenancy/role contracts. reset+test chained inside ONE db-lock hold —
     separate holds let a sibling worktree's reset land in between and produce
-    false REDs and false GREENs alike (CLAUDE.md, docs/orca-dispatch.md)."""
+    false REDs and false GREENs alike (docs/quality-gates.md, docs/orca-dispatch.md)."""
     return _run(QualityCheckSpec(
         name="pgtap",
         area="db",

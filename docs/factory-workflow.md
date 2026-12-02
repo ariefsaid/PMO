@@ -1,6 +1,6 @@
 # Factory workflow — how the loop, the Matt skills, and SSSF fit together
 
-**One page, three systems, one operating model.** The per-issue loop (CLAUDE.md), the Matt Pocock
+**One page, three systems, one operating model.** The per-issue loop (`docs/director-playbook.md` §2), the Matt Pocock
 skill set (`/ask-matt` router), and SSSF ADWs (`adws/`, `/sssf`) are not competing workflows — they
 are the front, middle, and floor of the same factory. Owner directive 2026-08-16.
 
@@ -191,7 +191,7 @@ run `scripts/sync-agent-surfaces.mjs --write`, done once.
   AND `adws/adw_sssf_config/sssf.config.yaml` — the ADW calls raw `pi` with pinned models (its own
   tracer/ledger; no fallback by design — both substrates down = wait). Neither tool supersedes the
   other: ADW = executor dispatch, pi-dispatch = Director dispatch (see routing table).
-- QA portfolio, BDD authoring rule, NOT-DONE-UNTIL-GREEN, DB locks: CLAUDE.md.
+- QA portfolio: `docs/qa-portfolio.md`. BDD authoring rule: `docs/spec-and-test-conventions.md`. Never-red: `docs/quality-gates.md`. DB locks: `docs/runbooks/test-runs.md`.
 - Planner plans land in `docs/plans/` (config `writes:` re-aimed 2026-08-16, trial iterate item 1);
   the reviewer phase requirement (iterate item 2) is satisfied by using `adw_simple_sdlc` as the
   default chain.

@@ -15,10 +15,10 @@ disable-model-invocation: true
 > If you are a **pi agent or a dispatched builder**, this exemption check has already happened —
 > proceed with the loop below.
 
-Implement the work described in the spec or tickets — **exactly** what is asked, nothing more (YAGNI). Build one task to done before starting the next. This is loop step 4 (Build) of CLAUDE.md's per-issue loop; the spec (`docs/specs/*.spec.md`) and plan (`docs/plans/*.md`) are the contract.
+Implement the work described in the spec or tickets — **exactly** what is asked, nothing more (YAGNI). Build one task to done before starting the next. This is loop step 4 (Build) of the per-issue loop (`docs/director-playbook.md` §2); the spec (`docs/specs/*.spec.md`) and plan (`docs/plans/*.md`) are the contract.
 
 ## Iron law (TDD)
-NO production code without a failing test first. **RED → GREEN → REFACTOR.** Tests assert real behavior, not mocks, and never bend to the app's current state to go green (BDD authoring rule, CLAUDE.md). Use `/tdd` at pre-agreed seams; prefer the highest existing seam, the fewest seams possible. The owning test names its `AC-###` in its title (AC-id tagging, CLAUDE.md).
+NO production code without a failing test first. **RED → GREEN → REFACTOR.** Tests assert real behavior, not mocks, and never bend to the app's current state to go green (BDD authoring rule, `docs/spec-and-test-conventions.md`). Use `/tdd` at pre-agreed seams; prefer the highest existing seam, the fewest seams possible. The owning test names its `AC-###` in its title (AC-id tagging, CLAUDE.md).
 
 ## Loop
 0. **Orient.** Read `docs/glossary.md` and any ADR touching the area. Read the matching "Read-before-you-touch" doc from CLAUDE.md's table if the task touches that surface (money paths, agent surface, e2e authoring, Supabase/deploy). Something that looks broken (a disabled test, an archived doc) is usually a settled decision — check `docs/decisions.md` (OD-*) before "repairing" it.
@@ -26,14 +26,14 @@ NO production code without a failing test first. **RED → GREEN → REFACTOR.**
 2. **Red** — write the failing test that encodes the user's real journey to the goal, and prove it fails for the right reason.
 3. **Green** — the minimal code that passes.
 4. **Refactor** — improve what you touched; don't restructure beyond the task.
-5. **Verify** — the local final gate in CLAUDE.md (typecheck, lint on touched files, `vitest run --changed origin/dev`, touched e2e journeys, `supabase test db` for DB changes); CI's full `verify` decides the merge. Read exit codes; no completion claim without fresh passing evidence. Wrap every DB-driving command in `scripts/with-db-lock.sh`; chain reset+test as ONE lock hold.
+5. **Verify** — the local final gate in `docs/quality-gates.md` (typecheck, lint on touched files, the directly touched test files, touched e2e journeys, `supabase test db` for DB changes); CI's full `verify` decides the merge. Read exit codes; no completion claim without fresh passing evidence. Wrap every DB-driving command in `scripts/with-db-lock.sh`; chain reset+test as ONE lock hold.
 6. **Self-review** — completeness, naming, YAGNI, tests-verify-behavior, ≥80% coverage on changed lines.
 7. **Review** — the loop's step-5 battery (3 reviewers, always) runs after; do not self-certify past it.
 8. **Capture decisions.** Did this session settle anything a future agent would otherwise re-derive — a deviation, a deferral, a rejected approach, a constraint found the hard way? Append it to `docs/decisions.md` under the right group. A decision that lives only in the commit message is lost.
 9. **Commit** to the current feature branch (worktree off `dev`, never the shared tree) with a clear message and the project commit trailer (CLAUDE.md).
 
 ## Code organization
-- Follow the reference slice (`pages/Companies.tsx` + `src/lib/db/companies.ts`) and the binding architecture patterns (CLAUDE.md): repository seam, `can()` for UX + RLS as authority, shared form primitives, `DESIGN.md` tokens only.
+- Follow the reference slice (`pages/Companies.tsx` + `src/lib/db/companies.ts`) and the binding architecture patterns (`docs/director-playbook.md` §8): repository seam, `can()` for UX + RLS as authority, shared form primitives, `DESIGN.md` tokens only.
 - Improve code you touch, but if a file grows beyond the task's intent, **stop and report** — don't split files on your own.
 - Production-grade: loading / empty / error / edge states, responsive, WCAG-AA a11y.
 

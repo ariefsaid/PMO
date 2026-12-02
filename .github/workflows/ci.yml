@@ -29,7 +29,7 @@ on:
   # alongside a failing real job is exactly the green-washing these gates exist to prevent.
   #
   # So one workflow owns these names and always runs on a PR. The cost is that a docs-only PR runs
-  # the full suite; that is rare (docs go direct to `dev` per CLAUDE.md) and correctness beats CI
+  # the full suite; that is rare (docs go direct to `dev` per docs/director-playbook.md §6) and correctness beats CI
   # minutes.
   pull_request:
   # Dispatched only via scripts/ci-e2e.sh, for a PR to `dev` whose PR run already did `verify` +

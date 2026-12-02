@@ -88,7 +88,7 @@ agents:
     harness_engineering:
       - adws/adw_data/harness_engineering/subagents.ts    # registers the four subagent_* tools below
     writes:                        # the plan is the only thing it may leave in the repo
-      - docs/plans/                # PMO's plan home (CLAUDE.md conventions), not upstream's specs/
+      - docs/plans/                # PMO's plan home (docs/spec-and-test-conventions.md), not upstream's specs/
     tools:                         # full recon + write for plan.md; no edit — the planner never touches repo files
       - read
       - grep

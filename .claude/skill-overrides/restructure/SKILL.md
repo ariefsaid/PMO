@@ -15,7 +15,7 @@ Use “restructure” in design briefs so craft skills work inside the establish
 - Apply `docs/ux/screen-rules.md` to screens; external examples supply craft and evidence, never a replacement identity.
 - Freeze the feature floor before any edit; simplification cannot silently remove a figure, capability or safeguard.
 - Treat new data, calculations, routes and shared-component changes as explicit scope decisions; a screenshot cannot authorize business logic.
-- Follow the signed brief, current executor routing and release ceiling in `CLAUDE.md`; this skill grants no push, merge or deployment permission.
+- Follow the signed brief, current executor routing (`docs/orca-dispatch.md`) and release ceiling (`CLAUDE.md`); this skill grants no push, merge or deployment permission.
 
 ## Records and resumption
 
@@ -141,7 +141,7 @@ The Director supplies the full brief and role contract to every fresh Orca worke
 
 ## Ship and clean up
 
-Follow current `CLAUDE.md` branch, batching and CI gates after owner acceptance; this skill does not override them.
+Follow the current branch and CI gates (`docs/quality-gates.md`) and batching rules (`docs/director-playbook.md` §6) after owner acceptance; this skill does not override them.
 Close the issue with evidence, the owner's pick and any explicit deferral; append Lessons before context is lost.
 Archive final captures and gate tables privately, stop only your exact dev-server PID, delete only the local seed rows you logged, then remove working images and branches/worktree through the normal cleanup.
 Keep Orca chat images because the conversation still renders them; verify cleanup rather than asserting it.

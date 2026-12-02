@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local reproduction of CI's PR-to-main run (verify + integration). CI is the gate (CLAUDE.md);
+# Local reproduction of CI's PR-to-main run (verify + integration). CI is the gate (docs/quality-gates.md);
 # use this only to diagnose a CI failure CI could not report, e.g. a job that timed out.
 #
 # Runs every local equivalent of the CI verify + integration gates, with the unit

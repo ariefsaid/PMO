@@ -1,6 +1,14 @@
 # Environments & Supabase CLI hygiene
 
-The binding rules live in `CLAUDE.md` (§ Supabase environments). This is the **full reference + registry**.
+This is the **full reference + registry**. The binding rules:
+
+- **Local Docker = dev + test; the Supabase Cloud project = prod.** Test on local (`supabase db reset`); push schema to prod with
+  `scripts/db-push-prod.sh` (typed `prod` confirm + explicit `--db-url`), never raw.
+- The cloud DB secret is fetched from 1Password (vault `AS`) via `op-get.sh`. **Never read `~/.op-token` or the service-account key file.**
+- `seed.sql` is local only, **never prod**. Never hand-edit a cloud schema. Run `supabase` from the repo root.
+- Heavy runs and the shared-database locks: [`docs/runbooks/test-runs.md`](runbooks/test-runs.md). Every DB command runs under
+  `scripts/with-db-lock.sh`.
+
 Mental model: **one source of truth = `supabase/migrations/` + `seed.sql` (in git); each environment is just a
 different connection target** for that same schema.
 

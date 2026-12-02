@@ -6,7 +6,7 @@ description: Review the changes since a fixed point across the PMO review batter
 Review the diff between `HEAD` and a fixed point the user supplies. This is the loop's **step-5 battery in skill form** — in a Director session the three role reviewers (`spec-reviewer`, `code-quality-reviewer`, `security-auditor`) run as separate dispatches; invoked directly (pi, or a human session), run the same axes as isolated passes and aggregate. **Green gates ≠ reviewed** — a passing CI run is not a substitute for the axes.
 
 ## Which axes run
-Always, on every code change: **Spec**, **Quality**, **Security** (CLAUDE.md: "3 reviewers, always" — security focuses depth on auth/RLS/RPC/public surfaces and, on a change touching none, confirms that quickly). Conditionally: **Design/Discover** — if any UI changed, the rendered pass per `docs/qa-portfolio.md` (`review mode` at its top decides portfolio vs lens-battery form).
+Always, on every code change: **Spec**, **Quality**, **Security** (`docs/director-playbook.md` §2 step 5: "3 reviewers, always" — security focuses depth on auth/RLS/RPC/public surfaces and, on a change touching none, confirms that quickly). Conditionally: **Design/Discover** — if any UI changed, the rendered pass per `docs/qa-portfolio.md` (`review mode` at its top decides portfolio vs lens-battery form).
 
 ## Process
 
@@ -21,14 +21,14 @@ In order: (1) issue refs in commit messages; (2) a path the user passed; (3) a s
 
 ### 3. Run the axes (isolated contexts, then aggregate)
 - **Spec** — required behavior missing/partial; behavior not asked for (scope creep); requirements implemented wrong. Quote the spec line per finding. Verify each `AC-###` at its owning layer: `grep -r AC-###` must find the proving test, and it must pass. **Do not trust the implementer's report; verify by reading code.**
-- **Quality** — single-responsibility, decomposition, naming, maintainability, test quality — against the repo's documented standards (CLAUDE.md architecture patterns, the Companies reference slice) plus the smell baseline below. Two rules: **the repo overrides** (a documented standard wins), and **always a judgement call** (a smell is a labelled heuristic, never a hard violation; skip what tooling enforces).
+- **Quality** — single-responsibility, decomposition, naming, maintainability, test quality — against the repo's documented standards (`docs/director-playbook.md` §8 architecture patterns, the Companies reference slice) plus the smell baseline below. Two rules: **the repo overrides** (a documented standard wins), and **always a judgement call** (a smell is a labelled heuristic, never a hard violation; skip what tooling enforces).
 - **Security** — OWASP Top 10 + STRIDE on auth, Supabase **RLS policies**, security-definer RPCs, and the `org_id` tenancy seam. Think like an attacker, report like a defender; no security theater. Confirm RLS on every business table touched; migrations reversible; **mutation-check** any security-critical rule (break it — the tests must go red). Remember this repo's proof-defect history: a `prosrc LIKE` match and a `throws_ok(sql, code, null)` are not proofs.
 - **Design/Discover** *(if UI changed)* — rendered on rich seed, against `DESIGN.md` + the design-plan; every finding **graduates** (test + matrix cell + KB note) per `docs/qa-portfolio.md`.
 
 ### Finding discipline (every axis)
 *Adapted from poteto's pstack (`interrogate`, `blast-radius`) and Strix (`counterevidence`, `severity_calibration`).*
 - **Trace before you flag.** Each finding names who, doing what, sees what wrong outcome, with evidence = the traced path (`file:line` chain or a run), not an assertion. A hypothetical no real caller can reach is **Dismissed** with the reason. "I'd do it differently" is not a finding. No praise; "no findings" is a valid result.
-- **Severity after reachability**, never before (the `role_table_grants` rule, CLAUDE.md).
+- **Severity after reachability**, never before (the `role_table_grants` rule, `docs/director-playbook.md` §7).
 - **Security closure states:** every candidate ends **confirmed**, **ruled out** (name the control + `file:line`, and show it runs *before* the effect, on the attacker's path) or **open proof gap**. These do NOT rule it out: a library's reputation, a control on a sibling path, a control that runs too late, one that can fail open.
 - **Triage:** **Act on** (would block a real PR; more than 5 means the filter is loose) / **Consider** / **Noted** / **Dismissed** (with reasons, so the Director can override).
 - **A verdict covers one patch.** If the diff changed after the verdict, re-review the delta.
@@ -67,7 +67,7 @@ Each smell reads *what it is* → *how to fix*; match against the diff:
 
 ### 4. Domain gates (report pass/fail, don't hand-wave)
 - Coverage **≥80%** on changed lines; tests assert behavior (not inflate numbers).
-- The local final gate green with fresh evidence (CLAUDE.md); CI's full `verify` is the merge gate — never approve a merge on a red or unrun CI check.
+- The local final gate green with fresh evidence (`docs/quality-gates.md`); CI's full `verify` is the merge gate — never approve a merge on a red or unrun CI check.
 - RLS on every business table touched; `org_id` seam intact; reversible migrations.
 
 ### 5. Aggregate & record

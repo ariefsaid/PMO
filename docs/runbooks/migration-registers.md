@@ -96,7 +96,7 @@ those shapes is a Director decision, not this runbook's.
 
 Not in `check:guards` yet: it needs `origin/dev` (or an explicit `--base`) to diff against, so wiring
 it into a gate is a Director call. The npm script above is the builders' entry point. Proposed
-CLAUDE.md line for the local final gate (the Director edits that list):
+`docs/quality-gates.md` line for the local final gate (the Director edits that list):
 
 > DB branches also run `npm run migration-registers` (static, no database; runbook:
 > `docs/runbooks/migration-registers.md`).

@@ -16,18 +16,18 @@ NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST
 Wrote code before the test? **Delete it and start over.** Don't keep it "as reference", don't "adapt" it while writing tests. Thinking "skip TDD just this once"? That's rationalization; stop. (Exceptions, ask first: throwaway prototypes via `/prototype`, generated code, config.)
 
 ## What a good test is
-Tests verify **behavior through public interfaces**, not implementation details. A good test reads like a specification and survives refactors. One behavior per test; if the name needs "and", split it. Real code; mocks only when unavoidable. **The owning test names its `AC-###` in its title** so `grep -r AC-XXX` finds the canonical proof (CLAUDE.md AC-id tagging). Each AC is owned by ONE test at the lowest sufficient layer — unit (Vitest/RTL) / integration (pgTAP) / e2e (Playwright) per ADR-0010.
+Tests verify **behavior through public interfaces**, not implementation details. A good test reads like a specification and survives refactors. One behavior per test; if the name needs "and", split it. Real code; mocks only when unavoidable. **The owning test names its `AC-###` in its title** so `grep -r AC-XXX` finds the canonical proof (`docs/spec-and-test-conventions.md` AC-id tagging). Each AC is owned by ONE test at the lowest sufficient layer — unit (Vitest/RTL) / integration (pgTAP) / e2e (Playwright) per ADR-0010.
 
 ## Seams — where tests go
 A **seam** is the public boundary you test at. **Test only at pre-agreed seams** — before writing any test, write down the seams under test and confirm them (with the user, or with the plan/spec that dispatched you). Prefer the highest existing seam; the fewer seams, the better.
 
 ## The loop
-1. **RED — write the failing test.** It encodes the user's real, intuitive journey to the goal and asserts the **goal** (BDD authoring rule, CLAUDE.md). Expected values come from an **independent source of truth** — never recomputed the way the code does.
+1. **RED — write the failing test.** It encodes the user's real, intuitive journey to the goal and asserts the **goal** (BDD authoring rule, `docs/spec-and-test-conventions.md`). Expected values come from an **independent source of truth** — never recomputed the way the code does.
 2. **Verify RED (MANDATORY, never skip).** Run the single test file. Confirm it **fails, not errors**, for the **expected reason**. Passes immediately? You're testing existing behavior — fix the test.
 3. **GREEN — minimal code to pass.** No speculative features (YAGNI).
 4. **Verify GREEN.** Test passes, others still pass, output pristine. Test fails? Fix the **code**, not the test — never bend an assertion to the app's current state.
 5. **REFACTOR.** Staying green, adding no behavior.
-6. **Repeat.** Final gate before any claim of done: the local final gate in CLAUDE.md (typecheck, lint on touched files, `vitest run --changed origin/dev`, touched e2e journeys, `supabase test db` for DB changes); CI's full `verify` decides the merge.
+6. **Repeat.** Final gate before any claim of done: the local final gate in `docs/quality-gates.md` (typecheck, lint on touched files, the directly touched test files, touched e2e journeys, `supabase test db` for DB changes); CI's full `verify` decides the merge.
 
 ## Anti-patterns
 - **Implementation-coupled** — mocks internal collaborators, asserts through a side channel. Tell: breaks on refactor when behavior hasn't changed.

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-07-01
 - **Deciders:** Owner (Arief), Director
-- **Supersedes / relates to:** ADR-0010 (test pyramid), branch-flow rules in `CLAUDE.md`,
+- **Supersedes / relates to:** ADR-0010 (test pyramid), branch-flow rules in `docs/quality-gates.md`,
   `docs/environments.md` (promote runbook, prod migration state).
 
 ## Context
@@ -22,7 +22,7 @@ not directly apply. But we still need a version to:
    and never a judgement call at promote time.
 
 The release event is already well-defined and owner-gated: **`main → production`** (see
-`CLAUDE.md` branch flow). That, and only that, is when a version is minted.
+`docs/quality-gates.md` branch flow). That, and only that, is when a version is minted.
 
 ## Decision
 
