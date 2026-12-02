@@ -521,10 +521,11 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             <GridCell phoneOrder={1}>{waits}</GridCell>
             {/* "Is the portfolio healthy": project health beside the money position; both columns end on content. */}
             <GridCell span="half" fill phoneOrder={2}>{healthCard}</GridCell>
-            <GridCell span="half" stack fill phoneContents>
+            {/* Purchasing's four stage figures fill the row's remaining height as a grid. Finance has no purchasing: its
+                column ends on content, because a stretched work-in-hand card is only empty space. */}
+            <GridCell span="half" stack fill={!finance} phoneContents>
               <GridCell phoneOrder={4}>{owedCard}</GridCell>
-              {/* The column's last card takes the row's remaining height: purchasing's four stage figures fill it as a grid. */}
-              <GridCell ref={workInHandRef} phoneOrder={7} fill={finance}>{workInHand}</GridCell>
+              <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
               {!finance && <GridCell phoneOrder={8} fill>{purchasing}</GridCell>}
             </GridCell>
             <GridCell ref={bandRef} phoneOrder={3}>{band}</GridCell>
