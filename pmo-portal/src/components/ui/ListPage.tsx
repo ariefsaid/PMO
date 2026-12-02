@@ -442,7 +442,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                   </div>
                 )}
                 {filterBuilder && (
-                  <div data-testid="list-page-mobile-filters" className="min-w-0 max-w-full">
+                  <div data-testid="list-page-mobile-filters" className="min-w-fit max-w-full">
                     {filterBuilder}
                   </div>
                 )}
@@ -476,7 +476,11 @@ export const ListPage: React.FC<ListPageProps> = ({
               {viewsConfig.savedViewsSlot}
             </div>
           )}
-          {filterBuilder && <div className="min-w-0 flex-1">{filterBuilder}</div>}
+          {/* Floor at the slot's own fit-content width (the widest control inside — e.g. a longer
+              locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
+              shrink the slot under the Group select instead of wrapping it (#1202). The row is
+              `flex-wrap`, so a slot that no longer fits flows to the next line, uncut. */}
+          {filterBuilder && <div className="min-w-fit max-w-full flex-1">{filterBuilder}</div>}
           {renderGroupControl()}
           {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
           {showingText && (

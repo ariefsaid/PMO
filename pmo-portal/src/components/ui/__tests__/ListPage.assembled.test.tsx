@@ -153,6 +153,47 @@ describe('Assembled ListPage block', () => {
     expect(screen.getByRole('navigation', { name: 'Pagination' })).toBeInTheDocument();
   });
 
+  // #1202: the desktop filter slot carried `min-w-0 flex-1` (basis 0, no content floor), so in a
+  // locale where the controls run longer (Bahasa: "+ Tambah filter", "Kelompok: Tidak ada") the row
+  // gave the slot only the leftover width and the Add-filter control painted UNDER the Group
+  // select instead of the toolbar row wrapping it to the next line.
+  it('gives the Add-filter control its natural width: the toolbar wraps the filter slot instead of shrinking it under the Group select (long locale at 1440)', () => {
+    render(
+      <ListPage
+        title="Proyek"
+        searchConfig={{ value: '', onChange: () => {}, ariaLabel: 'Cari proyek' }}
+        viewsConfig={{
+          ariaLabel: 'Filter status',
+          value: 'all',
+          onChange: () => {},
+          options: [
+            { value: 'all', label: 'Semua' },
+            { value: 'mine', label: 'Proyek Saya' },
+          ],
+        }}
+        filterBuilder={<button type="button" data-testid="add-filter-control">+ Tambah filter</button>}
+        groupConfig={{
+          label: 'Kelompokkan menurut',
+          value: 'none',
+          onChange: () => {},
+          options: [{ value: 'none', label: 'Kelompok: Tidak ada' }],
+        }}
+        showing={{ shown: 3, total: 3 }}
+      />,
+    );
+    const row = screen.getByTestId('list-page-toolbar-row');
+    // The row wraps, so a control that no longer fits flows to the next line instead of clipping.
+    expect(row).toHaveClass('flex-wrap');
+    const slot = screen.getByTestId('add-filter-control').closest('div');
+    expect(slot).not.toBeNull();
+    // The slot may NOT shrink below its content (no `min-w-0` floor): its fit-content width is the
+    // widest control inside, which is what makes the wrap above real for the Add-filter control.
+    expect(slot).not.toHaveClass('min-w-0');
+    expect(slot).toHaveClass('min-w-fit');
+    // It still grows to fill the slack in roomy locales (the 'Showing' count stays at the right edge).
+    expect(slot).toHaveClass('flex-1');
+  });
+
   it('supports embedded mode with compact h2 title while keeping every control', () => {
     render(
       <ListPage
