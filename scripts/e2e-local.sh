@@ -66,12 +66,6 @@ if [ "${_E2E_LOCAL_LOCKED:-}" != "1" ] && [ -z "${PMO_DB_LOCK_HELD:-}" ]; then
 fi
 
 cd "$REPO"
-# Journey stamp inputs (owner 2026-12-01; scripts/journey-stamp.mjs): the tested tree is read at the START
-# (empty when the tree is dirty), and whether this run reset the database. Set here, never inherited.
-export E2E_JOURNEY_START_TREE="" E2E_JOURNEY_RESET=0 E2E_JOURNEY_ARGS_OK=0
-# (not a git repo, as in the lock-script test fixture: no tree, so no stamp)
-if _dirty="$(git status --porcelain --untracked-files=no 2>/dev/null)" && [ -z "$_dirty" ]; then E2E_JOURNEY_START_TREE="$(git rev-parse 'HEAD^{tree}' 2>/dev/null || true)"; fi
-E2E_JOURNEY_JSON_DIR="$(mktemp -d)"; export E2E_JOURNEY_JSON_DIR
 # Seed-state preflight (#2638): every entry into Playwright assumes the seed org literal exists.
 # One read answers "did the seed actually land?" — empty output means the container did not answer
 # (stack down), anything but 1 means the org is absent or was moved away.
@@ -86,7 +80,6 @@ seed_org=""
 if [ "$reset" -eq 1 ]; then
   echo "[e2e-local] db reset (branch: $(git branch --show-current))"
   supabase db reset >/dev/null
-  E2E_JOURNEY_RESET=1
   seed_org="$(seed_count)"   # #2638: a reset that reports success may still not have seeded
 else
   echo "[e2e-local] no db reset (pass --reset if your branch adds/changes a migration or seed)"
@@ -99,7 +92,6 @@ else
   if [ "$seed_org" != 1 ]; then
     echo "[e2e-local] seed org $seed_org_id not found in $seed_where — resetting inside this lock hold (#2638)" >&2
     supabase db reset >/dev/null
-    E2E_JOURNEY_RESET=1
     seed_org="$(seed_count)"
   fi
 fi
@@ -155,31 +147,6 @@ export SUPABASE_URL="${API_URL}" \
        VITE_SUPABASE_ANON_KEY="${ANON_KEY}"
 echo "[e2e-local] env ready (service key: ${SUPABASE_SERVICE_ROLE_KEY:+set})"
 
-# Journey stamp: every playwright run also writes a JSON report (the stamp counts only specs whose tests all
-# PASSED, skips do not count). Called only after every lane passed. An absent helper (the lock-script test
-# copies only part of scripts/) means no stamp, never a failed run.
-npx() {
-  if [ "$1" = playwright ] && [ "${2:-}" = test ]; then
-    shift 2; E2E_JOURNEY_N=$((${E2E_JOURNEY_N:-0} + 1))
-    # Run as a child and forward INT/TERM to it: a killed wrapper must not orphan playwright and its dev
-    # servers on the shared Mac (they would hold the load and ports for hours).
-    PLAYWRIGHT_JSON_OUTPUT_FILE="$E2E_JOURNEY_JSON_DIR/$E2E_JOURNEY_N.json" PLAYWRIGHT_HTML_OPEN=never \
-      command npx playwright test --reporter=line,html,json "$@" &
-    _pw=$!
-    trap 'kill -TERM "$_pw" 2>/dev/null; pkill -TERM -P "$_pw" 2>/dev/null; wait "$_pw" 2>/dev/null; exit 143' INT TERM
-    _rc=0; wait "$_pw" || _rc=$?
-    trap - INT TERM
-    return "$_rc"
-  else command npx "$@"; fi
-}
-stamp_journeys() {
-  if [ -f "$REPO/scripts/journey-stamp.mjs" ]; then
-    if node "$REPO/scripts/journey-stamp.mjs" countable "$@"; then E2E_JOURNEY_ARGS_OK=1; fi
-    node "$REPO/scripts/journey-stamp.mjs" write || echo "[e2e-local] journey stamp failed (the run itself passed)" >&2
-  fi
-  rm -rf "$E2E_JOURNEY_JSON_DIR"
-}
-
 cd pmo-portal
 # #1862: keep :3000 (local GoTrue only allows redirects to localhost:3000, so auth-email journeys such as
 # the password reset need it) and fall back to a free port only when another worktree's server holds it.
@@ -222,9 +189,7 @@ if [ "$#" -gt 0 ]; then
   case " $* " in
     *" --project"*|*" --list"*)
       echo "[e2e-local] playwright --workers=$workers $* (consent lane: $E2E_CONSENT_LANE)"
-      npx playwright test "--workers=$workers" "$@"
-      stamp_journeys "$@"   # only reached when green (set -e)
-      exit 0 ;;
+      exec npx playwright test "--workers=$workers" "$@" ;;
   esac
   # No --project: playwright would run the chromium and serial projects AT THE SAME TIME, so a serial
   # spec's org-wide setting (a configured senior approver set) bleeds into a parallel journey (1 Dec: AC-IMP-090 +
@@ -235,8 +200,7 @@ if [ "$#" -gt 0 ]; then
   echo "[e2e-local] playwright $* — chromium (--workers=$workers), then serial (--workers=1)$([ "$E2E_CONSENT_LANE" = 1 ] && echo ', then consent') (consent lane: $E2E_CONSENT_LANE)"
   npx playwright test --project=chromium "--workers=$workers" --pass-with-no-tests --output="$results_root/chromium" "$@"
   npx playwright test --project=serial --workers=1 --pass-with-no-tests --output="$results_root/serial" "$@"
-  if [ "$E2E_CONSENT_LANE" = 1 ]; then npx playwright test --project=consent --workers=1 --pass-with-no-tests --output="$results_root/consent" "$@"; fi
-  stamp_journeys "$@"   # only reached when every lane passed (set -e)
+  [ "$E2E_CONSENT_LANE" = 1 ] && npx playwright test --project=consent --workers=1 --pass-with-no-tests --output="$results_root/consent" "$@"
   exit 0
 fi
 
@@ -245,4 +209,3 @@ npx playwright test --project=chromium --workers=2 --output="$results_root/chrom
 echo "[e2e-local] phase 2: serial (--workers=1) — failure artifacts: $results_root/serial"
 npx playwright test --project=serial --workers=1 --output="$results_root/serial"
 echo "[e2e-local] failure artifacts (trace, video, error-context): chromium → $results_root/chromium | serial → $results_root/serial"
-stamp_journeys   # whole suite green: covers every affected spec

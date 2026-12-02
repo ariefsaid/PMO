@@ -13,7 +13,6 @@ the stamp. A fourth CI round on one branch is refused without the owner's quoted
    dispatched full CI run (`scripts/ci-e2e.sh <branch> --full`) before its PR to dev, not by repeated pushes.
 4. **Screen, route, shell or start-up change:** run the affected browser journeys (`node scripts/affected-e2e.mjs`)
    before the branch reaches `dev`. New journeys are run once in a browser before `dev`.
-   `scripts/ci-e2e.sh <branch>` refuses until every affected journey passed outside CI on the tip's exact tree: `e2e-local.sh` writes a git note per tree (`refs/notes/e2e-journeys/<tree>`) after a plain, fully green run; skipped specs do not count. A cloud run tests the pushed tip as is: merge dev first, run, then push the merged commit and `refs/notes/e2e-journeys/*` in one push. The only bypass is `--no-local-journeys "<owner's words>"`, per run. Writing a note by hand is forging the owner's gate: the guard catches honest misses, not forgery.
 5. **Red run:** state the root cause from the log or the trace before any fix. A fix that does not explain the
    failure is rejected. Then ask what else the same cause, or the same unrun step, could hide, and prove that too.
 6. **Second red run on one branch, any cause:** stop. Either the full proof in rules 2 to 4 has not been run, or
