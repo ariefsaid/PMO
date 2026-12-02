@@ -129,8 +129,8 @@ test('AC-SETUP-004: uninstall on an uninstalled home is a clean no-op', () => {
   }
 });
 
-test('AC-SETUP-005: a fresh login shell with ORCA_AGENT_SESSION_ID resolves and blocks', (t) => {
-  if (!hasZsh) t.skip('zsh not installed — dependency, not environment');
+test('AC-SETUP-005: a fresh login shell with ORCA_AGENT_SESSION_ID resolves and blocks', () => {
+  assert.ok(hasZsh, 'zsh is required for the fresh login-shell proof');
   const home = freshHome();
   try {
     assert.equal(runSetup([], home).status, 0);
@@ -147,8 +147,8 @@ test('AC-SETUP-005: a fresh login shell with ORCA_AGENT_SESSION_ID resolves and 
   }
 });
 
-test('AC-SETUP-006: a fresh login shell without the agent variable runs the real pkill', (t) => {
-  if (!hasZsh) t.skip('zsh not installed — dependency, not environment');
+test('AC-SETUP-006: a fresh login shell without the agent variable runs the real pkill', () => {
+  assert.ok(hasZsh, 'zsh is required for the fresh login-shell proof');
   const home = freshHome();
   try {
     assert.equal(runSetup([], home).status, 0);
