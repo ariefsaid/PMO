@@ -195,6 +195,9 @@ const columnLabel = (data: Array<{ a: number | null; b?: number | null }>, serie
  * `labelAll` every non-zero column carries its value, otherwise only the latest. Beyond six months a second series
  * is not labelled on the bars (its values are in the tooltip and the accessible name).
  */
+/** Thin marks: a column never grows past this, however few months there are. */
+const COLUMN_MAX = 14;
+
 export const MonthColumns: React.FC<{
   points: ColumnPoint[];
   ariaLabel: string;
@@ -227,17 +230,17 @@ export const MonthColumns: React.FC<{
         <div role="img" className={fill ? 'flex-1' : undefined} aria-label={`${ariaLabel}. ${points.map((point) => `${point.tick}: ${[point.labelA && `${two && seriesNames?.[0] ? `${seriesNames[0]} ` : ''}${point.labelA}`, point.labelB && `${seriesNames?.[1] ? `${seriesNames[1]} ` : ''}${point.labelB}`].filter(Boolean).join(', ')}`).join('; ')}`} style={fill ? { minHeight: height, minWidth } : { height, minWidth }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: COLUMN_PLOT_TOP, right: two && !valueAxis ? 40 : 4, bottom: 0, left: 4 }} barGap={2} barCategoryGap="14%">
-              {valueAxis && <CartesianGrid vertical={false} stroke={chartTheme.grid} strokeOpacity={0.6} />}
+              {valueAxis && <CartesianGrid vertical={false} stroke={chartTheme.grid} strokeOpacity={0.45} />}
               <XAxis dataKey="tick" tick={<PlainTick anchor="middle" dy={14} />} tickLine={false} stroke={chartTheme.grid} interval={tickInterval} />
               {valueAxis
                 ? <YAxis width={76} tickCount={4} interval={0} axisLine={false} tickLine={false} domain={[0, 'auto']} tick={<PlainTick anchor="end" dy={4} format={valueAxis} />} />
                 : <YAxis hide domain={[0, 'auto']} />}
               <Tooltip cursor={tooltipCursorFill} contentStyle={tooltipContentStyle} labelStyle={tooltipLabelStyle} formatter={(_value, key, item) => [(key === 'a' ? item.payload.labelA : item.payload.labelB) ?? '', key === 'a' ? seriesNames?.[0] ?? '' : seriesNames?.[1] ?? '']} />
-              <Bar dataKey="a" fill={toneFill.accent} radius={[4, 4, 0, 0]} isAnimationActive={!reduced} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
+              <Bar dataKey="a" fill={toneFill.accent} radius={[3, 3, 0, 0]} maxBarSize={COLUMN_MAX} isAnimationActive={!reduced} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
                 <LabelList dataKey="labelA" content={valueAxis ? peakLabel(data, 'a') : columnLabel(data, 'a', !labelAll, two ? 'end' : 'middle', two, pairedLabelsOnBars && two)} />
               </Bar>
               {two && (
-                <Bar dataKey="b" fill={toneFill.second} radius={[4, 4, 0, 0]} isAnimationActive={!reduced} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
+                <Bar dataKey="b" fill={toneFill.second} radius={[3, 3, 0, 0]} maxBarSize={COLUMN_MAX} isAnimationActive={!reduced} minPointSize={(value: number | null | undefined) => value == null || value === 0 ? 0 : 2}>
                   <LabelList dataKey="labelB" content={valueAxis ? peakLabel(data, 'b') : columnLabel(data, 'b', !labelAll || points.length > 6, 'start', true, pairedLabelsOnBars)} />
                 </Bar>
               )}

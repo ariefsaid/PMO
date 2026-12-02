@@ -81,7 +81,7 @@ export interface CompanyFiguresResult {
   payablesPending: boolean;
   payablesError: boolean;
   /** Left to bill per signed-contract project at the latest pack month (org currency, known rows only), largest first. */
-  leftToBillByProject: Array<{ id: string; name: string; amount: number }> | undefined;
+  leftToBillByProject: Array<{ id: string; name: string; amount: number; contract: number | null }> | undefined;
   collectedPending: boolean;
   /** Contract value and billed per project, from the same pack (see packMoneyByProject). */
   projectMoney: ReturnType<typeof packMoneyByProject>;
@@ -163,7 +163,7 @@ export function payablesFromTotals(rows: SupplierPayablesTotal[] | undefined): O
 }
 
 /** Left to bill per contract project at the pack's latest month, in one currency; a row with an unknown contract or snapshot is left out. */
-export function selectLeftToBillByProject(pack: ManagementPack | undefined, currency: string): Array<{ id: string; name: string; amount: number }> | undefined {
+export function selectLeftToBillByProject(pack: ManagementPack | undefined, currency: string): Array<{ id: string; name: string; amount: number; contract: number | null }> | undefined {
   if (!pack) return undefined;
   const month = pack.months[pack.months.length - 1];
   if (!month) return [];
@@ -173,7 +173,9 @@ export function selectLeftToBillByProject(pack: ManagementPack | undefined, curr
       const snapshot = row.months.find((entry) => entry.month === month);
       if (!snapshot || snapshot.leftToBill === null) return [];
       const amount = snapshot.leftToBill / 100;
-      return amount > 0 ? [{ id: row.projectId ?? row.key, name: row.projectName ?? row.projectNumber ?? row.key, amount }] : [];
+      // The contract (same row, same read) is the bar's whole: what is left reads as a share of the signed work.
+      const contract = row.contractNet === null ? null : row.contractNet / 100;
+      return amount > 0 ? [{ id: row.projectId ?? row.key, name: row.projectName ?? row.projectNumber ?? row.key, amount, contract }] : [];
     })
     .sort((a, b) => b.amount - a.amount);
 }

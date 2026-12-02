@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/src/components/ui/Button';
 import { cn } from '@/src/components/ui/cn';
-import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
+import { Card, CardHead, CardPad, Well } from '@/src/components/ui/Card';
 import { CardLink, CardLinkChevron, cardLinkClass } from '@/src/components/ui/CardLink';
 import { Cluster, DashboardGrid, GridCell, Split, Stack } from '@/src/components/ui/Layout';
 import { DataTable, type Column } from '@/src/components/ui/DataTable';
 import { FigureHiddenLine, FigureScope } from '@/src/components/ui/FigureScope';
-import { Icon } from '@/src/components/ui/icons';
+import { Icon, type IconName } from '@/src/components/ui/icons';
 import { KPIRow, KPITile, KPITileError } from '@/src/components/ui/KPITile';
 import { useIsDesktop } from '@/src/components/ui/useIsDesktop';
 import { LateText } from '@/src/components/ui/LateText';
@@ -66,6 +66,11 @@ import { ProjectPortfolioTable } from './ProjectPortfolioTable';
 
 type TileOpts = { label?: string; caption?: string; reason?: string; link?: { to: string; label: string }; hide?: boolean };
 const MARGIN_HINT_KEY = 'pmo.home.marginTile';
+/** Each money figure's small icon tile: what kind of money it is, at a glance. */
+const FIGURE_ICON: Record<string, IconName> = {
+  'contract-on-hand': 'file', invoiced: 'invoices', collected: 'payments', 'left-to-bill': 'clock',
+  'billed-margin': 'chart-column', 'owed-clients': 'dollar', 'supplier-payables': 'cart',
+};
 /** The order of "waits on you" rows per role (a row is drawn only when its count is above zero). */
 const WAIT_ORDER: Record<'Executive' | 'Admin' | 'Finance', string[]> = {
   Executive: ['approvals', 'billing-steps-waiting', 'check-ins-waiting'],
@@ -239,7 +244,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
     }
     // While loading, the caption line is held (a blank line) so the tile is already its filled height. Every band
     // caption is read whole, wrapping when a language needs it: a phone has no hover for a cut-off title.
-    return <KPITile key={figure.id} icon="grid" tone="blue" label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
+    return <KPITile key={figure.id} icon={FIGURE_ICON[figure.id] ?? 'grid'} tone="blue" label={label} value={money?.value ?? null} exactValue={money?.exact} unavailableReason={money ? undefined : opts.reason ?? figure.unavailableReason} hiddenLink={opts.link} caption={status.pending && caption !== undefined ? caption || '\u00a0' : caption} captionWrap to={figure.href} linkLabel={label} loading={status.pending} help={helpText[figure.id]} />;
   };
 
   const supplier = todayFigure('supplier-payables');
@@ -420,7 +425,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
   );
   const header = <Stack gap="tight">{pageTitle}<FigureHiddenLine compact /></Stack>;
   // Each tile carries its own error, so one failed read never hides the healthy figures beside it.
-  const tilesRow = (layout: 'band' | 'pairs', tileList: React.ReactNode[]) => <KPIRow panelInset layout={layout} aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')}>{tileList}</KPIRow>;
+  const tilesRow = (layout: 'band' | 'pairs', tileList: React.ReactNode[]) => <KPIRow panelInset variant="well" layout={layout} aria-label={t('dashboard:hub.company.keyFigures', 'Company figures')}>{tileList}</KPIRow>;
 
   if (overview) {
     // One grid: 12 columns, one gutter (--space-panel-gap, 24px desktop). At 1440 the canvas is 1168px:
@@ -523,10 +528,14 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
             <GridCell span="half" fill phoneOrder={2}>{healthCard}</GridCell>
             {/* Purchasing's four stage figures fill the row's remaining height as a grid. Finance has no purchasing: its
                 column ends on content, because a stretched work-in-hand card is only empty space. */}
-            <GridCell span="half" stack fill={!finance} phoneContents>
-              <GridCell phoneOrder={4}>{owedCard}</GridCell>
-              <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
-              {!finance && <GridCell phoneOrder={8} fill>{purchasing}</GridCell>}
+            {/* The money position is one group: one well, its cards 4px apart. On a phone the well dissolves and each card
+                takes its own place in the one column. */}
+            <GridCell span="half" fill={!finance} phoneContents>
+              <Well growLast={!finance} className="max-[899px]:contents">
+                <GridCell phoneOrder={4}>{owedCard}</GridCell>
+                <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
+                {!finance && <GridCell phoneOrder={8} fill>{purchasing}</GridCell>}
+              </Well>
             </GridCell>
             <GridCell ref={bandRef} phoneOrder={3}>{band}</GridCell>
             <GridCell ref={billingRef} phoneOrder={5}>{billingCard}</GridCell>

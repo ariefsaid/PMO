@@ -42,6 +42,11 @@ export interface ViewToggleProps<V extends string = string> {
    *   (all buttons are directly focusable at tabIndex 0).
    */
   semantics?: 'tabs' | 'toggle';
+  /**
+   * 'md' (default): 32px track for a page's view switcher. 'sm': the compact range tabs a card header carries
+   * beside its title (28px track, tighter segments); every segment keeps a 44px hit area on touch.
+   */
+  size?: 'md' | 'sm';
 }
 
 /**
@@ -57,7 +62,9 @@ export function ViewToggle<V extends string = string>({
   className,
   labelClassName,
   semantics = 'tabs',
+  size = 'md',
 }: ViewToggleProps<V>) {
+  const sm = size === 'sm';
   const isToggle = semantics === 'toggle';
   const rootRef = React.useRef<HTMLDivElement>(null);
 
@@ -96,7 +103,7 @@ export function ViewToggle<V extends string = string>({
       role={isToggle ? 'group' : 'tablist'}
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
-      className={cn('inline-flex min-h-8 items-center gap-0.5 rounded-lg bg-secondary p-0.5', className)}
+      className={cn('inline-flex items-center gap-0.5 rounded-lg bg-secondary p-0.5', sm ? 'min-h-7' : 'min-h-8', className)}
     >
       {options.map((opt, i) => {
         const on = opt.value === value;
@@ -116,7 +123,8 @@ export function ViewToggle<V extends string = string>({
             onClick={() => onChange(opt.value)}
             className={cn(
               // touch-target: ≥44px hit area on coarse pointers, 28px visual (WCAG 2.5.5).
-              'touch-target inline-flex h-auto min-h-7 break-words items-center gap-1.5 rounded-[var(--control-radius-sm)] px-3 py-1 text-control font-medium',
+              'touch-target inline-flex h-auto break-words items-center gap-1.5 rounded-[var(--control-radius-sm)] text-control font-medium',
+              sm ? 'min-h-6 px-2 py-0.5' : 'min-h-7 px-3 py-1',
               '[&_svg]:size-[14px]',
               on
                 ? 'bg-background font-semibold text-foreground shadow-[0_1px_2px_hsl(240_6%_10%/0.1)]'

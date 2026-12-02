@@ -451,6 +451,18 @@
     border-radius: var(--panel-radius);
     background: hsl(var(--surface-panel));
   }
+  /* A well: a tinted band with its own frame that holds related panels, so a group reads as a group.
+     Concentric corners: the well's radius is the panel's plus its 4px inset. */
+  .panel-well {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid hsl(var(--panel-border));
+    border-radius: calc(var(--panel-radius) + 4px);
+    background: hsl(var(--muted));
+  }
   .panel-card-seam {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;

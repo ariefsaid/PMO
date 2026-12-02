@@ -170,6 +170,9 @@ export const InvoicedCollectedCard: React.FC<{
   );
 };
 
+/** One hue in steps, in stage order: the parts of one whole, never a rainbow. */
+const STAGE_STEPS = ['hsl(var(--primary))', 'hsl(var(--primary) / 0.7)', 'hsl(var(--primary) / 0.45)', 'hsl(var(--primary) / 0.28)'];
+
 /**
  * Purchasing cases by stage: the four stages in order, each named with its count on one line, each a link to the
  * procurement list at that stage. A compact block that sits under Finances in the company home's right column.
@@ -179,23 +182,34 @@ export const PurchasingCard: React.FC<{ counts: Array<{ status: ProcurementStage
   const title = t('dashboard:hub.company.purchasingByStage', 'Purchasing by stage');
   const empty = counts.every((row) => row.count === 0);
   const countOf = (stage: ProcurementStage) => counts.find((row) => row.status === stage)?.count ?? 0;
+  const total = counts.reduce((sum, row) => sum + row.count, 0);
   return (
     <ChartCard title={title} actions={<CardLink to="/procurement">{t('dashboard:hub.company.openProcurements', 'Open procurements')}</CardLink>} pending={pending}
       error={error ? { title: t('dashboard:hub.company.purchasesError', "Couldn't load purchasing stages"), retry } : undefined} skeleton={{ shape: 'bars', rows: 1 }} testId="chart-purchasing" className={className}>
       {empty
         ? <p className="text-control text-muted-foreground">{t('dashboard:hub.company.noPurchases', 'No procurements to show')}</p>
         : (
-          <ol aria-label={`${title}. ${PROCUREMENT_STAGES.map((stage) => `${stageName(stage)} ${countOf(stage)}`).join(', ')}`} className="-mt-1 grid flex-1 auto-rows-fr list-none grid-cols-2 gap-x-[var(--space-panel-gap)] p-0">
-            {PROCUREMENT_STAGES.map((stage) => (
-              <li key={stage} className="min-w-0 border-b border-border [&:nth-last-child(-n+2)]:border-b-0">
-                <Link to={`/procurement?stage=${stage.toLowerCase()}`} aria-label={`${stageName(stage)}: ${countOf(stage)}`}
-                  className="flex h-full min-h-11 items-center justify-between gap-2 text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  <span className="min-w-0 text-control">{stageName(stage)}</span>
-                  <span className="text-metric font-semibold tabular">{countOf(stage)}</span>
-                </Link>
-              </li>
-            ))}
-          </ol>
+          // Four stage figures on one line (two over two on a narrow card), then the stages' shares as one thin bar
+          // with the open total under it: the card is as tall as its facts, and a stretched card's slack sits above the bar.
+          <div className="flex flex-1 flex-col gap-3">
+            <ol aria-label={`${title}. ${PROCUREMENT_STAGES.map((stage) => `${stageName(stage)} ${countOf(stage)}`).join(', ')}`} className="grid list-none grid-cols-4 gap-x-3 p-0 max-[379px]:grid-cols-2 max-[379px]:gap-y-2">
+              {PROCUREMENT_STAGES.map((stage) => (
+                <li key={stage} className="min-w-0">
+                  <Link to={`/procurement?stage=${stage.toLowerCase()}`} aria-label={`${stageName(stage)}: ${countOf(stage)}`}
+                    className="-mx-1.5 flex min-h-11 flex-col justify-center rounded-md px-1.5 text-foreground hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <span className="text-page font-semibold leading-tight tabular">{countOf(stage)}</span>
+                    <span className="min-w-0 break-words text-control text-muted-foreground">{stageName(stage)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+            <div aria-hidden className="mt-auto flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+              {PROCUREMENT_STAGES.filter((stage) => countOf(stage) > 0).map((stage, index) => (
+                <span key={stage} className="h-full rounded-full" style={{ flexGrow: countOf(stage), background: STAGE_STEPS[index] }} />
+              ))}
+            </div>
+            <p className="text-control text-muted-foreground">{t('dashboard:hub.company.procurementsOpen', { count: total, defaultValue_one: '{{count}} procurement open', defaultValue_other: '{{count}} procurements open' })}</p>
+          </div>
         )}
     </ChartCard>
   );
