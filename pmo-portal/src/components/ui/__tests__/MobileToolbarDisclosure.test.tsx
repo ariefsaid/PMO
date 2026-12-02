@@ -114,6 +114,19 @@ describe('MobileToolbarDisclosure (AC-PRJUX-003)', () => {
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });
 
+  it('#3311: an outside pointer-down restores trigger focus WITHOUT scrolling, so a click on a row far below the toolbar lands', async () => {
+    const user = userEvent.setup();
+    renderOpenSubject();
+    const trigger = screen.getByRole('button', { name: /Filters/i });
+    await user.click(trigger);
+    const focus = vi.spyOn(trigger, 'focus');
+    // The page is scrolled down: restoring focus to the off-screen trigger must not scroll it
+    // back into view between pointer-down and pointer-up (the click would land on another element).
+    fireEvent.pointerDown(document.body);
+    expect(focus).toHaveBeenCalled();
+    for (const call of focus.mock.calls) expect(call[0]).toEqual({ preventScroll: true });
+  });
+
   it('AC-PRJUX-003: a dialog scrim does not unmount an open action disclosure before the dialog closes', async () => {
     const user = userEvent.setup();
     renderOpenSubject();

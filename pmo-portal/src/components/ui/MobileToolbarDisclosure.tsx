@@ -116,9 +116,12 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
   // are only attached while open, and cleaned up when it closes/unmounts.
   useEffect(() => {
     if (!isOpen) return;
-    const closeAndRestoreFocus = () => {
+    // An outside click must not scroll: the trigger sits at the top of the page, and scrolling it into
+    // view between pointer-down and pointer-up moves the clicked row away, so the click lands on
+    // nothing (#3311). Escape keeps the scroll — the keyboard user asked to return to the trigger.
+    const closeAndRestoreFocus = (preventScroll = false) => {
       setOpen(false);
-      triggerRef.current?.focus();
+      triggerRef.current?.focus({ preventScroll });
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -140,7 +143,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
       // before click fires, so the pointer could miss the intended control.
       if (target instanceof Element && target.closest('[data-mobile-toolbar-disclosure-trigger]')) return;
       if (wrapperRef.current && !wrapperRef.current.contains(target)) {
-        closeAndRestoreFocus();
+        closeAndRestoreFocus(true);
         // Browser mousedown runs after pointerdown and can move focus back to
         // <body> when the outside target is non-interactive (for example a page
         // heading). Restore it after that default action, without stealing focus
@@ -148,7 +151,7 @@ export const MobileToolbarDisclosure: React.FC<MobileToolbarDisclosureProps> = (
         window.setTimeout(() => {
           const active = document.activeElement;
           if ((active === document.body || active?.tagName === 'MAIN') && !hasActiveDialog()) {
-            triggerRef.current?.focus();
+            triggerRef.current?.focus({ preventScroll: true });
           }
         }, 0);
       }
