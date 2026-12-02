@@ -431,8 +431,10 @@ describe('useListReturn', () => {
     // 1. Open record and return via explicit breadcrumb (pushes a new list entry carrying scrollTop=69).
     fireEvent.click(screen.getByRole('button', { name: 'Open company' }));
     await waitFor(() => expect(window.location.pathname).toBe('/companies/company-1'));
+    main!.scrollTop = 0;
     fireEvent.click(screen.getByRole('button', { name: 'Return to companies' }));
     await waitFor(() => expect(window.location.pathname).toBe('/companies'));
+    fireEvent.click(screen.getByRole('button', { name: 'List ready' }));
     await waitFor(() => expect(main!.scrollTop).toBe(69));
 
     // 2. Scroll that same returned list entry to a new offset (173), open a record again, and pop Back.
@@ -446,6 +448,7 @@ describe('useListReturn', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
     await waitFor(() => expect(window.location.pathname).toBe('/companies'));
+    fireEvent.click(screen.getByRole('button', { name: 'List ready' }));
     // Must restore the fresh 173, NOT the stale 69 left on location.state.pmoListScrollRestore.
     await waitFor(() => expect(main!.scrollTop).toBe(173));
   });
