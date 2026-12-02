@@ -111,6 +111,6 @@ describe('Procurement page — URL param read-on-mount (AC-IXD-DASH-W5-C2A)', ()
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(await screen.findByText('Invoice Request')).toBeInTheDocument();
     expect(screen.getByText('Paid Request')).toBeInTheDocument();
-    expect(screen.queryByRole('toolbar', { name: /active filters/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('toolbar', { name: /active filters/i })).toBeEmptyDOMElement();
   });
 });

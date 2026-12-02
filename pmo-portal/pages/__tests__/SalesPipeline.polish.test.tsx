@@ -46,7 +46,7 @@ it('shows the pipeline figures and filters the sales table from Needs attention'
 it.each(['kanban', 'table'])('UIP-004 Pipeline %s starts with no active filter chips, narrows the real rows and clears without changing search/view', async (view) => {
   page(`/sales?view=${view}&q=Harbor`);
   const user = userEvent.setup();
-  expect(screen.queryByRole('toolbar', { name: /active filters/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('toolbar', { name: /active filters/i })).toBeEmptyDOMElement();
   await addBuilderFilter(user, 'Service line', { value: 'Engineering' });
   expect(screen.getByText(state.data.projects[0].name)).toBeVisible();
   expect(screen.queryByText(state.data.projects[1].name)).not.toBeInTheDocument();

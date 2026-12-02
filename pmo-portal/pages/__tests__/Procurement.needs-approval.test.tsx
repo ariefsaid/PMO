@@ -74,12 +74,13 @@ const renderAs = (realRole: Role, path = '/') => {
 const statusOptionNames = async () => {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: /^add filter$/i }));
-  const statusField = (await screen.findAllByRole('option', { name: /^Status$/ })).find((el) => !el.closest('select'))!;
-  await user.click(statusField);
-  await user.click(await screen.findByRole('button', { name: /^select…$/i }));
-  const names = (await screen.findAllByRole('option'))
-    .filter((el) => !el.closest('select'))
-    .map((option) => option.textContent);
+  const nonSelectOptions = async (name?: string | RegExp) =>
+    (await screen.findAllByRole('option', name ? { name } : undefined)).filter((el) => !el.closest('select'));
+  await user.click((await nonSelectOptions(/^Status$/))[0]);
+  const op = (await nonSelectOptions(/^is$/i).catch(() => []))[0];
+  if (op) await user.click(op);
+  else await user.click(await screen.findByRole('button', { name: /^select…$/i }));
+  const names = (await nonSelectOptions()).map((option) => option.textContent);
   await user.keyboard('{Escape}');
   return names;
 };
