@@ -75,13 +75,11 @@ export const WaitsOnYou: React.FC<{
   const bandHold = band ? 'max-[899px]:min-h-[140px]' : undefined;
   return (
     <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', 'bg-waiting-surface', className)}>
-      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0">
-        {/* Title and badge never break inside; on a narrow card the badge drops whole under the title. */}
-        <span className="inline-flex flex-col items-start gap-y-1">
-          <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
-          {/* Every item waiting (each approval, each invoice in a row), so it says "in all"; the header link and the summary count approvals alone. */}
-          {badge ? <WaitsTotal hero={hero} count={badge} text={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : null}
-        </span>
+      {/* The total sits under the title, outside the heading's name. Every item waiting (each approval, each invoice in a
+          row), so it says "in all"; the header link and the summary count approvals alone. */}
+      <CardHead level={2} actions={actions} className="!flex-nowrap items-start [&>div:last-child]:shrink-0"
+        subline={badge ? <WaitsTotal hero={hero} count={badge} text={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : undefined}>
+        <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
       </CardHead>
       <div className="flex flex-1 flex-col px-[var(--panel-inset)] pb-1">
         {pending && !error && rows.length === 0 && !lead ? <ListState variant="loading" shape="items" rows={held} className={bandHold} />
