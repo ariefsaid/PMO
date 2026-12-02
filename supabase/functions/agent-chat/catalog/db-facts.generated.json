@@ -45788,6 +45788,15 @@
     },
     {
       "schema": "public",
+      "name": "dsr_remove_paper_form_photo",
+      "arguments": "p_photo uuid",
+      "argumentNames": [
+        "p_photo"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "dsr_replace_lines",
       "arguments": "p_report daily_site_reports, p jsonb",
       "argumentNames": [
