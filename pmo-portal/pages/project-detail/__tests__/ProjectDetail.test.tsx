@@ -453,7 +453,7 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(navigate).toHaveBeenCalledWith('/projects/p1/procurement', expect.anything());
     view.unmount();
     await renderAt('/projects/p1/procurement');
-    expect(await within(document.getElementById('project-detail-tabpanel-procurement')!).findByText(/No procurement on this project yet/i, undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();
+    expect(await within(document.getElementById('project-detail-tabpanel-procurement')!).findByText(/No procurements yet/i, undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();
   });
 
   it('AC-LRC-003: a tab switch forwards the current location.state so return context survives it', async () => {

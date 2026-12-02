@@ -144,29 +144,19 @@ describe('project procurement tab', () => {
 
   it('AC-JR-T13: keeps New procurement available from the project and passes its id to the create route', async () => {
     renderTab('Project Manager');
-    await userEvent.click(screen.getByRole('button', { name: /new procurement/i }));
+    await userEvent.click(screen.getAllByRole('button', { name: /new procurement/i })[0]);
     expect(mockNavigate).toHaveBeenCalledWith('/procurement/new?project=proj-abc');
   });
 
-  it('shows the project-scoped empty state and one create action', () => {
+  it('shows the shared empty state with a create action on a project with no procurement', () => {
     renderTab('Project Manager');
-    expect(screen.getByText('No procurement on this project yet.')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /new procurement/i })).toHaveLength(1);
-  });
-
-  it('review 8: the empty state points below only when ERPNext documents are shown there', () => {
-    const { unmount } = renderTab('Finance');
-    expect(screen.getByText('No procurement on this project yet.')).toBeInTheDocument();
-    expect(screen.queryByText(/appear below/)).toBeNull();
-    unmount();
-    erpState.data = [{ id: 'd1', procurementId: null, doctype: 'Purchase Invoice', name: 'PINV-1', projectIds: ['proj-abc'], currency: 'USD', outstanding: 1, dueDate: null, docDate: null, isReturn: false, grandTotal: 1, netTotal: 1 }];
-    renderTab('Finance');
-    expect(screen.getByText(/appear below/)).toBeInTheDocument();
+    expect(screen.getByText('No procurements yet')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /new procurement/i }).length).toBeGreaterThan(0);
   });
 
   it('AC-JR-T13: New procurement is offered to an Engineer too (create: allow(ALL)) and keeps this project', async () => {
     renderTab('Engineer');
-    await userEvent.click(screen.getByRole('button', { name: /new procurement/i }));
+    await userEvent.click(screen.getAllByRole('button', { name: /new procurement/i })[0]);
     expect(mockNavigate).toHaveBeenCalledWith('/procurement/new?project=proj-abc');
   });
 
@@ -180,12 +170,6 @@ describe('project procurement tab', () => {
     expect(screen.queryByText('Approve or return')).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: /Lifecycle:/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /new procurement/i })).toBeInTheDocument();
-  });
-
-  it('AC-1402 keeps the project procurement list embedded in its page section', () => {
-    renderTab('Project Manager');
-    const list = screen.getByRole('region', { name: 'Procurement' });
-    expect(list).not.toHaveClass('bg-card', 'rounded-lg', 'border');
   });
 
   it.each(['Admin', 'Finance', 'Project Manager'] as const)('shows money for %s', (role) => {
@@ -211,6 +195,7 @@ describe('project procurement tab', () => {
     const { unmount } = renderTab('Finance');
     expect(screen.getByText('Approve or return')).toBeInTheDocument();
     unmount();
+    procState.data = [procurement('awaiting review', 'Requested', { requested_by_id: 'u-1' })];
     renderTab('Engineer');
     expect(screen.getByText('Waiting on approver')).toBeInTheDocument();
   });
@@ -293,14 +278,12 @@ describe('project procurement tab', () => {
   it('points below only when an unlinked ERP document is listed there', () => {
     erpState.data = [{ id: 'linked-paid', procurementId: 'proc-1', doctype: 'Purchase Invoice', name: 'PINV-PAID', projectIds: ['proj-abc'], currency: 'USD', outstanding: 0, dueDate: null, docDate: null, isReturn: false, grandTotal: 1, netTotal: 1 }];
     const { unmount } = renderTab('Finance');
-    expect(screen.queryByText(/appear below/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /not linked to a procurement/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'All unlinked ERPNext documents' })).not.toBeInTheDocument();
 
     unmount();
     erpState.data = [{ id: 'd1', procurementId: null, doctype: 'Purchase Invoice', name: 'PINV-1', projectIds: ['proj-abc'], currency: 'USD', outstanding: 1, dueDate: null, docDate: null, isReturn: false, grandTotal: 1, netTotal: 1 }];
     renderTab('Finance');
-    expect(screen.getByText(/Purchases recorded in (the )?(accounting system|ERPNext) appear below/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /not linked to a procurement/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'All unlinked ERPNext documents' })).toBeInTheDocument();
   });

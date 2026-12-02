@@ -114,8 +114,8 @@ describe('ProcurementTab floor', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'category');
 
     expect(screen.getByTestId('route')).toHaveTextContent('groupBy=category');
-    expect(screen.getByRole('button', { name: /Materials 1/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Labor 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Materials\s*1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Labor\s*1/ })).toBeInTheDocument();
   });
 
   it('AC-3283 reuses the procurement views and pins every view to the project', async () => {

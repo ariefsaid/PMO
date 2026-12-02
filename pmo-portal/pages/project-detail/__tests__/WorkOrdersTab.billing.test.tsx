@@ -152,6 +152,10 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
       currency: 'USD', contractNet: 500_000, workBilled: 0, dpBilled: 0, dpRecovered: 0, notSubmitted: 0,
       assessment: null, claimedByBoqItem: {}, assessedByBoqItem: {}, earnedValue: 0, contractLines: [],
     }, isPending: false, isError: false, refetch: vi.fn() };
+    h.acceptances = [{ id: 'bast-c', org_id: 'org-1', project_id: 'p1', work_order_id: 'wo-1', status: 'Confirmed',
+      prepared_by: 'u-1', prepared_at: '2026-11-02T00:00:00Z', acceptance_date: '2026-11-01', is_final: false,
+      document_id: null, confirmed_by: 'u-2', confirmed_at: '2026-11-03T00:00:00Z', confirm_basis: 'standard',
+      withdrawn_at: null, note: null, lines: [] }];
     renderTab('Finance', 'c-1', null, '/?wo=wo-1&action=claim');
 
     expect(await screen.findByLabelText('Bills')).toHaveValue('wo-1');
@@ -163,7 +167,7 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
       document_id: null, confirmed_by: null, confirmed_at: null, confirm_basis: null, withdrawn_at: null, note: null, lines: [], }];
     renderTab('Finance', 'c-1', null, '/?wo=wo-1&action=editAcceptance&acceptance=bast-1');
 
-    expect(await screen.findByRole('dialog', { name: 'Edit BAST: WO-1' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /^Edit BAST: WO-1/ })).toBeInTheDocument();
   });
 
   it('C5 carries the existing project-document read state into claim evidence and offers its retry', async () => {

@@ -32,7 +32,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
-import { useProcurements } from '@/src/hooks/useProcurements';
+import { useProcurements, useProjectProcurements } from '@/src/hooks/useProcurements';
 import { useErpOrphans, useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { withLinkedDocuments } from '@/src/lib/procurement/procurementMoney';
 import { useProjects } from '@/src/hooks/useProjects';
@@ -184,8 +184,11 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const canCreate = may('create', 'procurement');
   const canViewOrphans = canSeeOrphans && may('view', 'procurement');
 
-  const listScope = useProcurementListScope(realRole === 'Project Manager');
-  const { data, isPending, isError, refetch } = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: listScope.ready });
+  // A project's own list reads that project's procurements only and is not narrowed by the Project Manager scope (PERF-1129).
+  const listScope = useProcurementListScope(!fixedProjectId && realRole === 'Project Manager');
+  const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !fixedProjectId && listScope.ready });
+  const projectQuery = useProjectProcurements(fixedProjectId);
+  const { data, isPending, isError, refetch } = fixedProjectId ? projectQuery : companyQuery;
   // The import wizards' project and supplier lists are read when the More menu (their only entry) first opens.
   const [referencesWanted, setReferencesWanted] = useState(false);
   const projectQuery = useProjectOptions({ enabled: referencesWanted });
