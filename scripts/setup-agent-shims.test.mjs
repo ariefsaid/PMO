@@ -137,7 +137,7 @@ test('AC-SETUP-005: a fresh login shell with ORCA_AGENT_SESSION_ID resolves and 
     const probe = spawnSync(
       'zsh',
       ['-l', '-c', 'command -v pkill && pkill -f definitely-not-a-real-process-0123456789'],
-      { env: { ...process.env, HOME: home }, encoding: 'utf8' },
+      { env: { ...process.env, HOME: home, ORCA_AGENT_SESSION_ID: 'agent-shim-proof' }, encoding: 'utf8' },
     );
     assert.equal(probe.status, 1, `combined status ${probe.status}: ${probe.stderr}`);
     assert.equal(probe.stdout.trim(), join(shimDir(home), 'pkill'), 'login shell did not resolve the shim (path_helper buried it?)');
