@@ -294,7 +294,12 @@ export function DataTableGrid<Row>({
       {/* A native scroll container bounds the grid so its sticky header stays in view (the library's
           custom scroll area needs the Web Animations API and adds nothing the browser lacks here).
           Dense rows: 40px, the compact list height the hand-built table already used. */}
-      <div style={{ maxHeight }} className={cn('w-full overflow-auto', dense && '[--table-row-min-height:40px]')}>
+      <div style={{ maxHeight }} className={cn(
+        'w-full overflow-auto',
+        // Rules use the border token (the hand-built table's row rule is the same 70% border).
+        '[&_th]:border-border [&_td]:border-border/70 [&_tr]:border-border',
+        dense && '[--table-row-min-height:40px]',
+      )}>
         <DataGridTable />
       </div>
     </DataGrid>
