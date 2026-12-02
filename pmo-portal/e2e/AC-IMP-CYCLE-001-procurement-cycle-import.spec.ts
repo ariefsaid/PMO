@@ -488,9 +488,7 @@ async function buildCycleXlsx(fixture: CycleFixture): Promise<Buffer> {
 
 // ── Test ──────────────────────────────────────────────────────────────────────
 
-// Known app bug #3311 (on production since v0.48.1): the row click after the import often opens no panel.
-// Owner shipped v0.49.0 with this journey parked (2026-12-02); restore it in the #3311 fix.
-test.fixme(
+test(
   'AC-IMP-CYCLE-001: admin imports a cycle xlsx with a full case and a PR-less case — both cases land in the procurement list',
   async ({ page }) => {
     const currentFixture = fixture;
