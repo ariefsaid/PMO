@@ -8,6 +8,7 @@
  *
  * `list-working-set-return` (#683). See `docs/specs/list-working-set-return.spec.md` FR-LRC-007.
  */
+import { addBuilderFilter } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -280,8 +281,7 @@ describe('AC-LRC-012 — Meetings', () => {
       { id: 'm1', title: 'Kickoff', occurred_at: '2026-08-20T09:00:00Z', location: null, project_id: null, project: null, created_by_id: 'u1', archived_at: null, notes: [] },
     ];
     renderList(Meetings);
-    await userEvent.click(screen.getByRole('combobox', { name: /Filter by project/i }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Harbour Upgrade' }));
+    await addBuilderFilter(userEvent.setup(), 'Filter by project', { value: 'Harbour Upgrade' });
     expect(await screen.findByText(/No meetings match/i)).toBeInTheDocument();
     const clear = screen.getByRole('button', { name: /Clear filters/i });
     await userEvent.click(clear);

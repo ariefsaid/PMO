@@ -524,13 +524,14 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
   });
 
-  it('I7: the success render drops the redundant in-page Breadcrumb (Back bar is phone-only, see C-IMP-1)', async () => {
+  it('I7: the success render carries the record shell trail, ending on the project, and no second heading', async () => {
     await renderAt('/projects/p1');
     expect(screen.getByRole('heading', { name: 'Innovate Corp HQ Fit-Out' })).toBeInTheDocument();
-    // I7: the top-bar breadcrumb owns wayfinding above 1100px — no in-page Breadcrumb nav landmark.
-    expect(screen.queryByRole('navigation', { name: /breadcrumb/i })).toBeNull();
-    // the project name appears exactly once (the header), not duplicated by a crumb
-    expect(screen.getAllByText('Innovate Corp HQ Fit-Out')).toHaveLength(1);
+    // The record shell's trail (#3279) is the one wayfinding line: it ends on this project (aria-current) and
+    // names no other project; the heading is the only heading carrying the name.
+    const current = screen.getAllByText('Innovate Corp HQ Fit-Out').filter((el) => el.getAttribute('aria-current') === 'page');
+    expect(current).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { name: 'Innovate Corp HQ Fit-Out' })).toHaveLength(1);
   });
 
   it('I7: the not-found render keeps the "Back to Projects" escape route', async () => {

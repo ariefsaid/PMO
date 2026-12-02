@@ -137,7 +137,7 @@ async function exportFrom(node: React.ReactElement) {
   if (!exportButton) {
     const more = screen.queryByRole('button', { name: /^More$/i })
       ?? screen.queryByRole('button', { name: /^More actions$/i })
-      ?? screen.getByRole('button', { name: /^(Export and import|Options)$/i });
+      ?? screen.getByRole('button', { name: /^(Export (and|&) import|Options)$/i });
     await user.click(more);
   }
   await user.click(exportAction()!);
