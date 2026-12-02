@@ -1,65 +1,65 @@
 ---
 name: PMO Portal
 description: >
-  A cool-neutral operator workspace with clear canvas and work-surface roles,
-  indigo actions, differentiated status colors, and a first-class dark theme.
-  The reference design system is the visual target; WCAG AA, accessibility,
-  Hanken Grotesk, and PMO's existing icon family take precedence.
+  A neutral operator workspace in the vendored library's world (white page and
+  cards, hairline borders, small tinted badges, solid stat icon tiles), indigo
+  kept for the primary action, focus and selection only, and a first-class dark
+  theme. WCAG AA, Hanken Grotesk and PMO's icon family take precedence.
 colors:
-  background: "hsl(210 40% 96.0784%)"
+  background: "hsl(0 0% 100%)"
   surface-canvas: "hsl(210 40% 96.0784%)"
-  foreground: "hsl(218.1818 12.3596% 17.451%)"
+  foreground: "hsl(0 0% 3.9%)"
   card: "hsl(0 0% 100%)"
   surface-panel: "hsl(0 0% 100%)"
   panel-border: "hsl(217.5 12.9032% 87.8431%)"
   surface-table-head: "hsl(210 40% 96.0784%)"
-  card-foreground: "hsl(218.1818 12.3596% 17.451%)"
+  card-foreground: "hsl(0 0% 3.9%)"
   popover: "hsl(0 0% 100%)"
-  popover-foreground: "hsl(218.1818 12.3596% 17.451%)"
-  secondary: "hsl(220 11.1111% 94.7059%)"
+  popover-foreground: "hsl(0 0% 3.9%)"
+  secondary: "hsl(0 0% 96.1%)"
   secondary-foreground: "hsl(216 10% 40%)"
-  muted: "hsl(210 14.2857% 97.2549%)"
-  muted-foreground: "hsl(216 10% 40%)"
-  accent: "hsl(210 14.2857% 97.2549%)"
-  accent-foreground: "hsl(218.1818 12.3596% 17.451%)"
+  muted: "hsl(0 0% 96.1%)"
+  muted-foreground: "hsl(0 0% 40%)"
+  accent: "hsl(0 0% 96.1%)"
+  accent-foreground: "hsl(0 0% 9%)"
   count-foreground: "hsl(216 10% 40%)"
   primary: "hsl(230.8966 67.4419% 57.8431%)"
   primary-foreground: "hsl(0 0% 100%)"
   primary-text: "hsl(230.8966 67.4419% 57.8431%)"
-  nav-active-text: "hsl(230.8065 49.2063% 49.4118%)"
+  nav-active-text: "hsl(0 0% 3.9%)"
   ring: "hsl(230.8929 68.2927% 67.8431%)"
-  border: "hsl(217.5 12.9032% 87.8431%)"
-  input: "hsl(217.5 13.1148% 55%)"
-  success: "hsl(155.1923 65% 31.3725%)"
-  success-text: "hsl(154.4828 64.4444% 26.4706%)"
+  border: "hsl(0 0% 89.8%)"
+  input: "hsl(0 0% 54.9%)"
+  success: "hsl(160 100% 30%)"
+  success-text: "hsl(163 94% 24%)"
   success-foreground: "hsl(0 0% 100%)"
-  warning: "hsl(25.0286 87.0647% 39.4118%)"
-  warning-foreground: "hsl(25.2 87.2093% 33.7255%)"
-  warning-icon: "hsl(25.0286 87.0647% 39.4118%)"
-  destructive: "hsl(3.8028 57.2581% 48.6275%)"
-  destructive-solid: "hsl(3.8028 57.2581% 48.6275%)"
-  destructive-text: "hsl(3.9024 57.7465% 41.7647%)"
+  warning: "hsl(31 100% 42%)"
+  warning-foreground: "hsl(23 100% 31%)"
+  warning-icon: "hsl(31 100% 42%)"
+  destructive: "hsl(357 100% 45%)"
+  destructive-solid: "hsl(357 100% 45%)"
+  destructive-text: "hsl(358 100% 38%)"
   destructive-foreground: "hsl(0 0% 100%)"
   status-open-text: "hsl(230.8065 49.2063% 49.4118%)"
-  status-won-text: "hsl(154.4828 64.4444% 26.4706%)"
-  status-lost-text: "hsl(3.9024 57.7465% 41.7647%)"
+  status-won-text: "hsl(163 94% 24%)"
+  status-lost-text: "hsl(358 100% 38%)"
   status-violet-text: "hsl(250.7692 32.5% 47.0588%)"
   violet: "hsl(250.5495 39.738% 55.098%)"
   scrim-alpha: "0.8"
-  status-neutral-surface: "hsl(220 11.1111% 94.7059%)"
-  status-success-surface: "hsl(154.2857 36.8421% 96.2745%)"
-  status-warning-surface: "hsl(46.875 88.8889% 92.9412%)"
+  status-neutral-surface: "hsl(0 0% 96.1%)"
+  status-success-surface: "hsl(152 81% 96%)"
+  status-warning-surface: "hsl(48 100% 96%)"
   waiting-surface: "{colors.status-warning-surface}"
-  status-danger-surface: "hsl(4 71.4286% 95.8824%)"
+  status-danger-surface: "hsl(0 86% 97%)"
   status-violet-surface: "hsl(250.9091 64.7059% 96.6667%)"
-  chart-1: "hsl(217.2067 81.7352% 57.0588%)"
-  chart-2: "hsl(173.617 80.5714% 34.3137%)"
-  chart-3: "hsl(250.0935 59.7765% 64.902%)"
-  chart-4: "hsl(25.1887 86.8852% 47.8431%)"
-  chart-5: "hsl(217.5 13.1148% 52.1569%)"
-  chart-6: "hsl(4 73.991% 56.2745%)"
-  chart-7: "hsl(83.913 80.2326% 33.7255%)"
-  chart-8: "hsl(292.2581 68.8889% 55.8824%)"
+  chart-1: "hsl(217 91% 60%)"
+  chart-2: "hsl(160 84% 39%)"
+  chart-3: "hsl(38 92% 50%)"
+  chart-4: "hsl(258 90% 66%)"
+  chart-5: "hsl(0 0% 64%)"
+  chart-6: "hsl(0 84% 60%)"
+  chart-7: "hsl(199 89% 48%)"
+  chart-8: "hsl(330 81% 60%)"
 typography:
   fontFamily: "\"Hanken Grotesk\", system-ui, -apple-system, Segoe UI, sans-serif"
   page-title: { size: "24px", weight: 600, lineHeight: 1.34 }
@@ -71,8 +71,8 @@ typography:
   record-id: { size: "14px", weight: 400, color: "muted-foreground", numeric: "tabular", use: "record numbers, codes, references" }
   code-font: "mono stack — rendered assistant answers only (.prose-pmo code/pre); no UI surface"
 rounded:
-  sm: "8px"
-  control: "10px"
+  sm: "6px"
+  control: "8px"
   lg: "10px"
   panel: "14px"
   overlay: "14px"
@@ -112,18 +112,18 @@ components:
   button-destructive: { bg: "{colors.destructive-solid}", text: "{colors.destructive-foreground}", radius: "{rounded.control}", height: "32px" }
   card: { bg: "{colors.surface-panel}", text: "{colors.card-foreground}", border: "{colors.panel-border}", radius: "{rounded.panel}", padding: "{spacing.panel-inset}" }
   input: { bg: "{colors.background}", text: "{colors.foreground}", border: "{colors.input}", radius: "{rounded.control}", height: "32px" }
-  badge-status: { bg: "{colors.status-neutral-surface}", text: "{colors.count-foreground}", radius: "{rounded.full}", height: "20px" }
+  badge-status: { bg: "{colors.status-neutral-surface}", text: "{colors.count-foreground}", border: "1px currentColor at 22%", radius: "6px", height: "24px" }
   table-head: { bg: "{colors.surface-table-head}", height: "40px", inset: "12px" }
   table-row: { min-height: "40px" }
   drawer: { width: "448px", body-inset: "16px" }
 ---
 # Design System: PMO Portal
 
-This file defines shared color, type, shape, elevation, and component tokens. The reference design system is the visual target. WCAG AA contrast, accessible interaction, the self-hosted Hanken Grotesk font, and PMO's existing icon family take precedence whenever they conflict. Composition remains governed by owner-approved rendered screens.
+This file defines shared color, type, shape, elevation, and component tokens. The vendored component library's own world is the visual target (2026-12-02 redesign). WCAG AA contrast, accessible interaction, the self-hosted Hanken Grotesk font, and PMO's existing icon family take precedence whenever they conflict. Composition remains governed by owner-approved rendered screens.
 
 ## 1. Overview
 
-The visual language separates a cool slate workspace from elevated work surfaces. Indigo identifies actions and navigation; distinct status pairs communicate state; chart channels stay categorical. Hanken Grotesk remains the single UI face, figures use tabular numerals, and the PMO icon set remains unchanged. Both light and dark themes are first-class.
+The visual language is the vendored library's neutral world: a white page, white cards with one hairline border, a pale-grey sidebar with a grey selected pill, small rounded badges tinted in their own colour with a hairline of it, and stat tiles led by a solid coloured icon tile. Indigo identifies the primary action, focus and selection only; data marks take the chart blue; distinct status pairs communicate state; chart channels stay categorical. Hanken Grotesk remains the single UI face, figures use tabular numerals, and the PMO icon set remains unchanged. Both light and dark themes are first-class.
 
 ## 2. Colors — light | dark token tables
 
@@ -132,87 +132,87 @@ Colors use bare HSL triplets so Tailwind slash-alpha utilities continue to work.
 ### Surfaces and text
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--background` | `210 40% 96.0784%` | `205.7143 13.7255% 10%` | workspace canvas |
+| `--background` | `0 0% 100%` | `0 0% 3.9%` | workspace canvas |
 | `--surface-canvas` | `var(--background)` | `var(--background)` | main content canvas |
-| `--foreground` | `218.1818 12.3596% 17.451%` | `211.2 20.6612% 76.2745%` | default text |
+| `--foreground` | `0 0% 3.9%` | `0 0% 98%` | default text |
 | `--card` / `--popover` | `0 0% 100%` | `210 12.1212% 12.9412%` | work surfaces |
 | `--surface-panel` | `var(--card)` | `var(--card)` | framed panel surface |
 | `--panel-border` | `var(--border)` | `var(--border)` | quiet panel hairline, paired with the canvas/panel surface step |
-| `--surface-table-head` | `var(--background)` | `var(--background)` | table header follows the canvas |
+| `--surface-table-head` | `var(--card)` | `var(--card)` | table header follows the canvas |
 | `--card-foreground` / `--popover-foreground` | `218.1818 12.3596% 17.451%` | `211.2 20.6612% 76.2745%` | text on work surfaces |
-| `--secondary` | `220 11.1111% 94.7059%` | `210 13.7255% 20%` | quiet surface |
-| `--secondary-foreground` | `216 10% 40%` | `211.0345 17.7914% 68.0392%` | alias of muted text |
-| `--muted` | `210 14.2857% 97.2549%` | `206.6667 11.6883% 15.098%` | subdued surface |
-| `--muted-foreground` | `216 10% 40%` | `211.0345 17.7914% 68.0392%` | only secondary text grey; AA on white and card surfaces |
-| `--mark-neutral` | `216 12% 22%` | `211.0345 17.7914% 68.0392%` | neutral non-text marks (status dots, bars, switch); text never uses it |
-| `--accent` | `210 14.2857% 97.2549%` | `207.2727 12.0879% 17.8431%` | hover wash |
-| `--accent-foreground` | `218.1818 12.3596% 17.451%` | `211.2 20.6612% 76.2745%` | text on accent |
-| `--count-foreground` | `216 10% 40%` | `211.0345 17.7914% 68.0392%` | alias of muted text |
+| `--secondary` | `0 0% 96.1%` | `0 0% 14.9%` | quiet surface |
+| `--secondary-foreground` | `var(--muted-foreground)` | `var(--muted-foreground)` | alias of muted text |
+| `--muted` | `0 0% 96.1%` | `0 0% 14.9%` | subdued surface |
+| `--muted-foreground` | `0 0% 40%` | `0 0% 63.9%` | only secondary text grey; AA on white and card surfaces |
+| `--mark-neutral` | `0 0% 25%` | `0 0% 70%` | neutral non-text marks (status dots, bars, switch); text never uses it |
+| `--accent` | `0 0% 96.1%` | `0 0% 14.9%` | hover wash |
+| `--accent-foreground` | `0 0% 9%` | `0 0% 98%` | text on accent |
+| `--count-foreground` | `var(--muted-foreground)` | `var(--muted-foreground)` | alias of muted text |
 
 ### Action, focus, and navigation
 | Token | Light | Dark | Role |
 |---|---|---|---|
 | `--primary` / `--primary-text` | `230.8966 67.4419% 57.8431%` | `231.25 68.5714% 72.549%` | indigo action and links |
-| `--primary-foreground` | `0 0% 100%` | `210 12.1212% 12.9412%` | text on primary action |
+| `--primary-foreground` | `0 0% 100%` | `0 0% 9%` | text on primary action |
 | `--primary-hover` | `230.8065 49.2063% 49.4118%` | `231.5493 68.932% 79.8039%` | hovered primary action |
 | `--primary-pressed` | `230.5714 49.2958% 27.8431%` | `230.9091 67.3469% 90.3922%` | pressed primary action |
 | `--ring` | `230.8929 68.2927% 67.8431%` | `231.5493 68.932% 79.8039%` | focus indicator |
-| `--nav-surface` | `214.2857 41.1765% 93.3333%` | `210 12.1212% 12.9412%` | navigation surface |
-| `--nav-selected-surface` | `230.9091 67.3469% 90.3922%` | `230.5714 49.2958% 27.8431%` | selected navigation item |
-| `--nav-active-text` | `230.8065 49.2063% 49.4118%` | `231.5493 68.932% 79.8039%` | active navigation text, AA on selection |
+| `--nav-surface` | `0 0% 98%` | `0 0% 6%` | navigation surface |
+| `--nav-selected-surface` | `0 0% 92.5%` | `0 0% 14.9%` | selected navigation item |
+| `--nav-active-text` | `0 0% 3.9%` | `0 0% 98%` | active navigation text, AA on selection |
 
 ### Status and feedback
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--success` | `155.1923 65% 31.3725%` | `154.8649 39.7849% 63.5294%` | success indicator/fill |
-| `--success-foreground` | `0 0% 100%` | `210 12.1212% 12.9412%` | text on success fill |
+| `--success` | `160 100% 30%` | `158 64% 52%` | success indicator/fill |
+| `--success-foreground` | `0 0% 100%` | `0 0% 9%` | text on success fill |
 | `--success-text` / `--status-won-text` | `154.4828 64.4444% 26.4706%` | `154.8 39.6825% 75.2941%` | success text |
-| `--warning` | `25.0286 87.0647% 39.4118%` | `46.2069 89.6907% 61.9608%` | warning marker/fill; light amber darkened for 3:1 |
-| `--warning-foreground` | `25.2 87.2093% 33.7255%` | `46.2069 89.6907% 61.9608%` | warning text on status surface |
-| `--warning-icon` | `25.0286 87.0647% 39.4118%` | `46.2069 89.6907% 61.9608%` | warning icon/marker |
+| `--warning` | `31 100% 42%` | `43 96% 56%` | warning marker/fill; light amber darkened for 3:1 |
+| `--warning-foreground` | `23 100% 31%` | `45 93% 47%` | warning text on status surface |
+| `--warning-icon` | `31 100% 42%` | `43 96% 56%` | warning icon/marker |
 | `--destructive` / `--destructive-solid` | `3.8028 57.2581% 48.6275%` | `4 74.0741% 68.2353%` | error and destructive fill |
-| `--destructive-foreground` | `0 0% 100%` | `210 12.1212% 12.9412%` | text on destructive fill |
+| `--destructive-foreground` | `0 0% 100%` | `0 0% 9%` | text on destructive fill |
 | `--destructive-text` / `--status-lost-text` | `3.9024 57.7465% 41.7647%` | `3.4483 74.359% 77.0588%` | error/status text |
 | `--status-open-text` | `230.8065 49.2063% 49.4118%` | `231.5493 68.932% 79.8039%` | open status text |
 | `--status-violet-text` | `250.7692 32.5% 47.0588%` | `249.8361 60.396% 80.1961%` | violet status text |
-| `--status-neutral-surface` | `220 11.1111% 94.7059%` | `210 13.7255% 20%` | neutral status fill |
-| `--status-success-surface` | `154.2857 36.8421% 96.2745%` | `155.7143 65.625% 12.549%` | success status fill |
-| `--status-warning-surface` | `46.875 88.8889% 92.9412%` | `45.7895 54.2857% 13.7255%` | warning status fill |
-| `--waiting-surface` | `46.875 88.8889% 92.9412%` | `45.7895 54.2857% 13.7255%` | soft amber surface for work waiting on the person |
-| `--status-danger-surface` | `4 71.4286% 95.8824%` | `4.2105 57.5758% 19.4118%` | danger status fill |
+| `--status-neutral-surface` | `0 0% 96.1%` | `0 0% 14.9%` | neutral status fill |
+| `--status-success-surface` | `152 81% 96%` | `160 60% 10%` | success status fill |
+| `--status-warning-surface` | `48 100% 96%` | `38 60% 10%` | warning status fill |
+| `--waiting-surface` | `var(--status-warning-surface)` | `var(--status-warning-surface)` | soft amber surface for work waiting on the person |
+| `--status-danger-surface` | `0 86% 97%` | `0 55% 13%` | danger status fill |
 | `--status-violet-surface` | `250.9091 64.7059% 96.6667%` | `250 32.7273% 21.5686%` | violet status fill |
 | `--violet` | `250.5495 39.738% 55.098%` | `250.2439 59.4203% 72.9412%` | non-interactive category accent |
-| `--scrim` | `217.5 18.6047% 16.8627%` | `210 20.4724% 49.8039%` | overlay color, paired with alpha |
-| `--scrim-alpha` | `0.8` | `0.5` | light/dark overlay opacity |
-| `--tooltip-muted` | `217.5 12.9032% 87.8431%` | `217.5 12.9032% 87.8431%` | supporting text on tooltip |
+| `--scrim` | `0 0% 3.9%` | `0 0% 0%` | overlay color, paired with alpha |
+| `--scrim-alpha` | `0.5` | `0.6` | light/dark overlay opacity |
+| `--tooltip-muted` | `0 0% 83%` | `0 0% 83%` | supporting text on tooltip |
 
 ### Borders and interaction states
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `--border` | `217.5 12.9032% 87.8431%` | `210 13.7255% 20%` | quiet divider only |
-| `--border-subtle` | `220 11.1111% 94.7059%` | `206.6667 11.6883% 15.098%` | secondary divider |
+| `--border` | `0 0% 89.8%` | `0 0% 16%` | quiet divider only |
+| `--border-subtle` | `0 0% 94%` | `0 0% 12%` | secondary divider |
 | `--input` | `0 0% 54.9%` | `0 0% 42.35%` | standalone control boundary |
-| `--input-subtle` | `222.8571 10.7692% 12.7451% / 16.0784%` | `209 50.8475% 76.8627% / 16.0784%` | stroke only when another cue defines the control |
-| `--surface-hover` | `210 14.2857% 97.2549%` | `207.2727 12.0879% 17.8431%` | neutral hover |
-| `--surface-pressed` | `220 11.1111% 94.7059%` | `210 13.7255% 20%` | neutral pressed |
-| `--surface-selected` | `210 14.2857% 97.2549%` | `207.2727 12.0879% 17.8431%` | neutral selected |
-| `--surface-disabled` | `222.8571 10.7692% 12.7451% / 3.9216%` | `210 63.4146% 83.9216% / 3.9216%` | disabled surface |
-| `--text-disabled` | `222.8571 10.7692% 12.7451% / 32.1569%` | `210.5263 80.2817% 86.0784% / 27.8431%` | disabled text |
-| `--surface-shadow` | `222.8571 10.7692% 12.7451% / 16.0784%` | `205.7143 13.7255% 10%` | shadow ink |
+| `--input-subtle` | `0 0% 3.9% / 16%` | `0 0% 98% / 16%` | stroke only when another cue defines the control |
+| `--surface-hover` | `0 0% 96.1%` | `0 0% 14.9%` | neutral hover |
+| `--surface-pressed` | `0 0% 92.5%` | `0 0% 18%` | neutral pressed |
+| `--surface-selected` | `0 0% 96.1%` | `0 0% 14.9%` | neutral selected |
+| `--surface-disabled` | `0 0% 3.9% / 4%` | `0 0% 98% / 4%` | disabled surface |
+| `--text-disabled` | `0 0% 3.9% / 35%` | `0 0% 98% / 30%` | disabled text |
+| `--surface-shadow` | `0 0% 3.9% / 10%` | `0 0% 0%` | shadow ink |
 
 ### Chart channels
 | Token | Light | Dark |
 |---|---|---|
-| `--chart-1` | `217.2067 81.7352% 57.0588%` | `217.0286 91.623% 62.549%` |
-| `--chart-2` | `173.617 80.5714% 34.3137%` | `173.625 76.1905% 41.1765%` |
-| `--chart-3` | `250.0935 59.7765% 64.902%` | `250 60% 68.6275%` |
-| `--chart-4` | `25.1887 86.8852% 47.8431%` | `25.125 80% 60.7843%` |
-| `--chart-5` | `217.5 13.1148% 52.1569%` | `218.5714 13.0841% 58.0392%` |
-| `--chart-6` | `4 73.991% 56.2745%` | `3.8849 73.545% 62.9412%` |
-| `--chart-7` | `83.913 80.2326% 33.7255%` | `83.7805 80.3922% 40%` |
-| `--chart-8` | `292.2581 68.8889% 55.8824%` | `291.9018 84.456% 62.1569%` |
+| `--chart-1` | `217 91% 60%` | `217 91% 60%` |
+| `--chart-2` | `160 84% 39%` | `158 64% 52%` |
+| `--chart-3` | `38 92% 50%` | `43 96% 56%` |
+| `--chart-4` | `258 90% 66%` | `258 90% 76%` |
+| `--chart-5` | `0 0% 64%` | `0 0% 55%` |
+| `--chart-6` | `0 84% 60%` | `0 91% 71%` |
+| `--chart-7` | `199 89% 48%` | `199 89% 58%` |
+| `--chart-8` | `330 81% 60%` | `330 81% 70%` |
 | `--chart-status-fill-tint` | `100%` | `100%` | solid chart status marks, adapted to meet 3:1 non-text contrast |
-| `--chart-neutral-mid` | `217.5 13.1148% 44%` | `218.5714 13.0841% 56%` | second neutral data-mark step (stacked bars); opaque so its label ink is measurable — `--background` ink at 4.79:1 light / 5.08:1 dark |
+| `--chart-neutral-mid` | `0 0% 45%` | `0 0% 56%` | second neutral data-mark step (stacked bars); opaque so its label ink is measurable — `--background` ink at 4.79:1 light / 5.08:1 dark |
 
 ## 3. Typography
 
