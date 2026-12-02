@@ -80,6 +80,7 @@ const TimesheetReviewPage: React.FC = () => {
   const [openId, setOpenId] = useOpenParam();
 
   const allSheets = useMemo(() => query.data ?? [], [query.data]);
+  const openSheet = openId ? allSheets.find((s) => s.id === openId) ?? null : null;
 
   const personOptions = useMemo(() => {
     const byId = new Map<string, string>();
