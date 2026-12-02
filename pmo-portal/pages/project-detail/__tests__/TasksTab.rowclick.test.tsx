@@ -78,13 +78,13 @@ const seed = [
   },
 ];
 
-const renderTab = (role: Role = 'Project Manager', userId = 'pm-1') => {
+const renderTab = (role: Role = 'Project Manager', userId = 'pm-1', entry = '/projects/p1/tasks') => {
   realRole = role;
   currentUserId = userId;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/projects/p1/tasks']}>
+      <MemoryRouter initialEntries={[entry]}>
         <ToastProvider>
           <TasksTab projectId="p1" />
         </ToastProvider>
@@ -115,11 +115,12 @@ beforeEach(() => {
 describe('TasksTab — row click opens the shared task drawer (AC-1402)', () => {
   it('AC-TWOP-007 filters project tasks by work order and none', async () => {
     listState.data = [{ ...seed[0], work_order_id: 'wo1' }, { ...seed[0], id: 't2', name: 'Unlinked task', work_order_id: null }];
-    renderTab();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by work order' }), 'wo1');
+    // The work-order filter is a chip on the list block; its value lives in the URL (?wo=).
+    const linked = renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?wo=wo1');
     expect(screen.getByText('Survey the site')).toBeInTheDocument();
     expect(screen.queryByText('Unlinked task')).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filter by work order' }), 'none');
+    linked.unmount();
+    renderTab('Project Manager', 'pm-1', '/projects/p1/tasks?wo=none');
     expect(screen.getByText('Unlinked task')).toBeInTheDocument();
     expect(screen.queryByText('Survey the site')).not.toBeInTheDocument();
   });
