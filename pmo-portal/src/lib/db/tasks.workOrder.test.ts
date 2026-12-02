@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Chainable supabase builder that records every call (the tasks.test.ts idiom, plus `neq`).
 const h = vi.hoisted(() => {
   const calls: Array<[string, unknown[]]> = [];
-  const result = { value: { data: [] as unknown, error: null as unknown } };
+  // A head count answers with `count`, so the stub's shape carries it (the list reads leave it unset).
+  const result: { value: { data: unknown; error: unknown; count?: number | null } } = { value: { data: [], error: null } };
   const builder: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'neq', 'is', 'in', 'order', 'insert', 'update', 'single']) {
     builder[m] = (...args: unknown[]) => { calls.push([m, args]); return builder; };
@@ -16,7 +17,7 @@ vi.mock('@/src/lib/supabase/client', () => ({ supabase: { from: h.from } }));
 vi.mock('@/src/lib/adapterSeam/ownershipCache', () => ({ routeTaskWrite: () => 'pmo' }));
 vi.mock('@/src/lib/adapterSeam/dispatchClient', () => ({ dispatchTaskCommand: vi.fn() }));
 
-import { listTasks, listOpenTasksByWorkOrder, createTask, updateTask } from './tasks';
+import { listTasks, listOpenTasksByWorkOrder, countTasksByWorkOrder, createTask, updateTask } from './tasks';
 
 const has = (m: string, ...args: unknown[]) =>
   h.calls.some(([name, a]) => name === m && JSON.stringify(a) === JSON.stringify(args));
@@ -50,6 +51,23 @@ describe('AC-TWOP-009 open tasks of a work order', () => {
     expect(has('is', 'tombstoned_at', null)).toBe(true);
     expect(JSON.stringify(h.calls)).not.toContain('org_id');
     expect(rows[0].dependencies).toEqual([]);
+  });
+});
+
+describe('#3282 the SPK Tasks tab counts what it lists', () => {
+  it('counts this work order\'s live tasks with a head request, and never sends org_id', async () => {
+    h.result.value = { data: null, error: null, count: 3 };
+    const total = await countTasksByWorkOrder('wo-1');
+    expect(has('eq', 'work_order_id', 'wo-1')).toBe(true);
+    expect(has('is', 'archived_at', null)).toBe(true);
+    expect(has('is', 'tombstoned_at', null)).toBe(true);
+    expect(h.calls.some(([m, a]) => m === 'neq' && a[0] === 'status')).toBe(false);
+    expect(JSON.stringify(h.calls)).not.toContain('org_id');
+    expect(total).toBe(3);
+  });
+  it('a count the server did not resolve fails loudly rather than reading as zero', async () => {
+    h.result.value = { data: null, error: null, count: null };
+    await expect(countTasksByWorkOrder('wo-1')).rejects.toThrow(/count could not be resolved/i);
   });
 });
 

@@ -230,7 +230,9 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
     <ListPage
       embedded={embedded}
       headingLevel={embedded ? 2 : 1}
-      title={t('title', 'Incidents')}
+      // Inside a project the list IS that project's incidents (AC-3283); inside one SPK it is the SPK's,
+      // where the tab already names the record and the plain title is the honest one.
+      title={scope?.projectId && !scope?.workOrderId ? t('projectScope', 'Project incidents') : t('title', 'Incidents')}
       count={allTotal}
       primaryAction={
         closingReportSettings?.enabled ? (

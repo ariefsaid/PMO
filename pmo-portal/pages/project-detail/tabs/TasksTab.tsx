@@ -64,6 +64,8 @@ const EMPTY_PENDING_PUSH: Record<string, PendingPushState> = {};
 export interface TasksTabProps {
   projectId: string;
   projectName?: string;
+  /** #3282: when set, scopes the task workspace to this work order (the SPK Tasks tab). */
+  workOrderId?: string;
   onCountChange?: (count: number | null) => void;
 }
 
@@ -86,7 +88,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
  * and the form (TaskFormModal). Shared view vocabulary lives in taskViewModel; the
  * toolbar (TasksToolbar) and the record drawer (TaskRecordDrawer) sit beside this file.
  */
-const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', onCountChange }) => {
+const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', workOrderId, onCountChange }) => {
   const { t } = useTranslation('project');
   // Load the refusal catalogue before a task write can need it.
   useTranslation('refusals');
@@ -103,8 +105,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const { toast } = useToast();
   const { data, isPending, isError, refetch, related } = useTasks(projectId, { tab: true });
   useEffect(() => {
-    onCountChange?.(isPending || isError || data == null ? null : data.length);
-  }, [data, isError, isPending, onCountChange]);
+    if (isPending || isError || data == null) onCountChange?.(null);
+    else onCountChange?.(workOrderId ? data.filter((task) => task.work_order_id === workOrderId).length : data.length);
+  }, [data, isError, isPending, onCountChange, workOrderId]);
   const { data: assignableProfiles } = useAssignableProfiles();
   const { create, createTree, update, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
@@ -246,14 +249,19 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     externallyOwned ? classifyExternalError(err) : classifyMutationError(err), [externallyOwned]);
 
   const all = useMemo(() => data ?? [], [data]);
+  // #3282: the SPK Tasks tab is the same workspace, scoped to the work order it sits on.
+  const baseTasks = useMemo(
+    () => (workOrderId ? all.filter((task) => task.work_order_id === workOrderId) : all),
+    [all, workOrderId],
+  );
   // #2807: a parent's figures come from its leaves, over the whole project (a filter never changes them).
   const rollups = useMemo(() => buildRollups(all), [all]);
   const milestoneList = useMemo(() => milestones ?? [], [milestones]);
 
   // Archived rows stay out of the working list unless the toolbar disclosure is enabled.
   const visibleTasks = useMemo(
-    () => (showArchived ? all : all.filter((t) => t.archived_at == null)),
-    [all, showArchived],
+    () => (showArchived ? baseTasks : baseTasks.filter((t) => t.archived_at == null)),
+    [baseTasks, showArchived],
   );
   const scopedTasks = useMemo(
     () => scope === 'mine' ? visibleTasks.filter((task) => task.assignee_id === currentUserId) : visibleTasks,
@@ -262,15 +270,21 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // #2104: the filter runs on the DEFERRED search text, so a keystroke commits the input at urgent
   // priority and the filtered set, tables and column builder recompute once in the deferred commit.
   const deferredSearchText = useDeferredValue(searchText);
+  // #3282: inside a work order the work-order filter is the record's own context, not a choice, so
+  // the address cannot widen or narrow it away.
+  const effectiveFilterState = useMemo(
+    () => (workOrderId ? { ...filterState, workOrder: workOrderId } : filterState),
+    [filterState, workOrderId],
+  );
   // #3278: what the three chips and the search keep is the list block's configuration
   // (tasksListView), not a private copy of the rule inside this page.
   const filteredTasks = useMemo(
     () => applyTaskListView(
       scopedTasks,
-      filterState,
+      effectiveFilterState,
       deferredSearchText,
     ),
-    [deferredSearchText, filterState, scopedTasks],
+    [deferredSearchText, effectiveFilterState, scopedTasks],
   );
   // Each piece of work counts once: a parent is a roll-up (countedTasks), so the status mix and the board read leaves.
   const countedIds = useMemo(() => new Set(countedTasks(all).map((x) => x.id)), [all]);
@@ -312,9 +326,11 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     ? 'loading'
     : isError || !data
       ? 'error'
-      : all.length === 0 && milestoneList.length === 0 && activeTaskGroups.length === 0
-        ? 'empty'
-        : undefined;
+      : workOrderId
+        ? (baseTasks.length === 0 ? 'empty' : undefined)
+        : all.length === 0 && milestoneList.length === 0 && activeTaskGroups.length === 0
+          ? 'empty'
+          : undefined;
 
   // ── Mutations ───────────────────────────────────────────────────────────
   // Resolves true when the write landed, false when it was skipped or failed (the board drop rolls back on false).
@@ -552,7 +568,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     activeStatus: filterState.status,
     onStatus: (status) => setFilterState({ ...filterState, status }),
   });
-  const filterDefs = taskFilterDefs(t, { assignees: assignableProfiles ?? [], workOrders: workOrderLabels });
+  const filterDefs = useMemo(() => {
+    const defs = taskFilterDefs(t, { assignees: assignableProfiles ?? [], workOrders: workOrderLabels });
+    return workOrderId ? defs.filter((def) => def.key !== 'wo') : defs;
+  }, [assignableProfiles, t, workOrderId, workOrderLabels]);
   const clearFilters = useCallback(() => {
     clearSelection();
     setSearchText('');
@@ -567,23 +586,29 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     () => (sort && view === 'list' ? sortTableRows(filteredTasks, chooserColumns, sort) : filteredTasks),
     [chooserColumns, filteredTasks, sort, view],
   );
-  const toolbar = tasksToolbar({
-    t,
-    view,
-    onView: setTaskView,
-    scope,
-    onScope: setTaskScope,
-    filter: filterState,
-    onFilter: setFilterState,
-    filterDefs,
-    searchText,
-    onSearchText: (value) => { setSearchText(value); clearSelection(); },
-    groupMode,
-    onGroupMode: setGroupMode,
-    columnsConfig: view === 'list' ? columnVisibility.columnsConfig : undefined,
-    shown: filteredTasks.length,
-    total: scopedTasks.length,
-  });
+  const toolbar = useMemo(() => {
+    const config = tasksToolbar({
+      t,
+      view,
+      onView: setTaskView,
+      scope,
+      onScope: setTaskScope,
+      filter: effectiveFilterState,
+      onFilter: setFilterState,
+      filterDefs,
+      searchText,
+      onSearchText: (value) => { setSearchText(value); clearSelection(); },
+      groupMode,
+      onGroupMode: setGroupMode,
+      columnsConfig: view === 'list' ? columnVisibility.columnsConfig : undefined,
+      shown: filteredTasks.length,
+      total: scopedTasks.length,
+    });
+    // One work order on screen: grouping by work order would produce a single section.
+    return workOrderId
+      ? { ...config, groupConfig: { ...config.groupConfig, options: config.groupConfig.options.filter((option) => option.value !== 'workOrder') } }
+      : config;
+  }, [clearSelection, columnVisibility.columnsConfig, effectiveFilterState, filterDefs, filteredTasks.length, groupMode, scopedTasks.length, scope, searchText, setFilterState, setGroupMode, setTaskScope, setTaskView, t, view, workOrderId]);
   // #3194: the primary action is the split Create — the main part opens the task form, the menu
   // offers Create task and (with the apply right) Create from template; hidden when neither right.
   const canApplyTemplate = routeKnown && may('apply', 'taskTemplate');
@@ -600,7 +625,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       <ListPage
         embedded
         title={t('projectDetail.tasks.heading', 'Tasks')}
-        count={all.length}
+        count={baseTasks.length}
         primaryAction={newTaskAction}
         headerSecondaryActions={<TasksHeaderMenus
           toolbarMenuOpen={toolbarMenuOpen}
@@ -608,10 +633,10 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           showArchived={showArchived}
           setShowArchived={setShowArchived}
           onClearSelection={clearSelection}
-          integrationsRef={integrationsRef}
-          onManageTaskGroups={may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
-          onNewGroup={may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
-          onNewPhase={may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
+          integrationsRef={workOrderId ? undefined : integrationsRef}
+          onManageTaskGroups={!workOrderId && may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
+          onNewGroup={!workOrderId && may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
+          onNewPhase={!workOrderId && may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
         />}
         summary={state !== 'loading' && state !== 'error' && countedScoped.length >= TASK_SUMMARY_MIN ? summaryConfig : undefined}
         bulkBar={view === 'list' ? <TasksBulkBar
@@ -744,10 +769,13 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
       )}
       </ListPage>
 
-      {/* Setup stays available after the task register so it does not block daily task work. */}
-      <div ref={integrationsRef}>
-        <ProjectIntegrationsCard projectId={projectId} projectName={projectName} />
-      </div>
+      {/* Setup stays available after the task register so it does not block daily task work; it belongs
+          to the project, so a work-order-scoped Tasks tab leaves it off (#3282). */}
+      {!workOrderId && (
+        <div ref={integrationsRef}>
+          <ProjectIntegrationsCard projectId={projectId} projectName={projectName} />
+        </div>
+      )}
 
       <TaskRecordDrawer
         task={selectedTask}
@@ -783,6 +811,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           allTasks={all}
           defaultMilestoneId={formTarget.defaultMilestoneId ?? null}
           defaultTaskGroupId={formTarget.defaultTaskGroupId ?? null}
+          defaultWorkOrderId={workOrderId ?? null}
+          fixedWorkOrderId={workOrderId ?? null}
           startWithSubtask={!!formTarget.addSubtask}
           milestones={milestoneList}
           taskGroups={activeTaskGroups}

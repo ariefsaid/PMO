@@ -1371,7 +1371,9 @@
       "createNewTask": "Buat tugas baru",
       "createFromTemplate": "Buat dari templat",
       "createOptions": "Pilihan buat",
-      "createTask": "Buat tugas"
+      "createTask": "Buat tugas",
+      "emptyTitle": "Belum ada tugas",
+      "emptySub": "Pecah proyek menjadi tugas, tugaskan ke tim, dan pantau tiap tugas sampai Selesai."
     },
     "workOrders": {
       "acceptanceAge": "Hari sejak BAST, belum ditagih: {{days}}",

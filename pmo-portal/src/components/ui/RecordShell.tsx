@@ -162,7 +162,8 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
             hideLabel
             value={props.value}
             onChange={(next) => props.onChange(next as V)}
-            options={items.map(({ value, label }) => ({ value, label }))}
+            // A tab's count rides its option too, so the phone picker says what the tab strip says.
+            options={items.map(({ value, label, count }) => ({ value, label: count == null ? label : `${label} ${count}` }))}
             className="touch-target w-full"
           />
         </div>

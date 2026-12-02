@@ -40,6 +40,12 @@ describe('breadcrumbForPath (route-derived breadcrumb)', () => {
     crumbs[1].onClick?.();
     expect(navigate).toHaveBeenCalledWith('/projects/p1');
   });
+  it('#3282 keeps the project > work order breadcrumb on path-tab routes (/work-orders/:id/:area)', () => {
+    const navigate = vi.fn();
+    const crumbs = breadcrumbForPath('/work-orders/w1/tasks', 'WO-1', navigate, true, undefined, '', { id: 'p1', name: 'Harbour' });
+    expect(crumbs.map((c) => c.label)).toEqual(['Projects', 'Harbour', 'WO-1']);
+    expect(crumbs[1].href).toBe('/projects/p1');
+  });
   it('AC-NAV-003: a module index route renders a single current crumb', () => {
     expect(breadcrumbForPath('/projects')).toEqual([{ label: 'Projects', i18nKey: 'shell.nav.projects' }]);
     expect(breadcrumbForPath('/sales')).toEqual([{ label: 'Sales Pipeline', i18nKey: 'shell.nav.sales' }]);

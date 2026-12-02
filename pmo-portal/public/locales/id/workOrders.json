@@ -109,7 +109,24 @@
     "error": "Dokumen tidak dapat dimuat",
     "empty": "Belum ada dokumen yang dapat Anda lihat untuk $t(common:terms.clientWorkOrder) ini.",
     "add": "Tambah dokumen",
-    "uploadAria": "Pilih file dokumen"
+    "uploadAria": "Pilih file dokumen",
+    "filter.category": "Filter menurut kategori",
+    "filter.status": "Filter menurut status",
+    "col.title": "Dokumen",
+    "col.category": "Kategori",
+    "col.code": "Kode",
+    "col.revision": "Revisi",
+    "col.date": "Tanggal",
+    "col.status": "Status dokumen",
+    "group.label": "Kelompokkan menurut",
+    "group.none": "Kelompok: Tidak ada",
+    "group.category": "Kelompok: Kategori",
+    "group.status": "Kelompok: Status",
+    "search.placeholder": "Cari dokumen…",
+    "search.ariaLabel": "Cari dokumen",
+    "noMatchTitle": "Tidak ada dokumen yang cocok dengan filter ini",
+    "noMatchSub": "Coba kategori lain atau kosongkan pencarian.",
+    "clearFilters": "Kosongkan filter"
   },
   "openPage": "Buka halaman",
   "issues": {
@@ -455,7 +472,10 @@
     "openRow": "Buka {{label}}",
     "figuresError": "Sebagian angka gagal dimuat.",
     "searchShort": "Cari",
-    "workInHand": "Pekerjaan dalam tangan"
+    "workInHand": "Pekerjaan dalam tangan",
+    "group": {
+      "label": "Kelompokkan menurut"
+    }
   },
   "pageIndex": {
     "label": "Bagian $t(common:terms.clientWorkOrder) ini",
@@ -465,7 +485,8 @@
     "billing": "Penagihan",
     "checks": "Inspeksi dan penutupan",
     "documents": "Dokumen dan keselamatan",
-    "issues": "Masalah dan tugas"
+    "issues": "Masalah",
+    "tasks": "Tugas"
   },
   "crewsToday": {
     "title": "Regu hari ini",

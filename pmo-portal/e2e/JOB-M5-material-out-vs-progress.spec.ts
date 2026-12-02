@@ -73,6 +73,7 @@ test('JOB-M5 the Project Manager sees the issued share against the progress shar
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}`));
     await page.goto(`/work-orders/${woId}`);
     await openWorkOrderArea(page, 'material');
+    // The stock panel, not the Admin's client: one name per thing (the client `stock` is above).
     const stockPanel = page.getByRole('region', { name: 'Stock for this work order' });
     await expect(stockPanel.getByRole('status').filter({ hasText: 'Items issued ahead of progress: 1' })).toBeVisible();
     // The warning names the item with its issued share and its lead over progress (40%, stated once above the rows).

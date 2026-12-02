@@ -27,7 +27,8 @@ export const TasksHeaderMenus: React.FC<{
   showArchived: boolean;
   setShowArchived: React.Dispatch<React.SetStateAction<boolean>>;
   onClearSelection: () => void;
-  integrationsRef: React.RefObject<HTMLDivElement | null>;
+  /** Absent inside a work order, whose tab has no project setup card to scroll to (#3282). */
+  integrationsRef?: React.RefObject<HTMLDivElement | null>;
   onManageTaskGroups?: () => void;
   onNewGroup?: () => void;
   onNewPhase?: () => void;
@@ -45,9 +46,11 @@ export const TasksHeaderMenus: React.FC<{
             <Menu.CheckboxItem checked={showArchived} onCheckedChange={() => { setShowArchived((value) => !value); onClearSelection(); }} className={menuItemClass}>
               {showArchived ? t('projectDetail.tasks.hideArchived', 'Hide archived') : t('projectDetail.tasks.showArchived', 'Show archived')}
             </Menu.CheckboxItem>
-            <Menu.Item onClick={() => integrationsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })} className={menuItemClass}>
-              {t('projectDetail.tasks.clickUpSettings', 'ClickUp list and sync')}
-            </Menu.Item>
+            {integrationsRef && (
+              <Menu.Item onClick={() => integrationsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })} className={menuItemClass}>
+                {t('projectDetail.tasks.clickUpSettings', 'ClickUp list and sync')}
+              </Menu.Item>
+            )}
             {onManageTaskGroups && (
               <Menu.Item onClick={onManageTaskGroups} className={menuItemClass}>
                 {t('projectDetail.tasks.taskGroups.menu', 'Task groups')}

@@ -419,8 +419,8 @@ export const RAIL_PARENT_FOR_PATH: Record<string, string> = {
 /** Finance record routes remain addressable while their list parent is the Receivables area. */
 export function railParentForPath(pathname: string): string | undefined {
   if (/^\/(sales-invoices|incoming-payments)\/[^/]+$/.test(pathname)) return '/finance/receivables';
-  // A work order's page, and a safety day (which belongs to its work order), light Work orders only (#2518, #2596).
-  if (/^\/(work-orders|safety-days)\/[^/]+$/.test(pathname)) return '/work-orders';
+  // A work order's page (and its area tabs), and a safety day (which belongs to its work order), light Work orders only (#2518, #2596, #3282).
+  if (/^\/work-orders\/[^/]+(\/[^/]+)?$/.test(pathname) || /^\/safety-days\/[^/]+$/.test(pathname)) return '/work-orders';
   if (/^\/subcontract-certificates\/[^/]+$/.test(pathname)) return '/procurement';
   if (/^\/stock\/transfers\/[^/]+(\/print)?$/.test(pathname)) return '/stock';
   // #3275: a person's clearance checklist stays inside the Clearance list.
@@ -762,8 +762,8 @@ export function breadcrumbForPath(
     return [{ label: selectedIndexModule.label, ...(selectedIndexModule.labelKey ? { i18nKey: selectedIndexModule.labelKey } : {}) }];
   }
 
-  // #2518: /work-orders/:id reads as Projects > the work order (no work-order module of its own).
-  if (/^\/work-orders\/[^/]+$/.test(pathname)) {
+  // #2518, #3282: /work-orders/:id and /work-orders/:id/:area read as Projects > the work order (no work-order module of its own).
+  if (/^\/work-orders\/[^/]+(\/(?!material-completion$)[^/]+)?$/.test(pathname)) {
     return [
       { label: MODULES.find((module) => module.path === '/projects')?.label ?? pathname, i18nKey: 'shell.nav.projects', href: '/projects', onClick: () => navigate?.('/projects') }, // the module's own label is translated from its shell key at render
       ...(workOrderProject ? [{ label: workOrderProject.name, href: `/projects/${workOrderProject.id}`, onClick: () => navigate?.(`/projects/${workOrderProject.id}`) }] : []),

@@ -216,7 +216,7 @@ describe('preloadsForPath (#1834 route-entry preload rules)', () => {
 it('#2919 starts the work order record and its allocations at route entry; #3079 the other tabs wait for their tab', () => {
   const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockResolvedValue(undefined);
   try {
-    preloadForPath('/work-orders/w1#wo-cost', { orgId: 'o1', client: queryClient });
+    preloadForPath('/work-orders/w1/cost', { orgId: 'o1', client: queryClient });
     expect(prefetch.mock.calls.map(([options]) => options.queryKey)).toEqual([
       ['work-order', 'o1', 'w1'],
       ['work-order-lines', 'o1', 'wo', 'w1', 'scope'],

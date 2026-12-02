@@ -52,7 +52,7 @@ const LocationProbe = () => {
   return <output data-testid="route-search">{location.pathname}{location.search}</output>;
 };
 const renderBoard = (url = '/projects/p1/orders') => render(
-  <MemoryRouter initialEntries={[url]}><LocationProbe /><WorkOrdersBoard projectId="p1" projectCurrency="USD" projectManagerId="pm-1" /></MemoryRouter>,
+  <MemoryRouter initialEntries={[url]}><LocationProbe /><WorkOrdersBoard projectId="p1" /></MemoryRouter>,
 );
 
 beforeEach(() => {

@@ -11,6 +11,8 @@ export interface TaskRepository {
   list(projectId: string, opts?: { workOrderId?: string | 'none' }): Promise<TaskWithRefs[]>;
   /** #2531: the open (not Done, not archived) tasks of one work order, with assignee and due date. */
   listOpenByWorkOrder(workOrderId: string): Promise<TaskWithRefs[]>;
+  /** #3282: how many live (not archived) tasks name one work order — the SPK Tasks tab's count. */
+  countByWorkOrder(workOrderId: string): Promise<number>;
   /** Status + due date of live tasks across projects, one batched read (dashboard overdue counts). */
   listDueRows(projectIds: readonly string[]): Promise<TaskDueRow[]>;
   /** Dated live tasks due in [from, to), org-wide or one project — the calendar views (one read). */
