@@ -18,7 +18,10 @@
   },
   "listPage": {
     "groupBy": "Group by",
-    "noGrouping": "No grouping"
+    "noGrouping": "No grouping",
+    "searchPlaceholder": "Search…",
+    "searchAria": "Search this list",
+    "groupNone": "No group"
   },
   "pageSave": {
     "save": "Save",
@@ -33,10 +36,5 @@
     "overview": "Overview",
     "openFullPage": "Open full page",
     "updated": "Updated {{when}}"
-  },
-  "listPage": {
-    "searchPlaceholder": "Search…",
-    "searchAria": "Search this list",
-    "groupNone": "No group"
   }
 }

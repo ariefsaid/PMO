@@ -99,8 +99,12 @@ const PayablesPage: React.FC = () => {
     return [procurement.vendor?.name, procurement.title, procurement.code, procurement.project?.name, procurement.project?.short_name, manager]
       .some((value) => value?.toLocaleLowerCase().includes(query));
   }), [payablesPosition.payables, projectFilter, projectManagers, query, supplierFilter]);
-  // is URL-owned the same way (#3232).
-  const { values, setFilter } = useUrlFilters(['q', 'overdue', 'status']);
+  // #3232: whether payment on each row's bills is held by the three-way match — the gate's own answer, one read.
+  // Off while the match is off (then nothing is held) or this reader may not see matches.
+  const { on: matchOn } = useThreeWayMatchOn(canViewMatch);
+  const holdIds = useMemo(() => searchRows.map((row) => row.procurement.id), [searchRows]);
+  const holds = usePayablesHoldStates(holdIds, canViewMatch && matchOn);
+  const statusOf = useCallback((row: PayableRow): PayablesBillStatus => payablesBillStatus(row, holds.data?.get(row.procurement.id) === true), [holds.data]);
   const lateRows = useMemo(
     () => searchRows
       .filter((row) => row.ageDays !== null && row.ageDays > 90)

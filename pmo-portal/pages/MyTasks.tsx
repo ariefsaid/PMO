@@ -164,11 +164,11 @@ const MyTasks: React.FC = () => {
   const workOrderFilter = searchParams.get('wo') ?? 'all';
   const setWorkOrderFilter = (value: string) => setParams({ wo: value === 'all' ? '' : value, page: '' });
   const openTaskId = searchParams.get('open');
-  const taskOpenSearch = (taskId: string) => {
+  const taskOpenSearch = React.useCallback((taskId: string) => {
     const next = new URLSearchParams(searchParams);
     next.set('open', taskId);
     return `?${next.toString()}`;
-  };
+  }, [searchParams]);
   const queue = searchParams.get('queue') === 'completed' ? 'completed'
     : searchParams.get('queue') === 'overdue' ? 'overdue' : 'open';
   const setQueue = (next: 'open' | 'overdue' | 'completed') => setParams({ queue: next === 'open' ? '' : next, page: '' });
@@ -372,7 +372,7 @@ const MyTasks: React.FC = () => {
       </div>,
       exportValue: () => '',
     },
-  ], [t, tasksT, statusLabels, priorityLabels, sourceIssues, linkedRecords, today, tStatus, lateTasks, updateStatus, toast, searchParams]);
+  ], [t, tasksT, statusLabels, priorityLabels, sourceIssues, linkedRecords, today, tStatus, lateTasks, updateStatus, toast, taskOpenSearch]);
   const columnVisibility = useColumnVisibility(MY_TASKS_LIST_ID, columns);
   const exportColumns = React.useMemo(() => columns.filter((column) => column.key !== 'actions'), [columns]);
   const viewOptions = [
