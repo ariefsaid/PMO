@@ -262,7 +262,7 @@ export const ProcurementPage: React.FC<ProcurementPageProps> = ({ projectId: fix
   const { openRecord } = useListReturn({ list: 'procurement', contentReady: !isPending && !isError });
 
   // L12: unpaid totals read each procurement's linked accounting documents, as the record does (Engineers see no money).
-  const linkedDocuments = useErpPurchases(undefined, { enabled: !isEngineer });
+  const linkedDocuments = useErpPurchases(fixedProjectId, { enabled: !isEngineer });
   const all = useMemo(() => {
     const rows = withLinkedDocuments(data, linkedDocuments.data) ?? [];
     const visible = mayOrder || mayReadAllCases ? rows
