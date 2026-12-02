@@ -61,6 +61,8 @@ const SPAN = {
   half: 'min-[900px]:col-span-6',
   third: 'min-[900px]:col-span-6 min-[1280px]:col-span-4',
   twoThirds: 'min-[900px]:col-span-12 min-[1280px]:col-span-8',
+  threeQuarters: 'min-[900px]:col-span-9',
+  quarter: 'min-[900px]:col-span-3',
 } as const;
 // Static strings so the stylesheet keeps every order the phone layout uses.
 const PHONE_ORDER = ['', 'max-[899px]:order-1', 'max-[899px]:order-2', 'max-[899px]:order-3', 'max-[899px]:order-4', 'max-[899px]:order-5',
@@ -109,4 +111,17 @@ export const Split: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ classNam
     )}
     {...rest}
   />
+);
+
+/** A one-column page for a phone-first home: centred, the page gutter around it, blocks 16px apart. */
+export const PhonePage: React.FC<React.HTMLAttributes<HTMLElement>> = ({ className, ...rest }) => (
+  <main className={cn('mx-auto flex w-full max-w-xl flex-col gap-[var(--space-group)] p-4', className)} {...rest} />
+);
+
+/**
+ * A bordered block inside a section (one work order's crew, one item to confirm): a tight inset, its lines 8px apart.
+ * `holdsActionBar`: a phone action bar inside it sits in the flow under the content instead of pinned to the screen.
+ */
+export const SubPanel: React.FC<React.HTMLAttributes<HTMLDivElement> & { holdsActionBar?: boolean }> = ({ holdsActionBar = false, className, ...rest }) => (
+  <div className={cn('flex min-w-0 flex-col gap-2 rounded-md border border-border p-3', holdsActionBar && '[&_[data-mobile-action-bar]]:static! [&_[data-mobile-action-bar]]:mt-2', className)} {...rest} />
 );

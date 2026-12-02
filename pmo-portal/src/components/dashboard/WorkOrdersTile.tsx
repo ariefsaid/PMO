@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad } from '@/src/components/ui/Card';
+import { CardLink } from '@/src/components/ui/CardLink';
 import { ListState } from '@/src/components/ui/ListState';
 import { StatusPill } from '@/src/components/ui/StatusPill';
 import { useOpenWorkOrdersForHome } from '@/src/hooks/useWorkOrders';
@@ -18,8 +19,8 @@ export const WorkOrdersTile: React.FC<{ /** False until the tile is near the scr
   const open = (list.data ?? []).filter((row) => row.status === 'Draft' || row.status === 'Issued');
   return (
     <Card data-testid="work-orders-tile">
-      <CardHead level={2}>{terms.clientWorkOrder}</CardHead>
-      <CardPad className="space-y-2">
+      <CardHead level={2} actions={<CardLink to="/work-orders">{t('all.seeAll', 'See all')}</CardLink>}>{terms.clientWorkOrder}</CardHead>
+      <CardPad>
         {list.isPending ? <ListState variant="loading" rows={2} />
           : list.isError ? <ListState variant="error" title={t('all.error', "Couldn't load your work orders")} onRetry={() => void list.refetch()} quiet />
             : open.length === 0 ? <p className="text-control text-muted-foreground">{t('all.tileEmpty', 'No open work orders')}</p>
@@ -35,9 +36,6 @@ export const WorkOrdersTile: React.FC<{ /** False until the tile is near the scr
                   ))}
                 </ul>
               )}
-        <Link to="/work-orders" className="touch-target inline-flex items-center text-control font-medium text-primary-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-          {t('all.seeAll', 'See all')}
-        </Link>
       </CardPad>
     </Card>
   );
