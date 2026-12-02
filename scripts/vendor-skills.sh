@@ -10,9 +10,29 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$DEST"
 
+# A linked worktree reuses the main checkout's vendored set: no nine clones per worker, and an
+# upstream rename cannot leave a worker without its skills. `--fresh` clones upstream again.
+MAIN="$(git -C "$ROOT" worktree list --porcelain | sed -n '1s/^worktree //p')"
+REUSE=0
+if [ "${1:-}" != "--fresh" ] && [ "$MAIN" != "$ROOT" ] && [ -f "$MAIN/.claude/skills/restructure/SKILL.md" ]; then
+  REUSE=1
+  echo "==> reusing the vendored skills of $MAIN (run with --fresh to clone upstream)"
+  cp -R "$MAIN/.claude/skills/." "$DEST/"
+  # Where the main checkout overlaid an override, start from its pristine snapshot so THIS
+  # worktree's overrides are what gets overlaid below.
+  for o in "$MAIN/.claude/skill-original"/*/; do
+    [ -d "$o" ] || continue
+    s="$(basename "$o")"; rm -rf "${DEST:?}/$s"; cp -R "$o" "$DEST/$s"
+  done
+fi
+
+if [ "$REUSE" = 0 ]; then
 echo "==> gstack (cherry-picked; project-scoped — we do NOT run gstack's global ./setup)"
 git clone --single-branch --depth 1 https://github.com/garrytan/gstack.git "$TMP/gstack"
 for s in careful freeze guard cso design-review design-consultation; do
+  # An upstream folder that was renamed or removed must not abort the run: every skill below
+  # (restructure, taste, impeccable, ...) would then be missing in a new worktree.
+  if [ ! -d "$TMP/gstack/$s" ]; then echo "WARN: gstack/$s is gone upstream; skipped" >&2; continue; fi
   rm -rf "${DEST:?}/$s"
   cp -R "$TMP/gstack/$s" "$DEST/$s"
   rm -f "$DEST/$s/SKILL.md.tmpl"
@@ -157,6 +177,8 @@ if [ -d "$SC_SRC" ]; then
 else
   echo "    !! skill-creator plugin not found. Install: claude plugin install skill-creator@claude-plugins-official --scope project"
 fi
+
+fi # REUSE
 
 # --- Project overrides (OVERLAY, not replace) — ported from the MOS convention 2026-08-06 ---
 # Our upgraded files (git-tracked in THIS repo under .claude/skill-overrides/) are OVERLAID on top of
