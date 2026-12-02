@@ -523,7 +523,9 @@ test(
       }
       document.addEventListener('click', (event) => {
         const target = event.target instanceof Element ? event.target : null;
-        log.push({ ...stamp(), kind: 'click', target: target ? `${target.tagName}[${target.getAttribute('aria-label') ?? target.getAttribute('data-testid') ?? ''}]` : '?' });
+        const mine = [...document.querySelectorAll('button[aria-label^="Open E2E Full Case"]')].map((b) => { const r = b.getBoundingClientRect(); return `${b.getAttribute('aria-label')?.slice(-8)}@${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}`; });
+        const me = event as MouseEvent;
+        log.push({ ...stamp(), kind: 'click', target: target ? `${target.tagName}[${target.getAttribute('aria-label') ?? target.getAttribute('data-testid') ?? ''}]` : '?', x: me.clientX, y: me.clientY, cls: (target?.className?.toString() ?? '').slice(0, 120), role: target?.getAttribute('role'), text: (target?.textContent ?? '').slice(0, 80), rows: document.querySelectorAll('tbody tr, [role=row]').length, mine, path: event.composedPath().slice(0, 6).map((n) => (n as Element).tagName).join('>') });
       }, true);
       window.addEventListener('popstate', () => log.push({ ...stamp(), kind: 'popstate' }));
       window.addEventListener('keydown', (event) => log.push({ ...stamp(), kind: 'keydown', url: event.key }), true);
