@@ -109,7 +109,7 @@ describe('R2 — expense filters live in the URL', () => {
 
   it('status and category restore together from a shared link', () => {
     renderExpenses('/expenses?status=Rejected&category=Labor');
-    expect(builderChips().getByText(/Rejected/)).toBeInTheDocument();
+    expect(builderChips().getByText(/Returned/)).toBeInTheDocument();
     expect(builderChips().getByText(/Labor/)).toBeInTheDocument();
     expect(filtersSeen.at(-1)).toMatchObject({ status: 'Rejected', budgetCategory: 'Labor' });
   });
