@@ -2,7 +2,7 @@ import React, { memo } from 'react';
 import { rowContentKey, useLiveRowProps } from './useLiveRowProps';
 import { RowOpenControl } from './RowOpenControl';
 import { useTranslation } from 'react-i18next';
-import type { Row as TableRow } from '@tanstack/react-table';
+import type { TableRow } from './DataTableShared';
 import { cn } from './cn';
 import { Checkbox } from './Checkbox';
 import { RowMenu, type RowMenuItem } from './RowMenu';

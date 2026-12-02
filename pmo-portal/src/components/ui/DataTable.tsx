@@ -1,6 +1,7 @@
 import React, { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PaginationFooter, type PaginationState } from './PaginationFooter';
-import { getCoreRowModel, useReactTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
+import { useTable, type ColumnDef, type RowSelectionState, type Updater } from '@tanstack/react-table';
+import { dataTableFeatures, type DataTableFeatures, type GridRow } from './DataTableShared';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { ListState } from './ListState';
@@ -384,7 +385,7 @@ export function DataTable<Row>({
   useLayoutEffect(() => {
     if (!isDesktop) onOverflowChange?.(false);
   }, [isDesktop, onOverflowChange]);
-  const tableColumns = useMemo<ColumnDef<Row>[]>(() => columns.map((column) => {
+  const tableColumns = useMemo<ColumnDef<DataTableFeatures, GridRow<Row>>[]>(() => columns.map((column) => {
     return {
       id: column.key,
       accessorFn: (row) => row,
@@ -410,13 +411,12 @@ export function DataTable<Row>({
     }
     selection.onChange(nextIds);
   };
-  const table = useReactTable({
-    data: displayRows,
+  const table = useTable<DataTableFeatures, GridRow<Row>>({
+    features: dataTableFeatures,
+    data: displayRows as GridRow<Row>[],
     columns: tableColumns,
     getRowId: (_row, index) => currentRowIds[index] ?? String(index),
-    getCoreRowModel: getCoreRowModel(),
     manualSorting: true,
-    columnResizeMode: 'onChange',
     enableColumnResizing: isDesktop,
     enableRowSelection: Boolean(selection),
     state: {
@@ -431,7 +431,7 @@ export function DataTable<Row>({
   // True only between a pointer resize's down and up (#2102): the body freezes while the
   // drag moves (widths travel via CSS variables on <table>), so per-move renders touch the
   // ~10 header cells and never the 200×N body cells.
-  const isResizingColumn = Boolean(table.getState().columnSizingInfo.isResizingColumn);
+  const isResizingColumn = Boolean(table.state.columnResizing.isResizingColumn);
   const toggleGroup = (group: string) => setCollapsedGroups((current) => {
     const next = new Set(current);
     if (next.has(group)) next.delete(group);

@@ -5,7 +5,14 @@
  * outside the DataTable module family may import this file.
  */
 import React from 'react';
-import type { Row as TableRow } from '@tanstack/react-table';
+import { columnResizingFeature, columnSizingFeature, rowSelectionFeature, rowSortingFeature, tableFeatures, type Row as V9Row, type RowData } from '@tanstack/react-table';
+
+/** The v9 features the shared DataTable uses: sorting state (manual), column sizing/resizing, row selection. */
+export const dataTableFeatures = tableFeatures({ columnSizingFeature, columnResizingFeature, rowSortingFeature, rowSelectionFeature });
+export type DataTableFeatures = typeof dataTableFeatures;
+/** v9 requires rows to be RowData; DataTable's `Row` is unconstrained, so the table sees the intersection. */
+export type GridRow<Row> = Row & RowData;
+export type TableRow<Row> = V9Row<DataTableFeatures, GridRow<Row>>;
 
 /** One entry of the branch-agnostic row list: either an aligned group heading (with its
  *  rows for header aggregates) or a TanStack model row (with its group key, if grouped). */
