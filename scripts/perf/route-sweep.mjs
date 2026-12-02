@@ -10,7 +10,7 @@
 //   node scripts/perf/route-sweep.mjs report            (writes the markdown tables from the recorded results)
 //
 // Env: PERF_URL (default http://127.0.0.1:4173), PERF_OUTPUT (private directory OUTSIDE tracked files; default
-// $TMPDIR/route-sweep), PERF_DB_URL (local only; resolves the record ids), PERF_PASSWORD (local seed password).
+// docs/private/perf/route-sweep, git-ignored), PERF_DB_URL (local only; resolves the record ids), PERF_PASSWORD (local seed password).
 //
 // Definitions (kept identical across every route so the table is comparable):
 //  * read      = a fetch to the Supabase origin that is not /auth/v1 (table reads, rpc calls, edge functions, storage).
@@ -22,10 +22,28 @@
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+if (process.argv.length < 3 || process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log(`usage: node scripts/perf/route-sweep.mjs <command> [options]
+
+commands:
+  probe     check each role can open each route (needs a running local build and seeded stack)
+  measure   time each role-route pair, 1x and 4x CPU throttled (--runs N, default 3)
+  report    write table.md from recorded results
+  analyze   per-route cause summary for the slowest rows (--top N, default 15)
+
+options:
+  --roles a,b     subset of admin, executive, finance, pm, engineer, field
+  --routes frag   only routes whose path or label contains frag
+  --runs N        repetitions for measure
+  --top N         rows for analyze
+
+env: PERF_URL (default http://127.0.0.1:4173), PERF_OUTPUT (default docs/private/perf/route-sweep, untracked),
+     PERF_DB_URL, PERF_PASSWORD (local seed only). probe and measure must run under scripts/with-db-lock.sh.`);
+  process.exit(0);
+}
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { chromium } = createRequire(path.join(ROOT, 'pmo-portal/package.json'))('@playwright/test');
 
@@ -33,7 +51,7 @@ const argv = process.argv.slice(2);
 const cmd = argv[0];
 const flag = (name, dflt) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
 const BASE = (process.env.PERF_URL ?? 'http://127.0.0.1:4173').replace(/\/$/u, '');
-const OUT = process.env.PERF_OUTPUT ?? path.join(os.tmpdir(), 'route-sweep');
+const OUT = process.env.PERF_OUTPUT ?? path.join(ROOT, 'docs/private/perf/route-sweep');
 const PASSWORD = process.env.PERF_PASSWORD ?? 'Passw0rd!dev';
 const DB_URL = process.env.PERF_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const QUIET = Number(process.env.PERF_QUIET ?? 800);
