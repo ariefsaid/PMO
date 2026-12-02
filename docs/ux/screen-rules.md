@@ -10,6 +10,11 @@ A page file sets no spacing and draws no table: it composes `pmo-portal/src/comp
 page. Behaviour comes from the library; the look from `DESIGN.md` tokens. Under a minimal-code or "laziest solution"
 mode this is the lazy path: a hand-written control, table or layout is the over-build. `npm run check:ui-system` enforces it.
 
+**Reference (OD-VISUAL-1):** the vendored library (reui.io) is the visual target and the inspiration for every screen.
+Name the screen's reference (a block category or template page) in its brief and open the public preview before
+composing. Build from the free components only; never copy paid block or template source. Take the library's geometry
+and density; keep our colours, font and icons. Done = the screen stands beside its reference without looking cheaper.
+
 ## Done, tokens and tests
 - `DESIGN.md` holds tokens only; screens follow this page. Composition is accepted by the owner on the rendered screen.
 - Tests assert user actions, never looks. Delete look-pinning tests when recomposing; keep behaviour, a11y, money and role tests.
