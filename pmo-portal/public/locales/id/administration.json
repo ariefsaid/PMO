@@ -615,6 +615,11 @@
     "retry": "Coba lagi"
   },
   "admin": {
+    "accountingFinding": {
+      "categories_one": "{{count}} kategori belum dipetakan",
+      "categories_other": "{{count}} kategori belum dipetakan",
+      "expensePostingOff": "Posting biaya mati"
+    },
     "modules": {
       "intro": "Setiap modul menyalakan atau mematikan sekelompok fitur untuk semua orang di organisasi Anda. Mematikan modul menyembunyikan layar dan pengaturannya. Tidak ada yang dihapus, dan menyalakannya kembali mengembalikan semuanya.",
       "peopleCrews": {

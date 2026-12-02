@@ -92,7 +92,7 @@ describe('expense account readiness (AD-2, S-12)', () => {
     )).toBeInTheDocument();
     // The contradictory reconnect instruction is gone, the recovery doorway stays.
     expect(screen.queryByText('Connect ERPNext before mapping expense accounts.')).toBeNull();
-    expect(screen.getByRole('link', { name: 'Open integrations' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open integrations' })).toHaveAttribute('href', '/administration/integrations#erp-setup-domains');
     expect(screen.queryByRole('button', { name: 'Map Travel' })).toBeNull();
     expect(screen.getAllByText('Not mapped').length).toBeGreaterThan(0);
   });
