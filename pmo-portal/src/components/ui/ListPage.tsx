@@ -479,6 +479,8 @@ export const ListPage: React.FC<ListPageProps> = ({
           {filterBuilder && <div className="min-w-0 flex-1">{filterBuilder}</div>}
           {renderGroupControl()}
           {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
+          {/* An embedded list hides its header, so its Export & import menu lives in the toolbar. */}
+          {hideHeader && exportImportMenu}
           {showingText && (
             <span aria-live="polite" className="ml-auto shrink-0 text-control text-muted-foreground">
               {showingText}
