@@ -231,6 +231,7 @@ export function KPITile({
   const isLink = to != null;
   const rootClass = cn(
     'relative flex min-w-0 flex-col gap-2.5 bg-card pb-3.5 pt-4',
+    row === 'well' && 'gap-2 pb-4',
     lines ? cn('px-[var(--panel-inset)]', PANEL_TILE_LINES) : 'px-4',
     !inRow && 'rounded-lg border border-border',
     well && 'rounded-[var(--panel-radius)] border border-[hsl(var(--panel-border))]',

@@ -277,7 +277,7 @@ async function rasterize(
 
 
 export async function assertDashboardPaintAndDesktopAccount(page: Page) {
-  // --- Active nav item: bg-primary/10 + text-primary must actually render. ---
+  // --- Active nav item: its selected surface must actually render. ---
   const activeNav = page
     .locator('nav[aria-label="Primary navigation"] a[aria-current="page"]')
     .first();
@@ -295,13 +295,12 @@ export async function assertDashboardPaintAndDesktopAccount(page: Page) {
     `active nav background should be a visible tint, got ${navStyle.bg}`
   ).toBe(false);
 
-  // text-primary must be the brand blue (#3b82f6-ish: blue-dominant), NOT the
-  // near-black foreground hsl(240 10% 3.9%) ≈ rgb(9,9,11). Rasterize to compare
-  // hue regardless of the computed color space the browser reports.
-  const [r, g, b] = await rasterize(page, navStyle.color);
-  expect(b, `active nav text should be blue-dominant, got ${navStyle.color}`).toBeGreaterThan(150);
-  expect(b, `active nav text blue channel should exceed red, got ${navStyle.color}`).toBeGreaterThan(r);
-  expect(b, `active nav text blue channel should exceed green, got ${navStyle.color}`).toBeGreaterThan(g);
+  // The selected pill is the library's neutral grey (2026-12-02 redesign): it must stand apart from the rail
+  // it sits on, so the current place reads at a glance.
+  const railBg = await activeNav.evaluate((el) => getComputedStyle(el.closest('aside') ?? document.body).backgroundColor);
+  const [pr, pg, pb] = await rasterize(page, navStyle.bg);
+  const [rr, rg, rb] = await rasterize(page, railBg);
+  expect(Math.abs(pr - rr) + Math.abs(pg - rg) + Math.abs(pb - rb), `active nav pill ${navStyle.bg} should differ from the rail ${railBg}`).toBeGreaterThan(6);
 
   // --- ⌘K command palette: the pre-selected option carries bg-primary/10. ---
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k');

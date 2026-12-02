@@ -136,12 +136,13 @@ const WaitItem: React.FC<{ row: WaitRow; band?: boolean }> = ({ row, band = fals
   </li>
 ) : (
   <li>
-    <Link to={row.href} title={row.detail} className={ONE_LINE_ROW}>
-      {/* Read as before: the count, what it counts, its one fact. On screen the count is the badge. */}
-      <span className="min-w-0 truncate text-control font-medium max-[479px]:whitespace-normal"><span className="sr-only">{row.count} {row.label}</span><span aria-hidden>{capitalize(row.label)}</span>{row.detail && <span className="sr-only">{` ${row.detail}`}</span>}</span>
-      <StatusPill aria-hidden variant={TONE_PILL[row.tone]} className="tabular">{row.count}</StatusPill>
-      <span className="text-right text-control tabular">{row.amount}</span>
-      <Chevron />
+    {/* Read as before: the count, what it counts, its one fact, the amount. On screen the count is the badge. */}
+    <Link to={row.href} title={row.detail} aria-label={[`${typeof row.count === 'string' || typeof row.count === 'number' ? row.count : ''} ${row.label}`.trim(), row.detail, typeof row.amount === 'string' || typeof row.amount === 'number' ? row.amount : null].filter(Boolean).join(' ')} className={ONE_LINE_ROW}>
+      {/* The count comes first in the row's text (as it always read); on screen it is the badge after the label. */}
+      <StatusPill aria-hidden variant={TONE_PILL[row.tone]} className="col-start-2 row-start-1 tabular">{row.count}</StatusPill>
+      <span className="col-start-1 row-start-1 min-w-0 truncate text-control font-medium max-[479px]:whitespace-normal">{capitalize(row.label)}{row.detail && <span className="sr-only">{` ${row.detail}`}</span>}</span>
+      <span className="col-start-3 row-start-1 text-right text-control tabular">{row.amount}</span>
+      <span className="col-start-4 row-start-1"><Chevron /></span>
     </Link>
   </li>
 );

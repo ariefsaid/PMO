@@ -10,7 +10,7 @@ import { overrideProfile, localePatch } from '../support/profile-override';
 
 registerLayoutSweep({ path: '/', label: 'dashboard', icons: true, integrations: false });
 
-test('@layout AC-ACCT-005 AC-1202 token utilities paint: active nav has a blue tint + blue text, ⌘K selection is highlighted', async ({
+test('@layout AC-ACCT-005 AC-1202 token utilities paint: active nav has a visible selected pill, ⌘K selection is highlighted', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
