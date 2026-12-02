@@ -7,13 +7,12 @@ import type { UserEvent } from '@testing-library/user-event';
  * step only (a range field that then needs its own inputs).
  */
 export async function addBuilderFilter(
-  user: UserEvent, field: string | RegExp, opts: { operator?: string | RegExp | null; value?: string | RegExp | (string | RegExp)[] } = {},
+  user: UserEvent, field: string | RegExp, opts: { operator?: string | RegExp; value?: string | RegExp | (string | RegExp)[] } = {},
 ) {
   await user.click(screen.getByRole('button', { name: /^add filter$/i }));
   await user.click(await screen.findByRole('option', { name: field }));
-  if (opts.operator !== null) await user.click(await screen.findByRole('option', { name: opts.operator ?? 'is' }));
+  await user.click(await screen.findByRole('option', { name: opts.operator ?? 'is' }));
   for (const v of [opts.value ?? []].flat()) {
-    try { await screen.findByRole('option', { name: v }); } catch (e) { throw new Error('DEBUGOPTS ' + screen.queryAllByRole('option').map((o) => o.textContent).join('|') + ' || ' + screen.queryAllByRole('dialog').map((d) => d.textContent).join('|') + ' || ' + document.body.lastElementChild?.outerHTML.slice(0, 1500)); }
     await user.click(await screen.findByRole('option', { name: v }));
   }
   const apply = screen.queryByRole('button', { name: /^apply$/i });

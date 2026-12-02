@@ -121,7 +121,11 @@ export const ListFilterChips: React.FC<{
 }> = ({ defs, values, onChange, testId }) => {
   const { t } = useTranslation();
   const fields = useMemo(() => listFilterFields(defs, t), [defs, t]);
-  const query = useMemo(() => filterQueryFromValues(defs, values), [defs, values]);
+  // Pages pass a fresh `values` object each render; key the query on what it holds so an open
+  // popover is not reset by a re-render that changed nothing.
+  const valuesKey = JSON.stringify(defs.map((def) => values[def.key] ?? ''));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `values` is read through `valuesKey`
+  const query = useMemo(() => filterQueryFromValues(defs, values), [defs, valuesKey]);
   return (
     <div data-testid={testId ?? 'list-filter-chips'} className="min-w-0 max-w-full">
       <Filters<string>
