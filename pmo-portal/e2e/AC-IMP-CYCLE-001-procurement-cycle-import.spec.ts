@@ -557,11 +557,10 @@ test(
       const frame = () => {
         const main = document.querySelector('.main-scroll');
         const id = idOf(main); const top = main ? main.scrollTop : -1;
-        const scrollers = [...document.querySelectorAll('body, html, #root, [data-rail-scroll-region]')].map((e) => `${e.tagName}:${e.scrollTop}`).join(',');
-        const btn = document.querySelector('button[aria-label^="Open E2E Full Case"]');
-        const btnKey = btn ? `${idOf(btn)}@${Math.round(btn.getBoundingClientRect().y)}` : '';
-        if (id !== lastMain || top !== lastTop || btnKey !== lastBtn) { log.push({ ...stamp(), kind: 'frame', main: id, top, btn: btnKey, sh: main?.scrollHeight, disp: main ? getComputedStyle(main).display : null, ov: main ? getComputedStyle(main).overflowY : null, scrollers }); lastMain = id; lastTop = top; lastBtn = btnKey; }
+        if (id !== lastMain || top !== lastTop) { log.push({ ...stamp(), kind: 'frame', main: id, top }); lastMain = id; lastTop = top; }
         requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
       let downEl: Element | null = null;
