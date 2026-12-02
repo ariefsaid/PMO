@@ -41,7 +41,7 @@ export function requireItems(rec: PmoRecord, doctypeLabel: string): PmoLineItem[
  * the integration user's default company, which on a multi-company ERP is the wrong company — and the
  * sweep's mirror feeds read under this same company, so a misfiled document never comes back. The value
  * is passed through EXACTLY (an ERPNext Company's name IS its primary key; trimming or casefolding would
- * name a different, non-existent company). Same fail-closed discipline as `paymentEntry`'s account
+ * name a different, non-existent company). A blank or whitespace-only value is UNSET. Same fail-closed discipline as `paymentEntry`'s account
  * defaults: never send a body that cannot state its company.
  *
  * ⚑ The code is `erp-company-unset`, NOT `commit-rejected` (review r8 M-1): nothing is sent, and a retry
@@ -50,7 +50,7 @@ export function requireItems(rec: PmoRecord, doctypeLabel: string): PmoLineItem[
  */
 export function requireCompany(config: Record<string, unknown>, doctypeLabel: string): string {
   const value = config.company;
-  if (typeof value === 'string' && value !== '') return value;
+  if (typeof value === 'string' && value.trim() !== '') return value; // blank = unset; a set value passes through exactly
   throw new AdapterError('erp-company-unset',
     `${doctypeLabel}: set the ERP company in Administration → Integrations before sending this document`);
 }

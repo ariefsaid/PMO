@@ -151,7 +151,7 @@ describe('outbound company-scoped money docs carry the binding company', () => {
   });
 
   it.each(BODIES)('$kind refuses a binding with NO company (erp-company-unset, naming the setting)', (b) => {
-    for (const config of [{}, { company: undefined }, { company: null }, { company: '' }, { company: 42 }]) {
+    for (const config of [{}, { company: undefined }, { company: null }, { company: '' }, { company: '   ' }, { company: '\t\n' }, { company: 42 }]) {
       const { company: _dropped, ...withoutCompany } = b.ctx.config;
       try {
         b.toBody(b.record, { ...b.ctx, config: { ...withoutCompany, ...config } } as ErpCtx);
