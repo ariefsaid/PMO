@@ -551,6 +551,19 @@ test(
         return true;
       };
       const iv = setInterval(() => { if (watch()) clearInterval(iv); }, 50);
+      const ids = new WeakMap<Element, number>(); let nextId = 1;
+      const idOf = (e: Element | null) => (e ? (ids.get(e) ?? (ids.set(e, nextId++), nextId - 1)) : 0);
+      let lastMain = 0; let lastTop = -1; let lastBtn = '';
+      const frame = () => {
+        const main = document.querySelector('.main-scroll');
+        const id = idOf(main); const top = main ? main.scrollTop : -1;
+        const scrollers = [...document.querySelectorAll('body, html, #root, [data-rail-scroll-region]')].map((e) => `${e.tagName}:${e.scrollTop}`).join(',');
+        const btn = document.querySelector('button[aria-label^="Open E2E Full Case"]');
+        const btnKey = btn ? `${idOf(btn)}@${Math.round(btn.getBoundingClientRect().y)}` : '';
+        if (id !== lastMain || top !== lastTop || btnKey !== lastBtn) { log.push({ ...stamp(), kind: 'frame', main: id, top, btn: btnKey, sh: main?.scrollHeight, disp: main ? getComputedStyle(main).display : null, ov: main ? getComputedStyle(main).overflowY : null, scrollers }); lastMain = id; lastTop = top; lastBtn = btnKey; }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
       let downEl: Element | null = null;
       const desc = (n: Element | null) => (n ? `${n.tagName}[${(n.getAttribute('aria-label') ?? '').slice(-12)}]@${Math.round(n.getBoundingClientRect().y)}` : 'null');
       for (const type of ['mousedown', 'mouseup'] as const) {
@@ -576,7 +589,7 @@ test(
           for (const n of m.removedNodes) if (n instanceof Element && (n.matches('tr') || n.querySelector?.('tr'))) removed += 1;
         }
         if (added || removed) log.push({ ...stamp(), kind: 'rows-mutated', added, removed, rows: document.querySelectorAll('tbody tr').length });
-      }).observe(document.documentElement, { childList: true, subtree: true });
+      }).observe(document, { childList: true, subtree: true });
       window.addEventListener('popstate', () => log.push({ ...stamp(), kind: 'popstate' }));
       window.addEventListener('keydown', (event) => log.push({ ...stamp(), kind: 'keydown', url: event.key }), true);
       new MutationObserver((mutations) => {
