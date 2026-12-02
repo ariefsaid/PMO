@@ -527,6 +527,20 @@ test(
         const me = event as MouseEvent;
         log.push({ ...stamp(), kind: 'click', target: target ? `${target.tagName}[${target.getAttribute('aria-label') ?? target.getAttribute('data-testid') ?? ''}]` : '?', x: me.clientX, y: me.clientY, cls: (target?.className?.toString() ?? '').slice(0, 120), role: target?.getAttribute('role'), text: (target?.textContent ?? '').slice(0, 80), rows: document.querySelectorAll('tbody tr, [role=row]').length, mine, path: event.composedPath().slice(0, 6).map((n) => (n as Element).tagName).join('>') });
       }, true);
+      const st = () => (new Error().stack ?? '').split('\n').slice(2, 8).map((l) => l.replace(/https?:\/\/[^/]+\/assets\//, '')).join(' | ').slice(0, 700);
+      document.addEventListener('scroll', (event) => {
+        const n = event.target as Element | Document;
+        const el = n instanceof Document ? document.scrollingElement : (n as Element);
+        log.push({ ...stamp(), kind: 'scroll', who: n instanceof Document ? 'document' : `${(n as Element).tagName}.${((n as Element).className?.toString() ?? '').slice(0, 50)}`, top: el?.scrollTop });
+      }, true);
+      for (const [obj, name] of [[Element.prototype, 'scrollIntoView'], [Element.prototype, 'scrollTo'], [Element.prototype, 'focus'], [window, 'scrollTo']] as const) {
+        const orig = (obj as unknown as Record<string, (...a: unknown[]) => unknown>)[name];
+        Object.defineProperty(obj, name, { configurable: true, value(this: unknown, ...a: unknown[]) {
+          const t = this instanceof Element ? `${this.tagName}[${(this.getAttribute('aria-label') ?? '').slice(-10)}]` : 'window';
+          log.push({ ...stamp(), kind: `call-${name}`, on: t, args: JSON.stringify(a).slice(0, 80), stack: st() });
+          return orig.apply(this, a);
+        } });
+      }
       let downEl: Element | null = null;
       const desc = (n: Element | null) => (n ? `${n.tagName}[${(n.getAttribute('aria-label') ?? '').slice(-12)}]@${Math.round(n.getBoundingClientRect().y)}` : 'null');
       for (const type of ['mousedown', 'mouseup'] as const) {
