@@ -162,7 +162,6 @@ const MyTasks: React.FC = () => {
   }, { replace: true });
   // The work-order filter and the open task are URL-owned too (#3281): Back/refresh keep them.
   const workOrderFilter = searchParams.get('wo') ?? 'all';
-  const setWorkOrderFilter = (value: string) => setParams({ wo: value === 'all' ? '' : value, page: '' });
   const openTaskId = searchParams.get('open');
   const taskOpenSearch = React.useCallback((taskId: string) => {
     const next = new URLSearchParams(searchParams);
@@ -377,7 +376,7 @@ const MyTasks: React.FC = () => {
   const exportColumns = React.useMemo(() => columns.filter((column) => column.key !== 'actions'), [columns]);
   const viewOptions = [
     { value: 'open', label: t('tasks:myTasks.openTasksShort', 'Open'), ariaLabel: t('myTasks.openTasks', 'Open tasks'), count: openTaskCount ?? undefined },
-    { value: 'overdue', label: t('tasks:myTasks.overdueShort', 'Overdue'), count: lateTasks.length },
+    { value: 'overdue', label: t('tasks:myTasks.overdueShort', 'Overdue'), count: tasks ? lateTasks.length : undefined },
     { value: 'completed', label: t('myTasks.completed', 'Completed'), count: tasks?.filter((task) => task.status === 'Done').length },
   ];
   const groupOptions = [
@@ -405,24 +404,27 @@ const MyTasks: React.FC = () => {
         ...(dueThisWeekOnly ? { due: 'week' } : {}),
       }}
       onChange={(next) => {
-        setWorkOrderFilter(next.workOrder ?? 'all');
         setProjectFilter(next.project ?? 'all');
         setStatusFilter(next.status ?? 'all');
         setPriorityFilter(next.priority ?? 'all');
-        setParams({ due: next.due ?? '', page: '' });
+        setParams({
+          wo: next.workOrder && next.workOrder !== 'all' ? next.workOrder : '',
+          due: next.due ?? '',
+          page: '',
+        });
       }}
     />
     {search && <Button variant="ghost" size="sm" onClick={() => setSearch('')}>{t('myTasks.clearSearch', 'Clear search')}</Button>}
     {hasActiveFilters && <Button variant="ghost" size="sm" onClick={() => {
-      setWorkOrderFilter('all'); setProjectFilter('all'); setStatusFilter('all'); setPriorityFilter('all');
-      setParams({ q: '', due: '', queue: '', page: '' });
+      setProjectFilter('all'); setStatusFilter('all'); setPriorityFilter('all');
+      setParams({ wo: '', q: '', due: '', queue: '', page: '' });
     }}>{tasksT('myTasks.clearFilters', 'Clear filters')}</Button>}
   </>;
   const summary = queue === 'open' && openTaskCount !== null && (tasks?.length ?? 0) > 0 ? (
     <div data-testid="my-tasks-waiting-summary" className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-waiting-surface p-4">
       <span data-testid="my-tasks-open-count" aria-label={`${openTaskCount} ${t('myTasks.openTasks', 'Open tasks')}`} className="text-metric font-semibold tabular-nums text-foreground">{openTaskCount}</span>{' '}
       <span aria-hidden="true" className="text-control font-medium text-foreground">{t('tasks:myTasks.openTasksShort', 'Open')}</span>
-      {lateTasks.length > 0 && <><span aria-hidden="true" className="text-muted-foreground">·</span>{' '}
+      {lateTasks.length > 0 && <>{' '}<span aria-hidden="true" className="text-muted-foreground">·</span>{' '}
         <StatusPill variant="overdue" wrap={false} role="status" data-testid="my-tasks-overdue-count"
           aria-label={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`} title={`${lateTasks.length} ${t('myTasks.overdue', 'Overdue')}`}>
           {lateTasks.length} {t('myTasks.overdue', 'Overdue')}
@@ -454,7 +456,7 @@ const MyTasks: React.FC = () => {
   return (
     <ListPage
       title={t('shell.nav.myTasks', 'My Tasks')}
-      count={!isPending && !isError ? visibleTasks.length : undefined}
+      count={tasks && !isPending && !isError ? visibleTasks.length : undefined}
       total={hasActiveFilters && !isPending ? tasks?.length : undefined}
       summary={summary}
       searchConfig={{ value: search, onChange: setSearch, placeholder: t('myTasks.searchPlaceholder', 'Search your tasks'),
@@ -463,7 +465,7 @@ const MyTasks: React.FC = () => {
       filterBuilder={filterBuilder}
       groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy, onChange: (value) => { setGroupBy(value as typeof groupBy); setPage(1); }, options: groupOptions }}
       columnsConfig={columnVisibility.columnsConfig}
-      showing={!isPending && !isError ? { shown: pageRows.length, total: visibleTasks.length } : undefined}
+      showing={tasks && !isPending && !isError ? { shown: pageRows.length, total: visibleTasks.length } : undefined}
       exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={visibleTasks} columns={exportColumns} entity={t('shell.nav.myTasks', 'My Tasks')} /> }}
     >
       {isPending && <ListState variant="loading" shape="table" columns={5} rows={5} />}

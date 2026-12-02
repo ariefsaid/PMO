@@ -110,7 +110,7 @@ describe('MyTasks — urgency ordering + overdue flag (AC-IFW-TASKS-01)', () => 
     const user = userEvent.setup();
     renderMyTasks();
     expect(screen.queryByText('Done Task')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Completed' }));
+    await user.click(screen.getByRole('button', { name: /^Completed\b/ }));
     expect(screen.getByText('Done Task')).toBeInTheDocument();
     expect(screen.queryByText('Overdue Task')).not.toBeInTheDocument();
   });

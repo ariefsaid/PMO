@@ -284,8 +284,9 @@ describe('HR Officer timesheet review list (AC-HTR-001..006)', () => {
     expect(await screen.findByRole('heading', { name: /Tinjauan/i })).toBeInTheDocument();
     const toolbar = screen.getByTestId('list-page-toolbar');
     await userEvent.click(within(toolbar).getByRole('button', { name: /Tambah filter/i }));
-    expect(await screen.findByRole('option', { name: 'Proyek' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Orang' })).toBeInTheDocument();
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getByRole('option', { name: 'Proyek' })).toBeInTheDocument();
+    expect(within(listbox).getByRole('option', { name: 'Orang' })).toBeInTheDocument();
   });
 });
 
