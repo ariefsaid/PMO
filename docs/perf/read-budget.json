@@ -2425,9 +2425,10 @@
       "route": "/work-orders/:id/material-completion",
       "role": "executive",
       "first": 6,
-      "total": 8,
+      "total": 9,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "+1 read: POST rpc/get_work_order_material_vs_progress from WorkOrderMaterialProgressBanner (shipped in #3132, never counted); folding it into one call is follow-up #3344"
     },
     {
       "route": "/material-requests/:requestId/delivery-note",
@@ -2673,9 +2674,10 @@
       "route": "/work-orders/:id/material-completion",
       "role": "pm",
       "first": 6,
-      "total": 8,
+      "total": 9,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "+1 read: POST rpc/get_work_order_material_vs_progress from WorkOrderMaterialProgressBanner (shipped in #3132, never counted); folding it into one call is follow-up #3344"
     },
     {
       "route": "/master-data/account",
@@ -2858,17 +2860,19 @@
       "route": "/work-orders/:id/material-completion",
       "role": "finance",
       "first": 5,
-      "total": 8,
+      "total": 9,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "+1 read: POST rpc/get_work_order_material_vs_progress from WorkOrderMaterialProgressBanner (shipped in #3132, never counted); folding it into one call is follow-up #3344"
     },
     {
       "route": "/work-orders/:id/material-completion",
       "role": "admin",
       "first": 6,
-      "total": 8,
+      "total": 9,
       "expectedOutcome": "content",
-      "status": "measured"
+      "status": "measured",
+      "reason": "+1 read: POST rpc/get_work_order_material_vs_progress from WorkOrderMaterialProgressBanner (shipped in #3132, never counted); folding it into one call is follow-up #3344"
     },
     {
       "route": "/finance/billing-board",
