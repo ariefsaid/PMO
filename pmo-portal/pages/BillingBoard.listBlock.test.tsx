@@ -89,7 +89,7 @@ describe('a Finance Manager runs the billing board', () => {
     expect(screen.getByText('Northwind ERP')).toBeInTheDocument();
 
     await userEvent.clear(screen.getByLabelText('Search claims'));
-    await addBuilderFilter(userEvent.setup(), 'Project', { operator: null, value: /Garuda depot/i });
+    await addBuilderFilter(userEvent.setup(), 'Project', { value: /Garuda depot/i });
     await waitFor(() => expect(screen.getByTestId('location-probe').getAttribute('data-search')).toBe('?project=p-2'));
     await waitFor(() => expect(screen.queryByText('Northwind ERP')).not.toBeInTheDocument());
     expect(screen.getByText('Garuda depot')).toBeInTheDocument();

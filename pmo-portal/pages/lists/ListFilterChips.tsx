@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Filters } from '@/src/components/reui/filters/filters';
@@ -125,7 +125,12 @@ export const ListFilterChips: React.FC<{
   // popover is not reset by a re-render that changed nothing.
   const valuesKey = JSON.stringify(defs.map((def) => values[def.key] ?? ''));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `values` is read through `valuesKey`
-  const query = useMemo(() => filterQueryFromValues(defs, values), [defs, valuesKey]);
+  const fromValues = useMemo(() => filterQueryFromValues(defs, values), [defs, valuesKey]);
+  // A chip is born without a value (field picked, value still to choose). The page's URL holds only
+  // valued fields, so that half-made chip lives here until a value lands or the page's values change.
+  const [draft, setDraft] = useState<FilterQuery<string> | null>(null);
+  useEffect(() => { setDraft(null); }, [valuesKey]);
+  const query = draft ?? fromValues;
   return (
     <div data-testid={testId ?? 'list-filter-chips'} className="min-w-0 max-w-full">
       <Filters<string>
@@ -138,7 +143,7 @@ export const ListFilterChips: React.FC<{
           const ids = next.rules.map((rule) => (rule.type === 'rule' ? rule.path[0] : ''));
           return new Set(ids).size === ids.length;
         }}
-        onQueryChange={(next) => onChange(valuesFromFilterQuery(defs, next))}
+        onQueryChange={(next) => { setDraft(next); onChange(valuesFromFilterQuery(defs, next)); }}
       />
     </div>
   );
