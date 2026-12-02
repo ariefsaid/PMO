@@ -8,7 +8,7 @@
 // way a newly spawned Orca worker would see it, with and without ORCA_AGENT_SESSION_ID.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -198,7 +198,7 @@ test('AC-SETUP-009: mutation proof — a refusal-less uninstall eats user lines 
     const broken = `PRE\n\n${START}\nUSERLINE stays\n`;
     writeFileSync(join(home, '.zshenv'), broken);
     const { mutated, cleanup } = mutatedScript(home, (source) => {
-      assert.match(source, /if \[ "\$rc" -eq 0 \]; then return 0; fi\n  return 1/, 'uninstall lost its refusal gate — update this test');
+      assert.match(source, /if \[ "\$rc" -eq 0 \]; then return 0; fi\n {2}return 1/, 'uninstall lost its refusal gate — update this test');
       // Neuter the refusal LOGIC (not the wording): validation always passes.
       return source.replace('if [ "$rc" -eq 0 ]; then return 0; fi\n  return 1', 'return 0');
     });
