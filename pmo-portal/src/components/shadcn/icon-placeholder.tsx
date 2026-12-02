@@ -1,6 +1,15 @@
 import type { ComponentType, SVGProps } from "react"
 import {
   ArrowLeftRightIcon,
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowLeftToLineIcon,
+  ArrowRightIcon,
+  ArrowRightToLineIcon,
+  ArrowUpIcon,
+  ChevronsUpDownIcon,
+  PinOffIcon,
+  Settings2Icon,
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -29,6 +38,15 @@ import {
 // The copied source targets five icon sets via one placeholder; this app uses lucide only.
 const ICONS: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   ArrowLeftRightIcon,
+  ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowLeftToLineIcon,
+  ArrowRightIcon,
+  ArrowRightToLineIcon,
+  ArrowUpIcon,
+  ChevronsUpDownIcon,
+  PinOffIcon,
+  Settings2Icon,
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,

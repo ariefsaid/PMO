@@ -15,6 +15,7 @@ import {
   columnMaxSize,
   columnDefaultSize,
 } from './useTableColumnSizing';
+import { DataTableGrid } from './DataTableGrid';
 import { DataTableDesktop } from './DataTableDesktop';
 import { DataTableMobile } from './DataTableMobile';
 import { dropBlankColumns } from './dataTableColumns';
@@ -156,6 +157,14 @@ interface DataTablePropsBase<Row> {
   selectedKey?: string;
   sort?: SortState;
   onSort?: (key: string) => void;
+  /** Sets the sort exactly (the grid engine's header menu picks a direction). Falls back to `onSort`. */
+  onSortChange?: (next: SortState | undefined) => void;
+  /**
+   * Desktop body engine. `table` (default) is the hand-built table; `grid` is the vendored library
+   * data grid (header menus, resize, pinned identity column, sticky header, density). Phone cards,
+   * list states and the pager are the same for both.
+   */
+  engine?: 'table' | 'grid';
   /** Enable built-in client-side sorting when `onSort` is not provided (default `true`). */
   sortable?: boolean;
   /** Initial sort state for built-in uncontrolled sorting. */
@@ -279,6 +288,8 @@ export function DataTable<Row>({
   selectedKey,
   sort,
   onSort,
+  onSortChange,
+  engine = 'table',
   sortable = true,
   defaultSort,
   hiddenColumns: controlledHiddenColumns,
@@ -334,6 +345,8 @@ export function DataTable<Row>({
     ? onSort
     : (key: string) => setInternalSort((current) => cycleSort(current, key));
 
+  const setSortExact = onSortChange
+    ?? (isControlledSort ? (next: SortState | undefined) => { const key = next?.key ?? activeSort?.key; if (key) onSort?.(key); } : setInternalSort);
   const displayRows = useMemo(
     () => (isControlledSort || !activeSort ? rows : sortTableRows(rows, allColumns, activeSort)),
     [isControlledSort, activeSort, rows, allColumns],
@@ -523,7 +536,30 @@ export function DataTable<Row>({
           <ColumnChooser {...internalVisibility.columnsConfig} />
         </div>
       )}
-      {isDesktop ? (
+      {isDesktop && engine === 'grid' ? (
+        <DataTableGrid
+          columns={columns}
+          rows={displayRows}
+          rowIds={currentRowIds}
+          groupBy={groupBy}
+          groupOrder={groupOrder}
+          groupLabel={groupLabel}
+          onActivate={onActivate}
+          accessibleRowLabel={accessibleRowLabel}
+          rowHref={rowHref}
+          rowTarget={rowTarget}
+          rowMenu={rowMenu}
+          sort={activeSort}
+          onSortChange={setSortExact}
+          sortableColumn={(column) => isColumnSortable(column, isControlledSort, sortable)}
+          columnSizing={columnSizing}
+          onColumnSizingChange={onColumnSizingChange}
+          persistColumnSizing={persistColumnSizing}
+          dense={compactRows}
+          isLoading={state === 'loading'}
+          emptyMessage={state === 'loading' ? undefined : listStateNode}
+        />
+      ) : isDesktop ? (
         <DataTableDesktop
           columns={columns}
           table={table}
