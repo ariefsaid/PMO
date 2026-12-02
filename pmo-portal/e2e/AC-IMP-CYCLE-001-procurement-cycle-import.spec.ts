@@ -561,8 +561,6 @@ test(
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
       let downEl: Element | null = null;
       const desc = (n: Element | null) => (n ? `${n.tagName}[${(n.getAttribute('aria-label') ?? '').slice(-12)}]@${Math.round(n.getBoundingClientRect().y)}` : 'null');
       for (const type of ['mousedown', 'mouseup'] as const) {
