@@ -1,7 +1,8 @@
 -- 2042_people_team_role_rights.test.sql — HR Officer and HR Manager people rights (migration 2042).
 -- Each right: the named job role is allowed; a person at the same access level with another job role is refused; a person with no job
--- role is judged by access level as before; a field account is refused. Kept rules: only an Admin marks a person as left; only an Admin
--- names themselves a manager (1930); the HR Officer approves no timesheet and ticks no checklist of their own.
+-- role is judged by access level as before; a field account is refused. Kept rules: only an Admin names themselves a manager
+-- (1930); the HR Officer approves no timesheet and ticks no checklist of their own. No longer kept here: only an Admin
+-- marks a person as left — the owner's ruling on #3291 (1 Dec 2026, migration 2914) moved that right to the HR Officer.
 -- MUTATION NOTES (remove the condition tagged in 2042; the named assertion must go red; restore):
 --   mut:rr_hr_people ...... 'RR-HR-01 the HR Officer adds a person to the register'
 --   mut:rr_hr_clear ....... 'RR-HR-05 the HR Officer ticks a worker''s cleared-for-site item'
@@ -12,7 +13,7 @@
 --   mut:rr_hrm_types ...... 'RR-HR-12 the HR Manager adds a person document type' and 'RR-HR-14 ... sets the warning days'
 begin;
 create extension if not exists pgtap;
-select plan(35);
+select plan(36);
 
 insert into organizations (id, name, default_currency, default_timezone, built_in_roles_enabled, leave_requests_enabled) values
   ('20420000-0000-0000-0000-00000000000a', 'RR HR Org', 'IDR', 'UTC', true, true);
@@ -80,8 +81,13 @@ select is(pg_temp.err('a5', pg_temp.person('Hired by eng')), '42501 new row viol
 select is(pg_temp.err('a6', pg_temp.person('Hired by field')), '42501 new row violates row-level security policy for table "people"',
   'RR-HR-02 a field account cannot add a person');
 select is(pg_temp.err('a7', pg_temp.person('Hired by PM')), 'ok', 'RR-HR-02 a Project Manager with no job role still adds a person');
-select is(pg_temp.err('a2', $$update people set archived_at = now() where code = 'W1'$$), '42501 only an Admin archives a person',
-  'RR-HR-03 the HR Officer cannot mark a person as left');
+-- 2914 (#3291, owner ruling 1 Dec 2026): the HR Officer marks a person as left, and undoes it — the 2042-era refusal is gone.
+select is(pg_temp.err('a2', $$update people set archived_at = now() where code = 'W1'$$), 'ok',
+  'RR-HR-03 the HR Officer marks a person as left (2914, the owner''s ruling on #3291)');
+select is(pg_temp.err('a2', $$update people set archived_at = null where code = 'W1'$$), 'ok',
+  'RR-HR-03 and undoes it: undo follows the same rule');
+select is(pg_temp.err('a7', $$update people set archived_at = now() where code = 'W1'$$), '42501 only an Admin or the HR Officer archives a person',
+  'RR-HR-03 a Project Manager without the key still cannot mark a person as left');
 select is(pg_temp.err('a2', $$update people set manager_id = '20420000-0000-0000-0000-0000000000a2' where code = 'W1'$$), '42501 PPL_MANAGER_SELF',
   'RR-HR-04 the HR Officer cannot name themselves a person''s manager (1930 kept)');
 

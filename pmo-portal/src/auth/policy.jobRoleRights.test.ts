@@ -1,4 +1,4 @@
-// Job-role rights mirrored from migrations 2040–2047. Each right: the named job role is allowed, another job role at the same
+// Job-role rights mirrored from migrations 2040–2047 and 2914. Each right: the named job role is allowed, another job role at the same
 // access level is refused, and a person with no job role is judged by access level exactly as before. UX only; the database decides.
 import { describe, expect, it } from 'vitest';
 import { can, type PolicyContext } from './policy';
@@ -60,13 +60,23 @@ describe('job-role rights (2040–2047)', () => {
   it('the HR Officer adds and edits people and ticks the checklist, never on its own record', () => {
     expect(can('create', 'person', as('Engineer', 'hr_officer'))).toBe(true);
     expect(can('edit', 'person', as('Engineer', 'hr_officer'))).toBe(true);
-    expect(can('archive', 'person', as('Engineer', 'hr_officer'))).toBe(false);
     expect(can('create', 'person', as('Engineer', 'storekeeper'))).toBe(false);
     expect(can('create', 'person', as('Engineer', null))).toBe(false);
     expect(can('view', 'clearanceItem', as('Engineer', 'hr_officer'))).toBe(true);
     expect(can('edit', 'personClearance', as('Engineer', 'hr_officer'))).toBe(true);
     expect(can('edit', 'personClearance', as('Engineer', 'hr_officer', { record: { own: true } }))).toBe(false);
     expect(can('view', 'personClearance', as('Engineer', 'storekeeper'))).toBe(false);
+  });
+
+  it('#3291 the HR Officer marks a person as left and undoes it (owner ruling, 1 Dec 2026); other job roles still do not', () => {
+    // The owner ruled the HR officer keeps the register right without asking an Admin (issue #3291); migration 2914
+    // moved the database rule with it (person_mark_left, the archived_at trigger). Deliberate change to the row above.
+    expect(can('archive', 'person', as('Engineer', 'hr_officer'))).toBe(true);
+    expect(can('archive', 'person', as('Engineer', 'hr_officer', { record: { viewOnly: true } }))).toBe(false);
+    expect(can('archive', 'person', as('Engineer', 'storekeeper'))).toBe(false);
+    expect(can('archive', 'person', as('Engineer', null))).toBe(false);
+    expect(can('archive', 'person', as('Project Manager', null))).toBe(false);
+    expect(can('archive', 'person', as('Admin', null))).toBe(true);
   });
 
   it('the HR Manager manages person document types that are not medical', () => {
