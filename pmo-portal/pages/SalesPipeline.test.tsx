@@ -746,7 +746,7 @@ describe('SalesPipeline Board stage selection (#697)', () => {
 it.each(['table', 'kanban'])('AC-TAG-002 Sales %s filters the actual visible deals by classification', async (view) => {
   pipelineState.data = { stages: seedStages, projects: seedProjects.map((p, i) => ({ ...p, service_line: i === 0 ? 'Engineering' : 'Advisory', sector: 'Energy', location: 'West Java', award_type: 'tender', bidding_entity: 'alone' })) };
   const user = userEvent.setup(); renderPage(`/sales?view=${view}`);
-  await addBuilderFilter(user, 'Service line', { value: 'Engineering' });
+  await addBuilderFilter(user, 'Service line', { operator: null, value: 'Engineering' });
   expect(screen.getByText('Northwind ERP Rollout')).toBeVisible();
   expect(screen.queryByText('Regional Services')).toBeNull();
   expect(screen.getByTestId('location-probe').getAttribute('data-search')).toContain('serviceLine=Engineering');
@@ -772,7 +772,7 @@ describe('classification chips in the filter builder (AC-TAG-002)', () => {
     pipelineState.data = { stages: seedStages, projects: rowsWithClassification() };
     const user = userEvent.setup();
     renderPage('/sales?view=table&location=Bali');
-    await addBuilderFilter(user, 'Award type', { value: 'Tender' });
+    await addBuilderFilter(user, 'Award type', { operator: null, value: 'Tender' });
     expect(probeSearch()).toContain('location=Bali');
     expect(probeSearch()).toContain('awardType=tender');
   });

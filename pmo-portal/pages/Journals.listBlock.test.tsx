@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
@@ -98,8 +98,7 @@ describe('a Finance Officer runs the journals list', () => {
 
     await userEvent.clear(screen.getByLabelText('Search journals'));
     const from = screen.getByLabelText('From');
-    await userEvent.clear(from);
-    await userEvent.type(from, '2026-11-05');
+    fireEvent.change(from, { target: { value: '2026-11-05' } });
     await waitFor(() => expect(h.listArgs.at(-1)).toEqual(['2026-11-05', '2026-11-30']));
   });
 
