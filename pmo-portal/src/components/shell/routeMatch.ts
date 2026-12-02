@@ -194,7 +194,7 @@ export const MODULES: ModuleDef[] = [
     // Mirror Rail: all roles; the policy's `personClearance.view` decides who sees the entry.
     roles: [UserRole.Executive, UserRole.ProjectManager, UserRole.Finance, UserRole.Engineer, UserRole.Admin] },
   // #3275: expiring documents for people and equipment, out of Equipment and into HR.
-  { module: 'expiring-documents', icon: 'alert', label: 'Expiring documents', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
+  { module: 'expiring-documents', icon: 'bell', label: 'Expiring documents', // i18n-exempt: translated at render from labelKey by Breadcrumb and navigation
     labelKey: 'equipment:nav.expiring', path: '/expiring-documents' },
   // UXS-007: My Tasks is the assignee-scoped personal doorway for PMs, Finance, Engineers and Admins
   // (Finance works assigned tasks like an Engineer, owner 2026-10-23).
