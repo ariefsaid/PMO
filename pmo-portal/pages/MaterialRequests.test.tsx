@@ -123,11 +123,8 @@ describe('material requests list', () => {
     const user = userEvent.setup();
     renderPage('/material-requests?view=all');
 
-    await user.click(screen.getByRole('combobox', { name: 'Group by' }));
-    await user.click(await screen.findByRole('option', { name: 'Project' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'Project');
 
-    await new Promise((r) => setTimeout(r, 50));
-    if (!screen.queryByRole('button', { name: /^Harbour Road/ })) throw new Error('DIAG2 ' + document.body.textContent + ' SEL ' + (screen.getByRole('combobox', { name: 'Group by' }).textContent));
     expect(screen.getByRole('button', { name: /^Harbour Road/ })).toHaveAttribute('aria-expanded', 'true');
   });
 });
