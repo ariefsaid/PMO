@@ -43,7 +43,7 @@ test('AC-TTPL-016 JOB-3192 the captured work order shows its standard checks in 
   inspector = await roleJobUser(svc, 'quality_inspector', `${run}-qi`);
   projectId = need('project', await svc.from('projects').insert({
     org_id: ORG_ID, name: `${run} project`, status: 'Ongoing Project', currency: 'USD',
-    contract_value: 900_000_000_000, tax_treatment: 'exclusive', tax_amount: 0,
+    contract_value: 900_000_000_000, tax_treatment: 'exclusive', tax_amount: 0, tax_rate: 0,
   }).select('id').single()).id as string;
   // Only this run's capture template may fire: park the organisation's live ones, restored in afterEach.
   liveBefore = need('live capture templates', await svc.from('task_templates').select('id').eq('org_id', ORG_ID)
@@ -64,8 +64,6 @@ test('AC-TTPL-016 JOB-3192 the captured work order shows its standard checks in 
   const form = page.getByRole('dialog');
   await form.getByLabel(/^Title/).fill(title);
   await form.getByTestId('wo-order-value').fill('150000000');
-  await form.getByTestId('wo-tax-treatment').selectOption('exclusive');
-  await form.getByTestId('wo-tax-amount').fill('0');
   await form.getByRole('button', { name: 'Create draft' }).click();
   await expect(page).toHaveURL(/\/work-orders\/[0-9a-f-]{36}$/, { timeout: 20_000 });
 
