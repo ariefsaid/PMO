@@ -82,7 +82,7 @@ export const CardHead = React.forwardRef<HTMLHeadingElement, CardHeadProps>(({
       className={cn('flex items-start flex-wrap gap-2 px-[var(--panel-inset)] py-4 [&+*]:pt-0', className)}
     >
       <div className="min-w-0 flex-1 basis-40">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <Heading
             ref={ref}
             className="flex min-w-0 items-center gap-2 text-group font-semibold text-foreground"

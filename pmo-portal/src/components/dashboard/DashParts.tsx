@@ -82,7 +82,7 @@ export const WaitsOnYou: React.FC<{
     <Card data-testid={testId} aria-label={title ?? t('home.waits', 'Waits on you')} className={cn('flex flex-col', className)}>
       {/* The total sits under the title, outside the heading's name. Every item waiting (each approval, each invoice in a
           row), so it says "in all"; the header link and the summary count approvals alone. */}
-      <CardHead level={2} actions={actions} className="!flex-nowrap items-center [&>div:last-child]:shrink-0"
+      <CardHead level={2} actions={actions} className="items-center min-[480px]:!flex-nowrap min-[480px]:[&>div:last-child]:shrink-0"
         badge={badge ? <WaitsTotal count={badge} text={t('home.waitingItemsAll', { count: badge, defaultValue_one: '{{count}} item in all', defaultValue_other: '{{count}} items in all' })} /> : undefined}>
         <span className="whitespace-nowrap">{title ?? t('home.waits', 'Waits on you')}</span>
       </CardHead>
@@ -112,7 +112,7 @@ export const WaitsOnYou: React.FC<{
 
 /** The waiting total: an amber badge beside the title, outside the heading's accessible name. */
 const WaitsTotal: React.FC<{ count: number; text: string }> = ({ text }) => (
-  <StatusPill data-testid="waits-count" variant="warn" className="tabular">{text}</StatusPill>
+  <StatusPill data-testid="waits-count" variant="warn" className="shrink-0 tabular">{text}</StatusPill>
 );
 
 /**
@@ -138,7 +138,7 @@ const WaitItem: React.FC<{ row: WaitRow; band?: boolean }> = ({ row, band = fals
   <li>
     <Link to={row.href} title={row.detail} className={ONE_LINE_ROW}>
       {/* Read as before: the count, what it counts, its one fact. On screen the count is the badge. */}
-      <span className="min-w-0 truncate text-control font-medium"><span className="sr-only">{row.count} {row.label}</span><span aria-hidden>{capitalize(row.label)}</span>{row.detail && <span className="sr-only">{` ${row.detail}`}</span>}</span>
+      <span className="min-w-0 truncate text-control font-medium max-[479px]:whitespace-normal"><span className="sr-only">{row.count} {row.label}</span><span aria-hidden>{capitalize(row.label)}</span>{row.detail && <span className="sr-only">{` ${row.detail}`}</span>}</span>
       <StatusPill aria-hidden variant={TONE_PILL[row.tone]} className="tabular">{row.count}</StatusPill>
       <span className="text-right text-control tabular">{row.amount}</span>
       <Chevron />

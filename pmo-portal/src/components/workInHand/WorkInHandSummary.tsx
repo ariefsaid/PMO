@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router';
+import { CardLink } from '@/src/components/ui/CardLink';
 import { useTranslation } from 'react-i18next';
 import { Card, CardHead, CardPad, ListState } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
@@ -67,13 +68,7 @@ export const WorkInHandSummary: React.FC<WorkInHandSummaryProps> = ({
     : t('title', 'Work in hand');
 
   const actions = showLink ? (
-    <Link
-      to="/projects/work-in-hand"
-      className="touch-target touch-target-overlay inline-flex items-center text-control font-medium text-primary-text underline-offset-4 hover:underline"
-      data-testid={`${testId}-link`}
-    >
-      {t('summary.openLink', 'Open work in hand')}
-    </Link>
+    <CardLink to="/projects/work-in-hand" testId={`${testId}-link`}>{t('summary.openLink', 'Open work in hand')}</CardLink>
   ) : undefined;
 
   if (query.isLoading || !enabled) {

@@ -95,7 +95,7 @@ export const Breadcrumb: React.FC<BreadcrumbProps> = ({ parts, className }) => {
       className={cn('flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden text-control', typeof window !== 'undefined' && window.location.pathname === '/my-tasks' && pageHasTitle && 'invisible', className)}
     >
       {visibleParts.length === 1 && (
-        <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-primary text-control font-bold text-primary-foreground min-[1101px]:hidden">P</span>
+        <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-foreground text-control font-semibold text-background min-[1101px]:hidden">P</span>
       )}
       {visibleParts.map((part, i) => {
         const last = i === parts.length - 1;

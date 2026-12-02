@@ -30,7 +30,7 @@ export const ApprovalItems: React.FC<{
         return (
           <li key={item.key} data-testid="approval-item">
             <Link to={item.href} title={detail || undefined} className={ONE_LINE_ROW}>
-              <span className="min-w-0 truncate text-control font-medium">{item.what}{detail && <span className="sr-only">{` ${detail}`}</span>}</span>
+              <span className="min-w-0 truncate text-control font-medium max-[479px]:whitespace-normal">{item.what}{detail && <span className="sr-only">{` ${detail}`}</span>}</span>
               {days ? <StatusPill aria-hidden variant={item.days !== null && item.days >= 7 ? 'warn' : 'neutral'} className="tabular">{days}</StatusPill> : <span />}
               <span className="text-right text-control tabular">{item.amount ?? <span className="text-muted-foreground">—</span>}</span>
               <Icon name="chev" className="size-4 shrink-0 text-muted-foreground" />

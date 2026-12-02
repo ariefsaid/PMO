@@ -8,6 +8,6 @@ export const cardLinkClass = 'inline-flex min-h-7 items-center gap-1 rounded-md 
 export const CardLinkChevron: React.FC = () => <Icon name="chev" className="size-4 text-muted-foreground" />;
 
 /** A card header's link to the page that owns the card's facts. */
-export const CardLink: React.FC<{ to: string; children: React.ReactNode }> = ({ to, children }) => (
-  <Link to={to} className={cardLinkClass}><span>{children}</span><CardLinkChevron /></Link>
+export const CardLink: React.FC<{ to: string; children: React.ReactNode; testId?: string }> = ({ to, children, testId }) => (
+  <Link to={to} className={cardLinkClass} data-testid={testId}><span>{children}</span><CardLinkChevron /></Link>
 );

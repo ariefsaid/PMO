@@ -108,7 +108,7 @@ const Caption: React.FC<{ children: string; wrap?: boolean; chip?: boolean; note
   // In a stat tile the context figure is a quiet chip under the value, as in the vendored library's stat cards.
   if (chip) return (
     <div className="mt-auto min-w-0">
-      <span className="inline-flex max-w-full items-center rounded-md border border-border bg-muted px-2 text-control text-muted-foreground">
+      <span className="inline-flex max-w-full items-center rounded-md border border-border bg-muted px-2 py-1 text-control leading-5 text-muted-foreground">
         <span className={wrap ? "break-words" : "truncate"} title={wrap ? undefined : children}>{children}</span>{tail}
       </span>
     </div>

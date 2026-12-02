@@ -87,7 +87,7 @@ export const ProjectHealthCard: React.FC<{
                     return (
                       <li key={row.id}>
                         <Link to={href} title={[name !== row.name ? row.name : null, status, facts, budgetLine].filter(Boolean).join('\n')} className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto_5rem_2.75rem] items-center gap-x-3 py-2 text-foreground hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-[479px]:grid-cols-[minmax(0,1fr)_auto_2.75rem] max-[479px]:[&>[data-testid=health-bullet]]:hidden">
-                          <span className="min-w-0 truncate text-control font-medium">{name}</span>
+                          <span className="min-w-0 truncate text-control font-medium max-[479px]:whitespace-normal">{name}</span>
                           {lead
                             ? <StatusPill aria-hidden wrap={false} variant={lead.red && rowIndex === 0 ? 'overdue' : lead.red ? 'warn' : 'neutral'} className="tabular">{lead.text}</StatusPill>
                             : <StatusPill aria-hidden wrap={false} variant={toneVariant(statusTone('project', row.status) === 'exception' ? 'exception' : 'neutral')}>{status}</StatusPill>}
