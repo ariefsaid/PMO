@@ -540,7 +540,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
               </GridCell>
             ) : (
               <GridCell span="half" fill phoneContents>
-                <Well growLast className="max-[899px]:contents">
+                <Well growLast>
                   <GridCell phoneOrder={4}>{owedCard}</GridCell>
                   <GridCell ref={workInHandRef} phoneOrder={7}>{workInHand}</GridCell>
                   <GridCell phoneOrder={8} fill>{purchasing}</GridCell>
