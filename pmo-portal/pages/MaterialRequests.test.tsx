@@ -126,7 +126,8 @@ describe('material requests list', () => {
     await user.click(screen.getByRole('combobox', { name: 'Group by' }));
     await user.click(await screen.findByRole('option', { name: 'Project' }));
 
-    if (!screen.queryByRole('button', { name: /^Harbour Road/ })) throw new Error('DIAG ' + screen.getAllByRole('button').map((b) => b.textContent).join('|') + ' ROWHDR ' + screen.queryAllByRole('rowheader').map((b) => b.textContent).join('|'));
+    await new Promise((r) => setTimeout(r, 50));
+    if (!screen.queryByRole('button', { name: /^Harbour Road/ })) throw new Error('DIAG2 ' + document.body.textContent + ' SEL ' + (screen.getByRole('combobox', { name: 'Group by' }).textContent));
     expect(screen.getByRole('button', { name: /^Harbour Road/ })).toHaveAttribute('aria-expanded', 'true');
   });
 });
