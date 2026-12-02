@@ -8,6 +8,18 @@ const capture = vi.fn();
 const startLoad = vi.fn();
 vi.mock('./client', () => ({ analyticsClient: { capture: (...a: unknown[]) => capture(...a), startLoad: () => startLoad() } }));
 
+// The route map is the single source of the page hierarchy names (route.ts, owned elsewhere).
+// Delegating by default keeps every existing assertion on the REAL map; one test overrides it to
+// prove the event publishes nav group / module / page type / section exactly as the map names them.
+const routeOverride = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
+vi.mock('./route', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./route')>();
+  return {
+    ...actual,
+    routeAnalyticsForPath: (path: string) => routeOverride.value ?? actual.routeAnalyticsForPath(path),
+  };
+});
+
 import { useRouteFirstData } from './useRouteFirstData';
 
 let nav: (to: string) => void;
@@ -32,6 +44,19 @@ const pending = (client: QueryClient, key: string) => {
   void client.fetchQuery({ queryKey: [key], queryFn: () => new Promise<number>((r) => { release = () => r(1); }) });
   return () => release();
 };
+/** A query that settles when `release()` is called, so a test can place it on the timeline. */
+const controllable = (client: QueryClient, key: string) => {
+  let release!: () => void;
+  const done = client.fetchQuery({
+    queryKey: [key],
+    queryFn: () => new Promise<number>((r) => { release = () => r(1); }),
+  });
+  void done.catch(() => {});
+  return () => release();
+};
+/** A client whose reads fail immediately — the attribution must name the failure, not the wait. */
+const failing = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 describe('useRouteFirstData', () => {
   beforeEach(() => { vi.useFakeTimers(); capture.mockClear(); startLoad.mockClear(); });
@@ -144,5 +169,196 @@ describe('useRouteFirstData', () => {
     await advance(1000);
     expect(isFetching).not.toHaveBeenCalled();
     expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  // ── Slow / failed open attribution (owner ask, 1 Dec 2026) ────────────────────────────────
+  // "we could not tell WHICH read was slow, whether a read failed or hung". Each case below is one
+  // of those unknowns, asserted on the ONE event the hook already sends (no new event volume).
+
+  it('a slow open names the slowest reads with their duration and outcome', async () => {
+    const client = new QueryClient();
+    mount(client);
+    const releaseSlow = controllable(client, 'project-billing');
+    await advance(100);
+    const releaseFast = controllable(client, 'companies');
+    releaseFast();
+    await advance(3_900);
+    releaseSlow();
+    await advance(10);
+
+    expect(capture).toHaveBeenCalledTimes(1);
+    const props = capture.mock.calls[0][1];
+    expect(props.reads_started).toBe(2);
+    expect(props.reads_in_flight).toBe(0);
+    expect(props.slowest_read_ms).toBeGreaterThanOrEqual(4_000);
+    expect(props.slow_reads).toMatch(/^project-billing:\d+:(ok|cancelled),companies:\d+:(ok|cancelled)$/);
+    expect(props.pending_reads).toBeUndefined();
+    expect(props.failed_reads).toBeUndefined();
+  });
+
+  it('a timed-out open names the reads STILL pending at the 15 s cap', async () => {
+    const client = new QueryClient();
+    pending(client, 'work-order-sections');
+    mount(client);
+    await advance(15_000);
+
+    const [name, props] = capture.mock.calls[0];
+    expect(name).toBe('route_first_data');
+    expect(props).toMatchObject({ timed_out: true });
+    expect(props.reads_in_flight).toBe(1);
+    expect(props.pending_reads).toMatch(/^work-order-sections:15000$/);
+    expect(props.slow_reads).toMatch(/^work-order-sections:15000:pending$/);
+  });
+
+  it('a failed read is named with its error class, so a failed open is not reported as hung', async () => {
+    const client = failing();
+    mount(client);
+    await advance(100);
+    void client.fetchQuery({
+      queryKey: ['procurement-item-eligibility', 'org-1'],
+      queryFn: () => Promise.reject(Object.assign(new Error('permission denied for table items'), { code: '42501' })),
+    }).catch(() => {});
+    await advance(400);
+
+    const props = capture.mock.calls[0][1];
+    expect(props.failed_reads).toBe('procurement-item-eligibility:rls');
+    expect(props.reads_in_flight).toBe(0);
+    expect(props.pending_reads).toBeUndefined();
+  });
+
+  it('carries the ambient context: hidden tab, effective network, and app boot to first data', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const connection = { effectiveType: '3g' };
+    vi.stubGlobal('navigator', { ...navigator, connection });
+    try {
+      mount();
+      await advance(400);
+      const props = capture.mock.calls[0][1];
+      expect(props.tab_hidden).toBe(true);
+      expect(props.network).toBe('3g');
+      expect(props.since_boot_ms).toBeGreaterThanOrEqual(300);
+    } finally {
+      visibility.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the attribution payload stays bounded and PII-free on a heavy open', async () => {
+    const client = new QueryClient();
+    for (let i = 0; i < 40; i++) pending(client, `read-number-${i}`);
+    mount(client);
+    await advance(15_000);
+
+    const props = capture.mock.calls[0][1];
+    expect(props.pending_reads.split(',')).toHaveLength(6);
+    expect(JSON.stringify(props).length).toBeLessThan(1_200);
+    expect(JSON.stringify(props)).not.toMatch(/9f1c2e3a|secret|token|@/);
+  });
+
+  // ── The page hierarchy on the event (owner ruling, 1 Dec 2026; map #3277) ──────────────────
+  it('carries the module the route map names, without inventing a second vocabulary', async () => {
+    mount();
+    await advance(400);
+    expect(capture.mock.calls[0][1]).toMatchObject({ route: '/projects/:projectId', module: 'projects' });
+  });
+
+  it('publishes nav group, page type and section exactly as the map names them (a tab is a section)', async () => {
+    routeOverride.value = {
+      route: '/work-orders/:id/:section',
+      module: 'work-orders',
+      nav_group: 'Delivery',
+      page_type: 'record',
+      tab_id: 'claims',
+    };
+    try {
+      mount();
+      await advance(400);
+      expect(capture.mock.calls[0][1]).toMatchObject({
+        route: '/work-orders/:id/:section',
+        nav_group: 'delivery',
+        module: 'work-orders',
+        page_type: 'record',
+        section: 'claims',
+      });
+    } finally {
+      routeOverride.value = null;
+    }
+  });
+
+  it('drops a name outside the agreed vocabulary instead of creating a new PostHog category', async () => {
+    routeOverride.value = {
+      route: '/unknown',
+      module: 'd0000000-0000-0000-0000-000000000001',
+      nav_group: 'Operations',
+      page_type: 'detail',
+      section: 'alice@acme.test',
+    };
+    try {
+      mount();
+      await advance(400);
+      const props = capture.mock.calls[0][1];
+      expect(props).not.toHaveProperty('nav_group');
+      expect(props).not.toHaveProperty('page_type');
+      expect(props).not.toHaveProperty('section');
+      expect(props).not.toHaveProperty('module');
+      expect(JSON.stringify(props)).not.toMatch(/d0000000|@|Operations/);
+    } finally {
+      routeOverride.value = null;
+    }
+  });
+
+  // ── AC-MC-006 & FR-MC-009: offline pre-paused, StrictMode double-mount, mid-open logout ────
+  it('FR-MC-009: a query already paused (offline) at navigation start does not settle at 300 ms', async () => {
+    const client = new QueryClient();
+    // Simulate a query already paused offline in the cache before the route mounts.
+    const cache = client.getQueryCache();
+    const q = cache.build(client, { queryKey: ['offline-work-orders'], queryFn: () => new Promise(() => {}) });
+    q.setState({ ...q.state, fetchStatus: 'paused', status: 'pending' });
+
+    mount(client);
+    await advance(400);
+    expect(capture).not.toHaveBeenCalled();
+
+    await advance(15_000);
+    expect(capture).toHaveBeenCalledTimes(1);
+    const props = capture.mock.calls[0][1];
+    expect(props).toMatchObject({ timed_out: true, reads_in_flight: 1 });
+    expect(props.pending_reads).toMatch(/^offline-work-orders:15000$/);
+  });
+
+  it('AC-MC-006: React StrictMode double-mount emits exactly one cold event and no synthetic abandoned event', async () => {
+    const client = new QueryClient();
+    render(
+      <React.StrictMode>
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/projects/9f1c2e3a-1111-2222-3333-444455556666']}>
+            <Probe />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </React.StrictMode>,
+    );
+    await advance(400);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls[0][1]).toMatchObject({
+      route: '/projects/:projectId',
+      temperature: 'cold',
+    });
+    expect(capture.mock.calls[0][1].abandoned).toBeUndefined();
+  });
+
+  it('AC-MC-006: mid-open logout (unmount while unsettled) emits one abandoned event with elapsed ms', async () => {
+    const client = new QueryClient();
+    pending(client, 'work-order-sections');
+    const view = mount(client);
+    await advance(1_200);
+    act(() => view.unmount());
+    await advance(10);
+
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls[0][1]).toMatchObject({
+      route: '/projects/:projectId',
+      abandoned: true,
+      duration_ms: 1_200,
+    });
   });
 });

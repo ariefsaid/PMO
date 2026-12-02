@@ -154,7 +154,7 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
     may('edit', 'document', { currentUserId, record: { author_id: d.author_id } });
 
   const all = useMemo(() => (data ?? []) as ProjectDocumentRow[], [data]);
-  const { fileInputRef, handleFileSelected, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell } =
+  const { fileInputRef, handleFileSelected, uploadNewFile, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell } =
     useDocumentFiles(projectId, all, canEditDoc);
   const profileNames = useMemo(
     () => new Map<string, string>((orgProfiles ?? []).map((profile) => [profile.id, profile.full_name?.trim() ?? ''] as const)),
@@ -694,13 +694,16 @@ const DocumentsTab: React.FC<DocumentsTabProps> = ({ projectId, projectCode = nu
         formTarget={formTarget}
         setFormTarget={setFormTarget}
         canCreateMicrosoftReference={canCreateMicrosoftReference}
-        onCreateDocument={async (input) => {
+        onCreateDocument={async (input, file) => {
           const reference = formTarget?.reference;
           if (reference && !documentLinkPermissions.projectCreate()) {
             throw Object.assign(new Error('View-only session'), { code: '42501' });
           }
           // One INSERT carries the reference (no empty intermediate row).
-          await create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input);
+          const created = await create.mutateAsync(reference ? { ...input, source: 'onedrive', microsoft: reference } : input);
+          // Q2: the create is not "added" until its file has landed or been refused out loud — a failed
+          // attach keeps the form open with the refusal, it never reads as a success.
+          if (file && !(await uploadNewFile(created.id, file))) return;
           toast(t('projectDetail.documents.toast.added', 'Document added'), input.title, 'success');
           setFormTarget(null);
         }}

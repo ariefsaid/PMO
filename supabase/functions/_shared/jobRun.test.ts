@@ -15,6 +15,9 @@ function capture(opts: { reject?: boolean } = {}) {
 }
 const req = (method = 'POST') => new Request('http://x', { method });
 const jsonRes = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+/** Only the job_run events: a run now also exports the OTLP log chain + span batch (server telemetry). */
+const events = (sent: Sent[]) => sent.filter((s) => s.event === 'job_run');
+const chain = (sent: Sent[]) => sent.filter((s) => s.resourceLogs || s.resourceSpans);
 
 async function withKey(fn: (c: ReturnType<typeof capture>) => Promise<void>, opts: { reject?: boolean } = {}) {
   Deno.env.set('POSTHOG_PROJECT_KEY', 'phc_t');
@@ -27,7 +30,7 @@ Deno.test('AC-PHO-020 success emits exactly one job_run ok with items and durati
     summarize: (b) => ({ items: (b as { applied: number }).applied, orgCount: 2 }),
   });
   assertEquals((await h(req())).status, 200);
-  assertEquals(c.sent.length, 1);
+  assertEquals(events(c.sent).length, 1);
   assertEquals(c.sent[0].event, 'job_run');
   assertEquals(c.sent[0].properties.job, 'clickup-sweep');
   assertEquals(c.sent[0].properties.status, 'ok');
@@ -41,9 +44,9 @@ Deno.test('AC-PHO-020 a throw emits failed, then rethrows (so reportEdgeError st
   let thrown: unknown;
   try { await h(req()); } catch (e) { thrown = e; }
   assertEquals((thrown as Error).message, 'x');
-  assertEquals(c.sent.length, 1);
-  assertEquals(c.sent[0].properties.status, 'failed');
-  assertEquals(c.sent[0].properties.error_code, 'UNHANDLED_EXCEPTION');
+  assertEquals(events(c.sent).length, 1);
+  assertEquals(events(c.sent)[0].properties.status, 'failed');
+  assertEquals(events(c.sent)[0].properties.error_code, 'UNHANDLED_EXCEPTION');
 }));
 
 Deno.test('AC-PHO-021 summarize failedCode turns a 200 into failed (a job that skips all work must not look healthy)', () => withKey(async (c) => {
@@ -60,10 +63,10 @@ Deno.test('owner ruling: summarize skipped (no ERP-bound org) is status skipped,
     summarize: () => ({ items: 0, orgCount: 0, skipped: true }),
   });
   await h(req());
-  assertEquals(c.sent.length, 1);
-  assertEquals(c.sent[0].properties.status, 'skipped');
-  assertEquals(c.sent[0].properties.org_count, 0);
-  assertEquals(c.sent[0].properties.error_code, undefined);
+  assertEquals(events(c.sent).length, 1);
+  assertEquals(events(c.sent)[0].properties.status, 'skipped');
+  assertEquals(events(c.sent)[0].properties.org_count, 0);
+  assertEquals(events(c.sent)[0].properties.error_code, undefined);
 }));
 
 Deno.test('summarize extra counts ride on the event', () => withKey(async (c) => {
@@ -79,14 +82,14 @@ Deno.test('summarize extra counts ride on the event', () => withKey(async (c) =>
 Deno.test('summarize null (maintenance request) emits nothing', () => withKey(async (c) => {
   const h = withJobRun('erpnext-sweep', () => jsonRes({ ok: true }), { summarize: () => null });
   await h(req());
-  assertEquals(c.sent.length, 0);
+  assertEquals(c.sent.length, 0); // no event AND no telemetry export: a maintenance request is not a run
 }));
 
 Deno.test('non-2xx maps to failed with the body error code; unknown shapes get HTTP_<status>', () => withKey(async (c) => {
   await withJobRun('clickup-sweep', () => jsonRes({ error: 'MISCONFIGURED' }, 500))(req());
   await withJobRun('clickup-sweep', () => jsonRes({ error: 'some free text with spaces' }, 502))(req());
   await withJobRun('clickup-sweep', () => new Response('boom', { status: 503 }))(req());
-  assertEquals(c.sent.map((s) => [s.properties.status, s.properties.error_code]), [
+  assertEquals(events(c.sent).map((s) => [s.properties.status, s.properties.error_code]), [
     ['failed', 'MISCONFIGURED'], ['failed', 'HTTP_502'], ['failed', 'HTTP_503'],
   ]);
 }));
@@ -101,7 +104,7 @@ Deno.test('NFR-PHO-REL-001 PostHog down does not change the response or the reth
   const res = await withJobRun('clickup-sweep', () => jsonRes({ ok: true, applied: 1 }))(req());
   assertEquals(res.status, 200);
   assertEquals((await res.json()).applied, 1);
-  assertEquals(c.sent.length, 1); // it did try
+  assertEquals(events(c.sent).length, 1); // it did try
   let thrown: unknown;
   try { await withJobRun('clickup-sweep', () => { throw new Error('y'); })(req()); } catch (e) { thrown = e; }
   assertEquals((thrown as Error).message, 'y');
@@ -115,3 +118,59 @@ Deno.test('no key => no fetch, response unchanged', async () => {
     assertEquals(c.sent.length, 0);
   } finally { c.restore(); }
 });
+
+// ── Server telemetry chain (#3307/#3305, spec server-telemetry.spec.md) ──────────────────────────
+
+Deno.test('AC-SET-005/012 a run exports one correlated chain: job_run.run_id == the chain trace id', () => withKey(async (c) => {
+  const h = withJobRun('clickup-sweep', () => jsonRes({ ok: true, applied: 4 }), {
+    summarize: (b) => ({ items: (b as { applied: number }).applied, orgCount: 2 }),
+  });
+  await h(req());
+  const ev = events(c.sent)[0];
+  const runId = ev.properties.run_id;
+  assertEquals(typeof runId, 'string');
+  assertEquals(chain(c.sent).length, 2); // one logs request + one traces request
+  const logsReq = chain(c.sent).find((s) => s.resourceLogs)!;
+  const tracesReq = chain(c.sent).find((s) => s.resourceSpans)!;
+  const records = logsReq.resourceLogs[0].scopeLogs[0].logRecords;
+  assertEquals(records.map((r: Sent) => r.body.stringValue), ['job.start', 'job.finish']);
+  for (const r of records) assertEquals(r.traceId, runId);
+  const span = tracesReq.resourceSpans[0].scopeSpans[0].spans[0];
+  assertEquals(span.traceId, runId);
+  assertEquals(span.name, 'job.clickup-sweep');
+  assertEquals(attr(span, 'status')!.value.stringValue, 'ok');
+  assertEquals(attr(span, 'org_count')!.value.intValue, '2');
+}));
+
+Deno.test('AC-SET-002 a 401 and OPTIONS are not runs: no event and no telemetry export at all', () => withKey(async (c) => {
+  await withJobRun('clickup-sweep', () => jsonRes({ error: 'UNAUTHORIZED' }, 401))(req());
+  await withJobRun('clickup-sweep', () => new Response('ok'))(req('OPTIONS'));
+  assertEquals(c.sent.length, 0);
+}));
+
+Deno.test('AC-SET-006 a throw leaves a failed chain: ERROR finish log, ERROR span, rethrow preserved', () => withKey(async (c) => {
+  const h = withJobRun('agent-dispatch', () => { throw new Error('boom text'); });
+  let thrown: unknown;
+  try { await h(req()); } catch (e) { thrown = e; }
+  assertEquals((thrown as Error).message, 'boom text');
+  const logsReq = chain(c.sent).find((s) => s.resourceLogs)!;
+  const records = logsReq.resourceLogs[0].scopeLogs[0].logRecords;
+  const finish = records.find((r: Sent) => r.body.stringValue === 'job.finish')!;
+  assertEquals(finish.severityText, 'ERROR');
+  assertEquals(attr(finish, 'error_code')!.value.stringValue, 'UNHANDLED_EXCEPTION');
+  const body = JSON.stringify(c.sent);
+  assertEquals(body.includes('boom text'), false, 'the error TEXT must never ride the chain');
+  const span = chain(c.sent).find((s) => s.resourceSpans)!.resourceSpans[0].scopeSpans[0].spans[0];
+  assertEquals(span.status, { code: 2 });
+}));
+
+Deno.test('AC-SET-007 the exporter being down changes no event and no response', () => withKey(async (c) => {
+  const res = await withJobRun('clickup-sweep', () => jsonRes({ ok: true }))(req());
+  assertEquals(res.status, 200);
+  assertEquals(events(c.sent).length, 1);
+  assertEquals(chain(c.sent).length, 2); // attempted anyway
+}, { reject: true }));
+
+function attr(o: Sent, key: string): Sent | undefined {
+  return o.attributes?.find((a: Sent) => a.key === key);
+}

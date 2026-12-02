@@ -13,7 +13,6 @@ export type { PlanChange };
 export const workOrderSectionRepository = {
   rollup: (workOrderId: string) => wrap(() => sections.listSectionRollup(workOrderId)),
   progress: (workOrderId: string) => wrap(() => sections.listSectionProgress(workOrderId)),
-  readiness: (workOrderId: string) => wrap(() => sections.getReadinessCounts(workOrderId)),
   events: (sectionId: string) => wrap(() => sections.listReadinessEvents(sectionId)),
   create: (workOrderId: string, input: sections.SectionInput) => wrap(() => sections.createSection(workOrderId, input)),
   update: (id: string, input: sections.SectionInput) => wrap(() => sections.updateSection(id, input)),

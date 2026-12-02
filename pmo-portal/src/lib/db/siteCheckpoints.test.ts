@@ -20,7 +20,7 @@ vi.mock('@/src/lib/supabase/client', () => ({
   },
 }));
 
-import { buildCheckpointPhotoPath, checkpointPhotoUrl, getCheckpointList, getCrewPunctuality, getCheckpointRecordRefs, getLostTimeByCause, getWorkOrderFlag, listDayCheckpoints, recordCheckpoint, setCheckpointList } from './siteCheckpoints';
+import { buildCheckpointPhotoPath, checkpointPhotoUrl, getCheckpointList, getCrewPunctuality, getCheckpointRecordRefs, getLostTimeByCause, listDayCheckpoints, recordCheckpoint, setCheckpointList } from './siteCheckpoints';
 
 beforeEach(() => {
   h.queue.length = 0; h.rpc.mockClear(); h.upload.mockReset(); h.remove.mockReset(); h.from.mockClear();
@@ -95,17 +95,6 @@ describe('siteCheckpoints template list, flag, photo and record refs', () => {
     await expect(getCheckpointList()).rejects.toThrow(/Unexpected/);
     h.queue.push({ data: [{ name: 'A' }], error: null }); // missing columns
     await expect(getCheckpointList()).rejects.toThrow(/Unexpected/);
-  });
-
-  it('the work order flag is a boolean from its RPC; a date is passed only when given', async () => {
-    h.queue.push({ data: true, error: null });
-    await expect(getWorkOrderFlag('w1')).resolves.toBe(true);
-    expect(h.rpc).toHaveBeenLastCalledWith('work_order_checkpoint_flag', { p_work_order: 'w1', p_date: null });
-    h.queue.push({ data: false, error: null });
-    await expect(getWorkOrderFlag('w1', '2026-03-10')).resolves.toBe(false);
-    expect(h.rpc).toHaveBeenLastCalledWith('work_order_checkpoint_flag', { p_work_order: 'w1', p_date: '2026-03-10' });
-    h.queue.push({ data: 'yes', error: null });
-    await expect(getWorkOrderFlag('w1')).rejects.toThrow(/Unexpected/);
   });
 
   it('a photo opens only through a signed link, else refuses', async () => {

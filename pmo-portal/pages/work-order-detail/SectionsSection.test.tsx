@@ -15,10 +15,9 @@ import type { SectionRollupRow } from '@/src/lib/repositories/workOrderSections'
 const h = vi.hoisted(() => ({
   role: 'Project Manager' as string, userId: 'u-pm',
   roll: { data: undefined, isPending: false, isError: false, isSuccess: true, refetch: vi.fn() } as Record<string, unknown>,
-  counts: { data: null } as Record<string, unknown>,
   progress: { data: [] as unknown[] } as Record<string, unknown>,
   check: { data: [] as unknown[], isPending: false, isError: false } as Record<string, unknown>,
-  readinessReads: [] as string[],
+  progressReads: [] as string[],
   profiles: vi.fn().mockResolvedValue([{ id: 'u-foreman', full_name: 'Fiona Foreman', status: 'active' }]),
   setReadiness: vi.fn(), archive: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined),
 }));
@@ -27,8 +26,9 @@ vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: h.us
 vi.mock('@/src/hooks/useOrgProfilesLoader', () => ({ useOrgProfilesLoader: () => h.profiles }));
 vi.mock('@/src/hooks/useWorkOrderSections', () => ({
   useWorkOrderSectionRollup: () => h.roll,
-  useWorkOrderSectionReadiness: (id: string | undefined) => { if (id) h.readinessReads.push(id); return h.counts; },
-  useWorkOrderSectionProgress: () => h.progress,
+  // #3249: the readiness counts are the roll-up's own rows, so there is no readiness read to trap.
+  useWorkOrderSectionReadiness: undefined,
+  useWorkOrderSectionProgress: (id: string | undefined) => { if (id) h.progressReads.push(id); return h.progress; },
   useSetSectionReadiness: () => ({ mutate: h.setReadiness, isPending: false }),
   useArchiveSection: () => ({ mutateAsync: h.archive, isPending: false }),
   useDeleteSection: () => ({ mutateAsync: h.remove, isPending: false }),
@@ -68,19 +68,19 @@ const ok = (rows: SectionRollupRow[]) => ({ data: rows, isPending: false, isErro
 beforeEach(() => {
   setActiveLocale({ locale: 'en', numberLocale: 'en-US', timezone: 'UTC' });
   h.role = 'Project Manager'; h.userId = 'u-pm';
-  h.roll = ok([]); h.counts = { data: null }; h.progress = { data: [] }; h.check = { data: [], isPending: false, isError: false };
-  h.setReadiness.mockReset(); h.profiles.mockClear(); h.readinessReads = [];
+  h.roll = ok([]); h.progress = { data: [] }; h.check = { data: [], isPending: false, isError: false };
+  h.setReadiness.mockReset(); h.profiles.mockClear(); h.progressReads = [];
 });
 
 describe('SectionsSection (#2576)', () => {
-  it('starts no readiness read for an order with no sections', async () => {
+  it('reads once for an order with no sections: the roll-up, and neither progress nor a readiness count', async () => {
     const empty = await mount();
     expect(screen.getByTestId('wo-sections-empty')).toBeInTheDocument();
-    expect(h.readinessReads).toEqual([]);
+    expect(h.progressReads).toEqual([]);
     empty.unmount();
     h.roll = ok([row({})]);
     await mount();
-    expect(h.readinessReads).toContain('w1');
+    expect(h.progressReads).toContain('w1');
   });
   it('starts the profile read only when visible section names need it', async () => {
     const empty = await mount();
@@ -143,15 +143,20 @@ describe('SectionsSection (#2576)', () => {
     expect(within(screen.getByTestId('wo-section-B')).queryByText(/Validated/)).not.toBeInTheDocument();
   });
 
-  it('AC-WOS-014 summarises the server\'s readiness counts, and says nothing with no live section', async () => {
-    h.roll = ok([row({})]);
-    h.counts = { data: { live_sections: 3, ready: 2, not_ready: 0, blocked: 1, all_ready: false } };
-    const { unmount } = await mount();
+  it('AC-WOS-014 summarises the readiness counts derived from the roll-up, and says nothing with no live section', async () => {
+    h.roll = ok([row({ readiness: 'ready' }), row({ sectionId: 's2', code: 'B', readiness: 'ready' }), row({ sectionId: 's3', code: 'C', readiness: 'blocked' })]);
+    const first = await mount();
     expect(screen.getByText('2 of 3 ready · 1 blocked')).toBeTruthy();
-    unmount();
-    h.counts = { data: { live_sections: 2, ready: 2, not_ready: 0, blocked: 0, all_ready: true } };
-    await mount();
+    first.unmount();
+    h.roll = ok([row({ readiness: 'ready' }), row({ sectionId: 's2', code: 'B', readiness: 'ready' })]);
+    const second = await mount();
     expect(screen.getByText('All 2 ready')).toBeTruthy();
+    second.unmount();
+    // An archived section is not live: the counts match the server view, which counts live sections only.
+    h.roll = ok([row({ readiness: 'ready' }), row({ sectionId: 's2', code: 'B', readiness: 'ready', archivedAt: '2026-11-01T00:00:00.000Z' })]);
+    const archived = await mount();
+    expect(screen.getByText('All 1 ready')).toBeTruthy();
+    archived.unmount();
   });
 
   it('a Project Manager sets readiness from the row', async () => {

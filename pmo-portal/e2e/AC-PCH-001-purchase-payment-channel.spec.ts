@@ -34,9 +34,7 @@ test('AC-PCH-001 #2698: payment channels are on for everyone, Finance sets a cha
   // The Admin finds the starter channels in Administration; there is no switch to turn on.
   await login(page, 'admin@acme.test');
   await page.goto('/administration/accounting');
-  // A fresh browser's first open of Accounting setup took ~6 s to this list on the CI runner (run 46575271629); its speed is
-  // tracked in #3243, not asserted here, so the step waits like the other first-open steps.
-  await expect(page.getByRole('list', { name: /Channels|Kanal/ }).getByRole('listitem').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('list', { name: /Channels|Kanal/ }).getByRole('listitem').first()).toBeVisible();
 
   // Finance picks a channel; it survives a reload.
   await login(page, 'finance@acme.test');

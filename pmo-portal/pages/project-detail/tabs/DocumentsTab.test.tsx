@@ -28,7 +28,7 @@ const { listState, childDocs, mutations, fileUploadState, revisionState, reposit
     unlink: { mutateAsync: vi.fn(), isPending: false },
   },
   fileUploadState: {
-    upload: { mutate: vi.fn(), isPending: false },
+    upload: { mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false },
     progress: {} as Record<string, number>,
     uploadErrors: {} as Record<string, { message: string }>,
     cancelUpload: vi.fn(),
@@ -111,7 +111,7 @@ vi.mock('@/src/auth/useAuth', () => ({
 }));
 
 import DocumentsTab from './DocumentsTab';
-import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
+import { findToastAnnouncement, queryToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 import { chooseAddOption, addOptionLabels, addDocumentControl } from './__tests__/addDocumentMenu';
 // The register mounts RecordFolderAction, which reads the query cache (#1020).
 const testQueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -216,6 +216,8 @@ beforeEach(() => {
   Object.keys(childDocs).forEach((key) => delete childDocs[key]);
   childDocs.d5 = seed[5];
   fileUploadState.upload.mutate.mockReset();
+  fileUploadState.upload.mutateAsync.mockReset();
+  fileUploadState.upload.mutateAsync.mockResolvedValue(undefined);
   fileUploadState.cancelUpload.mockReset();
   fileUploadState.clearUploadError.mockReset();
   fileUploadState.progress = {};
@@ -631,6 +633,29 @@ describe('DocumentsTab — create / edit metadata form (AC-DOC-003 / AC-DOC-004)
     );
   });
 
+  it('#3124: a file picked in the add form is stored on the new row in the same step', async () => {
+    mutations.create.mutateAsync.mockResolvedValueOnce({ id: 'new-1' });
+    fileUploadState.upload.mutateAsync.mockClear();
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
+    const file = new File(['%PDF'], 'found.pdf', { type: 'application/pdf' });
+    await userEvent.upload(within(dialog).getByLabelText('File'), file);
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    await waitFor(() => expect(fileUploadState.upload.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ docId: 'new-1', file, destination: 'private' })));
+  });
+
+  it('#3124: a file type that is not allowed is refused in the form and nothing is uploaded', async () => {
+    fileUploadState.upload.mutateAsync.mockClear();
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.upload(within(dialog).getByLabelText('File'), new File(['x'], 'run.exe', { type: 'application/octet-stream' }), { applyAccept: false });
+    expect(await within(dialog).findByText(/File type not allowed/)).toBeInTheDocument();
+    expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
+  });
+
   it('AC-DCV-018: the create form offers only the categories the caller may see and files by category id', async () => {
     categoryState.offered = [
       { id: 'cat-drawing', name: 'Drawing', is_system: true, sort_order: 10, archived_at: null, roles: ['Finance'] },
@@ -709,6 +734,57 @@ describe('DocumentsTab — create / edit metadata form (AC-DOC-003 / AC-DOC-004)
         expect.objectContaining({ id: 'd1', input: expect.objectContaining({ title: 'Site Plan v2' }) }),
       ),
     );
+  });
+});
+
+describe('DocumentsTab — a refused file pick says why (#3152)', () => {
+  it('#3152: a pick on a document that can no longer take a file says why and uploads nothing', async () => {
+    renderTab('Admin', 'admin-1');
+    const fileInput = screen.getByTestId('file-input') as HTMLInputElement;
+    const file = new File(['x'], 'drawing.pdf', { type: 'application/pdf' });
+    await userEvent.click(screen.getByRole('button', { name: 'View Site Plan' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Upload file for Site Plan/i }));
+    // the document left Draft while the OS chooser was open
+    listState.data = seed.map((doc) => (doc.id === 'd1' ? { ...doc, status: 'Issued' } : doc));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' })); // any re-render picks up the new status
+    await userEvent.upload(fileInput, file);
+    expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
+    expect(await findToastAnnouncement('alert', /can no longer take one/)).toBeTruthy();
+  });
+
+  it('#3152: the add form never drops its file silently when the destination is unknown — it says why', async () => {
+    mutations.create.mutateAsync.mockResolvedValueOnce({ id: 'new-1' });
+    fileUploadState.upload.mutateAsync.mockClear();
+    destinationState.value = { kind: 'unknown' }; // the settings read failed before the create
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
+    const file = new File(['%PDF'], 'found.pdf', { type: 'application/pdf' });
+    await userEvent.upload(within(dialog).getByLabelText('File'), file);
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    await waitFor(() => expect(mutations.create.mutateAsync).toHaveBeenCalled());
+    // the row is created, but the file it carried is refused out loud, never dropped quietly
+    expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
+    expect(await findToastAnnouncement('alert', /Could not tell where to store files yet/)).toBeTruthy();
+    // Q2: the dialog stays open with the refusal, and no "Document added" success is announced
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(queryToastAnnouncement('status', /Document added/)).toBeNull();
+  });
+
+  it('Q2: an attach that fails after the create keeps the dialog open and never announces "Document added"', async () => {
+    mutations.create.mutateAsync.mockResolvedValueOnce({ id: 'new-1' });
+    fileUploadState.upload.mutateAsync.mockRejectedValueOnce(new AppError('storage unreachable', 'NETWORK'));
+    renderTab('Admin');
+    await chooseAddOption(userEvent, 'Upload a document');
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Title/i), 'Foundation Drawing');
+    await userEvent.upload(within(dialog).getByLabelText('File'), new File(['%PDF'], 'found.pdf', { type: 'application/pdf' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Add document$/i }));
+    await waitFor(() => expect(fileUploadState.upload.mutateAsync).toHaveBeenCalled());
+    // the row exists, so this must not read as a failed save — but it must not read as a success either
+    expect(queryToastAnnouncement('status', /Document added/)).toBeNull();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });
 
@@ -1022,7 +1098,7 @@ describe('DocumentsTab — file upload integration (AC-DOC-050 / AC-DOC-080 / AC
     await user.click(within(preview).getByRole('button', { name: /Upload file for Site Plan/i }));
     await user.upload(fileInput, new File(['PK'], 'not-allowed.zip', { type: 'application/zip' }));
     expect(within(preview).getByRole('alert')).toHaveTextContent('File type not allowed (.zip)');
-    expect(fileUploadState.upload.mutate).not.toHaveBeenCalled();
+    expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
     await user.click(within(preview).getByRole('button', { name: /Remove failed upload for Site Plan/i }));
     expect(within(preview).queryByRole('alert')).not.toBeInTheDocument();
     expect(within(preview).getByRole('button', { name: /Upload file for Site Plan/i })).toBeInTheDocument();
@@ -1036,7 +1112,7 @@ describe('DocumentsTab — file upload integration (AC-DOC-050 / AC-DOC-080 / AC
     await userEvent.click(screen.getByRole('button', { name: 'View Site Plan' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Upload file for Site Plan/i }));
     await userEvent.upload(fileInput, file);
-    expect(fileUploadState.upload.mutate).toHaveBeenCalledWith({ docId: 'd1', file, destination: 'private', oldPath: null });
+    expect(fileUploadState.upload.mutateAsync).toHaveBeenCalledWith({ docId: 'd1', file, destination: 'private', oldPath: null });
   });
 
   it('document-preview AC-009: a connected organisation sends the upload to SharePoint; the replace carries the old private path', async () => {
@@ -1048,7 +1124,7 @@ describe('DocumentsTab — file upload integration (AC-DOC-050 / AC-DOC-080 / AC
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Replace file for Site Plan/i }));
     await userEvent.upload(screen.getByTestId('file-input') as HTMLInputElement, file);
     // OE13R01-001: upload and replace share ONE hook mutation; the replace action carries the old path.
-    expect(fileUploadState.upload.mutate).toHaveBeenCalledWith({ docId: 'd1', file, destination: 'microsoft', oldPath: 'org-1/p1/d1/site-plan.pdf' });
+    expect(fileUploadState.upload.mutateAsync).toHaveBeenCalledWith({ docId: 'd1', file, destination: 'microsoft', oldPath: 'org-1/p1/d1/site-plan.pdf' });
   });
 
   it('document-preview AC-008: while the destination is unknown no Upload or Replace is offered', async () => {
@@ -1068,7 +1144,9 @@ describe('DocumentsTab — file upload integration (AC-DOC-050 / AC-DOC-080 / AC
     await userEvent.click(screen.getByRole('button', { name: 'Close' })); // any re-render picks up the new destination
     await userEvent.upload(fileInput, file);
     // One shared mutation (OE13R01-001): neither action may dispatch.
-    expect(fileUploadState.upload.mutate).not.toHaveBeenCalled();
+    expect(fileUploadState.upload.mutateAsync).not.toHaveBeenCalled();
+    // #3152: and the pick says why it did nothing.
+    expect(await findToastAnnouncement('alert', /Could not tell where to store files yet/)).toBeTruthy();
   });
 
   it('AC-DOC-021: selecting a valid file from Replace dispatches the shared upload mutation with the old path', async () => {
@@ -1080,7 +1158,7 @@ describe('DocumentsTab — file upload integration (AC-DOC-050 / AC-DOC-080 / AC
     await userEvent.click(screen.getByRole('button', { name: 'View Site Plan' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Replace file for Site Plan/i }));
     await userEvent.upload(fileInput, file);
-    expect(fileUploadState.upload.mutate).toHaveBeenCalledWith({ docId: 'd1', file, destination: 'private', oldPath: 'org-1/p1/d1/site-plan.pdf' });
+    expect(fileUploadState.upload.mutateAsync).toHaveBeenCalledWith({ docId: 'd1', file, destination: 'private', oldPath: 'org-1/p1/d1/site-plan.pdf' });
   });
 
   it('AC-DOC-040: download affordances generate a signed URL in the preview', async () => {

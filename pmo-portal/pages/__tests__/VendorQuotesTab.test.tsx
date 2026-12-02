@@ -63,6 +63,7 @@ const makeQuote = (overrides: Partial<QuotationRow> = {}): QuotationRow => ({
   received_date: '2026-05-04',
   valid_until: '2026-05-30',
   rfq_id: null,
+  sourced_by_id: null,
   file_url: null,
   org_id: 'org-1',
   import_batch_id: null,

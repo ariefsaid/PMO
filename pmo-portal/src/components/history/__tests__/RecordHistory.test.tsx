@@ -458,6 +458,19 @@ describe('RecordHistory — formatting (AC-CHG-015)', () => {
     expect(screen.queryByText(/procurement\.approval_route/)).toBeNull();
   });
 
+  it('2910 a spending decision taken by a stand-in names the person they stood in for', async () => {
+    repo.recordHistory.list.mockResolvedValue({
+      events: [ev(1, {
+        source: 'audit', seq: null, op: null, action: 'procurement.approval_route', actorId: 'u2', changes: {},
+        detail: { route: 'project', acting_for: ['u1'] },
+      })],
+      nextCursor: null,
+    });
+    renderIt();
+    const row = await screen.findByTestId('history-event');
+    expect(await within(row).findByText('Sam Lead for Dana PM')).toBeInTheDocument();
+  });
+
   it('keeps an audit action, actor, and exact time without an empty details disclosure', async () => {
     const createdAt = '2026-10-06T09:41:00.000Z';
     repo.recordHistory.list.mockResolvedValue({

@@ -41,6 +41,33 @@ export function useDocumentFiles(
     clearUploadError(docId);
   };
 
+  // The destination resolution read ONCE for every dispatch (the chooser pick and the add form's attach),
+  // so the two paths cannot drift into different destinations again.
+  const destinationWhere = destination.kind === 'microsoft' ? 'microsoft' : 'private';
+
+  /** One dispatch for every document-file pick (#3152 / quality Q1): a refused or unplaceable file
+   * always says why, out loud — it never lands silently. Resolves `true` only when the upload was
+   * actually dispatched and landed; a failed upload stays classified on the row's file cell. */
+  const dispatchUpload = (docId: string, file: File, oldPath: string | null): Promise<boolean> => {
+    const validation = validateFile(file);
+    if (!validation.ok) {
+      toast(validation.message ?? t('projectDetail.documents.fileValidationFailed', 'File validation failed'), undefined, 'warning');
+      return Promise.resolve(false);
+    }
+    // The destination can turn unknown while a chooser or the add form is open: never fall back to private storage on a guess.
+    if (destination.kind === 'unknown') {
+      toast(t('projectDetail.documents.uploadDestinationUnknown', 'Could not tell where to store files yet. Wait a moment and try again.'), undefined, 'warning');
+      return Promise.resolve(false);
+    }
+    return upload.mutateAsync({
+      docId,
+      file,
+      destination: destinationWhere,
+      oldPath,
+      ...(options?.workOrderId ? { workOrderId: options.workOrderId, hasRecordFolder: Boolean(options.hasFolder) } : {}),
+    }).then(() => true).catch(() => false);
+  };
+
   const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !activeFileDoc) return;
@@ -49,6 +76,8 @@ export function useDocumentFiles(
     if (!target || target.status !== 'Draft' || !canEditDoc(target)) {
       if (fileInputRef.current) fileInputRef.current.value = '';
       setActiveFileDoc(null);
+      // #3152: a refused pick says why instead of doing nothing.
+      toast(t('projectDetail.documents.uploadNotAllowed', 'Could not attach the file: this document can no longer take one, or you may not change it.'), undefined, 'warning');
       return;
     }
     clearAnyUploadError(activeFileDoc.docId);
@@ -65,27 +94,17 @@ export function useDocumentFiles(
       return;
     }
 
-    // The destination can turn unknown while the chooser is open: never fall back to private storage on a guess.
-    if (destination.kind === 'unknown') {
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      setActiveFileDoc(null);
-      return;
-    }
-    const where = destination.kind === 'microsoft' ? 'microsoft' : 'private';
-    const args = {
-      docId: activeFileDoc.docId,
-      file,
-      destination: where,
-      oldPath: target.file_path,
-      ...(options?.workOrderId ? { workOrderId: options.workOrderId, hasRecordFolder: Boolean(options.hasFolder) } : {}),
-    } as const;
-    // OE13R01-001: upload and replace share ONE hook mutation; `mode` only records which user
-    // action opened the chooser (labels, dedupe of identical args).
-    upload.mutate(args);
+    // The destination can turn unknown while the chooser is open: dispatchUpload refuses out loud and never guesses.
+    void dispatchUpload(activeFileDoc.docId, file, target.file_path);
 
     if (fileInputRef.current) fileInputRef.current.value = '';
     setActiveFileDoc(null);
   };
+
+  /** #3124: attach the file picked in the add form to the row just created (no chooser, no draft left empty).
+   * Quality Q1/Q2: the attach refuses out loud (never silently) and the promise settles only when the
+   * file landed or was refused, so the caller cannot announce success before the file is there. */
+  const uploadNewFile = (docId: string, file: File): Promise<boolean> => dispatchUpload(docId, file, null);
 
   const handleUploadClick = (docId: string) => {
     const doc = all.find((item) => item.id === docId);
@@ -159,5 +178,5 @@ export function useDocumentFiles(
     );
   };
 
-  return { fileInputRef, handleFileSelected, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell };
+  return { fileInputRef, handleFileSelected, uploadNewFile, handleDownload, openPreview, downloadSelected, drawerFileContent, fileCell };
 }

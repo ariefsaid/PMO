@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sumDecimal } from './exactDecimal';
 import {
-  limitReached, lineValueCents, overContract, validateRequestedQuantity,
+  limitReached, lineValueCents, overContract, overLinesOnWorkOrder, validateRequestedQuantity,
   versionValueChanges,
 } from './quantityChangeRules';
 
@@ -61,5 +61,14 @@ describe('quantityChangeRules', () => {
     expect(limitReached(2, 2)).toBe(true);
     expect(limitReached(1, 2)).toBe(false);
     expect(limitReached(50, null)).toBe(false);
+  });
+});
+
+describe('overLinesOnWorkOrder (#3136)', () => {
+  const row = (id: string, over: { open?: string; basis?: string } = {}) => ({ boq_item_id: id, open_request_id: over.open ?? null, earning_basis: over.basis ?? 'unit_rate' });
+  it('counts only the over lines allocated to the work order, and which of them can still be requested', () => {
+    const lines = overLinesOnWorkOrder([row('a'), row('b', { open: 'q1' }), row('c'), row('d', { basis: 'lump_sum' })], new Set(['a', 'b', 'd']));
+    expect(lines.over.map((r) => r.boq_item_id)).toEqual(['a', 'b']);
+    expect(lines.raisable.map((r) => r.boq_item_id)).toEqual(['a']);
   });
 });

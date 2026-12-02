@@ -31,8 +31,8 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
   const pm = perMonth?.months;
   const monthsNewestFirst = pm ? [...pm.months].reverse() : [];
   const fig = (k: string, label: string, v: number) => (
-    <div key={k} data-testid={`billing-${k}`}><dt className="text-control text-muted-foreground">{label}</dt>
-      <dd className="text-metric tabular-nums font-semibold">{formatTableMoney(v, row!.currency) ?? '—'}</dd></div>
+    <div key={k} className="min-w-0" data-testid={`billing-${k}`}><dt className="text-control text-muted-foreground">{label}</dt>
+      <dd className="text-metric tabular-nums font-semibold break-words">{formatTableMoney(v, row!.currency) ?? '—'}</dd></div>
   );
   const link = contractHref
     ? <Link to={contractHref} className="text-control font-medium text-primary-text hover:underline" data-testid="wo-billing-contract-link">{t('billing.openContract', 'Claims and invoices')}</Link>
@@ -46,7 +46,8 @@ export const BillingSection: React.FC<Props> = ({ contractHref = null, billing, 
           {billing.isError && <ListState variant="error" title={t('billing.error', "Couldn't load the billing figures")} onRetry={billing.onRetry} />}
           {!billing.isPending && !billing.isError && !row && <p className="text-control text-muted-foreground">{t('billing.noFigures', 'No billing figures for this work order yet.')}</p>}
           {row && (
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+            // #3131: columns follow the card's own width, not the viewport, so a long amount wraps to a new row instead of running off.
+            <dl className="grid gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
               {fig('invoiced', t('billing.invoiced', 'Invoiced'), row.invoiced)}
               {fig('pending', t('billing.pending', 'Pending'), row.pending)}
               {fig('paid', t('billing.paid', 'Paid'), row.paid)}

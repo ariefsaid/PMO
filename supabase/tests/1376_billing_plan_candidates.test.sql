@@ -2,7 +2,7 @@
 -- Org a1: b1 finance, b6 engineer. Org a2 (foreign): b9 finance. Project c1 (live), c3 (archived), c4 (foreign).
 begin;
 create extension if not exists pgtap;
-select plan(20);
+select plan(24);
 
 insert into organizations (id, name, default_currency, default_timezone) values
   ('13760000-0000-0000-0000-0000000000a1', 'MBP Org A', 'IDR', 'UTC'), ('13760000-0000-0000-0000-0000000000a2', 'MBP Org B', 'IDR', 'UTC');
@@ -81,13 +81,28 @@ select is((select count(*)::int from billing_plan_candidates() where project_id 
 -- Function shape.
 reset role;
 select is((select prosecdef from pg_proc where proname = 'billing_plan_candidates'), false, 'billing_plan_candidates is security invoker');
-select is(has_function_privilege('anon', 'public.billing_plan_candidates(uuid)', 'execute'), false, 'anon cannot execute billing_plan_candidates');
-select is(has_function_privilege('authenticated', 'public.billing_plan_candidates(uuid)', 'execute'), true, 'authenticated can execute billing_plan_candidates');
+select is(has_function_privilege('anon', 'public.billing_plan_candidates(uuid, uuid)', 'execute'), false, 'anon cannot execute billing_plan_candidates');
+select is(has_function_privilege('authenticated', 'public.billing_plan_candidates(uuid, uuid)', 'execute'), true, 'authenticated can execute billing_plan_candidates');
 -- AC-MBP-005: bound of 501, highest value first.
 insert into work_orders (org_id, project_id, title, status, order_value, tax_treatment, tax_amount, currency)
   select '13760000-0000-0000-0000-0000000000a1', '13760000-0000-0000-0000-0000000000c1', 'MBP bulk ' || g, 'Issued', 1 + g, 'exclusive', 0, 'IDR' from generate_series(1, 510) g;
 select pg_temp.as_user('b1');
 select is((select count(*)::int from billing_plan_candidates()), 501, 'AC-MBP-005 the read is bounded at 501 rows');
 select is((select max(value) from billing_plan_candidates()), 7000::numeric, 'AC-MBP-005 highest value first: the largest candidates stay inside the bound');
+-- 2930 (#3130 review M1): the work-order filter applies BEFORE the bound, so one order's candidates are complete on a large project.
+-- 510 more money-only orders, each worth more than any line of d1, fill the whole bound.
+reset role;
+insert into work_orders (org_id, project_id, title, status, order_value, tax_treatment, tax_amount, currency)
+  select '13760000-0000-0000-0000-0000000000a1', '13760000-0000-0000-0000-0000000000c1', 'MBP big ' || g, 'Issued', 8000 + g, 'exclusive', 0, 'IDR' from generate_series(1, 510) g;
+select pg_temp.as_user('b1');
+select is((select count(*)::int from billing_plan_candidates('13760000-0000-0000-0000-0000000000c1')
+            where work_order_id = '13760000-0000-0000-0000-0000000000d1'), 0,
+  '2930 setup: project-wide, the 510 big orders push the lines order past the bound');
+select is((select count(*)::int from billing_plan_candidates('13760000-0000-0000-0000-0000000000c1', '13760000-0000-0000-0000-0000000000d1')), 2,
+  '2930 filtered to the lines order, both of its unclaimed lines come back despite the bound');
+select is((select string_agg(kind, ',') from billing_plan_candidates(null, '13760000-0000-0000-0000-0000000000d2')), 'order',
+  '2930 filtered to a money-only order, only that order comes back');
+select is((select count(*)::int from billing_plan_candidates('13760000-0000-0000-0000-0000000000c4', '13760000-0000-0000-0000-0000000000d1')), 0,
+  '2930 a work order outside the named project returns nothing');
 select * from finish();
 rollback;

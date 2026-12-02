@@ -1,4 +1,4 @@
-// Job-role rights mirrored from migrations 2040–2047. Each right: the named job role is allowed, another job role at the same
+// Job-role rights mirrored from migrations 2040–2047 and 2958. Each right: the named job role is allowed, another job role at the same
 // access level is refused, and a person with no job role is judged by access level exactly as before. UX only; the database decides.
 import { describe, expect, it } from 'vitest';
 import { can, type PolicyContext } from './policy';
@@ -60,13 +60,23 @@ describe('job-role rights (2040–2047)', () => {
   it('the HR Officer adds and edits people and ticks the checklist, never on its own record', () => {
     expect(can('create', 'person', as('Engineer', 'hr_officer'))).toBe(true);
     expect(can('edit', 'person', as('Engineer', 'hr_officer'))).toBe(true);
-    expect(can('archive', 'person', as('Engineer', 'hr_officer'))).toBe(false);
     expect(can('create', 'person', as('Engineer', 'storekeeper'))).toBe(false);
     expect(can('create', 'person', as('Engineer', null))).toBe(false);
     expect(can('view', 'clearanceItem', as('Engineer', 'hr_officer'))).toBe(true);
     expect(can('edit', 'personClearance', as('Engineer', 'hr_officer'))).toBe(true);
     expect(can('edit', 'personClearance', as('Engineer', 'hr_officer', { record: { own: true } }))).toBe(false);
     expect(can('view', 'personClearance', as('Engineer', 'storekeeper'))).toBe(false);
+  });
+
+  it('#3291 the HR Officer marks a person as left and undoes it (owner ruling, 1 Dec 2026); other job roles still do not', () => {
+    // The owner ruled the HR officer keeps the register right without asking an Admin (issue #3291); migration 2958
+    // moved the database rule with it (person_mark_left, the archived_at trigger). Deliberate change to the row above.
+    expect(can('archive', 'person', as('Engineer', 'hr_officer'))).toBe(true);
+    expect(can('archive', 'person', as('Engineer', 'hr_officer', { record: { viewOnly: true } }))).toBe(false);
+    expect(can('archive', 'person', as('Engineer', 'storekeeper'))).toBe(false);
+    expect(can('archive', 'person', as('Engineer', null))).toBe(false);
+    expect(can('archive', 'person', as('Project Manager', null))).toBe(false);
+    expect(can('archive', 'person', as('Admin', null))).toBe(true);
   });
 
   it('the HR Manager manages person document types that are not medical', () => {
@@ -162,4 +172,32 @@ it('JOB-PC17 reporter follow-up composes with scoped supervisor actions and view
  expect(can('act','incident',as('Engineer',null,{record:{...record,reporterMayFollowUp:false}}))).toBe(false);
  expect(can('act','incident',as('Engineer',null,{record:{...record,status:'Closed'}}))).toBe(false);
  expect(can('act','incident',as('Admin',null,{record:{...record,viewOnly:true}}))).toBe(false);
+});
+
+describe('2912 the Project Administrator (#1409)', () => {
+  const record = { project_id: 'p1', status: 'Ordered', approved_by_id: 'mgr' };
+  it('AC-PAR-012 records the steps of a project purchase; another Engineer job role and a person with no job role do not', () => {
+    expect(can('recordSteps', 'procurement', as('Engineer', 'project_administrator', { record }))).toBe(true);
+    expect(can('recordSteps', 'procurement', as('Engineer', 'buyer', { record }))).toBe(false);
+    expect(can('recordSteps', 'procurement', as('Engineer', null, { record }))).toBe(false);
+  });
+  it('AC-PAR-012 never on an overhead purchase, one with no recorded approval, or while viewing as another role', () => {
+    expect(can('recordSteps', 'procurement', as('Engineer', 'project_administrator', { record: { project_id: null, status: 'Ordered', approved_by_id: 'mgr' } }))).toBe(false);
+    expect(can('recordSteps', 'procurement', as('Engineer', 'project_administrator', { record: { project_id: 'p1', status: 'Ordered', approved_by_id: null } }))).toBe(false);
+    expect(can('recordSteps', 'procurement', as('Engineer', 'project_administrator', { record: { ...record, viewOnly: true } }))).toBe(false);
+  });
+  it('AC-PAR-016 pays only with a bill recorded, and never a purchase it raised', () => {
+    const pay = (extra: Record<string, unknown>) => can('recordPayment', 'procurement', as('Engineer', 'project_administrator', { record: { ...record, status: 'Vendor Invoiced', requested_by_id: 'mgr', has_bill: true, ...extra } }));
+    expect(pay({})).toBe(true);
+    expect(pay({ has_bill: false })).toBe(false);
+    expect(pay({ requested_by_id: 'me' })).toBe(false);
+    expect(pay({ approved_by_id: null })).toBe(false);
+  });
+  it('AC-PAR-012 reads a purchase\'s bills; holds no approval', () => {
+    expect(can('view', 'procurementInvoice', as('Engineer', 'project_administrator'))).toBe(true);
+    expect(can('view', 'procurementInvoice', as('Engineer', 'engineer'))).toBe(false);
+    expect(can('transition', 'procurement', as('Engineer', 'project_administrator'))).toBe(false);
+    expect(can('decide', 'procurement', as('Engineer', 'project_administrator'))).toBe(false);
+    expect(can('approve', 'billMatch', as('Engineer', 'project_administrator'))).toBe(false);
+  });
 });

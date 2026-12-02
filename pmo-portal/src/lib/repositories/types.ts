@@ -28,7 +28,7 @@ import type { RecordHistoryRepository } from './contracts/recordHistory';
 import type { ProjectStageRepository } from './contracts/projectStages';
 import type { RateCatalogueRepository } from './contracts/rateCatalogue';
 import type { DailySiteReportRepository } from './contracts/dailySiteReports';
-import type { WorkOrderCheckTemplateRepository } from './contracts/workOrderCheckTemplate';
+import type { TaskTemplateRepository } from './contracts/taskTemplates';
 import type { SafetyDayRepository } from './contracts/safetyDays';
 import type { QuantityChangeRepository } from './contracts/quantityChanges';
 import type { SubcontractRepository } from './contracts/subcontracts';
@@ -145,7 +145,7 @@ export interface Repositories {
   projectStage: ProjectStageRepository;
   rateCatalogue: RateCatalogueRepository;
   dailySiteReport: DailySiteReportRepository;
-  workOrderCheckTemplate: WorkOrderCheckTemplateRepository;
+  taskTemplate: TaskTemplateRepository;
   safetyDay: SafetyDayRepository;
   quantityChange: QuantityChangeRepository;
   company: CompanyRepository;

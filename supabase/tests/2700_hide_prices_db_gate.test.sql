@@ -170,11 +170,14 @@ select is((select count(*) filter (where import_identity_facts is not null)::int
           + (select count(*)::int from hp_seen), 394, 'AC-HPG-005 fourteen actors, seven tables, four setting states were all read, and the imported order and request carry their facts');
 
 -- The read rules the views copy are pinned: changing a SELECT policy of these tables must come back here together with the view.
+-- 2911: the overhead rule (opm_no_overhead) is on these tables and in the views (actor_sees_spend / actor_sees_procurement).
+-- 2912: the Project Administrator's project-only fence on procurements, procurement_items, purchase_orders and purchase_requests,
+-- carried into procurements_masked, procurement_items_masked, purchase_orders_masked and purchase_requests_masked.
 select is((select md5(string_agg(tablename || '|' || policyname || '|' || permissive || '|' || roles::text || '|' || cmd || '|' || coalesce(qual, ''),
                                  E'\n' order by tablename, policyname))
              from pg_policies where schemaname = 'public' and cmd in ('SELECT', 'ALL') and policyname <> 'price_hidden_deny'
               and tablename in ('procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines','po_variations','po_variation_lines','equipment_plans','equipment_plan_lines')),
-  '3ed2abfe7ea84fa2e2dd4928890fe31c', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)');
+  '78ea80e9b99721721a6a9473c5874417', 'AC-HPG-006 the read rules the masked views copy are unchanged (policy hash of the nine tables)');
 
 -- Every table that carries a price the ruling names refuses a person who may not see prices.
 select is_empty($$ select t from unnest(array['procurements','procurement_items','purchase_orders','purchase_requests','purchase_order_lines',
@@ -202,7 +205,9 @@ select is_empty($$ select distinct c.relname from pg_class c join pg_attribute a
       'work_order_consumable_plan_lines','stock_warehouses',
       -- read only at a level that always sees prices (Project Manager, Finance, Executive, Admin)
       'equipment_costing_settings','subcontract_certificates','subcontract_backcharges','subcontract_certificate_backcharges',
-      'vendor_withholding_slips','vendor_withholding_slip_bills')
+      'vendor_withholding_slips','vendor_withholding_slip_bills',
+      -- 2903: a finished work order's sales and cost, read like live work-order money (Project Manager level and above)
+      'work_order_history')
   order by 1 $$,
   'AC-HPG-008 every readable table with a price column is gated or classified as visible');
 

@@ -1,7 +1,6 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError } from '@/src/lib/appError';
 import { fetchAllPages } from '@/src/lib/pagedRead';
-import type { ReadinessCounts } from '@/src/lib/workOrderSections';
 import type { TablesInsert } from '@/src/lib/supabase/database.types';
 
 /**
@@ -12,7 +11,7 @@ import type { TablesInsert } from '@/src/lib/supabase/database.types';
  *
  *   • `listSectionRollup` — the ONE roll-up read (`work_order_section_rollup`, security invoker): one row per
  *     section plus the unsectioned remainder, so sum(sections) + remainder = the work-order total by construction.
- *   • `getReadinessCounts` — the readiness roll-up view (live sections only).
+ *     The readiness counts the page shows are derived from these same rows (#3249), never a second read.
  *   • plan figures per section are written through `set_work_order_plan` (`setWorkOrderPlan` in `workOrderFinance`).
  */
 
@@ -81,17 +80,6 @@ export async function listSectionProgress(workOrderId: string): Promise<SectionP
     if (!Number.isFinite(n)) throw new AppError('Section progress: unreadable quantity', MALFORMED);
     return { sectionId: r.section_id, workOrderLineId: r.work_order_line_id, unit: r.unit, quantity: n.toFixed(3) };
   });
-}
-
-export async function getReadinessCounts(workOrderId: string): Promise<ReadinessCounts | null> {
-  const { data, error } = await supabase.from('work_order_section_readiness')
-    .select('live_sections, not_ready, ready, blocked, all_ready').eq('work_order_id', workOrderId).maybeSingle();
-  if (error) throw new AppError(error.message, error.code);
-  if (!data) return null;
-  return {
-    live_sections: data.live_sections ?? 0, not_ready: data.not_ready ?? 0, ready: data.ready ?? 0,
-    blocked: data.blocked ?? 0, all_ready: data.all_ready === true,
-  };
 }
 
 export interface ReadinessEvent {

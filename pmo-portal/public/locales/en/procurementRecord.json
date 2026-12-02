@@ -124,6 +124,7 @@
     "ordered": "Order total",
     "invoiced": "Invoiced",
     "paid": "Payments",
+    "paidIncludesTax": "Includes {{tax}} tax",
     "unpaid": "Unpaid",
     "noneRecorded": "None recorded",
     "noPurchaseRequest": "No purchase request: started at the order",

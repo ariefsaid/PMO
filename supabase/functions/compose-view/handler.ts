@@ -23,8 +23,9 @@
 // Relative imports so this module resolves under both Deno and Node/Vitest (Option B).
 // No .ts extension: Vite/Node resolves TypeScript modules without extensions.
 import { composeSpec, ComposeSpecError } from './composeSpec.ts';
-import { clampUsageValue, insertUsageRow } from '../_shared/usage.ts';
-import { emitAiGeneration } from '../_shared/posthogAi.ts';
+import { insertUsageRow } from '../_shared/usage.ts';
+import { emitAiAttemptFailures, emitAiGeneration } from '../_shared/posthogAi.ts';
+import type { ModelAttempt } from '../_shared/modelClient.ts';
 import type { ComposeViewRequest, ComposeViewResponse, ComposeViewError } from '../../../pmo-portal/src/lib/agent/types.ts';
 
 // Re-export MAX_REPAIR_ATTEMPTS so any external importer doesn't need to change (AC-CV-005 regression).
@@ -252,18 +253,45 @@ async function composeViewHandlerInner(
   // composeSpec throws ComposeSpecError on exhaustion or upstream error.
   const composeStartedAt = Date.now();
   // #1532 S1: numbers and codes only (no prompt/spec text); fire-and-forget, never alters the response.
-  const aiGeneration = (isError: boolean, outputTokens: number, costUsd: number) => {
+  // #1532 S1 + FR-AIO-003/004: numbers and codes only (no prompt/spec text); fire-and-forget,
+  // never alters the response. Cost is set ONLY when the provider reported it (with the
+  // passthrough marker) — an absent price is omitted so PostHog computes it from tokens.
+  // Failed transport attempts emit one textless error generation each (attempt ordinal), so
+  // compose retries read inside the compose's one trace.
+  const composeTraceId = crypto.randomUUID();
+  const aiGeneration = (
+    isError: boolean,
+    outputTokens: number,
+    costUsd: number | undefined,
+    opts: { attempts?: ModelAttempt[]; repairAttempts?: number; transportExhausted?: boolean } = {},
+  ) => {
     try {
+      const failed = opts.attempts ?? [];
+      const base = {
+        traceId: composeTraceId, model, action: 'compose' as const, orgId: profileOrgId as string,
+      };
+      // FR-AIO-002: when the terminal failure burned its own retry budget, the per-attempt events
+      // ARE the terminal record — emitting one more would report an impossible (N+1)th ordinal as
+      // an instant zero-latency failure.
+      const burned = isError && opts.transportExhausted === true;
+      void emitAiAttemptFailures('compose-view', base, failed).catch(() => undefined);
+      if (burned) return;
       void emitAiGeneration('compose-view', {
-        traceId: crypto.randomUUID(), spanId: crypto.randomUUID(), model, inputTokens: 0, outputTokens,
+        ...base, spanId: crypto.randomUUID(),
+        // The compose usage row records one total; the split is unknown (FR-AUC-002 note) —
+        // input is omitted rather than zero-claimed, output carries the real total.
+        inputTokens: undefined, outputTokens: isError ? undefined : outputTokens,
         costUsd, latencySeconds: (Date.now() - composeStartedAt) / 1000, isError,
-        httpStatus: isError ? 502 : 200, action: 'compose', orgId: profileOrgId as string,
+        httpStatus: isError ? 502 : 200,
         errorCode: isError ? 'UPSTREAM_ERROR' : undefined,
+        attempt: failed.length + 1,
+        ...(opts.repairAttempts !== undefined && opts.repairAttempts > 0 ? { repairAttempts: opts.repairAttempts } : {}),
+        ...(costUsd !== undefined ? { costPassthrough: true } : {}),
       }).catch(() => undefined);
     } catch { /* NFR-PHO-REL-001: telemetry never alters the response */ }
   };
   try {
-    const { spec, repairAttempts, tokensUsed, providerCost } = await composeSpec(
+    const { spec, repairAttempts, tokensUsed, providerCost, attempts } = await composeSpec(
       req.prompt,
       req.orgId,
       { modelClient, userId, model },
@@ -277,7 +305,7 @@ async function composeViewHandlerInner(
     // FR-AUC-001-sanctioned default 0 when the provider does not report cost.
     await recordComposeUsage(deps, userId, profileOrgId, model, tokensUsed, providerCost ?? 0);
 
-    aiGeneration(false, tokensUsed, clampUsageValue(providerCost));
+    aiGeneration(false, tokensUsed, providerCost, { attempts, repairAttempts });
     return {
       status: 200,
       body: { spec, repairAttempts, tokensUsed },
@@ -320,7 +348,11 @@ async function composeViewHandlerInner(
       tokensUsed: err instanceof ComposeSpecError ? err.tokensUsed : 0,
     });
 
-    aiGeneration(true, 0, 0);
+    aiGeneration(true, 0, err instanceof ComposeSpecError && err.providerCostReported ? err.providerCost : undefined, {
+      attempts: err instanceof ComposeSpecError ? err.attempts : undefined,
+      repairAttempts: err instanceof ComposeSpecError ? err.repairAttempts : undefined,
+      transportExhausted: err instanceof ComposeSpecError ? err.transportExhausted : undefined,
+    });
     return {
       status: 502,
       body: {

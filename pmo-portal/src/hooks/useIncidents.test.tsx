@@ -128,6 +128,16 @@ describe('useIncidentMutations', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['incidents'] });
   });
 
+  it('#3249 a write refreshes the work order record read, so its Issues-tab badge stops counting a closed issue', async () => {
+    const client = freshClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useIncidentMutations(), { wrapper: wrap(client) });
+    await act(async () => {
+      await result.current.transition.mutateAsync({ id: 'i1', status: 'Closed' });
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['work-order', 'org-1'] });
+  });
+
   it('AC-IN-004: update invokes the repository with id + input', async () => {
     const { result } = renderHook(() => useIncidentMutations(), { wrapper: wrap(freshClient()) });
     const input = { incident_date: '2026-06-08', type: 'Spill', severity: 'High' as const };

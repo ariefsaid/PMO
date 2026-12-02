@@ -3,7 +3,8 @@
 -- Boundary proof:
 -- 1. Function definition, security definer, active-member and not-light assertions.
 -- 2. Privileges: anon denied, authenticated granted.
--- 3. Authorization: only Admin may execute; Project Manager / non-Admin refused with 42501 PPL_FORBIDDEN.
+-- 3. Authorization: Admin or the HR Officer job role (2958, the owner's ruling on #3291) may execute; Project Manager /
+--    non-Admin refused with 42501 PPL_FORBIDDEN.
 -- 4. Validation: null date refused with 23514 PPL_DATE.
 -- 5. Scope: person in other organisation or nonexistent person refused with 23514 PPL_NOT_FOUND.
 -- 6. Date truth & exclusive crew roster boundary:
@@ -25,7 +26,7 @@ select is((select prosecdef from pg_proc where proname = 'person_mark_left'), tr
 select ok((select prosrc from pg_proc where proname = 'person_mark_left') like '%perform public.assert_is_active_member();%', 'AC-PPL-LEFT-001 it keeps the literal active-member assertion');
 select ok((select prosrc from pg_proc where proname = 'person_mark_left') like '%perform public.assert_not_light();%', 'AC-PPL-LEFT-001 it keeps the light-account assertion');
 select ok(not has_function_privilege('anon', 'public.person_mark_left(uuid, date)', 'execute'), 'AC-PPL-LEFT-002 anon cannot call it');
-select ok(has_function_privilege('authenticated', 'public.person_mark_left(uuid, date)', 'execute'), 'AC-PPL-LEFT-002 an authenticated user can call it (the body is Admin-only)');
+select ok(has_function_privilege('authenticated', 'public.person_mark_left(uuid, date)', 'execute'), 'AC-PPL-LEFT-002 an authenticated user can call it (the body checks the role: Admin, or the HR Officer since 2958)');
 
 -- 2. Fixture setup
 insert into organizations (id, name, default_currency) values
@@ -70,7 +71,7 @@ select pg_temp.act_as('16100000-0000-0000-0000-0000000000a2'); -- Project Manage
 select throws_ok(
   $$ select public.person_mark_left('16100000-0000-0000-0000-0000000000f1', '2026-12-01'::date) $$,
   '42501',
-  'PPL_FORBIDDEN: only an Admin marks a person as having left',
+  'PPL_FORBIDDEN: only an Admin or the HR Officer marks a person as having left',
   'AC-PPL-LEFT-003 Project Manager cannot mark a person as left'
 );
 

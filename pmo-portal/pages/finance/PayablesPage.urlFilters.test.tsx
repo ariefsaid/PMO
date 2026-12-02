@@ -24,6 +24,10 @@ vi.mock('@/src/hooks/usePaymentChannels', () => ({
   usePaymentChannelsOn: () => ({ on: false }),
   usePaymentChannelNames: () => ({ data: undefined }),
 }));
+vi.mock('@/src/hooks/useThreeWayMatch', () => ({
+  useThreeWayMatchOn: () => ({ on: false }),
+  usePayablesHoldStates: () => ({ data: undefined }),
+}));
 
 vi.mock('@/src/hooks/useFinancePosition', () => ({
   useFinancePosition: () => ({ position: state.position, isPending: false, isError: false, retry: vi.fn() }),

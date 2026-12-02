@@ -15,7 +15,7 @@ describe('approvals inbox mappers: each kind comes out as its own list read retu
     }));
     expect(rows.map((r) => r.id)).toEqual(['p1', 'p2']);
     expect(rows[0].approvalRoute).toEqual({
-      procurementId: 'p1', route: 'project', reason: 'over_budget', approvers: [{ id: 'u1', fullName: 'Ayu' }], requestAmount: 500, lineBudget: 1000, lineUsed: null,
+      procurementId: 'p1', route: 'project', reason: 'over_budget', approvers: [{ id: 'u1', fullName: 'Ayu', forName: null }], requestAmount: 500, lineBudget: 1000, lineUsed: null,
     });
     expect(rows[1].approvalRoute).toBeUndefined();
   });

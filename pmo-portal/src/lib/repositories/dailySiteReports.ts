@@ -25,6 +25,7 @@ export const dailySiteReportRepository: DailySiteReportRepository = {
   revenue: dal.reportRevenue,
   workOrderRevenue: dal.workOrderValidatedRevenue,
   queue: dal.validationQueue,
+  mySupervisedWorkOrders: dal.mySupervisedWorkOrders,
   validationRoute: getDsrValidationRoute,
   validateRoles: getDailyReportValidateRoles,
   setValidateRoles: setDailyReportValidateRoles,

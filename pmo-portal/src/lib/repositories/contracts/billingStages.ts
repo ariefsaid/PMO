@@ -21,7 +21,7 @@ export interface BillingStagesRepository {
   /** Whether the board and plan links show: the full reads' own "has a row", answered without reading them. */
   readEntryLinks(): Promise<BillingEntryLinks>;
   /** #2682: accepted-not-yet-claimed candidates for the monthly billing plan (read only; never raises a claim). */
-  readPlanCandidates(projectId: string | null): Promise<PlanCandidatesResult>;
+  readPlanCandidates(projectId: string | null, workOrderId?: string): Promise<PlanCandidatesResult>;
   readUnacceptedProgress(projectId: string | null): Promise<UnacceptedProgressResult>;
   /** #2682: the plan's target, its currency, the month overrides and the done-not-claimed reminder switch (off by default). */
   getPlanSettings(): Promise<PlanSettings>;

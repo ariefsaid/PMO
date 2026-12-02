@@ -31,7 +31,10 @@ export interface StockTransfer {
   id: string; number: string; fromWarehouseId: string; toWarehouseId: string; transitWarehouseId: string; workOrderId: string | null; toUserId: string | null;
   note: string | null; status: TransferStatus; sentBy: string; sentAt: string; receivedBy: string | null; receivedAt: string | null; cancelReason: string | null;
   lines: StockTransferLine[];
+  /** 2886: a site supervisor's count, on record for the keeper who posts the receipt (the detail read only). */
+  siteCounts?: SiteCount[];
 }
+export interface SiteCount { countedBy: string; countedAt: string; lines: { lineId: string; counted: string; accepted: string }[] }
 export interface HandoverConfirmation {
   id: string; transferId: string; stage: HandoverStage; proofType: HandoverProofType; signerKind: SignerKind; signerName: string;
   recordedBy: string; confirmedAt: string; goodsPhotoPath: string | null; signerPhotoPath: string | null; paperPhotoPath: string | null;
@@ -79,6 +82,7 @@ type TransferRow = {
   id: string; number: string; from_warehouse_id: string; to_warehouse_id: string; transit_warehouse_id: string; work_order_id: string | null;
   to_user_id: string | null; note: string | null; status: string; sent_by: string; sent_at: string; received_by: string | null;
   received_at: string | null; cancel_reason: string | null; stock_transfer_lines: LineRow[];
+  stock_transfer_site_counts?: { counted_by: string; counted_at: string; counts: unknown }[];
 };
 type LineRow = {
   id: string; line_no: number; item_id: string; qty_sent: number; qty_counted: number | null; qty_accepted: number | null; qty_rejected: number | null;
@@ -95,6 +99,8 @@ const mapTransfer = (t: TransferRow): StockTransfer => ({
   workOrderId: t.work_order_id ?? null, toUserId: t.to_user_id ?? null, note: t.note ?? null, status: t.status as TransferStatus, sentBy: t.sent_by, sentAt: t.sent_at,
   receivedBy: t.received_by ?? null, receivedAt: t.received_at ?? null, cancelReason: t.cancel_reason ?? null,
   lines: (t.stock_transfer_lines ?? []).map(mapLine).sort((a, b) => a.lineNo - b.lineNo),
+  ...(t.stock_transfer_site_counts ? { siteCounts: t.stock_transfer_site_counts.map((c) => ({ countedBy: c.counted_by, countedAt: c.counted_at,
+    lines: (c.counts as { line_id: string; counted: number; accepted: number }[]).map((x) => ({ lineId: x.line_id, counted: String(x.counted), accepted: String(x.accepted) })) })) } : {}),
 });
 
 export async function listStockTransfers(status?: TransferStatus): Promise<StockTransfer[]> {
@@ -105,7 +111,7 @@ export async function listStockTransfers(status?: TransferStatus): Promise<Stock
   return rows.map(mapTransfer);
 }
 export async function getStockTransfer(id: string): Promise<StockTransfer | null> {
-  const { data, error } = await supabase.from('stock_transfers').select('*, stock_transfer_lines(*)').eq('id', id).maybeSingle();
+  const { data, error } = await supabase.from('stock_transfers').select('*, stock_transfer_lines(*), stock_transfer_site_counts(counted_by, counted_at, counts)').eq('id', id).maybeSingle();
   if (error) throw toAppError(error);
   if (!data) return null;
   const transfer = mapTransfer(data);

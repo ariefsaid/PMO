@@ -6,13 +6,14 @@ import React from 'react';
 /** #2578 the work order's quantity change section: the count beside the limit, the doorway, and who sees a Raise button (AC-QCR-006). */
 const h = vi.hoisted(() => ({
   may: true, budget: { request_count: 2, request_limit: 2 as number | null },
-  list: [{ id: 'q1', created_at: '2026-03-10T08:00:00Z', author_name: 'Pat PM', status: 'draft' }] as unknown[], over: [{ boq_item_id: 'b1' }] as unknown[],
+  list: [{ id: 'q1', created_at: '2026-03-10T08:00:00Z', author_name: 'Pat PM', status: 'draft' }] as unknown[], over: [{ boq_item_id: 'b1', open_request_id: null, earning_basis: 'unit_rate' }] as unknown[], allocated: [{ boq_item_id: 'b1' }] as unknown[],
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.may }));
 vi.mock('@/src/hooks/useQuantityChanges', () => ({
   useQuantityChangeRequests: () => ({ data: { rows: h.list, hasMore: false }, isPending: false, isError: false, refetch: vi.fn() }),
   useWorkOrderRequestBudget: () => ({ data: h.budget }),
   useOverContract: () => ({ data: h.over }),
+  useWorkOrderAllocatedLines: () => ({ data: h.allocated }),
 }));
 vi.mock('../quantityChanges/RaiseQuantityChangeDialog', () => ({ RaiseQuantityChangeDialog: () => null }));
 
@@ -20,7 +21,10 @@ import { QuantityChangesSection } from './QuantityChangesSection';
 
 const renderIt = (status = 'Issued') => render(<MemoryRouter><QuantityChangesSection workOrderId="w1" projectId="p1" status={status} /></MemoryRouter>);
 
-beforeEach(() => { h.may = true; h.budget = { request_count: 2, request_limit: 2 }; });
+beforeEach(() => {
+  h.may = true; h.budget = { request_count: 2, request_limit: 2 };
+  h.over = [{ boq_item_id: 'b1', open_request_id: null, earning_basis: 'unit_rate' }]; h.allocated = [{ boq_item_id: 'b1' }];
+});
 
 describe('QuantityChangesSection', () => {
   it('shows the request count beside the limit and says when it is reached; the raise action is disabled', () => {
@@ -45,5 +49,21 @@ describe('QuantityChangesSection', () => {
     h.may = false;
     renderIt();
     expect(screen.queryByRole('button', { name: 'Request a quantity change' })).not.toBeInTheDocument();
+  });
+
+  it('#3136 counts only the over lines on this work order, the same lines the request offers', () => {
+    h.budget = { request_count: 0, request_limit: 3 };
+    h.over = [{ boq_item_id: 'b1', open_request_id: null, earning_basis: 'unit_rate' }, { boq_item_id: 'other-order', open_request_id: null, earning_basis: 'unit_rate' },
+      { boq_item_id: 'b2', open_request_id: 'q9', earning_basis: 'unit_rate' }];
+    h.allocated = [{ boq_item_id: 'b1' }, { boq_item_id: 'b2' }];
+    renderIt();
+    expect(screen.getByText(/2 contract lines over their quantity · 1 already requested/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Request a quantity change' })).toBeEnabled();
+  });
+
+  it('#3136 says nothing about over lines when the over line belongs to another work order', () => {
+    h.over = [{ boq_item_id: 'other-order', open_request_id: null, earning_basis: 'unit_rate' }];
+    renderIt();
+    expect(screen.queryByText(/contract lines over their quantity/)).not.toBeInTheDocument();
   });
 });

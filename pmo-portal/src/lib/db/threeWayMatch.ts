@@ -133,6 +133,19 @@ export async function getThreeWayMatchHeldCount(): Promise<number> {
   return Number(data ?? 0);
 }
 
+/** #3232: which purchases' bills the match holds — one set-based call answering the gate's own question (2878).
+ *  Rows come back only for the caller's own organisation; other organisations' ids are simply absent. */
+export async function getPayablesBillHold(procurementIds: readonly string[]): Promise<Map<string, boolean>> {
+  if (procurementIds.length === 0) return new Map();
+  const { data, error } = await rpc('payables_bill_hold', { p_procurement_ids: [...procurementIds] });
+  if (error) fail(error);
+  const holds = new Map<string, boolean>();
+  for (const row of (data ?? []) as Array<{ procurement_id: string; has_held_bill: boolean }>) {
+    holds.set(String(row.procurement_id), row.has_held_bill === true);
+  }
+  return holds;
+}
+
 /** A purchase's ordered items: the order lines the receipt and bill lines are keyed on (D-TWM-1). */
 export interface OrderedItem { id: string; name: string; quantity: string; rate: string }
 export async function listOrderedItems(procurementId: string): Promise<OrderedItem[]> {

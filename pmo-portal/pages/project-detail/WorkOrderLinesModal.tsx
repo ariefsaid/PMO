@@ -128,8 +128,10 @@ const WorkOrderLinesModal: React.FC<WorkOrderLinesModalProps> = ({
       width="lg"
       title={t('projectTabs:contractQuantities.workOrders.contractLines.title', 'Contract lines: {{wo}}', { wo: woLabel })}
       submitLabel={t('projectTabs:contractQuantities.workOrders.contractLines.done', 'Done')}
+      loading={busy !== null}
       onSubmit={(e) => {
         e.preventDefault();
+        if (busy !== null) return;
         if (dirty) setDoneConfirmOpen(true);
         else onClose();
       }}
