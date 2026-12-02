@@ -136,7 +136,11 @@ Deno.test('AC-OMR-003 key present but no source credential => job_run skipped is
       const res = await jobHandler(req()); // through the wrapper: the job_run emit is the point
       assertEquals(res.status, 200);
       assertEquals(await res.json(), { status: 'skipped', reason: 'relay-unconfigured' });
-      assertEquals(c.calls.length, 1); // exactly the job_run emit, no scrape, no export
+      assertEquals(events(c).length, 1); // exactly one job_run; the shared wrapper also exports its trace
+      assertEquals(c.calls.filter((x) => !x.url.endsWith("/i/v0/e/")).map((x) => x.url).sort(), [
+        "https://us.i.posthog.com/i/v1/logs",
+        "https://us.i.posthog.com/i/v1/traces",
+      ]); // the two OTLP channels use FR-SET-007 default host; no scrape or metrics export
       const sent = events(c);
       assertEquals(sent.length, 1);
       assertEquals(sent[0].body.properties.status, 'skipped');
