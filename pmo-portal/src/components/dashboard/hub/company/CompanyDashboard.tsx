@@ -566,7 +566,7 @@ export function CompanyDashboard({ role }: { role: Extract<Role, 'Executive' | '
           </DashboardGrid>
         )}
         {finance && <BudgetReviewCard rows={budgetRows} pending={budgetReview.isPending} error={budgetReview.isError} retry={() => void budgetReview.refetch()} />}
-        <WorkInHandSummary testId="dashboard-work-in-hand" />
+        <WorkInHandSummary compactFor={orgCurrency} testId="dashboard-work-in-hand" />
         <WorkOrdersTile />
         <Analysis title={t('home.analysis', 'Analysis')}>{analysis}</Analysis>
       </Stack>

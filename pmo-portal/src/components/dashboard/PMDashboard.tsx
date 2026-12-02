@@ -245,7 +245,7 @@ export const PMDashboard: React.FC = () => {
             {/* Read after My projects (and drawn there on a phone); on a wide screen it sits beside Waits on you. */}
             <GridCell span="quarter" row={1} end fill>{contractRow}</GridCell>
             {/* Work in hand and work orders share one row and end together. */}
-            <GridCell ref={workInHandRef} span="half" fill><WorkInHandSummary testId="dashboard-work-in-hand" enabled={workInHandNear} /></GridCell>
+            <GridCell ref={workInHandRef} span="half" fill><WorkInHandSummary compactFor={orgCurrency} testId="dashboard-work-in-hand" enabled={workInHandNear} /></GridCell>
             <GridCell ref={workOrdersRef} span="half" fill><WorkOrdersTile enabled={workOrdersNear} /></GridCell>
             <GridCell>
               <Card>
@@ -270,7 +270,7 @@ export const PMDashboard: React.FC = () => {
         {waitsEl}
         {projectsEl}
         <DashboardGrid><GridCell span="quarter">{contractRow}</GridCell></DashboardGrid>
-        <HomeSection>{(enabled) => <WorkInHandSummary testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection>
+        <HomeSection>{(enabled) => <WorkInHandSummary compactFor={orgCurrency} testId="dashboard-work-in-hand" enabled={enabled} />}</HomeSection>
         <HomeSection>{(enabled) => <WorkOrdersTile enabled={enabled} />}</HomeSection>
       </Stack>
     </FigureScope>
