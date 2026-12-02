@@ -37,6 +37,10 @@ per-branch heavy-proof queues and per-branch PR queues. Acceptance requirements 
    production actions, conflicting resource ownership and explicit safety stops retain their
    gates. This workflow does not override an existing pause or authorize retrying a blocked action.
 
+7. **A guard merges first.** A guard or ratchet is the first merge of a round, before feature branches
+   are cut. One that arrives mid-round lands with a baseline taken from the integration branch's head,
+   so in-flight work is counted, not refused. Only the integration writer refreshes a baseline (#3341).
+
 Every coordinator brief and takeover includes this section's path and a compact execution table:
 `batch/ref | sole writer | ready slices | check + runner + executor | evidence/result | next action`.
 For database branches, include `scripts/check-schema-registrations.sh` against the reset local schema in the brief.
