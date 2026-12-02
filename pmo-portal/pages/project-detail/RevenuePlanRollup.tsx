@@ -25,7 +25,7 @@ const RevenuePlanRollup: React.FC<Props> = ({ projectId }) => {
 const RollupInner: React.FC<Props> = ({ projectId }) => {
   const { t } = useTranslation('workOrderRevenuePlan');
   const canView = usePermission()('view', 'workOrderRevenuePlan');
-  const settings = useRevenuePlanSettings();
+  const settings = useRevenuePlanSettings(canView);
   const on = canView && settings.data?.enabled === true;
   const q = useProjectRevenuePlan(projectId, on);
   if (!on) return null;

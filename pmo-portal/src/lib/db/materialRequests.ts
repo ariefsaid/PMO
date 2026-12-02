@@ -369,7 +369,13 @@ export async function getMaterialRequest(id: string): Promise<MaterialRequestDet
 export async function listWaitingForMe(): Promise<WaitingStep[]> {
   const { data, error } = await supabase.rpc('mrq_waiting_for_me');
   if (error) fail(error);
-  return (data ?? [])
+  return toWaitingSteps(data ?? []);
+}
+
+type WaitingStepRow = { request_id: string; step_position: number; role: string; job_role?: string | null; label: string; acting_for: string | null; submitted_at: string };
+/** The rows of `mrq_waiting_for_me()` as the screen holds them, oldest first (also what the Approvals inbox reads once for every kind). */
+export function toWaitingSteps(data: WaitingStepRow[]): WaitingStep[] {
+  return data
     .map((w) => ({
       requestId: w.request_id, stepPosition: w.step_position, role: w.role as Role, jobRole: w.job_role ?? null, label: w.label,
       actingFor: w.acting_for, submittedAt: w.submitted_at,

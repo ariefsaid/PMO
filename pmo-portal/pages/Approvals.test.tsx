@@ -290,8 +290,15 @@ describe('Approvals page states', () => {
 
   it('PERF-APPR-1: the queue reads only Requested procurements, not the whole org list', () => {
     renderPage('procurement');
-    expect(procurementReads).toHaveBeenCalledWith({ status: 'Requested' });
+    expect(procurementReads).toHaveBeenCalledWith({ status: 'Requested', enabled: true });
     expect(procurementReads).not.toHaveBeenCalledWith(undefined);
+  });
+
+  it('keeps the procurement queue idle for an Engineer who cannot decide it', () => {
+    authState.role = 'Engineer';
+    renderPage('all');
+    expect(procurementReads).not.toHaveBeenCalledWith({ status: 'Requested' });
+    expect(procurementReads).toHaveBeenCalledWith({ status: 'Requested', enabled: false });
   });
 
   it('AC-904: Approvals page renders approvals-loading skeleton while pending, approvals-empty when no submitted sheets, error + Retry that re-runs the query (NFR-TS-UI-001)', () => {

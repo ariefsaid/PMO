@@ -245,6 +245,7 @@
         "errors": {
           "claimWithdrawn": "Tagihan ini telah ditarik. Invoice-nya tidak dapat diterbitkan.",
           "stagesIncomplete": "Selesaikan semua tahap penagihan klaim ini sebelum menerbitkan invoice-nya.",
+          "stagesIncompleteNamed": "Selesaikan tahap penagihan berikut sebelum menerbitkan invoice: {{stages}}.",
           "alreadyInvoiced": "Tagihan ini sudah memiliki invoice.",
           "erpRaiseInFlight": "Invoice untuk tagihan ini masih diterbitkan di ERP. Tunggu sampai selesai.",
           "noClient": "Proyek ini belum punya klien untuk ditagih. Atur klien proyek terlebih dahulu.",
@@ -427,6 +428,8 @@
           "noFile": "Dokumen ini belum memiliki berkas.",
           "otherProject": "Dokumen harus milik proyek ini.",
           "generic": "Tahap tidak dapat disimpan. Coba lagi.",
+          "role": "Peran Anda tidak dapat mencatat tahap ini.",
+          "notFound": "Tahap ini sudah tidak ada. Muat ulang halaman.",
           "alreadySkipped": "Tahap ini sudah ditandai tidak diperlukan.",
           "notSkippable": "Tahap ini tidak dapat ditandai tidak diperlukan.",
           "skipReason": "Berikan alasan 3 sampai 500 karakter."
@@ -1348,12 +1351,21 @@
         "moved": "Tugas dipindahkan"
       },
       "addGrouping": "Tambah grup",
-      "groupBy": { "label": "Kelompokkan menurut", "phase": "Menurut fase", "workOrder": "Menurut perintah kerja" },
+      "groupBy": {
+        "label": "Kelompokkan menurut",
+        "phase": "Menurut fase",
+        "workOrder": "Menurut perintah kerja"
+      },
       "noWorkOrder": "Tanpa perintah kerja",
       "groupDue": "Tenggat {{date}}",
       "groupStarts": "Mulai {{date}}",
       "newTaskGroup": "Grup tugas",
-      "newPhase": "Fase"
+      "newPhase": "Fase",
+      "create": "Buat",
+      "createNewTask": "Buat tugas baru",
+      "createFromTemplate": "Buat dari templat",
+      "createOptions": "Pilihan buat",
+      "createTask": "Buat tugas"
     },
     "workOrders": {
       "acceptanceAge": "Hari sejak BAST, belum ditagih: {{days}}",
@@ -1496,9 +1508,16 @@
       "noProjects": "Belum ada proyek untuk ditambahi $t(common:terms.clientWorkOrder).",
       "project": "Proyek",
       "projectPlaceholder": "Pilih proyek",
-      "useProjectBasis": "Pakai dasar pajak proyek",
-      "overrideBasis": "Pakai dasar pajak lain untuk order ini",
-      "basisFromProject": "Dari proyek."
+      "calculatedTax": "Pajak: {{currency}} {{amount}}",
+      "setupMissing": "Pajak proyek belum diatur. Minta Finance, Executive, atau Admin untuk mengaturnya.",
+      "openTaxSetup": "Buka pengaturan pajak proyek (tab baru)",
+      "chooseProjectTax": "Pilih proyek untuk melihat pengaturan pajaknya.",
+      "refreshTax": "Muat ulang pajak proyek",
+      "refreshingTax": "Memuat ulang pajak proyek…",
+      "refreshTaxFailed": "Pajak proyek gagal dimuat ulang. Coba lagi.",
+      "taxTreatment": "Perlakuan pajak",
+      "overrideBasis": "Gunakan dasar pajak berbeda untuk SPK ini",
+      "useProjectBasis": "Gunakan dasar pajak proyek"
     }
   },
   "common": {

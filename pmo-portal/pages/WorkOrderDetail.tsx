@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ConfirmDialog, ListState, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, Tabs, tabId, tabPanelId, useToast } from '@/src/components/ui';
+import { ConfirmDialog, ListState, RecordHeader, RecordSection, RecordStack, SelectField, StatusPill, Tabs, WhenNearViewport, tabId, tabPanelId, useToast } from '@/src/components/ui';
 import { withTabSwitchNavState } from '@/src/lib/tabSwitchNav';
 import { useAuth } from '@/src/auth/useAuth';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -11,13 +11,12 @@ import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
-import { useProject } from '@/src/hooks/useProjects';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
 import { useCostDisciplines, useWorkOrderCostLines, useWorkOrderCostMoney, useWorkOrderCostLinks, useWorkOrderTimesheetLabels } from '@/src/hooks/useWorkOrderCosts';
 import { useProjectPlanVsActual } from '@/src/hooks/useWorkOrderPlanVsActual';
-import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, useWorkOrderIssues, useWorkOrderOpenTasks } from '@/src/hooks/useWorkOrderRecord';
+import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq, useWorkOrderClaimDocuments, useWorkOrderIssues, useWorkOrderOpenTasks, workOrderIssuesQuery, workOrderOpenTasksQuery } from '@/src/hooks/useWorkOrderRecord';
 import { useOperationalWaitingRoute, operationalWaitingForText } from '@/src/hooks/useOperationalWaitingRoute';
 import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
@@ -26,6 +25,7 @@ import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
 import { WorkOrderSupplyWarning } from '@/src/components/SupplyRiskWarning';
 import { ScopeSection } from './work-order-detail/ScopeSection';
 import { CostSection } from './work-order-detail/CostSection';
+import { DoneNotClaimedSection } from './work-order-detail/DoneNotClaimedSection';
 import { BillingSection } from './work-order-detail/BillingSection';
 import { PlanVsActualSection } from './work-order-detail/PlanVsActualSection';
 import { RevenuePlanGate } from './work-order-detail/RevenuePlanGate';
@@ -111,10 +111,12 @@ const WorkOrderDetail: React.FC = () => {
   const issueWaiting = useOperationalWaitingRoute('work_order_issue', id, issueWaitingApplies);
   const { label: roleLabel } = useRoleOptions();
   const projectId = wo.data?.project_id ?? '';
-  const project = useProject(projectId || undefined);
+  // #3249: the project's own facts (its name, manager and client) ride the record read; there is no second project read.
+  const project = wo.data?.project ?? null;
   const issuesOn = useFeature('incidents');
-  const issues = useWorkOrderIssues(id, issuesOn);
-  const openTasks = useWorkOrderOpenTasks(id);
+  // #3249: the tab's count comes from the record read, so the lists start only when the Issues tab shows.
+  const issues = useWorkOrderIssues(id, issuesOn && area === 'issues');
+  const openTasks = useWorkOrderOpenTasks(id, area === 'issues');
   const allocations = useWorkOrderAllocations(id);
   const claimDocs = useWorkOrderClaimDocuments(id, area === 'documents');
   // #3063: this order's own contract lines, read through its allocation join — never the project's whole BoQ.
@@ -220,10 +222,16 @@ const WorkOrderDetail: React.FC = () => {
       void qc.prefetchQuery(workOrderBillingQuery(orgId, projectId));
       void qc.prefetchQuery(workOrderBilledMonthsQuery(orgId, row.id));
     } else if (next === 'checks') void qc.prefetchQuery(workOrderStepsQuery(orgId, row.id));
+    // #3249: the Issues tab's count rides the record read; hovering the tab starts its two lists so opening it is instant.
+    else if (next === 'issues') {
+      if (issuesOn) void qc.prefetchQuery(workOrderIssuesQuery(orgId, row.id));
+      void qc.prefetchQuery(workOrderOpenTasksQuery(orgId, row.id));
+    }
   };
   const setArea = (next: Area) => navigate({ hash: `wo-${next}` }, { replace: true, state: withTabSwitchNavState(location.state) });
-  // What is open on it, counted where both reads have landed: the tab says how many before it is opened.
-  const openCount = openTasks.data && (!issuesOn || issues.data) ? openTasks.data.length + (issuesOn ? issues.data?.length ?? 0 : 0) : null;
+  // What is open on it, from the counts the record read carries (#3249): the tab says how many before it is opened, and
+  // opening it reads only the lists themselves.
+  const openCount = row.counts.openTasks + (issuesOn ? row.counts.openIssues : 0);
   const tabItems = areas.map((key) => ({ value: key, label: areaLabels[key], count: key === 'issues' && openCount ? openCount : null, countPresentation: 'inline' as const }));
   const areasLabel = t('pageIndex.label', 'Sections of this work order');
   return (
@@ -233,14 +241,14 @@ const WorkOrderDetail: React.FC = () => {
         status={<StatusPill record="workOrder" state={row.status} />}
         meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>{row.title}</span>
-          <WorkOrderAheadBadge workOrderId={row.id} href={`/projects/${row.project_id}/work-orders`} />
+          <WorkOrderAheadBadge workOrderId={row.id} alertCount={row.counts.materialAlerts} href={`/projects/${row.project_id}/work-orders`} />
           {row.client_po_number && <span>{t('clientPo', 'Client PO {{po}}', { po: row.client_po_number })}</span>}
         </span>}
         primaryAction={decision.primaryAction}
         menuItems={decision.menuItems.length > 0 ? decision.menuItems : undefined}
         stats={[
-          { label: t('project', 'Project'), title: project.data?.name, secondaryOnMobile: true, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project.data?.name ?? '—'}</Link> },
-          { label: t('client', 'Client'), secondaryOnMobile: true, value: project.data?.client?.name ?? '—' },
+          { label: t('project', 'Project'), title: project?.name, secondaryOnMobile: true, value: <Link className="underline" to={`/projects/${row.project_id}`}>{project?.name ?? '—'}</Link> },
+          { label: t('client', 'Client'), secondaryOnMobile: true, value: project?.client?.name ?? '—' },
           { label: t('orderValue', 'Order value'), value: <span className="tabular-nums" data-testid="wo-order-value">{formatTableMoney(row.order_value ?? 0, row.currency ?? '') ?? '—'}</span> },
           // How far it has got, value-weighted over its contract lines (the scope area lists each line).
           ...(progress?.overallPercent != null ? [{ label: t('complete', 'Complete'), value: <span className="tabular-nums" data-testid="wo-complete">{`${formatNumberExact(Math.round(progress.overallPercent * 10) / 10)}%`}</span> }] : []),
@@ -264,7 +272,7 @@ const WorkOrderDetail: React.FC = () => {
         <p data-testid="wo-cancel-reason" className="text-control text-foreground">{t('decision.cancelledBecause', 'Cancelled because: {{reason}}', { reason: row.cancel_reason })}</p>
       )}
       {decision.dialogs}
-      {area !== 'documents' && <SafetyTodayLink workOrderId={row.id} projectId={row.project_id} status={row.status} />}
+      {area !== 'documents' && <SafetyTodayLink workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />}
       {/* #3063: a page for one order reads only its own rows; the project lists share one project read. */}
       <WorkOrderSupplyWarning workOrderId={row.id} projectId={row.project_id} ownRow />
       {row.status === 'Draft' && <WorkOrderChecksSection workOrderId={row.id} projectId={row.project_id} />}
@@ -284,16 +292,18 @@ const WorkOrderDetail: React.FC = () => {
       </div>
       <div role="tabpanel" id={tabPanelId('wo', area)} aria-labelledby={tabId('wo', area)} data-testid={`wo-area-${area}`} className="pt-4 md:pt-6">
         <AreaNotes notes={notes} />
-        <RecordStack>
+        <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
           {area === 'scope' && <>
             <SiteCheckpointFlag workOrderId={row.id} />
-            <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project.data?.project_manager_id ?? null} status={row.status} />
-            <SiteLocationSection workOrderId={row.id} projectId={row.project_id} />
+            <WorkOrderCheckpoints workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
+            <SiteLocationSection workOrderId={row.id} projectId={row.project_id} siteWarehouseId={row.site_warehouse_id ?? null} />
             <ScopeSection projectId={row.project_id} progress={progress} isPending={allocations.isPending || boq.isPending || bastList.isPending} isError={allocations.isError || boq.isError || bastList.isError}
-              onRetry={() => { void allocations.refetch(); void boq.refetch(); void bastList.refetch(); }} />
-            <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
-            <WorkOrderCrewLink workOrderId={row.id} />
-            <SiteReportsSection workOrderId={row.id} />
+              onRetry={() => { void allocations.refetch(); void bastList.refetch(); }} />
+            <WhenNearViewport rootMargin="0px">
+              <SectionsSection workOrder={{ id: row.id, project_id: row.project_id, status: row.status, currency: row.currency }} />
+            </WhenNearViewport>
+            <WhenNearViewport rootMargin="0px"><WorkOrderCrewLink workOrderId={row.id} /></WhenNearViewport>
+            <WhenNearViewport rootMargin="0px"><SiteReportsSection workOrderId={row.id} /></WhenNearViewport>
           </>}
           {area === 'cost' && <>
             {/* Is it costing what we planned? first; the records behind the actual follow. */}
@@ -314,6 +324,8 @@ const WorkOrderDetail: React.FC = () => {
                 canConfirm: (a) => row.status === 'Issued' && may('confirm', 'workOrderAcceptance', { currentUserId: currentUser?.id ?? null, record: { status: a.status, prepared_by: a.prepared_by } }),
                 onConfirm: (a) => setConfirmFor({ acceptance: a, error: null }),
               }} />
+            {/* #3130: what this work order can still claim, beside what it invoiced. */}
+            {canBilling && <DoneNotClaimedSection projectId={row.project_id} workOrderId={row.id} />}
             {confirmFor && (
               <ConfirmDialog
                 open
@@ -340,7 +352,7 @@ const WorkOrderDetail: React.FC = () => {
             )}
             <BillingStepsSection workOrderId={row.id} projectId={row.project_id} status={row.status} />
             {may('view', 'surveyRecord') && <SurveySection workOrderId={row.id} projectId={row.project_id} status={row.status}
-              projectManagerId={project.data?.project_manager_id ?? null} lines={surveyLines} />}
+              projectManagerId={project?.project_manager_id ?? null} lines={surveyLines} />}
             {may('view', 'quantityChange') && <QuantityChangesSection workOrderId={row.id} projectId={row.project_id} status={row.status} />}
           </>}
           {area === 'material' && <>
@@ -352,7 +364,7 @@ const WorkOrderDetail: React.FC = () => {
                 <WorkOrderStockBalance workOrderId={row.id} currency={row.currency} />
               </RecordSection>
             )}
-            {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project.data} />}
+            {stockOn && <ConsumablePlanSection workOrderId={row.id} workOrderStatus={row.status} project={project} />}
             {may('view', 'clientRequisition') && <ClientMaterialSection workOrderId={row.id} projectId={row.project_id} workOrderStatus={row.status} allocationOptions={allocationOptions} />}
           </>}
           {area === 'checks' && <>
@@ -373,7 +385,7 @@ const WorkOrderDetail: React.FC = () => {
               isError={docs.isError || bastList.isError || claimDocs.isError}
               onRetry={() => { void docs.refetch(); void bastList.refetch(); void claimDocs.refetch(); }}
             />
-            <SafetySection workOrderId={row.id} projectId={row.project_id} status={row.status} />
+            <SafetySection workOrderId={row.id} projectManagerId={project?.project_manager_id ?? null} status={row.status} />
           </>}
           {area === 'issues' && <>
             {issuesOn && <IssuesSection issues={issues.data ?? []} isPending={issues.isPending} isError={issues.isError} onRetry={() => void issues.refetch()} />}

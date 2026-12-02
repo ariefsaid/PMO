@@ -1,0 +1,4 @@
+# #3194 task templates: authenticated RPCs, each re-asserting light, org, active membership and role in its body; 2920/2921 pgTAP.
+set_task_template  # set_task_template(uuid,jsonb): Administration › Task templates, save (Admin only)
+archive_task_template  # archive_task_template(uuid): Administration › Task templates, archive (Admin only)
+apply_task_template  # apply_task_template(uuid,uuid): project Tasks tab › Create › Create from template (managers, planner)

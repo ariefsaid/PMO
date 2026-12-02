@@ -23,7 +23,7 @@ insert into profiles (id, org_id, full_name, email, role, status) values
 insert into projects (id, org_id, name, status, currency, project_manager_id) values
   ('29390000-0000-0000-0000-0000000000c1', '29390000-0000-0000-0000-0000000000a1', 'TP Project', 'Ongoing Project', 'USD', '29390000-0000-0000-0000-0000000000b1');
 insert into tasks (id, org_id, project_id, name, status) values
-  ('29390000-0000-0000-0000-0000000000d1', '29390000-0000-0000-0000-0000000000a1', '29390000-0000-0000-0000-0000000000c1', 'TP task', 'Todo');
+  ('29390000-0000-0000-0000-0000000000d1', '29390000-0000-0000-0000-0000000000a1', '29390000-0000-0000-0000-0000000000c1', 'TP task', 'To Do');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"29390000-0000-0000-0000-0000000000b1","role":"authenticated"}';

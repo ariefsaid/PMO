@@ -60,6 +60,8 @@ begin
   execute 'set local role authenticated';
 end $$;
 select set_config('woh.day', (current_date - 30)::text, true);
+-- The org's own tomorrow (Asia/Jakarta), never the server's: from 17:00 UTC the server's tomorrow is the org's today.
+select set_config('woh.tomorrow', (public.stock_org_today('29030000-0000-0000-0000-000000000001') + 1)::text, true);
 
 -- AC-OPB-010: every role but an active Admin is refused, and nothing is written.
 select pg_temp.as_user('29030000-0000-0000-0000-0000000000a2');
@@ -97,7 +99,7 @@ select throws_ok($$select public.load_work_order_history('29030000-0000-0000-000
   'P0001', 'a past record carries totals only: import the finished work order without contract lines', 'AC-OPB-013 a work order with contract lines is refused');
 select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000035', current_setting('woh.day')::date, 1)$$,
   'P0001', 'this work order already has acceptances, claims or invoices in PMO', 'AC-OPB-013 a work order already billed in PMO is refused (counted once)');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_date + 1, 1)$$,
+select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_setting('woh.tomorrow')::date, 1)$$,
   '23514', null, 'AC-OPB-013 a finish date in the future is refused');
 select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', null, 1)$$,
   '23514', null, 'AC-OPB-013 a missing finish date is refused');
@@ -156,80 +158,6 @@ reset role;
 select pg_temp.as_user('29030000-0000-0000-0000-0000000000a4');
 select is((select count(*)::int from public.work_order_history_report()), 3, 'AC-OPB-015 an Executive reads every past record in the report');
 select is((select count(*)::int from public.work_order_history), 3, 'AC-OPB-015 an Executive reads every past record in the table');
-reset role;
-select pg_temp.as_user('29030000-0000-0000-0000-0000000000a5');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_setting('woh.day')::date, 60000)$$,
-  '42501', null, 'AC-OPB-010 an Engineer cannot load');
-reset role;
-select pg_temp.as_user('29030000-0000-0000-0000-0000000000a6');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_setting('woh.day')::date, 60000)$$,
-  '42501', null, 'AC-OPB-010 a disabled Admin cannot load');
-reset role;
-select pg_temp.as_user('29030000-0000-0000-0000-0000000000b1');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_setting('woh.day')::date, 60000)$$,
-  'P0002', 'work order not found', 'AC-OPB-010 another organisation''s Admin cannot load onto this work order');
-reset role;
-select is((select count(*)::int from work_order_history), 0, 'AC-OPB-010 no refused load wrote a record');
-select is((select status::text from work_orders where id = '29030000-0000-0000-0000-000000000031'), 'Draft', 'AC-OPB-010 the work order is still Draft');
-
--- AC-OPB-013: refusals for the Admin.
-select pg_temp.as_user('29030000-0000-0000-0000-0000000000a1');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000033', current_setting('woh.day')::date, 1)$$,
-  'P0001', null, 'AC-OPB-013 a running (Issued) work order is refused: it takes an opening balance');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000034', current_setting('woh.day')::date, 1)$$,
-  'P0001', 'a past record carries totals only: import the finished work order without contract lines', 'AC-OPB-013 a work order with contract lines is refused');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000035', current_setting('woh.day')::date, 1)$$,
-  'P0001', 'this work order already has acceptances, claims or invoices in PMO', 'AC-OPB-013 a work order already billed in PMO is refused (counted once)');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_date + 1, 1)$$,
-  '23514', null, 'AC-OPB-013 a finish date in the future is refused');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', null, 1)$$,
-  '23514', null, 'AC-OPB-013 a missing finish date is refused');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_setting('woh.day')::date, -1)$$,
-  '23514', null, 'AC-OPB-013 a negative cost is refused');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_setting('woh.day')::date, 1.005)$$,
-  '23514', null, 'AC-OPB-013 a cost with more than 2 decimals is refused');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_setting('woh.day')::date, null)$$,
-  '23514', null, 'AC-OPB-013 a missing cost is refused');
-
--- AC-OPB-011: the Admin loads two finished work orders.
-select lives_ok($$select set_config('woh.a', public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_setting('woh.day')::date, 60000, ' file row 4 ')::text, true)$$,
-  'AC-OPB-011 the Admin loads a finished work order''s past record');
-select lives_ok($$select set_config('woh.b', public.load_work_order_history('29030000-0000-0000-0000-000000000032', current_setting('woh.day')::date, 55000.50)::text, true)$$,
-  'AC-OPB-011 a second finished work order loads (cost above sales)');
-select lives_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000036', current_setting('woh.day')::date, 20000)$$,
-  'AC-OPB-011 a finished work order on another project loads');
-reset role;
-select is((select status::text from work_orders where id = '29030000-0000-0000-0000-000000000031'), 'Closed', 'AC-OPB-011 the work order is now Closed');
-select is((select (closed_at at time zone 'Asia/Jakarta')::date from work_orders where id = '29030000-0000-0000-0000-000000000031'), current_setting('woh.day')::date,
-  'AC-OPB-011 it closed on the finish date in the organisation''s calendar');
-select is((select sales_amount from work_order_history where id = current_setting('woh.a')::uuid), 100000.00::numeric, 'AC-OPB-011 sales is the net order value (tax taken out)');
-select is((select note from work_order_history where id = current_setting('woh.a')::uuid), 'file row 4', 'AC-OPB-011 the note is kept, trimmed');
-select is((select count(*)::int from audit_events where action = 'work_order_history.load' and entity_id = current_setting('woh.a')::uuid), 1, 'AC-OPB-011 the load is audited');
-select pg_temp.as_user('29030000-0000-0000-0000-0000000000a1');
-select throws_ok($$select public.load_work_order_history('29030000-0000-0000-0000-000000000031', current_setting('woh.day')::date, 1)$$,
-  'P0001', null, 'AC-OPB-013 a second past record on the same work order is refused');
-
--- AC-OPB-012: sales count once as invoiced; nothing left to invoice; no stock, ledger, claim or invoice row.
-select is((select invoiced from work_order_billing where work_order_id = '29030000-0000-0000-0000-000000000031'), 100000.00::numeric, 'AC-OPB-012 the sales count as invoiced once');
-select is((select remaining from work_order_billing where work_order_id = '29030000-0000-0000-0000-000000000031'), 0::numeric, 'AC-OPB-012 nothing remains to invoice');
-select is((select count(*)::int from jsonb_array_elements(public.get_unbilled_work_orders(50)->'rows') r
-            where r->>'work_order_id' in ('29030000-0000-0000-0000-000000000031', '29030000-0000-0000-0000-000000000032')), 0,
-  'AC-OPB-012 a finished past record is never listed as still to invoice');
-reset role;
-select is((select count(*)::int from progress_claims where work_order_id in ('29030000-0000-0000-0000-000000000031', '29030000-0000-0000-0000-000000000032'))
-        + (select count(*)::int from sales_invoices where work_order_id in ('29030000-0000-0000-0000-000000000031', '29030000-0000-0000-0000-000000000032'))
-        + (select count(*)::int from stock_ledger where org_id = '29030000-0000-0000-0000-000000000001'), 0,
-  'AC-OPB-012 no claim, invoice or stock ledger row is written');
-
--- AC-OPB-015: the report, sales against cost.
-select pg_temp.as_user('29030000-0000-0000-0000-0000000000a2');
-select is((select count(*)::int from public.work_order_history_report()), 3, 'AC-OPB-015 Finance reads every past record');
-select is((select margin from public.work_order_history_report() where label = 'SPK-001'), 40000.00::numeric, 'AC-OPB-015 margin is sales less cost');
-select is((select margin from public.work_order_history_report() where label = 'SPK-002'), -5000.50::numeric, 'AC-OPB-015 a loss shows as a negative margin');
-select is((select loaded_by_name from public.work_order_history_report() where label = 'SPK-001'), 'WOH Admin', 'AC-OPB-015 who loaded is returned');
-reset role;
-select pg_temp.as_user('29030000-0000-0000-0000-0000000000a3');
-select throws_ok($$select * from public.work_order_history_report()$$, '42501', 'only Admin and Finance read the past records', 'AC-OPB-015 the Project Manager cannot read the report');
 reset role;
 select pg_temp.as_user('29030000-0000-0000-0000-0000000000a5');
 select is((select count(*)::int from public.work_order_history), 0, 'AC-OPB-015 an Engineer reads no past-record money');

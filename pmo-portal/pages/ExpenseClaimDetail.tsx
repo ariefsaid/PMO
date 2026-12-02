@@ -9,12 +9,12 @@ import { BackBar } from '@/src/components/shell';
 import { useNearOrIdle } from '@/src/hooks/useNearViewport';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
-import { usePermission } from '@/src/auth/usePermission';
+import { usePermission, useBuiltInRoleKey } from '@/src/auth/usePermission';
 import {
   useExpenseAdvanceOutstanding, useExpenseClaim, useExpenseClaimLines, useExpenseClaimMutations, useExpenseClaimRoute,
 } from '@/src/hooks/useExpenseClaims';
 import { availableExpenseActions, settlementPreview } from '@/src/lib/expenses/expenseRules';
-import { approvalRouteNote } from '@/src/lib/procurement/approvalRoute';
+import { approvalRouteNote, approverName } from '@/src/lib/procurement/approvalRoute';
 import { budgetCategoryLabel } from '@/src/lib/i18n/budgetCategoryLabel';
 import { formatCurrency, formatDay } from '@/src/lib/format';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
@@ -41,6 +41,7 @@ const ExpenseClaimDetail: React.FC = () => {
   const navigate = useNavigate();
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
+  const builtInRoleKey = useBuiltInRoleKey();
   const may = usePermission();
   const query = useExpenseClaim(claimId);
   const claim = query.data ?? null;
@@ -80,6 +81,7 @@ const ExpenseClaimDetail: React.FC = () => {
     claim, userId, realRole, route, advanceOutstanding: claim.kind === 'advance' ? outstanding : null,
     // DD-IMP-7: the float's custodian (null when this float is not visible to the viewer: the ordinary rule shows, the RPC decides).
     floatCustodianId: claim.imprest_float_id ? claim.float?.custodian_id ?? null : null,
+    builtInRoleKey,
   });
   const actions = allActions;
   const canEdit = may('edit', 'expenseClaim', { currentUserId: userId, record: { claimant_id: claim.claimant_id, status: claim.status } });
@@ -102,7 +104,7 @@ const ExpenseClaimDetail: React.FC = () => {
   // The record's one finding, under the title: where the claim is and who has it next (from fields and the route the page already reads).
   const lineCount = linesQuery.data?.length ?? 0;
   const approverNames = route && route.route !== 'admin' && route.approvers.length > 0
-    ? route.approvers.map((a) => a.fullName).join(t('expenseClaims:detail.statusLine.joiner', ' or ')) : null;
+    ? route.approvers.map((a) => approverName(a, t)).join(t('expenseClaims:detail.statusLine.joiner', ' or ')) : null;
   const statusLine = claim.status === 'Draft' && !hasReturnDetails
     ? (claim.kind === 'claim' ? t('expenseClaims:detail.statusLine.draft', { defaultValue: 'Not sent yet · {{count}} lines', count: lineCount }) : t('expenseClaims:detail.statusLine.draftAdvance', 'Not sent yet'))
     : claim.status === 'Submitted' && claim.submitted_at

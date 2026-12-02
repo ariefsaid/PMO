@@ -3,6 +3,8 @@ import { repositories } from '@/src/lib/repositories';
 import { useAuth } from '@/src/auth/useAuth';
 import { workOrderAcceptancesQuery } from '@/src/lib/routeQueries/useWorkOrderRecord';
 import type { PrepareWorkOrderAcceptanceInput, WorkOrderLineInput } from '@/src/lib/db/workOrderAcceptances';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { acceptancesOf } from '@/src/lib/approvals/inboxMappers';
 
 /**
  * The caller's own BAST waiting list key: real organisation AND real user, because the database read is
@@ -21,9 +23,10 @@ export function useAcceptancesAwaitingConfirmation(enabled: boolean) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
+  const queryFn = useInboxQueryFn(() => repositories.workOrderAcceptance.listAwaitingConfirmation(), acceptancesOf);
   return useQuery({
     queryKey: acceptancesAwaitingConfirmationKey(orgId, userId),
-    queryFn: () => repositories.workOrderAcceptance.listAwaitingConfirmation(),
+    queryFn,
     enabled: Boolean(orgId && userId) && enabled,
   });
 }
@@ -77,12 +80,15 @@ export function useWorkOrderAcceptanceMutations(projectId: string) {
     void qc.invalidateQueries({ queryKey: acceptancesAwaitingConfirmationKey(orgId, userId) });
   };
   const refreshAllocations = () => {
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
     void qc.invalidateQueries({ queryKey: ['work-order-lines', orgId] });
     void qc.invalidateQueries({ queryKey: ['billing-reconciliation', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['project-billing', orgId, projectId] });
   };
   const refreshClose = () => {
     void refreshAcceptances();
+    // Only a confirmed acceptance moves the Orders table's progress; a draft or a withdrawal does not.
+    void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
     void qc.invalidateQueries({ queryKey: ['project-billing', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['billing-reconciliation', orgId, projectId] });
     void qc.invalidateQueries({ queryKey: ['work-orders', orgId, projectId] });

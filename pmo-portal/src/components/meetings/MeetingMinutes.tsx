@@ -124,7 +124,7 @@ const MeetingMinutes = React.forwardRef<MeetingMinutesHandle, MeetingMinutesProp
         ) : (
           <div data-testid={canEdit ? 'minutes-editor' : 'minutes-readonly'}>
             <ActionItemsProvider blocks={savedBlocks}>
-              <Suspense fallback={<ListState variant="loading" rows={3} />}>
+              <Suspense fallback={<ListState variant="loading" rows={3} className="h-28 overflow-hidden" />}>
                 <MinutesEditor
                   key={meeting.id}
                   ref={editorRef}

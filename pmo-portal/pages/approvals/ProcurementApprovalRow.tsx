@@ -52,7 +52,7 @@ export const ProcurementApprovalPreview: React.FC<ProcurementApprovalPreviewProp
   const may = usePermission();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const detail = useProcurementDetail(row.id);
+  const detail = useProcurementDetail(row.id, { lean: true });
   const { transition } = useProcurementMutations(row.id);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);

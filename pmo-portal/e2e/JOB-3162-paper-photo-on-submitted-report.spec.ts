@@ -6,6 +6,7 @@
 import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
+import { orgDay } from './support/orgDay';
 
 test.setTimeout(120_000);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -25,7 +26,7 @@ test('JOB-3162 a quantity surveyor adds the paper-form photo to a sent report', 
       issued_at: new Date().toISOString(), order_value: 1000, tax_treatment: 'exclusive', tax_amount: 0, currency: 'USD',
     }).select('id').single()).id;
     reportId = need('report', await svc.from('daily_site_reports').insert({
-      org_id: ORG_ID, project_id: projectId, work_order_id: workOrderId, work_date: new Date().toISOString().slice(0, 10),
+      org_id: ORG_ID, project_id: projectId, work_order_id: workOrderId, work_date: await orgDay(),
       status: 'submitted', submitted_at: new Date().toISOString(), author_id: author.id,
     }).select('id').single()).id;
 

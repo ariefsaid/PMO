@@ -858,6 +858,11 @@
     "recallAction": "Tarik kembali",
     "recalledToast": "Transfer stok ditarik kembali",
     "receivedToast": "Penerimaan dicatat",
+    "recordCountAction": "Catat hitungan",
+    "countRecordedToast": "Hitungan dicatat",
+    "countOnlyNote": "Hitungan Anda dicatat. Penjaga gudang lokasi ini, atau orang yang dituju kiriman ini, yang menerimanya ke stok.",
+    "siteCountWaits": "Hitungan Anda sudah dicatat. Penjaga gudang yang menerima kiriman ini.",
+    "siteCounted": "Dihitung di lokasi oleh {{name}}, {{at}}: {{lines}}",
     "proofAddedToast": "Bukti dicatat",
     "senderWaits": "Anda yang mengirim transfer stok ini, jadi orang lain yang menghitungnya saat tiba. Transfer stok menunggu penerima.",
     "print": {

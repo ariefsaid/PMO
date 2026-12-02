@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
@@ -9,6 +9,8 @@ import type { IncomingPaymentRow, SalesInvoiceRow } from '@/src/lib/db/revenue';
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 
 const h = vi.hoisted(() => ({
+  // One array for every render, as the real hook's query data is: a fresh one reloads the customer picker mid-click.
+  customerOptions: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }],
   createPaymentMutate: vi.fn(async (_input: unknown): Promise<{ id: string }> => ({ id: 'ip-new' })),
   applyMutate: vi.fn(async (_input: unknown): Promise<string[]> => ['al-new']),
   unapplyMutate: vi.fn(async (_input: unknown): Promise<void> => undefined),
@@ -45,7 +47,7 @@ vi.mock('@/src/hooks/useRevenue', () => ({
   }),
 }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
-  useClientCompanyOptions: () => ({ data: [{ value: 'cust-1', label: 'Acme Energy', sub: 'Client' }] }),
+  useClientCompanyOptions: () => ({ data: h.customerOptions }),
   useInvoiceProjectOptions: () => ({ data: [] }),
 }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => (action: string, entity: string) => {
@@ -451,6 +453,16 @@ describe('Incoming Payments while PMO owns revenue (#784)', () => {
     expect(h.createPaymentMutate).toHaveBeenCalledWith(expect.objectContaining({
       salesInvoiceId: 'si-1', paidAmount: 610_000, receivedAmount: 610_000, date: TODAY(),
     }));
+  });
+
+  it('#3139 after a payment on a PMO invoice, the confirmation names the invoice and its new status', async () => {
+    h.invoices.data = [openInvoice];
+    h.invoices.refetch.mockResolvedValueOnce({ data: [{ ...openInvoice, status: 'Paid', erp_outstanding_amount: 0 }] });
+    const user = userEvent.setup();
+    renderPage();
+    await pickInvoice(user);
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith('Payment received. INV-2610070001 is now Paid.', undefined, 'success'));
   });
 
   it('AC-NAR-003 (DD-NAR-17) an amount above the balance is accepted and sent as entered', async () => {

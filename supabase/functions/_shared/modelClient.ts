@@ -50,11 +50,29 @@ export interface ModelUsage {
   reasoning_tokens?: number;
 }
 
+/**
+ * One FAILED transport attempt of a model call, in order (#1532 S1 retry observability,
+ * spec posthog-ai-retries-cost.spec.md FR-AIO-001). Present on `ModelResponse.attempts` only
+ * when at least one attempt failed before the successful one; the transport attaches the same
+ * list to its thrown error when every attempt failed. Numbers and stable codes only.
+ */
+export interface ModelAttempt {
+  ok: false;
+  /** HTTP status when the provider answered; absent on a network failure / timeout. */
+  httpStatus?: number;
+  /** Stable coarse token for grouping: RATE_LIMITED (429) · UPSTREAM_ERROR (5xx or other non-2xx) · NETWORK (no status). */
+  errorCode: 'RATE_LIMITED' | 'UPSTREAM_ERROR' | 'NETWORK';
+  /** Wall time of the failed attempt. */
+  latencyMs: number;
+}
+
 export interface ModelResponse {
   finish_reason: string;
   message: { role: 'assistant'; content: string | null; tool_calls?: ModelToolCall[] };
   usage?: ModelUsage;
   model: string;
+  /** Failed transport attempts that preceded the successful one, in order. Absent (never []) on a clean first-try call. */
+  attempts?: ModelAttempt[];
 }
 
 export interface ModelClient {

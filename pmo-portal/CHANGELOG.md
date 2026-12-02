@@ -10,6 +10,140 @@ Each released section pins the full deploy manifest (app sha · DB migration hig
 edge-function state) so "what's in production" is unambiguous. The DB schema version (migration
 high-water mark) moves independently of the product tag.
 
+## [0.49.0](https://github.com/ariefsaid/PMO/compare/v0.48.1...v0.49.0) (2026-12-02)
+
+
+### Features
+
+* **3291:** the HR officer marks a person as left ([66982eb](https://github.com/ariefsaid/PMO/commit/66982eb2862e659bea1eca558a1569184b9fdb02))
+* **analytics:** the route map names nav group, module, page type and section for every route ([#3277](https://github.com/ariefsaid/PMO/issues/3277), [#3088](https://github.com/ariefsaid/PMO/issues/3088), [#3182](https://github.com/ariefsaid/PMO/issues/3182)) ([f9deb6c](https://github.com/ariefsaid/PMO/commit/f9deb6ca684ab705db2b638dd36e6eef2f4107a0))
+* **analytics:** the route map speaks the measurement contract's vocabulary, and its tests carry the AC ids that own the behaviour ([#3300](https://github.com/ariefsaid/PMO/issues/3300), [#3277](https://github.com/ariefsaid/PMO/issues/3277), [#1201](https://github.com/ariefsaid/PMO/issues/1201)) ([c1a8d0d](https://github.com/ariefsaid/PMO/commit/c1a8d0d9eede75286f6f861c16a10773d802c38d))
+* **hr:** the HR Officer marks a person as left ([#3291](https://github.com/ariefsaid/PMO/issues/3291)) ([3ccc4bc](https://github.com/ariefsaid/PMO/commit/3ccc4bc0366e6da9c92cdbac5db2d0b157731723))
+* **posthog:** AI retries in one trace and explicit provider-cost handling ([#1532](https://github.com/ariefsaid/PMO/issues/1532) S1) ([c1f9811](https://github.com/ariefsaid/PMO/commit/c1f98118d43a9986a6005202d64b5cfe7cb7b6e0))
+* **posthog:** error ops round 2 — release/service grouping, alert definitions, drill packaging ([#1532](https://github.com/ariefsaid/PMO/issues/1532), [#3299](https://github.com/ariefsaid/PMO/issues/3299)) ([d6ab7c9](https://github.com/ariefsaid/PMO/commit/d6ab7c9dfc4d53a83acba3b236c3d7e2cfcec98e))
+* **telemetry:** server job outcomes and AI observability ([729b4bf](https://github.com/ariefsaid/PMO/commit/729b4bf98e47f52e88036509c17aad9f4fa014a6))
+
+
+### Bug Fixes
+
+* [#3152](https://github.com/ariefsaid/PMO/issues/3152) the add form says why its file was not stored when the destination is unknown; JOB-3127 and JOB-3152 role journeys ([239b9a4](https://github.com/ariefsaid/PMO/commit/239b9a4b4289f77ef0faa7043abf33e79d2a0e19))
+* **analytics:** address review findings on slow-open attribution ([520dd32](https://github.com/ariefsaid/PMO/commit/520dd32c11d195a71527a7ce65f4550fd403e4fa))
+* brace from the Q3 edit doubled ([3ffb201](https://github.com/ariefsaid/PMO/commit/3ffb2011c7269c820120fd63cabb83d4954872aa))
+* **e2e:** v0.49.0 release fixes — AC-DOC-020 poll, park AC-IMP-CYCLE-001 ([#3311](https://github.com/ariefsaid/PMO/issues/3311)) ([23f2e40](https://github.com/ariefsaid/PMO/commit/23f2e401b8babd4d61a466abd5d018476409c459))
+* **i18n:** complete safety partial-answer translation parity ([7f9c616](https://github.com/ariefsaid/PMO/commit/7f9c616645c04c5388d8e2e793a5030c168b5ecc))
+* JOB-3152 flips the m365 entitlement through the Operator RPC (the service client cannot write org_features) and restores the prior state exactly ([9907b1d](https://github.com/ariefsaid/PMO/commit/9907b1d99f40931c548f5d1f77ec8c3df154bc03))
+* **meetings:** reserve the Minutes editor height so Save cannot move under a click (AC-MTG-060) ([2523190](https://github.com/ariefsaid/PMO/commit/25231900626f18c83f52ec09b17caaad5f3dd004))
+* one dispatch for every document-file pick that refuses out loud (Q1), the add form awaits its attach before saying added (Q2), All yes answers sequentially with a pending state and one summary refusal (Q3) ([0fe726d](https://github.com/ariefsaid/PMO/commit/0fe726d8d74fd3cfc1cf19183cb680cbbbc37db0))
+* **posthog:** burned retries end at N, network attempts omit status, no zero-claims ([#1532](https://github.com/ariefsaid/PMO/issues/1532) S1) ([f6b9ae2](https://github.com/ariefsaid/PMO/commit/f6b9ae255a5351959df210023f5daac21227dfa7))
+* **posthog:** review findings on error-ops round 2 (REV-errors) ([0911705](https://github.com/ariefsaid/PMO/commit/09117058a48d2c6f18ccd19c7b7c2d02f7f2e3f3))
+* **procurement:** close More disclosure on import and prevent scroll on outside pointerdown (1201) ([06335f6](https://github.com/ariefsaid/PMO/commit/06335f6d106c8462fdd21057d3f482b252d37ce3))
+* **procurement:** the list query writer no longer drops a just-committed ?open= (1201) ([4529772](https://github.com/ariefsaid/PMO/commit/452977201d95096c4a9da5daded99ddb7dc34482))
+* **projects:** the Orders bundle asks the same rights its sections do, and its proof binds each guard ([#3249](https://github.com/ariefsaid/PMO/issues/3249)) ([c615747](https://github.com/ariefsaid/PMO/commit/c6157476cf0530ab5d5618b58e4f214a6cbc04af))
+* **pwa:** finish installing release before applying update ([c07e084](https://github.com/ariefsaid/PMO/commit/c07e084bfa18714ca3987bba28ae0b980149cfa1))
+* **telemetry:** address review findings on server telemetry (S-1..S-5, Q-4..Q-7) ([a113b79](https://github.com/ariefsaid/PMO/commit/a113b79f736dad16d7206d11a991e0f5195a565c))
+* **test:** distinguish incoming telemetry URLs from finance navigation ([0df4fe9](https://github.com/ariefsaid/PMO/commit/0df4fe95d088c8e11676dd7d782a2ae8df33edaa))
+* two release-run failures (update notice timing, lines dialog save) ([637fdac](https://github.com/ariefsaid/PMO/commit/637fdac7072f53cb41ccc4a87fa16ce73b11c4ea))
+* update notice never shows raw keys, and not when the waiting build is the running one ([5468f41](https://github.com/ariefsaid/PMO/commit/5468f41c3bfac305df6018bdf8bfd394dbb99b88)), closes [#3274](https://github.com/ariefsaid/PMO/issues/3274)
+* wait for allocation saves before closing lines ([26785e6](https://github.com/ariefsaid/PMO/commit/26785e614605f941713fb491165dc3d590ba9c31))
+* **work-orders:** a write shows in what the record page just saved — the location and the two tab counts ride the record read, so their writes refresh it ([#3249](https://github.com/ariefsaid/PMO/issues/3249), [#1201](https://github.com/ariefsaid/PMO/issues/1201)) ([72a549a](https://github.com/ariefsaid/PMO/commit/72a549a069bdceb4a95a387043b76ecc263b58f8))
+* **work-orders:** the record contract carries the project and counts, the badge forwards its count ([#3249](https://github.com/ariefsaid/PMO/issues/3249)) ([ea2911f](https://github.com/ariefsaid/PMO/commit/ea2911f62b48cbcd911681df2bccc53e75b7ba4f))
+
+
+### Performance
+
+* **administration:** load one section's panel per open ([#3243](https://github.com/ariefsaid/PMO/issues/3243)) ([8d66f58](https://github.com/ariefsaid/PMO/commit/8d66f58f2dc9b59ca322ad607d633605a9635bd3))
+* **administration:** start a section's panel beside the shell ([#3243](https://github.com/ariefsaid/PMO/issues/3243)) ([4a61834](https://github.com/ariefsaid/PMO/commit/4a6183452048ca70a36f6121aa21611ab5a9cfe2))
+* **analytics:** attribute a slow or failed page open to its reads and its release ([c8e26c4](https://github.com/ariefsaid/PMO/commit/c8e26c4728d12b5b42d175624842cfc83d9102c1))
+* **analytics:** name the page on route_first_data by the agreed hierarchy ([43f24b1](https://github.com/ariefsaid/PMO/commit/43f24b1213cfac0e00be1668e5df43da5ec79eaa))
+* **people:** page the People register instead of drawing all 3,220 people ([#3257](https://github.com/ariefsaid/PMO/issues/3257)) ([752c0b9](https://github.com/ariefsaid/PMO/commit/752c0b9d6ccc38e10f80e77e2dbea0ae632d1028))
+* **projects:** the orders bundle runs only where it replaces reads, so a plan-less role is never one read worse ([#3249](https://github.com/ariefsaid/PMO/issues/3249)) ([0970e8f](https://github.com/ariefsaid/PMO/commit/0970e8fa1e85328dc89f1bf279c5fcce296b0574))
+* **projects:** the orders panels cache the revenue answers a null plan already gave (off settings, no plan), so they ask twice for nothing ([#3249](https://github.com/ariefsaid/PMO/issues/3249)) ([e48be7e](https://github.com/ariefsaid/PMO/commit/e48be7e847a69bce50b2e4c95a9fae8dd5186e09))
+* **projects:** the orders panels read only for the caller their own panel reads for, and the money rows are skipped otherwise ([#3249](https://github.com/ariefsaid/PMO/issues/3249)) ([e39616a](https://github.com/ariefsaid/PMO/commit/e39616aff6757f95eaf1c439e5517714eb7547a8))
+* **projects:** the orders tab's money panels read once, from one caller-scoped function ([#3249](https://github.com/ariefsaid/PMO/issues/3249)) ([d3c5f7f](https://github.com/ariefsaid/PMO/commit/d3c5f7fe4c34d532143fbb3b0ef8842125e46f25))
+* **work-orders:** the record page reads its facts in one read, and the tab count rides it ([#3249](https://github.com/ariefsaid/PMO/issues/3249)) ([97fa227](https://github.com/ariefsaid/PMO/commit/97fa227388e9833ab910b5b6ffafd7f59d294b6f))
+* **work-orders:** type the record select explicitly, so the filters keep their names ([#3249](https://github.com/ariefsaid/PMO/issues/3249)) ([dcbc482](https://github.com/ariefsaid/PMO/commit/dcbc482057203d5e130d38b8eea7cd7e0cd17c76))
+
+
+### Refactors
+
+* **work-orders:** the site location comes from the record, so its own hook goes ([#3249](https://github.com/ariefsaid/PMO/issues/3249)) ([19e7a34](https://github.com/ariefsaid/PMO/commit/19e7a34478181b7b9dc29e7c782daf099e197452))
+
+## [0.48.1](https://github.com/ariefsaid/PMO/compare/v0.48.0...v0.48.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* a closed purchase timeline entry keeps the Attach control for a writer; its files and upload destination still read on first open ([2d2d9ca](https://github.com/ariefsaid/PMO/commit/2d2d9ca5f1845ba527ebe211e3d679aaed53dedb))
+* attribution card test claim type; harness role lookup by set instead of a role literal ([664dcb7](https://github.com/ariefsaid/PMO/commit/664dcb775d939347c6ab62d26c5f0104215873d3))
+* **deps:** react-router ^8.5.1, dependency update for published advisories ([e8a47cc](https://github.com/ariefsaid/PMO/commit/e8a47cc33da27e9b92e44f9185d8418927562c45))
+* **e2e:** release v0.49.0 reds, second run: hide-prices requester attaches through the enabled Attach control; read-budget walk gets 180 s for the People register ([#3257](https://github.com/ariefsaid/PMO/issues/3257)) ([38d9042](https://github.com/ariefsaid/PMO/commit/38d904266ce538056ad63c9d866730ec5496d7ad))
+* **e2e:** release v0.49.0 reds, third run: equipment journeys approve their own machine's week; payment channel list reads beside its on/off read ([#3243](https://github.com/ariefsaid/PMO/issues/3243)) ([f8be208](https://github.com/ariefsaid/PMO/commit/f8be208c3bc95839c57606110462ed1865d6ab23))
+* **e2e:** release v0.49.0 reds: IDR fixture pins the start-up org currency, task calendar test pins its month, rail walk gets the journey budget ([41ef45b](https://github.com/ariefsaid/PMO/commit/41ef45b2a3b779c809c53ec17e04671e5559d89c))
+* imprest repository shape lists the batch route read ([782aa36](https://github.com/ariefsaid/PMO/commit/782aa36dd0525b225a7fc7c677c13a6b8f5a6bca))
+* keeper skip asks the policy, and the draft-action test uses a draft that needs the keeper list ([d3057b3](https://github.com/ariefsaid/PMO/commit/d3057b301ef25740fc365d31ca8e61d3b16d3753))
+* mount contract billing and work-order actions on open ([b1bfa28](https://github.com/ariefsaid/PMO/commit/b1bfa282a7f3cc45eb10035c238847cb889bd10f))
+* project overview read is not re-sent after a failed navigation prefetch; browser specs stub the shell start-up read that now carries ownership and home projects ([582e2e6](https://github.com/ariefsaid/PMO/commit/582e2e6ab01e929866824979c48572d7497f6fb3))
+* **projects:** type the figures retry and statement catalogue arg, list the new task read, refresh Orders only on confirm ([b8b2dfe](https://github.com/ariefsaid/PMO/commit/b8b2dfec704fec9679092b0d7962fc1e2a66773d))
+* release-run fixes (equipment approvals, payment channel load) and a dependency update ([bb888d2](https://github.com/ariefsaid/PMO/commit/bb888d29d0ddec11335c1a628daf9a5b16347aba))
+* restore contract reconciliation navigation preload ([72486d9](https://github.com/ariefsaid/PMO/commit/72486d989f1a4d0897235968ccc172864c1b1c45))
+* revert the start-up change that renders screens before their translations are ready ([913bc88](https://github.com/ariefsaid/PMO/commit/913bc88a16b03aa005261026e6fa58852e743f92))
+* site report reads section choices only when it shows them (merge of two equivalent cuts) ([157d701](https://github.com/ariefsaid/PMO/commit/157d701a8eb52f89a24aade0de08e520d06a0334))
+* start guarded project statement catalogue before overview snapshot ([49895c5](https://github.com/ariefsaid/PMO/commit/49895c5700fb8ab96e7db8a37f3d2481cc7650ba))
+* the update notice reaches the first reopen after a release (AC-PWA-021) ([3938f1e](https://github.com/ariefsaid/PMO/commit/3938f1e65c69126c37ddb63fe320521d76878855))
+
+
+### Performance
+
+* a draft keeps the place of its action while the keeper list is read ([7c46961](https://github.com/ariefsaid/PMO/commit/7c4696179cdc1b874788207f0ba6d099844955bd))
+* an asset's and a person's record skip the type list and the vendor list they do not need ([93202a8](https://github.com/ariefsaid/PMO/commit/93202a8fb4a35596123735681ae08e0d8d223b0e))
+* approvals inbox also carries the failed ERP pushes strip ([2563c6f](https://github.com/ariefsaid/PMO/commit/2563c6fa1096c029c169bce884569c43fd27ea2e))
+* approvals inbox lists take a per-list result, real hooks tested, eligibility test on the inbox seam ([b732365](https://github.com/ariefsaid/PMO/commit/b7323653a85bfda13d33b75e40917fd7cc0ec15a))
+* approvals inbox polling keeps its narrow timesheet reads; a failed inbox request falls back to per-list reads; Executive re-open branch proven ([b4cd089](https://github.com/ariefsaid/PMO/commit/b4cd089210db0dd4d5396e5a732f5dc827193684))
+* approvals inbox read builds its typed result without a cast ([6f83657](https://github.com/ariefsaid/PMO/commit/6f836572c4f5b4b98e322f76321e1b19d2303b13))
+* approvals inbox result is dropped when the page is left ([a604cf9](https://github.com/ariefsaid/PMO/commit/a604cf9b75e5ca945cfb578dffee7f5685e07fe9))
+* approvals page lists read from one shared inbox request ([e1405e4](https://github.com/ariefsaid/PMO/commit/e1405e4732da9f40db108106a15a04a8efab774b))
+* approvals preview reads the purchase without route, ceiling and plan-context calls ([6f83b39](https://github.com/ariefsaid/PMO/commit/6f83b39598883b0630f6ef26e6add7dc0badaa2b))
+* below-the-fold sections start when near or once the browser is idle, so they are ready when the reader arrives ([60d94ad](https://github.com/ariefsaid/PMO/commit/60d94adc57960641f6ff541c25f0988e5b56d1c6))
+* contract tab shares its per-work-order reads (batch E) ([a20bf2d](https://github.com/ariefsaid/PMO/commit/a20bf2d3ce47d4990cd876eb72469e0b9c63be19))
+* document list reads its count only when more pages exist; item tag names ride the item list already read ([a1ce495](https://github.com/ariefsaid/PMO/commit/a1ce495619a83d3d9c6227c0834f23f217889dc6))
+* equipment asset record reads the organisation currency only for readers of the costing cards ([d90ac6a](https://github.com/ariefsaid/PMO/commit/d90ac6a41ccdc63ae8344137177562c3a1327892))
+* equipment screens read the machines' status once and count the register only past one page ([7d633cd](https://github.com/ariefsaid/PMO/commit/7d633cd3c691e2cfa5c377aa6e7018aa02d10e94))
+* expense claim page reads work orders and disciplines only when the claim names one ([5262e49](https://github.com/ariefsaid/PMO/commit/5262e49efa6a8d8ca7ff40c2514c88c5200d74fb))
+* fewer reads per page across shell, projects, approvals, finance, procurement and stock ([3ac0a6d](https://github.com/ariefsaid/PMO/commit/3ac0a6da0deb46fdd11d4d6640e54bcc387b2ea5))
+* finance page reads the setup-workflow setting only for logins that use it ([bd2ea8d](https://github.com/ariefsaid/PMO/commit/bd2ea8db787aac932fc864431ae326bd4a279df2))
+* finance page waiting list from one snapshot read; company home budget review from the snapshot it already holds ([b12388d](https://github.com/ariefsaid/PMO/commit/b12388dc7dad45aca2f3221cdc9c830ef77b96b9))
+* finance position reads only the vendor-invoiced purchases it turns into payables ([592736c](https://github.com/ariefsaid/PMO/commit/592736ced2fe6a4ed33b8099845f2d8f0ab92dde))
+* **material-requests:** request page reads source warehouses only for the person deciding the open step; read-count tests for list and create ([225f315](https://github.com/ariefsaid/PMO/commit/225f31542c320b00b88a8a389232ee2aa0c4269f))
+* never retry a read the database refused (401/403, 42501, PGRST301) ([c80b1e7](https://github.com/ariefsaid/PMO/commit/c80b1e79dec14e3f99b676378973c65611bc5306))
+* one invoice record no longer reads the people list that only names authors in the list rows ([be8db6c](https://github.com/ariefsaid/PMO/commit/be8db6cf02a2fed549907702c8a5f5a911786734))
+* payables, reports, receivables and claim record read less on open ([7e85642](https://github.com/ariefsaid/PMO/commit/7e85642bf945a15832009d28d6101e33d26dca00))
+* **procurement:** list, create and record pages start only what their first screen uses ([a882ebf](https://github.com/ariefsaid/PMO/commit/a882ebfb3f49a9467b99adb61e382fa2e787929b))
+* **procurement:** read-count test helpers split by kind; receipt-route test states who is not read for ([2ca5845](https://github.com/ariefsaid/PMO/commit/2ca5845eff8e193eb38e53b921eb452ca1cd8ce6))
+* **procurement:** record page asks the case-read answer only of roles it narrows; request page asks the reservation switch only when the request borrowed ([01d7c0b](https://github.com/ariefsaid/PMO/commit/01d7c0bb4a35d90be41597f0707c9788b1624c67))
+* **procurement:** record page starts only the reads its first screen uses ([000a5df](https://github.com/ariefsaid/PMO/commit/000a5dfcfed9559a084e774ce4c20c16c3d3df67))
+* progress certificates read the project list only for a role whose right depends on the project ([4d56157](https://github.com/ariefsaid/PMO/commit/4d56157bc3383af1ff57375e6d2da2004c652c5d))
+* Project Manager home takes projects and budget positions from the home snapshot instead of asking the same functions a second time ([8f51ad1](https://github.com/ariefsaid/PMO/commit/8f51ad1e70c230cc1688c5eca246f77c009c5a1b))
+* **projects:** read each task's source issue in the task tab read; skip revenue-plan settings read for roles that cannot view it ([b0e5a6a](https://github.com/ariefsaid/PMO/commit/b0e5a6aa6054ddb214c2cdd07f3e4efab5cab440))
+* **projects:** read exchange rates only for converted budget ratios ([38bbc9f](https://github.com/ariefsaid/PMO/commit/38bbc9fc432017685287ba569fc35f07e7f07cec))
+* **projects:** read task and order tables as caller-scoped rows ([26b5059](https://github.com/ariefsaid/PMO/commit/26b505961e27b1f737313f635c29592e0386b690))
+* **projects:** skip unused company options and use caller calendar helper ([306ad15](https://github.com/ariefsaid/PMO/commit/306ad15f80b1b7266441b2746048f5cc43a54473))
+* **projects:** skip unused tasks in money attention ([55d4972](https://github.com/ariefsaid/PMO/commit/55d4972c560c0b8de4a3c17e16f727114668a267))
+* read timesheet approval eligibility once ([0f37c17](https://github.com/ariefsaid/PMO/commit/0f37c175d0aaab1038e8d3667ca7ba7e6d7c9a9b))
+* request borrowing comes with the request read; keeper lists only when keeping decides; site report reads its item and section lists only when it has lines ([c62300f](https://github.com/ariefsaid/PMO/commit/c62300fc0dc4be352442de8a049fa8644b55c263))
+* screens read less; update notice reaches the first reopen ([41a283b](https://github.com/ariefsaid/PMO/commit/41a283b623f003c9791169da038b2a29268042d2))
+* seed shell startup facts from bootstrap ([bc4584f](https://github.com/ariefsaid/PMO/commit/bc4584fba1262c63fbe0b80c59813f15a35e95a7))
+* share work order scope and skip unused opening reads ([eefecbb](https://github.com/ariefsaid/PMO/commit/eefecbba63d798b0b68b0d5e0fe81cc96c9760e0))
+* shared material request settings read in its own module; tests follow the one-read seams ([55d2d3e](https://github.com/ariefsaid/PMO/commit/55d2d3e671d5388cb5f623f58d1841ba4830e66b))
+* **shell:** retain shared reads across navigation ([2edf87f](https://github.com/ariefsaid/PMO/commit/2edf87f700b94e351ac109471b8e3890e0b5c1f5))
+* site cash page asks every waiting line's route in one read ([79d938b](https://github.com/ariefsaid/PMO/commit/79d938b18233509343431f640735c56c71404290))
+* speed round batch D, earlier start-up, lighter homes and project tabs, one organisation read ([0ab9268](https://github.com/ariefsaid/PMO/commit/0ab92681c76fbbfcb5337e95b4110e56527137fe))
+* stock document detail reads its work order with the document; keeper lists only where they decide something, never for an Admin ([63b75fb](https://github.com/ariefsaid/PMO/commit/63b75fb34251900c8f3c110ef9d5222dc6ffc1ef))
+* stock screens read the organisation currency only for readers who are sent stock amounts ([55def93](https://github.com/ariefsaid/PMO/commit/55def937baa55b2a78579466ba215e6b08c17a26))
+* stock transfer settings read their tags and items only when the panel opens; setup tests open the archived view for an archived row ([f97c781](https://github.com/ariefsaid/PMO/commit/f97c7819b2aaa2a3d2f6e0528ce3a8423c494bb7))
+* the asset page renders its costing and allocation cards on open again ([80c4aad](https://github.com/ariefsaid/PMO/commit/80c4aadd72b1603579e484ed34d9bf168d3ddcfa))
+* the home's Waits on you section reads one server read ([d30210d](https://github.com/ariefsaid/PMO/commit/d30210d387f0ad3d719a14525a709f84315e45e2))
+* the work-order list reads its three progress sets in one request ([0d17803](https://github.com/ariefsaid/PMO/commit/0d178036b54f9805d89efe16701fd8803e2892e1))
+
 ## [0.48.0](https://github.com/ariefsaid/PMO/compare/v0.47.1...v0.48.0) (2026-11-30)
 
 

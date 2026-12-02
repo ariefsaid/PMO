@@ -12,7 +12,7 @@ const h = vi.hoisted(() => {
 vi.mock('@/src/lib/supabase/client', () => ({ supabase: { rpc: h.rpc, from: h.from } }));
 import {
   confirmWorkOrderAcceptance, createWorkOrderLine, deleteWorkOrderLine, listAcceptancesAwaitingConfirmation, listProjectAcceptances, listWorkOrderAcceptances, listWorkOrderBoq, listWorkOrderLines,
-  prepareWorkOrderAcceptance, updateWorkOrderLine, withdrawWorkOrderAcceptance,
+  prepareWorkOrderAcceptance, updateWorkOrderLine, withdrawWorkOrderAcceptance, listWorkOrderScope,
 } from './workOrderAcceptances';
 
 beforeEach(() => {
@@ -21,6 +21,22 @@ beforeEach(() => {
 });
 
 describe('work-order acceptance DAL', () => {
+  it('reads allocations and their visible contract items from work_order_lines once', async () => {
+    h.result.data = [{ id: 'l1', boq_item_id: 'b1', boq_items: { id: 'b1' } }, { id: 'l2', boq_item_id: 'hidden', boq_items: null }];
+    expect(await listWorkOrderScope('wo')).toEqual({
+      allocations: [{ id: 'l1', boq_item_id: 'b1' }, { id: 'l2', boq_item_id: 'hidden' }],
+      boq: [{ id: 'b1' }],
+    });
+    expect(h.from).toHaveBeenCalledTimes(1);
+    expect(h.chain.select).toHaveBeenCalledWith('*, boq_items(*)');
+    expect(h.chain.eq).toHaveBeenCalledWith('work_order_id', 'wo');
+  });
+  it('refuses incomplete scope and propagates scope read errors', async () => {
+    h.result.data = Array.from({ length: 1000 }, () => ({ boq_items: null }));
+    await expect(listWorkOrderScope('wo')).rejects.toMatchObject({ code: 'list-saturated' });
+    h.result.error = { message: 'unavailable', code: '42P01' };
+    await expect(listWorkOrderScope('wo')).rejects.toMatchObject({ code: '42P01' });
+  });
   it('AC-CQ-004 lists a project\'s acceptances with their lines, newest first, filtered by project', async () => {
     h.result.data = [{ id: 'a1', lines: [] }];
     expect(await listProjectAcceptances('p1')).toEqual([{ id: 'a1', lines: [] }]);

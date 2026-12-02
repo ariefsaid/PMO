@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import i18n from '@/src/lib/i18n';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useWorkOrder, useWorkOrderAllocations, useWorkOrderBoq } from '@/src/hooks/useWorkOrderRecord';
+import { useIncidentMutations } from '@/src/hooks/useIncidents';
 import { preloadWorkOrder } from '@/src/lib/routeData';
 import { ToastProvider } from '@/src/components/ui';
 import { makeTestQueryClient } from '@/test/testQueryClient';
@@ -30,9 +31,8 @@ const h = vi.hoisted(() => ({ orgId: undefined as string | undefined, wo: null a
   on: {} as Record<string, boolean>,
   reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[] } }));
 vi.mock('@/src/hooks/useWorkOrderRecord', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderOpenTasks: (id: string | undefined) => { h.reads.tasks.push(id); return h.tasks; } }));
+  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderOpenTasks: (id: string | undefined, enabled = true) => { h.reads.tasks.push([id, enabled]); return h.tasks; } }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: (f: string) => f === 'stock' ? h.stock : f === 'incidents' ? h.issuesOn : false }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => h.project }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: () => h.basts, useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-finance', org_id: h.orgId } }) }));
 vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: (_p: string, enabled = true) => { h.on.billing = enabled; return h.billing; }, useWorkOrderBilledMonths: (id: string | undefined, enabled: boolean) => { h.reads.billedMonths.push([id, enabled]); h.on.billedMonths = enabled; return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; } }));
@@ -48,7 +48,8 @@ vi.mock('./work-order-detail/QuantityChangesSection', () => ({ QuantityChangesSe
 vi.mock('./work-order-detail/WorkOrderChecksSection', () => ({ WorkOrderChecksSection: (p: { workOrderId: string }) => <div data-testid="wo-checks-stub">{p.workOrderId}</div> }));
 vi.mock('./work-order-detail/WorkOrderDecision', () => ({ useWorkOrderDecision: () => ({ primaryAction: undefined, menuItems: [], dialogs: null }) }));
 vi.mock('./work-order-detail/MissingSection', () => ({ MissingSection: () => null }));
-vi.mock('./work-order-detail/SiteReportsSection', () => ({ SiteReportsSection: () => null }));
+vi.mock('./work-order-detail/SiteReportsSection', () => ({ SiteReportsSection: () => <div data-testid="site-reports-stub" /> }));
+vi.mock('./work-order-detail/WorkOrderCrewLink', () => ({ WorkOrderCrewLink: () => <div data-testid="crew-stub" /> }));
 vi.mock('@/src/hooks/useBillingSteps', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useBillingSteps')>(), useWorkOrderSteps: vi.fn((workOrderId: string | undefined, enabled = true) => { h.reads.steps.push(workOrderId); h.on.steps = enabled; return { data: [], isLoading: false, isError: false, refetch: vi.fn() }; }) }));
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useBuiltInRoleName: () => (k: string) => k }));
@@ -86,7 +87,18 @@ const CurrentLocation: React.FC = () => {
   return <output data-testid="current-location">{pathname}{search}{hash}</output>;
 };
 
-const WO = { id: 'w1', project_id: 'p1', wo_number: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR', order_value: 1500000, client_po_number: 'PO-9' };
+/** A person closes an issue from the Issues tab — the edit that must move the tab's own badge (#3249). */
+const IssueCloser: React.FC = () => {
+  const { transition } = useIncidentMutations();
+  return <button onClick={() => transition.mutate({ id: 'i1', status: 'Closed' })}>close issue</button>;
+};
+
+const WO = {
+  id: 'w1', project_id: 'p1', wo_number: 'WO-0007', title: 'Pump install', status: 'Issued', currency: 'IDR', order_value: 1500000, client_po_number: 'PO-9',
+  // #3249: the record read carries its project and the three counts.
+  project: { id: 'p1', name: 'Plant A', project_manager_id: 'pm-1', client: { id: 'c1', name: 'Acme' } },
+  counts: { openTasks: 0, openIssues: 0, materialAlerts: 0 },
+};
 const ln = (source: string, id: string, disciplineId: string | null) => ({ source, recordId: id, projectId: 'p1', workOrderId: 'w1', disciplineId, occurredOn: '2026-02-01', reference: id, quantity: null, quantityUnit: null });
 /** Opens the page, or one of its areas by its address (`#wo-cost`), as a shared link or Back does. */
 const renderPage = (area?: string) => render(<QueryClientProvider client={makeTestQueryClient()}><ToastProvider><MemoryRouter initialEntries={[`/work-orders/w1${area ? `#wo-${area}` : ''}`]}><Routes><Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /></>} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
@@ -99,7 +111,7 @@ beforeEach(async () => {
   h.canBilling = true;
   h.stock = false;
   h.pva = { data: undefined, isPending: true, isError: false, refetch: () => undefined };
-  h.wo = q(WO); h.project = q({ name: 'Plant A', client: { name: 'Acme' } });
+  h.wo = q(WO);
   h.alloc = q([{ id: 'l1', boq_item_id: 'b1', quantity: 10 }]);
   h.boq = q([{ id: 'b1', rate: 100, item_code: 'A1', unit: 'm', earning_basis: 'measured', description: 'Pipe' }]);
   h.basts = q([{ id: 'a1', work_order_id: 'w1', status: 'Confirmed', is_final: false, acceptance_date: '2026-03-01', document_id: 'd1', lines: [{ boq_item_id: 'b1', quantity: 5 }] },
@@ -118,6 +130,46 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  it('retries the shared scope read once, alongside acceptances', async () => {
+    const allocations = q(undefined, { isError: true });
+    const boq = q(undefined, { isError: true });
+    const acceptances = q(undefined, { isError: true });
+    h.alloc = allocations; h.boq = boq; h.basts = acceptances;
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(allocations.refetch).toHaveBeenCalledTimes(1);
+    expect(boq.refetch).not.toHaveBeenCalled();
+    expect(acceptances.refetch).toHaveBeenCalledTimes(1);
+  });
+  it('starts each lower section read only when its section is shown', () => {
+    const observers: Array<() => void> = [];
+    const margins: string[] = [];
+    class Observer {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        margins.push(options?.rootMargin ?? '');
+        observers.push(() => callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
+      }
+      observe() {} disconnect() {} unobserve() {} takeRecords() { return []; }
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      renderPage();
+      expect(screen.queryByTestId('sections-stub')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
+      expect(observers).toHaveLength(3);
+      expect(margins).toEqual(['0px', '0px', '0px']);
+      act(() => observers[0]());
+      expect(screen.getByTestId('sections-stub')).toHaveTextContent('w1');
+      expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
+      act(() => observers[1]());
+      expect(screen.getByTestId('crew-stub')).toBeInTheDocument();
+      act(() => observers[2]());
+      expect(screen.getByTestId('site-reports-stub')).toBeInTheDocument();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('#2919 every route prefetch is also read by the work order page on its first render', async () => {
     const record = await vi.importActual<typeof import('@/src/hooks/useWorkOrderRecord')>('@/src/hooks/useWorkOrderRecord');
     vi.mocked(useWorkOrder).mockImplementationOnce(record.useWorkOrder);
@@ -142,8 +194,8 @@ describe('WorkOrderDetail', () => {
       try {
         const prefetchedKeys = prefetch.mock.calls.map(([options]) => options.queryKey);
         // #3063: the record, its allocations and this order's contract lines start from the route.
-        expect(prefetchedKeys).toHaveLength(3);
-        expect(prefetchedKeys).toContainEqual(['work-order-lines', 'o1', 'wo', 'w1', 'boq']);
+        expect(prefetchedKeys).toHaveLength(2);
+        expect(prefetchedKeys).toContainEqual(['work-order-lines', 'o1', 'wo', 'w1', 'scope']);
         expect(client.getQueryCache().getAll().map((query) => query.queryKey)).toEqual(expect.arrayContaining(prefetchedKeys));
       } finally {
         page.unmount();
@@ -165,8 +217,9 @@ describe('WorkOrderDetail', () => {
     expect(h.reads.steps).toEqual(['w1']);
     expect(h.reads.alloc).toEqual(['w1']);
     expect(h.reads.claimDocs).toEqual(['w1']);
-    expect(h.reads.tasks).toEqual(['w1']);
-    expect(h.reads.issues).toEqual([['w1', true]]);
+    // #3249: the tab count rides the record read, so its two lists stay off until the Issues tab shows
+    expect(h.reads.tasks).toEqual([['w1', false]]);
+    expect(h.reads.issues).toEqual([['w1', false]]);
     expect(h.reads.costLines).toEqual(['w1']);
     // the other tabs' reads carry the same id and no record dependency; #3079 keeps them off until their tab shows
     expect(h.reads.billedMonths).toEqual([['w1', false]]);
@@ -193,11 +246,18 @@ describe('WorkOrderDetail', () => {
     renderPage('cost');
     expect(Object.entries(h.on).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(['costLines', 'disciplines', 'pva']);
   });
-  it('#3079 the issues and tasks reads feeding the tab count stay on the first load, and the scope header figure is still drawn', () => {
+  it('#3249 the tab count costs the first load no list read, and the scope header figure is still drawn', () => {
     renderPage();
-    expect(h.reads.issues).toEqual([['w1', true]]);
-    expect(h.reads.tasks).toEqual(['w1']);
+    expect(h.reads.issues).toEqual([['w1', false]]);
+    expect(h.reads.tasks).toEqual([['w1', false]]);
     expect(screen.getByTestId('wo-complete')).toBeTruthy();
+  });
+
+  it('#3249 opening the Issues tab reads exactly its two lists, once', async () => {
+    renderPage();
+    await openArea(/Issues and tasks/);
+    expect(h.reads.issues).toContainEqual(['w1', true]);
+    expect(h.reads.tasks).toContainEqual(['w1', true]);
   });
 
   it('#3079 pointing at a tab starts its reads before it opens, and the tab already open prefetches nothing', async () => {
@@ -227,11 +287,52 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByRole('tab', { name: /Inspections and close-out/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('inspections-section')).toBeTruthy();
   });
-  it('#1126 the issues and tasks tab says how many are open before it is opened', () => {
-    h.tasks = q([{ id: 't1', name: 'Torque the bolts', assignee: null, end_date: null }]);
-    h.issues = q([{ id: 'i1', type: 'Leak', status: 'Open', severity: 'Low', due_at: null }]);
+  it('#1126 the issues and tasks tab says how many are open before it is opened, from the record read (#3249)', () => {
+    // Neither list has been read: the count rides the record read, so the tab counts before they land.
+    h.wo = q({ ...WO, counts: { openTasks: 1, openIssues: 1, materialAlerts: 0 } });
     renderPage();
     expect(screen.getByRole('tab', { name: /Issues and tasks 2/ })).toBeTruthy();
+    expect(h.reads.tasks).toEqual([['w1', false]]);
+    expect(h.reads.issues).toEqual([['w1', false]]);
+  });
+  it('#3249 closing an issue updates the count the tab shows: the edit refreshes the record read the badge rides', async () => {
+    // The page runs its REAL record hook and the REAL incident mutations over a spied repository, so the
+    // whole chain is exercised: write → invalidation → record refetch → the tab label shows the new count.
+    const actualRecord = await vi.importActual<typeof import('@/src/hooks/useWorkOrderRecord')>('@/src/hooks/useWorkOrderRecord');
+    const { repositories } = await vi.importActual<typeof import('@/src/lib/repositories')>('@/src/lib/repositories');
+    const get = vi.spyOn(repositories.workOrder, 'get');
+    const transition = vi.spyOn(repositories.incident, 'transition');
+    const row = (openIssues: number) => ({ ...WO, counts: { openTasks: 1, openIssues, materialAlerts: 0 } });
+    let current = row(1);
+    get.mockImplementation(async () => current as unknown as Awaited<ReturnType<typeof repositories.workOrder.get>>);
+    // The write lands server-side; the refreshed record read then returns what was committed.
+    transition.mockImplementation(async () => { current = row(0); });
+    h.orgId = 'o1';
+    vi.mocked(useWorkOrder).mockImplementation(actualRecord.useWorkOrder);
+    // The app's own freshness window: within it the read moves only through the invalidation.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 45_000, refetchOnWindowFocus: false } } });
+    client.setQueryData(['work-order', 'o1', 'w1'], current);
+    const page = render(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/work-orders/w1']}>
+            <Routes><Route path="/work-orders/:id" element={<><WorkOrderDetail /><IssueCloser /></>} /></Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    try {
+      expect(await screen.findByRole('tab', { name: /Issues and tasks 2/ })).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: 'close issue' }));
+      expect(await screen.findByRole('tab', { name: /Issues and tasks 1/ })).toBeTruthy();
+    } finally {
+      page.unmount();
+      vi.mocked(useWorkOrder).mockImplementation(() => h.wo as ReturnType<typeof useWorkOrder>);
+      get.mockRestore();
+      transition.mockRestore();
+      h.orgId = undefined;
+      client.clear();
+    }
   });
   it('AC-WOS-001 places the sections block for this work order', () => {
     renderPage();
@@ -239,7 +340,6 @@ describe('WorkOrderDetail', () => {
   });
   it('FR-CUS-014 the consumable plan section is mounted for a stock-enabled organisation, with the work order\'s PROJECT as the permission record', () => {
     h.stock = true;
-    h.project = q({ name: 'Plant A', client: { name: 'Acme' }, project_manager_id: 'pm-1' });
     renderPage('material');
     expect(screen.getByTestId('consumable-plan-stub').textContent).toBe('w1|Issued|pm-1');
   });

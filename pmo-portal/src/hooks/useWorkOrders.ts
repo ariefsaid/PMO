@@ -17,8 +17,9 @@ import { useAuth } from '@/src/auth/useAuth';
 
 /** Every work order on a project, newest first. */
 
-export function useProjectWorkOrders(projectId: string) {
-  return useQuery(projectWorkOrdersQuery(useAuth().currentUser, projectId));
+export function useProjectWorkOrders(projectId: string, enabled = true) {
+  const query = projectWorkOrdersQuery(useAuth().currentUser, projectId);
+  return useQuery({ ...query, enabled: enabled && query.enabled });
 }
 
 /**
@@ -52,6 +53,8 @@ interface TransitionArgs {
 
 /** Every derived surface that reads a project's work-order allocations or billing facts. */
 export function invalidateWorkOrderQueries(qc: QueryClient, orgId: string | undefined, projectId: string) {
+  void qc.invalidateQueries({ queryKey: ['work-order-plan-vs-actual', orgId, 'project-table'] });
+  void qc.invalidateQueries({ queryKey: ['tasks', orgId, projectId, 'tab'] });
   void qc.invalidateQueries({ queryKey: ['work-orders', orgId, projectId] });
   void qc.invalidateQueries({ queryKey: ['work-orders', orgId, 'home-open'] });
   void qc.invalidateQueries({ queryKey: ['project-drawdown', orgId, projectId] });

@@ -131,6 +131,8 @@ function describeActionRequired(actionRequired: string, detail: Record<string, u
       return `A site float top-up could not be posted to ERPNext (${detail.reason ?? 'unknown reason'}) — fix the cause; the next sweep retries it.`;
     case 'imprest-posting-held':
       return `A site float top-up posting to ERPNext needs an operator (${detail.reason ?? 'unknown reason'}) — it is not retried automatically.`;
+    case 'erp-statements-not-publishing':
+      return `No financial statement has published from ERPNext for over a day (the newest publication is missing or older than ${detail.hours ?? 26} hours). Check that ERPNext is reachable and the statement pass is not erroring — publications resume automatically once ERPNext answers, and a fresh publication stops this action from re-raising.`;
     default:
       return `Action required: ${actionRequired}`;
   }

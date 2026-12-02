@@ -3,6 +3,13 @@ import { classifyMutationError, isMeetingReadDenied } from './classifyMutationEr
 import { AppError } from './appError';
 
 describe('classifyMutationError (ADR-0017, promoted from ProcurementDetails)', () => {
+  it('#3194 a task-template refusal shows the line or the existing group, not the prefix', () => {
+    const line = classifyMutationError(new AppError('TTPL_TEMPLATE: line 3: closes a cycle', '22023'));
+    expect(line.detail).toBe('line 3: closes a cycle');
+    const applied = classifyMutationError(new AppError('TTPL_APPLIED: WO-1: Checks', '23505'));
+    expect(applied.detail).toBe('WO-1: Checks');
+  });
+
   it('22023 rejection comment required → plain sentence (#1578)', () => {
     const e = Object.assign(new Error('rejection comment required'), { code: '22023' });
     expect(classifyMutationError(e).headline).toBe('Add a rejection comment');

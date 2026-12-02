@@ -189,6 +189,7 @@ Deno.test('AC-ENA-084: a VAULT-ONLY org can build its outbox reconcile deps (the
       // ONLY the Vault reader as the credential-source proof.
       if (fn === 'domain_owned_by_tier') return Promise.resolve({ data: true, error: null });
       if (fn === 'org_has_active_erpnext_binding') return Promise.resolve({ data: true, error: null });
+      if (fn === 'billing_officer_key_held') return Promise.resolve({ data: false, error: null }); // 2895: no key
       if (fn === 'actor_authorization_state') return Promise.resolve({ data: { role: 'Finance', active: true }, error: null });
       if (fn === 'pre_cutover_procurement') return Promise.resolve({ data: false, error: null }); // ECA-4: ordered after the connection
       rpcCalls += 1; // read_vault_secret

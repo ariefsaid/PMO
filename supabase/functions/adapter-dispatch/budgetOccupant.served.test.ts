@@ -96,6 +96,9 @@ function slice(opts: { role?: string; consents?: Consent[]; erpDoc?: Record<stri
   const drafts: Array<{ args: Record<string, unknown>; authorization: string | null }> = [];
   const routes: MockRoute[] = [
     supabaseRpc('actor_authorization_state', () => jsonResponse({ role: opts.role ?? 'Finance', active: true })),
+    // 2895: the caller holds no billing_officer key (the dispatch asks before a payment, receipt, invoice cancel or journal).
+    supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
+    supabaseRpc('billing_officer_key_held', () => jsonResponse(false)),
     // Honours every filter the code sends, so a missing `.eq('org_id', …)` returns another org's row.
     supabaseSelect('budget_occupant_consents', (call) => {
       const p = call.url.searchParams;

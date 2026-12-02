@@ -8,8 +8,9 @@ import { Card, CardHead, CardPad, Switch } from '@/src/components/ui';
 export const SetupWorkflowSetting: React.FC = () => {
   const { t } = useTranslation('financeHub');
   const may = usePermission();
-  const setting = useSetupWorkflows();
-  if (!may('configure', 'setupWorkflowSettings')) return null;
+  const mayConfigure = may('configure', 'setupWorkflowSettings');
+  const setting = useSetupWorkflows(mayConfigure);
+  if (!mayConfigure) return null;
 
   return (
     <Card role="region" aria-labelledby="setup-workflows-title">

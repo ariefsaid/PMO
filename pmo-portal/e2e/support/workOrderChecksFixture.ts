@@ -32,7 +32,7 @@ async function createChecksFixture() {
         currency: 'USD',
         contract_value: 900_000_000_000,
         tax_treatment: 'exclusive',
-        tax_amount: 0,
+        tax_amount: 0, tax_rate: 0,
         project_manager_id: pm.id,
       })
       .select('id')
@@ -57,7 +57,7 @@ async function createChecksFixture() {
             client_po_number: `${run}/WO/001`,
             order_value: 150_000_000,
             tax_treatment: 'exclusive',
-            tax_amount: 0,
+            tax_amount: 0, tax_rate: 0,
           })
           .select('id')
           .single(),

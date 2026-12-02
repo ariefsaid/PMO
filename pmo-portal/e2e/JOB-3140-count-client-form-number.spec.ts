@@ -26,7 +26,7 @@ test('JOB-3140 storekeeper records the client form number and attaches the signe
     await page.getByLabel(/^Warehouse/).selectOption({ label: label(wh) });
     await page.getByRole('combobox', { name: /^Item/ }).click();
     await page.getByRole('combobox', { name: /^(search|cari) /i }).fill(item.code);
-    await page.getByRole('option', { name: new RegExp(item.code) }).click();
+    await page.getByRole('listbox').getByRole('option', { name: new RegExp(item.code) }).click();
     await page.getByLabel(/^Counted/).fill('3');
     await page.getByLabel(/^Reason/).fill('Joint count found stock not in the system');
     await page.getByLabel(/^Unit cost/).fill('10');
@@ -36,6 +36,7 @@ test('JOB-3140 storekeeper records the client form number and attaches the signe
     await expect(page).toHaveURL(/\/stock\/documents\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     countDocId = page.url().split('/').pop() ?? '';
     await expect(page.getByText(`JC-${sfx}`)).toBeVisible();
+    await page.getByRole('button', { name: 'Attachments', exact: true }).click();
     await expect(page.getByRole('button', { name: 'joint-count.pdf' })).toBeVisible({ timeout: 20_000 });
   } finally {
     if (countDocId) await svc.from('stock_document_files').delete().eq('document_id', countDocId);

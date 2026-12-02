@@ -3,6 +3,7 @@
 // Verify: cd supabase/functions/adapter-dispatch && deno test moneyOutboxDeps.pushOutcome.test.ts --config deno.json --allow-env --allow-net --allow-read
 import { assert, assertEquals } from '@std/assert';
 import { createDbMoneyOutboxDeps, type OutboxServiceClient } from './moneyOutboxDeps.ts';
+import { beginServerRun } from '../_shared/serverTelemetry.ts';
 
 const ROW = {
   id: 'ob-1', domain: 'revenue', pmo_record_id: 'rec-1', idempotency_key: 'k-1', state: 'committing',
@@ -155,4 +156,55 @@ Deno.test('S4 fix: a sweep-path quarantined event carries attempt_count and dura
   assertEquals(sent[0].properties.outcome, 'quarantined');
   assertEquals(sent[0].properties.attempt_count, 2);
   assert(sent[0].properties.duration_ms >= 29_000 && sent[0].properties.duration_ms < 60_000, `duration ${sent[0].properties.duration_ms}`);
+}));
+
+// ── Server telemetry (#3305, spec server-telemetry.spec.md): recovery transitions ride the run trace ──
+
+// deno-lint-ignore no-explicit-any
+const attr = (o: any, key: string) => o.attributes?.find((a: any) => a.key === key);
+
+Deno.test('AC-SET-010 a sweep-recovery transition with a run trace records a correlated money.push span + failure log', () => withPosthog('ok', async (sent) => {
+  const trace = beginServerRun({ fn: 'erpnext-sweep', job: 'erpnext-sweep', strict: true });
+  const claimedAt = new Date(Date.now() - 30_000).toISOString();
+  const quarantined = { ...ROW, state: 'quarantined', claimed_at: claimedAt };
+  const d = createDbMoneyOutboxDeps({
+    serviceClient: fakeClient({ quarantine_committing: [quarantined], claim_outbox_for_commit: [{ ...ROW }] }),
+    orgId: 'org-1', externalTier: 'erpnext', operation: 'create',
+    probeByRemarksKey: () => Promise.resolve(null),
+    trace,
+  });
+  assertEquals((await d.quarantineCommitting('ob-1'))?.state, 'quarantined');
+  trace.finish({ status: 'failed', errorCode: 'ORG_SWEEP_FAILED' }, { job: 'erpnext-sweep' });
+  await trace.flush();
+
+  const tracesReq = sent.find((s) => s.resourceSpans);
+  assert(tracesReq, 'a traces export must exist');
+  const spans = tracesReq.resourceSpans[0].scopeSpans[0].spans;
+  const root = spans.find((s: any) => s.name === 'job.erpnext-sweep');
+  const money = spans.find((s: any) => s.name === 'money.push');
+  assert(root && money, 'the run root and the money.push child span both exist');
+  assertEquals(money.parentSpanId, root.spanId);
+  assertEquals(money.traceId, root.traceId);
+  assertEquals(attr(money, 'outbox_id').value.stringValue, 'ob-1');
+  assertEquals(attr(money, 'org_id').value.stringValue, 'org-1');
+  assertEquals(attr(money, 'outcome').value.stringValue, 'quarantined');
+  assertEquals(attr(money, 'error_code').value.stringValue, 'committing-lease-expired');
+  assertEquals(attr(money, 'attempt_count').value.intValue, '2');
+  assertEquals(money.status, { code: 2 });
+  const logsReq = sent.find((s) => s.resourceLogs);
+  assert(logsReq, 'a logs export must exist');
+  const moneyLogs = logsReq.resourceLogs[0].scopeLogs[0].logRecords.filter((r: any) => r.body.stringValue === 'money.push');
+  assertEquals(moneyLogs.length, 1, 'the non-confirmed transition got exactly one ERROR log');
+  assertEquals(moneyLogs[0].severityText, 'ERROR');
+  const body = JSON.stringify(sent);
+  assert(!body.includes('erp.example') && !body.includes('ECONNREFUSED'), 'no ERP error text ever leaves');
+}));
+
+Deno.test('AC-SET-010 a transition with NO run trace emits no spans at all (foreground pushes keep events only)', () => withPosthog('ok', async (sent) => {
+  const d = deps(fakeClient({ claim_outbox_for_commit: [ROW], confirm_outbox: [1] }));
+  await d.claimOutboxForCommit('ob-1');
+  assertEquals(await d.confirmOutbox('ob-1', 7), 1);
+  await tick();
+  assertEquals(sent.find((s) => s.resourceSpans), undefined, 'no trace, no span export');
+  assertEquals(sent.filter((s) => s.event === 'erp_push_outcome').length, 1, 'the event still fires');
 }));

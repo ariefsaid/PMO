@@ -13,6 +13,8 @@ export interface InvoiceRowMenuDeps {
   native: boolean;
   odooOffline: boolean;
   canCancel: boolean;
+  /** 2895: cancelling an issued invoice reverses Finance's approval; the Billing Officer cancels only its drafts. */
+  canCancelIssued?: boolean;
   canRecordReceipt: boolean;
   canRecordEfaktur: boolean;
   canApproveDraft: (inv: SalesInvoiceRow) => boolean;
@@ -27,7 +29,7 @@ export interface InvoiceRowMenuDeps {
 /** The receivables row menu — verbatim from the list page, as a builder over its gates. */
 export function buildInvoiceRowMenu(deps: InvoiceRowMenuDeps) {
   const {
-    t, may, pdfDownload, native, odooOffline, canCancel, canRecordReceipt, canRecordEfaktur,
+    t, may, pdfDownload, native, odooOffline, canCancel, canCancelIssued, canRecordReceipt, canRecordEfaktur,
     canApproveDraft, openRecord, setProjectTarget, setReceiptTarget, setEfakturTarget, setCancelTarget, setSubmitTarget,
   } = deps;
   return (inv: SalesInvoiceRow): RowMenuItem[] => {
@@ -73,7 +75,7 @@ export function buildInvoiceRowMenu(deps: InvoiceRowMenuDeps) {
     if (canRecordEfaktur && inv.project_subject_to_vat !== false && inv.status !== 'Cancelled' && inv.status !== 'Draft')
       items.push({ label: t('efaktur.record', 'Record e-Faktur'), onClick: () => setEfakturTarget(inv) });
     // A Paid PMO invoice is not cancellable (FR-NAR-009); an ERP one follows the ERP.
-    if (!odooOffline && canCancel && !frozen && inv.status !== 'Cancelled' && !(inv.pmo_native && inv.status === 'Paid'))
+    if (!odooOffline && canCancel && (inv.status === 'Draft' || canCancelIssued !== false) && !frozen && inv.status !== 'Cancelled' && !(inv.pmo_native && inv.status === 'Paid'))
       items.push({ label: t('financeCopy.cancel', "Cancel"), onClick: () => setCancelTarget(inv), danger: true });
     // Submit action: only for DRAFT status, gated by submit_sales_invoice permission with record
     // context (SoD). The oracle is the APPEND-ONLY author SET (`sales_invoice_authors`, migration

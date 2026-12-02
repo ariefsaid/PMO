@@ -1,3 +1,4 @@
+import { SESSION_QUERY_OPTIONS } from '@/src/lib/queryPolicies';
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useExternalDomainOwnership } from './useExternalDomainOwnership';
@@ -29,6 +30,7 @@ export function useOwnershipCacheSync(gated = true): void {
   const orgId = currentUser?.org_id;
   const { data: projectBindings, isError: bindingsError } = useQuery({
     queryKey: ['integrations', 'project-bindings', orgId],
+    ...SESSION_QUERY_OPTIONS,
     queryFn: () => repositories.integrations.listProjectBindings(orgId!),
     enabled: Boolean(orgId) && gated,
   });

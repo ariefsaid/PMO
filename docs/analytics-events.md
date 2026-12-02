@@ -20,9 +20,9 @@ inputs, or PostHog Group Analytics. Supabase RLS remains the tenant boundary.
 
 ## Safe Properties
 
-Allowed event properties are low-cardinality metadata: route pattern, module, role, org id, demo
-audience/account, method, reason code, tab id, filter id, state id, form id, operation, entity type,
-and counts.
+Allowed event properties are low-cardinality metadata: route pattern, page hierarchy names (nav
+group, module, page type, section), role, org id, demo audience/account, method, reason code, tab id,
+filter id, state id, form id, operation, entity type, and counts.
 
 Never send:
 
@@ -60,8 +60,8 @@ already defined with one (`empty_state_seen`).
 | Event | Purpose | Boundary | Safe properties |
 |---|---|---|---|
 | `demo_persona_selected` | Demo persona interest | `LoginPage` | `persona_role`, `demo_audience`, `demo_account` |
-| `app_route_viewed` | Navigation interest | `AnalyticsProvider` (every route change) | `route`, `module`, `role` |
-| `route_first_data` | Real-user page speed | `AnalyticsProvider` (`useRouteFirstData`, once per navigation) | `route` (pattern), `duration_ms`, `temperature` (`cold` first load / `warm`), `timed_out` (true: still loading at the 15 s cap, duration = cap), `abandoned` (true: left before settling, duration = elapsed) |
+| `app_route_viewed` | Navigation interest | `AnalyticsProvider` (every route change) | `route` (pattern), `nav_group`, `module`, `page_type`, `section`, `panel_context` (`page` \| `panel`; every navigation carries it, per the measurement contract MR-2/MR-4), `role` |
+| `route_first_data` | Real-user page speed and the reads behind it | `AnalyticsProvider` (`useRouteFirstData`, once per navigation) | page hierarchy from the route map — `route` (address pattern), `nav_group` (`delivery`\|`sales`\|`finance`\|`my-work`\|`hr`\|`administration`\|`auth`), `module`, `page_type` (`list`\|`record`\|`form`\|`dashboard`), `section` (a tab is a section with its own address); `release` (super property); `duration_ms`, `temperature` (`cold` first load / `warm`), `timed_out` (true: still loading at the 15 s cap, duration = cap), `abandoned` (true: left before settling, duration = elapsed), `tab_hidden`, `network` (`4g`\|`3g`\|`2g`\|`slow-2g`), `since_boot_ms`, `reads_started`, `reads_in_flight`, `slowest_read_ms`, `slow_reads` / `pending_reads` / `failed_reads` (query-key names only, bounded) |
 | `auth_login_succeeded` | Activation / session start | `AuthProvider` / `LoginPage` / `UpdatePasswordPage` | `method` |
 | `auth_login_failed` | Demo / auth friction | same as above | `method`, `reason_code` |
 | `auth_logout_succeeded` | Session end | `AuthProvider.signOut` | *(none — role rides the super-property)* |
@@ -186,7 +186,7 @@ product". `scripts/posthog/check-quota.mjs` alarms (non-zero exit) when any reso
 free allowance, reading `GET /api/projects/:project_id/quota_limits/`:
 
 ```bash
-POSTHOG_API_KEY=$(op-get.sh posthog-personal-api AS credential) \
+POSTHOG_API_KEY=$(op-get.sh "<management-item>" "<vault>" "<field>") \
 POSTHOG_PROJECT_ID=465502 \
 node scripts/posthog/check-quota.mjs
 ```
@@ -275,13 +275,14 @@ freshly-provisioned dashboard never renders blank. Run it via `op-get.sh` (never
 API key):
 
 ```bash
-POSTHOG_API_KEY=$(op-get.sh posthog-personal-api AS credential) \
+POSTHOG_API_KEY=$(op-get.sh "<management-item>" "<vault>" "<field>") \
 POSTHOG_PROJECT_ID=465502 \
 node scripts/posthog/provision-dashboards.mjs
 ```
 
-For ad-hoc HogQL analysis outside the provisioned dashboards, use `scripts/posthog/query.mjs` (same auth:
-1Password `posthog-personal-api`, project 465502).
+For ad-hoc HogQL analysis outside the provisioned dashboards, use `scripts/posthog/query.mjs`.
+Resolve credential placeholders from the private operator access note and follow the
+[access and live verification procedure](runbooks/posthog-operations.md#access-and-live-verification).
 
 `scripts/check-dashboard-tiles.mjs` (wired into `npm run verify`, FR-PHG-013) fails the build if any
 provisioned tile depends on an event with no real call site (see `src/lib/analytics/eventCallSites.ts`)
@@ -301,7 +302,8 @@ _Owned by slice S1 (#1532)._ Emitted by `agent-chat` (`agent-chat/aiTelemetry.ts
 
 | Event | Properties (allowlist, `posthogServer.ts`) |
 |---|---|
-| `$ai_generation` | `$ai_trace_id` (= run id), `$ai_session_id` (= thread id), `$ai_span_id`, `$ai_model`, `$ai_provider`, `$ai_input_tokens`, `$ai_output_tokens`, `$ai_total_cost_usd`, `$ai_latency` (seconds), `$ai_is_error`, `$ai_http_status`, `action` (`chat`/`compose`/`automation`; `eval` = the online-eval judge's own call, never any text), `cached_tokens`, `reasoning_tokens`, `error_code`, `org_id` |
+| `$ai_generation` | `$ai_trace_id` (= run id), `$ai_session_id` (= thread id), `$ai_span_id`, `$ai_model`, `$ai_provider`, `$ai_input_tokens`, `$ai_output_tokens`, `$ai_total_cost_usd`, `$ai_latency` (seconds), `$ai_is_error`, `$ai_http_status`, `action` (`chat`/`compose`/`automation`; `eval` = the online-eval judge's own call, never any text), `cached_tokens`, `reasoning_tokens`, `error_code`, `catalog_version`, `tool_mode`, `org_id` |
+| `$ai_generation` (retries) | `attempt` (1-based transport-attempt ordinal; `2` marks a call that needed at least one retry), `repair_attempts` (compose validation repairs consumed), `$ai_cost_passthrough` (the provider itself reported the cost) — all generation-only keys |
 | `$ai_span` | `$ai_trace_id`, `$ai_span_id`, `$ai_parent_id` (the requesting generation), `$ai_span_name` (tool name), `$ai_latency`, `$ai_is_error`, `org_id` |
 | `$ai_trace` | `$ai_trace_id`, `$ai_session_id`, `$ai_latency`, `$ai_is_error`, `error_code`, `action`, `org_id` |
 | `ai_eval` | `$ai_trace_id`, `$ai_session_id`, `eval_name` (`right_tool`, `answered_question`), `eval_pass`, `judge_model` (the model that actually answered), `action`, `org_id` |
@@ -315,27 +317,42 @@ _Owned by slice S1 (#1532)._ Emitted by `agent-chat` (`agent-chat/aiTelemetry.ts
 
 **Online evals.** After a run completes, a judge (the deployed non-Claude model; a Claude model id is refused) scores `right_tool` and `answered_question` from the question, tool list and final answer held in memory. Only the two booleans are sent. Sampling: the demo org always; other orgs 1 run in 4, chosen deterministically from the run id. No judge call or lookup happens when no PostHog key is configured.
 
+**Retries in one trace** (spec `posthog-ai-retries-cost.spec.md`, verified against https://posthog.com/docs/ai-observability/installation/manual-capture 2026-12-02). The shared model client retries transient transport failures (network, 429, 5xx; up to 3 attempts) inside one model call. Every failed attempt is emitted as its own error `$ai_generation` under the run's `$ai_trace_id` — `error_code` is a stable coarse token (`RATE_LIMITED` / `UPSTREAM_ERROR` / `NETWORK`), `$ai_http_status` the provider's status (the property is absent when there was no HTTP answer — never a synthetic 0), `attempt` the 1-based ordinal, `$ai_latency` that attempt's wasted time, and NO tokens or cost (a failed attempt's spend is unknown; it is never zero-claimed). The final generation carries `attempt` = the successful ordinal. A burned retry budget emits exactly one event per attempt and no extra terminal event. Because each failed attempt is its own event, the retries tile counts `attempt = 2` — exactly one event per model call that entered a retry, whether it recovered or burned the budget.
+
+**Cost: missing price is omitted, never 0.** `$ai_total_cost_usd` is set only when the provider reported a cost, together with `$ai_cost_passthrough: true` (PostHog then keeps the reported total instead of recomputing input/output costs — manual-capture docs, 2026-12-02). When the provider reports no price the property is omitted entirely, so PostHog computes cost from the tokens and its OpenRouter-sourced model pricing (https://posthog.com/docs/ai-observability/calculating-costs, 2026-12-02). The database record (`agent_usage.cost`) is unchanged and keeps the FR-AUC-001 default; PostHog stays the analysis view.
+
 **Not sent:** the judge's reasoning text, `compose_view` prompt text (numbers only for that function), tool arguments for real orgs.
 
 ## S2 Alerts and source maps
 
-Super property `release` (7-char commit id, same as `__GIT_SHA__`) is registered at init and rides every browser event, including `$exception`. It is not personal data. Server exception events are unchanged.
+Super property `release` (7-char commit id, same as `__GIT_SHA__`) is registered at init and rides every browser event, including `$exception`. Browser `$exception` also carries `service = 'pmo-portal'`; edge `$exception` carries `service = 'pmo-portal-edge'` and `release` = the deploy-stamped `DEPLOY_VERSION` — so PostHog groups errors by service (browser vs edge) and by release. Neither property carries user data. Nothing else about the edge exception payload changed: the key set stays `$exception_list`, `fn`, `error_code`, `release`, `service`, optional `context_id`/`org_id`.
+
+Spec for this slice: `docs/specs/posthog-error-ops.spec.md` (FR-PHO-100..109).
 
 ## S3 Jobs
 
-`job_run`, server event, one per scheduled run, emitted by `withJobRun` (`supabase/functions/_shared/jobRun.ts`) around the handler of the five jobs. No user id; distinct id `edge:<job>`. A wrong-secret request (401) and `OPTIONS` are not runs; a manual maintenance request to `erpnext-sweep` is not a run.
+`job_run`, server event, one per scheduled run, emitted by `withJobRun` (`supabase/functions/_shared/jobRun.ts`) around the handler of the six jobs. No user id; distinct id `edge:<job>`. A wrong-secret request (401) and `OPTIONS` are not runs; a manual maintenance request to `erpnext-sweep` is not a run.
 
 | Property | Meaning |
 |---|---|
-| `job` | `erpnext-sweep`, `clickup-sweep`, `clickup-webhook-worker`, `agent-dispatch`, `telegram-notify` |
-| `status` | `ok`, `failed`, or `skipped` (nothing to do by design: no ERP or ClickUp bound org, e.g. standalone) |
-| `items_processed` | work done this run (rows, orgs' applied changes, notifications) |
+| `job` | `erpnext-sweep`, `clickup-sweep`, `clickup-webhook-worker`, `agent-dispatch`, `telegram-notify`, `odoo-sweep`, `ops-metrics` |
+| `status` | `ok`, `failed`, or `skipped` (nothing to do by design: no ERP/ClickUp/Odoo bound org, e.g. standalone; `ops-metrics` when its env is unset — relay off, not broken) |
+| `items_processed` | work done this run (rows, orgs' applied changes, notifications, orgs swept; `ops-metrics`: data points exported) |
 | `duration_ms` | handler time |
-| `error_code` | when `failed`: a stable upper-case code (`MISCONFIGURED`, `UNHANDLED_EXCEPTION`, `HTTP_<status>`, `ROWS_FAILED`, `ORG_SWEEP_FAILED`, `SEND_FAILED`, `SECRETS_UNSET`) |
-| `org_count` | orgs looped (`erpnext-sweep`, `clickup-sweep`) |
+| `error_code` | when `failed`: a stable upper-case code (`MISCONFIGURED`, `UNHANDLED_EXCEPTION`, `HTTP_<status>`, `ROWS_FAILED`, `ORG_SWEEP_FAILED`, `ODOO_SWEEP_FAILED`, `SEND_FAILED`, `SECRETS_UNSET`; `ops-metrics`: `SOURCE_AUTH_FAILED`, `SCRAPE_FAILED`, `EXPORT_FAILED`, `MISSING_SERIES`) |
+| `org_count` | orgs looped (`erpnext-sweep`, `clickup-sweep`, `odoo-sweep`) |
 | `recovered`, `reconcile_errors`, `org_error_count` | `erpnext-sweep` only: outbox commands recovered, reconcile errors, orgs with an error |
+| `run_id` | the run's correlation id — the SAME value is the trace id of the run's OTLP log chain and root span (`_shared/serverTelemetry.ts`), so one string joins the event, its logs and its spans |
+| `org_error_codes` | `erpnext-sweep` only, when any org errored: comma-joined STABLE leading tokens of the per-org error strings (`reconcile`, `native-statement`, `sweep`, …). Never the free text after the token (an error message can carry ERP text) |
+| `statement_status`, `statement_error_code`, `statement_hours_since_publish` | `erpnext-sweep` only, when the tick ran the native statement pass: the aggregate outcome (failed > progress > published > skipped > not-due), the stable code behind a failure (`native-context-unavailable`, `native-batch-invalid-response`, …), and the max org age in hours since the newest published snapshot (#3307: statements were 19 days stale while every status signal looked green) |
 
 Held and quarantined counts are not here; they come from the `erp_push_outcome` stream (S4). `agent-dispatch` reports `items_processed: 0` (the tick returns no counts).
+
+### ops-metrics (#3304)
+
+`ops-metrics` (migration 2955, every minute) relays an allowlist of ~12 Supabase provider series to PostHog Application Metrics (open alpha) — these are **metrics, not events**; they live in `posthog.metrics`, not this catalog. Its `job_run` row is the freshness + failure signal: `skipped` = relay not configured; `SOURCE_AUTH_FAILED` = the source rejected the credentials; `SCRAPE_FAILED` = unreachable / oversized / unparsable / zero samples; `EXPORT_FAILED` = PostHog rejected or the 5 s deadline passed; `MISSING_SERIES` = an allowlisted series was absent or ambiguous (named in the response body only — the allowlist, not the event, is the contract; spec `docs/specs/ops-metrics-relay.spec.md`). No record ids, no org/user values, no query text ever leave in a label. Queue age is deliberately NOT here: the provider endpoint does not export it (queue health rides this stream and S4).
+
+Cadences (from the cron migrations at build time; confirm against the live schedule before setting alert windows): `erpnext-sweep` every minute, `clickup-webhook-worker` every 5 minutes (migration 0563), `clickup-sweep` every 5 minutes, `odoo-sweep` every 5 minutes (migration 0421), `agent-dispatch` and `telegram-notify` hourly, `error-events-purge` daily. `m365-pkce-sweep` (migration 0112) is a pure SQL cron (an expired-state DELETE) with NO edge function, so it cannot emit `job_run`; its freshness record is Postgres's own `cron.job_run_details` — wiring it into this stream would need a pg_net bridge (owner-gated production deploy, deliberately not built).
 
 ## S4 Push outcomes
 
@@ -353,6 +370,31 @@ Held and quarantined counts are not here; they come from the `erp_push_outcome` 
 | `org_id`, `outbox_id` | opaque ids; the outbox row is the record to open |
 
 No amounts, party names or ERP document ids, for any org.
+
+**Trace correlation (#3305):** when a transition is reported by the sweep's outbox recovery pass, the same
+props are ALSO recorded as a `money.push` child span (claim→transition) on that run's trace, plus an ERROR
+log for a non-confirmed outcome — so a recovery waterfall shows which outbox row was slow or failed inside
+the tick. A foreground `adapter-dispatch` push emits the event only (no trace crosses that seam yet; a
+follow-up threads the request's trace through the dispatch context).
+
+## S4b Availability probe
+
+`probe_run`, server event, emitted by the Cloudflare Worker availability probe (`workers/availability-probe/`, #3306) — NOT by an edge function: the probe runs outside the platform on a 15-minute cron so a platform outage cannot stop it. Four events per run: one per check (`check` = `fe`, `api`, `journey`) plus one aggregate (`check` = `run`, `ok` = every check green, `failed_checks` = how many failed, 0–3). Synthetic distinct id `probe:availability`; no user id; `$process_person_profile: false` (no person profile). The worker enforces its own strict property allowlist (`src/probeResult.ts` — the same discipline as `posthogServer.ts`, which it cannot import: Deno-only). PostHog is a REPORTER here, never the availability oracle.
+
+| Property | Meaning |
+|---|---|
+| `check` | `fe` (frontend 200 + SPA mount marker), `api` (edge `health` 200 + body shape), `journey` (probe-identity sign-in + one RLS-scoped read), `run` (aggregate) |
+| `ok` | the check passed; on `run`: all three checks passed |
+| `duration_ms` | check/request duration; on `run`: the slowest check |
+| `status_code` | the HTTP status when a response arrived |
+| `release` | `api` only: the deployed health fn's baked `version` |
+| `error_code` | stable codes only: `TIMEOUT`, `NETWORK`, `HTTP_<status>`, `MARKER_MISSING`, `SHAPE`, `AUTH_REJECTED`, `AUTH_NO_TOKEN`, `READ_SHAPE`, `NOT_CONFIGURED` |
+| `location` | where the probe ran: `cloudflare-worker` (prod), `test-box` / `local` (acceptance runs) |
+| `environment` | which deployment the probe watches (`prod`, `box`, `local`, …) |
+| `run_id` | opaque random id correlating one invocation's four events (ours, never a record id) |
+| `failed_checks` | aggregate only: 0–3 |
+
+The journey reads `companies` (`select=id&limit=1`) as the least-privilege `Engineer` probe identity created by the owner; no business write exists on the path, and no record id, content, email, name, URL or query string is ever a property. A run whose ingestion fails surfaces through the probe's own independent Telegram path, not through PostHog (that is the point).
 
 ## S5 Business events
 
@@ -383,9 +425,40 @@ to the event property `demo_audience = prospect` and broken down by `demo_accoun
 registered on every event in demo mode, see `AnalyticsProvider.tsx`). Defined in `scripts/posthog/spec/demo.mjs`;
 `node scripts/check-dashboard-tiles.mjs` fails if any of the four events loses its call site.
 
-## S7 Logs (conditional)
+## S7 Logs and traces (server telemetry)
 
-_Owned by slice S7 (#1532)._
+_Owned by the server-telemetry slice (spec `server-telemetry.spec.md`). One seam:
+`supabase/functions/_shared/serverTelemetry.ts`._
+
+Every `withJobRun` job buffers, per run, an OTLP log chain (`job.start` INFO → `job.finish` INFO or
+ERROR, plus one ERROR `money.push` record per non-confirmed sweep-recovery transition) and a
+root span `job.<job>` with `money.push` child spans. Exported as OTLP/JSON **before the function
+returns** (bounded 2 s, awaited, additionally registered with `EdgeRuntime.waitUntil`) to:
+
+- `<POSTHOG_HOST>/i/v1/logs` and `<POSTHOG_HOST>/i/v1/traces` (verified against
+  https://posthog.com/docs/logs/installation and
+  https://posthog.com/docs/distributed-tracing/installation/nodejs, 2026-12-02),
+  `Authorization: Bearer $POSTHOG_PROJECT_KEY` — the same `phc_` project token the events pipeline uses.
+- ⚑ **Assumed, not verifiable from a build:** that PostHog accepts OTLP/**JSON** on those endpoints
+  (their docs point every language at an OTLP SDK/exporter, typically protobuf) and that the wire
+  format survives ingestion. The endpoint also returns `200` for an UNKNOWN token, so **a `200`
+  proves nothing** — the only acceptance is a stored-record check (see the runbook S7 gate).
+
+Privacy (enforced by `SERVER_TELEMETRY_ALLOWLIST`, same contract as `posthogServer.ts`): a log/span
+attribute key outside the per-name allowlist is dropped on the edge and THROWN under Vitest; strings
+are capped at 64 characters. Codes, counts, durations and the already-shipped opaque ids (`org_id`,
+`outbox_id`) only — never amounts, record contents, names, emails, ERP error text, URLs, prompts or
+responses. Resource attributes: `service.name = pmo-edge`, `deployment.environment` (env `ENVIRONMENT`,
+`unknown` until set via secrets at enablement), `release` (the baked per-bundle `DEPLOY_VERSION` sha).
+
+Correlation: one id everywhere — `job_run.run_id` == the OTLP `traceId` of the run's chain. A run is
+findable from its event and vice versa.
+
+Knobs (env, all optional): `POSTHOG_PROJECT_KEY` unset ⇒ pure no-op (no fetch of any kind);
+`SERVER_TELEMETRY_SAMPLE` (percent of OK runs exported, default 100, deterministic per run; a FAILED run
+exports even when sampled out) — freshness never depends on the chain, `job_run` is always emitted;
+`POSTHOG_HOST` (the events pipeline's host override). Exporter faults (reject, throw, hang, any status)
+are swallowed: the response, the rethrow and the event are unchanged.
 
 ## S9 Feedback and surveys
 

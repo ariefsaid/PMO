@@ -8,6 +8,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { useHomeLayout } from '@/src/hooks/useHomeLayout';
 import { usePMDashboardProjects } from '@/src/hooks/useDashboard';
+import type { PMDashboardProject } from '@/src/lib/repositories';
 import { useOrgCurrency } from '@/src/hooks/useOrgCurrency';
 import { useProcurements } from '@/src/hooks/useProcurements';
 import { useProjectsDelivery } from '@/src/hooks/useProjectsDelivery';
@@ -51,11 +52,13 @@ export const PMDashboard: React.FC = () => {
   const { realRole } = useEffectiveRole();
   const orgId = currentUser?.org_id;
   const userId = currentUser?.id;
-  const projectsQuery = usePMDashboardProjects();
+  const needs = useNeedsYou('Project Manager');
+  // The home snapshot already carries this person's projects and their budget positions (the same database functions): read once, from it.
+  const standaloneProjects = usePMDashboardProjects(!needs.sourceRead);
+  const projectsQuery = needs.sourceRead ? needs.sourceRead<PMDashboardProject[]>('pmProjects') : standaloneProjects;
   const deliveryQuery = useProjectsDelivery((projectsQuery.data ?? []).map((project) => project.id));
   const timesheetsQuery = useTimesheetsAwaitingApproval();
   const procurementsQuery = useProcurements({ status: 'Requested' });
-  const needs = useNeedsYou('Project Manager');
   const orgCurrency = useOrgCurrency();
   const overview = useHomeLayout().homeLayout === 'overview';
 
@@ -63,7 +66,10 @@ export const PMDashboard: React.FC = () => {
     () => (projectsQuery.data ?? []).filter((project) => DELIVERY_PROJECT_STATUSES.has(project.status)),
     [projectsQuery.data],
   );
-  const budgetPositionsQuery = useProjectBudgetPositions(projects.map((project) => project.id));
+  const standaloneBudgetPositions = useProjectBudgetPositions(needs.sourceRead ? [] : projects.map((project) => project.id));
+  const budgetPositionsQuery = needs.sourceRead
+    ? needs.sourceRead<ReturnType<typeof useProjectBudgetPositions>['data']>('pmBudgetPositions')
+    : standaloneBudgetPositions;
   const budgetPositions = useMemo(() => budgetPositionsQuery.data ?? {}, [budgetPositionsQuery.data]);
   const budgetPositionsPending = budgetPositionsQuery.isPending && budgetPositionsQuery.fetchStatus !== 'idle';
   const projectIds = useMemo(() => new Set(projects.map((project) => project.id)), [projects]);

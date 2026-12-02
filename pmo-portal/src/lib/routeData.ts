@@ -2,7 +2,7 @@ import { projectWorkOrdersQuery, type ProjectOrdersViewer } from './routeQueries
 import { billingReconciliationQuery, claimBillingTraceQuery } from './routeQueries/useBillingStages';
 import { projectClaimsQuery } from './routeQueries/useProgressBilling';
 import { projectQuery } from './routeQueries/useProjects';
-import { workOrderAcceptancesQuery, workOrderAllocationsQuery, workOrderBoqQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
+import { workOrderAcceptancesQuery, workOrderAllocationsQuery, workOrderQuery } from './routeQueries/useWorkOrderRecord';
 import { isPriceVisibilityResolved } from './priceReadPath';
 import { projectOverviewFlags, type ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
 import type { QueryClient } from '@tanstack/react-query';
@@ -28,15 +28,14 @@ export function preloadProjectOverview(client: QueryClient, orgId: string, proje
 
 export function preloadWorkOrder(client: QueryClient, orgId: string, id: string): void {
   // #3063: the page's own reads start WITH the navigation, not behind its mounts — the record, its
-  // allocations and this order's contract lines together; the record names the project, so the project row
-  // and the BAST list start the moment it lands (still ahead of the page chunk), not one render behind the
-  // mounted page. Mounted queries dedupe onto these cache entries.
+  // allocations with their contract lines in one read; the record names the project, so the BAST list starts
+  // the moment it lands (still ahead of the page chunk), not one render behind the mounted page. Mounted
+  // queries dedupe onto these cache entries. #3249: the record carries its project and its counts, so there
+  // is no project read and no list read to start for them.
   void client.prefetchQuery(workOrderQuery(orgId, id));
   void client.prefetchQuery(workOrderAllocationsQuery(orgId, id));
-  void client.prefetchQuery(workOrderBoqQuery(orgId, id));
   void client.fetchQuery(workOrderQuery(orgId, id)).then((row) => {
     if (!row) return;
-    void client.prefetchQuery(projectQuery(orgId, row.project_id));
     void client.prefetchQuery(workOrderAcceptancesQuery(orgId, row.project_id, id));
   }).catch(() => {
     // Mounted queries own retries and error states.

@@ -1,6 +1,4 @@
-import { TaxRateFields } from '@/src/components/ui/TaxRateFields';
-import { useStandaloneTaxFields } from '@/src/hooks/useStandaloneTaxFields';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -15,10 +13,12 @@ import {
   Combobox,
   useEntityForm,
 } from '@/src/components/ui';
+import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { currencySymbol, formatMoneyInputValue, parseMoneyInputAtScale } from '@/src/lib/format';
 import { validateWorkOrderAmount } from './workOrderAmountValidation';
-import { useTaxTreatmentOptions } from '@/src/hooks/useTaxTreatmentOptions';
+import { parseStandaloneTaxFacts } from '@/src/lib/taxTreatment';
+import { TaxBasisLabel } from '@/src/components/ui';
 import type { WorkOrderRow, WorkOrderInput, WorkOrderPatch } from '@/src/lib/db/workOrders';
 import { DateField } from '@/src/components/ui/DateField';
 import type { WorkOrderProjectChoice } from '@/src/hooks/useWorkOrderProjectChoices';
@@ -39,13 +39,7 @@ import type { WorkOrderListEntry } from '@/src/lib/db/workOrderLists';
  *     the issue SoD reads. So this form simply does not show them in edit mode — showing a
  *     disabled field would imply a permission that does not exist anywhere.
  *
- * ⚑ NO COMPILED-IN TAX TREATMENT (OD-TAX-1). The only starting treatment is the chosen project's
- * own stated one (#3175); with none, the select starts blank and submit stays blocked until the
- * user chooses.
- *
- * ⚑ THE TAX BASIS IS THE PROJECT'S (#3175). A project with a recorded rate gives the order its rate
- * and base read-only, so the tax amount is calculated, not typed. A different basis for one order
- * is a deliberate override behind its own button. A project with no rate keeps the manual path.
+ * New drafts inherit configured project facts; tax setup belongs on the project.
  */
 
 interface FormValues {
@@ -123,7 +117,7 @@ interface WorkOrderFormModalProps {
    * Create only (the Work orders page and a project's Work orders tab): adds the Project field first.
    * `lockedId` presets it and locks it (opened from one project's tab); without it the person chooses.
    */
-  project?: { options: WorkOrderProjectChoice[]; lockedId?: string };
+  project?: { options: WorkOrderProjectChoice[]; lockedId?: string; refresh?: () => Promise<void> };
 }
 
 const rateText = (rate: number | null | undefined) => (rate == null ? '' : formatMoneyInputValue(rate));
@@ -141,8 +135,17 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
   const isEdit = !!workOrder;
   const needsProject = !isEdit && Boolean(project);
 
-  const initialProject = project?.options.find((o) => o.value === project.lockedId) ?? null;
-  const validateWithT = useCallback((v: FormValues) => validate(v, t, isEdit, needsProject), [t, isEdit, needsProject]);
+  const [orderTax, setOrderTax] = useState<{projectId: string; treatment?: string; base?: string}>();
+  const { options: taxOptions, placeholder: taxPlaceholder } = useTaxTreatmentOptions();
+  const calculateTax = useCallback((projectId: string, amount: string) => {
+    const basis = project?.options.find((o) => o.value === projectId)?.tax;
+    const custom = orderTax?.projectId === projectId ? orderTax : undefined;
+    return basis?.rate != null ? parseStandaloneTaxFacts(custom?.treatment ?? basis.treatment ?? '', '', amount, rateText(basis.rate), custom?.base ?? baseText(basis)) : null;
+  }, [project, orderTax]);
+  const validateWithT = useCallback((v: FormValues) => {
+    const facts = calculateTax(v.projectId, v.orderValue);
+    return validate({...v, taxTreatment: facts?.taxTreatment ?? '', taxAmount: facts ? formatMoneyInputValue(facts.taxAmount) : ''}, t, isEdit, needsProject);
+  }, [t, isEdit, needsProject, calculateTax]);
 
   const form = useEntityForm<FormValues>({
     initialValues: {
@@ -153,7 +156,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
       // On create the treatment starts as the project's own, else blank (OD-TAX-1). In edit mode these
       // three are not rendered at all; they stay in the shape so one validator covers both modes.
       orderValue: '',
-      taxTreatment: (!workOrder && initialProject?.tax?.treatment) || '',
+      taxTreatment: '',
       taxAmount: '',
       orderDate: workOrder?.order_date ?? '',
       startDate: workOrder?.start_date ?? '',
@@ -166,7 +169,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
     module: 'work-orders',
     requiredFields: isEdit
       ? ['title']
-      : [...(needsProject ? (['projectId'] as const) : []), 'title', 'orderValue', 'taxTreatment', 'taxAmount'],
+      : [...(needsProject ? (['projectId'] as const) : []), 'title', 'orderValue'],
   });
 
   const projectField = form.fieldProps('projectId');
@@ -179,24 +182,10 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
   const treatmentField = form.fieldProps('taxTreatment');
   const taxField = form.fieldProps('taxAmount');
   const basis = chosenProject?.tax;
-  const taxFields = useStandaloneTaxFields(form.values.orderValue, form.values.taxTreatment, form.values.taxAmount, (v) => form.setValue('taxAmount', v), rateText(initialProject?.tax?.rate), baseText(initialProject?.tax));
-  const [override, setOverride] = useState(false);
-  const projectHasRate = basis?.rate != null;
-  const { setRateRaw, setBaseRaw } = taxFields;
-  const { setValue } = form;
-  const resetToProjectBasis = useCallback(() => {
-    setOverride(false);
-    setRateRaw(rateText(basis?.rate));
-    setBaseRaw(baseText(basis));
-  }, [basis, setRateRaw, setBaseRaw]);
-  // A newly chosen project brings its own basis and treatment; the first render already has the preset one.
-  const shownProject = useRef(form.values.projectId);
-  useEffect(() => {
-    if (shownProject.current === form.values.projectId) return;
-    shownProject.current = form.values.projectId;
-    resetToProjectBasis();
-    if (basis?.treatment) setValue('taxTreatment', basis.treatment);
-  }, [form.values.projectId, basis, resetToProjectBasis, setValue]);
+  const projectTaxReady = basis?.rate != null && parseStandaloneTaxFacts(basis.treatment ?? '', '', '0', rateText(basis.rate), baseText(basis)) !== null;
+  const taxFacts = projectTaxReady ? calculateTax(form.values.projectId, form.values.orderValue) : null;
+  const customTax = orderTax?.projectId === form.values.projectId ? orderTax : undefined;
+  const updateTax = (patch: {treatment?: string; base?: string}) => setOrderTax({ ...customTax, projectId: form.values.projectId, ...patch });
   const orderDateField = form.fieldProps('orderDate');
   const startField = form.fieldProps('startDate');
   const endField = form.fieldProps('endDate');
@@ -208,10 +197,6 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
   const showGroups = lists.liveGroups.length > 0 || Boolean(workOrder?.group_id);
   const areaOptions = pickerOptions(lists.areas, workOrder?.area_id);
   const groupOptions = pickerOptions(lists.groups, workOrder?.group_id);
-
-  // Domain + prose from the one shared source, so this form, the value modal and the
-  // contract-value editor cannot drift apart on what the two treatments are or say.
-  const { options: taxOptions, placeholder: taxPlaceholder } = useTaxTreatmentOptions();
 
   const errorSummary = (() => {
     const items: { fieldId: string; message: string }[] = [];
@@ -230,6 +215,16 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
   // auto-dismisses after 4s, ~700px from where the user is looking, after which the modal is
   // indistinguishable from a pristine form with data in it — so the save looks like it worked.
   const [saveError, setSaveError] = useState<SubmitError | null>(null);
+  const [refreshingTax, setRefreshingTax] = useState(false);
+  const [refreshTaxFailed, setRefreshTaxFailed] = useState<string | null>(null);
+  const refreshProjectTax = async () => {
+    if (!project?.refresh || refreshingTax) return;
+    setRefreshingTax(true);
+    setRefreshTaxFailed(null);
+    try { await project.refresh(); }
+    catch { setRefreshTaxFailed(form.values.projectId); }
+    finally { setRefreshingTax(false); }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -250,7 +245,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
         }
         // Re-parse with the same scale-2 locale parser used by validation before persisting.
         const value = parseMoneyInputAtScale(values.orderValue, 2);
-        const tax = taxFields.facts;
+        const tax = taxFacts;
         if (value === null || tax === null) return;
         const input: WorkOrderInput = {
           title: values.title.trim(),
@@ -295,7 +290,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
       onClose={onClose}
       loading={form.isSubmitting}
       dirty={form.isDirty}
-      submitDisabled={!form.isComplete || (!isEdit && taxFields.facts === null)}
+      submitDisabled={!form.isComplete || (!isEdit && (taxFacts === null || refreshingTax))}
       errorSummary={errorSummary}
     >
       <FormSection legend={t('projectDetail.workOrderForm.detailsLegend', 'The client’s order')}>
@@ -310,7 +305,7 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
                 required={!project.lockedId}
                 value={form.values.projectId || null}
                 selectedOption={chosenProject}
-                onChange={(v) => form.setValue('projectId', v)}
+                onChange={(v) => { setOrderTax(undefined); form.setValue('projectId', v); }}
                 loadOptions={async () => project.options}
                 disabled={Boolean(project.lockedId)}
                 error={projectField.error}
@@ -413,43 +408,36 @@ const WorkOrderFormModal: React.FC<WorkOrderFormModalProps> = ({
               localeAware
               data-testid="wo-order-value"
             />
-            <SelectField
-              id={treatmentField.id}
-              label={t('projectDetail.workOrderForm.taxTreatment', 'Tax treatment')}
-              required
-              value={treatmentField.value}
-              onChange={treatmentField.onChange}
-              onBlur={treatmentField.onBlur}
-              error={treatmentField.error}
-              placeholder={taxPlaceholder}
-              options={taxOptions}
-              data-testid="wo-tax-treatment"
-            />
-            <div className="col-span-full">
-              <TaxRateFields fields={taxFields} fromProject={projectHasRate && !override ? t('projectDetail.workOrderForm.basisFromProject', 'From the project.') : undefined} />
-              {projectHasRate && (
-                <button type="button" className="mt-1 text-sm text-primary underline underline-offset-2"
-                  onClick={override ? resetToProjectBasis : () => setOverride(true)} data-testid="wo-tax-basis-override">
-                  {override
-                    ? t('projectDetail.workOrderForm.useProjectBasis', 'Use the project’s tax basis')
-                    : t('projectDetail.workOrderForm.overrideBasis', 'Use a different tax basis for this order')}
+            {projectTaxReady && <>
+              <SelectField id={treatmentField.id} label={t('projectDetail.workOrderForm.taxTreatment', 'Tax treatment')}
+                required value={customTax?.treatment ?? basis?.treatment ?? ''} onChange={(treatment) => updateTax({treatment})}
+                options={taxOptions} placeholder={taxPlaceholder} data-testid="wo-tax-treatment" />
+              <div className="col-span-full">
+                <button type="button" className="min-h-11 text-primary-text underline underline-offset-2" data-testid="wo-tax-basis-override"
+                  onClick={() => updateTax({base: customTax?.base === undefined ? baseText(basis) : undefined})}>
+                  {customTax?.base === undefined
+                    ? t('projectDetail.workOrderForm.overrideBasis', 'Use a different tax basis for this order')
+                    : t('projectDetail.workOrderForm.useProjectBasis', 'Use the project’s tax basis')}
                 </button>
-              )}
+                {customTax?.base !== undefined && <TextField label={t('tax.fields.base', 'Tax base (DPP)')}
+                  value={customTax.base} onChange={(base) => updateTax({base})} />}
+              </div>
+            </>}
+            <div className="col-span-full text-sm text-foreground" role="status">
+              {projectTaxReady ? <>
+                <TaxBasisLabel treatment={customTax?.treatment ?? basis?.treatment} taxRate={basis?.rate} taxBaseNumerator={taxFacts?.taxBaseNumerator ?? basis?.numerator} taxBaseDenominator={taxFacts?.taxBaseDenominator ?? basis?.denominator} />
+                {taxFacts && <p>{t('projectDetail.workOrderForm.calculatedTax', 'Tax: {{currency}} {{amount}}', {currency: moneyPrefix, amount: formatMoneyInputValue(taxFacts.taxAmount)})}</p>}
+              </> : chosenProject ? <>
+                <p>{t('projectDetail.workOrderForm.setupMissing', 'Project tax is not configured. Ask Finance, an Executive or an Admin to set it up.')}</p>
+                <div className="flex flex-wrap items-center gap-x-3">
+                <a className="inline-flex min-h-11 items-center text-primary-text underline underline-offset-2" href={`/projects/${encodeURIComponent(chosenProject.value)}`} target="_blank" rel="noopener noreferrer">{t('projectDetail.workOrderForm.openTaxSetup', 'Open project tax setup (new tab)')}</a>
+                {project?.refresh && <button type="button" className="min-h-11 text-primary-text underline underline-offset-2 disabled:opacity-60" disabled={refreshingTax} onClick={() => { void refreshProjectTax(); }}>
+                  {refreshingTax ? t('projectDetail.workOrderForm.refreshingTax', 'Refreshing project tax…') : t('projectDetail.workOrderForm.refreshTax', 'Refresh project tax')}
+                </button>}
+                </div>
+                {refreshTaxFailed === form.values.projectId && <p role="alert">{t('projectDetail.workOrderForm.refreshTaxFailed', 'Could not refresh project tax. Try again.')}</p>}
+              </> : <p>{t('projectDetail.workOrderForm.chooseProjectTax', 'Choose a project to see its tax setup.')}</p>}
             </div>
-            <NumberField
-              id={taxField.id}
-              label={t('projectDetail.workOrderForm.taxAmount', 'Tax amount')}
-              required
-              prefix={moneyPrefix}
-              value={taxField.value}
-              readOnly={taxFields.hasRate}
-              onChange={taxField.onChange}
-              onBlur={taxField.onBlur}
-              error={taxField.error}
-              helper={t('projectDetail.workOrderForm.taxAmountHelper', 'Enter 0 if there is no tax.')}
-              localeAware
-              data-testid="wo-tax-amount"
-            />
           </FormGrid>
         </FormSection>
       )}

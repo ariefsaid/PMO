@@ -6,7 +6,7 @@ interface RouteRpcRow {
   procurement_id: string;
   route: ApprovalRoute['route'];
   reason: ApprovalRoute['reason'];
-  approvers: { id: string; full_name: string }[] | null;
+  approvers: { id: string; full_name: string; for_name?: string | null }[] | null;
   request_amount: number | string;
   line_budget: number | string | null;
   line_used: number | string | null;
@@ -26,15 +26,28 @@ async function getProcurementApprovalRoutes(ids: string[]): Promise<ApprovalRout
     error: { message: string; code?: string } | null;
   };
   if (error) throw new AppError(error.message, error.code);
-  return (data ?? []).map((r) => ({
+  return (data ?? []).map(toApprovalRoute);
+}
+
+function toApprovalRoute(r: RouteRpcRow): ApprovalRoute {
+  return {
     procurementId: r.procurement_id,
     route: r.route,
     reason: r.reason,
-    approvers: (r.approvers ?? []).map((a) => ({ id: a.id, fullName: a.full_name })),
+    approvers: (r.approvers ?? []).map((a) => ({ id: a.id, fullName: a.full_name, forName: a.for_name ?? null })),
     requestAmount: Number(r.request_amount),
     lineBudget: num(r.line_budget),
     lineUsed: num(r.line_used),
-  }));
+  };
+}
+
+/** The Approvals inbox's form of `attachApprovalRoutes`: the route rows arrive with the cases (`approvals_inbox()`). */
+export function attachRawApprovalRoutes<T extends { id: string }>(rows: T[], rawRoutes: unknown[]): (T & { approvalRoute?: ApprovalRoute })[] {
+  const byId = new Map((rawRoutes as RouteRpcRow[]).map((r) => [r.procurement_id, toApprovalRoute(r)]));
+  return rows.map((r) => {
+    const route = byId.get(r.id);
+    return route ? { ...r, approvalRoute: route } : r;
+  });
 }
 
 /**

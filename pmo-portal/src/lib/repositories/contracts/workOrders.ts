@@ -16,10 +16,12 @@ import type {
   WorkOrderAcceptanceWithLines,
   WorkOrderLineInput,
   WorkOrderLineRow,
+  WorkOrderScope,
 } from '@/src/lib/db/workOrderAcceptances';
 import type { ProjectBillingFacts } from '@/src/lib/progressBilling';
 import type {
   WorkOrderRow,
+  WorkOrderRecord,
   WorkOrderListRow,
   WorkOrderStatus,
   WorkOrderInput,
@@ -71,7 +73,8 @@ export interface WorkOrderRepository {
   /** Every work order the reader may see across projects (RLS-scoped; no money). */
   listAll(): Promise<WorkOrderListRow[]>;
   listOpenForHome(): Promise<Pick<WorkOrderListRow, 'id' | 'wo_number' | 'title' | 'status'>[]>;
-  get(id: string): Promise<WorkOrderRow | null>;
+  /** #3249: the record page's own read — the order, its project and the counts its header shows, in one request. */
+  get(id: string): Promise<WorkOrderRecord | null>;
   create(projectId: string, input: WorkOrderInput): Promise<WorkOrderRow>;
   /** Spreadsheet import: Draft work orders (area, scope lines) for one project, all saved or none (FR-WOI-003). */
   importBatch(projectId: string, rows: WorkOrderImportRow[]): Promise<{ created: number; lines: number }>;
@@ -125,6 +128,7 @@ export interface ProgressBillingRepository {
  * acceptances (definer RPCs only). Nothing here dispatches to an ERP.
  */
 export interface WorkOrderAcceptanceRepository {
+  listScope(workOrderId: string): Promise<WorkOrderScope>;
   /** Every acceptance on a project with its lines, newest first; refuses a saturated list. */
   listByProject(projectId: string): Promise<WorkOrderAcceptanceWithLines[]>;
   /** The acceptances of one work order with their lines, newest first; refuses a saturated list. */

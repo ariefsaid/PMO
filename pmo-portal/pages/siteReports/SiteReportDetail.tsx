@@ -13,7 +13,7 @@ import { useEffectiveRole } from '@/src/auth/impersonation';
 import { can } from '@/src/auth/policy';
 import { useWorkOrderSectionRollup } from '@/src/hooks/useWorkOrderSections';
 import {
-  useDailySiteReport, useDailySiteReportMutations, useDailySiteReportRevenue, useDsrLookups, useWorkOrderValidatedRevenue,
+  useDailySiteReport, useDailySiteReportMutations, useDailySiteReportRevenue, useDsrLookups, useMySupervisedWorkOrders, useWorkOrderValidatedRevenue,
 } from '@/src/hooks/useDailySiteReports';
 import { useDailyReportValidateRoles } from '@/src/hooks/useDailyReportValidateRoles';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
@@ -74,12 +74,16 @@ const SiteReportRecord: React.FC<{ detail: DsrReportDetail }> = ({ detail }) => 
   const { report } = detail;
   const project = detail.project ?? null;
   const qsReportRevenue = useOrgSwitch('qsReportRevenue').data === true;
-  const ctx = { realRole, builtInRoleKey, dailyReportValidateRoles, currentUserId: userId, record: { status: report.status, qs_report_revenue_enabled: qsReportRevenue, author_id: report.author_id, project_manager_id: project?.project_manager_id ?? null } };
+  // 2886: a site supervisor validates by default only the reports of the work orders it supervises (unknown until read = no).
+  const supervised = useMySupervisedWorkOrders(builtInRoleKey === 'site_supervisor');
+  const supervisesWorkOrder = builtInRoleKey === 'site_supervisor' ? (supervised.data ?? []).includes(report.work_order_id) : undefined;
+  const ctx = { realRole, builtInRoleKey, dailyReportValidateRoles, currentUserId: userId, record: { status: report.status, qs_report_revenue_enabled: qsReportRevenue, author_id: report.author_id, project_manager_id: project?.project_manager_id ?? null, supervisesWorkOrder } };
   const editable = (report.status === 'draft' || report.status === 'returned')
     && (report.author_id === userId || can('create', 'dailySiteReport', ctx));
   // The contract items and sections name the report's lines: a read-only report with no lines reads neither.
   const hasLines = editable || detail.progress.length > 0 || detail.consumables.length > 0;
-  const sections = useWorkOrderSectionRollup(report.work_order_id, editable || detail.progress.length > 0);
+  const showsSections = editable || detail.progress.length > 0;
+  const sections = useWorkOrderSectionRollup(showsSections ? report.work_order_id : undefined, showsSections);
   const mayWithdraw = report.status === 'submitted' && report.author_id === userId;
   const mayValidate = report.status === 'submitted' && can('approve', 'dailySiteReport', ctx);
   const mayCorrect = report.status === 'validated' && !report.superseded_at && can('revise', 'dailySiteReport', ctx);

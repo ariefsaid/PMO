@@ -29,7 +29,7 @@ create temp table ids (k text primary key, v uuid) on commit drop;
 grant all on ids to authenticated;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"29380000-0000-0000-0000-0000000000b1","role":"authenticated"}';
-insert into ids select 'r1', public.dsr_save_draft(jsonb_build_object('work_order_id', '29380000-0000-0000-0000-0000000000e1', 'work_date', '2026-03-10'));
+insert into ids select 'r1', public.dsr_save_draft(jsonb_build_object('work_order_id', '29380000-0000-0000-0000-0000000000e1', 'work_date', '2026-03-10', 'start_time', '07:00', 'end_time', '15:00'));  -- hours, so the report is not empty (1620)
 
 create function pg_temp.up(p_org text, p_name text) returns void language sql as $$
   insert into storage.objects (bucket_id, name, owner)

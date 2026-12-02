@@ -96,6 +96,7 @@ it('opens equipment availability from usage', async () => {
 });
 
 beforeEach(() => {
+  sessionStorage.clear(); // #3160 keeps an added row per tab; one test's row must not reach the next
   // Fri 11 Sep 2026 — the week is Mon 7 – Sun 13 Sep, so "this week" is out of the URL by default.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 8, 11, 9, 0, 0));

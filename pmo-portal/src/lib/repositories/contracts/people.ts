@@ -3,6 +3,8 @@ import type * as dal from '@/src/lib/db/people';
 
 export interface PeopleRepository {
   list: typeof dal.listPeople;
+  listPage: typeof dal.listPeoplePage;
+  pageOf: typeof dal.findPersonPage;
   create: typeof dal.createPerson;
   update: typeof dal.updatePerson;
   updateFields: typeof dal.updatePersonFields;

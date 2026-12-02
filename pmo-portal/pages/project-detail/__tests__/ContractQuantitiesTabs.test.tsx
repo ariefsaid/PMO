@@ -105,7 +105,7 @@ beforeEach(() => {
 });
 
 function renderBilling() {
-  render(<MemoryRouter><ToastProvider><BillingTab projectId="p1" currency="IDR" clientId="c1" projectManagerId="pm-1" /></ToastProvider></MemoryRouter>);
+  render(<MemoryRouter><QueryClientTestProvider><ToastProvider><BillingTab projectId="p1" currency="IDR" clientId="c1" projectManagerId="pm-1" /></ToastProvider></QueryClientTestProvider></MemoryRouter>);
   return userEvent.setup();
 }
 

@@ -23,6 +23,13 @@ describe('billing plan DAL (#2682)', () => {
     expect(r.rows[0]).toMatchObject({ key: 'line:w:b0', value: 70, unclaimedQuantity: 7, acceptedOn: '2026-05-04' });
   });
 
+  it('#3130 one work order: the filter goes to the database, so the 501 bound applies to that order alone', async () => {
+    h.rpc.mockResolvedValue({ data: [row(1)], error: null });
+    const r = await getPlanCandidates('p1', 'w1');
+    expect(h.rpc).toHaveBeenCalledWith('billing_plan_candidates', { p_project: 'p1', p_work_order: 'w1' });
+    expect(r.truncated).toBe(false);
+  });
+
   it('AC-MV-004 reads measured progress above client-accepted quantity through the bounded candidate RPC', async () => {
     h.rpc.mockResolvedValue({ data: [{ project_id: 'p1', project_name: 'P1', boq_item_id: 'b1', item_code: 'L1', description: 'Work', unit: 'm', quantity: '2.500', today: '2026-11-24' }], error: null });
     const r = await getUnacceptedProgressCandidates('p1');

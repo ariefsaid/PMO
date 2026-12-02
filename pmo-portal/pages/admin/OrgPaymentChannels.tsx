@@ -15,7 +15,8 @@ export default function OrgPaymentChannels() {
   const { t } = useTranslation();
   const canManage = usePermission()('manage', 'orgAccounting');
   const { on, query: onQuery } = usePaymentChannelsOn();
-  const list = usePaymentChannelList(on);
+  // Read beside the on/off read, not after it: a cold open pays one round trip, not two (#3243). Shown only while on.
+  const list = usePaymentChannelList(true);
   const m = usePaymentChannelMutations();
   const [newName, setNewName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);

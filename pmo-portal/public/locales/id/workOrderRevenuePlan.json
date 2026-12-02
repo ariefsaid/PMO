@@ -97,7 +97,8 @@
     "byDay": "Per hari",
     "allQuiet": "Belum ada hari di {{month}} yang memiliki target, pendapatan, atau biaya.",
     "quiet_one": "1 hari tanpa catatan",
-    "quiet_other": "{{count}} hari tanpa catatan"
+    "quiet_other": "{{count}} hari tanpa catatan",
+    "waiting": "Menunggu validasi"
   },
   "dailyRollup": {
     "title": "Target harian, bulan berjalan",

@@ -33,91 +33,93 @@ const create = async () => {
 
 beforeEach(() => { onCreate.mockReset().mockResolvedValue(undefined); });
 
-describe('work-order form: tax basis from the project (#3175)', () => {
-  it('exclusive: shows the project rate and base read-only, starts on its treatment, and calculates the tax (rounded half-up to cents)', async () => {
+describe("project tax setup", () => {
+  it("AC-SPKT-001 blocks missing setup and links to the project", async () => {
+    open([NO_TAX], "p3");
+    expect(screen.getByRole("link", { name: /project tax setup/i })).toHaveAttribute("href", "/projects/p3");
+    expect(screen.queryByTestId("wo-tax-treatment")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Title/), "Phase 1");
+    await userEvent.type(screen.getByTestId("wo-order-value"), "500");
+    expect(screen.getByRole("button", { name: "Create draft" })).toBeDisabled();
+  });
+  it.each([[PPN, 1206, 121.61], [FLAT, 1100, 100], [{...PPN, tax: {...PPN.tax!, rate: 0}}, 500, 0]] as const)("AC-SPKT-002 inherits configured facts including zero %#", async (p, value, tax) => {
+    open([p], p.value);
+    expect(screen.getByTestId("wo-tax-treatment")).toHaveValue(p.tax!.treatment);
+    expect(screen.queryByLabelText("Nominal tax rate (%)")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Title/), "Phase 1");
+    await userEvent.type(screen.getByTestId("wo-order-value"), String(value));
+    expect(await create()).toMatchObject({taxTreatment: p.tax!.treatment, taxRate: p.tax!.rate, taxAmount: tax, currency: p.currency});
+  });
+  it('AC-SPKT-007 records an inclusive PO under an exclusive project', async () => {
     open([PPN], 'p1');
-    expect(screen.getByLabelText('Nominal tax rate (%)')).toHaveValue('11');
-    expect(screen.getByLabelText('Nominal tax rate (%)')).toHaveAttribute('readonly');
-    expect(screen.getByLabelText('Tax base (DPP)')).toHaveValue('11/12');
-    expect(screen.getByLabelText('Tax base (DPP)')).toHaveAttribute('readonly');
-    expect(screen.getByTestId('wo-tax-treatment')).toHaveValue('exclusive');
-    await userEvent.type(screen.getByLabelText(/Title/), 'Phase 1');
-    // 1,206 × 11% × 11/12 = 121.605 → 121.61
-    await userEvent.type(screen.getByTestId('wo-order-value'), '1206');
-    expect(screen.getByTestId('wo-tax-amount')).toHaveValue('121.61');
-    expect(screen.getByTestId('wo-tax-amount')).toHaveAttribute('readonly');
-    expect(await create()).toMatchObject({
-      orderValue: 1206, taxTreatment: 'exclusive', taxAmount: 121.61,
-      taxRate: 11, taxBaseNumerator: 11, taxBaseDenominator: 12,
-    });
+    await userEvent.type(screen.getByLabelText(/Title/), 'Inclusive PO');
+    await userEvent.type(screen.getByTestId('wo-order-value'), '1321');
+    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'inclusive');
+    expect(await create()).toMatchObject({orderValue: 1321, taxTreatment: 'inclusive', taxRate: 11, taxAmount: 121, taxBaseNumerator: 11, taxBaseDenominator: 12});
   });
-
-  it('sends the project\'s currency, so a project in another currency than the organisation\'s can take a work order', async () => {
+  it('AC-SPKT-008 deliberately overrides and restores the order basis', async () => {
     open([PPN], 'p1');
-    await userEvent.type(screen.getByLabelText(/Title/), 'Phase 1');
-    await userEvent.type(screen.getByTestId('wo-order-value'), '1000');
-    expect(await create()).toMatchObject({ currency: 'IDR' });
-  });
-
-  it('inclusive: the tax is extracted from the value at the project rate', async () => {
-    open([FLAT], 'p2');
-    expect(screen.getByTestId('wo-tax-treatment')).toHaveValue('inclusive');
-    await userEvent.type(screen.getByLabelText(/Title/), 'Phase 1');
-    // 1,100 × 0.1 / 1.1 = 100.00
-    await userEvent.type(screen.getByTestId('wo-order-value'), '1100');
-    expect(screen.getByTestId('wo-tax-amount')).toHaveValue('100');
-    expect(await create()).toMatchObject({ orderValue: 1100, taxTreatment: 'inclusive', taxAmount: 100, taxRate: 10 });
-  });
-
-  it('the person may still say the value is the other treatment; the tax recalculates on the project rate', async () => {
-    open([FLAT], 'p2');
-    await userEvent.type(screen.getByTestId('wo-order-value'), '1000');
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    expect(screen.getByTestId('wo-tax-amount')).toHaveValue('100');
-  });
-
-  it('a project with no recorded tax keeps the manual path: no treatment chosen, rate editable, amount typed', async () => {
-    open([NO_TAX], 'p3');
-    expect(screen.getByTestId('wo-tax-treatment')).toHaveValue('');
-    expect(screen.getByLabelText('Nominal tax rate (%)')).not.toHaveAttribute('readonly');
-    expect(screen.queryByTestId('wo-tax-basis-override')).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText(/Title/), 'Phase 1');
-    await userEvent.type(screen.getByTestId('wo-order-value'), '500');
-    await userEvent.selectOptions(screen.getByTestId('wo-tax-treatment'), 'exclusive');
-    await userEvent.type(screen.getByTestId('wo-tax-amount'), '0');
-    expect(await create()).toMatchObject({ orderValue: 500, taxAmount: 0, taxRate: null, taxBaseNumerator: 1, taxBaseDenominator: 1 });
-  });
-
-  it('override: a different basis for this one order only through the explicit control, and it can be undone', async () => {
-    open([PPN], 'p1');
-    await userEvent.type(screen.getByLabelText(/Title/), 'Phase 1');
-    await userEvent.type(screen.getByTestId('wo-order-value'), '1000');
-    await userEvent.click(screen.getByRole('button', { name: 'Use a different tax basis for this order' }));
-    const rate = screen.getByLabelText('Nominal tax rate (%)');
-    expect(rate).not.toHaveAttribute('readonly');
-    await userEvent.clear(rate);
-    await userEvent.type(rate, '12');
+    await userEvent.type(screen.getByLabelText(/Title/), 'Different basis');
+    await userEvent.type(screen.getByTestId('wo-order-value'), '1200');
+    await userEvent.click(screen.getByTestId('wo-tax-basis-override'));
     await userEvent.clear(screen.getByLabelText('Tax base (DPP)'));
     await userEvent.type(screen.getByLabelText('Tax base (DPP)'), '1');
-    expect(screen.getByTestId('wo-tax-amount')).toHaveValue('120');
-
-    await userEvent.click(screen.getByRole('button', { name: 'Use the project’s tax basis' }));
-    expect(screen.getByLabelText('Nominal tax rate (%)')).toHaveValue('11');
-    expect(screen.getByLabelText('Tax base (DPP)')).toHaveValue('11/12');
-    expect(screen.getByTestId('wo-tax-amount')).toHaveValue('100.83');
-
-    await userEvent.click(screen.getByRole('button', { name: 'Use a different tax basis for this order' }));
-    await userEvent.clear(screen.getByLabelText('Nominal tax rate (%)'));
-    await userEvent.type(screen.getByLabelText('Nominal tax rate (%)'), '12');
-    expect(await create()).toMatchObject({ taxRate: 12, taxBaseNumerator: 11, taxBaseDenominator: 12, taxAmount: 110 });
+    expect(await create()).toMatchObject({taxRate: 11, taxAmount: 132, taxBaseNumerator: 1, taxBaseDenominator: 1});
+    onCreate.mockClear();
+    await userEvent.click(screen.getByTestId('wo-tax-basis-override'));
+    expect(await create()).toMatchObject({taxAmount: 121, taxBaseNumerator: 11, taxBaseDenominator: 12});
   });
+  it("AC-SPKT-003 refreshes delayed and updated project facts without losing title", async () => {
+    const props = {workOrder: null, currencySymbolPrefix: "Rp", onClose: vi.fn(), onCreate};
+    const view = render(<WorkOrderFormModal {...props} project={{options: [], lockedId: "p1"}} />);
+    await userEvent.type(screen.getByLabelText(/Title/), "Keep me");
+    await userEvent.type(screen.getByTestId("wo-order-value"), "1100");
+    view.rerender(<WorkOrderFormModal {...props} project={{options: [{...FLAT, value: "p1"}], lockedId: "p1"}} />);
+    expect(screen.getByRole("button", {name: "Create draft"})).toBeEnabled();
+    view.rerender(<WorkOrderFormModal {...props} project={{options: [{...NO_TAX, value: "p1"}], lockedId: "p1"}} />);
+    expect(screen.getByRole("button", {name: "Create draft"})).toBeDisabled();
+    expect(screen.getByLabelText(/Title/)).toHaveValue("Keep me");
+  });
+  it("AC-SPKT-003 clears basis when switching to an unconfigured project", async () => {
+    open([PPN, NO_TAX]);
+    await userEvent.click(screen.getByRole("combobox", {name: /Project/}));
+    await userEvent.click(await screen.findByRole("option", {name: /Harbour/}));
+    await userEvent.type(screen.getByLabelText(/Title/), "Phase 1");
+    await userEvent.type(screen.getByTestId("wo-order-value"), "1206");
+    expect(screen.getByRole("button", {name: "Create draft"})).toBeEnabled();
+    await userEvent.click(screen.getByRole("combobox", {name: /Project/}));
+    await userEvent.click(await screen.findByRole("option", {name: /Office move/}));
+    expect(screen.getByRole("button", {name: "Create draft"})).toBeDisabled();
+  });
+});
 
-  it('choosing a project brings that project\'s basis and treatment', async () => {
-    open([PPN, FLAT]);
-    await userEvent.click(screen.getByRole('combobox', { name: /Project/ }));
-    await userEvent.click(await screen.findByRole('option', { name: /Depot extension/ }));
-    expect(screen.getByLabelText('Nominal tax rate (%)')).toHaveValue('10');
-    expect(screen.getByLabelText('Tax base (DPP)')).toHaveValue('1/1');
-    expect(screen.getByTestId('wo-tax-treatment')).toHaveValue('inclusive');
+describe('refresh project setup', () => {
+  it('AC-SPKT-005 preserves draft fields through a pending refresh and displays updated tax', async () => {
+    let finish!: () => void;
+    const refresh = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const props = {workOrder: null, currencySymbolPrefix: 'Rp', onClose: vi.fn(), onCreate};
+    const view = render(<WorkOrderFormModal {...props} project={{options: [NO_TAX], lockedId: 'p3', refresh}} />);
+    await userEvent.type(screen.getByLabelText(/Title/), 'Keep draft');
+    await userEvent.type(screen.getByTestId('wo-order-value'), '1206');
+    await userEvent.click(screen.getByRole('button', {name: 'Refresh project tax'}));
+    expect(screen.getByRole('button', {name: 'Refreshing project tax…'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Create draft'})).toBeDisabled();
+    finish();
+    view.rerender(<WorkOrderFormModal {...props} project={{options: [{...PPN, value: 'p3'}], lockedId: 'p3', refresh}} />);
+    await waitFor(() => expect(screen.getByRole('button', {name: 'Create draft'})).toBeEnabled());
+    expect(screen.getByLabelText(/Title/)).toHaveValue('Keep draft');
+    expect(await create()).toMatchObject({taxAmount: 121.61});
+  });
+  it('AC-SPKT-006 keeps a retryable refresh error and entered draft intact', async () => {
+    const refresh = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    open([NO_TAX], 'p3').rerender(<WorkOrderFormModal workOrder={null} currencySymbolPrefix="Rp" onClose={vi.fn()} onCreate={onCreate} project={{options: [NO_TAX], lockedId: 'p3', refresh}} />);
+    await userEvent.type(screen.getByLabelText(/Title/), 'Keep draft');
+    await userEvent.click(screen.getByRole('button', {name: 'Refresh project tax'}));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not refresh project tax. Try again.');
+    expect(screen.getByLabelText(/Title/)).toHaveValue('Keep draft');
+    expect(screen.getByRole('button', {name: 'Create draft'})).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', {name: 'Refresh project tax'}));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('Could not refresh project tax. Try again.')).not.toBeInTheDocument());
   });
 });

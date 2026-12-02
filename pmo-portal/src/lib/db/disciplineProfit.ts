@@ -31,14 +31,19 @@ export async function listDisciplineRevenue(projectId: string): Promise<Discipli
     if (error.code === '42501') return 'restricted';
     throw new AppError(error.message, error.code);
   }
-  return (data ?? []).map((r) => {
+  return parseDisciplineRevenueRows(data ?? []);
+}
+
+/** The one parser for the read's rows (the bundle read hands it the same shape, #3249). */
+export function parseDisciplineRevenueRows(rows: ReadonlyArray<Record<string, unknown>>): DisciplineRevenueRow[] {
+  return rows.map((r) => {
     const revenue = String(r.revenue);
     const text = SCALE_TWO.test(revenue) ? revenue : Number(revenue).toFixed(2);
     if (!Number.isFinite(Number(revenue)) || typeof r.basis !== 'string' || typeof r.currency !== 'string') {
       throw new AppError('Discipline revenue read: unexpected row', 'malformed-response');
     }
     return {
-      basis: r.basis, disciplineId: r.discipline_id, currency: r.currency, revenue: text,
+      basis: r.basis, disciplineId: r.discipline_id as string, currency: r.currency, revenue: text,
       validatedLines: Number(r.validated_lines), unratedLines: Number(r.unrated_lines),
     };
   });

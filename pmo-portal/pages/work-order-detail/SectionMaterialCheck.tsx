@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTerms } from '@/src/lib/i18n/terms';
 import { useStockItems } from '@/src/hooks/useStock';
@@ -21,7 +21,8 @@ export const SectionMaterialCheck: React.FC<Props> = ({ workOrderId, sections })
   const { t } = useTranslation('workOrderSections');
   const terms = useTerms();
   const check = useSectionMaterialCheck(workOrderId);
-  const items = useStockItems();
+  const [open, setOpen] = useState(false);
+  const items = useStockItems(false, { enabled: open });
   const rows = check.data ?? [];
   if (check.isError) return <ListState variant="error" title={t('common:ui.listState.readError')} onRetry={() => void check.refetch()} />;
   if (check.isPending || rows.length === 0) return null;
@@ -30,7 +31,7 @@ export const SectionMaterialCheck: React.FC<Props> = ({ workOrderId, sections })
   const num = (v: number | null) => (v === null ? '—' : String(v));
   const flagged = new Set(rows.filter((r) => r.overAllocated).map((r) => r.itemId));
   return (
-    <details className="mt-4" data-testid="wo-sections-material">
+    <details className="mt-4" data-testid="wo-sections-material" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer text-control font-medium">{t('materials.title', 'Material check')}</summary>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-control">

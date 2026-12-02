@@ -104,6 +104,7 @@
     "outsideBasis": "Tidak termasuk dalam realisasi proyek",
     "unresolvedDirect": "Biaya $t(common:terms.clientWorkOrder) belum dapat ditentukan",
     "otherRevenue": "Pekerjaan tertagih lainnya",
+    "hoursOnly": "Jam kru, biaya ada di total tenaga kerja",
     "stocked": "Dibeli ke stok, dihitung saat dikeluarkan",
     "transfer": "Dipindah ke lokasi, masih tersedia"
   },

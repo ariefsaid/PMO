@@ -156,6 +156,7 @@ create or replace view public.work_order_billing_lines with (security_invoker = 
 
 -- CLI: the three past-record RPCs join the active-Admin `pmo rpc` tier. Every other endpoint and role fence is 2791's, unchanged.
 -- drops: api_client_request_guard() | "'preview_stock_opening_history', 'load_stock_opening_history', 'import_work_orders', 'om_material_config', 'om_material_import', 'om_material_set_scale'];" | Append the three past-record RPCs.
+-- drops: api_client_request_guard() | "dispatch_read_rpcs constant text[] := array['domain_owned_by_tier', 'actor_authorization_state'];" | The dispatch reads add actor_holds_job_role: adapter-dispatch asks it on the caller's token before every command (the Billing Officer check), so a CLI dispatch is no longer refused there.
 create or replace function public.api_client_request_guard()
   returns void
   language plpgsql
@@ -215,7 +216,7 @@ declare
   capture_read_rpcs constant text[] := array['purchase_capture_source_page', 'purchase_capture_ledger_page', 'purchase_capture_feed_health'];  -- 0872
   -- DISPATCH-READ TIER (`pmo purchases receive|pay-captured`, external `pmo companies create`, #2278) — keep in step with
   -- supabase/functions/adapter-dispatch/authGuard.ts and pmo-portal/src/lib/adapterSeam/cutoverGate.ts.  -- 0876
-  dispatch_read_rpcs constant text[] := array['domain_owned_by_tier', 'actor_authorization_state'];  -- 0876
+  dispatch_read_rpcs constant text[] := array['domain_owned_by_tier', 'actor_authorization_state', 'actor_holds_job_role'];  -- 0876; 2903: the Billing Officer dispatch check (adapter-dispatch billingOfficerGuard)
   dispatch_read_procurement_rpcs constant text[] := array['pre_cutover_procurement'];  -- 0876
   -- ACTIVE-ADMIN CAPTURE-ASSIGNMENT TIER (`pmo purchases assign`, #2195) — keep in step with supabase/functions/purchase-capture.  -- 0882
   capture_assign_rpcs constant text[] := array['assign_capture_invoices', 'purchase_capture_assignment_report'];  -- 0882

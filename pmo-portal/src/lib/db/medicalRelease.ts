@@ -1,5 +1,6 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
+import type { Database } from '@/src/lib/supabase/database.types';
 import { nullableArg } from './nullableArg';
 import { AppError } from '@/src/lib/appError';
 
@@ -35,8 +36,14 @@ export interface ReleasePerson { id: string; name: string }
 export async function listMedicalReleases(): Promise<MedicalReleaseRow[]> {
   const { data, error } = await supabase.rpc('medical_releases_visible');
   fail(error);
+  return toMedicalReleaseRows(data ?? []);
+}
+
+type MedicalVisibleRow = Database['public']['Functions']['medical_releases_visible']['Returns'][number];
+/** The rows of `medical_releases_visible()` as the screen holds them (also what the Approvals inbox reads once for every kind). */
+export function toMedicalReleaseRows(data: MedicalVisibleRow[]): MedicalReleaseRow[] {
   // `returns table` states no nullability: the note and the decision are genuinely absent until given.
-  return (data ?? []).map((r) => ({
+  return data.map((r) => ({
     ...r,
     status: r.status as ReleaseStatus,
     note: r.note ?? null,

@@ -5,6 +5,7 @@ import { projectTasksQuery } from '@/src/lib/projectRouteQueries';
 import { repositories } from '@/src/lib/repositories';
 import type { TaskWithRefs, TaskInput, TaskPatch, TaskStatus } from '@/src/lib/db/tasks';
 import type { ProfileRow } from '@/src/lib/db/profiles';
+import type { ProjectTaskTabRead } from '@/src/lib/db/projectTaskTab';
 import { useAuth } from '@/src/auth/useAuth';
 import { routeTaskWrite } from '@/src/lib/adapterSeam/ownershipCache';
 import {
@@ -18,13 +19,19 @@ import {
  * Org-scoped, per-project Tasks list over the repository seam (ADR-0017). queryKey includes
  * org_id (tenant scope) + project_id (the parent). Disabled until both org + project are known.
  */
-export function useTasks(projectId: string) {
+export function useTasks(projectId: string, options?: { tab?: boolean }) {
   const { currentUser } = useAuth();
   const orgId = currentUser?.org_id;
-  return useQuery<TaskWithRefs[]>({
+  const query = useQuery<TaskWithRefs[] | ProjectTaskTabRead>({
     ...projectTasksQuery(orgId, projectId),
+    ...(options?.tab ? {
+      queryKey: ['tasks', orgId, projectId, 'tab'],
+      queryFn: () => repositories.task.listTab(projectId),
+    } : {}),
     enabled: Boolean(orgId) && Boolean(projectId),
   });
+  const related = query.data && !Array.isArray(query.data) ? query.data : undefined;
+  return { ...query, data: Array.isArray(query.data) ? query.data : related?.tasks, related };
 }
 
 /**

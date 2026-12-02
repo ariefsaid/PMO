@@ -53,6 +53,9 @@ function routes(unexpected: FetchCall[], caller: string, world: World): MockRout
     supabaseSelect('profiles', (call) => call.url.searchParams.has('role') ? jsonResponse([{ id: caller }]) : objectResponse({ org_id: ORG_ID })),
     supabaseRpc('domain_owned_by_tier', (call) => jsonResponse(world.owns !== false && (call.bodyJson as { p_tier: string }).p_tier === 'odoo')),
     supabaseRpc('actor_authorization_state', () => jsonResponse({ role: world.role ?? 'Engineer', active: true })),
+    // 2895: the caller holds no billing_officer key (the dispatch asks before a payment, receipt, invoice cancel or journal).
+    supabaseRpc('actor_holds_job_role', () => jsonResponse(false)),
+    supabaseRpc('billing_officer_key_held', () => jsonResponse(false)),
     supabaseRpc('read_vault_secret', () => jsonResponse('odoo-test-key')),
     supabaseSelect('external_org_bindings', () => objectResponse({
       id: 'b0000000-0000-4000-8000-000000000001', site_url: `https://${ODOO_HOST}`, secret_ref: 'odoo_ref', status: 'active', activated_at: '2026-11-01T00:00:00Z',

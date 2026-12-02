@@ -26,7 +26,8 @@ import {
   type SortState,
 } from '@/src/components/ui';
 import { ExportButton, useExport } from '@/src/components/export';
-import { usePermission } from '@/src/auth/usePermission';
+import { useBuiltInRoleKey, usePermission } from '@/src/auth/usePermission';
+import { listsOwnProjectsOnly } from '@/src/auth/policy';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { safeTrack, trackPurchaseApproved } from '@/src/lib/analytics';
 import { useAuth } from '@/src/auth/useAuth';
@@ -67,7 +68,7 @@ import {
   type ProcurementRowDerivation,
 } from '@/src/lib/procurement/rowDerivations';
 import { allowedActions, sortActions, stateMainAction } from '@/src/lib/procurement/mainAction';
-import { purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
+import { hasPayableBill, invoicedById, purchaseHasValue } from '@/src/lib/procurement/purchaseValue';
 import { useBudgetPosition } from '@/src/hooks/useProjectPosition';
 import { matchesSearch } from '@/src/lib/procurementSearch';
 
@@ -281,7 +282,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   const { toast } = useToast();
   const { exportXlsx, busy: exportBusy } = useExport();
   // A project's own list is not narrowed by the Project Manager scope, so its two reads are not made there.
-  const listScope = useProcurementListScope(!projectId && realRole === 'Project Manager');
+  const builtInRoleKey = useBuiltInRoleKey();
+  const listScope = useProcurementListScope(!projectId && listsOwnProjectsOnly(realRole, builtInRoleKey));
   const companyQuery = useProcurements({ withRefs: true, withSharedDetails: true, scopeUserId: listScope.scopeUserId, enabled: !projectId && listScope.ready });
   const projectQuery = useProjectProcurements(projectId);
   const procurementQuery = projectId ? projectQuery : companyQuery;
@@ -849,6 +851,8 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
   ] : [];
   // B4: the drawer offers the record page's own main action for this state and viewer.
   const drawerDetailLoaded = Boolean(selected && drawerDetails && drawerDetails.id === selected.id);
+  const drawerStepRecord = drawerDetails ? { project_id: drawerDetails.project_id, status: drawerDetails.status, approved_by_id: drawerDetails.approved_by_id,
+    requested_by_id: drawerDetails.requested_by_id, has_bill: hasPayableBill(drawerDetails.invoices), invoiced_by_id: invoicedById(drawerDetails.statusEvents), viewOnly: role !== realRole } : undefined;
   const drawerMain = selected && drawerDetails && drawerDetailLoaded ? stateMainAction(
     drawerDetails.status,
     sortActions(allowedActions(
@@ -857,10 +861,14 @@ export const ProcurementBlock: React.FC<ProcurementBlockProps> = React.memo(func
       drawerDetails.requested_by_id === currentUser?.id,
       Boolean(currentUser?.id) && drawerDetails.approved_by_id === currentUser?.id,
       tCommon,
-      mayDecideRoutedApproval(drawerDetails.approvalRoute ?? selected.approvalRoute, currentUser?.id, role === 'Admin'),
+      mayDecideRoutedApproval(drawerDetails.approvalRoute ?? selected.approvalRoute, currentUser?.id, role === 'Admin') && may('approve', 'procurement'),
       (drawerDetails.payments?.length ?? 0) > 0,
       purchaseHasValue(drawerDetails),
       mayOrderByRole,
+      undefined,
+      may('recordSteps', 'procurement', { record: drawerStepRecord }),
+      may('recordPayment', 'procurement', { record: drawerStepRecord, currentUserId: currentUser?.id }),
+      may('pay', 'procurement'),
     )),
     tCommon,
   ) : undefined;

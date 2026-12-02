@@ -632,3 +632,11 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 [functions.purchase-capture]
 verify_jwt = true
+
+# ── Edge Function: ops-metrics ────────────────────────────────────────────────
+# verify_jwt = false: invoked every minute by the pg_cron job (migration 2955) via net.http_post
+# — the caller is Postgres, not a browser/end-user JWT. The handler verifies the bearer itself
+# (it MUST equal OPS_METRICS_SECRET, constant-time) and returns a typed 401 otherwise (#3304,
+# docs/specs/ops-metrics-relay.spec.md).
+[functions.ops-metrics]
+verify_jwt = false

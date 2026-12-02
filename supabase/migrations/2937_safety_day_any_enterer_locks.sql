@@ -1,4 +1,7 @@
 -- #3126: any role that may enter the safety day can lock it, not only the person who started it.
+-- drops: submit_safety_day(uuid) | "if d.author_id is distinct from auth.uid() then" | the lock is open to anyone who may enter the safety day (#3126)
+-- drops: submit_safety_day(uuid) | "raise exception 'only the author submits a safety day' using errcode = '42501';" | the lock is open to anyone who may enter the safety day (#3126)
+-- drops: submit_safety_day(uuid) | "end if;" | the lock is open to anyone who may enter the safety day (#3126)
 create or replace function public.submit_safety_day(p_day uuid) returns void
   language plpgsql security definer set search_path = public, pg_temp as $$
 declare d public.safety_days%rowtype;

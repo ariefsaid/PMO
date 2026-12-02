@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ConfirmDialog, ListState, RecordMenu, RecordSection, SelectField, StatusPill, TextArea, TextField, useToast } from '@/src/components/ui';
 import { useIsNarrow } from '@/src/components/ui/useIsNarrow';
-import { CanWrite } from '@/src/auth/usePermission';
+import { CanWrite, useBuiltInRoleKey } from '@/src/auth/usePermission';
 import { useAuth } from '@/src/auth/useAuth';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import {
@@ -88,6 +88,7 @@ export const PlansSection: React.FC<{ floatId: string; custodianId: string; curr
   const { toast } = useToast();
   const userId = useAuth().currentUser?.id ?? null;
   const { realRole } = useEffectiveRole();
+  const builtInRoleKey = useBuiltInRoleKey();
   const plans = useImprestPlans(floatId);
   const create = useCreatePlan();
   const transition = useTransitionPlan();
@@ -135,7 +136,7 @@ export const PlansSection: React.FC<{ floatId: string; custodianId: string; curr
           {usage != null && <h3 className="pb-2 pt-[var(--panel-inset)] text-sm font-semibold text-foreground">{t('imprest:plan.allPlans', 'All plans')}</h3>}
           <ul className="divide-y divide-border">
             {plans.data.rows.map((plan) => {
-              const actions = availablePlanActions({ userId, realRole, custodianId, plan });
+              const actions = availablePlanActions({ userId, realRole, custodianId, plan, builtInRoleKey });
               const editable = userId === plan.author_id && (plan.status === 'Draft' || plan.status === 'Rejected');
               // The first row sits under its heading at the panels' heading gap (12-16 px to its text), not a row's own 16 px padding on top.
               return (

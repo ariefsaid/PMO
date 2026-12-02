@@ -62,7 +62,7 @@ lists**, **Daily site reports**, **Work orders**, and **Issues**.
 The same page also holds: **Project number pattern** (see
 [Keep numbering, currency and exchange rates right](numbering-currency-and-exchange-rates.md)),
 **Site report lists** (idle reasons and weather conditions), **Validate daily site reports**, **Day
-checkpoints**, **Standard checks for a new work order**, **Close-out checklist**, **Monthly work
+checkpoints**, **Close-out checklist**, **Monthly work
 capacity**, **Non-working dates**, **Attendance target** and **Cost and schedule performance**. Each
 card explains what it changes, and each saves with its own button.
 

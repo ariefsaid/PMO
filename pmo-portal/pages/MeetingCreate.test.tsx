@@ -1,14 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
 import { zonedDatetimeLocalToInstant } from '@/src/lib/format';
 
-const { mutations, permission, projectsState, editorConfig } = vi.hoisted(() => ({
+const { mutations, permission, projectsState, editorConfig, editorSuspend } = vi.hoisted(() => ({
   permission: { allowed: true },
   /** What the page hands the minutes editor — the flag that withholds the /action entry (C9). */
   editorConfig: { tasksExternal: null as boolean | null },
+  /** Optional promise that makes the stubbed MinutesEditor suspend like the lazy chunk in prod. */
+  editorSuspend: { promise: null as Promise<void> | null },
   /** The picker read's rows, in whatever order the reader returns them (C18 order is the page's). */
   projectsState: {
     data: [] as Array<{ id: string; name: string; short_name?: string | null }>,
@@ -40,6 +42,7 @@ vi.mock('@/src/components/meetings/MinutesEditor', async () => {
   const React = await import('react');
   const liveDocument: never[] = [];
   const EditorStub = React.forwardRef(({ onReady, onChange, editable, tasksExternal }: { onReady: (blocks: never[]) => void; onChange: (blocks: never[]) => void; editable: boolean; tasksExternal: boolean }, ref: React.Ref<{ getDocument: () => never[]; insertActionItem: () => void }>) => {
+    if (editorSuspend.promise) throw editorSuspend.promise;
     const [slashMenuOpen, setSlashMenuOpen] = React.useState(false);
     editorConfig.tasksExternal = tasksExternal;
     React.useImperativeHandle(ref, () => ({ getDocument: () => liveDocument, insertActionItem: () => undefined }), []);
@@ -66,6 +69,7 @@ beforeEach(() => {
   mutations.create.mutateAsync.mockResolvedValue({ id: 'meeting-new' });
   permission.allowed = true;
   editorConfig.tasksExternal = null;
+  editorSuspend.promise = null;
 });
 
 describe('AC-MTG1-001 one-page meeting creation', () => {
@@ -512,5 +516,24 @@ describe('rule 2 — no dead action-item entry', () => {
     const slashMenu = screen.getByRole('menu', { name: 'Minutes slash menu' });
     expect(within(slashMenu).queryByRole('menuitem', { name: 'Action item' })).not.toBeInTheDocument();
     expect(editorConfig.tasksExternal).toBe(true);
+  });
+});
+
+describe('AC-MTG-060 — Save button stability while lazy MinutesEditor loads', () => {
+  it('locks the Minutes Suspense fallback to the same height as the resolved editor so Save cannot shift mid-click', async () => {
+    let releaseEditor!: () => void;
+    editorSuspend.promise = new Promise<void>((resolve) => { releaseEditor = resolve; });
+
+    renderPage();
+    const fallback = screen.getByTestId('liststate-loading');
+    expect(fallback).toHaveClass('h-28', 'overflow-hidden');
+
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Title/), 'Shift-free meeting');
+    await user.click(screen.getByRole('button', { name: 'Save meeting' }));
+    await waitFor(() => expect(mutations.create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ title: 'Shift-free meeting' })));
+
+    editorSuspend.promise = null;
+    await act(async () => { releaseEditor(); });
   });
 });

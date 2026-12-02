@@ -9,7 +9,7 @@ import stockEn from '@/public/locales/en/stock.json';
 import stockId from '@/public/locales/id/stock.json';
 
 const h = vi.hoisted(() => ({
-  dn: true, confirmations: [] as unknown[], transfer: null as unknown, tags: [] as unknown[], items: [] as unknown[], timing: 'before_posting',
+  dn: true, keepsDest: true, supervised: [] as string[], confirmations: [] as unknown[], transfer: null as unknown, tags: [] as unknown[], items: [] as unknown[], timing: 'before_posting',
   receive: vi.fn(), upload: vi.fn(), resolve: vi.fn(), recall: vi.fn(), record: vi.fn(),
   waiting: { data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), calls: [] as unknown[][] },
 }));
@@ -32,7 +32,7 @@ vi.mock('@/src/hooks/useStockTransfers', () => ({
   useTransferRefresh: () => async () => [],
 }));
 vi.mock('@/src/hooks/useMaterialRequests', () => ({ useDeliveryNoteSettings: () => ({ data: { enabled: h.dn, signatureBlocks: [] } }) }));
-vi.mock('@/src/hooks/useStock', () => ({ useStockItems: () => ({ data: h.items }), useStockUnits: () => ({ data: [] }), useStockWarehouses: () => ({ data: [{ id: 'w1', name: 'Central store' }, { id: 'w2', name: 'Site one' }] }) }));
+vi.mock('@/src/hooks/useStock', () => ({ useMySupervisedSites: () => ({ data: h.supervised }), useMyStockLocations: () => ({ ids: new Set<string>(), keeps: (id?: string | null) => h.keepsDest && id === 'w2', keepsAny: true, isError: false, isPending: false, refetch: () => undefined }), useStockItems: () => ({ data: h.items }), useStockUnits: () => ({ data: [] }), useStockWarehouses: () => ({ data: [{ id: 'w1', name: 'Central store' }, { id: 'w2', name: 'Site one' }] }) }));
 vi.mock('@/src/hooks/useStockSiteWork', () => ({ useStockTags: () => ({ data: h.tags }) }));
 vi.mock('@/src/hooks/useTasks', () => ({ useAssignableProfiles: () => ({ data: [{ id: 'me', full_name: 'Dest Keeper' }] }) }));
 vi.mock('@/src/lib/repositories/stockTransfers', () => ({
@@ -50,7 +50,7 @@ beforeAll(() => { i18next.addResourceBundle('en', 'stock', stockEn, true, true);
 beforeEach(() => {
   vi.clearAllMocks();
   h.waiting.data = undefined; h.waiting.isPending = false; h.waiting.isError = false; h.waiting.refetch.mockReset(); h.waiting.calls.length = 0;
-  h.transfer = transfer(); h.confirmations = []; h.tags = []; h.timing = 'before_posting'; h.dn = true;
+  h.transfer = transfer(); h.keepsDest = true; h.supervised = []; h.confirmations = []; h.tags = []; h.timing = 'before_posting'; h.dn = true;
   h.items = [{ id: 'i1', code: 'PIPE', name: 'Pipe', tag_id: null, needs_quality_check: false }];
   h.receive.mockResolvedValue(undefined);
   h.upload.mockImplementation(async (_o: string, _t: string, _c: string, kind: string) => `org-1/t1/c1/${kind}.jpg`);
@@ -282,3 +282,33 @@ it('AC-SITE-009 an addressed receiver supplies quality even when master items ar
 });
 
 it("keeps the recall reason open after a failed recall", async () => { h.transfer = transfer({sentBy: "me"}); h.recall.mockRejectedValue(new Error("offline")); renderPage(); await userEvent.click(screen.getByRole("button", {name: "More actions"})); await userEvent.click(screen.getByRole("menuitem", {name: "Recall"})); await userEvent.type(screen.getByRole("textbox", {name: /reason/i}), "Wrong destination"); await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", {name: "Recall"})); expect(await screen.findByRole("textbox", {name: /reason/i})).toHaveValue("Wrong destination"); });
+
+describe('StockTransferDetail: the supervisor files, the keeper posts (2886)', () => {
+  const supCount = { countedBy: 'sup', countedAt: '2026-11-20T09:00:00Z', lines: [{ lineId: 'l1', counted: '9', accepted: '9' }] };
+  it('S1 a site supervisor who does not keep the site records a count, with no handover, and the keeper receives it', async () => {
+    h.keepsDest = false; h.supervised = ['w2'];
+    renderPage();
+    const counted = await screen.findByRole('textbox', { name: /^Counted/ });
+    await userEvent.clear(counted); await userEvent.type(counted, '9');
+    expect(screen.queryByRole('button', { name: 'Confirm receipt' })).toBeNull();
+    expect(screen.queryByText(/Confirm the handover/i)).toBeNull();
+    expect(screen.getByText(/The keeper of this location, or the person the delivery is addressed to, receives it/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Record count' }));
+    await waitFor(() => expect(h.receive).toHaveBeenCalledWith('t1', [{ lineId: 'l1', counted: '9', accepted: '9', rejectReason: '', qualityResult: null }], null));
+    await waitFor(() => expect(document.body.textContent).toContain('Count recorded'));
+  });
+  it('S1 once counted, the supervisor sees the count on record instead of the form', async () => {
+    h.keepsDest = false; h.supervised = ['w2']; h.transfer = transfer({ siteCounts: [{ ...supCount, countedBy: 'me' }] });
+    renderPage();
+    expect(await screen.findByText('Your count is on record. The keeper receives the delivery.')).toBeVisible();
+    expect(screen.getByTestId('transfer-site-counts')).toHaveTextContent('PIPE - Pipe 9 / 10');
+    expect(screen.queryByRole('button', { name: 'Record count' })).toBeNull();
+  });
+  it('S1 the keeper sees the supervisor\'s count and starts from it', async () => {
+    h.transfer = transfer({ siteCounts: [supCount] });
+    renderPage();
+    expect(await screen.findByRole('textbox', { name: /^Counted/ })).toHaveValue('9');
+    expect(screen.getByTestId('transfer-site-counts')).toHaveTextContent(/Counted on site by/);
+    expect(screen.getByRole('button', { name: 'Confirm receipt' })).toBeEnabled();
+  });
+});

@@ -20,7 +20,7 @@
 #
 # Usage:
 #   scripts/e2e-local.sh [--reset]                # chromium + serial lanes
-#   scripts/e2e-local.sh [--reset] AC-DEL-022     # pass-through playwright args (single spec, --repeat-each, …)
+#   scripts/e2e-local.sh [--reset] AC-DEL-022     # pass-through playwright args (single spec, --repeat-each, …); without --project: chromium, then serial
 #   --reset: `supabase db reset` first. Needed when your branch adds/changes a migration or the seed
 #            (or the shared DB is in another branch's schema); implied by E2E_SECOND_ORG=1.
 #   A no-reset run that finds the seed org missing resets INSIDE its own lock hold (#2638), so the
@@ -70,7 +70,7 @@ cd "$REPO"
 # One read answers "did the seed actually land?" — empty output means the container did not answer
 # (stack down), anything but 1 means the org is absent or was moved away.
 seed_org_id="00000000-0000-0000-0000-000000000001"
-seed_container="supabase_db_pmo-portal"
+seed_container="${PMO_E2E_DB_CONTAINER:-supabase_db_pmo-portal}"
 seed_where="$seed_container (local Supabase stack, postgres/public.organizations)"
 seed_query="select count(*) from public.organizations where id = '$seed_org_id'"
 seed_count() {
@@ -79,7 +79,10 @@ seed_count() {
 seed_org=""
 if [ "$reset" -eq 1 ]; then
   echo "[e2e-local] db reset (branch: $(git branch --show-current))"
-  supabase db reset >/dev/null
+  # EXCLUSIVE box net lock (scripts/lib/net-lock.sh): the reset stops/recreates the DB
+  # container — veth churn that aborts another slot's in-flight requests. On a lone machine
+  # (no PMO_NET_LOCK / no flock) this is a pass-through.
+  "$REPO/scripts/lib/net-lock.sh" x supabase db reset >/dev/null
   seed_org="$(seed_count)"   # #2638: a reset that reports success may still not have seeded
 else
   echo "[e2e-local] no db reset (pass --reset if your branch adds/changes a migration or seed)"
@@ -91,7 +94,7 @@ else
   # making reset + preflight + Playwright atomic.
   if [ "$seed_org" != 1 ]; then
     echo "[e2e-local] seed org $seed_org_id not found in $seed_where — resetting inside this lock hold (#2638)" >&2
-    supabase db reset >/dev/null
+    "$REPO/scripts/lib/net-lock.sh" x supabase db reset >/dev/null
     seed_org="$(seed_count)"
   fi
 fi
@@ -103,6 +106,17 @@ if [ "$seed_org" != 1 ]; then
   echo "[e2e-local]        this run reset the DB inside its own lock hold (holder: $(cat "$_holder_path" 2>/dev/null || echo 'record unavailable')) and the org is still missing — the seed itself failed; check supabase/seed.sql and the reset output above." >&2
   exit 1
 fi
+# SHARED box net lock for the whole Playwright phase (scripts/lib/net-lock.sh): the resets
+# above ran under the EXCLUSIVE hold; from here until exit no slot may churn Docker
+# interfaces (stack start/stop, db reset take the same lock exclusive), so Chromium never
+# sees a netlink change mid-flight (net::ERR_NETWORK_CHANGED, 2 Dec box finding). Pass-through
+# on a lone machine (no PMO_NET_LOCK / no flock). fd 8 stays open for the script's lifetime;
+# the kernel releases the shared hold on exit, crash included.
+if [ -n "${PMO_NET_LOCK:-}" ] && command -v flock >/dev/null 2>&1; then
+  exec 8>>"$PMO_NET_LOCK"
+  flock -s 8
+  echo "[e2e-local] box net lock shared: $PMO_NET_LOCK"
+fi
 # E2E_SECOND_ORG=1 (#621): make the seed org a NON-seed org. Every business table defaults org_id to the
 # seed literal; the app never sends it; a second tenant relies on the stamp triggers to fix it up. With
 # the seed org moved to another id, every "worked only because default == org" path goes red here
@@ -111,7 +125,7 @@ fi
 # test assumption, not an app bug.
 if [ "${E2E_SECOND_ORG:-}" = "1" ]; then
   export E2E_ORG_ID="b0000000-0000-0000-0000-00000000000b"
-  docker exec -i supabase_db_pmo-portal psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q -c "
+  docker exec -i "$seed_container" psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -q -c "
     do \$\$ declare t record; b uuid := '${E2E_ORG_ID}'; a uuid := '00000000-0000-0000-0000-000000000001';
     begin
       set local session_replication_role = replica;   -- FK (system) triggers off for the move
@@ -148,6 +162,7 @@ export SUPABASE_URL="${API_URL}" \
 echo "[e2e-local] env ready (service key: ${SUPABASE_SERVICE_ROLE_KEY:+set})"
 
 cd pmo-portal
+
 # #1862: keep :3000 (local GoTrue only allows redirects to localhost:3000, so auth-email journeys such as
 # the password reset need it) and fall back to a free port only when another worktree's server holds it.
 # A caller-pinned E2E_PORT / E2E_CONSENT_PORT wins. playwright.config.ts reads both; CI never runs this
@@ -161,15 +176,28 @@ case " $* " in
   *consent*|*AC-CON-*|*AC-VISUAL-CHECKBOX*) export E2E_CONSENT_LANE=1 ;;
   *) export E2E_CONSENT_LANE=0 ;;
 esac
-if [ "$#" -gt 0 ]; then
-  # Pass-through workers honour E2E_WORKERS (default 2) so a caller — e.g. affected-e2e.mjs --run's
-  # serial phase — can pick the worker count per invocation without stacking a second --workers
-  # flag (playwright's last-flag-wins would bury which value actually ran).
-  workers="${E2E_WORKERS:-2}"
-  echo "[e2e-local] playwright --workers=$workers $* (consent lane: $E2E_CONSENT_LANE)"
-  exec npx playwright test "--workers=$workers" "$@"
-fi
 
+# E2E_SERVER=build (CI parity; the test box's default): pre-build OUTSIDE Playwright's 120 s webServer
+# window. On a loaded box the vite build itself does not fit in that window (three box runs died there
+# on 2 Dec before any test ran), so build first — the webServer command (playwright.config.ts) still
+# runs e2e-build-cache.sh, and E2E_BUILD_CACHE=1 opens that script's CI-only cache gate so the same
+# commit/env/.env.local hashes to the same key: the webServer finds the cache and only starts
+# `vite preview`. A cache miss here would degrade to today's in-window rebuild; CI is untouched (it
+# never runs this script, and CI=true keeps the cache gate open there regardless of this variable).
+# Placed AFTER the consent-lane decision above so a consent-lane run also pre-builds dist-consent.
+if [ "${E2E_SERVER:-}" = build ]; then
+  export E2E_BUILD_CACHE=1
+  echo "[e2e-local] E2E_SERVER=build: pre-building dist before Playwright (webServer then only serves)"
+  bash "$REPO/scripts/e2e-build-cache.sh" dist
+  if [ "$E2E_CONSENT_LANE" = 1 ]; then
+    # Same build-time analytics env the consent webServer bakes in (playwright.config.ts, build-time
+    # import.meta.env substitution). The cache key hashes VITE_* — if these drift from the config,
+    # the webServer cache-misses and rebuilds (slow, never wrong), so keep the two in step.
+    echo "[e2e-local] pre-building dist-consent with the consent webServer's baked analytics env"
+    VITE_ANALYTICS_ENABLED=true VITE_POSTHOG_KEY=phc_e2econsentlanefakekey00000 VITE_POSTHOG_HOST=https://ph-e2e.invalid \
+      bash "$REPO/scripts/e2e-build-cache.sh" dist-consent
+  fi
+fi
 # Playwright CLEARS its outputDir at the start of every invocation, so two phases sharing the config
 # default (`os.tmpdir()/pmo-portal-test-results`, playwright.config.ts) delete each other's evidence:
 # phase 2 used to wipe phase 1's traces/videos/error-context, and a red chromium spec could no longer
@@ -190,6 +218,29 @@ if [ -f "$REPO/scripts/affected-e2e.mjs" ]; then
 else
   echo "[e2e-local] WARNING: $REPO/scripts/affected-e2e.mjs is absent — using the playwright.config.ts default artifact root ($results_root). If the config moves outputDir, this fallback will not follow it." >&2
 fi
+if [ "$#" -gt 0 ]; then
+  # Pass-through workers honour E2E_WORKERS (default 2) so a caller — e.g. affected-e2e.mjs --run's
+  # serial phase — can pick the worker count per invocation without stacking a second --workers
+  # flag (playwright's last-flag-wins would bury which value actually ran).
+  workers="${E2E_WORKERS:-2}"
+  case " $* " in
+    *" --project"*|*" --list"*)
+      echo "[e2e-local] playwright --workers=$workers $* (consent lane: $E2E_CONSENT_LANE)"
+      exec npx playwright test "--workers=$workers" "$@" ;;
+  esac
+  # No --project: playwright would run the chromium and serial projects AT THE SAME TIME, so a serial
+  # spec's org-wide setting (a configured senior approver set) bleeds into a parallel journey (1 Dec: AC-IMP-090 +
+  # JOB-PU10-senior went red together, green apart). Same order as the full run below: chromium, then serial.
+  # A pass-through whose arguments match nothing would exit 0 with no results (--pass-with-no-tests per lane).
+  _n="$(npx playwright test --project=chromium --project=serial --list "$@" 2>/dev/null | sed -n 's/^Total: \([0-9]*\) test.*/\1/p')"
+  [ "${_n:-0}" -gt 0 ] || { echo "[e2e-local] no tests match: $* (chromium + serial)" >&2; exit 1; }
+  echo "[e2e-local] playwright $* — chromium (--workers=$workers), then serial (--workers=1)$([ "$E2E_CONSENT_LANE" = 1 ] && echo ', then consent') (consent lane: $E2E_CONSENT_LANE)"
+  npx playwright test --project=chromium "--workers=$workers" --pass-with-no-tests --output="$results_root/chromium" "$@"
+  npx playwright test --project=serial --workers=1 --pass-with-no-tests --output="$results_root/serial" "$@"
+  [ "$E2E_CONSENT_LANE" = 1 ] && npx playwright test --project=consent --workers=1 --pass-with-no-tests --output="$results_root/consent" "$@"
+  exit 0
+fi
+
 echo "[e2e-local] phase 1: chromium (--workers=2) — failure artifacts: $results_root/chromium"
 npx playwright test --project=chromium --workers=2 --output="$results_root/chromium"
 echo "[e2e-local] phase 2: serial (--workers=1) — failure artifacts: $results_root/serial"

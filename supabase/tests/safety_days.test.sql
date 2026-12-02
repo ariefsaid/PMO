@@ -189,7 +189,8 @@ select throws_ok($$select public.submit_safety_day((select v from ids where k = 
 reset role; update profiles set built_in_role = 'field_user' where id = '25960000-0000-0000-0000-0000000000b8'; set local role authenticated;
 set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b8","role":"authenticated"}';
 select throws_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '42501', null, '#3126 a field account cannot lock the day');
-reset role; update profiles set built_in_role = null where id = '25960000-0000-0000-0000-0000000000b8'; set local role authenticated;
+-- the claim still names b8, and nobody changes their own built-in role (profiles_built_in_role_sync): clear it first
+reset role; set local request.jwt.claims = '{}'; update profiles set built_in_role = null where id = '25960000-0000-0000-0000-0000000000b8'; set local role authenticated;
 set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b4","role":"authenticated"}';
 select lives_ok($$select public.submit_safety_day((select v from ids where k = 'd1'))$$, '#3126 an enterer other than the starter locks the day');
 set local request.jwt.claims = '{"sub":"25960000-0000-0000-0000-0000000000b2","role":"authenticated"}';

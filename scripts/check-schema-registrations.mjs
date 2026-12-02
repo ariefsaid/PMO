@@ -9,7 +9,7 @@ const callableGate = readFileSync(new URL('../supabase/tests/anon-definer-write-
 
 function query(sql, before = '') {
   return execFileSync('docker', [
-    'exec', '-i', 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres',
+    'exec', '-i', process.env.SUPABASE_DB_CONTAINER || 'supabase_db_pmo-portal', 'psql', '-U', 'postgres', '-d', 'postgres',
     '-XqAt', '-v', 'ON_ERROR_STOP=1',
   ], { input: `begin;\n${before}\n${sql}\nrollback;\n`, encoding: 'utf8' }).trim();
 }

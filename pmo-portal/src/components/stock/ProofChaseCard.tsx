@@ -22,7 +22,7 @@ export const ProofChaseCard: React.FC = () => {
   const { t } = useTranslation('stock');
   const { realRole } = useEffectiveRole();
   const settings = useTransferSettings();
-  const mine = useMyStockLocations();
+  const mine = useMyStockLocations(true, { skipAdmin: true });
   const [all, setAll] = React.useState(false);
   const mayFollow = settings.data?.proofTiming === 'may_follow';
   const isAdmin = realRole === 'Admin';

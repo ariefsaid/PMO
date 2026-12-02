@@ -6,6 +6,8 @@ import type {
 import { useOrgId } from '@/src/hooks/useOrgId';
 import { useEnabledOffWhenModuleOff } from '@/src/hooks/moduleGate';
 import { useMaterialRequestSetting } from '@/src/hooks/useMaterialRequestSettings';
+import { useInboxQueryFn } from './useApprovalsInbox';
+import { waitingStepsOf } from '@/src/lib/approvals/inboxMappers';
 
 /** Material requests (#2524) over the repository seam (ADR-0017). Keys carry org_id (tenant scope); every write refreshes the whole root. */
 export const MATERIAL_REQUEST_QUERY_ROOT = 'material-requests';
@@ -30,7 +32,8 @@ export function useMaterialRequestHeaders(ids: string[]) {
 /** FR-MRQ-017: the caller's open steps. The server already applies role, stand-in window and one-step-per-person. */
 export function useWaitingForMe(enabled = true) {
   const orgId = useOrgId();
-  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'waiting'], queryFn: () => repo.waitingForMe(), enabled: enabled && Boolean(orgId) });
+  const queryFn = useInboxQueryFn(() => repo.waitingForMe(), waitingStepsOf);
+  return useQuery({ queryKey: [MATERIAL_REQUEST_QUERY_ROOT, orgId, 'waiting'], queryFn, enabled: enabled && Boolean(orgId) });
 }
 
 /** FR-MRQ-002: plan and already-requested figures for the lines being drafted. */
