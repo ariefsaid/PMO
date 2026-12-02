@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -111,13 +111,11 @@ describe('Procurement: filter_applied fires on the grouped-view status filter', 
 
 describe('Procurement: search_used fires (debounced) at the grouped-view search box', () => {
   it('AC: typing and going idle fires search_used', async () => {
+    vi.useRealTimers();
     renderPage();
-    const input = screen.getByLabelText('Search procurements');
-    fireEvent.change(input, { target: { value: 'Workstations' } });
-    // The search rides the address, so the box takes its value a beat after the keystroke.
-    await waitFor(() => expect(input).toHaveValue('Workstations'));
-    await act(async () => { vi.advanceTimersByTime(500); });
-    expect(analytics.trackSearchUsed).toHaveBeenCalledWith('procurement-list', 1, 'procurement');
+    fireEvent.change(screen.getByLabelText('Search procurements'), { target: { value: 'Workstations' } });
+    // The search rides the address; the debounce then fires once the box is idle.
+    await waitFor(() => expect(analytics.trackSearchUsed).toHaveBeenCalledWith('procurement-list', 1, 'procurement'), { timeout: 3000 });
   });
 });
 

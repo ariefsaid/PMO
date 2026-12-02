@@ -101,6 +101,7 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
 
+import { removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import Meetings from './Meetings';
 import MeetingCreate from './MeetingCreate';
 import { projectDisplayName, sortProjectOptions } from '@/src/lib/projectDisplayName';
@@ -195,7 +196,7 @@ const sizeMainScroll = (): HTMLElement => {
 /** The project chip is the block's URL-backed field: its value rides ?project=, its Clear all removes it. */
 const projectChip = () => screen.getByTestId('meetings-filter-chips');
 const clearProjectChip = async () => {
-  await userEvent.click(within(projectChip()).getByRole('button', { name: /Remove filter/i }));
+  await removeBuilderFilter(userEvent.setup(), 'Filter by project');
 };
 
 beforeEach(() => {
@@ -249,7 +250,7 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     expect(within(toolbar).queryByText(/^Showing /)).not.toBeInTheDocument();
     expect(within(toolbar).getByRole('searchbox', { name: 'Search meetings' })).toBeInTheDocument();
     expect(within(toolbar).getByTestId('meetings-filter-chips')).toBeInTheDocument();
-    expect(within(toolbar).getByRole('button', { name: /Remove filter/i })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('button', { name: /filter by project filter options/i })).toBeInTheDocument();
   });
 
   it('renders the seeded meetings with title, project, and location', () => {
@@ -535,7 +536,8 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
   it('AC-002 #1325: project filter offers the short name only (no contractual suffix) on the stable UUID', async () => {
     renderPage('Admin');
     await userEvent.click(screen.getByRole('button', { name: /^add filter$/i }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Project' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Filter by project' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^select…$/i }));
     expect(await screen.findByRole('option', { name: 'North Terminal' })).toBeInTheDocument();
   });
 
@@ -638,20 +640,21 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
 
   it('the chip Clear all appears exactly while the chip holds a value; the pill and search clear in place', async () => {
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
-    expect(within(projectChip()).getByRole('button', { name: /Remove filter/i })).toBeInTheDocument();
+    expect(within(projectChip()).getByRole('button', { name: /filter by project filter options/i })).toBeInTheDocument();
     await clearProjectChip();
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
-    expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /Remove filter/i })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /filter by project filter options/i })).not.toBeInTheDocument();
 
     // Search and the archived pill have no chip: they clear directly, with no Clear-all button.
     await userEvent.type(screen.getByLabelText(/Search meetings/i), 'pipeline');
-    expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /Remove filter/i })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /filter by project filter options/i })).not.toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText(/Search meetings/i));
+    await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
     await userEvent.click(screen.getByRole('button', { name: 'Archived' }));
     expect(screen.getByTestId('location-probe').dataset.search).toBe('?archived=1');
-    await userEvent.click(screen.getByRole('button', { name: 'Archived' }));
+    await userEvent.click(screen.getByRole('button', { name: /^All meetings$/ }));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
-    expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /Remove filter/i })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /filter by project filter options/i })).not.toBeInTheDocument();
   });
 
   it('AC-LRC-008: a meeting created from a filtered list opens with that list as its return context', async () => {

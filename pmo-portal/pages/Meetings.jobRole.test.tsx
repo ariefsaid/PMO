@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -55,6 +55,7 @@ vi.mock('@/src/hooks/useOrgProfilesLoader', async () => {
 });
 vi.mock('@/src/components/export/useExport', () => ({ useExport: () => ({ exportXlsx: h.exportXlsx, busy: false }) }));
 
+import { removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import Meetings from './Meetings';
 
 const meeting = (id: string, title: string, archived_at: string | null = null) => ({
@@ -91,7 +92,7 @@ describe('#3284 the Project Manager finds, filters and exports on /meetings', ()
     // all removes it (the popover pick itself is the e2e layer's surface).
     renderPage('/meetings?project=p1');
     await waitFor(() => expect(h.calls.some((call) => call.projectId === 'p1')).toBe(true));
-    await userEvent.click(within(screen.getByTestId('meetings-filter-chips')).getByRole('button', { name: /Remove filter/i }));
+    await removeBuilderFilter(userEvent.setup(), 'Filter by project');
     await waitFor(() => expect(h.calls.at(-1)).not.toMatchObject({ projectId: 'p1' }));
   });
 

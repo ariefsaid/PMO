@@ -39,7 +39,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
       .filter((i) => !q || String(i.type).toLowerCase().includes(q) || String(i.location ?? '').toLowerCase().includes(q));
     return {
       list: {
-        data: listState.isError ? undefined : { rows, total: rows.length },
+        data: listState.isError ? undefined : { rows: rows.slice((args.page - 1) * args.pageSize, args.page * args.pageSize), total: rows.length },
         isPending: listState.isPending,
         isError: listState.isError,
         refetch: listState.refetch,

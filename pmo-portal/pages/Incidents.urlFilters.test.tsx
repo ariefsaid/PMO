@@ -33,7 +33,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
     const all = listState.data;
     return {
       list: {
-        data: { rows: all, total: all.length },
+        data: { rows: all.slice((args.page - 1) * args.pageSize, args.page * args.pageSize), total: all.length },
         isPending: listState.isPending,
         isError: listState.isError,
         refetch: listState.refetch,
@@ -59,6 +59,7 @@ vi.mock('@/src/auth/impersonation', () => ({
 }));
 
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
+import { removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import Incidents from './Incidents';
 
 // 120 rows across three pages at INCIDENTS_PAGE_SIZE = 50: page 2 holds 51–100 and page 3 exists.
@@ -104,7 +105,7 @@ describe('R2 — incidents pagination lives in the URL', () => {
     renderPage('/incidents?project=p1');
     expect(pageCalls.at(-1)).toMatchObject({ projectId: 'p1' });
     // The project scope is the chips builder's field now; its Clear all returns the whole list.
-    await userEvent.click(screen.getByRole('button', { name: /remove filter/i }));
+    await removeBuilderFilter(userEvent.setup(), 'Filter by project');
     await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ projectId: undefined }));
   });
 

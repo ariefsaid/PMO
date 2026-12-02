@@ -1,3 +1,4 @@
+import '@/test/stubGetAnimations';
 import { screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 
@@ -15,6 +16,7 @@ export async function addBuilderFilter(
   const operator = opts.operator ?? 'is';
   const operatorOption = await screen.findByRole('option', { name: operator }, { timeout: 400 }).catch(() => null);
   if (operatorOption) await user.click(operatorOption);
+  else if ([opts.value ?? []].flat().length) await user.click(await screen.findByRole('button', { name: /^select…$/i }));
   for (const v of [opts.value ?? []].flat()) {
     await user.click(await screen.findByRole('option', { name: v }));
   }

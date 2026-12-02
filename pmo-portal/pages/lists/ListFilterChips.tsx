@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Filters } from '@/src/components/reui/filters/filters';
@@ -121,7 +121,12 @@ export const ListFilterChips: React.FC<{
 }> = ({ defs, values, onChange, testId }) => {
   const { t } = useTranslation();
   const fields = useMemo(() => listFilterFields(defs, t), [defs, t]);
-  const query = useMemo(() => filterQueryFromValues(defs, values), [defs, values]);
+  const derived = useMemo(() => filterQueryFromValues(defs, values), [defs, values]);
+  // A chip with no value yet (just added, still being filled) cannot live in the URL. Keep the builder's own
+  // query while it agrees with the URL; any other URL change (Back, a shared link, a removed chip) wins.
+  const [local, setLocal] = useState<FilterQuery<string> | null>(null);
+  const agrees = local !== null && JSON.stringify(valuesFromFilterQuery(defs, local)) === JSON.stringify(valuesFromFilterQuery(defs, derived));
+  const query = agrees && local ? local : derived;
   return (
     <div data-testid={testId ?? 'list-filter-chips'} className="min-w-0 max-w-full">
       <Filters<string>
@@ -134,7 +139,7 @@ export const ListFilterChips: React.FC<{
           const ids = next.rules.map((rule) => (rule.type === 'rule' ? rule.path[0] : ''));
           return new Set(ids).size === ids.length;
         }}
-        onQueryChange={(next) => onChange(valuesFromFilterQuery(defs, next))}
+        onQueryChange={(next) => { setLocal(next); onChange(valuesFromFilterQuery(defs, next)); }}
       />
     </div>
   );

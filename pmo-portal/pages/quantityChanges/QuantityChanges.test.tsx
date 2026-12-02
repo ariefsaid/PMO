@@ -56,6 +56,7 @@ vi.mock('./RaiseQuantityChangeDialog', () => ({
   },
 }));
 
+import { removeBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
 import QuantityChanges from './QuantityChanges';
 
 const overRow = (o: Partial<OverContractRow> = {}): OverContractRow => ({
@@ -252,7 +253,7 @@ describe('QuantityChanges hub', () => {
     const user = userEvent.setup();
     view('/quantity-changes?project=p1');
     await waitFor(() => expect(h.listArgs.filter).toEqual({ projectId: 'p1' }));
-    await user.click(within(screen.getByTestId('qcr-filter-chips')).getByRole('button', { name: /Remove filter/i }));
+    await removeBuilderFilter(user, 'Project');
     await waitFor(() => expect(h.listArgs.filter).toEqual({}));
   });
 
