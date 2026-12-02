@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/src/components/ui';
@@ -169,22 +169,15 @@ it('AC-S11-002: an unknown binding status stays unknown and can be checked again
   expect(h.retryBinding).toHaveBeenCalledTimes(1);
 });
 
-it('AC-S11-002: catalogue errors keep the saved value visible and offer a retry', async () => {
+it('AC-S11-002: a chart read failure keeps the saved value visible; the page status line owns the retry', async () => {
   h.get.mockResolvedValue(only('Tax Prepaid - DEMO'));
-  h.listAccounts.mockRejectedValueOnce(new Error('Temporary chart read failure')).mockResolvedValue({
-    accounts: [
-      { account: 'Tax Prepaid - DEMO', accountName: 'Tax Prepaid', accountNumber: '1150', parentAccount: 'Current Assets', rootType: 'Asset', isGroup: false, disabled: false },
-    ],
-    source: 'mirror',
-  });
+  h.listAccounts.mockRejectedValue(new Error('Temporary chart read failure'));
   renderSetting();
-  const user = userEvent.setup();
 
-  expect(await screen.findByText("Couldn't load chart accounts")).toBeInTheDocument();
-  expect(screen.getByRole('combobox', { name: 'Default account' })).toHaveTextContent('Tax Prepaid - DEMO');
-  expect(screen.getByRole('button', { name: 'Save account' })).toBeDisabled();
-  await user.click(screen.getByRole('button', { name: /retry|try again/i }));
   expect(await screen.findByRole('combobox', { name: 'Default account' })).toHaveTextContent('Tax Prepaid - DEMO');
+  await waitFor(() => expect(h.listAccounts).toHaveBeenCalled());
+  expect(screen.getByRole('button', { name: 'Save account' })).toBeDisabled();
+  expect(screen.queryByText("Couldn't load chart accounts")).not.toBeInTheDocument();
 });
 
 it('AC-V24P-001: a removed unsaved receipt account stays visible with a clear correction path', async () => {

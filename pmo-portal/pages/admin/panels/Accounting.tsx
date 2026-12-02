@@ -22,6 +22,7 @@ import OrgPaymentChannels from '../OrgPaymentChannels';
 import OrgPurchaseLines from '../OrgPurchaseLines';
 import OrgOrderNeededBy from '../OrgOrderNeededBy';
 import StockIssueCostSettings from '../StockIssueCostSettings';
+import AccountingStatus from '../AccountingStatus';
 import BudgetAccountMap from '../BudgetAccountMap';
 import ExpenseAccountMap from '../ExpenseAccountMap';
 import type { PanelProps } from './types';
@@ -36,6 +37,7 @@ export default function AccountingPanel({ label }: PanelProps) {
   return (
     <div data-testid="administration-panel-accounting" className="min-w-0">
       <SectionName name={label('accounting')} />
+      <AccountingStatus />
       <SettingsGroups>
         <SettingsGroup
           id="accounting-tax"

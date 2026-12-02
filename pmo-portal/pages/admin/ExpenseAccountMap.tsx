@@ -151,7 +151,7 @@ const ExpenseAccountMap: React.FC = () => {
       {readiness.state === 'inactive' && (
         <GateNotice inline variant="blocked" className="mt-3">
           <p>{t('uxs12.expensePosting.adminInactive', 'Expense posting is off. Switch it on in Integrations, under ERPNext setup.')}</p>
-          <Link to="/administration/integrations" className={buttonClasses('outline', 'sm', 'mt-2')}>{t('admin.expenseMap.openIntegrations', 'Open integrations')}</Link>
+          <Link to="/administration/integrations#erp-setup-domains" className={buttonClasses('outline', 'sm', 'mt-2')}>{t('admin.expenseMap.openIntegrations', 'Open integrations')}</Link>
         </GateNotice>
       )}
       {readiness.state === 'unavailable' && (
