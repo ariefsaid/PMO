@@ -317,13 +317,18 @@ export const ListPage: React.FC<ListPageProps> = ({
   ) : null;
 
   const hasDesktopHeaderControls = Boolean(layoutSwitch || headerSecondaryActions || exportImportMenu);
-  const headerAction = isAssembled && isWideAssembled && hasDesktopHeaderControls ? (
+  // The wrapper stays whether or not the controls exist yet: when the Export & import menu appears
+  // (after the first read), the primary action must keep its place in the tree, or a click that is
+  // already under way lands on a button that has just been replaced.
+  const headerAction = isAssembled && isWideAssembled && (hasDesktopHeaderControls || primaryAction) ? (
     <span className="flex flex-wrap items-center gap-2">
-      <span data-testid="list-page-header-controls" className="flex flex-wrap items-center gap-2">
-        {layoutSwitch}
-        {headerSecondaryActions}
-        {exportImportMenu}
-      </span>
+      {hasDesktopHeaderControls && (
+        <span data-testid="list-page-header-controls" className="flex flex-wrap items-center gap-2">
+          {layoutSwitch}
+          {headerSecondaryActions}
+          {exportImportMenu}
+        </span>
+      )}
       {primaryAction}
     </span>
   ) : (

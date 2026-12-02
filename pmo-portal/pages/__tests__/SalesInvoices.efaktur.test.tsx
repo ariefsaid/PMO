@@ -189,7 +189,9 @@ describe('SalesInvoices e-Faktur details', () => {
       h.projectOptionsPending = scenario.pending;
       h.projectOptionsError = scenario.error;
       const rendered = renderAs('Finance');
-      fireEvent.click(screen.getByRole('button', { name: 'Row actions' }));
+      const action = screen.getAllByRole('button').find((button) => button.getAttribute('aria-haspopup') === 'menu' && button.closest('tr'));
+      if (!action) throw new Error('No sales invoice row action');
+      fireEvent.click(action);
       fireEvent.click(screen.getByRole('menuitem', { name: financeTestI18n.t('efaktur.record') }));
       const dialog = screen.getByRole('dialog');
       for (const text of scenario.expected) expect(dialog).toHaveTextContent(text);
