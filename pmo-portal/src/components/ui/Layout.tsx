@@ -135,3 +135,8 @@ export const PhonePage: React.FC<React.HTMLAttributes<HTMLElement>> = ({ classNa
 export const SubPanel: React.FC<React.HTMLAttributes<HTMLDivElement> & { holdsActionBar?: boolean }> = ({ holdsActionBar = false, className, ...rest }) => (
   <div className={cn('flex min-w-0 flex-col gap-2 rounded-md border border-border p-3', holdsActionBar && '[&_[data-mobile-action-bar]]:static! [&_[data-mobile-action-bar]]:mt-2', className)} {...rest} />
 );
+
+/** Equal columns inside a card body: two from 900px (`two`), else one; blocks 16px apart, columns one gutter apart. */
+export const Columns: React.FC<React.HTMLAttributes<HTMLDivElement> & { two?: boolean }> = ({ two = true, className, ...rest }) => (
+  <div className={cn('grid min-w-0 gap-x-[var(--space-panel-gap)] gap-y-[var(--space-group)] [&>*]:min-w-0', two && 'min-[900px]:grid-cols-2', className)} {...rest} />
+);

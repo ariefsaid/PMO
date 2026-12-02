@@ -17,6 +17,7 @@ import { useLossBreakdown, type WinRateRange } from '@/src/hooks/useDashboard';
 import { openPipelineStages, stageCurrencyState } from './pipelineStages';
 
 import { CardLink } from '@/src/components/ui/CardLink';
+import { Columns, Stack } from '@/src/components/ui/Layout';
 export { CardLink };
 
 const money = (amount: number, currency: string) => formatTileMoney(amount, currency) ?? '';
@@ -54,8 +55,9 @@ export const SalesOverviewCard: React.FC<{
   return (
     <Card data-testid="sales-overview" className={cnJoin('flex flex-col', className)}>
       <CardHead level={2} actions={<CardLink to="/sales">{t('dashboard:hub.company.openSales', 'Open sales')}</CardLink>}>{t('home.sales', 'Sales')}</CardHead>
-      <CardPad className={wide ? 'grid flex-1 gap-x-[var(--space-panel-gap)] gap-y-4 min-[900px]:grid-cols-2' : 'grid gap-4'}>
-        <div className={wide ? 'flex flex-col gap-4' : 'contents'}>
+      <CardPad className="flex-1">
+       <Columns two={wide}>
+        <Stack gap="group" className={wide ? undefined : 'contents'}>
         {/* The two sales figures as one pair: labels on one line, values on one baseline, the same size. */}
         <div className="grid grid-cols-2 items-start gap-x-[var(--space-panel-gap)]">
           {pending && [0, 1].map((key) => <div key={key} aria-hidden className="grid gap-1.5 py-0.5"><div className="skel h-4 w-2/5" /><div className="skel h-8 w-3/5" /></div>)}
@@ -98,11 +100,12 @@ export const SalesOverviewCard: React.FC<{
                   })}
                 </ul>
               )}
-        </div>
-        <div className={wide ? 'grid content-start gap-4' : 'contents'}>
+        </Stack>
+        <Stack gap="group" className={wide ? undefined : 'contents'}>
           <WinRateCard currency={currency} range={range} hidePeriodControl embedded helpInPage enabled={readsEnabled} />
           {aside}
-        </div>
+        </Stack>
+       </Columns>
       </CardPad>
     </Card>
   );
