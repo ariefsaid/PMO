@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Card, CardHead, CardPad } from '../Card';
+import { Card, CardHead, CardPad, Well } from '../Card';
 
 describe('Card', () => {
   it('static card has a border and NO rest shadow (Flat-By-Default)', () => {
@@ -83,5 +83,14 @@ describe('Card', () => {
     expect(card.className).not.toContain('border-border');
     expect(card.className).not.toContain('bg-card');
     expect(card.className).not.toContain('rounded-lg');
+  });
+});
+
+describe('Well', () => {
+  it('holds its cards in order as one group', () => {
+    render(<Well data-testid="well"><Card>First</Card><Card>Second</Card></Well>);
+    const well = screen.getByTestId('well');
+    expect(well).toHaveAttribute('data-card-surface', 'well');
+    expect(well.textContent).toBe('FirstSecond');
   });
 });

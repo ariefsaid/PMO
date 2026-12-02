@@ -223,7 +223,7 @@ export const PMDashboard: React.FC = () => {
   // stray rule, and its neighbour closes the gap.
   const contractShown = projectsQuery.isPending || projectsError || contract != null;
   const contractRow = contractShown
-    ? <KPIRow panelInset aria-label={t('hub.pm.kpiBand', 'My project figures')} className="grid-cols-1">{contractTile}</KPIRow>
+    ? <KPIRow panelInset variant="well" aria-label={t('hub.pm.kpiBand', 'My project figures')} className="grid-cols-1">{contractTile}</KPIRow>
     : contractTile;
 
   if (overview) {

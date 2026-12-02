@@ -109,8 +109,11 @@ const Caption: React.FC<{ children: string; wrap?: boolean; note?: string; actio
   );
 };
 
-/** Inside a row: 'tile' (its own 16px inset) or 'panel' (the panels' inset, figures on shared rows). */
-const KPIRowContext = React.createContext<false | 'tile' | 'panel'>(false);
+/**
+ * Inside a row: 'tile' (its own 16px inset), 'panel' (the panels' inset, figures on shared rows) or 'well' (each tile
+ * its own framed card inside the row's tinted well, with its icon tile; figures still on shared rows).
+ */
+const KPIRowContext = React.createContext<false | 'tile' | 'panel' | 'well'>(false);
 /** A tile in a panel-inset row lays label, figure and caption on the row's shared lines from 900px up. */
 export const PANEL_TILE_LINES = 'min-[900px]:row-span-3 min-[900px]:grid min-[900px]:grid-rows-subgrid min-[900px]:gap-y-2.5';
 
@@ -130,6 +133,11 @@ export interface KPIRowProps {
    *   'pairs' — two per row at every width.
    */
   layout?: 'band' | 'pairs';
+  /**
+   * 'joined' (default): one frame split by hairlines. 'well': a tinted well holding each tile as its own small card
+   * (icon tile, quiet label, figure, context line), so the figures read as one group. Implies the panel inset.
+   */
+  variant?: 'joined' | 'well';
 }
 
 const FIVE_UP = 'min-[900px]:max-[1279px]:grid-cols-6 min-[900px]:max-[1279px]:[&>*]:col-span-2 min-[900px]:max-[1279px]:[&>*:nth-child(n+4)]:col-span-3 min-[1280px]:grid-flow-col min-[1280px]:auto-cols-fr';
@@ -144,19 +152,23 @@ function layoutClass(layout: KPIRowProps['layout'], count: number) {
  * so a row of figures reads as one group rather than a grid of identical cards. A last odd cell spans the
  * row on the two-column phone layout instead of leaving a grey hole.
  */
-export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, layout }) => (
-  <section
-    aria-label={ariaLabel}
-    className={cn(
-      'grid min-w-0 gap-px overflow-hidden rounded-lg border border-border bg-border [&>*]:bg-card max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
-      panelInset && 'min-[900px]:grid-rows-[auto_auto_auto]',
-      layoutClass(layout, React.Children.toArray(children).length),
-      className,
-    )}
-  >
-    <KPIRowContext.Provider value={panelInset ? 'panel' : 'tile'}>{children}</KPIRowContext.Provider>
-  </section>
-);
+export const KPIRow: React.FC<KPIRowProps> = ({ children, className, 'aria-label': ariaLabel, panelInset = false, layout, variant = 'joined' }) => {
+  const well = variant === 'well';
+  return (
+    <section
+      aria-label={ariaLabel}
+      className={cn(
+        'grid min-w-0 max-sm:[&>*:last-child:nth-child(odd)]:col-span-full',
+        well ? 'panel-well' : 'gap-px overflow-hidden rounded-lg border border-border bg-border [&>*]:bg-card',
+        (panelInset || well) && 'min-[900px]:grid-rows-[auto_auto_auto]',
+        layoutClass(layout, React.Children.toArray(children).length),
+        className,
+      )}
+    >
+      <KPIRowContext.Provider value={well ? 'well' : panelInset ? 'panel' : 'tile'}>{children}</KPIRowContext.Provider>
+    </section>
+  );
+};
 
 export function KPITile({
   icon,
@@ -186,6 +198,9 @@ export function KPITile({
   const { t } = useTranslation();
   const row = React.useContext(KPIRowContext);
   const inRow = row !== false;
+  const well = row === 'well';
+  // Label, figure and caption on the row's shared lines (a wrapped label never drops its figure).
+  const lines = row === 'panel' || well;
   const caption = captionProp ?? vs ?? delta?.text;
   const unknownRaw = !loading && !error && (unavailableReason != null || value == null);
   const kept = unknownRaw && keepWhenUnknown;
@@ -200,27 +215,31 @@ export function KPITile({
   const isLink = to != null;
   const rootClass = cn(
     'relative flex min-w-0 flex-col gap-2.5 bg-card pb-3.5 pt-4',
-    row === 'panel' ? cn('px-[var(--panel-inset)]', PANEL_TILE_LINES) : 'px-4',
+    lines ? cn('px-[var(--panel-inset)]', PANEL_TILE_LINES) : 'px-4',
     !inRow && 'rounded-lg border border-border',
+    well && 'rounded-[var(--panel-radius)] border border-[hsl(var(--panel-border))]',
     // Hover-lift is an interaction affordance — only a drillable (link) tile gets it,
     // so a plain tile reads as a static surface and never promises a click it can't honor
     // (design-review I1: shared hover lift was a false affordance on plain tiles).
-    isLink && (inRow ? 'transition-colors hover:bg-accent/60' : 'transition-shadow hover:shadow-[0_2px_10px_hsl(240_6%_10%/0.06)]'),
+    isLink && (inRow ? cn('transition-colors', well ? 'hover:bg-surface-hover' : 'hover:bg-accent/60') : 'transition-shadow hover:shadow-[0_2px_10px_hsl(240_6%_10%/0.06)]'),
     className
   );
 
   const head = (
     // In a panel-inset row a one-line label starts level with a wrapped neighbour's first line.
-    <div className={cn('flex items-center gap-2', inRow && 'min-h-10 items-start', row === 'panel' && 'min-[900px]:self-start')}>
-      {!inRow && <span
+    <div className={cn('flex items-center gap-2', inRow && !well && 'min-h-10 items-start', well && 'gap-3', lines && 'min-[900px]:self-start')}>
+      {(!inRow || well) && <span
         className={cn(
-          'grid size-[30px] shrink-0 place-items-center rounded-lg [&_svg]:size-4',
+          'grid shrink-0 place-items-center [&_svg]:size-4',
+          // In a well on a phone the label takes the tile's whole width (a long label beside the icon ran to three lines).
+          well ? 'size-8 rounded-md max-sm:hidden' : 'size-[30px] rounded-lg',
           TONE_CLASS[tone]
         )}
       >
         <Icon name={icon} />
       </span>}
-      <span className={cn('text-control font-medium text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
+      {/* In a well on a phone the shared row lines are off, so the label holds two lines: figures of a pair stay level. */}
+      <span className={cn('text-control', well ? 'text-muted-foreground max-[899px]:min-h-[2lh]' : 'font-medium text-foreground', nowrapLabel ? 'whitespace-nowrap' : 'break-words')}>{label}</span>
       {/* Legacy: outside a FigureScope the help stays a per-tile "?" until the page adopts the scope. */}
       {help && !inScope && (
         <Tooltip content={help} title={helpLabel}>
@@ -244,9 +263,9 @@ export function KPITile({
         <Link
           to={to}
           aria-label={linkLabel ?? label}
-          className={cn('absolute inset-0 z-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', inRow ? 'focus-visible:-outline-offset-2' : 'rounded-lg focus-visible:outline-offset-2')}
+          className={cn('absolute inset-0 z-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', inRow ? 'focus-visible:-outline-offset-2' : 'rounded-lg focus-visible:outline-offset-2', well && 'rounded-[var(--panel-radius)]')}
         />
-        <div className={cn('relative z-10 flex min-w-0 flex-1 flex-col gap-2.5 pointer-events-none', row === 'panel' && PANEL_TILE_LINES)}>
+        <div className={cn('relative z-10 flex min-w-0 flex-1 flex-col gap-2.5 pointer-events-none', lines && PANEL_TILE_LINES)}>
           {head}
           {loading && !error ? (
             <div data-testid="kpi-skeleton" className="skel h-9 w-2/3" />
@@ -254,7 +273,7 @@ export function KPITile({
             <div
               className={cn(
                 FIGURE_LINE_CLASS,
-                'text-metric font-semibold tracking-[-0.02em]',
+                well ? 'text-page font-semibold tracking-[-0.01em]' : 'text-metric font-semibold tracking-[-0.02em]',
                 negative ? 'text-destructive' : 'text-foreground'
               )}
             >
@@ -277,7 +296,7 @@ export function KPITile({
         <div
           className={cn(
             FIGURE_LINE_CLASS,
-                'text-metric font-semibold tracking-[-0.02em]',
+                well ? 'text-page font-semibold tracking-[-0.01em]' : 'text-metric font-semibold tracking-[-0.02em]',
             negative ? 'text-destructive' : 'text-foreground'
           )}
         >
@@ -299,7 +318,7 @@ export function KPITileError({ label, caption, onRetry, testId }: { label: strin
   const row = React.useContext(KPIRowContext);
   // The same quiet error line as every other failed panel on the screen (icon, message, Retry inline after it).
   return (
-    <div data-testid={testId} className={cn('flex min-w-0 flex-col gap-2.5 bg-card pb-3.5 pt-4', row === 'panel' ? cn('px-[var(--panel-inset)]', PANEL_TILE_LINES) : 'px-4')}>
+    <div data-testid={testId} className={cn('flex min-w-0 flex-col gap-2.5 bg-card pb-3.5 pt-4', row === 'panel' || row === 'well' ? cn('px-[var(--panel-inset)]', PANEL_TILE_LINES) : 'px-4', row === 'well' && 'rounded-[var(--panel-radius)] border border-[hsl(var(--panel-border))]')}>
       <span className="break-words text-control font-medium text-foreground min-[900px]:self-start">{label}</span>
       <ListState variant="error" quiet title={t('home.figureError', "Couldn't load")} onRetry={onRetry} />
       {caption !== undefined && <span aria-hidden className="mt-auto text-control text-muted-foreground">{caption || '\u00a0'}</span>}

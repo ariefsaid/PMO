@@ -49,6 +49,15 @@ export const Card: React.FC<CardProps> = ({
   </div>
 );
 
+/**
+ * A well: a tinted band with its own frame holding related panels (each a `Card`), 4px apart, so a group of cards
+ * reads as one group. `growLast`: the last card takes the well's remaining height (a column that ends level).
+ * Below 900px the frame dissolves and its cards join the one column, so every card keeps the page's phone edge.
+ */
+export const Well: React.FC<React.HTMLAttributes<HTMLDivElement> & { growLast?: boolean }> = ({ growLast = false, className, ...rest }) => (
+  <div data-card-surface="well" className={cn('panel-well max-[899px]:contents', growLast && '[&>:last-child]:flex-1', className)} {...rest} />
+);
+
 export type CardHeadingLevel = 2 | 3 | 4 | 5 | 6;
 type CardHeadProps = Omit<React.HTMLAttributes<HTMLHeadingElement>, 'aria-level'> & {
   level?: CardHeadingLevel;

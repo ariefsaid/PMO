@@ -75,34 +75,39 @@ const OwedFigure: React.FC<{
 
 
 /**
- * A short ranking: each project's full name and amount on one line, its bar under it at the shared scale. Names are
- * never cut, so the list reads the same at any width (a chart axis had to wrap and clip them).
+ * A short ranking: each project's full name and amount on one line, its bar under it. The bar is the share of the row's
+ * whole that is already done (`share`, 0 to 1): filled part billed, empty part left. A row whose whole is unknown has
+ * no bar at all: unknown is never drawn as empty or as full. Names are never cut, so the list reads the same at any width.
  */
-const RankedBars: React.FC<{ rows: Array<{ id: string; name: string; value: number; label: string }>; ariaLabel: string }> = ({ rows, ariaLabel }) => {
-  const max = Math.max(1, ...rows.map((row) => row.value));
-  return (
-    <ol aria-label={ariaLabel} className="grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-x-[var(--space-panel-gap)] gap-y-3 p-0">
-      {rows.map((row) => (
+const RankedBars: React.FC<{ rows: Array<{ id: string; name: string; label: string; note?: string; share: number | null; shareLabel?: string }>; ariaLabel: string }> = ({ rows, ariaLabel }) => (
+  <ol aria-label={ariaLabel} className="grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] gap-x-[var(--space-panel-gap)] gap-y-3 p-0">
+    {rows.map((row) => {
+      const text = (
+        <div aria-hidden={row.share !== null || undefined} className="flex flex-wrap items-baseline justify-between gap-x-4 text-control">
+          <span className="min-w-0 break-words">{row.name}</span>
+          <span className="tabular"><span className="font-semibold">{row.label}</span>{row.note && <span className="text-muted-foreground"> {row.note}</span>}</span>
+        </div>
+      );
+      return (
         <li key={row.id} data-record-row className="grid gap-1.5">
-          <div aria-hidden className="flex items-baseline justify-between gap-4 text-control">
-            <span className="min-w-0 break-words">{row.name}</span>
-            <span className="shrink-0 font-semibold tabular">{row.label}</span>
-          </div>
-          {/* The bar is the row's accessible figure: its name says the project and the amount once. */}
-          <svg role="img" aria-label={`${row.name}: ${row.label}`} className="block h-2 w-full">
-            <rect width="100%" height="8" rx="4" className="fill-muted" />
-            <rect width={`${Math.max(1, (row.value / max) * 100)}%`} height="8" rx="4" style={{ fill: chartTheme.series.primary }} />
-          </svg>
+          {text}
+          {/* The bar is the row's accessible figure: its name says the project, the amount and the billed share once. */}
+          {row.share !== null && (
+            <svg role="img" aria-label={`${row.name}: ${row.label}${row.note ? ` ${row.note}` : ''}${row.shareLabel ? `, ${row.shareLabel}` : ''}`} className="block h-1.5 w-full">
+              <rect width="100%" height="6" rx="3" style={{ fill: chartTheme.grid }} />
+              {row.share > 0 && <rect width={`${Math.max(1, row.share * 100)}%`} height="6" rx="3" style={{ fill: chartTheme.series.primary }} />}
+            </svg>
+          )}
         </li>
-      ))}
-    </ol>
-  );
-};
+      );
+    })}
+  </ol>
+);
 
 /** Left to bill by project: the projects with the most signed work still to invoice, each named in full. */
 export const LeftToBillSection: React.FC<{
   currency: string;
-  rows: Array<{ id: string; name: string; amount: number }> | undefined;
+  rows: Array<{ id: string; name: string; amount: number; contract?: number | null }> | undefined;
   pending: boolean;
   error: boolean;
   retry: () => void;
@@ -119,7 +124,13 @@ export const LeftToBillSection: React.FC<{
       <div className="mb-2 flex items-baseline justify-between gap-3"><h3 className="text-control font-semibold">{leftTitle}</h3><CardLink to="/finance/reports">{t('home.openReports', 'Open reports')}</CardLink></div>
       {pending ? <ListState variant="loading" shape="bars" rows={limit} />
         : error ? <ListState variant="error" title={t('home.leftToBillError', "Couldn't load what is left to bill")} onRetry={retry} quiet />
-          : <RankedBars rows={topProjects.map((row) => ({ id: row.id, name: row.name, value: row.amount, label: money(row.amount, currency) }))} ariaLabel={leftTitle} />}
+          : <RankedBars rows={topProjects.map((row) => {
+            // What the contract has already billed: the contract less what is left. No contract value, no share.
+            const share = row.contract && row.contract > 0 ? Math.min(1, Math.max(0, (row.contract - row.amount) / row.contract)) : null;
+            return { id: row.id, name: row.name, label: money(row.amount, currency), share,
+              note: row.contract ? t('home.leftOfContract', 'left of {{amount}}', { amount: money(row.contract, currency) }) : undefined,
+              shareLabel: share === null ? undefined : t('home.billedShare', '{{percent}}% billed', { percent: Math.round(share * 100) }) };
+          })} ariaLabel={leftTitle} />}
     </section>
   );
 };

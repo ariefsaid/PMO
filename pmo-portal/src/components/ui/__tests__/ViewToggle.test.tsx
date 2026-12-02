@@ -104,3 +104,16 @@ describe('ViewToggle (segmented control)', () => {
     expect(tabs.some((t) => t.getAttribute('aria-selected') === 'true')).toBe(false);
   });
 });
+
+describe('ViewToggle size="sm"', () => {
+  it('the compact range tabs still switch by click and keep a touch-sized hit area on every segment', async () => {
+    const onChange = vi.fn();
+    render(<ViewToggle size="sm" semantics="toggle" ariaLabel="Range" value="week" onChange={onChange}
+      options={[{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} />);
+    const month = screen.getByRole('button', { name: 'Month' });
+    expect(screen.getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(month);
+    expect(onChange).toHaveBeenCalledWith('month');
+    for (const button of screen.getAllByRole('button')) expect(button).toHaveClass('touch-target');
+  });
+});

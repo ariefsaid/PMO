@@ -232,7 +232,7 @@ export const WinRateCard: React.FC<WinRateCardProps> = ({ currency, embedded = f
           </Tooltip>
         )}
         <span className="flex-1" />
-        <ViewToggle<'count' | 'value'> options={basisOptions} value={mode} onChange={setMode} ariaLabel={t('dashboard.winRate.basis', 'Win-rate basis')} semantics="toggle" />
+        <ViewToggle<'count' | 'value'> options={basisOptions} value={mode} onChange={setMode} ariaLabel={t('dashboard.winRate.basis', 'Win-rate basis')} semantics="toggle" size="sm" />
       </div>
 
       {!hidePeriodControl && <ViewToggle<PeriodKey>
@@ -242,6 +242,7 @@ export const WinRateCard: React.FC<WinRateCardProps> = ({ currency, embedded = f
         ariaLabel={t('dashboard.winRate.period', 'Time frame')}
         className="mb-3.5 flex-wrap"
         semantics="toggle"
+        size="sm"
       />}
 
       {isError ? (

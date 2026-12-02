@@ -26,7 +26,7 @@ describe('FinancesCard', () => {
 });
 
 describe('LeftToBillSection', () => {
-  const rows = Array.from({ length: 7 }, (_, index) => ({ id: `p${index}`, name: `Project ${index + 1}`, amount: 1000 * (7 - index) }));
+  const rows = Array.from({ length: 7 }, (_, index) => ({ id: `p${index}`, name: `Project ${index + 1}`, amount: 1000 * (7 - index), contract: 10_000 }));
 
   it('names as many projects as it is given room for, with reports one tap away for the rest', () => {
     render(<MemoryRouter><LeftToBillSection currency="USD" rows={rows} pending={false} error={false} retry={() => {}} limit={5} /></MemoryRouter>);
@@ -38,5 +38,25 @@ describe('LeftToBillSection', () => {
     expect(bars[4]).toMatch(/^Project 5: /);
     expect(bars.join(' ')).not.toContain('Project 6');
     expect(within(section).getByRole('link', { name: /open reports/i })).toHaveAttribute('href', '/finance/reports');
+  });
+
+  it('draws each project as the share of its contract already billed: filled part billed, empty part left', () => {
+    render(<MemoryRouter><LeftToBillSection currency="USD" rows={[{ id: 'p1', name: 'Solo', amount: 2_000_000, contract: 8_000_000 }, { id: 'p2', name: 'Untouched', amount: 5_000_000, contract: 5_000_000 }]} pending={false} error={false} retry={() => {}} /></MemoryRouter>);
+    const [solo, untouched] = within(screen.getByTestId('left-to-bill-projects')).getAllByRole('img');
+    expect(solo).toHaveAccessibleName(/^Solo: .*2.*left of .*8.*, 75% billed$/);
+    // Three quarters of the signed work is billed, so the filled mark is three quarters of the track.
+    expect(solo.querySelectorAll('rect')[1]).toHaveAttribute('width', '75%');
+    // Nothing billed: the track alone, never a full bar, and it says so.
+    expect(untouched.querySelectorAll('rect')).toHaveLength(1);
+    expect(untouched).toHaveAccessibleName(/0% billed$/);
+  });
+
+  it('draws no bar when the contract value is unknown: unknown is neither empty nor full', () => {
+    render(<MemoryRouter><LeftToBillSection currency="USD" rows={[{ id: 'a', name: 'A', amount: 400, contract: null }, { id: 'b', name: 'B', amount: 100, contract: 1000 }]} pending={false} error={false} retry={() => {}} /></MemoryRouter>);
+    const section = screen.getByTestId('left-to-bill-projects');
+    expect(within(section).getAllByRole('img')).toHaveLength(1);
+    expect(within(section).getByRole('img')).toHaveAccessibleName(/^B: /);
+    // The unknown row still names its amount in text a reader can reach.
+    expect(within(section).getByText('A')).toBeVisible();
   });
 });
