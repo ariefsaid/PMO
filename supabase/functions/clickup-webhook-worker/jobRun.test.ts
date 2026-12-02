@@ -3,10 +3,10 @@ import { assertEquals } from 'jsr:@std/assert@1';
 const { jobHandler, summarizeWebhookWorker } = await import('./index.ts');
 
 Deno.test('AC-PHO-020 real handler: missing configuration emits one failed job_run MISCONFIGURED', async () => {
-  const events: Record<string, any>[] = [];
+  const sent: Record<string, any>[] = []; // job_run + the OTLP log chain / span batch on the same mocked fetch
   const origFetch = globalThis.fetch;
   globalThis.fetch = ((_u: unknown, init: RequestInit) => {
-    events.push(JSON.parse(String(init.body)));
+    sent.push(JSON.parse(String(init.body)));
     return Promise.resolve(new Response('{}'));
   }) as typeof fetch;
   Deno.env.set('POSTHOG_PROJECT_KEY', 'phc_t');
@@ -14,6 +14,7 @@ Deno.test('AC-PHO-020 real handler: missing configuration emits one failed job_r
   Deno.env.delete('SUPABASE_URL');
   try {
     const res = await jobHandler(new Request('http://x', { method: 'POST', headers: { Authorization: 'Bearer synthetic-worker-secret' } }));
+    const events = sent.filter((s) => s.event === 'job_run');
     assertEquals(res.status, 500);
     assertEquals(events.length, 1);
     assertEquals(events[0].properties.job, 'clickup-webhook-worker');
