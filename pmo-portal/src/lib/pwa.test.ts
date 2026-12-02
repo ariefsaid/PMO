@@ -156,6 +156,27 @@ describe('app update path (#3027)', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('AC-PWA-021: a tap during installation waits for the new controller before reloading', async () => {
+    const { reg, swListeners } = installFakeWorker({ waiting: false });
+    const changes: (() => void)[] = [];
+    const posted: unknown[] = [];
+    const worker = { state: 'installing', removeEventListener: vi.fn(), postMessage: (m: unknown) => posted.push(m), addEventListener: (_: string, fn: () => void) => changes.push(fn) };
+    Object.assign(reg, { installing: worker });
+    const pwa = await import('./pwa');
+    const reload = vi.fn();
+    Object.defineProperty(window, 'location', { value: { ...window.location, reload }, configurable: true });
+    pwa.registerServiceWorker();
+    await flush();
+    expect(pwa.applyAppUpdate()).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+    Object.assign(reg, { waiting: worker, installing: null });
+    worker.state = 'installed';
+    changes.forEach((fn) => fn());
+    expect(posted).toContainEqual({ type: 'SKIP_WAITING' });
+    swListeners.controllerchange?.forEach((fn) => fn());
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   describe('#3274: the waiting build is the build already running', () => {
     const ENTRY = '/assets/index-AbCd1234.js';
     const answering = (files: string[]) => ({
