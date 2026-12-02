@@ -16,6 +16,12 @@ while :; do
 done
 export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io TMPDIR=~/tmp/s$k
 mkdir -p "$TMPDIR"
+# Box-wide net lock (scripts/lib/net-lock.sh): ANY slot's Docker churn (stack start/stop,
+# db reset) creates/destroys host veth interfaces and Chromium aborts in-flight requests on
+# every interface change (net::ERR_NETWORK_CHANGED, 2 Dec: one slot's reset failed another
+# slot's e2e journeys). Writers take ~/net.lock exclusive, e2e-local.sh's Playwright phase
+# holds it shared for its whole duration — churn and Chrome never overlap.
+export PMO_NET_LOCK="$HOME/net.lock"
 if [ "$k" = 1 ]; then cd ~/PMO; else
   cd ~/slots/s$k
   export PMO_DB_LOCK=~/.pmo-db-s$k.lock PMO_E2E_DB_CONTAINER=supabase_db_pmo-s$k PMO_E2E_SUPABASE_PORT=6${k}321
@@ -35,7 +41,7 @@ h=$(sha1sum pmo-portal/package-lock.json | cut -c1-40)
   { (cd pmo-portal && npm ci --no-audit --no-fund --silent) && echo "$h" > pmo-portal/node_modules/.lock-sha; }
 case "$kind" in
   unit) cd pmo-portal && npx vitest run "$@" ;;
-  db)   scripts/with-db-lock.sh bash -o pipefail -c 'supabase db reset 2>&1 | tail -3 && supabase test db "$@" 2>&1 | tail -60' _ "$@" ;;
+  db)   scripts/with-db-lock.sh bash -o pipefail -c 'scripts/lib/net-lock.sh x supabase db reset 2>&1 | tail -3 && supabase test db "$@" 2>&1 | tail -60' _ "$@" ;;
   # Built app by default, as CI runs it: a cold dev server's first compile missed a 30 s setup timeout (1 Dec).
   e2e)  E2E_SERVER="${E2E_SERVER:-build}" E2E_WORKERS="${E2E_WORKERS:-4}" scripts/e2e-local.sh --reset "$@" ;;
   run)  "$@" ;;
