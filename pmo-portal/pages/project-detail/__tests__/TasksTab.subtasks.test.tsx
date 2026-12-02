@@ -81,11 +81,11 @@ const t = (id: string, name: string, parent_task_id: string | null = null, miles
   parent_task_id,
 });
 
-const renderTab = () => {
+const renderTab = (entry = '/projects/p1/tasks') => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/projects/p1/tasks']}>
+      <MemoryRouter initialEntries={[entry]}>
         <ToastProvider>
           <TasksTab projectId="p1" />
         </ToastProvider>
@@ -174,9 +174,9 @@ describe('TasksTab — subtask nesting in the flat List view (AC-SUB-UI-001/002)
 describe('TasksTab — Move offers no parent that would make a cycle (AC-SUB-UI-003)', () => {
   it('clears the work order filter so tasks return', async () => {
     listState.data = [{ ...t('p', 'Order task'), work_order_id: 'wo' }];
-    renderTab();
-    await userEvent.selectOptions(screen.getByLabelText('Filter by work order'), 'none');
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    // The work-order filter is a chip on the list block; its value is the address (?wo=).
+    renderTab('/projects/p1/tasks?wo=none');
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
     expect(screen.getByText('Order task')).toBeInTheDocument();
   });
   it('reports a partially moved branch and retries only its failed children', async () => {

@@ -133,7 +133,8 @@ it("keeps documents visible and offers retry when their count fails", async () =
   documents.list.mockResolvedValue(page);
   documents.count.mockRejectedValueOnce(new Error("offline"));
   renderPage();
-  expect(await screen.findByRole("button", {name: /retry/i})).toBeInTheDocument();
+  // The 50-row block renders before the count settles; the retry shows up a moment later on a loaded box.
+  expect(await screen.findByRole("button", {name: /retry/i}, { timeout: 5000 })).toBeInTheDocument();
   expect(await screen.findByText("ISS-1")).toBeInTheDocument();
 });
 
