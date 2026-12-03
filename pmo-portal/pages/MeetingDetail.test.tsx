@@ -130,10 +130,12 @@ vi.mock('@/src/components/meetings/MinutesEditor', async () => {
     // The live document: Save reads it through the handle, not the (deferred) onChange copy.
     const doc = React.useRef<Block[]>(initialBlocks);
     const [slashMenuOpen, setSlashMenuOpen] = React.useState(false);
-    React.useImperativeHandle(ref, () => ({ insertActionItem, getDocument: () => doc.current }), []);
+    const [inserted, setInserted] = React.useState<string[]>([]);
+    React.useImperativeHandle(ref, () => ({ insertActionItem: (id: string) => { insertActionItem(id); setInserted((items) => [...items, id]); }, getDocument: () => doc.current }), []);
     React.useEffect(() => onReady(initialBlocks), []); // eslint-disable-line react-hooks/exhaustive-deps
     return (
       <div data-testid="stub-editor" data-editable={String(editable)} data-tasks-external={String(tasksExternal)}>
+        {inserted.map((id) => <p key={id}>Action block {id}</p>)}
         {initialBlocks.map((b, i) => (
           <p key={i}>{(b.content ?? []).map((r) => r.text).join('')}</p>
         ))}
@@ -560,6 +562,19 @@ describe('MeetingDetail — author editing (OD-MTG-1: an Engineer author minutes
       }),
     );
     await waitFor(() => expect(insertActionItem).toHaveBeenCalledWith('task-new'));
+  });
+
+  it('keeps an inserted action block across meeting tab switches', async () => {
+    mutations.createActionItem.mutateAsync.mockResolvedValue({ id: 'task-new' });
+    const view = renderPage('Engineer');
+    await userEvent.click(await screen.findByTestId('stub-action'));
+    const dialog = await screen.findByRole('dialog', { name: /New action item/ });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create task' }));
+    expect(await screen.findByText('Action block task-new')).toBeVisible();
+    view.rerender(pageTree('Engineer', 'actionitems'));
+    expect(screen.getByText('Action block task-new')).not.toBeVisible();
+    view.rerender(pageTree('Engineer'));
+    expect(screen.getByText('Action block task-new')).toBeVisible();
   });
 
   it('an emptied name falls back to the FR-MTG-017 placeholder on save', async () => {
