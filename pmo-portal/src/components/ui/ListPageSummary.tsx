@@ -91,7 +91,7 @@ export const ListPageSummary: React.FC<{
 
   if (!isDesktop && config.collapsibleOnPhone !== false) {
     return (
-      <details data-testid="list-page-summary" className="mb-4 rounded-md border border-border bg-card">
+      <details data-testid="list-page-summary" className={cn('mb-4 rounded-md border border-border bg-card', embedded && 'max-sm:mb-2')}>
         <summary className="cursor-pointer px-4 py-3 text-control font-medium">
           {config.summaryLabel ?? t('table.summary', 'Summary')}
         </summary>

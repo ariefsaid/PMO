@@ -321,6 +321,8 @@ describe('Sales invoices — floor (sales-invoices-list)', () => {
     expect(rowFor('INV-A')).toBeInTheDocument();
     expect(screen.queryByText(/INV-B/)).not.toBeInTheDocument();
 
+    // On a phone Group by sits one tap away, in Options.
+    await user.click(screen.getByRole('button', { name: 'Options' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'client');
     expect(screen.getByTestId('location')).toHaveTextContent('group=client');
   });

@@ -233,7 +233,7 @@ const MilestoneGroupedList: React.FC<MilestoneGroupedListProps> = ({
         ? t('projectDetail.tasks.noFilteredTasksInWorkOrder', 'No tasks in this work order match the current filters.')
         : t('projectDetail.tasks.noFilteredTasksInGroup', 'No tasks in this phase match the current filters.')
       : group.workOrderId ? null : !group.completed && group.roots.length === 0 ? t('projectDetail.tasks.noTasksInGroup', 'No tasks in this phase yet.') : null;
-    return <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1.5 py-2 font-normal">
+    return <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1.5 py-2 font-normal max-sm:py-1">
       {group.milestone && <Tooltip content={t(
         'projectDetail.tasks.phaseProgressTooltip',
         'Manual progress, or calculated from the phase\'s tasks.',
