@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { addBuilderFilter } from './filter-builder';
 
 export const whLabel = (w: { code: string; name: string }) => `${w.code} - ${w.name}`;
 
@@ -32,7 +33,7 @@ export async function postTransfer(page: Page, from: { code: string; name: strin
 /** The on-hand figure of one item in one warehouse, read from the stock page's own cell. */
 export async function expectOnHand(page: Page, wh: { code: string; name: string }, itemCode: string, qty: string) {
   await page.goto('/stock');
-  await page.getByRole('combobox', { name: 'Warehouse', exact: true }).selectOption({ label: whLabel(wh) });
+  await addBuilderFilter(page, 'Warehouse', { option: whLabel(wh) });
   await expect(await onHandCell(page, itemCode)).toHaveText(new RegExp(`^${qty}\\s+\\S+$`), { timeout: 20_000 });
 }
 

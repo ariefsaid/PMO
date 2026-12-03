@@ -152,6 +152,7 @@ test('AC-SCA-001 Finance requests a variation for verified additional work', asy
   await signIn(page, 'finance@acme.test');
   await page.goto(`/procurement/${purchaseId}/items`);
   await expect(page.getByTestId('procurement-loading')).not.toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('subcontract-lines')).toBeVisible({ timeout: 20_000 });
     const line = page.getByTestId('subcontract-lines').getByRole('row', { name: new RegExp(itemCode) });
     await expect(line.getByRole('cell').nth(5)).toHaveText('0');
     await expect(line).toContainText('20');

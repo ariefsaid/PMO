@@ -532,7 +532,7 @@ test('@layout AC-BWO-004: English at 1024px, 1280px and 1440px — Invoice is in
   await signIn(page, 'finance@acme.test');
   await page.goto(`/projects/${WO_PID}/orders`);
   // #3283 moves the invoice action into the selected SPK's row menu on the Orders board.
-  const names = { invoice: 'Raise invoice', workOrderNumber: 'WO-2610070002' };
+  const names = { invoice: 'Raise invoice', workOrderNumber: 'WO-2610070002', workOrdersTable: 'Work order', rowActions: 'Row actions' };
   await assertWorkOrderInvoiceContainment(page, names);
   for (const width of [1280, 1440] as const) {
     await page.setViewportSize({ width, height: 900 });
@@ -547,7 +547,7 @@ test('@layout AC-BWO-004: Bahasa Indonesia at 1024px and 1440px — Invoice is i
   await signIn(page, 'finance@acme.test');
   await page.goto(`/projects/${WO_PID}/orders`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'id', { timeout: 60_000 });
-  const names = { invoice: 'Buat invoice', workOrderNumber: 'WO-2610070002' };
+  const names = { invoice: 'Buat invoice', workOrderNumber: 'WO-2610070002', workOrdersTable: 'Perintah kerja', rowActions: 'Tindakan baris' };
   await assertWorkOrderInvoiceContainment(page, names);
   await page.setViewportSize({ width: 1440, height: 900 });
   await waitForFonts(page);
@@ -717,8 +717,8 @@ for (const width of [390, 1440] as const) {
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
         else await expect(page.locator('html')).not.toHaveClass(/dark/);
+        await expect(page.getByTestId('snapshot-provenance')).toBeVisible({ timeout: 20_000 });
         await expect(page.getByLabel(locale === 'id' ? 'Periode' : 'Period', { exact: true })).toBeVisible();
-        await expect(page.getByTestId('snapshot-provenance')).toBeVisible();
         await expect(page.getByRole('heading', { level: 2, name: locale === 'id' ? 'Laba rugi proyek' : 'Project profit and loss' })).toBeVisible();
         const currentIncome = locale === 'id' ? '12.345.678.901.234.567.890,01' : '12,345,678,901,234,567,890.01';
         const priorIncome = locale === 'id' ? '76.543.210.987.654.321.098,76' : '76,543,210,987,654,321,098.76';

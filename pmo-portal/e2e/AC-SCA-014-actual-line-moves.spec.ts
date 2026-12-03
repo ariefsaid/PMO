@@ -113,7 +113,7 @@ test(
     // A completed task moves into its collapsed Done group, so the inline
     // status control closes after selection. Wait for the mutation confirmation
     // before returning to the S-curve oracle.
-    await expect(page.getByRole('status')).toContainText(`${IN_PROGRESS_TASK_NAME} is now Done`, { timeout: 15_000 });
+    await expect(page.locator('[role="status"][aria-live="polite"][aria-atomic="true"]')).toContainText(`${IN_PROGRESS_TASK_NAME} is now Done`, { timeout: 15_000 });
 
     // Completed task rows fold; reopen the Procurement phase's Done group before checking the exact status.
     const procurementGroup = page.getByRole('row').filter({ hasText: 'Procurement' });

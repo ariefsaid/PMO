@@ -61,9 +61,13 @@ test('JOB-PC11 a project administrator cannot close a start-work prerequisite wi
 
     // The work order's task list now shows the closed prerequisite as Done, the others still open.
     await page.goto(`/work-orders/${woId}/tasks`);
-    const reopened = page.getByTestId('wo-area-tasks');
+    const reopened = page.getByRole('table', { name: 'Project tasks', exact: true });
     await expect(reopened).toBeVisible({ timeout: 30_000 });
-    await expect(reopened.locator('tr', { hasText: `${run} scaffold handover` })).toContainText('Done');
+    await reopened.getByRole('button', { name: /^1 done$/i }).click();
+    const completedTask = reopened.getByRole('row').filter({
+      has: reopened.getByRole('button', { name: `Open task ${run} scaffold handover`, exact: true }),
+    });
+    await expect(completedTask).toContainText('Done');
     await expect(reopened).toContainText(`${run} permit approval`);
     expect(wo.number).toContain('WO-');
   } finally {

@@ -179,7 +179,5 @@ test('JOB-PC12 the issuer cancels a second Draft with a readable reason', async 
     'Cancelled because: The client withdrew this scope before award',
     { timeout: 20_000 },
   );
-  await expect(
-    page.getByRole('main').getByText(`${run} withdrawn scope`, { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByTestId('record-header').getByText(`${run} withdrawn scope`, { exact: true })).toBeVisible();
 });

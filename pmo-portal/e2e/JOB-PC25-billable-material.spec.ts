@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from './support/jobFixtures';
 import { roleJobUser } from './support/roleJobUser';
 import { makeItem, runSuffix, userClient } from './support/stockFixture';
+import { addBuilderFilter } from './support/filter-builder';
 
 test.setTimeout(180_000);
 
@@ -35,7 +36,7 @@ test('JOB-PC25 a storekeeper filters stock by the billable tag and only the tagg
     await storekeeper.signIn(page);
     await page.goto('/stock');
     for (const item of items) await expect(page.getByText(item.code)).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('combobox', { name: 'Tag' }).selectOption({ label: tagName });
+    await addBuilderFilter(page, 'Tag', { option: tagName });
 
     await expect(page.getByText(items[0].code)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(items[1].code)).toBeVisible();

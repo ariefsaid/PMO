@@ -5,12 +5,15 @@ export async function addBuilderFilter(
   page: Page, field: string, opts: { operator?: string; option?: string; text?: string } = {},
 ) {
   await page.getByRole('button', { name: 'Add filter', exact: true }).click();
-  await page.getByRole('option', { name: field, exact: true }).click();
-  await page.getByRole('option', { name: opts.operator ?? 'is', exact: true }).click();
-  if (opts.option !== undefined) await page.getByRole('option', { name: opts.option, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  // Keep attribute selection in the filter builder: list pages may also expose the same label in
+  // their Group by select, and a field label can appear twice when two filters share a caption.
+  await dialog.getByRole('listbox', { name: 'Attributes' }).getByRole('option', { name: field, exact: true }).first().click();
+  await dialog.getByRole('option', { name: opts.operator ?? 'is', exact: true }).first().click();
+  if (opts.option !== undefined) await dialog.getByRole('option', { name: opts.option, exact: true }).first().click();
   if (opts.text !== undefined) {
     // The value editor opens by itself after the condition; open it by hand only when it did not.
-    const box = page.getByRole('dialog').getByRole('textbox');
+    const box = dialog.getByRole('textbox');
     const opened = await box.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false);
     if (!opened) await page.getByRole('button', { name: 'Value', exact: true }).click();
     await box.fill(opts.text);

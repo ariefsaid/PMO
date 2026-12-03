@@ -45,11 +45,14 @@ test('JOB-BQ5 a claim of 90 against an accepted 80 warns, is kept at 90, and acc
   }).select('id').single()).id as string;
   ok('acceptance line', await db.from('work_order_acceptance_lines').insert({ acceptance_id: acceptanceId, boq_item_id: fx.boqId, quantity: 80 }));
 
-  // The order's contract-quantities table carries the item's accepted (confirmed BAST) quantity in its Delivered column (the only figure with the unit beside it).
-  const acceptedOf = (item: string) => page.getByRole('table', { name: /^Contract quantities for/ }).getByRole('row').filter({ hasText: item });
   await officer.signIn(page);
-  await page.goto(`/projects/${fx.projectId}/contract`);
-  await expect(acceptedOf('Route survey')).toContainText(/80 km/, { timeout: 15_000 });
+  await page.goto(`/projects/${fx.projectId}/orders?wo=${fx.workOrderId}`);
+  const orderRow = page.getByRole('row', { name: new RegExp(`^Open ${fx.workOrderNumber}`) });
+  await expect(orderRow).toBeVisible({ timeout: 15_000 });
+  await orderRow.getByRole('link', { name: new RegExp(`^Open ${fx.workOrderNumber}`) }).click();
+  await expect(page).toHaveURL(new RegExp(`/work-orders/${fx.workOrderId}$`));
+  const acceptedLine = page.getByTestId(`scope-line-${fx.boqId}`);
+  await expect(acceptedLine).toContainText(/80 of 100 km/, { timeout: 15_000 });
 
   await page.getByRole('button', { name: /new claim/i }).click();
   const form = page.getByRole('dialog');
@@ -64,5 +67,9 @@ test('JOB-BQ5 a claim of 90 against an accepted 80 warns, is kept at 90, and acc
   const reconciliation = page.getByRole('region', { name: /billing reconciliation/i });
   const cells = reconciliation.getByRole('row').filter({ hasText: 'Route survey' }).getByRole('cell');
   await expect(cells.nth(2)).toHaveText('90');
-  await expect(acceptedOf('Route survey')).toContainText(/80 km/);
+  await page.goto(`/projects/${fx.projectId}/orders?wo=${fx.workOrderId}`);
+  const finalOrderRow = page.getByRole('row', { name: new RegExp(`^Open ${fx.workOrderNumber}`) });
+  await expect(finalOrderRow).toBeVisible({ timeout: 15_000 });
+  await finalOrderRow.getByRole('link', { name: new RegExp(`^Open ${fx.workOrderNumber}`) }).click();
+  await expect(acceptedLine).toContainText(/80 of 100 km/);
 });

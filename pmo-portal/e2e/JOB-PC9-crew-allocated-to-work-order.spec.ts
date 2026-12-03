@@ -87,6 +87,7 @@ test('JOB-PC9 a project control manager rosters a crew and logs crane hours on a
   // Goal: the work order's own page lists the rostered crew and the crane hours.
   await planner.signIn(page);
   await page.goto(`/work-orders/${wo.id}`);
+  await page.getByTestId('wo-area-scope').locator('[data-near-viewport]').nth(1).scrollIntoViewIfNeeded();
   await expect(page.getByTestId('wo-crews-today')).toContainText(`${run} crew`, { timeout: 20_000 });
   await openWorkOrderArea(page, 'cost');
   const equipment = page.getByTestId('cost-group-equipment_usage');

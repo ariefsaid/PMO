@@ -38,6 +38,7 @@ test('JOB-F17 the site supervisor turns an open issue into a task the owner sees
     await page.getByRole('link', { name: new RegExp(`open ${run} issue`, 'i') }).click();
 
     // 2. The supervisor adds a task from the issue, in charge of the engineer.
+    await page.getByRole('tab', { name: /^Tasks(?:\s+\d+)?$/ }).click();
     await page.getByTestId('incident-add-task').click();
     const dialog = page.getByRole('dialog', { name: 'Add a task' });
     await dialog.getByLabel(/^Task/).fill(`${run} replace the guard rail`);

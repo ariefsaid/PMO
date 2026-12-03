@@ -105,7 +105,7 @@ test('JOB-BQ13 each claim sits in its step column with its age, and the step own
     await pointer.click();
     await expect(page).toHaveURL(new RegExp(`/projects/${fx.projectId}/billing`));
     // The pointer lands on Contract, where the three claims are still available after the SPK list moves to Orders.
-    await expect(page.getByRole('heading', { name: 'Billing claims' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Claims & down payment' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: /Open Progress claim from/ })).toHaveCount(3);
 
     // The finance manager, also Finance, finds every claim in the same columns.
@@ -114,7 +114,7 @@ test('JOB-BQ13 each claim sits in its step column with its age, and the step own
     await readBoard();
     await (await needsYou()).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${fx.projectId}/billing`));
-    await expect(page.getByRole('heading', { name: 'Billing claims' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Claims & down payment' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: /Open Progress claim from/ })).toHaveCount(3);
   } finally {
     await billing.remove();

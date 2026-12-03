@@ -364,7 +364,8 @@ test('AC-IMP-090 Admin pays the approved top-up and sees restored cash with reco
   await expect(page.getByTestId('figure-receipts')).toContainText(/(^|\D)0(\D|$)/);
   await expect(page.getByTestId('figure-gap')).toContainText(/(^|\D)0(\D|$)/);
   await expect(page.getByText('Books do not balance')).toHaveCount(0);
-  await expect(page.locator('li', { hasText: `${tag} diesel` })).toContainText('Paid, topped up');
+  const receiptRow = page.getByRole('row').filter({ hasText: `${tag} diesel` });
+  await expect(receiptRow).toContainText('Paid, topped up');
 });
 
 test('AC-IMP-090 open purchase requests can seed an unsaved plan', async ({ page }) => {

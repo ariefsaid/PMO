@@ -6,6 +6,7 @@
 import { test, expect } from '@playwright/test';
 import { signIn } from './helpers';
 import { makeItem, makeWarehouse, postReceive, runSuffix, userClient } from './support/stockFixture';
+import { addBuilderFilter } from './support/filter-builder';
 import { expectOnHand, onHandCell, postTransfer, whLabel } from './support/stockUi';
 
 test.setTimeout(180_000);
@@ -33,7 +34,7 @@ test('AC-SVL-012 pipe sent to a vendor location shows at the vendor, and comes b
 
   await postTransfer(page, warehouse, vendor, item.code, '20');
   await page.goto('/stock');
-  await page.getByRole('combobox', { name: 'Warehouse', exact: true }).selectOption({ label: whLabel(vendor) });
+  await addBuilderFilter(page, 'Warehouse', { option: whLabel(vendor) });
   const row = page.getByRole('row', { name: new RegExp(item.code) });
   await expect(await onHandCell(page, item.code)).toHaveText(/^20\s+\S+$/, { timeout: 20_000 });
   await expect(row).toContainText(`At ${company.data!.name}`);
@@ -41,6 +42,6 @@ test('AC-SVL-012 pipe sent to a vendor location shows at the vendor, and comes b
   await postTransfer(page, vendor, warehouse, item.code, '20');
   await expectOnHand(page, warehouse, item.code, '20');
   await page.goto('/stock');
-  await page.getByRole('combobox', { name: 'Warehouse', exact: true }).selectOption({ label: whLabel(vendor) });
+  await addBuilderFilter(page, 'Warehouse', { option: whLabel(vendor) });
   await expect(page.getByRole('row', { name: new RegExp(item.code) })).toHaveCount(0);
 });

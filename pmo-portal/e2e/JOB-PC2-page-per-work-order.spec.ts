@@ -55,8 +55,10 @@ test('JOB-PC2 a project control manager opens the work order page from the proje
   ok('task', await admin.from('tasks').insert({ org_id: ORG_ID, project_id: projectId, work_order_id: wo.id, name: taskName, status: 'To Do' }));
 
   await pcm.signIn(page);
-  await page.goto(`/projects/${projectId}/contract`);
-  await page.getByTestId(`wo-page-link-${wo.id}`).click();
+  await page.goto(`/projects/${projectId}/orders?wo=${wo.id}`);
+  const workOrderRow = page.getByRole('row', { name: new RegExp(`^Open ${wo.number}`) });
+  await expect(workOrderRow).toBeVisible();
+  await workOrderRow.getByRole('link', { name: new RegExp(`^Open ${wo.number}`) }).click();
   await expect(page).toHaveURL(new RegExp(`/work-orders/${wo.id}$`));
   await expect(page.getByRole('heading', { level: 1 })).toContainText(wo.number);
   await expect(page.getByTestId(`scope-line-${boqId}`)).toContainText('Spool fabrication');
