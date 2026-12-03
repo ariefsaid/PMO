@@ -36,6 +36,7 @@ test('@layout AC-PVT-001: the Procurement view switch is visible at 390px and sw
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, 'admin@acme.test');
   await page.goto('/procurement');
+  await page.getByRole('button', { name: 'Options', exact: true }).click();
   await assertProcurementViewToggle(page);
 });
 

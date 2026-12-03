@@ -93,8 +93,11 @@ test('AC-PS1-001 a Project Manager sees the money of their own project and none 
       await expect(page.getByText(`${nameB} order`).first()).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole('columnheader', { name: 'Billed' })).toHaveCount(0);
       await expect(page.getByText('Left to bill')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Export & import', exact: true }).click();
+      const exportImport = page.getByRole('region', { name: 'Export & import' });
+      await expect(exportImport).toBeVisible();
       const download = page.waitForEvent('download');
-      await page.getByRole('button', { name: 'Export' }).click();
+      await exportImport.getByRole('button', { name: 'Export', exact: true }).click();
       const book = new ExcelJS.Workbook();
       await book.xlsx.readFile(await (await download).path());
       const cells: string[] = [];

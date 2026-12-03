@@ -623,13 +623,14 @@ export async function assertProjectsTableLayout(page: Page) {
   await expect(page.getByTestId('dt-table-branch')).toHaveCount(0);
   const mobileToolbar = page.getByTestId('projects-mobile-toolbar');
   const atRiskTab = mobileToolbar.getByRole('tab', { name: 'At risk', exact: true });
-  const boardTab = mobileToolbar.getByRole('tab', { name: 'Board', exact: true });
-  // The phone keeps the view switch one tap away, in Options.
+  // The phone keeps the layout switch one tap away, in Options.
   await mobileToolbar.getByRole('button', { name: /^Options/ }).click();
+  const boardTab = mobileToolbar.getByTestId('list-page-mobile-view-scroll').getByRole('tab', { name: 'Board', exact: true });
   await atRiskTab.scrollIntoViewIfNeeded();
   await boardTab.scrollIntoViewIfNeeded();
-  for (const [tab, scrollTestId] of [[atRiskTab, 'status-filter-scroll'], [boardTab, 'projects-mobile-view-scroll']] as const) {
-    const scrollport = mobileToolbar.getByTestId(scrollTestId);
+  const statusScrollport = atRiskTab.locator('xpath=../..');
+  const layoutScrollport = mobileToolbar.getByTestId('list-page-mobile-view-scroll');
+  for (const [tab, scrollport] of [[atRiskTab, statusScrollport], [boardTab, layoutScrollport]] as const) {
     const portBox = await scrollport.boundingBox();
     const tabBox = await tab.boundingBox();
     expect(portBox).not.toBeNull();
@@ -1049,6 +1050,11 @@ export async function driveAdministrationSections(
 /** AC-PVT-001 (#715): at 390px the Procurement view switch has a real in-viewport box, the page
  *  does not pan, and choosing Board then Table changes what the page renders. */
 export async function assertProcurementViewToggle(page: Page) {
+  const openMobileOptions = async () => {
+    const options = page.getByTestId('procurement-mobile-toolbar').getByRole('button', { name: 'Options' });
+    if (await options.isVisible() && await options.getAttribute('aria-expanded') !== 'true') await options.click();
+  };
+  await openMobileOptions();
   const toggle = page.getByRole('tablist', { name: 'Procurement view' });
   await expect(toggle).toBeVisible({ timeout: 60_000 });
   await waitForFonts(page);
@@ -1073,10 +1079,12 @@ export async function assertProcurementViewToggle(page: Page) {
   await expect(boardStage).toHaveCount(0);
 
   await boardTab.click();
+  await openMobileOptions();
   await expect(boardTab).toHaveAttribute('aria-selected', 'true');
   await expect(boardStage).toBeVisible();
 
   await tableTab.click();
+  await openMobileOptions();
   await expect(tableTab).toHaveAttribute('aria-selected', 'true');
   await expect(boardStage).toHaveCount(0);
 }

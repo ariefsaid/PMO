@@ -115,6 +115,7 @@ function SalesPipelinePage() {
 
 function ProjectDetailFromSales() {
   const { returnToList } = useListReturn({ list: 'projects' });
+  const navigate = useNavigate();
   return (
     <div>
       <button type="button" onClick={() => returnToList('projects')}>
@@ -122,6 +123,9 @@ function ProjectDetailFromSales() {
       </button>
       <button type="button" onClick={() => returnToList('sales')}>
         Sales Pipeline link
+      </button>
+      <button type="button" onClick={() => navigate(-1)}>
+        Browser Back from project
       </button>
     </div>
   );
@@ -162,6 +166,16 @@ function renderAt(path: string, shell = true, state?: unknown) {
   );
 }
 
+function renderSalesAt(path: string) {
+  const parsed = new URL(path, 'https://local.test');
+  return render(
+    <MemoryRouter initialEntries={[{ pathname: parsed.pathname, search: parsed.search }]}>
+      <SalesRoutes />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+}
+
 function sizeMainScroll({ scrollHeight = 1000, clientHeight = 200 } = {}) {
   const main = document.querySelector<HTMLElement>('.main-scroll');
   if (!main) return undefined;
@@ -185,6 +199,23 @@ describe('useReturnNavigate', () => {
 });
 
 describe('useListReturn', () => {
+  it('AC-LRC-004: explicit Sales return removes the open panel while native Back restores the source entry', () => {
+    const sourcePath = '/sales?view=table&status=Tender+Submitted&q=Riverside&open=project-1&campaign=source';
+    const cleanReturnPath = '/sales?view=table&status=Tender+Submitted&q=Riverside&campaign=source';
+    renderSalesAt(sourcePath);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open project' }));
+    const captured = JSON.parse(screen.getByTestId('location').getAttribute('data-state') ?? '{}');
+    expect(captured.pmoListReturn).toMatchObject({ list: 'sales', path: cleanReturnPath });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Browser Back from project' }));
+    expect(screen.getByTestId('location')).toHaveAttribute('data-path', sourcePath);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sales Pipeline link' }));
+    expect(screen.getByTestId('location')).toHaveAttribute('data-path', cleanReturnPath);
+  });
+
   it('SH-2: restores focus to the originating row activation control after the list is ready', async () => {
     renderAt('/companies');
     const trigger = screen.getByRole('button', { name: 'Open company' });

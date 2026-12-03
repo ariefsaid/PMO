@@ -151,16 +151,8 @@ async function expectAreaShown(page: Page, area: string) {
   }
 }
 
-/** UIP-005's fold goal is a desktop-composition pin. It holds at md+ (the 1440 cases pass); at 390
- *  the ux/1110 page shows the header, Project facts, the area control and the tab's own first block
- *  before a named detail target (a forecast total, the Contract region), so the target can start
- *  past the first screen while its area is on screen. Phone density is the design pass's call, so at
- *  phone width the oracle is "the control and the work are rendered on arrival"; the full fold
- *  containment stays asserted at md+. */
-const foldApplies = (page: Page) => !narrowAreaNav(page);
 async function arrivesOnScreen(page: Page, target: Locator) {
-  if (foldApplies(page)) await aboveFold(page, target);
-  else await expect(target).toBeVisible();
+  await aboveFold(page, target);
 }
 
 async function checkTabWork(
@@ -200,7 +192,11 @@ async function checkTabWork(
     // Current compact entry point for the old Procurement heading.
     work = panel.getByRole('region', { name: 'Procurement stages', exact: true });
   } else if (tab === 'orders') {
-    work = panel.getByRole('combobox', { name: 'Order', exact: true });
+    // Keep the same above-fold geometry oracle on the first actual SPK record as the list replaces
+    // the former per-order selector.
+    work = (page.viewportSize()?.width ?? 1440) < 768
+      ? panel.getByRole('list', { name: 'Work order', exact: true }).locator('[data-record-row]').first()
+      : panel.getByRole('table', { name: 'Work order', exact: true }).getByRole('row').nth(1);
   } else if (tab === 'billing') {
     // #1402 recomposition: keep the exact Claims & down payment target reachable in the merged Contract & billing area.
     work = panel.getByRole('heading', { name: 'Claims & down payment', exact: true });

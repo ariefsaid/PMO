@@ -28,6 +28,8 @@ export interface ListLayoutConfig<L extends string = string> {
 export interface ListSearchConfig {
   value: string;
   onChange: (value: string) => void;
+  /** Keep the search slot present but inert while its owning list is loading. */
+  pending?: boolean;
   placeholder?: string;
   ariaLabel: string;
   searchSurface?: string;
@@ -50,6 +52,12 @@ export interface ListViewsConfig<V extends string = string> {
   onChange(value: V): void;
   ariaLabel: string;
   semantics?: 'tabs' | 'toggle';
+  /** Keep the final view slot present while its options are being resolved. */
+  pending?: boolean;
+  /** Optional test id for the inert pending view slot. */
+  pendingTestId?: string;
+  /** Keep view controls in a single horizontally scrollable row. */
+  horizontal?: boolean;
   /**
    * Seam for #3280 (Saved views): personal saved view pills and a "Save view"
    * control render directly beside the preset pills.
@@ -62,6 +70,8 @@ export interface ListGroupConfig<G extends string = string> {
   value: G;
   onChange(value: G): void;
   label: string;
+  /** Keep the grouping control present but inert while list data is loading. */
+  pending?: boolean;
   /** Hide when the active layout does not support grouping (e.g. calendar or board). */
   hidden?: boolean;
 }
@@ -130,6 +140,8 @@ export interface ListPageProps {
   viewsConfig?: ListViewsConfig<string>;
   /** Config-driven `+ Add filter` chips and Clear all control. */
   filterBuilder?: React.ReactNode;
+  /** Reserve the filter row with an inert placeholder until the filter block is ready. */
+  filterBuilderPending?: boolean;
   /** Config-driven Group selector in the toolbar. */
   groupConfig?: ListGroupConfig<string>;
   /** Config-driven Columns chooser in the toolbar (persisted per person, per list). */
@@ -234,6 +246,7 @@ export const ListPage: React.FC<ListPageProps> = ({
   searchConfig,
   viewsConfig,
   filterBuilder,
+  filterBuilderPending = false,
   groupConfig,
   columnsConfig,
   showing,
@@ -269,7 +282,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   const isAssembled = Boolean(
     layouts || exportImport || headerSecondaryActions || summary
-    || searchConfig || viewsConfig || filterBuilder || groupConfig || columnsConfig || showing,
+    || searchConfig || viewsConfig || filterBuilder || filterBuilderPending || groupConfig || columnsConfig || showing,
   );
 
   const isWideAssembled = useIsDesktop(toolbarBreakpoint);
@@ -337,7 +350,7 @@ export const ListPage: React.FC<ListPageProps> = ({
 
   // --- Assembled toolbar (desktop & narrow) ---
   const hasAssembledToolbar = Boolean(
-    searchConfig || viewsConfig || filterBuilder || showGroup || showColumns || showingText
+    searchConfig || viewsConfig || filterBuilder || filterBuilderPending || showGroup || showColumns || showingText
     || (!isWideAssembled && (layoutSwitch || headerSecondaryActions || exportImport)),
   );
 
@@ -346,6 +359,8 @@ export const ListPage: React.FC<ListPageProps> = ({
       <SearchMini
         placeholder={searchConfig.placeholder ?? searchConfig.ariaLabel}
         aria-label={searchConfig.ariaLabel}
+        disabled={searchConfig.pending}
+        aria-busy={searchConfig.pending ? 'true' : undefined}
         value={searchConfig.value}
         onChange={(e) => searchConfig.onChange(e.target.value)}
         searchSurface={searchConfig.searchSurface}
@@ -355,17 +370,47 @@ export const ListPage: React.FC<ListPageProps> = ({
       />
     ) : null;
 
-  const renderViewPills = (toggleClassName?: string) =>
-    viewsConfig ? (
+  const renderViewPills = (toggleClassName?: string) => {
+    if (!viewsConfig) return null;
+    if (viewsConfig.pending) {
+      return (
+        <div
+          data-testid={viewsConfig.pendingTestId ?? 'list-page-views-pending'}
+          role="group"
+          aria-label={`${viewsConfig.ariaLabel} loading`}
+          aria-busy="true"
+          className="flex h-8 min-w-full items-center gap-1 overflow-hidden max-sm:h-11"
+        >
+          {viewsConfig.options.map((_, index) => (
+            <span
+              key={index}
+              aria-hidden="true"
+              className={cn('h-6 shrink-0 rounded-md bg-muted max-sm:h-8', index === 0 ? 'w-12' : 'w-16')}
+            />
+          ))}
+        </div>
+      );
+    }
+    return (
       <ViewToggle
-        className={toggleClassName}
+        className={viewsConfig.horizontal ? 'flex-nowrap' : toggleClassName}
         options={viewsConfig.options}
         value={viewsConfig.value}
         onChange={viewsConfig.onChange}
         ariaLabel={viewsConfig.ariaLabel}
         semantics={viewsConfig.semantics ?? 'tabs'}
       />
-    ) : null;
+    );
+  };
+
+  const renderFilterBuilder = () => filterBuilderPending ? (
+    <div
+      data-testid="list-page-filter-pending"
+      aria-busy="true"
+      aria-hidden="true"
+      className="h-8 min-w-[8rem] max-w-full rounded-md bg-muted max-sm:h-11"
+    />
+  ) : filterBuilder;
 
   const renderGroupControl = () =>
     showGroup && groupConfig ? (
@@ -377,6 +422,8 @@ export const ListPage: React.FC<ListPageProps> = ({
           value={groupConfig.value}
           onChange={(next) => groupConfig.onChange(next)}
           options={groupConfig.options}
+          disabled={groupConfig.pending}
+          aria-busy={groupConfig.pending ? 'true' : undefined}
         />
       </div>
     ) : null;
@@ -439,16 +486,16 @@ export const ListPage: React.FC<ListPageProps> = ({
                 )}
               </div>
             )}
-            {(searchConfig || filterBuilder || showGroup) && (
+            {(searchConfig || filterBuilder || filterBuilderPending || showGroup) && (
               <div className="flex min-w-0 flex-wrap items-start gap-2">
                 {searchConfig && (
                   <div data-testid="list-page-mobile-search-row" className="min-w-[8rem] flex-1">
                     {renderSearchField('w-full min-w-0')}
                   </div>
                 )}
-                {filterBuilder && (
+                {(filterBuilder || filterBuilderPending) && (
                   <div data-testid="list-page-mobile-filters" className="min-w-fit max-w-full">
-                    {filterBuilder}
+                    {renderFilterBuilder()}
                   </div>
                 )}
                 {renderGroupControl()}
@@ -476,7 +523,15 @@ export const ListPage: React.FC<ListPageProps> = ({
         >
           {renderSearchField('h-[var(--control-height-sm)] w-56 shrink-0')}
           {viewsConfig && (
-            <div data-testid="status-filter-scroll" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+            <div
+              data-testid="status-filter-scroll"
+              className={cn(
+                'flex min-w-0 max-w-full items-center gap-2',
+                viewsConfig.horizontal
+                  ? 'flex-1 flex-nowrap overflow-x-auto [&_button]:whitespace-nowrap'
+                  : 'flex-wrap',
+              )}
+            >
               {renderViewPills('flex-wrap')}
               {viewsConfig.savedViewsSlot}
             </div>
@@ -485,7 +540,9 @@ export const ListPage: React.FC<ListPageProps> = ({
               locale's `+ Tambah filter` button): flex-basis 0 with a `min-w-0` floor let the row
               shrink the slot under the Group select instead of wrapping it (#1202). The row is
               `flex-wrap`, so a slot that no longer fits flows to the next line, uncut. */}
-          {filterBuilder && <div className="min-w-fit max-w-full flex-1">{filterBuilder}</div>}
+          {(filterBuilder || filterBuilderPending) && (
+            <div className="min-w-fit max-w-full flex-1">{renderFilterBuilder()}</div>
+          )}
           {renderGroupControl()}
           {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
           {/* An embedded list hides its header, so its Export & import menu lives in the toolbar. */}

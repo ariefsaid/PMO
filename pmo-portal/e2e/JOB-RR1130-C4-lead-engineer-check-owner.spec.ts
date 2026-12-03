@@ -28,7 +28,7 @@ test('JOB-RR1130-C4 a Lead Engineer closes the scoping check a Draft work order 
     const link = page.getByRole('main').getByRole('link', { name: check });
     await expect(link).toBeVisible({ timeout: 30_000 });
     await link.click();
-    await page.getByRole('button', { name: /^(?:Mark done|Tandai selesai)$/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^(?:Mark done|Tandai selesai)$/ }).click();
     await expect.poll(async () => (await db.from('tasks').select('status').eq('org_id', orgId).eq('name', check).single()).data?.status, { timeout: 15_000 }).toBe('Done');
   } finally {
     removeJobOrganization(orgId);

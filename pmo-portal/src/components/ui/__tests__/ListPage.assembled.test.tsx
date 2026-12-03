@@ -41,6 +41,42 @@ afterEach(() => {
 });
 
 describe('Assembled ListPage block', () => {
+  it('reserves disabled search, view, filter, group and columns slots while their config is pending', () => {
+    render(
+      <ListPage
+        title="Invoices"
+        searchConfig={{ value: '', onChange: vi.fn(), ariaLabel: 'Search invoices', pending: true }}
+        viewsConfig={{
+          ariaLabel: 'Invoice status',
+          value: 'All',
+          onChange: vi.fn(),
+          options: [{ value: 'All', label: 'All' }, { value: 'Submitted', label: 'Submitted' }],
+          pending: true,
+          pendingTestId: 'status-filters-pending',
+          horizontal: true,
+        }}
+        filterBuilder={<button type="button">Add filter</button>}
+        filterBuilderPending
+        groupConfig={{
+          label: 'Group by', value: 'none', onChange: vi.fn(), pending: true,
+          options: [{ value: 'none', label: 'None' }, { value: 'client', label: 'Client' }],
+        }}
+        columnsConfig={{
+          listId: 'invoices', columns: [{ key: 'number', label: 'Number' }], hiddenKeys: new Set(),
+          onChange: vi.fn(), pending: true,
+        }}
+      />,
+    );
+
+    const toolbar = screen.getByTestId('list-page-toolbar');
+    expect(within(toolbar).getByRole('searchbox', { name: 'Search invoices' })).toBeDisabled();
+    expect(within(toolbar).getByTestId('status-filters-pending')).toHaveAttribute('aria-busy', 'true');
+    expect(within(toolbar).queryByRole('tablist', { name: 'Invoice status' })).not.toBeInTheDocument();
+    expect(within(toolbar).getByTestId('list-page-filter-pending')).toHaveAttribute('aria-busy', 'true');
+    expect(within(toolbar).getByLabelText('Group by')).toBeDisabled();
+    expect(within(toolbar).getByRole('button', { name: 'Columns' })).toBeDisabled();
+  });
+
   it('renders header (title, count, layout switch, Export & import, primary), summary strip, toolbar (search, views + saved-views seam, filters, group, columns, showing) and bottom pager', async () => {
     const user = userEvent.setup();
     const onLayout = vi.fn();
