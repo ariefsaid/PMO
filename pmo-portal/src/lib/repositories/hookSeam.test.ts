@@ -124,18 +124,19 @@ describe('projectMoney repository (composed)', () => {
   });
   it('is on the seam and delegates the collection read', async () => {
     const canonical = { projectId: 'a', ledgerBasis: 'pmo', usedPercent: '90' };
+    const { signal } = new AbortController(); // AC-S20: the read's abort signal reaches both RPCs
     vi.mocked(projectMoneyDal.getProjectsMoneyCollection).mockResolvedValue({ a: { ledgerBasis: 'pmo' } } as never);
     vi.mocked(projectMoneyDal.getProjectBudgetPositions).mockResolvedValue({ a: canonical } as never);
-    await expect(repositories.projectMoney.collection(['a'])).resolves.toEqual({ a: { ledgerBasis: 'pmo', budgetPosition: canonical } });
-    expect(projectMoneyDal.getProjectsMoneyCollection).toHaveBeenCalledWith(['a']);
-    expect(projectMoneyDal.getProjectBudgetPositions).toHaveBeenCalledWith(['a']);
+    await expect(repositories.projectMoney.collection(['a'], signal)).resolves.toEqual({ a: { ledgerBasis: 'pmo', budgetPosition: canonical } });
+    expect(projectMoneyDal.getProjectsMoneyCollection).toHaveBeenCalledWith(['a'], signal);
+    expect(projectMoneyDal.getProjectBudgetPositions).toHaveBeenCalledWith(['a'], signal);
   });
 
   it('delegates canonical budget positions and normalizes read errors', async () => {
     const positions = { p1: { projectId: 'p1' } };
     vi.mocked(projectMoneyDal.getProjectBudgetPositions).mockResolvedValue(positions as never);
     await expect(repositories.projectMoney.budgetPositions(['p1'])).resolves.toEqual(positions);
-    expect(projectMoneyDal.getProjectBudgetPositions).toHaveBeenCalledWith(['p1']);
+    expect(projectMoneyDal.getProjectBudgetPositions).toHaveBeenCalledWith(['p1'], undefined);
 
     vi.mocked(projectMoneyDal.getProjectBudgetPositions).mockRejectedValue(coded);
     await expect(repositories.projectMoney.budgetPositions(['p1'])).rejects.toBeInstanceOf(AppError);
