@@ -519,6 +519,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   const rowMenu = mode === undefined
     ? () => [{ label: t('ui.listState.loading', 'Loading…'), onClick: () => undefined, disabled: true }]
     : builtRowMenu;
+  const toolbarPending = state === 'loading' || mode === undefined;
 
   const panelPayments = panelInvoice
     ? paymentRows.filter((payment) => (!payment.pmo_native && payment.sales_invoice_id === panelInvoice.id)
@@ -547,7 +548,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
   };
 
   const filtersNode = (
-          <div className="flex min-w-0 flex-wrap items-center gap-2" aria-busy={state === 'loading' ? 'true' : undefined'}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2" aria-busy={toolbarPending ? 'true' : undefined}>
           <ListFilterChips
             defs={invoiceFilterDefs}
             values={{
@@ -630,7 +631,7 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         searchSurface: 'sales-invoices-list',
         module: 'salesInvoices',
         resultCount: filtered.length,
-        pending: state === 'loading',
+        pending: toolbarPending,
       }}
       viewsConfig={{
         options: statusFilters.map((value) => ({ value, label: salesInvoiceStatusLabel(value, t) })),
@@ -641,12 +642,12 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         },
         ariaLabel: t('financeCopy.filterByStatus', 'Filter by status'),
         semantics: 'tabs',
-        pending: state === 'loading' || mode === undefined,
+        pending: toolbarPending,
         pendingTestId: mode === undefined ? 'status-filters-pending' : undefined,
         horizontal: true,
       }}
       filterBuilder={filtersNode}
-      filterBuilderPending={state === 'loading'}
+      filterBuilderPending={toolbarPending}
       groupConfig={{
         label: t('finance:receivables.groupBy', 'Group by'),
         options: [
@@ -656,9 +657,9 @@ const SalesInvoices: React.FC<SalesInvoicesProps> = ({ embedded = false, onRecor
         ],
         value: groupMode,
         onChange: (value) => setQueryValue('group', value === 'none' ? '' : value),
-        pending: state === 'loading',
+        pending: toolbarPending,
       }}
-      columnsConfig={{ ...columnVisibility.columnsConfig, pending: state === 'loading' }}
+      columnsConfig={{ ...columnVisibility.columnsConfig, pending: toolbarPending }}
       showing={{ shown: sortedInvoices.length, total: all.length }}
       bulkBar={bulkExportNode}
       exportImport={canExport ? {
