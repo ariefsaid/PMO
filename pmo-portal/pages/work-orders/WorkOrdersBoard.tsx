@@ -258,7 +258,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, projectBillingByOrder, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, tasks.isError, tasks.isPending, openTasksByWorkOrder]);
+  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, tasks.isError, tasks.isPending, openTasksByWorkOrder]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
