@@ -129,11 +129,12 @@ const WorkOrderDetail: React.FC = () => {
     }
   }, [areaParam, areas, hashArea, id, location.hash, location.search, location.state, navigate, paramArea]);
   const wo = useWorkOrder(id);
-  // Keep the lazy site-day panels' organization settings in the record's existing batch. They still
-  // mount on demand, but opening one cannot split module_site_day from the DSR stock settings read.
-  const siteDaySettingsNeeded = Boolean(id && wo.data) && area !== 'documents';
-  useModuleOn('moduleSiteDay', siteDaySettingsNeeded);
-  useDsrStockSettings(siteDaySettingsNeeded);
+  // Keep the lazy site-day panel's settings in the record's batch on Scope, while loading the shared
+  // module switch on other tabs for their safety links. The panels themselves still mount on demand.
+  const siteDayModuleNeeded = Boolean(id && wo.data) && area !== 'documents';
+  const dsrStockSettingsNeeded = Boolean(id && wo.data) && area === 'scope';
+  useModuleOn('moduleSiteDay', siteDayModuleNeeded);
+  useDsrStockSettings(dsrStockSettingsNeeded);
   // #2895: every read keyed by the route id starts WITH the record read, not one render round behind it.
   // Reads that genuinely need the record (the project-scoped ones below) still wait for `project_id`.
   const woSteps = useWorkOrderSteps(id, area === 'checks');

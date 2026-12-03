@@ -186,6 +186,12 @@ describe('WorkOrderDetail', () => {
     expect(siteDaySettings.dsr).toEqual([false]);
   });
 
+  it('loads the DSR settings only for the scope panel while sharing module settings with other panels', async () => {
+    await renderPage('material');
+    expect(siteDaySettings.modules[0]).toBe(true);
+    expect(siteDaySettings.dsr[0]).toBe(false);
+  });
+
   it('does not load the issue and task list modules when opening scope', async () => {
     await renderPage();
     expect(listModuleLoads).not.toContain('issues');
