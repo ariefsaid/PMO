@@ -512,6 +512,7 @@
     "emptyAskAdmin": "Belum ada dokumen; minta admin menambahkan dokumen."
   },
   "people": {
+    "title": "Personel",
     "error": "Orang ini tidak dapat dimuat",
     "notFound": "Orang ini tidak ditemukan",
     "notFoundSub": "Mungkin sudah diarsipkan, atau Anda tidak punya akses.",

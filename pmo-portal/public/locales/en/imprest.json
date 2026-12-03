@@ -133,6 +133,7 @@
   },
   "list": {
     "columns": {
+      "created": "Created",
       "custodian": "Custodian",
       "project": "Project"
     },
@@ -142,9 +143,12 @@
     "emptySub": "Finance or an Admin sets up site cash for a project and names its custodian.",
     "error": "Couldn't load site cash",
     "errorSub": "The request failed. Check your connection and try again.",
+    "custodianFilterError": "Couldn't load custodian filters",
     "projectFilterError": "Couldn't load project filters",
     "positionUnavailable": "Unavailable",
     "rowLabel": "Open {{project}}",
+    "search": "Search site cash",
+    "searchPlaceholder": "Search site cash…",
     "title": "Site cash"
   },
   "nav": {
@@ -197,6 +201,7 @@
   "position": {
     "advancesOut": "Advances given",
     "cash": "Cash in hand",
+    "currency": "Currency",
     "float": "Limit",
     "gap": "Still needed",
     "gapFlag": "Books do not balance",
@@ -205,6 +210,7 @@
     "lastCountColumn": "Last count",
     "notFunded": "Not funded yet",
     "receiptsWaiting": "Receipts waiting",
+    "status": "Position status",
     "topUp": "Top-up due {{amount}}",
     "varianceFlag": "Count differs"
   },

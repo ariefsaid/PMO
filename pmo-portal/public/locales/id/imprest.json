@@ -133,6 +133,7 @@
   },
   "list": {
     "columns": {
+      "created": "Dibuat",
       "custodian": "Pemegang kas",
       "project": "Proyek"
     },
@@ -142,9 +143,12 @@
     "emptySub": "Keuangan atau Admin menetapkan kas lapangan untuk proyek dan menunjuk pemegang kasnya.",
     "error": "Gagal memuat kas lapangan",
     "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
+    "custodianFilterError": "Gagal memuat filter pemegang kas",
     "projectFilterError": "Gagal memuat filter proyek",
     "positionUnavailable": "Tidak tersedia",
     "rowLabel": "Buka {{project}}",
+    "search": "Cari kas lapangan",
+    "searchPlaceholder": "Cari kas lapangan…",
     "title": "Kas lapangan"
   },
   "nav": {
@@ -197,6 +201,7 @@
   "position": {
     "advancesOut": "Uang muka diberikan",
     "cash": "Kas di tangan",
+    "currency": "Mata uang",
     "float": "Batas kas",
     "gap": "Masih kurang",
     "gapFlag": "Pembukuan tidak seimbang",
@@ -205,6 +210,7 @@
     "lastCountColumn": "Hitung terakhir",
     "notFunded": "Belum didanai",
     "receiptsWaiting": "Bukti menunggu",
+    "status": "Status posisi kas",
     "topUp": "Tambahan dana {{amount}}",
     "varianceFlag": "Hitungan berbeda"
   },

@@ -5,7 +5,7 @@
  * list row navigates to a dedicated route (e.g. /projects/:id, /companies/:id,
  * /contacts/:id, /incidents/:id) — NOT to a Drawer.
  *
- * This guard scans the source of the primary page files for the pattern of
+ * This guard scans the source of the primary page/list files for the pattern of
  * an `onActivate` prop wiring into a `<Drawer` open state. It is a source-
  * code text scan — the BDD complement of the E2E navigation tests.
  *
@@ -13,7 +13,7 @@
  *   - pages/Projects.tsx       → /projects/:id  (detail page)
  *   - pages/Companies.tsx      → /companies/:id (detail page)
  *   - pages/Contacts.tsx       → /contacts/:id  (detail page)
- *   - pages/Incidents.tsx      → /incidents/:id (detail page)
+ *   - pages/incidents/IncidentsList.tsx (rendered by pages/Incidents.tsx) → /incidents/:id
  *
  * Out-of-scope (sub-lists within record pages, e.g. procurement board): these
  * are allowed to open contextual side panels; the guard is for PRIMARY lists only.
@@ -111,8 +111,8 @@ describe('AC-G3D-GUARD-2: primary lists use navigation, not Drawer, for row acti
     expect(hasDrawerWiredToRowActivation(src)).toBe(false);
   });
 
-  it('Incidents.tsx uses useNavigate for row activation (not a Drawer open state)', () => {
-    const src = readPage('pmo-portal/pages/Incidents.tsx');
+  it('IncidentsList.tsx uses useNavigate for row activation (not a Drawer open state)', () => {
+    const src = readPage('pmo-portal/pages/incidents/IncidentsList.tsx');
     expect(usesNavigateForRowActivation(src)).toBe(true);
     expect(hasDrawerWiredToRowActivation(src)).toBe(false);
   });

@@ -378,6 +378,7 @@ describe('New meeting — floor: capture controls (floor-tests/new-meeting.md)',
     await user.type(screen.getByLabelText(/Title/), 'Design review');
     await user.click(screen.getByRole('combobox', { name: 'Add attendee' }));
     await user.click(await screen.findByRole('option', { name: /Sam Member/ }));
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     for (const name of ['Guest One', 'Guest Two', 'Guest Three']) {
       await user.type(screen.getByLabelText(/External guest/), name);
       await user.click(screen.getByRole('button', { name: 'Add' }));

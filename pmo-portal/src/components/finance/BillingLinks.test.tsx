@@ -1,7 +1,8 @@
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithQueryClient } from '@/test/renderWithQueryClient';
 
 const h = vi.hoisted(() => ({
   links: { data: undefined as undefined | { hasPlanCandidates: boolean; hasBoardClaims: boolean; hasPlanSettings: boolean } },
@@ -18,7 +19,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_k: string, d: st
 import { BillingBoardLink } from './BillingBoardLink';
 import { BillingPlanLink } from './BillingPlanLink';
 
-const draw = () => render(<MemoryRouter><BillingBoardLink /><BillingPlanLink /></MemoryRouter>);
+const draw = () => renderWithQueryClient(<MemoryRouter><BillingBoardLink /><BillingPlanLink /></MemoryRouter>);
 
 beforeEach(() => { h.calls.length = 0; h.links.data = undefined; });
 afterEach(cleanup);
