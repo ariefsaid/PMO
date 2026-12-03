@@ -181,6 +181,10 @@
       "reason": "internal"
     },
     {
+      "table": "saved_list_views",
+      "reason": "internal"
+    },
+    {
       "table": "scheduled_reports",
       "reason": "settings"
     },
