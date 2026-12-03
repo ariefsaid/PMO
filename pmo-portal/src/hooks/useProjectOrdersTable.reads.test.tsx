@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
-  project: vi.fn(async () => ({ rows: [], disciplines: [], costError: false })),
+  project: vi.fn(async () => ({ rows: [], disciplines: [], costError: false, lists: { areas: [], groups: [], liveAreas: [], liveGroups: [], hasLists: false } })),
   legacy: vi.fn(async () => []),
 }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u', org_id: 'o', role: 'Finance' } }) }));

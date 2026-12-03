@@ -34,14 +34,27 @@ export function lowerBudget(ceiling, actual) {
   return { ...ceiling, first: Math.min(ceiling.first, actual.first), total: Math.min(ceiling.total, actual.total) };
 }
 
+const redirectBudgetRenames = new Map([
+  ['/administration/clearance', '/clearance'],
+  ['/administration/clearance/:personId', '/clearance/:personId'],
+  ['/equipment/expiring', '/expiring-documents'],
+]);
+
 export function validateRatchet(before, after) {
   for (const row of after.routes) {
     if (row.status === 'unsettled' && !isUnsettled(row)) throw new Error(`unsettled requires null ceilings and an issue: ${row.route} ${row.role}`);
     if (!isUnsettled(row) && ![row.first, row.total].every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`unmeasured: ${row.route} ${row.role}`);
   }
   for (const previous of before.routes) {
-    const current = after.routes.find((row) => row.route === previous.route && row.role === previous.role);
+    const current = after.routes.find((row) => row.route === previous.route && row.role === previous.role)
+      ?? (redirectBudgetRenames.has(previous.route)
+        ? after.routes.find((row) => row.route === redirectBudgetRenames.get(previous.route) && row.role === previous.role)
+        : undefined);
     if (!current) throw new Error(`removed budget: ${previous.route} ${previous.role}`);
+    const renamed = current.route !== previous.route;
+    if (renamed && (current.first !== previous.first || current.total !== previous.total || current.expectedOutcome !== previous.expectedOutcome)) {
+      throw new Error(`redirect rename changed ceiling: ${previous.route} -> ${current.route} ${previous.role}`);
+    }
     if (((Number.isInteger(previous.total) && current.total > previous.total) || (!isUnsettled(previous) && isUnsettled(current)))
       && (!current.reason?.trim() || current.reason === previous.reason)) {
       throw new Error(`ceiling increase requires a new written reason: ${previous.route} ${previous.role}`);

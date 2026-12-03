@@ -2518,7 +2518,7 @@
       "status": "measured"
     },
     {
-      "route": "/administration/clearance/:personId",
+      "route": "/clearance/:personId",
       "role": "finance",
       "first": 14,
       "total": 14,
@@ -2550,7 +2550,7 @@
       "status": "measured"
     },
     {
-      "route": "/administration/clearance/:personId",
+      "route": "/clearance/:personId",
       "role": "executive",
       "first": 14,
       "total": 14,
@@ -2847,7 +2847,7 @@
       "status": "measured"
     },
     {
-      "route": "/administration/clearance/:personId",
+      "route": "/clearance/:personId",
       "role": "admin",
       "first": 14,
       "total": 14,
@@ -2903,7 +2903,7 @@
       "status": "measured"
     },
     {
-      "route": "/administration/clearance/:personId",
+      "route": "/clearance/:personId",
       "role": "pm",
       "first": 7,
       "total": 14,
@@ -2959,7 +2959,7 @@
       "status": "measured"
     },
     {
-      "route": "/equipment/expiring",
+      "route": "/expiring-documents",
       "role": "pm",
       "first": 2,
       "total": 10,
@@ -2999,7 +2999,7 @@
       "status": "measured"
     },
     {
-      "route": "/equipment/expiring",
+      "route": "/expiring-documents",
       "role": "finance",
       "first": 9,
       "total": 10,
@@ -3047,7 +3047,7 @@
       "status": "measured"
     },
     {
-      "route": "/equipment/expiring",
+      "route": "/expiring-documents",
       "role": "executive",
       "first": 9,
       "total": 10,
@@ -3071,7 +3071,7 @@
       "status": "measured"
     },
     {
-      "route": "/equipment/expiring",
+      "route": "/expiring-documents",
       "role": "admin",
       "first": 9,
       "total": 10,
@@ -3111,7 +3111,7 @@
       "status": "measured"
     },
     {
-      "route": "/equipment/expiring",
+      "route": "/expiring-documents",
       "role": "engineer",
       "first": 2,
       "total": 13,
@@ -3495,7 +3495,7 @@
       "status": "measured"
     },
     {
-      "route": "/administration/clearance",
+      "route": "/clearance",
       "role": "admin",
       "first": 9,
       "total": 17,
@@ -3543,7 +3543,7 @@
       "status": "measured"
     },
     {
-      "route": "/administration/clearance",
+      "route": "/clearance",
       "role": "executive",
       "first": 9,
       "total": 17,
@@ -4215,7 +4215,7 @@
       "status": "measured"
     },
     {
-      "route": "/administration/clearance",
+      "route": "/clearance",
       "role": "pm",
       "first": 2,
       "total": 17,
@@ -4311,7 +4311,7 @@
       "status": "measured"
     },
     {
-      "route": "/administration/clearance",
+      "route": "/clearance",
       "role": "finance",
       "first": 9,
       "total": 17,

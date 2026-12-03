@@ -11,6 +11,8 @@ import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
+import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
+import { useModuleOn } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
@@ -127,6 +129,11 @@ const WorkOrderDetail: React.FC = () => {
     }
   }, [areaParam, areas, hashArea, id, location.hash, location.search, location.state, navigate, paramArea]);
   const wo = useWorkOrder(id);
+  // Keep the lazy site-day panels' organization settings in the record's existing batch. They still
+  // mount on demand, but opening one cannot split module_site_day from the DSR stock settings read.
+  const siteDaySettingsNeeded = Boolean(id && wo.data) && area !== 'documents';
+  useModuleOn('moduleSiteDay', siteDaySettingsNeeded);
+  useDsrStockSettings(siteDaySettingsNeeded);
   // #2895: every read keyed by the route id starts WITH the record read, not one render round behind it.
   // Reads that genuinely need the record (the project-scoped ones below) still wait for `project_id`.
   const woSteps = useWorkOrderSteps(id, area === 'checks');

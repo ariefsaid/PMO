@@ -11,6 +11,21 @@ insert into projects (id, org_id, name, status, currency, project_manager_id) va
 insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount) values
   ('29090000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', 'WB WO A', 'Issued', 1000, 'exclusive', 0),
   ('29090000-0000-0000-0000-0000000000e2', '29090000-0000-0000-0000-000000000002', '29090000-0000-0000-0000-0000000000c2', 'WB WO B', 'Issued', 1000, 'exclusive', 0);
+insert into work_order_areas (id, org_id, code, name, archived_at) values
+  ('29090000-0000-0000-0000-0000000000a11', '00000000-0000-0000-0000-000000000001', 'N', 'North', null),
+  ('29090000-0000-0000-0000-0000000000a12', '00000000-0000-0000-0000-000000000001', 'OLD', 'Old area', now()),
+  ('29090000-0000-0000-0000-0000000000a13', '00000000-0000-0000-0000-000000000001', 'UNUSED', 'Unused archived area', now());
+insert into work_order_groups (id, org_id, code, name, archived_at) values
+  ('29090000-0000-0000-0000-0000000000a21', '00000000-0000-0000-0000-000000000001', 'G', 'General', null),
+  ('29090000-0000-0000-0000-0000000000a22', '00000000-0000-0000-0000-000000000001', 'OLD', 'Old group', now()),
+  ('29090000-0000-0000-0000-0000000000a23', '29090000-0000-0000-0000-000000000002', 'B', 'Other org group', null);
+update work_orders set area_id = '29090000-0000-0000-0000-0000000000a12', group_id = '29090000-0000-0000-0000-0000000000a22'
+where id = '29090000-0000-0000-0000-0000000000e1';
+insert into tasks (id, org_id, project_id, work_order_id, name, status, archived_at, tombstoned_at) values
+  ('29090000-0000-0000-0000-0000000000d01', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', 'Open task', 'To Do', null, null),
+  ('29090000-0000-0000-0000-0000000000d02', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', 'Done task', 'Done', null, null),
+  ('29090000-0000-0000-0000-0000000000d03', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', 'Archived task', 'To Do', now(), null),
+  ('29090000-0000-0000-0000-0000000000d04', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', 'Deleted task', 'To Do', null, now());
 insert into boq_items (id, org_id, project_id, item_code, description, unit, quantity, rate, earning_basis) values
   ('29090000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', 'WB-1', 'Allocated', 'm', 100, 50, 'unit_rate'),
   ('29090000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', 'WB-2', 'Not allocated', 'm', 100, 70, 'unit_rate'),
@@ -78,11 +93,17 @@ create function pg_temp.legacy(p_project uuid,p_billing boolean,p_cost boolean) 
     'billing',(select jsonb_build_object('currency',b.currency,'invoiced',b.invoiced,'orderNet',b.order_net,'complete',b.figures_complete)
       from work_order_billing b where b.work_order_id=w.id and p_billing),
     'cost',(select jsonb_build_object('currency',c.row->'currency','direct',c.row->'direct','plan',c.row->'plan') from costs c where c.row->>'workOrderId'=w.id::text),
+    'openTaskCount',(select count(*) from tasks t where t.work_order_id=w.id and t.project_id=p_project and t.status<>'Done' and t.archived_at is null and t.tombstoned_at is null
+      and exists (select 1 from projects p where p.id=p_project)),
     'openSteps',(select count(*) from work_order_billing_steps s where s.work_order_id=w.id and w.status='Issued' and s.done_on is null and s.skipped_on is null)
   ) row from work_orders w where w.project_id=p_project
  ) select jsonb_build_object(
   'rows',coalesce((select jsonb_agg(row||jsonb_build_object('late',late) order by late desc,created_at desc,id) from old_rows),'[]'::jsonb),
   'disciplines',coalesce((select jsonb_agg(jsonb_build_object('id',id,'code',code,'name',name) order by name,code) from cost_disciplines where archived_at is null),'[]'::jsonb),
+  'areas',coalesce((select jsonb_agg(jsonb_build_object('id',a.id,'code',a.code,'name',a.name,'description',a.description,'archived_at',a.archived_at) order by a.name,a.code)
+    from work_order_areas a where a.org_id=auth_org_id() and (a.archived_at is null or exists (select 1 from work_orders w where w.project_id=p_project and w.area_id=a.id))),'[]'::jsonb),
+  'groups',coalesce((select jsonb_agg(jsonb_build_object('id',g.id,'code',g.code,'name',g.name,'archived_at',g.archived_at) order by g.name,g.code)
+    from work_order_groups g where g.org_id=auth_org_id() and (g.archived_at is null or exists (select 1 from work_orders w where w.project_id=p_project and w.group_id=g.id))),'[]'::jsonb),
   'costError',false);
 $$;
 grant execute on function pg_temp.old_progress(uuid),pg_temp.legacy(uuid,boolean,boolean) to authenticated;
@@ -92,6 +113,10 @@ set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000a5","rol
 select is(project_orders_table('29090000-0000-0000-0000-0000000000c1'),pg_temp.legacy('29090000-0000-0000-0000-0000000000c1',true,true),'Admin: complete table equals old inputs');
 select is(project_orders_table('29090000-0000-0000-0000-0000000000c1',false,false),pg_temp.legacy('29090000-0000-0000-0000-0000000000c1',false,false),'Admin: display flags restrict both money columns');
 select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'->0->>'openSteps')::int,2,'both open steps counted');
+select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'->0->>'openTaskCount')::int,1,'open task count excludes done, archived and tombstoned rows');
+select ok(exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'areas') a where a->>'id'='29090000-0000-0000-0000-0000000000a12'),'project board includes a referenced archived area');
+select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'areas') a where a->>'id'='29090000-0000-0000-0000-0000000000a13'),'project board omits an unreferenced archived area');
+select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'groups') g where g->>'id'='29090000-0000-0000-0000-0000000000a23'),'project board does not expose another organisation\'s group');
 select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'->0->>'late')::int,2,'late step and closeout counted once');
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select is(project_orders_table('29090000-0000-0000-0000-0000000000c1'),pg_temp.legacy('29090000-0000-0000-0000-0000000000c1',true,true),'PM own: complete parity');

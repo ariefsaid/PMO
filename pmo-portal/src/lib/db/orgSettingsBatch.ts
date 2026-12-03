@@ -42,7 +42,9 @@ let watchingAuth = false;
 /** Seed caller-visible shell columns; existing auth and mutation boundaries expire them. */
 export function seedOrgReads(row: Record<string, unknown>): void {
   watchAuth();
-  recent = [{ at: Date.now(), columns: new Set(Object.keys(row)), result: Promise.resolve({ rows: [row], error: null, readers: 1 }) }];
+  const columns = new Set(Object.keys(row));
+  const uncovered = recent.filter((entry) => [...entry.columns].some((column) => !columns.has(column)));
+  recent = [{ at: Date.now(), columns, result: Promise.resolve({ rows: [row], error: null, readers: 1 }) }, ...uncovered];
 }
 
 /** Forget every kept read; a read already in flight is not kept when it lands. */

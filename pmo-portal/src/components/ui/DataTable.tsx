@@ -189,6 +189,8 @@ interface DataTablePropsBase<Row> {
    * for that row.
    */
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  /** Starts deferred row-action reads when a person opens a row menu. */
+  onRowMenuOpenChange?: (open: boolean) => void;
   className?: string;
   /** Omit the table's outer frame when it is embedded in an existing surface. */
   embedded?: boolean;
@@ -304,6 +306,7 @@ export function DataTable<Row>({
   errorSub,
   onRetry,
   rowMenu,
+  onRowMenuOpenChange,
   className,
   embedded = false,
   cardInset = 'default',
@@ -551,6 +554,7 @@ export function DataTable<Row>({
           rowHref={rowHref}
           rowTarget={rowTarget}
           rowMenu={rowMenu}
+          onRowMenuOpenChange={onRowMenuOpenChange}
           sort={activeSort}
           onSortChange={setSortExact}
           sortableColumn={(column) => isColumnSortable(column, isControlledSort, sortable)}
@@ -578,6 +582,7 @@ export function DataTable<Row>({
           rowTarget={rowTarget}
           selectedKey={selectedKey}
           rowMenu={rowMenu}
+          onRowMenuOpenChange={onRowMenuOpenChange}
           selection={selection}
           selectAllChecked={selectAllChecked}
           toggleAllRows={toggleAllRows}
@@ -610,6 +615,7 @@ export function DataTable<Row>({
           rowTarget={rowTarget}
           selectedKey={selectedKey}
           rowMenu={rowMenu}
+          onRowMenuOpenChange={onRowMenuOpenChange}
           selection={selection}
           selectAllChecked={selectAllChecked}
           toggleAllRows={toggleAllRows}

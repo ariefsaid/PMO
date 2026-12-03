@@ -18,9 +18,7 @@ import { planVariance } from '@/src/lib/workOrderPlanVsActual';
 import { useWorkOrderDashboard } from '@/src/hooks/useWorkOrderDashboard';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useProjectWorkOrderLines, useWorkOrderAcceptances } from '@/src/hooks/useWorkOrderAcceptances';
-import { useTasks } from '@/src/hooks/useTasks';
-import { useWorkOrderLists } from '@/src/hooks/useWorkOrderLists';
-import { WorkOrderListsProvider } from '@/src/components/WorkOrderListsProvider';
+import { EMPTY_WORK_ORDER_LISTS } from '@/src/hooks/useWorkOrderLists';
 import { bucketWorkOrders } from '@/src/lib/workOrderGrouping';
 import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 import type { WorkOrderAcceptanceWithLines } from '@/src/lib/db/workOrderAcceptances';
@@ -85,11 +83,11 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   // Cost reads follow the projects in view, so the project filter is applied before the reads are chosen.
   const all = useWorkOrderDashboard(projectId, !projectId && values.project ? [values.project] : undefined);
   const { rows, canBilling, costState, disciplines } = all;
+  const lists = all.lists ?? EMPTY_WORK_ORDER_LISTS;
+  const [actionsRequested, setActionsRequested] = useState(false);
   const projectOrders = useProjectWorkOrders(projectId ?? '', Boolean(projectId));
-  const projectLines = useProjectWorkOrderLines(projectId ?? '');
-  const acceptances = useWorkOrderAcceptances(projectId ?? '');
-  const tasks = useTasks(projectId ?? '', { tab: true });
-  const lists = useWorkOrderLists();
+  const projectLines = useProjectWorkOrderLines(projectId ?? '', actionsRequested);
+  const acceptances = useWorkOrderAcceptances(projectId ?? '', actionsRequested);
   const projectOrderMetadata = useMemo(() => new Map((projectOrders.data ?? []).map((row) => [row.id, row])), [projectOrders.data]);
   const allocatedOrderIds = useMemo(() => new Set((projectLines.data ?? []).map((line) => line.work_order_id)), [projectLines.data]);
   const acceptancesByOrder = useMemo(() => {
@@ -100,15 +98,9 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     }
     return grouped;
   }, [acceptances.data]);
-  const openTasksByWorkOrder = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const task of tasks.data ?? []) {
-      if (task.work_order_id && task.status !== 'Done' && !task.archived_at) {
-        counts.set(task.work_order_id, (counts.get(task.work_order_id) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [tasks.data]);
+  const onRowMenuOpenChange = useCallback((open: boolean) => {
+    if (open) setActionsRequested(true);
+  }, []);
 
   const filtered = useMemo(() => applyWorkOrderListView(rows, {
     q: values.q, status: values.status, project: values.project, discipline: values.discipline, wo: values.wo,
@@ -232,12 +224,12 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       )) },
     ...(projectId ? [{ key: 'openTasks', header: t('projectBoard.openTasks', 'Open tasks'), size: 122, cell: (r: DashboardRow) => (
       <Link to={`/projects/${encodeURIComponent(projectId)}/tasks?wo=${encodeURIComponent(r.id)}`} className="whitespace-nowrap font-medium text-primary-text hover:underline">
-        {tasks.isPending || tasks.isError ? '—' : t('projectBoard.openTasksCount', 'Open tasks · {{count}}', { count: openTasksByWorkOrder.get(r.id) ?? 0 })}
+        {t('projectBoard.openTasksCount', 'Open tasks · {{count}}', { count: r.openTaskCount ?? 0 })}
       </Link>
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, tasks.isError, tasks.isPending, openTasksByWorkOrder]);
+  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -458,6 +450,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
         onActivate={(r) => navigate(`/work-orders/${r.id}`)}
         rowLabel={(r) => t('all.openRow', 'Open {{label}}', { label: [r.wo_number, r.title].filter(Boolean).join(' · ') })}
         rowMenu={rowMenu}
+        onRowMenuOpenChange={onRowMenuOpenChange}
         accessibleName={terms.clientWorkOrder}
         tableId={projectId ? 'project-work-orders' : 'work-orders'}
         compactRows
@@ -486,6 +479,4 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   );
 };
 
-export const WorkOrdersBoard: React.FC<WorkOrdersBoardProps> = (props) => props.projectId
-  ? <WorkOrderListsProvider><WorkOrdersBoardContent {...props} /></WorkOrderListsProvider>
-  : <WorkOrdersBoardContent {...props} />;
+export const WorkOrdersBoard: React.FC<WorkOrdersBoardProps> = (props) => <WorkOrdersBoardContent {...props} />;

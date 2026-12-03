@@ -48,6 +48,7 @@ export interface DataTableGridProps<Row> {
   rowHref?: (row: Row) => string | undefined;
   rowTarget?: (row: Row) => string | undefined;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
   sort?: SortState;
   onSortChange: (next: SortState | undefined) => void;
   sortableColumn: (column: Column<Row>) => boolean;
@@ -103,6 +104,7 @@ export function DataTableGrid<Row>({
   rowHref,
   rowTarget,
   rowMenu,
+  onRowMenuOpenChange,
   sort,
   onSortChange,
   sortableColumn,
@@ -287,13 +289,13 @@ export function DataTableGrid<Row>({
           if (row.original.kind !== 'row') return null;
           const items = rowMenu(row.original.row) ?? [];
           return items.length > 0
-            ? <span onClick={(event) => event.stopPropagation()}><RowMenu items={items} /></span>
+            ? <span onClick={(event) => event.stopPropagation()}><RowMenu items={items} onOpenChange={onRowMenuOpenChange} /></span>
             : null;
         },
       });
     }
     return defs;
-  }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, t, gridI18n, cellCache]);
+  }, [columns, fittedSize, sortableColumn, groupLabel, accessibleRowLabel, onActivate, rowHref, rowMenu, onRowMenuOpenChange, t, gridI18n, cellCache]);
 
   const table = useTable<DataGridFeatures, GridDatum<Row>>({
     features: dataGridFeatures,

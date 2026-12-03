@@ -32,12 +32,12 @@ export function useAcceptancesAwaitingConfirmation(enabled: boolean) {
 }
 
 /** Every acceptance on a project in ONE query (the tab groups them by work order). Keys carry org_id. */
-export function useWorkOrderAcceptances(projectId: string) {
+export function useWorkOrderAcceptances(projectId: string, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: ['work-order-acceptances', orgId, projectId],
     queryFn: () => repositories.workOrderAcceptance.listByProject(projectId),
-    enabled: Boolean(orgId) && Boolean(projectId),
+    enabled: Boolean(orgId) && Boolean(projectId) && enabled,
   });
 }
 
@@ -52,12 +52,12 @@ export function useWorkOrderAcceptancesFor(projectId: string, workOrderId: strin
 }
 
 /** Every allocation on a project's work orders in ONE query (grouped by work order in the tab). */
-export function useProjectWorkOrderLines(projectId: string) {
+export function useProjectWorkOrderLines(projectId: string, enabled = true) {
   const orgId = useAuth().currentUser?.org_id;
   return useQuery({
     queryKey: ['work-order-lines', orgId, 'project', projectId],
     queryFn: () => repositories.workOrderAcceptance.listProjectLines(projectId),
-    enabled: Boolean(orgId) && Boolean(projectId),
+    enabled: Boolean(orgId) && Boolean(projectId) && enabled,
   });
 }
 

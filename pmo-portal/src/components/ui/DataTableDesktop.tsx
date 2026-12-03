@@ -237,6 +237,7 @@ interface DataTableRowProps<Row> {
   rowHref?: string;
   canActivate: boolean;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
   selection?: DataTableSelection<Row>;
   selectionLabel: (row: Row, primaryColumn?: Column<Row>) => string;
   seamStore: SeamStore;
@@ -273,6 +274,7 @@ function dataTableRowPropsEqual<Row>(a: Readonly<DataTableRowProps<Row>>, b: Rea
     && a.canActivate === b.canActivate
     && Boolean(a.onActivate) === Boolean(b.onActivate)
     && Boolean(a.rowMenu) === Boolean(b.rowMenu)
+    && a.onRowMenuOpenChange === b.onRowMenuOpenChange
     && Boolean(a.selection) === Boolean(b.selection);
 }
 
@@ -289,6 +291,7 @@ function DataTableRowInner<Row>({
   rowHref,
   canActivate,
   rowMenu,
+  onRowMenuOpenChange,
   selection,
   selectionLabel,
   seamStore,
@@ -393,7 +396,7 @@ function DataTableRowInner<Row>({
           <RowMenuSeam store={seamStore} />
           {(() => {
             const items = rowMenu(row) ?? [];
-            return items.length > 0 ? <RowMenu items={items} /> : null;
+            return items.length > 0 ? <RowMenu items={items} onOpenChange={onRowMenuOpenChange} /> : null;
           })()}
         </td>
       )}
@@ -416,6 +419,7 @@ interface DataTableTableBodyProps<Row> {
   onActivate?: (row: Row) => void;
   rowHref?: (row: Row) => string | undefined;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
   selection?: DataTableSelection<Row>;
   selectionLabel: (row: Row, primaryColumn?: Column<Row>) => string;
   state?: 'loading' | 'empty' | 'error';
@@ -478,6 +482,7 @@ function tableBodyPropsEqual<Row>(a: Readonly<DataTableTableBodyProps<Row>>, b: 
     && Boolean(a.onActivate) === Boolean(b.onActivate)
     && Boolean(a.rowHref) === Boolean(b.rowHref)
     && Boolean(a.rowMenu) === Boolean(b.rowMenu)
+    && a.onRowMenuOpenChange === b.onRowMenuOpenChange
     && Boolean(a.selection) === Boolean(b.selection)
     && a.listStateNode === b.listStateNode
     && a.seamStore === b.seamStore
@@ -503,6 +508,7 @@ function DataTableTableBodyInner<Row>({
   onActivate,
   rowHref,
   rowMenu,
+  onRowMenuOpenChange,
   selection,
   selectionLabel,
   state,
@@ -549,6 +555,7 @@ function DataTableTableBodyInner<Row>({
               rowHref={rowHref?.(modelRow.original)}
               canActivate={canActivate}
               rowMenu={rowMenu}
+              onRowMenuOpenChange={onRowMenuOpenChange}
               selection={selection}
               selectionLabel={selectionLabel}
               seamStore={seamStore}
@@ -583,6 +590,7 @@ export interface DataTableDesktopProps<Row> {
   rowTarget?: (row: Row) => string | undefined;
   selectedKey?: string;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
   selection?: DataTableSelection<Row>;
   selectAllChecked: boolean | 'mixed';
   toggleAllRows: (checked: boolean) => void;
@@ -622,6 +630,7 @@ export function DataTableDesktop<Row>({
   rowTarget,
   selectedKey,
   rowMenu,
+  onRowMenuOpenChange,
   selection,
   selectAllChecked,
   toggleAllRows,
@@ -900,6 +909,7 @@ export function DataTableDesktop<Row>({
           onActivate={onActivate ? live.onActivate : undefined}
           rowHref={rowHref ? live.rowHref : undefined}
           rowMenu={rowMenu ? live.rowMenu : undefined}
+          onRowMenuOpenChange={onRowMenuOpenChange}
           selection={selection}
           selectionLabel={live.selectionLabel}
           rowKeys={rowKeys}

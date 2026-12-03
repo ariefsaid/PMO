@@ -9,7 +9,9 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const budgetPath = `${root}docs/perf/read-budget.json`;
 const budget = JSON.parse(readFileSync(budgetPath, 'utf8'));
 const base = process.env.PERF_URL ?? 'http://127.0.0.1:4173';
+const apiOrigin = process.env.PERF_API_URL ?? 'http://127.0.0.1:54321';
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/u.test(base)) throw new Error('local preview only');
+if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/u.test(apiOrigin)) throw new Error('local Supabase API only');
 if (!process.env.PMO_DB_LOCK_HELD) throw new Error('Run under scripts/with-db-lock.sh');
 process.env.PERF_OUTPUT ??= '/tmp/pmo-read-budget';
 mkdirSync(process.env.PERF_OUTPUT, { recursive: true });
@@ -38,7 +40,9 @@ try {
   }
   const initialize = process.argv.includes('--initialize');
   if (initialize && (budget.baseline || process.env.PERF_ROUTE)) throw new Error('initialization requires a complete, previously unmeasured baseline');
-  const selected = budget.routes.filter((row) => !process.env.PERF_ROUTE || row.route.includes(process.env.PERF_ROUTE));
+  const selected = budget.routes.filter((row) =>
+    (!process.env.PERF_ROUTE || row.route.includes(process.env.PERF_ROUTE))
+    && (!process.env.PERF_ROLE || row.role === process.env.PERF_ROLE));
   const { results, failures: loadFailures } = await measurePairs(selected, async (ceiling) => {
     const route = routes.find((row) => row.label === ceiling.route);
     const url = `${base}${route?.path ?? ceiling.route}`;
@@ -52,7 +56,7 @@ try {
         const cdp = await ctx.newCDPSession(page);
         await cdp.send('Network.enable');
         await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-        const actual = await measureReads(page, url, 'http://127.0.0.1:54321', ceiling.expectedOutcome);
+        const actual = await measureReads(page, url, apiOrigin, ceiling.expectedOutcome);
         appendFileSync(`${process.env.PERF_OUTPUT}/measurements.jsonl`, `${JSON.stringify({ route: ceiling.route, role: ceiling.role, expectedOutcome: ceiling.expectedOutcome, ...actual })}\n`);
         console.log(`${ceiling.role} ${ceiling.route} first=${actual.first} total=${actual.total} outcome=${ceiling.expectedOutcome}`);
         return { expectedOutcome: ceiling.expectedOutcome, ...actual };

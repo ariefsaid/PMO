@@ -113,6 +113,7 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     retryFigures: projectTable.refetch,
     canBilling,
     costState: canPlan ? 'shown' as const : 'hidden' as const,
+    lists: projectTable.data?.lists,
   };
   return {
     rows,
@@ -126,5 +127,6 @@ export function useWorkOrderDashboard(projectId?: string, costProjectIds?: reado
     canBilling,
     costState,
     disciplines: disciplines.data ?? [],
+    lists: undefined,
   };
 }

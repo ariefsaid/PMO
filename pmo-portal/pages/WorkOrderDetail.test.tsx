@@ -14,6 +14,7 @@ import { makeTestQueryClient } from '@/test/testQueryClient';
 
 const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPending: false, isError: false, refetch: vi.fn(), ...over });
 const issueWaiting = vi.hoisted(() => ({ data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), calls: [] as unknown[][] }));
+const siteDaySettings = vi.hoisted(() => ({ modules: [] as boolean[], dsr: [] as boolean[] }));
 vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
   const actual = (await orig()) as Record<string, unknown>;
   return {
@@ -40,6 +41,14 @@ vi.mock('@/src/hooks/useDocuments', () => ({ useWorkOrderDocuments: (_p: string,
 vi.mock('@/src/hooks/useWorkOrderCosts', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useWorkOrderCosts')>(),
   useWorkOrderCostLines: vi.fn((id: string | null, enabled = true) => { h.reads.costLines.push(id); h.on.costLines = enabled; return h.lines; }), useWorkOrderCostMoney: () => h.money, useWorkOrderCostLinks: () => h.links, useCostDisciplines: (enabled: boolean = true) => { h.reads.disciplines.push(enabled); h.on.disciplines = enabled; return h.discs; }, useWorkOrderTimesheetLabels: () => h.labels,
+}));
+vi.mock('@/src/hooks/useOrgSwitch', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/hooks/useOrgSwitch')>(),
+  useModuleOn: (_module: string, enabled = true) => { siteDaySettings.modules.push(enabled); return true; },
+}));
+vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
+  useDsrStockSettings: (enabled = true) => { siteDaySettings.dsr.push(enabled); return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; },
 }));
 vi.mock('@/src/hooks/useWorkOrderPlanVsActual', () => ({ useProjectPlanVsActual: (_p: string, enabled = true) => { h.on.pva = enabled; return h.pva; } }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canBilling }));
@@ -158,10 +167,25 @@ beforeEach(async () => {
   h.labels = q({});
   h.discs = q([{ id: 'd1', code: 'MECH', name: 'Mechanical' }]);
   h.on = {};
+  siteDaySettings.modules.length = 0;
+  siteDaySettings.dsr.length = 0;
   for (const key of Object.keys(h.reads) as Array<keyof typeof h.reads>) h.reads[key].length = 0;
 });
 
 describe('WorkOrderDetail', () => {
+  it('joins lazy site-day settings to the record batch and skips them on Documents', async () => {
+    const scope = await renderPage();
+    expect(siteDaySettings.modules[0]).toBe(true);
+    expect(siteDaySettings.dsr[0]).toBe(true);
+    scope.unmount();
+
+    siteDaySettings.modules.length = 0;
+    siteDaySettings.dsr.length = 0;
+    await renderPage('documents');
+    expect(siteDaySettings.modules).toEqual([false]);
+    expect(siteDaySettings.dsr).toEqual([false]);
+  });
+
   it('does not load the issue and task list modules when opening scope', async () => {
     await renderPage();
     expect(listModuleLoads).not.toContain('issues');
