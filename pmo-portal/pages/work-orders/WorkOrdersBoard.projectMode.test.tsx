@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -9,26 +9,19 @@ const h = vi.hoisted(() => ({
   rows: [] as DashboardRow[],
   orders: [] as Array<Record<string, unknown>>,
   acceptances: [] as Array<Record<string, unknown>>,
-  tasks: [] as Array<Record<string, unknown>>,
   disciplines: [] as Array<{ id: string; name: string }>,
   canBilling: false,
+  lineEnabled: [] as boolean[],
+  acceptanceEnabled: [] as boolean[],
   areas: [{ id: 'north', code: 'N', name: 'North', archived_at: null }],
   groups: [] as Array<{ id: string; code: string; name: string; archived_at: null }>,
 }));
-vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, disciplines: h.disciplines, isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: 'hidden' }) }));
+vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({ useWorkOrderDashboard: () => ({ rows: h.rows, lists: { areas: h.areas, groups: h.groups, liveAreas: h.areas.filter((entry) => !entry.archived_at), liveGroups: h.groups.filter((entry) => !entry.archived_at), hasLists: h.areas.length > 0 || h.groups.length > 0 }, disciplines: h.disciplines, isPending: false, isError: false, refetch: vi.fn(), figuresPending: false, figuresError: false, retryFigures: vi.fn(), canBilling: h.canBilling, costState: 'hidden' }) }));
 vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: h.orders, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({
-  useProjectWorkOrderLines: () => ({ data: [], isPending: false, isError: false }),
-  useWorkOrderAcceptances: () => ({ data: h.acceptances, isPending: false, isError: false }),
+  useProjectWorkOrderLines: (_projectId: string, enabled = true) => { h.lineEnabled.push(enabled); return { data: [], isPending: false, isError: false }; },
+  useWorkOrderAcceptances: (_projectId: string, enabled = true) => { h.acceptanceEnabled.push(enabled); return { data: h.acceptances, isPending: false, isError: false }; },
 }));
-vi.mock('@/src/hooks/useTasks', () => ({ useTasks: () => ({ data: h.tasks, isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@/src/hooks/useWorkOrderLists', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/src/hooks/useWorkOrderLists')>();
-  return {
-    ...actual,
-    useWorkOrderListEntries: (kind: 'area' | 'group') => ({ data: kind === 'area' ? h.areas : h.groups, isPending: false, isError: false }),
-  };
-});
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => true }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'pm-1' } }) }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: () => true }));
@@ -45,7 +38,7 @@ import { WorkOrdersBoard } from './WorkOrdersBoard';
 
 const row = (id: string, title: string): DashboardRow => ({
   id, wo_number: id.toUpperCase(), title, status: 'Issued', project_id: 'p1', project_name: 'Site', end_date: null,
-  disciplineIds: ['d-electrical'], progress: null, billing: null, cost: null, openSteps: 0, late: 0,
+  disciplineIds: ['d-electrical'], progress: null, billing: null, cost: null, openSteps: 0, late: 0, openTaskCount: 1,
 });
 const LocationProbe = () => {
   const location = useLocation();
@@ -65,11 +58,8 @@ beforeEach(() => {
   h.canBilling = false;
   h.groups = [];
   h.disciplines = [{ id: 'd-electrical', name: 'Electrical' }];
-  h.tasks = [
-    { id: 't1', work_order_id: 'wo-1', status: 'To Do' },
-    { id: 't2', work_order_id: 'wo-1', status: 'Done' },
-    { id: 't3', work_order_id: 'wo-2', status: 'Blocked' },
-  ];
+  h.lineEnabled.length = 0;
+  h.acceptanceEnabled.length = 0;
 });
 
 describe('project WorkOrdersBoard', () => {
@@ -121,6 +111,19 @@ describe('project WorkOrdersBoard', () => {
       '/projects/p1/tasks?wo=wo-1',
       '/projects/p1/tasks?wo=wo-2',
     ]);
+  });
+
+  it('loads row action details only after a person opens a row menu', async () => {
+    renderBoard();
+
+    expect(h.lineEnabled).toEqual([false]);
+    expect(h.acceptanceEnabled).toEqual([false]);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Row actions' })[0]);
+
+    await waitFor(() => {
+      expect(h.lineEnabled.at(-1)).toBe(true);
+      expect(h.acceptanceEnabled.at(-1)).toBe(true);
+    });
   });
 
   it('keeps the Contract tab group-by option for SPK groups', async () => {

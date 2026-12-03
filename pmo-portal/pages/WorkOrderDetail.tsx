@@ -11,6 +11,8 @@ import { BackBar } from '@/src/components/shell';
 import { usePermission } from '@/src/auth/usePermission';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
 import { useFeature } from '@/src/auth/useFeature';
+import { useDsrStockSettings } from '@/src/hooks/useDsrStockIssue';
+import { useModuleOn } from '@/src/hooks/useOrgSwitch';
 import { useWorkOrderAcceptanceMutations, useWorkOrderAcceptancesFor } from '@/src/hooks/useWorkOrderAcceptances';
 import { useWorkOrderBilledMonths, useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
 import { useWorkOrderDocuments } from '@/src/hooks/useDocuments';
@@ -127,6 +129,12 @@ const WorkOrderDetail: React.FC = () => {
     }
   }, [areaParam, areas, hashArea, id, location.hash, location.search, location.state, navigate, paramArea]);
   const wo = useWorkOrder(id);
+  // Keep the lazy site-day panel's settings in the record's batch on Scope, while loading the shared
+  // module switch on other tabs for their safety links. The panels themselves still mount on demand.
+  const siteDayModuleNeeded = Boolean(id && wo.data) && area !== 'documents';
+  const dsrStockSettingsNeeded = Boolean(id && wo.data) && area === 'scope';
+  useModuleOn('moduleSiteDay', siteDayModuleNeeded);
+  useDsrStockSettings(dsrStockSettingsNeeded);
   // #2895: every read keyed by the route id starts WITH the record read, not one render round behind it.
   // Reads that genuinely need the record (the project-scoped ones below) still wait for `project_id`.
   const woSteps = useWorkOrderSteps(id, area === 'checks');

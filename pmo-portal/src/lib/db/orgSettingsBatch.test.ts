@@ -63,6 +63,15 @@ describe('organisation setting reads in the same moment share one request', () =
     expect(h.from).toHaveBeenCalledTimes(1);
   });
 
+  it('a shell bootstrap seed preserves a newer column from the shared shell read', async () => {
+    h.state.rows = [{ default_currency: 'IDR', default_locale: 'id', default_number_locale: 'id-ID', default_timezone: 'Asia/Jakarta', lifecycle_state: 'demo', leave_requests_enabled: true, leave_approver_role: 'Admin', module_people_crews: true, clearance_checklist_enabled: true }];
+    await getOrgDefaultCurrency();
+    seedOrgReads({ default_currency: 'IDR', default_locale: 'id', default_number_locale: 'id-ID', default_timezone: 'Asia/Jakarta', lifecycle_state: 'demo', leave_requests_enabled: true, leave_approver_role: 'Admin', module_people_crews: true });
+
+    await expect(orgSwitchRepository.read('clearance')).resolves.toBe(true);
+    expect(h.from).toHaveBeenCalledTimes(1);
+  });
+
   it('the shell columns are kept for a later reader; any other setting is always read fresh; a mutation or sign-in change drops the share', async () => {
     h.state.rows = [{ leave_requests_enabled: true, leave_approver_role: 'Admin' }];
     await getLeaveSettings();

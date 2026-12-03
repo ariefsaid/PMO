@@ -86,6 +86,10 @@ test('catalogue resolves seeded detail routes and flags absent fixtures', async 
   }
   assert.ok(routes.every((route) => !route.missing));
   assert.equal(routes.find((route) => route.label === '/companies/:companyId').path, '/companies/fixture-id');
+  assert.equal(routes.find((route) => route.label === '/clearance').path, '/clearance');
+  assert.equal(routes.find((route) => route.label === '/clearance/:personId').path, '/clearance/fixture-id');
+  assert.equal(routes.find((route) => route.label === '/expiring-documents').path, '/expiring-documents');
+  assert.ok(!routes.some((route) => ['/administration/clearance', '/administration/clearance/:personId', '/equipment/expiring'].includes(route.label)));
   assert.equal(buildRoutes({}).find((route) => route.label === '/companies/:companyId').missing, true);
 });
 
@@ -94,6 +98,21 @@ test('total ceiling raises require a new written reason and rows cannot disappea
   assert.throws(() => validateRatchet(before, { routes: [] }), /removed/);
   assert.throws(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 8, total: 16 }] }), /reason/);
   assert.doesNotThrow(() => validateRatchet(before, { routes: [{ route: '/', role: 'admin', first: 8, total: 16, reason: 'Approved additional summary data.' }] }));
+});
+
+test('the three redirect route renames preserve each role ceiling exactly', () => {
+  const before = { routes: [
+    { route: '/administration/clearance', role: 'admin', first: 9, total: 17, expectedOutcome: 'content' },
+    { route: '/administration/clearance/:personId', role: 'finance', first: 14, total: 14, expectedOutcome: 'content' },
+    { route: '/equipment/expiring', role: 'engineer', first: 2, total: 13, expectedOutcome: 'content' },
+  ] };
+  const after = { routes: [
+    { route: '/clearance', role: 'admin', first: 9, total: 17, expectedOutcome: 'content' },
+    { route: '/clearance/:personId', role: 'finance', first: 14, total: 14, expectedOutcome: 'content' },
+    { route: '/expiring-documents', role: 'engineer', first: 2, total: 13, expectedOutcome: 'content' },
+  ] };
+  assert.doesNotThrow(() => validateRatchet(before, after));
+  assert.throws(() => validateRatchet(before, { routes: after.routes.map((row) => row.route === '/clearance' ? { ...row, total: 18 } : row) }), /changed ceiling/);
 });
 
 test('first snapshots three reads at content, total includes five later reads', async (t) => {

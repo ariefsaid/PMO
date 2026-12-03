@@ -20,13 +20,17 @@ const makeRow = (over: Record<string, unknown> = {}) => ({
 });
 
 const procState = vi.hoisted(() => ({ data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() }));
+const procurementReadCalls = vi.hoisted(() => ({ company: [] as Array<{ enabled?: boolean }>, projects: [] as Array<string | undefined> }));
 const authState = vi.hoisted(() => ({ userId: 'u-finance', role: 'Finance' }));
 vi.mock('@/src/hooks/useFkOptions', () => ({
   useProjectOptions: () => ({ data: [{ value: 'p1', label: 'Site' }], isPending: false, isError: false, refetch: vi.fn() }),
   useVendorOptions: () => ({ data: [{ value: 'v-1', label: 'Acme Supply' }], isPending: false, isError: false, refetch: vi.fn() }),
 }));
 
-vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useProcurements', () => ({
+  useProcurements: (options?: { enabled?: boolean }) => { procurementReadCalls.company.push(options ?? {}); return procState; },
+  useProjectProcurements: (projectId?: string) => { procurementReadCalls.projects.push(projectId); return procState; },
+}));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpPurchases: () => ({ data: [], isError: false, isPending: false, refetch: vi.fn() }),
   useErpOrphans: () => ({ data: [], isError: false, refetch: vi.fn() }),
@@ -61,6 +65,8 @@ const RouteProbe: React.FC = () => {
 };
 
 beforeEach(() => {
+  procurementReadCalls.company.length = 0;
+  procurementReadCalls.projects.length = 0;
   procState.data = [
     makeRow({ id: 'p-1', code: 'PR-1', title: 'Inverters', budget_category: 'Materials', requested_by_id: 'u-requester', requested_by: { full_name: 'Rina Requester' } }),
     makeRow({ id: 'p-2', code: 'PR-2', title: 'Cable trays', budget_category: 'Labor', requested_by_id: 'u-other', requested_by: { full_name: 'Budi Owner' } }),
@@ -111,6 +117,15 @@ describe('ProcurementTab floor', () => {
     expect(screen.getByTestId('route')).toHaveTextContent('groupBy=category');
     expect(screen.getByRole('button', { name: /Materials\s*1/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Labor\s*1/ })).toBeInTheDocument();
+  });
+
+  it("PERF-1203: the project's nested Procurement table uses its project-scoped reads", () => {
+    renderTab('/?tab=all&view=table');
+
+    expect(screen.getByText('Inverters')).toBeInTheDocument();
+    expect(procurementReadCalls.company.some(({ enabled }) => enabled === true)).toBe(false);
+    expect(procurementReadCalls.projects).not.toContain(undefined);
+    expect(procurementReadCalls.projects.every((projectId) => projectId === 'p1')).toBe(true);
   });
 
   it('AC-3283 reuses the procurement views and pins every view to the project', async () => {
