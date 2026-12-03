@@ -12,6 +12,7 @@ import type { DashboardRow } from '@/src/lib/workOrderDashboard';
 
 const h = vi.hoisted(() => ({ rows: [] as DashboardRow[] }));
 
+vi.mock('@/src/hooks/useWorkOrderBilling', () => ({ useWorkOrderBilling: () => ({ data: [], isPending: false, isError: false }) }));
 vi.mock('@/src/hooks/useWorkOrderDashboard', () => ({
   useWorkOrderDashboard: () => ({
     rows: h.rows, disciplines: [{ id: 'd1', name: 'Civil' }], isPending: false, isError: false, refetch: vi.fn(),

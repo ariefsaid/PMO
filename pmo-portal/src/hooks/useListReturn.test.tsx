@@ -509,15 +509,6 @@ describe('useListReturn', () => {
     expect(document.querySelector('.main-scroll')).toBeNull();
   });
 
-  function renderSalesAt(path: string) {
-    const parsed = new URL(path, 'https://local.test');
-    return render(
-      <MemoryRouter initialEntries={[{ pathname: parsed.pathname, search: parsed.search }]}>
-        <SalesRoutes />
-        <LocationProbe />
-      </MemoryRouter>,
-    );
-  }
 
   it('AC-LRC-010: a project opened from Sales keeps its structural return under Projects', () => {
     renderSalesAt('/sales?scope=Open&status=Leads&view=table');

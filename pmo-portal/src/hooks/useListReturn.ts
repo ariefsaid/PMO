@@ -58,9 +58,9 @@ function safeRecordTarget(owner: ListName, target: string): string | undefined {
 }
 
 /** Returning to a list restores its working set, not a row panel that happened to be open. */
-function listReturnPath(path: string): string {
+function listReturnPath(path: string, list: ListName): string {
   const url = new URL(path, window.location.origin);
-  url.searchParams.delete('open');
+  if (list === 'sales') url.searchParams.delete('open');
   return `${url.pathname}${url.search}`;
 }
 
@@ -185,7 +185,7 @@ export function useListReturn({
       const focused = document.activeElement instanceof HTMLElement
         ? document.activeElement.closest<HTMLElement>('[data-list-return-focus]')?.dataset.listReturnFocus
         : undefined;
-      const context = createListReturnContext(list, listReturnPath(path), offset, focused);
+      const context = createListReturnContext(list, listReturnPath(path, list), offset, focused);
       if (!context) return false;
       if (offset !== undefined) saveEntryScroll(location.key, path, offset, context.focusTarget);
       navigate(destination, { state: withListReturnContext(location.state, context) });
