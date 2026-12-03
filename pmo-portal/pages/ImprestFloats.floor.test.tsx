@@ -124,7 +124,7 @@ describe('Imprest float list floor', () => {
 
     // Two Retry buttons read the same custodian list: the filter bar's, and the open custodian list's own, next to its empty list.
     const popup = (await screen.findByRole('combobox', { name: /^Search/ })).closest('[aria-labelledby]') as HTMLElement;
-    await userEvent.click(within(popup).getByRole('button', { name: 'Retry' }));
+    await userEvent.click(await within(popup).findByRole('button', { name: 'Retry' }));
 
     expect(retry).toHaveBeenCalledTimes(1);
     view.rerender(renderTree());
