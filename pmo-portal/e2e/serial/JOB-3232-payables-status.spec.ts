@@ -52,17 +52,17 @@ test('#3232 the finance officer reads each bill status on the payables list and 
     await expect(cleanRow).toContainText('Awaiting payment');
 
     // The status filter keeps exactly the asked kind, and the URL owns the choice.
-    await addBuilderFilter(page, 'Status', { option: 'Held' });
+    await addBuilderFilter(page, 'Bill status', { option: 'Held' });
     await expect(heldRow).toBeVisible();
     await expect(cleanRow).not.toBeVisible();
     expect(new URL(page.url()).searchParams.get('status')).toBe('held');
-    await expect(builderFilter(page, 'Status', 'Held')).toBeVisible();
-    await builderChip(page, 'Status').click();
-    await page.getByRole('button', { name: 'Remove filter' }).click();
-    await addBuilderFilter(page, 'Status', { option: 'Awaiting payment' });
+    await expect(builderFilter(page, 'Bill status', 'Held')).toBeVisible();
+    await builderChip(page, 'Bill status').click();
+    await page.getByRole('menuitem', { name: 'Remove filter' }).click();
+    await addBuilderFilter(page, 'Bill status', { option: 'Awaiting payment' });
     await expect(cleanRow).toBeVisible();
     await expect(heldRow).not.toBeVisible();
-    await expect(builderFilter(page, 'Status', 'Awaiting payment')).toBeVisible();
+    await expect(builderFilter(page, 'Bill status', 'Awaiting payment')).toBeVisible();
   } finally {
     if (heldId) ok('held purchase cleanup', await svc.from('procurement_invoices').delete().eq('procurement_id', heldId));
     for (const id of [heldId, awaitingId]) if (id) ok('purchase cleanup', await svc.from('procurements').delete().eq('id', id));

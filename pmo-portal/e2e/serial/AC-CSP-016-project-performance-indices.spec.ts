@@ -110,7 +110,7 @@ test('AC-CSP-016 the project and the work order show the same cost and schedule 
     const workOrders = page.getByRole('table', { name: 'Work order', exact: true });
     const workOrderRow = workOrders.getByRole('row').filter({ hasText: `WO-${suffix}` });
     await expect(workOrderRow).toBeVisible({ timeout: 20_000 });
-    await workOrderRow.getByRole('button', { name: new RegExp(`^Open WO-${suffix}`) }).click();
+    await workOrderRow.getByRole('link', { name: new RegExp(`^Open WO-${suffix}`) }).click();
     await expect(page).toHaveURL((url) => url.pathname === '/work-orders/' + ids.wo);
     await openWorkOrderArea(page, 'cost');
     const woPanel = page.getByTestId('wo-page-performance');

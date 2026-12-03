@@ -141,7 +141,10 @@ test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance
     await page.reload();
     await expect(page.getByTestId(`wo-closing-${workOrderId}`)).toContainText(CLOSING, { timeout: 60_000 });
     await expect(closedRow).toContainText('Closed');
-    await page.goto(`/work-orders/${workOrderId}`);
+    await closedRow.getByRole('link', { name: new RegExp(`Open ${woNumber}`) }).click();
+    await expect(page).toHaveURL((url) => url.pathname === `/work-orders/${workOrderId}`);
+    await openWorkOrderArea(page, 'scope');
+    await expect(page.getByTestId(`scope-line-${boqItemId}`)).toContainText(/997\s+of\s+1[.,]000\s*km/);
     await openWorkOrderArea(page, 'billing');
     await expect(page.getByTestId('billing-remaining')).toContainText(CLOSING);
     await expect(page.getByTestId('billing-remaining')).not.toContainText(/50[.,]000[.,]000/);
@@ -149,7 +152,6 @@ test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance
     // --- ...and the Billing tab: contract balance 903 km, earned 49,850,000 -----------------------------------
     await page.goto(`/projects/${projectId}/billing`);
     await expect(page.getByTestId(`contract-balance-${boqItemId}`)).toContainText(/903\s*km/, { timeout: 60_000 });
-    await expect(page.getByTestId(`contract-accepted-${boqItemId}`)).toContainText(/997\s*km/);
     await page.getByText('Billing summary details').click();
     await expect(page.getByTestId('work-orders-earned')).toContainText(CLOSING);
 
