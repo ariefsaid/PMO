@@ -6,20 +6,20 @@ insert into auth.users (id, email) values ('29090000-0000-0000-0000-0000000000b1
 insert into profiles (id, org_id, full_name, email, role, status) values
   ('29090000-0000-0000-0000-0000000000b1', '29090000-0000-0000-0000-000000000002', 'B Admin', 'wb-b-admin@example.com', 'Admin', 'active');
 insert into projects (id, org_id, name, status, currency, project_manager_id) values
-  ('29090000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000001', 'WB Project A', 'Ongoing Project', 'USD', '00000000-0000-0000-0000-0000000000a2'),
+  ('29090000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000001', 'WB Project A', 'Ongoing Project', 'USD', '00000000-0000-0000-0000-000000000a2'),
   ('29090000-0000-0000-0000-0000000000c2', '29090000-0000-0000-0000-000000000002', 'WB Project B', 'Ongoing Project', 'USD', '29090000-0000-0000-0000-0000000000b1');
 insert into work_orders (id, org_id, project_id, title, status, order_value, tax_treatment, tax_amount) values
   ('29090000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', 'WB WO A', 'Issued', 1000, 'exclusive', 0),
   ('29090000-0000-0000-0000-0000000000e2', '29090000-0000-0000-0000-000000000002', '29090000-0000-0000-0000-0000000000c2', 'WB WO B', 'Issued', 1000, 'exclusive', 0);
 insert into work_order_areas (id, org_id, code, name, archived_at) values
-  ('29090000-0000-0000-0000-0000000000a11', '00000000-0000-0000-0000-000000000001', 'N', 'North', null),
-  ('29090000-0000-0000-0000-0000000000a12', '00000000-0000-0000-0000-000000000001', 'OLD', 'Old area', now()),
-  ('29090000-0000-0000-0000-0000000000a13', '00000000-0000-0000-0000-000000000001', 'UNUSED', 'Unused archived area', now());
+  ('29090000-0000-0000-0000-000000000a11', '00000000-0000-0000-0000-000000000001', 'N', 'North', null),
+  ('29090000-0000-0000-0000-000000000a12', '00000000-0000-0000-0000-000000000001', 'OLD', 'Old area', now()),
+  ('29090000-0000-0000-0000-000000000a13', '00000000-0000-0000-0000-000000000001', 'UNUSED', 'Unused archived area', now());
 insert into work_order_groups (id, org_id, code, name, archived_at) values
-  ('29090000-0000-0000-0000-0000000000a21', '00000000-0000-0000-0000-000000000001', 'G', 'General', null),
-  ('29090000-0000-0000-0000-0000000000a22', '00000000-0000-0000-0000-000000000001', 'OLD', 'Old group', now()),
-  ('29090000-0000-0000-0000-0000000000a23', '29090000-0000-0000-0000-000000000002', 'B', 'Other org group', null);
-update work_orders set area_id = '29090000-0000-0000-0000-0000000000a12', group_id = '29090000-0000-0000-0000-0000000000a22'
+  ('29090000-0000-0000-0000-000000000a21', '00000000-0000-0000-0000-000000000001', 'G', 'General', null),
+  ('29090000-0000-0000-0000-000000000a22', '00000000-0000-0000-0000-000000000001', 'OLD', 'Old group', now()),
+  ('29090000-0000-0000-0000-000000000a23', '29090000-0000-0000-0000-000000000002', 'B', 'Other org group', null);
+update work_orders set area_id = '29090000-0000-0000-0000-000000000a12', group_id = '29090000-0000-0000-0000-000000000a22'
 where id = '29090000-0000-0000-0000-0000000000e1';
 insert into tasks (id, org_id, project_id, work_order_id, name, status, archived_at, tombstoned_at) values
   ('29090000-0000-0000-0000-0000000000d01', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', 'Open task', 'To Do', null, null),
@@ -36,8 +36,8 @@ insert into work_order_lines (id, org_id, work_order_id, boq_item_id, quantity) 
 -- Acceptances are stated as already confirmed (the confirm workflow is not under test here): triggers off for these rows only.
 set local session_replication_role = replica;
 insert into work_order_acceptances (id, org_id, project_id, work_order_id, acceptance_date, status, prepared_by, confirmed_by, confirmed_at, confirm_basis) values
-  ('29090000-0000-0000-0000-000000000a01', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', '2026-01-10', 'Confirmed', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a5', now(), 'standard'),
-  ('29090000-0000-0000-0000-000000000a02', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', '2026-01-11', 'Draft', '00000000-0000-0000-0000-0000000000a2', null, null, null),
+  ('29090000-0000-0000-0000-000000000a01', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', '2026-01-10', 'Confirmed', '00000000-0000-0000-0000-000000000a2', '00000000-0000-0000-0000-0000000000a5', now(), 'standard'),
+  ('29090000-0000-0000-0000-000000000a02', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', '2026-01-11', 'Draft', '00000000-0000-0000-0000-000000000a2', null, null, null),
   ('29090000-0000-0000-0000-000000000a03', '29090000-0000-0000-0000-000000000002', '29090000-0000-0000-0000-0000000000c2', '29090000-0000-0000-0000-0000000000e2', '2026-01-10', 'Confirmed', '29090000-0000-0000-0000-0000000000b1', '29090000-0000-0000-0000-0000000000b1', now(), 'standard');
 insert into work_order_acceptance_lines (acceptance_id, boq_item_id, quantity) values
   ('29090000-0000-0000-0000-000000000a01', '29090000-0000-0000-0000-0000000000f1', 40),
@@ -114,11 +114,11 @@ select is(project_orders_table('29090000-0000-0000-0000-0000000000c1'),pg_temp.l
 select is(project_orders_table('29090000-0000-0000-0000-0000000000c1',false,false),pg_temp.legacy('29090000-0000-0000-0000-0000000000c1',false,false),'Admin: display flags restrict both money columns');
 select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'->0->>'openSteps')::int,2,'both open steps counted');
 select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'->0->>'openTaskCount')::int,1,'open task count excludes done, archived and tombstoned rows');
-select ok(exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'areas') a where a->>'id'='29090000-0000-0000-0000-0000000000a12'),'project board includes a referenced archived area');
-select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'areas') a where a->>'id'='29090000-0000-0000-0000-0000000000a13'),'project board omits an unreferenced archived area');
-select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'groups') g where g->>'id'='29090000-0000-0000-0000-0000000000a23'),'project board does not expose another organisation\'s group');
+select ok(exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'areas') a where a->>'id'='29090000-0000-0000-0000-000000000a12'),'project board includes a referenced archived area');
+select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'areas') a where a->>'id'='29090000-0000-0000-0000-000000000a13'),'project board omits an unreferenced archived area');
+select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'groups') g where g->>'id'='29090000-0000-0000-0000-000000000a23'),'project board does not expose another organisation\'s group');
 select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'->0->>'late')::int,2,'late step and closeout counted once');
-set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-000000000a2","role":"authenticated"}';
 select is(project_orders_table('29090000-0000-0000-0000-0000000000c1'),pg_temp.legacy('29090000-0000-0000-0000-0000000000c1',true,true),'PM own: complete parity');
 select ok(exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows') r where r->'billing'<>'null'::jsonb and r->'cost'<>'null'::jsonb),'PM own: billing and cost figures present, not only equal to the old read');
 select is(project_orders_table('29090000-0000-0000-0000-0000000000c3',false,false),pg_temp.legacy('29090000-0000-0000-0000-0000000000c3',false,false),'PM other: delivery parity');
