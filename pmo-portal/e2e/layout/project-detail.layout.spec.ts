@@ -103,6 +103,9 @@ async function aboveFold(page: Page, target: Locator) {
 // their area through the control the width actually renders. The switch is the app's own md
 // breakpoint, not a visibility probe (right after goto the sections are still mounting).
 const NARROW_AREA_NAV = 768;
+/** The project and list reads have answered: no request in flight, so the first record is a render away
+ *  and the 5 s check below measures geometry, not how long a loaded runner takes to boot and read. */
+const readsSettled = (page: Page) => page.waitForLoadState('networkidle');
 const narrowAreaNav = (page: Page) => (page.viewportSize()?.width ?? 1440) < NARROW_AREA_NAV;
 const areaPicker = (page: Page) =>
   page.getByTestId('mobile-project-area-select').getByRole('combobox', { name: 'Project sections' });
@@ -167,6 +170,7 @@ async function checkTabWork(
   // answers the bounded current-contract fixture (nothing is written).
   if (tab === 'orders') await stubProjectOrdersTable(page, MERIDIAN);
   if (!options.skipGoto) await page.goto(`${projectPath}/${tab}`);
+  await readsSettled(page);
   let work: Locator;
   if (tab === 'budget') {
     await panel.getByRole('tab', { name: 'Forecast', exact: true }).click();
@@ -278,6 +282,7 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
   await page.setViewportSize(viewport);
   await login(page, 'pm@acme.test');
   await page.goto(`${projectPath}/tasks`);
+  await readsSettled(page);
   const initialPanel = page.getByRole('tabpanel');
   await expect(initialPanel.getByRole('button', { name: 'Engineering Design', exact: true })).toBeVisible();
   const primaryTask = initialPanel.getByRole('button', { name: 'Open task PROC — Panel & Inverter Procurement', exact: true });
