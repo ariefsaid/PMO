@@ -122,8 +122,9 @@ describe('Imprest float list floor', () => {
     await userEvent.click(await screen.findByRole('option', { name: /Site Alpha/ }));
     await userEvent.click(within(dialog).getByRole('combobox', { name: /Custodian/ }));
 
-    // Two Retry buttons read the same custodian list: the filter bar's, and the open custodian list's (portaled last).
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Retry' })).at(-1)!);
+    // Two Retry buttons read the same custodian list: the filter bar's, and the open custodian list's own, next to its empty list.
+    const popup = (await screen.findByRole('combobox', { name: /^Search/ })).closest('[aria-labelledby]') as HTMLElement;
+    await userEvent.click(within(popup).getByRole('button', { name: 'Retry' }));
 
     expect(retry).toHaveBeenCalledTimes(1);
     view.rerender(renderTree());
