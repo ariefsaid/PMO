@@ -133,8 +133,9 @@ export function monthlyCapacityIssue(value: string | number | null): MonthlyCapa
 }
 
 /** Left to bill inputs for every contract on hand and Issued work order (Admin, Executive, Finance, and PM for assigned projects). */
-export async function getWorkInHand(asOf?: string): Promise<WorkInHand> {
-  const { data, error } = await supabase.rpc('get_work_in_hand', asOf ? { p_as_of: asOf } : {});
+export async function getWorkInHand(asOf?: string, signal?: AbortSignal): Promise<WorkInHand> {
+  const call = supabase.rpc('get_work_in_hand', asOf ? { p_as_of: asOf } : {});
+  const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw new AppError(error.message, error.code);
   return parseWorkInHand(data);
 }

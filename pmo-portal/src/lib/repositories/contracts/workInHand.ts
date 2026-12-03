@@ -3,7 +3,7 @@ import type { WorkInHand } from '@/src/lib/db/workInHand';
 
 export interface WorkInHandRepository {
   /** `asOf` is an organisation calendar date (YYYY-MM-DD); omitted, the database uses today in the organisation timezone. */
-  get(asOf?: string): Promise<WorkInHand>;
+  get(asOf?: string, signal?: AbortSignal): Promise<WorkInHand>;
   getCapacity(): Promise<number | null>;
   setCapacity(value: number | null): Promise<void>;
 }

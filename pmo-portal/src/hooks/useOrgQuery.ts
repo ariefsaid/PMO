@@ -36,7 +36,7 @@ export interface OrgQueryOptions {
 
 export function useOrgQuery<T>(
   key: readonly unknown[],
-  queryFn: () => Promise<T>,
+  queryFn: (context: { signal: AbortSignal }) => Promise<T>,
   opts: OrgQueryOptions = {},
 ): UseQueryResult<T> {
   const orgId = useAuth().currentUser?.org_id;
