@@ -24,7 +24,7 @@ const CLOSING = /49[.,]850[.,]000/;
 
 async function openOrderAction(page: Page, projectId: string, workOrderId: string, woNumber: string, action: string | RegExp) {
   await page.goto(`/projects/${projectId}/orders?wo=${workOrderId}`);
-  const row = page.getByRole('row').filter({ hasText: woNumber });
+  const row = page.getByRole('table', { name: /work order/i }).getByRole('row').filter({ hasText: woNumber });
   await expect(row).toBeVisible({ timeout: 60_000 });
   await row.getByRole('button', { name: 'Row actions', exact: true }).click();
   await page.getByRole('menuitem', { name: action }).click();
@@ -133,7 +133,7 @@ test('AC-CQ-020 PM allocates 1,000 and prepares final BAST 997; distinct Finance
 
     // --- THEN the Orders row is Closed at the authoritative 49,850,000 closing value ------------------------
     await page.goto(`/projects/${projectId}/orders?wo=${workOrderId}`);
-    const closedRow = page.getByRole('row').filter({ hasText: woNumber });
+    const closedRow = page.getByRole('table', { name: /work order/i }).getByRole('row').filter({ hasText: woNumber });
     await expect(closedRow).toContainText('Closed', { timeout: 30_000 });
     await expect(page.getByTestId(`wo-closing-${workOrderId}`)).toContainText(CLOSING);
 

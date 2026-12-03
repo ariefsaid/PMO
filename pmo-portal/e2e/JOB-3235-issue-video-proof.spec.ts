@@ -37,12 +37,14 @@ test('#3235 an issue capturer attaches a video clip as proof and another viewer 
     await dialog.getByRole('button', { name: /^file incident$/i }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20_000 });
     await page.getByRole('link', { name: new RegExp(`open ${type}`, 'i') }).click();
+    await page.getByRole('tab', { name: 'Photos', exact: true }).click();
     await expect(page.getByTestId('incident-evidence').getByText('scene.mp4')).toBeVisible({ timeout: 20_000 });
     const issueUrl = page.url();
 
     // Another viewer opens the same issue and plays the clip through a signed link that serves video.
     await viewer.signIn(page);
     await page.goto(issueUrl);
+    await page.getByRole('tab', { name: 'Photos', exact: true }).click();
     await expect(page.getByTestId('incident-evidence').getByText('scene.mp4')).toBeVisible({ timeout: 20_000 });
     const opened = page.context().waitForEvent('page');
     await page.getByTestId('incident-evidence').getByRole('button', { name: 'scene.mp4' }).click();

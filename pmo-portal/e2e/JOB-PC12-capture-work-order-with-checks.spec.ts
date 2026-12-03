@@ -180,6 +180,6 @@ test('JOB-PC12 the issuer cancels a second Draft with a readable reason', async 
     { timeout: 20_000 },
   );
   await expect(
-    page.getByRole('main').getByText(`${run} withdrawn scope`, { exact: true }),
+    page.getByRole('heading', { level: 1, name: `${run} withdrawn scope`, exact: true }),
   ).toBeVisible();
 });

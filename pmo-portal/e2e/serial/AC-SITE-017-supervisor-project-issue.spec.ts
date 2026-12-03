@@ -23,10 +23,11 @@ test('AC-SITE-017 a supervisor creates a task from a project issue on its curren
   await page.goto('/login'); await page.getByLabel(/email/i).fill(email); await page.getByLabel(/password/i).fill(password); await page.getByRole('button',{name:/sign in/i}).click(); await expect(page).toHaveURL(/\/$/);
   const issue=must('issue',await db.from('incident_reports').insert({org_id:ORG_ID,project_id:project,incident_date:inDays(0),type:'Safety',severity:'Low',reported_by:user.id}).select('id').single());
   await page.goto(`/incidents/${issue.id}`);
+  await page.getByRole('tab',{name:'Tasks',exact:true}).click();
   await page.getByRole('button',{name:'Add a task'}).click(); const dialog=page.getByRole('dialog');
   await dialog.getByRole('textbox',{name:'Task',exact:true}).fill(`Secure area ${run}`);
   await dialog.getByRole('button',{name:'Add a task'}).click(); await expect(dialog).toHaveCount(0);
-  await page.reload(); await expect(page.getByRole('link',{name:`Secure area ${run}`})).toBeVisible();
+  await page.reload(); await page.getByRole('tab',{name:'Tasks',exact:true}).click(); await expect(page.getByRole('link',{name:`Secure area ${run}`})).toBeVisible();
  } finally {
   await db.from('organizations').update({crew_loans_enabled:setting.crew_loans_enabled}).eq('id',ORG_ID);
   await db.from('incident_tasks').delete().eq('org_id',ORG_ID).eq('created_by',user.id);

@@ -1086,11 +1086,12 @@ export async function assertProcurementViewToggle(page: Page) {
  *  page. `names` carries the locale-specific accessible names. */
 export async function assertWorkOrderInvoiceContainment(
   page: Page,
-  names: { invoice: string; workOrderNumber: string },
+  names: { invoice: string; workOrderNumber: string; workOrdersTable: string; rowActions: string },
 ) {
-  const billableOrder = page.getByRole('row').filter({ hasText: names.workOrderNumber });
+  const billableOrder = page.getByRole('table', { name: names.workOrdersTable, exact: true })
+    .getByRole('row').filter({ hasText: names.workOrderNumber });
   await expect(billableOrder).toBeVisible({ timeout: 60_000 });
-  await billableOrder.getByRole('button', { name: 'Row actions', exact: true }).click();
+  await billableOrder.getByRole('button', { name: names.rowActions, exact: true }).click();
   const invoiceAction = page.getByRole('menuitem', { name: names.invoice, exact: true });
   await expect(invoiceAction).toBeVisible();
   await waitForFonts(page);

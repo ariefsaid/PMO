@@ -151,8 +151,9 @@ test(
     const header = page.getByTestId('record-header');
     await expect(header).toBeVisible({ timeout: 10_000 });
     await expect(header.getByText(coName)).toBeVisible();
-    // The Contacts section (moved off the retired drawer) is present on the page.
-    await expect(page.getByText(/no contacts yet/i)).toBeVisible({ timeout: 10_000 });
+    // The Contacts collection has its own tab on the company record.
+    await page.getByRole('tab', { name: 'Contacts', exact: true }).click();
+    await expect(page.getByTestId('company-tabpanel-contacts').getByText(/no contacts yet/i)).toBeVisible({ timeout: 10_000 });
 
     // ── Back returns to the directory — the breadcrumb "Companies" crumb is the desktop
     //    back affordance (the in-content BackBar is the mobile-only escape). ────────────

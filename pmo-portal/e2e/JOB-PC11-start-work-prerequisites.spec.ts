@@ -63,6 +63,7 @@ test('JOB-PC11 a project administrator cannot close a start-work prerequisite wi
     await page.goto(`/work-orders/${woId}/tasks`);
     const reopened = page.getByTestId('wo-area-tasks');
     await expect(reopened).toBeVisible({ timeout: 30_000 });
+    await reopened.getByRole('button', { name: /^1 done$/i }).click();
     await expect(reopened.locator('tr', { hasText: `${run} scaffold handover` })).toContainText('Done');
     await expect(reopened).toContainText(`${run} permit approval`);
     expect(wo.number).toContain('WO-');

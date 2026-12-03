@@ -5,7 +5,7 @@ import { useAuth } from '@/src/auth/useAuth';
 import { useFeature } from '@/src/auth/useFeature';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, buttonClasses, GateNotice, Icon, DataTable, ListPage, ProgressBar, StatusPill, cycleSort, sortTableRows,
+  Button, buttonClasses, GateNotice, Icon, DataTable, ListPage, ProgressBar, StatusPill, Tooltip, cycleSort, sortTableRows,
   useColumnVisibility, useUrlFilters,
   type Column, type RowMenuItem, type SortState,
 } from '@/src/components/ui';
@@ -16,6 +16,9 @@ import { statusLabel } from '@/src/lib/status/statusMap';
 import { formatDay, formatTableMoney } from '@/src/lib/format';
 import { planVariance } from '@/src/lib/workOrderPlanVsActual';
 import { useWorkOrderDashboard } from '@/src/hooks/useWorkOrderDashboard';
+import { useWorkOrderBilling } from '@/src/hooks/useWorkOrderBilling';
+import { deriveBillingMilestoneStatus } from '@/src/lib/billingMilestones';
+import { canInvoiceWorkOrder } from '@/src/lib/workOrderBilling';
 import { useProjectWorkOrders } from '@/src/hooks/useWorkOrders';
 import { useProjectWorkOrderLines, useWorkOrderAcceptances } from '@/src/hooks/useWorkOrderAcceptances';
 import { useTasks } from '@/src/hooks/useTasks';
@@ -85,6 +88,8 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   // Cost reads follow the projects in view, so the project filter is applied before the reads are chosen.
   const all = useWorkOrderDashboard(projectId, !projectId && values.project ? [values.project] : undefined);
   const { rows, canBilling, costState, disciplines } = all;
+  const projectBilling = useWorkOrderBilling(projectId ?? '', Boolean(projectId && canBilling));
+  const projectBillingByOrder = useMemo(() => new Map((projectBilling.data ?? []).map((row) => [row.workOrderId, row] as const)), [projectBilling.data]);
   const projectOrders = useProjectWorkOrders(projectId ?? '', Boolean(projectId));
   const projectLines = useProjectWorkOrderLines(projectId ?? '');
   const acceptances = useWorkOrderAcceptances(projectId ?? '');
@@ -133,6 +138,19 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   });
 
   const pendingMark = all.figuresPending ? '…' : '—';
+  const billingMilestonePill = useCallback((row: DashboardRow) => {
+    const billing = projectId && canBilling ? projectBillingByOrder.get(row.id) : undefined;
+    if (!billing) return null;
+    const milestone = deriveBillingMilestoneStatus(row.status, billing);
+    return <Tooltip content={ts('project:projectDetail.billingMilestones.statusSource', "Source: this work order's invoices and drafts (Contract & billing).")}>
+      <span data-testid={`billing-milestone-${row.id}`} tabIndex={0}>
+        <StatusPill record="billingMilestone" state={milestone.status}>
+          {milestone.status === 'unknown' ? ts('common:projectDetail.workOrders.billing.status.incomplete', "Can't total") : undefined}
+        </StatusPill>
+        {milestone.overInvoiced && <StatusPill record="billingMilestone" state="overInvoiced" />}
+      </span>
+    </Tooltip>;
+  }, [canBilling, projectBillingByOrder, projectId, ts]);
   const issueGate = useCallback((rowId: string) => {
     const eligibility = projectOrderMetadata.get(rowId)?.issue_eligibility;
     const message = projectOrders.isPending
@@ -159,7 +177,10 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       </>, size: 200,
       primaryTitle: (r) => `${r.wo_number ?? ''} ${r.title}`.trim(), exportValue: (r) => r.wo_number ?? '' },
     ...(projectId ? [] : [{ key: 'project', header: t('project', 'Project'), size: 200, cell: (r: DashboardRow) => (r.project_name ? <span className="line-clamp-2" title={r.project_name}>{r.project_name}</span> : '—'), exportValue: (r: DashboardRow) => r.project_name ?? '' }]),
-    { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <StatusPill record="workOrder" state={r.status} />,
+    { key: 'status', header: t('common:projects.columns.status', 'Status'), kind: 'status', size: 122, cell: (r) => <div className="flex flex-col items-start gap-1">
+      <StatusPill record="workOrder" state={r.status} />
+      {billingMilestonePill(r)}
+    </div>,
       exportValue: (r) => statusLabel('workOrder', r.status, ts) },
     ...(projectId ? [{ key: 'customerPo', header: t('projectBoard.customerPo', 'Customer PO'), kind: 'meta' as const, size: 150,
       cell: (r: DashboardRow) => projectOrderMetadata.get(r.id)?.client_po_number ?? '—',
@@ -237,7 +258,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
     ) }] : []),
     { key: 'end', header: t('all.col.end', 'End'), kind: 'date', align: 'num', size: 108, cell: (r) => (r.end_date ? <span className="whitespace-nowrap">{formatDay(r.end_date)}</span> : '—'),
       exportValue: (r) => r.end_date ?? '', exportType: 'date' },
-  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, tasks.isError, tasks.isPending, openTasksByWorkOrder]);
+  ], [t, ts, projectId, projectCurrency, projectOrderMetadata, projectBillingByOrder, billingMilestonePill, issueGate, may, lists.hasLists, lists.areas, lists.groups, costState, canBilling, pendingMark, tasks.isError, tasks.isPending, openTasksByWorkOrder]);
   // #3278: every column header sorts and every column can be hidden; both read the column's own key,
   // so a new column is sortable and choosable the moment it is declared.
   const tableColumns = useMemo<Column<DashboardRow>[]>(() => columns.map((column) => ({
@@ -256,6 +277,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
   const rowMenu = useCallback((row: DashboardRow): RowMenuItem[] | undefined => {
     if (!projectId) return undefined;
     const order = projectOrderMetadata.get(row.id);
+    const billing = projectBillingByOrder.get(row.id);
     const bastRows = acceptancesByOrder.get(row.id) ?? [];
     const draftBasts = bastRows.filter((acceptance) => acceptance.status === 'Draft' && !acceptance.withdrawn_at);
     const record = { status: row.status };
@@ -300,10 +322,10 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
       }),
       ...(bastRows.some((acceptance) => acceptance.status === 'Confirmed') && may('create', 'progressClaim')
         ? [{ label: t('projectBoard.actions.startClaim', 'Start a claim from this BAST'), onClick: () => contractAction('claim') }] : []),
-      ...((row.status === 'Issued' || row.status === 'Closed') && may('create', 'salesInvoice')
+      ...(billing && canInvoiceWorkOrder(row.status, billing) && may('create', 'salesInvoice')
         ? [{ label: t('projectBoard.actions.raiseInvoice', 'Raise invoice'), onClick: () => navigate(`/projects/${encodeURIComponent(projectId)}/contract?wo=${encodeURIComponent(row.id)}&invoice=1`) }] : []),
     ];
-  }, [acceptancesByOrder, allocatedOrderIds, currentUser?.id, may, navigate, projectId, projectLines.isError, projectLines.isPending, projectManagerId, projectOrderMetadata, t]);
+  }, [acceptancesByOrder, allocatedOrderIds, currentUser?.id, may, navigate, projectBillingByOrder, projectId, projectLines.isError, projectLines.isPending, projectManagerId, projectOrderMetadata, t]);
 
   // The dashboard's head: money for the work orders in scope (one currency only; a second would need a second line per
   // figure), then the two exceptions as counts that filter the table. Scope = the project (tab or filter), not the search.
@@ -444,6 +466,7 @@ const WorkOrdersBoardContent: React.FC<WorkOrdersBoardProps> = ({ projectId, pro
           {row.wo_number && <span className="block text-control text-muted-foreground">{row.title}</span>}
           {!projectId && <span className="block text-control text-muted-foreground">{row.project_name ?? '—'}</span>}
           <StatusPill record="workOrder" state={row.status} />
+          {billingMilestonePill(row)}
           {projectId && row.status === 'Draft' && may('transition', 'workOrder')
             && projectOrderMetadata.get(row.id)?.issue_eligibility !== 'allowed' && issueGate(row.id)}
         </div>}
