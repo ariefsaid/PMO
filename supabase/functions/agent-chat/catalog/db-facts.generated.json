@@ -45862,6 +45862,15 @@
     },
     {
       "schema": "public",
+      "name": "dsr_remove_paper_form_photo",
+      "arguments": "p_photo uuid",
+      "argumentNames": [
+        "p_photo"
+      ],
+      "execute": true
+    },
+    {
+      "schema": "public",
       "name": "dsr_replace_lines",
       "arguments": "p_report daily_site_reports, p jsonb",
       "argumentNames": [
@@ -46951,6 +46960,17 @@
         "p_binding_id",
         "p_activated_at",
         "p_scope_epoch"
+      ],
+      "execute": false
+    },
+    {
+      "schema": "public",
+      "name": "fail_outbox_setup_refusal",
+      "arguments": "p_id uuid, p_generation integer, p_error text",
+      "argumentNames": [
+        "p_id",
+        "p_generation",
+        "p_error"
       ],
       "execute": false
     },

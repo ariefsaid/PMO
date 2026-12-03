@@ -1,0 +1,2 @@
+# 2944: removes one paper-form photo of a submitted report (uploader or Admin, keeps one); authenticated only, refuses a field account. Proven by 2944_incident_video_type_paper_form_remove.test.sql.
+dsr_remove_paper_form_photo

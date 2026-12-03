@@ -25,6 +25,7 @@ import { resolveBudgetAccounts, type BudgetLineItem, type CategoryAccountMapRow 
 import { resolveV16BudgetAccounts } from '../budgetAccountPlan.ts';
 import { allocate, yearsInSpan, type FiscalYearSpan, type YearAmount } from '../../../budget/budgetDistribution.ts';
 import { parseExactCents } from '../../../exactDecimal.ts';
+import { requireCompany } from './shared.ts';
 
 /** The `Select` domain of every `action_if_*` field (spike §1, verbatim from the doctype meta). */
 const OVERSPEND_ACTIONS = ['Stop', 'Warn', 'Ignore'] as const;
@@ -116,7 +117,7 @@ export function budgetToBody(rec: PmoRecord, ctx: ErpCtx): unknown {
   // FR-BUD-013 fail-closed refs: an unresolvable ERP project is never a null/omitted dimension and never
   // a cost_center fallback — an unattributed budget silently mis-scopes the overspend controls.
   const project = requireString(ctx.refs.project, 'the ERP project reference');
-  const company = requireString(ctx.config.company, 'the binding company');
+  const company = requireCompany(ctx.config, 'Budget');
   const fiscalYear = requireString((rec as Record<string, unknown>).fiscal_year, 'the fiscal year');
 
   const map = (ctx.config.category_account_map as CategoryAccountMapRow[] | undefined) ?? [];
@@ -148,7 +149,7 @@ type BudgetRangeYearAmount = YearAmount;
 function v16RangeBody(rec: PmoRecord, ctx: ErpCtx): Record<string, unknown> {
   const record = rec as Record<string, unknown>;
   const project = requireString(ctx.refs.project, 'the ERP project reference');
-  const company = requireString(ctx.config.company, 'the binding company');
+  const company = requireCompany(ctx.config, 'Budget');
   const fromFiscalYear = requireString(record.fiscal_year, 'the start fiscal year');
   const toFiscalYear = requireString(record.to_fiscal_year, 'the end fiscal year');
   const start = requireString(record.project_start_date, 'the project start date');
@@ -237,7 +238,7 @@ function v16RangeBody(rec: PmoRecord, ctx: ErpCtx): Record<string, unknown> {
 
 function v16Bodies(rec: PmoRecord, ctx: ErpCtx): Record<string, unknown>[] {
   const project = requireString(ctx.refs.project, 'the ERP project reference');
-  const company = requireString(ctx.config.company, 'the binding company');
+  const company = requireCompany(ctx.config, 'Budget');
   const fiscalYear = requireString((rec as Record<string, unknown>).fiscal_year, 'the fiscal year');
   const map = (ctx.config.category_account_map as CategoryAccountMapRow[] | undefined) ?? [];
   const lineItems = ((rec as Record<string, unknown>).line_items as BudgetLineItem[] | undefined) ?? [];

@@ -150,7 +150,7 @@ const KNOWN_REASON_CODES = new Set([
   // #2252: the invite edge fn's retryable answer for the loser of a concurrent invite.
   'INVITE_RETRY',
   'activity-type-unconfigured', 'command-held', 'commit-rejected', 'config-rejected',
-  'cross-org-link-rejected', 'employee-unlinked', 'external-owned', 'external-unreachable',
+  'cross-org-link-rejected', 'employee-unlinked', 'erp-company-unset', 'external-owned', 'external-unreachable',
   'native-budget-not-adopted', 'native-timesheet-not-adopted', 'not-found',
   'procurement-inbound-adopt-no-case-link', 'project-unmapped', 'revenue-not-enabled',
   'snapshot-replaced-mid-read',

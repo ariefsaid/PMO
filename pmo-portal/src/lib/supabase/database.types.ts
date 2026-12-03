@@ -33349,6 +33349,10 @@ export type Database = {
         }
         Returns: Json
       }
+      fail_outbox_setup_refusal: {
+        Args: { p_error: string; p_generation: number; p_id: string }
+        Returns: number
+      }
       fail_refused_payment_claim: {
         Args: { p_error: string; p_id: string }
         Returns: undefined

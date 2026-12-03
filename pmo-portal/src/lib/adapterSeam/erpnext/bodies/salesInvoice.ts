@@ -1,8 +1,9 @@
 /**
  * Sales Invoice `toBody`/`fromDoc` — R9-P3a spike §1 frozen
  * (docs/spikes/2026-07-14-erpnext-si-pe-receive-fields.md). `toBody` sends exactly
- * `{customer, items:[{item_code,qty,rate,description?}], project?, po_no?, po_date?}`; ERPNext SERVER-DERIVES `debit_to`
- * (← default_receivable_account), `items[].income_account` (← default_income_account), `company`,
+ * `{company, customer, items:[{item_code,qty,rate,description?}], project?, po_no?, po_date?}`; `company` is the
+ * org binding's (a binding that names none refuses `erp-company-unset`). ERPNext SERVER-DERIVES `debit_to`
+ * (← default_receivable_account), `items[].income_account` (← default_income_account),
  * `posting_date`/`due_date`, currency, cost_center, warehouse, and all totals — the adapter sends
  * NEITHER account (OQ-SAR-1 #1). `project` (NOT cost_center) is the ERP dimension that realizes
  * revenue-per-project and propagates to BOTH GL legs on submit (OQ-SAR-1 #5, FR-SAR-101).
@@ -11,11 +12,13 @@
 import type { PmoRecord } from '../../contract.ts';
 import type { ErpCtx } from '../doctypeRegistry.ts';
 import { mirrorMoney } from '../moneyShape.ts';
-import { requireItems } from './shared.ts';
+import { requireCompany, requireItems } from './shared.ts';
 
 export function siToBody(rec: PmoRecord, ctx: ErpCtx): unknown {
   const items = requireItems(rec, 'Sales Invoice'); // empty-items 500 TypeError guard (OQ-SAR-1 #7)
   const body: Record<string, unknown> = {
+    // States the BINDING's company: ERPNext would otherwise file the invoice under the integration user's default company.
+    company: requireCompany(ctx.config, 'Sales Invoice'),
     customer: ctx.refs.customer,
     items: items.map((i) => ({ item_code: i.item_code, qty: i.qty, rate: i.rate, ...(i.description ? { description: i.description } : {}) })),
   };

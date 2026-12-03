@@ -208,6 +208,14 @@ function makeFakeClient(seed: FakeRow[] = []) {
         row.last_error = args.p_reason as string;
         return { data: 1, error: null };
       }
+      // 2960: fail_outbox_setup_refusal — fenced committing→failed (int row count).
+      if (fn === 'fail_outbox_setup_refusal') {
+        const gen = args.p_generation as number;
+        if (!row || row.claim_generation !== gen || row.state !== 'committing') return { data: 0, error: null };
+        row.state = 'failed';
+        row.last_error = args.p_error as string;
+        return { data: 1, error: null };
+      }
       throw new Error(`unexpected rpc ${fn}`);
     },
   };
@@ -555,6 +563,22 @@ Deno.test('AC-ENA-CAD-004 markOutboxFailed stamps updated_at — the 0357 retry 
   assertEquals(await deps.markOutboxFailed('outbox-1', 'rejected', 1), 1);
   const stamped = Date.parse(String(rows.get('outbox-1')?.updated_at));
   assert(stamped >= before && stamped <= Date.now(), `updated_at was not stamped at the failure: ${rows.get('outbox-1')?.updated_at}`);
+});
+
+Deno.test('2960 a setup refusal fails the row through the fenced RPC that spends its automatic attempts, for the current token only', async () => {
+  const { client, rows, rpcCalls } = makeFakeClient([
+    {
+      id: 'outbox-1', org_id: 'org-1', domain: 'procurement', pmo_record_id: 'pmo-1', idempotency_key: 'key-1',
+      external_tier: 'erpnext', operation: 'create', state: 'committing', external_record_id: null, canonical: null,
+      claim_generation: 2, last_error: null,
+    },
+  ]);
+  const deps = createDbMoneyOutboxDeps({ serviceClient: client, orgId: 'org-1', externalTier: 'erpnext', operation: 'create', probeByRemarksKey: () => Promise.resolve(null) });
+  assertEquals(await deps.markOutboxFailed('outbox-1', 'erp-company-unset: set it', 1, 'setup-refusal'), 0, 'a superseded claimant fails nothing');
+  assertEquals(rows.get('outbox-1')?.state, 'committing');
+  assertEquals(await deps.markOutboxFailed('outbox-1', 'erp-company-unset: set it', 2, 'setup-refusal'), 1);
+  assertEquals(rows.get('outbox-1')?.state, 'failed');
+  assertEquals(rpcCalls.at(-1), { fn: 'fail_outbox_setup_refusal', args: { p_id: 'outbox-1', p_generation: 2, p_error: 'erp-company-unset: set it' } });
 });
 
 Deno.test('H-1 recordOutboxRef + confirmOutbox: fenced ref upsert then confirm, only for the current token (0 when superseded)', async () => {

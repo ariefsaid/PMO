@@ -130,7 +130,10 @@ export interface DispatchMoneyOutboxDeps {
   /** Guarded write-back →`failed` (a non-retryable `commit-rejected` classification). A retryable
    *  `external-unreachable` deliberately does NOT mark anything — the row stays `committing` and
    *  becomes reclaimable once its lease expires (the same claim path handles it). */
-  markOutboxFailed: (id: string, lastError: string, claimGeneration: number, terminalCaptured?: boolean) => Promise<number>;
+  /** `terminal`: `true` = a rejected captured payment (needs a fresh intent); `'setup-refusal'` = the command was
+   *  refused for a missing organisation setting — failed with its automatic attempts spent, so only a person's
+   *  Retry (after the setting is made) re-drives it. */
+  markOutboxFailed: (id: string, lastError: string, claimGeneration: number, terminal?: true | 'setup-refusal') => Promise<number>;
   /** Recheck a captured payment after a pending/failed claim and before ERP work. */
   authorizeClaimedWrite?: (claimed: OutboxRow) => Promise<void>;
   /** Recovery probe: does ERP already hold a doc stamped with this idempotency key (the `remarks`
@@ -535,7 +538,10 @@ async function claimAndCommit(
       if (!isRetryableTransport(error)) {
         // a non-retryable (commit-rejected) failure — mark failed under the current fencing token.
         // M-4: the persisted last_error is REDACTED (bounded + token-scrubbed), never the raw ERP body.
-        const failedCount = await money.markOutboxFailed(claimed.id, redactErrorForOutbox(error), token);
+        // `erp-company-unset` is a refusal of the organisation's own SETTING (nothing was sent): no automatic retry can
+        // fix it, so the row is failed with its attempts spent and waits for a person's Retry.
+        const setupRefusal = error instanceof AdapterError && error.code === 'erp-company-unset';
+        const failedCount = await money.markOutboxFailed(claimed.id, redactErrorForOutbox(error), token, setupRefusal ? 'setup-refusal' : undefined);
         if (failedCount === 0) {
           // Fencing loss: superseded before the failure landed — a parallel claimant owns the row's
           // outcome now (possibly a confirmed success). Surface THAT, not this claimant's stale
