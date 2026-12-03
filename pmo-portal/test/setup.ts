@@ -188,10 +188,6 @@ if (typeof window !== 'undefined') {
 // jsdom implements no layout/scroll APIs. Element.scrollIntoView is used by
 // keyboard-driven list components (e.g. Combobox active-option tracking); shim
 // it as a no-op so production code can call it and tests can spy on it.
-// jsdom has no Element.getAnimations; Base UI's ScrollArea calls it from a timer that can fire after a test ends.
-if (typeof Element !== 'undefined' && !Element.prototype.getAnimations) {
-  Element.prototype.getAnimations = () => [];
-}
 if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = function scrollIntoView() {};
 }

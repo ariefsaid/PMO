@@ -1,9 +1,10 @@
 import '@/test/stubGetAnimations';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import React from 'react';
+import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import type { BoardRow } from '@/src/lib/billingBoard';
 import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 

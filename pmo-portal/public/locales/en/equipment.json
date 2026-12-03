@@ -512,6 +512,7 @@
     "emptyAskAdmin": "No documents on this record; ask an administrator to add one."
   },
   "people": {
+    "title": "People",
     "error": "Couldn't load this person",
     "notFound": "This person was not found",
     "notFoundSub": "They may have been archived, or you may not have access.",
