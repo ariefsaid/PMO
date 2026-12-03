@@ -13,7 +13,10 @@ const SEEDED_INVOICE_NUMBER = 'DEMO-SI-2402-001';
 test('AC-NBR-020 invoice deep link shows the record before the list request finishes', async ({ page }) => {
   await signIn(page, 'finance@acme.test');
   // Warm the dev bundle first so the timing below measures the data reads, not a cold compile.
+  // The page is booted when its own list read has answered, not after a fixed wait on a cold, loaded runner.
+  const listRead = page.waitForResponse((res) => /\/rest\/v1\/sales_invoices\?/.test(res.url()));
   await page.goto('/sales-invoices');
+  await listRead;
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   // The list page's own reads start just after its heading shows: let them finish, or one of them is caught by the hold below
   // and its release is mistaken for the deep link's list read being released.
