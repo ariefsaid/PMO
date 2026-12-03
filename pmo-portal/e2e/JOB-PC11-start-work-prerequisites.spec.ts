@@ -64,9 +64,7 @@ test('JOB-PC11 a project administrator cannot close a start-work prerequisite wi
     const reopened = page.getByRole('table', { name: 'Project tasks', exact: true });
     await expect(reopened).toBeVisible({ timeout: 30_000 });
     await reopened.getByRole('button', { name: /^1 done$/i }).click();
-    const completedTask = reopened.getByRole('row').filter({
-      has: reopened.getByRole('button', { name: `Open task ${run} scaffold handover`, exact: true }),
-    });
+    const completedTask = reopened.getByRole('row').filter({ hasText: `${run} scaffold handover` });
     await expect(completedTask).toContainText('Done');
     await expect(reopened).toContainText(`${run} permit approval`);
     expect(wo.number).toContain('WO-');
