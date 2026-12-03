@@ -9,7 +9,6 @@ import { signIn } from './helpers';
 
 const SEEDED_INVOICE_ID = 'b5000000-0000-0000-0000-000000000001';
 const SEEDED_INVOICE_NUMBER = 'DEMO-SI-2402-001';
-const LIST_DELAY_MS = 3000;
 
 test('AC-NBR-020 invoice deep link shows the record before the list request finishes', async ({ page }) => {
   await signIn(page, 'finance@acme.test');
@@ -17,18 +16,26 @@ test('AC-NBR-020 invoice deep link shows the record before the list request fini
   await page.goto('/sales-invoices');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   // The list page's own reads start just after its heading shows: let them finish, or one of them is caught by the hold below
-  // and its release (3 s later) is mistaken for the deep link's list read being released.
+  // and its release is mistaken for the deep link's list read being released.
   await page.waitForLoadState('networkidle');
+  // The list read stays held until the record's visibility has been observed, however long the runner takes
+  // to boot the page: no timer decides when the list may finish.
+  let releaseList!: () => void;
+  const listHeld = new Promise<void>((resolve) => { releaseList = resolve; });
   let listReleasedAt = 0;
   await page.route(/\/rest\/v1\/sales_invoices\?/, async (route) => {
     const url = route.request().url();
     // Hold the list read only; the by-id read carries an id filter and goes straight through.
     if (/[?&]id=eq\./.test(url)) return route.continue();
-    await new Promise((resolve) => setTimeout(resolve, LIST_DELAY_MS));
+    await listHeld;
     listReleasedAt = Date.now();
     return route.continue();
   });
-  await page.goto(`/sales-invoices/${SEEDED_INVOICE_ID}`);
-  await expect(page.getByText(SEEDED_INVOICE_NUMBER).first()).toBeVisible({ timeout: LIST_DELAY_MS - 500 });
-  expect(listReleasedAt, 'the record showed while the list request was still held').toBe(0);
+  try {
+    await page.goto(`/sales-invoices/${SEEDED_INVOICE_ID}`);
+    await expect(page.getByText(SEEDED_INVOICE_NUMBER).first()).toBeVisible({ timeout: 20_000 });
+    expect(listReleasedAt, 'the record showed while the list request was still held').toBe(0);
+  } finally {
+    releaseList();
+  }
 });

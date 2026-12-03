@@ -114,7 +114,8 @@ test('AC-PFIN-016: Finance assigns an adopted invoice to a project — attributi
 
   // ── Step 2: the filtered invoice list ───────────────────────────────────────────────────────
   await expect(page).toHaveURL(/\/finance\/receivables\?attribution=unassigned/);
-  await expect(page.getByText('Unassigned invoices')).toBeVisible({ timeout: 20_000 });
+  // The attribution chip (it sits beside its Clear button); the filter-builder button carries the same words.
+  await expect(page.getByRole('button', { name: 'Clear attribution' }).locator('..').getByText('Unassigned invoices')).toBeVisible({ timeout: 20_000 });
   const invoiceRow = page.locator('tbody tr', { hasText: SI_NUMBER });
   await expect(invoiceRow).toBeVisible({ timeout: 20_000 });
 
