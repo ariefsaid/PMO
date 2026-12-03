@@ -152,7 +152,7 @@ test(
     await expect(header).toBeVisible({ timeout: 10_000 });
     await expect(header.getByText(coName)).toBeVisible();
     // The Contacts collection has its own tab on the company record.
-    await page.getByRole('tab', { name: 'Contacts', exact: true }).click();
+    await page.getByRole('tab', { name: /^Contacts(?:\s+\d+)?$/ }).click();
     await expect(page.getByTestId('company-tabpanel-contacts').getByText(/no contacts yet/i)).toBeVisible({ timeout: 10_000 });
 
     // ── Back returns to the directory — the breadcrumb "Companies" crumb is the desktop

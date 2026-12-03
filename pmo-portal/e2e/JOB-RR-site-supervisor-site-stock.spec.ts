@@ -120,7 +120,7 @@ test('JOB-RR-S1 the site supervisor records a delivery count the keeper posts, l
     const link = page.getByTestId('dsr-queue').getByRole('link', { name: /Quay wall/ });
     await expect(link).toBeVisible({ timeout: 20_000 });
     await link.click();
-    await page.getByRole('button', { name: 'Validate', exact: true }).click();
+    await page.getByTestId('record-header-actions').getByRole('button', { name: 'Validate', exact: true }).click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated', { timeout: 15_000 });
   } finally {
     if (photoPath) await db.storage.from('site-report-photos').remove([photoPath]);

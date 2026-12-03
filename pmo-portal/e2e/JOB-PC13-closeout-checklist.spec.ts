@@ -51,7 +51,7 @@ test('JOB-PC13 a project control manager marks the close-out certificates done a
 
     // With one required item open the work order cannot close, and the refusal names the count.
     await page.goto(`/projects/${projectId}/orders?wo=${woId}`);
-    const firstOrder = page.getByRole('table', { name: /work order/i }).getByRole('row').filter({ hasText: wo.number });
+    const firstOrder = page.getByRole('row', { name: new RegExp(`^Open ${wo.number}`) });
     await expect(firstOrder).toBeVisible();
     await firstOrder.getByRole('button', { name: 'Row actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Close order' }).click();
@@ -69,7 +69,7 @@ test('JOB-PC13 a project control manager marks the close-out certificates done a
     await expect(page.getByTestId('closeout-summary')).toContainText('Every required item is done', { timeout: 20_000 });
 
     await page.goto(`/projects/${projectId}/orders?wo=${woId}`);
-    const finalOrder = page.getByRole('table', { name: /work order/i }).getByRole('row').filter({ hasText: wo.number });
+    const finalOrder = page.getByRole('row', { name: new RegExp(`^Open ${wo.number}`) });
     await expect(finalOrder).toBeVisible();
     await finalOrder.getByRole('button', { name: 'Row actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Close order' }).click();

@@ -64,7 +64,7 @@ test('JOB-PM-7 the delivery record names who confirms it, Finance confirms it fr
 
   // Starting from the confirmed BAST carries its work order and accepted quantity into the claim.
   await page.goto(`/projects/${fx.projectId}/orders?wo=${fx.workOrderId}`);
-  const order = page.getByRole('table', { name: /work order/i }).getByRole('row').filter({ hasText: fx.workOrderNumber });
+  const order = page.getByRole('row', { name: new RegExp(`^Open ${fx.workOrderNumber}`) });
   await expect(order).toBeVisible();
   await order.getByRole('button', { name: 'Row actions', exact: true }).click();
   await page.getByRole('menuitem', { name: /Start a claim from this BAST|Mulai klaim dari BAST ini/ }).click();

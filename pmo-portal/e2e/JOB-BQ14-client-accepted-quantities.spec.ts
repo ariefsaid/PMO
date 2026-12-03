@@ -63,9 +63,9 @@ test('JOB-BQ14 measured and accepted quantities show per item and a claim is pre
     // 2. The quantity surveyor reads the item's accepted quantity in the work order's Scope and progress panel.
     await qs.signIn(page);
     await page.goto(`/projects/${fx.projectId}/orders?wo=${fx.workOrderId}`);
-    const orderRow = page.getByRole('table', { name: /work order/i }).getByRole('row').filter({ hasText: fx.workOrderNumber });
+    const orderRow = page.getByRole('row', { name: new RegExp(`^Open ${fx.workOrderNumber}`) });
     await expect(orderRow).toBeVisible({ timeout: 15_000 });
-    await orderRow.getByRole('link').click();
+    await orderRow.getByRole('link', { name: new RegExp(`^Open ${fx.workOrderNumber}`) }).click();
     await expect(page).toHaveURL(new RegExp(`/work-orders/${fx.workOrderId}$`));
     await expect(page.getByTestId(`scope-line-${fx.boqId}`)).toContainText(/12 of 10 km/, { timeout: 15_000 });
 

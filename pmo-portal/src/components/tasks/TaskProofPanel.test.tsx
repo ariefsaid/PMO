@@ -57,6 +57,15 @@ describe('AC-TWOP-008 Done is disabled with the reason until proof is attached',
     expect(onMarkDone).toHaveBeenCalledOnce();
   });
 
+  it('lets an authorized viewer complete an optional-proof task from its record', async () => {
+    const { onMarkDone } = renderPanel({ proofRequired: false, canAttach: false });
+    expect(await screen.findByText('proof.optional')).toBeInTheDocument();
+    const done = screen.getByRole('button', { name: 'proof.markDone' });
+    expect(done).toBeEnabled();
+    fireEvent.click(done);
+    expect(onMarkDone).toHaveBeenCalledOnce();
+  });
+
   it('opens an attachment through a signed URL', async () => {
     h.proofs = [{ id: 'p1', file_name: 'site.jpg', file_path: 'o/t1/p1/site.jpg' }];
     h.url.mockResolvedValue('https://example.test/proof');

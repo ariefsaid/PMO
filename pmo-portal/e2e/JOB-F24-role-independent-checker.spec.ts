@@ -75,8 +75,9 @@ test('JOB-F24 submitted daily report cannot be validated by author or non-valida
     const queue = page.getByTestId('dsr-queue');
     await expect(queue.getByRole('link', { name: new RegExp(`${run} trenching`) })).toBeVisible({ timeout: 15_000 });
     await queue.getByRole('link', { name: new RegExp(`${run} trenching`) }).click();
-    await expect(page.getByRole('button', { name: 'Validate', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Validate', exact: true }).click();
+    const validateAction = page.getByTestId('record-header-actions').getByRole('button', { name: 'Validate', exact: true });
+    await expect(validateAction).toBeEnabled();
+    await validateAction.click();
     await expect(page.getByTestId('dsr-status')).toHaveAttribute('data-status', 'validated', { timeout: 15_000 });
   } finally {
     if (projectId) {

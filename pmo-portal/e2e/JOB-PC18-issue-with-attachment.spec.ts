@@ -36,7 +36,7 @@ test('JOB-PC18 a project administrator logs an issue with a screenshot and anoth
     await dialog.getByRole('button', { name: /^file incident$/i }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20_000 });
     await page.getByRole('link', { name: new RegExp(`open ${type}`, 'i') }).click();
-    await page.getByRole('tab', { name: 'Photos', exact: true }).click();
+    await page.getByRole('tab', { name: /^Photos(?:\s+\d+)?$/ }).click();
     await expect(page.getByTestId('incident-evidence').getByText('whatsapp-proof.png')).toBeVisible({ timeout: 20_000 });
     await page.getByRole('tab', { name: 'Overview', exact: true }).click();
     const issueUrl = page.url();
@@ -45,7 +45,7 @@ test('JOB-PC18 a project administrator logs an issue with a screenshot and anoth
     await viewer.signIn(page);
     await page.goto(issueUrl);
     await expect(page.getByText(fx.workOrders[0].number)).toBeVisible();
-    await page.getByRole('tab', { name: 'Photos', exact: true }).click();
+    await page.getByRole('tab', { name: /^Photos(?:\s+\d+)?$/ }).click();
     await expect(page.getByTestId('incident-evidence').getByText('whatsapp-proof.png')).toBeVisible({ timeout: 20_000 });
     // The viewer opens the attachment: it opens in a new tab on a signed link that serves the file.
     const opened = page.context().waitForEvent('page');

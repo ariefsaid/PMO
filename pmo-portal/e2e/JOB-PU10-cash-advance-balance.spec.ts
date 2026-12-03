@@ -147,7 +147,6 @@ test('JOB-PU10 the finance officer records two purchases against the advance and
   await page.goto(`/imprest/${floatId}`);
   await expect(page.getByTestId('figure-receipts')).toContainText(/\b800\b/, { timeout: 20_000 });
   await expect(page.getByTestId('figure-cash')).toContainText(/9[.,]200/);
-  const receipts = page.getByRole('table', { name: 'Receipts', exact: true });
-  await expect(receipts.getByRole('row').filter({ hasText: `${tag} diesel` })).toBeVisible();
-  await expect(receipts.getByRole('row').filter({ hasText: `${tag} welding rods` })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: `${tag} diesel` })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: `${tag} welding rods` })).toBeVisible();
 });

@@ -210,6 +210,7 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
     }
     const raiseInvoice = page.getByRole('button', { name: localized('Raise invoice', 'Terbitkan invoice'), exact: true });
     await expect(raiseInvoice).toBeVisible();
+    await expect(raiseInvoice).toBeEnabled({ timeout: 20_000 });
     await raiseInvoice.click();
     await expect(page).toHaveURL((url) => url.pathname === `/projects/${projectId}/contract` && url.search === '');
     await expect(page.getByRole('tab', { name: localized('Contract', 'Kontrak'), selected: true })).toBeVisible();
@@ -256,13 +257,17 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
       await page.setViewportSize({ width: 1440, height: 900 });
       await setDiscoverPresentation(page, 'en', 'light');
     }
-    await page.getByRole('button', { name: localized('Raise invoice', 'Terbitkan invoice'), exact: true }).click();
-    await expect(page).toHaveURL((url) => url.pathname === `/projects/${projectId}/contract` && url.search === '');
+    const workOrdersTab = page.getByRole('tab', { name: localized('Work order', 'Perintah kerja'), exact: true });
+    await expect(workOrdersTab).toBeVisible();
+    await workOrdersTab.click();
+    const order = page.getByRole('table', { name: localized('Work order', 'Perintah kerja'), exact: true })
+      .getByRole('row').filter({ hasText: workOrderNumber });
+    await expect(order).toBeVisible({ timeout: 20_000 });
+    await order.getByRole('button', { name: localized('Row actions', 'Tindakan baris'), exact: true }).click();
+    await page.getByRole('menuitem', { name: localized('Raise invoice', 'Buat invoice'), exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === `/projects/${projectId}/contract`
+      && url.searchParams.get('wo') === workOrderId);
     await expect(page.getByRole('tab', { name: localized('Contract', 'Kontrak'), selected: true })).toBeVisible();
-
-    const orderRow = page.locator('article').filter({ hasText: workOrderNumber });
-    await expect(orderRow).toBeVisible();
-    await orderRow.getByRole('button', { name: localized('Raise invoice', 'Terbitkan invoice'), exact: true }).click();
 
     const form = page.getByRole('dialog');
     await expect(form.getByRole('heading', { name: localized('Invoice this work order', 'Tagih Work Order ini') })).toBeVisible();

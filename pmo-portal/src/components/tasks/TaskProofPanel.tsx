@@ -1,8 +1,8 @@
 /**
  * Proof of completion for one task (#2531, FR-TWOP-011/012/015/016). Lists the attachments, lets the assignee or a
- * manager add a photo (phone camera input) or a document, and owns the one "Mark done" control for a proof-required
- * task: disabled, with the reason, until a proof exists. The database refuses Done without proof regardless
- * (migration 0991), so this is the explanation, not the enforcement.
+ * manager add a photo (phone camera input) or a document, and owns the "Mark done" control when the viewer may
+ * set status. For proof-required tasks it stays disabled, with the reason, until a proof exists. The database
+ * refuses Done without proof regardless (migration 0991), so this is the explanation, not the enforcement.
  */
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -38,7 +38,7 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
   const done = status === 'Done';
   const locked = done && proofRequired; // append-only once Done (FR-TWOP-013)
 
-  if (!proofRequired && proofs.length === 0 && !canAttach) return null;
+  if (!proofRequired && proofs.length === 0 && !canAttach && !canSetStatus) return null;
 
   // #3123: the document picker takes several files at once; each is checked against the count so far, then added in turn.
   const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -103,9 +103,9 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
         </div>
       )}
       {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
-      {proofRequired && !done && canSetStatus && (
+      {!done && canSetStatus && (
         <div className="flex flex-col gap-1">
-          <Button type="button" size="sm" disabled={missing || add.isPending} aria-describedby={missing ? 'proof-why' : undefined}
+          <Button type="button" size="sm" disabled={(proofRequired && missing) || add.isPending} aria-describedby={missing ? 'proof-why' : undefined}
             onClick={() => void onMarkDone()}>
             {t('proof.markDone')}
           </Button>

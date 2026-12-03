@@ -30,7 +30,7 @@ test('JOB-PC17 Engineer reporter assigns cross-team follow-ups, records the caus
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('link', { name: /open Coordination/i }).click();
     const issueUrl = page.url();
-    await page.getByRole('tab', { name: 'Tasks', exact: true }).click();
+    await page.getByRole('tab', { name: /^Tasks(?:\s+\d+)?$/ }).click();
     for (const [name, person] of [['Check design', 'Journey engineer'], ['Arrange access', 'Journey project_manager']]) {
       await page.getByTestId('incident-add-task').click();
       await page.getByRole('dialog').getByLabel(/^Task/).fill(name);
@@ -58,7 +58,7 @@ test('JOB-PC17 Engineer reporter assigns cross-team follow-ups, records the caus
     await expect(page.getByTestId('incident-pills')).toHaveAttribute('data-status', 'Closed');
     await reporter.signIn(page);
     await page.goto(issueUrl);
-    await page.getByRole('tab', { name: 'Tasks', exact: true }).click();
+    await page.getByRole('tab', { name: /^Tasks(?:\s+\d+)?$/ }).click();
     await expect(page.getByRole('link', { name: 'Check design' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Arrange access' })).toBeVisible();
     await page.getByRole('tab', { name: 'Overview', exact: true }).click();

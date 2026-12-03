@@ -47,9 +47,9 @@ test('JOB-BQ5 a claim of 90 against an accepted 80 warns, is kept at 90, and acc
 
   await officer.signIn(page);
   await page.goto(`/projects/${fx.projectId}/orders?wo=${fx.workOrderId}`);
-  const orderRow = page.getByRole('table', { name: /work order/i }).getByRole('row').filter({ hasText: fx.workOrderNumber });
+  const orderRow = page.getByRole('row', { name: new RegExp(`^Open ${fx.workOrderNumber}`) });
   await expect(orderRow).toBeVisible({ timeout: 15_000 });
-  await orderRow.getByRole('link').click();
+  await orderRow.getByRole('link', { name: new RegExp(`^Open ${fx.workOrderNumber}`) }).click();
   await expect(page).toHaveURL(new RegExp(`/work-orders/${fx.workOrderId}$`));
   const acceptedLine = page.getByTestId(`scope-line-${fx.boqId}`);
   await expect(acceptedLine).toContainText(/80 of 100 km/, { timeout: 15_000 });
@@ -68,8 +68,8 @@ test('JOB-BQ5 a claim of 90 against an accepted 80 warns, is kept at 90, and acc
   const cells = reconciliation.getByRole('row').filter({ hasText: 'Route survey' }).getByRole('cell');
   await expect(cells.nth(2)).toHaveText('90');
   await page.goto(`/projects/${fx.projectId}/orders?wo=${fx.workOrderId}`);
-  const finalOrderRow = page.getByRole('table', { name: /work order/i }).getByRole('row').filter({ hasText: fx.workOrderNumber });
+  const finalOrderRow = page.getByRole('row', { name: new RegExp(`^Open ${fx.workOrderNumber}`) });
   await expect(finalOrderRow).toBeVisible({ timeout: 15_000 });
-  await finalOrderRow.getByRole('link').click();
+  await finalOrderRow.getByRole('link', { name: new RegExp(`^Open ${fx.workOrderNumber}`) }).click();
   await expect(acceptedLine).toContainText(/80 of 100 km/);
 });
