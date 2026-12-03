@@ -331,7 +331,8 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByRole('tab', { name: /^Tasks 2$/ })).toBeTruthy();
   });
   it('#3282 reads the record through the shared record shell: its trail, its sections and the phone back bar', () => {
-    h.project = q({ id: 'p1', name: 'Harbour', client: null, project_manager_id: null });
+    // #3249: the project's name rides the record read; there is no second project read.
+    h.wo = q({ ...WO, project: { id: 'p1', name: 'Harbour', client: null, project_manager_id: null } });
     renderPage();
     expect(screen.getByTestId('record-shell')).toBeTruthy();
     const trail = screen.getByRole('navigation', { name: 'Record trail' });
