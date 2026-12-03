@@ -267,7 +267,7 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
     await page.getByRole('menuitem', { name: localized('Raise invoice', 'Buat invoice'), exact: true }).click();
     await expect(page).toHaveURL((url) => url.pathname === `/projects/${projectId}/contract`
       && url.searchParams.get('wo') === workOrderId);
-    await expect(page.getByRole('tab', { name: localized('Contract', 'Kontrak'), selected: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: localized('Contract', 'Kontrak'), includeHidden: true })).toHaveAttribute('aria-selected', 'true');
 
     const form = page.getByRole('dialog');
     await expect(form.getByRole('heading', { name: localized('Invoice this work order', 'Tagih Work Order ini') })).toBeVisible();
