@@ -657,6 +657,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           headingLevel={effectiveHeadingLevel}
           help={help}
           action={headerAction}
+          className={embedded ? 'max-sm:mb-2' : undefined}
           count={
             count === undefined
               ? undefined

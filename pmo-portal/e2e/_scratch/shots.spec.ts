@@ -52,6 +52,11 @@ for (const [name, path] of [['tasks', 'tasks'], ['budget', 'budget'], ['procurem
       }, name);
       console.log(`GEO ${name} ${lang}: ${JSON.stringify(geo)} target=${JSON.stringify(t.target)}\n${t.lines}`);
       await page.screenshot({ path: `${OUT}/${TAG}-${name}-${lang}.png` });
+      if (lang === 'en') {
+        await page.setViewportSize({ width: 390, height: 1500 });
+        await page.waitForTimeout(600);
+        await page.screenshot({ path: `${OUT}/${TAG}-${name}-tall.png` });
+      }
     });
   }
 }

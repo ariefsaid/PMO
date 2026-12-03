@@ -536,7 +536,7 @@ test('@layout AC-BWO-004: English at 1024px, 1280px and 1440px — Invoice is in
   await signIn(page, 'finance@acme.test');
   await page.goto(`/projects/${WO_PID}/orders`);
   // #3283 moves the invoice action into the selected SPK's row menu on the Orders board.
-  const names = { invoice: 'Raise invoice', workOrderNumber: 'WO-2610070002', workOrdersTable: 'Work order', rowActions: 'Row actions' };
+  const names = { invoice: 'Raise invoice', workOrderNumber: 'WO-2610070001', workOrdersTable: 'Work order', rowActions: 'Row actions' };
   await assertWorkOrderInvoiceContainment(page, names);
   for (const width of [1280, 1440] as const) {
     await page.setViewportSize({ width, height: 900 });
@@ -551,7 +551,7 @@ test('@layout AC-BWO-004: Bahasa Indonesia at 1024px and 1440px — Invoice is i
   await signIn(page, 'finance@acme.test');
   await page.goto(`/projects/${WO_PID}/orders`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'id', { timeout: 60_000 });
-  const names = { invoice: 'Buat invoice', workOrderNumber: 'WO-2610070002', workOrdersTable: 'Perintah kerja', rowActions: 'Tindakan baris' };
+  const names = { invoice: 'Buat invoice', workOrderNumber: 'WO-2610070001', workOrdersTable: 'Perintah kerja', rowActions: 'Tindakan baris' };
   await assertWorkOrderInvoiceContainment(page, names);
   await page.setViewportSize({ width: 1440, height: 900 });
   await waitForFonts(page);
