@@ -74,11 +74,13 @@ export async function listNotificationsPage(opts?: {
  * count:'exact', head:true fast path — a single index-only scan against
  * `notifications_owner_unread_idx` (owner_id) where read_at is null, no row payload transferred.
  */
-export async function listUnreadCount(): Promise<number> {
-  const { count, error } = await supabase
+export async function listUnreadCount(signal?: AbortSignal): Promise<number> {
+  let query = supabase
     .from('notifications')
     .select('*', { count: 'exact', head: true })
     .is('read_at', null);
+  if (signal) query = query.abortSignal(signal);
+  const { count, error } = await query;
   if (error) throwWrite(error);
   return count ?? 0;
 }
