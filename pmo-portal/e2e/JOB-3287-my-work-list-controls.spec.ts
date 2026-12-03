@@ -110,7 +110,7 @@ test('JOB-3287 a site supervisor finds, filters and exports material requests', 
   let workOrderIds: string[] = [];
   const requestIds: string[] = [];
   try {
-    const project = await projectWithWorkOrders(svc, run, ['East slab']);
+    const project = await projectWithWorkOrders(svc, `${run}-work-order`, ['East slab']);
     projectId = project.projectId;
     workOrderIds = project.workOrders.map((wo) => wo.id);
     for (const n of [1, 2]) {

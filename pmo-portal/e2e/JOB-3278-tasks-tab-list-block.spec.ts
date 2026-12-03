@@ -89,7 +89,8 @@ test('JOB-3278 a project manager narrows the project tasks to the blocked ones, 
   await expect(page.getByRole('button', { name: `Open task ${names.mine}`, exact: true })).toBeHidden();
 
   // The summary strip's figures filter: clear the chip, then click the strip's own Blocked figure.
-  await page.getByRole('button', { name: /clear all|clear filters/i }).first().click();
+  await page.getByRole('button', { name: 'Filter by status filter options', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Remove filter', exact: true }).click();
   await expect(page.getByRole('button', { name: `Open task ${names.done}`, exact: true })).toBeVisible();
   await page.getByTestId('tasks-tile-blocked').click();
   await expect(page.getByRole('button', { name: `Open task ${names.blocked}`, exact: true })).toBeVisible();
