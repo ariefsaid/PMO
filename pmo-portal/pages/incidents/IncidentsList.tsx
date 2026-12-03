@@ -79,7 +79,7 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   // R2: page joins q/status in the URL so Back/refresh return to the same page; page 1 (the
   // default) stays out of the URL. Filter resets ride the filter's own history entry (replace)
   // and batch with the filter write — react-router 8 does not queue same-tick param writes.
-  const { values, setFilters, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'status', 'due', 'page', 'project'], { page: '' });
+  const { values, setFilters, clear, search: searchInput, setSearch } = useDebouncedUrlFilters(['q', 'status', 'due', 'page', 'project', 'groupBy'], { page: '' });
   const statusFilter = values.status as IncidentRow['status'] | '';
   const search = values.q;
   const overdueOnly = values.due === 'overdue';
@@ -124,7 +124,8 @@ export const IncidentsList: React.FC<IncidentsListProps> = ({ scope, embedded = 
   const [formTarget, setFormTarget] = useState<{ incident: IncidentRow | null } | null>(null);
   const [transitionTarget, setTransitionTarget] = useState<TransitionTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IncidentRow | null>(null);
-  const [groupMode, setGroupMode] = useState('none');
+  const groupMode = ['status', 'severity', 'assignee'].includes(values.groupBy) || (scope?.projectId && values.groupBy === 'workOrder') ? values.groupBy : 'none';
+  const setGroupMode = (next: string) => setFilters({ groupBy: next === 'none' ? '' : next });
 
   // ANY member may file (reporter server-stamped). Manager-only investigate/close + edit.
   const canCreate = may('create', 'incident');

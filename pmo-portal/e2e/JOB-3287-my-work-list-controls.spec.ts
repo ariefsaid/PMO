@@ -1,6 +1,6 @@
 // @e2e-isolation: self-isolated — each journey owns disposable job-role users and uniquely tagged rows, then deletes rows before profiles.
 /** JOB-3287 — every My work collection keeps its role's real job while the shared list controls find, filter and export its records. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
 import { cleanupAll, need, ok, ORG_ID, ownProject, projectWithWorkOrders, runId, serviceClient } from './support/jobFixtures';
@@ -8,17 +8,17 @@ import { roleJobUser } from './support/roleJobUser';
 
 test.setTimeout(120_000);
 
-async function findRow(page: Page, label: RegExp, query: string, excluded?: string, visibleText = query) {
+async function findRow(page: Page | Locator, label: RegExp, query: string, excluded?: string, visibleText = query) {
   await page.getByRole('searchbox', { name: label }).fill(query);
   await expect(page.getByText(visibleText, { exact: false }).first()).toBeVisible({ timeout: 20_000 });
   if (excluded) await expect(page.getByText(excluded, { exact: false })).toHaveCount(0);
 }
 
 async function exportList(page: Page) {
-  await page.getByRole('button', { name: /export\s*(and|&)\s*import/i }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export', exact: true }).click(),
+    page.getByRole('region', { name: 'Export', exact: true }).getByRole('button', { name: 'Export', exact: true }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/\.xlsx$/i);
   return download;
@@ -180,7 +180,7 @@ test('JOB-3287 a site supervisor finds, filters and exports permitted saved view
     }
     await owner.signIn(page);
     await page.goto('/views');
-    await findRow(page, /search views/i, `${run} view 1`, `${run} view 2`);
+    await findRow(page.getByRole('main'), /search views/i, `${run} view 1`, `${run} view 2`);
     await exportList(page);
   } finally {
     await cleanupAll(svc, [['user_views', 'id', viewIds]]);
