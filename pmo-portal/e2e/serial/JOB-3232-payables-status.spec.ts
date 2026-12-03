@@ -58,7 +58,7 @@ test('#3232 the finance officer reads each bill status on the payables list and 
     expect(new URL(page.url()).searchParams.get('status')).toBe('held');
     await expect(builderFilter(page, 'Bill status', 'Held')).toBeVisible();
     await builderChip(page, 'Bill status').click();
-    await page.getByRole('button', { name: 'Remove filter' }).click();
+    await page.getByRole('menuitem', { name: 'Remove filter' }).click();
     await addBuilderFilter(page, 'Bill status', { option: 'Awaiting payment' });
     await expect(cleanRow).toBeVisible();
     await expect(heldRow).not.toBeVisible();
