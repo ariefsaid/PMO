@@ -192,6 +192,24 @@ if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = function scrollIntoView() {};
 }
 
+// Base UI's ScrollArea viewport schedules a getAnimations() call after mount,
+// but jsdom has no Web Animations API. Expose an empty result only on Base UI
+// viewports (their data-id ends with "-viewport") so popup lifecycle checks
+// still see no getAnimations method and finish synchronously.
+if (typeof Element !== 'undefined' && !Element.prototype.getAnimations) {
+  const noScrollAreaAnimations = () => [] as Animation[];
+  const getScrollAreaAnimations = function (this: Element) {
+    return this.getAttribute('data-id')?.endsWith('-viewport')
+      ? noScrollAreaAnimations
+      : undefined;
+  };
+
+  Object.defineProperty(Element.prototype, 'getAnimations', {
+    configurable: true,
+    get: getScrollAreaAnimations,
+  });
+}
+
 // Same class of gap: BlockNote's side menu (MinutesEditor) calls
 // `document.elementsFromPoint` from its capture-phase mousemove handler, and
 // jsdom has no implementation. Until 2026-10-31 the suite got axe-core's

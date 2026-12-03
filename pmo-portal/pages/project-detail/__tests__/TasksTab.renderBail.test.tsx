@@ -1,4 +1,3 @@
-import '@/test/stubGetAnimations';
 /**
  * #2104 perf(rbp) — unstable props defeat memoised tables (tasks lane).
  *
