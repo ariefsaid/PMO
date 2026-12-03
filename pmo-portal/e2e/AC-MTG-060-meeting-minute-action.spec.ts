@@ -151,7 +151,7 @@ test.describe('AC-MTG-060: meeting → minute → /action → task linkage → f
     //       tasks whose meeting_id is THIS meeting (0206) read back from the server — the
     //       linkage oracle, not a DOM detail. It carries the EDITED name, never the raw line.
     await page.getByRole('tab', { name: /^Action items(?:\s+\d+)?$/ }).click();
-    const actionItems = page.getByTestId('action-items-list');
+    const actionItems = page.getByRole('tabpanel', { name: /^Action items/ }).getByRole('table');
     await expect(actionItems.getByText(taskName)).toBeVisible({ timeout: 15_000 });
     await expect(actionItems).toContainText(currentUserName);
     await expect(actionItems).toContainText('Due date');
@@ -172,10 +172,10 @@ test.describe('AC-MTG-060: meeting → minute → /action → task linkage → f
     await expect(page.getByTestId('minutes-blocknote')).toContainText(minuteLine); // the persisted minute
     await expect(page.getByTestId('minutes-blocknote').getByTestId('action-item').getByText(taskName)).toBeVisible();
     await page.getByRole('tab', { name: /^Action items(?:\s+\d+)?$/ }).click();
-    await expect(page.getByTestId('action-items-list').getByText(taskName)).toBeVisible({
+    await expect(page.getByRole('tabpanel', { name: /^Action items/ }).getByRole('table').getByText(taskName)).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByTestId('action-items-list')).toContainText(currentUserName);
+    await expect(page.getByRole('tabpanel', { name: /^Action items/ }).getByRole('table')).toContainText(currentUserName);
 
     // ── 7. The same persisted task appears in the assignee's focused personal queue.
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'My Tasks', exact: true }).click();

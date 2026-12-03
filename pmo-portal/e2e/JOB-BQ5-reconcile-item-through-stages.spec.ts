@@ -54,6 +54,7 @@ test('JOB-BQ5 a claim of 90 against an accepted 80 warns, is kept at 90, and acc
   const acceptedLine = page.getByTestId(`scope-line-${fx.boqId}`);
   await expect(acceptedLine).toContainText(/80 of 100 km/, { timeout: 15_000 });
 
+  await page.goto(`/projects/${fx.projectId}/contract`);
   await page.getByRole('button', { name: /new claim/i }).click();
   const form = page.getByRole('dialog');
   await form.getByLabel(/^Bills$/i).selectOption(fx.workOrderId);

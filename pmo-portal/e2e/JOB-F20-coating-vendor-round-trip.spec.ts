@@ -47,9 +47,9 @@ test('JOB-F20 the storekeeper sends pipe to the coating vendor and back, leaving
     await addBuilderFilter(page, 'Warehouse', { option: `${vendor.code} - ${vendor.name}` });
     await expect(page.getByRole('row', { name: new RegExp(item.code) }).getByRole('cell', { name: /^20\s+\S+$/ })).toHaveCount(0);
     // And the zero is shown: with zero balances listed, the vendor holds 0 of the item.
-    const showZero = page.getByRole('checkbox', { name: 'Show zero balances' });
+    const showZero = page.getByRole('tab', { name: 'Show zero balances' });
     await showZero.click(); // the control settles its state after the click, so assert it rather than let check() judge it at once
-    await expect(showZero).toBeChecked();
+    await expect(showZero).toHaveAttribute('aria-selected', 'true');
     await expect(await onHandCell(page, item.code)).toHaveText(/^0\s+\S+$/, { timeout: 20_000 });
   } finally {
     // The keeper rows an Admin assigned point at the coordinator's profile; remove them before it goes.

@@ -65,7 +65,7 @@ test('AC-CUS-015: a planner adds a standard, generates the work order\'s consuma
     await page.getByLabel('Waste margin %').fill('10');
     await page.getByRole('button', { name: 'Add standard' }).click();
     await page.getByRole('button', { name: 'New standard' }).click();
-    await page.getByLabel('Unit of work', { exact: true }).fill(unit);
+    await page.getByLabel(/^Unit of work/).fill(unit);
     await expect(page.getByRole('row').filter({ hasText: unit })).toContainText(rod.code, { timeout: 15_000 });
     await expect(page.getByRole('row').filter({ hasText: unit })).toContainText('1 lines');
 
