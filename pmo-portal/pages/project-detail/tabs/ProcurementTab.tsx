@@ -2,7 +2,6 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tooltip } from '@/src/components/ui';
 import { usePermission } from '@/src/auth/usePermission';
-import { useErpPurchases } from '@/src/hooks/useErpPurchases';
 import { ErpPurchasesSection } from '../ErpPurchasesSection';
 import { ErpJournalLinesSection } from '../ErpJournalLinesSection';
 import { ProcurementPage } from '../../Procurement';
@@ -18,15 +17,12 @@ const ProcurementTab: React.FC<ProcurementTabProps> = ({ projectId, projectName,
   const { t } = useTranslation('project');
   const may = usePermission();
   const canSeeMoney = may('view', 'procurement');
-  const erp = useErpPurchases(projectId, { enabled: canSeeMoney });
-  const showErp = canSeeMoney && (
-    erp.isError || (erp.data ?? []).some((row) => row.procurementId === null || Number(row.outstanding ?? 0) > 0)
-  );
+
 
   return (
     <div className="space-y-[var(--space-panel-gap)]">
       <ProcurementPage projectId={projectId} projectName={projectName} embedded onCountChange={onCountChange} />
-      {showErp && (
+      {canSeeMoney && (
         <div>
           <ErpPurchasesSection
             projectId={projectId}
