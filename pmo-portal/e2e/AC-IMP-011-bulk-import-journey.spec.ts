@@ -54,8 +54,9 @@ test(
     await page.goto('/companies');
     await waitReady(page);
 
-    // ── Step 1: open the wizard from the toolbar Import button ─────────────────
-    await page.getByRole('button', { name: /^import$/i }).click();
+    // ── Step 1: open the wizard from the Export & import disclosure ────────────
+    await page.getByRole('button', { name: 'Export & import', exact: true }).click();
+    await page.getByRole('region', { name: 'Export & import' }).getByRole('button', { name: /^import$/i }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 8_000 });
 

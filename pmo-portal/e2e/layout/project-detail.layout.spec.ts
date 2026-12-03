@@ -200,7 +200,11 @@ async function checkTabWork(
     // Current compact entry point for the old Procurement heading.
     work = panel.getByRole('region', { name: 'Procurement stages', exact: true });
   } else if (tab === 'orders') {
-    work = panel.getByRole('combobox', { name: 'Order', exact: true });
+    // The Work order area now owns a full list block; the former per-order selector only rendered
+    // when rows existed and no longer represents the SPK work users arrive to do.
+    work = (page.viewportSize()?.width ?? 1440) < 768
+      ? panel.getByRole('list', { name: 'Work order', exact: true })
+      : panel.getByRole('table', { name: 'Work order', exact: true });
   } else if (tab === 'billing') {
     // #1402 recomposition: keep the exact Claims & down payment target reachable in the merged Contract & billing area.
     work = panel.getByRole('heading', { name: 'Claims & down payment', exact: true });

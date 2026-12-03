@@ -46,7 +46,7 @@ test('JOB-M6 the Project Manager filters the company task list to Overdue and th
   await expect(page).toHaveURL(/\/my-tasks/);
   // The open queue counts what is late, then the filter narrows the list to it (Tasks → filter Overdue).
   await expect(page.getByTestId('my-tasks-overdue-count')).toContainText('1', { timeout: 30_000 });
-  await page.getByRole('button', { name: /^overdue$/i }).click();
+  await page.getByRole('button', { name: /^overdue(?: \d+)?$/i }).click();
   await expect(page).toHaveURL(/queue=overdue/);
   const row = page.getByRole('link', { name: new RegExp(`${run} chase the client sign-off`) });
   await expect(row).toBeVisible({ timeout: 30_000 });

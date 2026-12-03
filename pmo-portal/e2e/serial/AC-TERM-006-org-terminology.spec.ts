@@ -53,7 +53,8 @@ test('AC-TERM-006: renamed labels reach two screens and the export without chang
     await search.fill(name);
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: /^Export$/ }).first().click();
+    await page.getByRole('button', { name: 'Export & import', exact: true }).click();
+    await page.getByRole('region', { name: 'Export & import' }).getByRole('button', { name: /^Export$/ }).click();
     const file = await download;
     const stream = await file.createReadStream();
     const chunks: Buffer[] = [];

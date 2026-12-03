@@ -337,30 +337,24 @@ export async function pollMailpitForAuthLink(email: string, timeout = 30_000): P
   return link!;
 }
 
-/**
- * Click a Sales-Pipeline card/row (matched by its deal name) and wait until it has navigated to the
- * canonical project detail route (Model B: /projects/:id).
- *
- * Why a retry loop: the Kanban card's click→navigate is a React onClick that is wired on hydration.
- * Under the single-DB parallel suite a `getByText(name).click()` can fire on the painted-but-not-yet
- * interactive card — the click is swallowed and navigation never starts, so a following
- * `waitForURL('**\/projects/**')` times out (a recurring full-suite flake on AC-SP-207/208 and the
- * canonical-record drilldowns). Re-issuing the click until the URL actually changes makes the open
- * deterministic. The journey is unchanged — only the "click really opened it" wait is hardened.
- *
- * @param page       the Page
- * @param dealName   the deal's visible name (exact-ish; uses getByText(...).first())
- * @param within     optional scope locator (e.g. a specific Kanban column) to disambiguate the card
- */
+/** Click a Sales Pipeline card/row, follow its delayed desktop panel link, and await the canonical record route. */
 export async function openPipelineCard(page: Page, dealName: string, within?: Locator) {
   const card = (within ?? page).getByText(dealName).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
+  const desktop = (page.viewportSize()?.width ?? 1280) >= 768;
   await expect(async () => {
-    await card.click();
-    // Desktop: a card opens the record panel; "Open full page" goes to the record page (#3277 rule 8).
-    // Phone goes straight there.
-    const openDeal = page.getByRole('link', { name: 'Open full page' });
-    if (await openDeal.isVisible().catch(() => false)) await openDeal.click();
+    if (!new RegExp(`/projects/[0-9a-f-]+(?:$|[?#])`, 'i').test(page.url())) {
+      if (desktop) {
+        const openDeal = page.getByRole('link', { name: 'Open full page' });
+        if (!(await openDeal.isVisible().catch(() => false))) {
+          await card.click();
+          await expect(openDeal).toBeVisible({ timeout: 5_000 });
+        }
+        await openDeal.click();
+      } else {
+        await card.click();
+      }
+    }
     await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+/, { timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
 }

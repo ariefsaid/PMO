@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test';
 import { ORG_ID, need, ok, runId, serviceClient } from '../support/jobFixtures';
 import { orgDay } from '../support/orgDay';
 import { roleJobUser } from '../support/roleJobUser';
+import { addBuilderFilter, builderChip } from '../support/filter-builder';
 
 test.setTimeout(180_000);
 
@@ -51,13 +52,17 @@ test('#3232 the finance officer reads each bill status on the payables list and 
     await expect(cleanRow).toContainText('Awaiting payment');
 
     // The status filter keeps exactly the asked kind, and the URL owns the choice.
-    await page.getByTestId('payables-status-filter').selectOption({ label: 'Held' });
+    await addBuilderFilter(page, 'Status', { option: 'Held' });
     await expect(heldRow).toBeVisible();
     await expect(cleanRow).not.toBeVisible();
     expect(new URL(page.url()).searchParams.get('status')).toBe('held');
-    await page.getByTestId('payables-status-filter').selectOption({ label: 'Awaiting payment' });
+    await expect(builderChip(page, 'Status')).toContainText('Held');
+    await builderChip(page, 'Status').click();
+    await page.getByRole('button', { name: 'Remove filter' }).click();
+    await addBuilderFilter(page, 'Status', { option: 'Awaiting payment' });
     await expect(cleanRow).toBeVisible();
     await expect(heldRow).not.toBeVisible();
+    await expect(builderChip(page, 'Status')).toContainText('Awaiting payment');
   } finally {
     if (heldId) ok('held purchase cleanup', await svc.from('procurement_invoices').delete().eq('procurement_id', heldId));
     for (const id of [heldId, awaitingId]) if (id) ok('purchase cleanup', await svc.from('procurements').delete().eq('id', id));

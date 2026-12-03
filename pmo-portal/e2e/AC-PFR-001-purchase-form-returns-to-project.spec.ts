@@ -8,7 +8,7 @@ const PROJECT_ID = '41000000-0000-0000-0000-000000000001';
 test('AC-PFR-001: cancelling a purchase started from a project returns to that project', async ({ page }) => {
   await signIn(page, 'engineer@acme.test');
   await page.goto(`/projects/${PROJECT_ID}/procurement`);
-  await page.getByRole('button', { name: 'New procurement' }).click();
+  await page.getByTestId('list-page-header').getByRole('button', { name: 'New procurement', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/procurement/new\\?project=${PROJECT_ID}`));
 
   await page.getByRole('button', { name: /^cancel$/i }).click();

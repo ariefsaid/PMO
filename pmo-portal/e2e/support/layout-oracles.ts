@@ -623,13 +623,14 @@ export async function assertProjectsTableLayout(page: Page) {
   await expect(page.getByTestId('dt-table-branch')).toHaveCount(0);
   const mobileToolbar = page.getByTestId('projects-mobile-toolbar');
   const atRiskTab = mobileToolbar.getByRole('tab', { name: 'At risk', exact: true });
-  const boardTab = mobileToolbar.getByRole('tab', { name: 'Board', exact: true });
-  // The phone keeps the view switch one tap away, in Options.
+  // The phone keeps the layout switch one tap away, in Options.
   await mobileToolbar.getByRole('button', { name: /^Options/ }).click();
+  const boardTab = mobileToolbar.getByTestId('list-page-mobile-view-scroll').getByRole('tab', { name: 'Board', exact: true });
   await atRiskTab.scrollIntoViewIfNeeded();
   await boardTab.scrollIntoViewIfNeeded();
-  for (const [tab, scrollTestId] of [[atRiskTab, 'status-filter-scroll'], [boardTab, 'projects-mobile-view-scroll']] as const) {
-    const scrollport = mobileToolbar.getByTestId(scrollTestId);
+  const statusScrollport = atRiskTab.locator('xpath=../..');
+  const layoutScrollport = mobileToolbar.getByTestId('list-page-mobile-view-scroll');
+  for (const [tab, scrollport] of [[atRiskTab, statusScrollport], [boardTab, layoutScrollport]] as const) {
     const portBox = await scrollport.boundingBox();
     const tabBox = await tab.boundingBox();
     expect(portBox).not.toBeNull();

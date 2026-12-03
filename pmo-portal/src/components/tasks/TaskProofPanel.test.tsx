@@ -42,6 +42,16 @@ beforeEach(() => {
 });
 
 describe('AC-TWOP-008 Done is disabled with the reason until proof is attached', () => {
+  it('lets a status-authorized assignee complete a task that does not require proof', async () => {
+    const { onMarkDone } = renderPanel({ proofRequired: false, canAttach: false });
+    const done = await screen.findByRole('button', { name: 'proof.markDone' });
+
+    expect(done).toBeEnabled();
+    expect(screen.getByText('proof.optional')).toBeInTheDocument();
+    fireEvent.click(done);
+    expect(onMarkDone).toHaveBeenCalledOnce();
+  });
+
   it('without proof the done control is disabled and says why; after uploading a photo it enables', async () => {
     const { onMarkDone } = renderPanel();
     const done = await screen.findByRole('button', { name: 'proof.markDone' });

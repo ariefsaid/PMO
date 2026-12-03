@@ -21,7 +21,9 @@ test('AC-PCP-001: an Admin marks a person as left; they leave Active and appear 
   await add.getByRole('button', { name: 'Save person' }).click();
   await expect(page.getByRole('link', { name })).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole('button', { name: `Mark ${name} as left` }).click();
+  const personRow = page.getByRole('row', { name: new RegExp(name) });
+  await personRow.getByRole('button', { name: 'Row actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Mark as left', exact: true }).click();
   const confirm = page.getByRole('alertdialog');
   await expect(confirm).toContainText('First day off crew roster');
   await confirm.getByRole('button', { name: 'Mark as left' }).click();

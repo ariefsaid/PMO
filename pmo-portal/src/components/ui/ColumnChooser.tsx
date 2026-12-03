@@ -20,6 +20,7 @@ export const ColumnChooser: React.FC<ColumnChooserProps> = ({
   hiddenKeys,
   onChange,
   onReset,
+  pending,
   className,
 }) => {
   const { t } = useTranslation('ui');
@@ -43,6 +44,8 @@ export const ColumnChooser: React.FC<ColumnChooserProps> = ({
             variant="outline"
             size="sm"
             data-testid="list-columns-button"
+            disabled={pending}
+            aria-busy={pending ? 'true' : undefined}
             className={cn('shrink-0', className)}
           />
         }

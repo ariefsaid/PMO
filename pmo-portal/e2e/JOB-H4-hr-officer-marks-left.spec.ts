@@ -1,8 +1,8 @@
 // @e2e-isolation: self-isolated — creates its own disposable HR officer login and one uniquely-named person, and deletes every row it owns in finally.
 /**
  * JOB-H4 — the HR officer marks a person as left (#3291, owner ruling 1 Dec 2026).
- * Signed in as the HR officer (the job role itself, no higher access), they open the People register (Administration ›
- * People, dev's address), mark a person as left from the register's row action, and find them under Former staff. The
+ * Signed in as the HR officer (the job role itself, no higher access), they open the People register, mark a person as
+ * left from the register's row action, and find them under Former staff. The
  * right itself is proven at the database layer
  * (supabase/tests/2958_hr_officer_marks_left.test.sql); this journey proves the job on the screen.
  * Goal oracle: after the confirm the person is out of Active and visible under Former staff, still on record.
@@ -23,14 +23,15 @@ test('JOB-H4 the HR officer marks a person as left and finds them under Former s
       org_id: ORG_ID, code: `${run}-LV`, name, job_title: 'Rigger',
     }).select('id').single());
 
-    // 1. The HR officer opens the People register (/administration/people) and finds the person on the Active register.
+    // 1. The HR officer opens the People register and finds the person on the Active register.
     await hrOfficer.signIn(page);
-    await page.goto('/administration/people');
+    await page.goto('/people');
     const row = page.getByRole('row', { name: new RegExp(name) });
     await expect(row).toBeVisible({ timeout: 15_000 });
 
     // 2. They mark the person as left themselves — the right the owner ruled theirs (#3291).
-    await row.getByRole('button', { name: `Mark ${name} as left` }).click();
+    await row.getByRole('button', { name: 'Row actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Mark as left', exact: true }).click();
     const confirm = page.getByRole('alertdialog');
     await expect(confirm).toContainText('First day off crew roster');
     await confirm.getByRole('button', { name: 'Mark as left' }).click();

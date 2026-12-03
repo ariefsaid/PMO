@@ -36,12 +36,9 @@ async function waitReady(page: Page) {
 }
 
 async function supplierFilter(page: Page, select: boolean) {
-  await page.getByRole('button', { name: /^(Filters|Filter)$/ }).click();
-  const drawer = page.getByRole('dialog', { name: /^(Filters|Filter)$/ });
-  const supplier = drawer.getByRole('tab', { name: /^Supplier$/i });
+  const supplier = page.getByRole('tab', { name: /^Supplier$/i });
   if (select) await supplier.click();
   else await expect(supplier).toHaveAttribute('aria-selected', 'true');
-  await drawer.getByRole('button', { name: /^(Close|Tutup)$/ }).click();
 }
 
 /** Regression guard for the CSS-grid blowout (mirrors AC-CO-001c): `main` never exceeds the

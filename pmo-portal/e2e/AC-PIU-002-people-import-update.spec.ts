@@ -31,7 +31,11 @@ async function sheet(rows: string[][]): Promise<Buffer> {
   return Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
 }
 async function upload(page: Page, rows: string[][]) {
-  await page.getByRole('button', { name: 'Import people' }).click();
+  const disclosure = page.getByRole('button', { name: 'Import people', exact: true });
+  const choices = page.getByRole('region', { name: 'Import people' });
+  const importAction = choices.getByRole('button', { name: 'Import people', exact: true });
+  if (!(await importAction.isVisible().catch(() => false))) await disclosure.click();
+  await importAction.click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/choose an \.xlsx file/i).setInputFiles({ name: 'people.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: await sheet(rows) });
   await dialog.getByRole('button', { name: 'Next' }).click();

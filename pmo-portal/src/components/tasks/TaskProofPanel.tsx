@@ -38,7 +38,7 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
   const done = status === 'Done';
   const locked = done && proofRequired; // append-only once Done (FR-TWOP-013)
 
-  if (!proofRequired && proofs.length === 0 && !canAttach) return null;
+  if (!proofRequired && proofs.length === 0 && !canAttach && !canSetStatus) return null;
 
   // #3123: the document picker takes several files at once; each is checked against the count so far, then added in turn.
   const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -103,7 +103,7 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
         </div>
       )}
       {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
-      {proofRequired && !done && canSetStatus && (
+      {!done && canSetStatus && (
         <div className="flex flex-col gap-1">
           <Button type="button" size="sm" disabled={missing || add.isPending} aria-describedby={missing ? 'proof-why' : undefined}
             onClick={() => void onMarkDone()}>

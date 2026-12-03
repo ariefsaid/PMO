@@ -19,6 +19,8 @@ export interface ListColumnsConfig {
   onReset?: () => void;
   /** Hide the chooser when the active layout does not render a table (e.g. calendar or board). */
   hidden?: boolean;
+  /** Keep the chooser present but inert while list data is loading. */
+  pending?: boolean;
 }
 
 function storageKey(listId: string, userId: string | undefined): string {
