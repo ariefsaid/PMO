@@ -437,7 +437,8 @@ export const ListPage: React.FC<ListPageProps> = ({
     if (!hasAssembledToolbar) return null;
 
     if (!isWideAssembled) {
-      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns);
+      // The group-by select is a secondary control: on a phone it lives in Options, not on a row of its own.
+      const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns || showGroup);
       const optionsMenu = hasOptions ? (
         <MobileToolbarDisclosure
           label={mobileOptionsLabel ?? t('ui:table.options', 'Options')}
@@ -445,8 +446,10 @@ export const ListPage: React.FC<ListPageProps> = ({
           onOpenChange={setOptionsOpen}
           className="relative shrink-0 ml-auto [&>[role=region]]:absolute! [&>[role=region]]:right-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:h-auto! [&>[role=region]]:overflow-visible! [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]"
           panelClassName="mt-1 shadow-md"
+          closeOnSelectChange={showGroup}
         >
           <div className="flex w-full min-w-0 flex-col gap-3">
+            {renderGroupControl()}
             {layouts && (
               <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
                 <ViewToggle
@@ -492,7 +495,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                 {optionsBesidePills && optionsMenu}
               </div>
             )}
-            {(searchConfig || filterBuilder || filterBuilderPending || showGroup || (!optionsBesidePills && optionsMenu)) && (
+            {(searchConfig || filterBuilder || filterBuilderPending || (!optionsBesidePills && optionsMenu)) && (
               <div className="flex min-w-0 flex-wrap items-start gap-2">
                 {searchConfig && (
                   <div data-testid="list-page-mobile-search-row" className="min-w-[8rem] flex-1">
@@ -504,7 +507,6 @@ export const ListPage: React.FC<ListPageProps> = ({
                     {renderFilterBuilder()}
                   </div>
                 )}
-                {renderGroupControl()}
                 {!optionsBesidePills && optionsMenu}
               </div>
             )}
