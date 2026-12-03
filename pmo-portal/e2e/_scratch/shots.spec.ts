@@ -2,6 +2,7 @@
 import { test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { login, waitForFonts } from '../helpers';
+import { overrideProfile } from '../support/profile-override';
 
 const MERIDIAN = '41000000-0000-0000-0000-000000000001';
 const OUT = process.env.SHOT_OUT ?? '/tmp/shots';
@@ -11,7 +12,7 @@ for (const [name, path] of [['tasks', 'tasks'], ['budget', 'budget'], ['procurem
   for (const lang of ['en', 'id'] as const) {
     test(`shot ${name} ${lang}`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      if (lang === 'id') await page.addInitScript(() => localStorage.setItem('i18nextLng', 'id'));
+      if (lang === 'id') await overrideProfile(page, { locale: 'id', number_locale: 'id-ID' });
       await login(page, 'pm@acme.test');
       await page.goto(`/projects/${MERIDIAN}/${path}`);
       await page.waitForTimeout(2500);
