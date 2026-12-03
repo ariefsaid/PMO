@@ -163,6 +163,9 @@ async function checkTabWork(
   options: { skipGoto?: boolean; withAxe?: boolean } = {},
 ) {
   await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.classList.toggle('dark', value === 'dark'); }, theme);
+  // The seed project has no work order: the SPK fold goal needs a real first record, so the list read
+  // answers the bounded current-contract fixture (nothing is written).
+  if (tab === 'orders') await stubProjectOrdersTable(page, MERIDIAN);
   if (!options.skipGoto) await page.goto(`${projectPath}/${tab}`);
   let work: Locator;
   if (tab === 'budget') {
@@ -488,24 +491,29 @@ const woBilling = (r: (typeof WO_ROWS)[number], invoiced: number, pending: numbe
 const WO_BILL = [woBilling(WO_ROWS[0], 60_000, 0, 0), woBilling(WO_ROWS[1], 0, 0, 0), woBilling(WO_ROWS[2], 0, 0, 0), woBilling(WO_ROWS[3], 0, 300_000, 0),
   woBilling(WO_ROWS[4], 300_000, 50_000, 100_000)];
 
-async function stubWorkOrders(page: Page, bahasa: boolean) {
-  await page.route('**/rest/v1/work_orders?**', (r) => (r.request().method() === 'GET' ? r.fulfill({ json: WO_ROWS }) : r.fallback()));
-  await page.route('**/rest/v1/work_order_billing?**', (r) => r.fulfill({ json: WO_BILL }));
+/** The current project_orders_table payload (rows with openTaskCount, areas, groups) for one project. */
+async function stubProjectOrdersTable(page: Page, projectId: string) {
   await page.route('**/rest/v1/rpc/project_orders_table', async (r) => {
     const args = r.request().postDataJSON() as { p_billing?: boolean; p_cost?: boolean };
     const rows = WO_ROWS.map((order) => {
       const billing = WO_BILL.find((entry) => entry.work_order_id === order.id)!;
       const orderNet = order.tax_treatment === 'inclusive' ? order.order_value - Number(order.tax_amount) : order.order_value;
       return {
-        id: order.id, wo_number: order.wo_number, title: order.title, status: order.status, project_id: WO_PID,
+        id: order.id, wo_number: order.wo_number, title: order.title, status: order.status, project_id: projectId,
         project_name: 'Layout project', end_date: order.end_date, disciplineIds: [], progress: null,
         billing: args.p_billing ? { currency: 'USD', invoiced: billing.invoiced, orderNet, complete: true } : null,
         cost: args.p_cost ? { currency: 'USD', direct: null, plan: null } : null,
-        openSteps: 0, late: 0,
+        openSteps: 0, late: 0, openTaskCount: 0,
       };
     });
-    await r.fulfill({ json: { rows, disciplines: [], costError: false } });
+    await r.fulfill({ json: { rows, disciplines: [], areas: [], groups: [], costError: false } });
   });
+}
+
+async function stubWorkOrders(page: Page, bahasa: boolean) {
+  await page.route('**/rest/v1/work_orders?**', (r) => (r.request().method() === 'GET' ? r.fulfill({ json: WO_ROWS }) : r.fallback()));
+  await page.route('**/rest/v1/work_order_billing?**', (r) => r.fulfill({ json: WO_BILL }));
+  await stubProjectOrdersTable(page, WO_PID);
   await page.route('**/rest/v1/external_domain_ownership?**', (r) =>
     r.fulfill({ json: [{ id: 'own-1', org_id: WO_ORG, external_tier: 'erpnext', domain: 'revenue' }] }));
   // The Invoice action needs a project client; the seed project has one, this only guarantees it on READ.
