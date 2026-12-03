@@ -22,20 +22,6 @@ import { useRoleOptions } from '@/src/hooks/useRoleOptions';
 import { deriveScopeProgress } from '@/src/lib/workOrderProgress';
 import { buildCostView } from '@/src/lib/workOrderCostView';
 import { formatNumberExact, formatTableMoney } from '@/src/lib/format';
-import { WorkOrderSupplyWarning } from '@/src/components/SupplyRiskWarning';
-import { ScopeSection } from './work-order-detail/ScopeSection';
-import { CostSection } from './work-order-detail/CostSection';
-import { DoneNotClaimedSection } from './work-order-detail/DoneNotClaimedSection';
-import { BillingSection } from './work-order-detail/BillingSection';
-import { PlanVsActualSection } from './work-order-detail/PlanVsActualSection';
-import { RevenuePlanGate } from './work-order-detail/RevenuePlanGate';
-import { PerformanceIndices } from './work-order-detail/PerformanceIndices';
-import { DailyTargetGate } from './work-order-detail/DailyTargetGate';
-import { DocumentsSection } from './work-order-detail/DocumentsSection';
-import { CloseoutSection } from './work-order-detail/CloseoutSection';
-import { MaterialCompletionLink } from './work-order-detail/MaterialCompletionLink';
-import { SiteReportsSection } from './work-order-detail/SiteReportsSection';
-import { MissingSection } from './work-order-detail/MissingSection';
 import { missingStepsFromSource } from '@/src/lib/workOrderMissing';
 import { useWorkOrderSteps } from '@/src/hooks/useBillingSteps';
 import { workOrderStepsQuery } from '@/src/lib/routeQueries/useBillingSteps';
@@ -43,29 +29,46 @@ import { costDisciplinesQuery, workOrderCostLinesQuery } from '@/src/lib/routeQu
 import { projectPlanVsActualQuery } from '@/src/lib/routeQueries/useWorkOrderPlanVsActual';
 import { workOrderBilledMonthsQuery, workOrderBillingQuery } from '@/src/lib/routeQueries/useWorkOrderBilling';
 import { useBuiltInRoleName } from '@/src/hooks/useOrgRoleNames';
-import { BillingStepsSection } from './work-order-detail/BillingStepsSection';
-import { SurveySection } from './work-order-detail/SurveySection';
-import { QuantityChangesSection } from './work-order-detail/QuantityChangesSection';
-import { SectionsSection } from './work-order-detail/SectionsSection';
-import { ConsumablePlanSection } from './work-order-detail/ConsumablePlanSection';
-import { InspectionsSection } from './work-order-detail/InspectionsSection';
-import { ClientMaterialSection } from './work-order-detail/ClientMaterialSection';
-import { SiteCheckpointFlag } from './work-order-detail/SiteCheckpointFlag';
-import { WorkOrderCheckpoints } from './work-order-detail/WorkOrderCheckpoints';
-import { SafetySection, SafetyTodayLink } from './work-order-detail/SafetySection';
-import { SiteLocationSection } from './work-order-detail/SiteLocationSection';
-import { ResponsiblePersonSection } from './work-order-detail/ResponsiblePersonSection';
 import { WorkOrderAheadBadge } from './project-detail/tabs/WorkOrderAheadBadge';
-import TasksTab from './project-detail/tabs/TasksTab';
-import { IncidentsList } from './incidents/IncidentsList';
 import { isMicrosoftFolder } from './project-detail/tabs/documentUtils';
-import { WorkOrderStockBalance } from './stock/WorkOrderStockBalance';
-import { WorkOrderCostVariations } from './project-detail/WorkOrderCostVariations';
-import { WorkOrderUsageWarningBanner } from './materialRequests/WorkOrderUsageWarningBanner';
-import { WorkOrderCrewLink } from './work-order-detail/WorkOrderCrewLink';
-import { WorkOrderChecksSection } from './work-order-detail/WorkOrderChecksSection';
 import { AreaHelpButton, AreaHelpProvider, AreaNotes } from './work-order-detail/AreaHelp';
 import { useWorkOrderDecision } from './work-order-detail/WorkOrderDecision';
+
+const WorkOrderSupplyWarning = React.lazy(() => import('@/src/components/SupplyRiskWarning').then((module) => ({ default: module.WorkOrderSupplyWarning })));
+const ScopeSection = React.lazy(() => import('./work-order-detail/ScopeSection').then((module) => ({ default: module.ScopeSection })));
+const SiteReportsSection = React.lazy(() => import('./work-order-detail/SiteReportsSection').then((module) => ({ default: module.SiteReportsSection })));
+const SectionsSection = React.lazy(() => import('./work-order-detail/SectionsSection').then((module) => ({ default: module.SectionsSection })));
+const SiteCheckpointFlag = React.lazy(() => import('./work-order-detail/SiteCheckpointFlag').then((module) => ({ default: module.SiteCheckpointFlag })));
+const WorkOrderCheckpoints = React.lazy(() => import('./work-order-detail/WorkOrderCheckpoints').then((module) => ({ default: module.WorkOrderCheckpoints })));
+const SiteLocationSection = React.lazy(() => import('./work-order-detail/SiteLocationSection').then((module) => ({ default: module.SiteLocationSection })));
+const ResponsiblePersonSection = React.lazy(() => import('./work-order-detail/ResponsiblePersonSection').then((module) => ({ default: module.ResponsiblePersonSection })));
+const WorkOrderCrewLink = React.lazy(() => import('./work-order-detail/WorkOrderCrewLink').then((module) => ({ default: module.WorkOrderCrewLink })));
+const WorkOrderChecksSection = React.lazy(() => import('./work-order-detail/WorkOrderChecksSection').then((module) => ({ default: module.WorkOrderChecksSection })));
+const SafetySection = React.lazy(() => import('./work-order-detail/SafetySection').then((module) => ({ default: module.SafetySection })));
+const SafetyTodayLink = React.lazy(() => import('./work-order-detail/SafetySection').then((module) => ({ default: module.SafetyTodayLink })));
+// Each path tab loads its own panels; the record header never waits for an inactive list.
+const CostSection = React.lazy(() => import('./work-order-detail/CostSection').then((module) => ({ default: module.CostSection })));
+const DoneNotClaimedSection = React.lazy(() => import('./work-order-detail/DoneNotClaimedSection').then((module) => ({ default: module.DoneNotClaimedSection })));
+const BillingSection = React.lazy(() => import('./work-order-detail/BillingSection').then((module) => ({ default: module.BillingSection })));
+const PlanVsActualSection = React.lazy(() => import('./work-order-detail/PlanVsActualSection').then((module) => ({ default: module.PlanVsActualSection })));
+const RevenuePlanGate = React.lazy(() => import('./work-order-detail/RevenuePlanGate').then((module) => ({ default: module.RevenuePlanGate })));
+const PerformanceIndices = React.lazy(() => import('./work-order-detail/PerformanceIndices').then((module) => ({ default: module.PerformanceIndices })));
+const DailyTargetGate = React.lazy(() => import('./work-order-detail/DailyTargetGate').then((module) => ({ default: module.DailyTargetGate })));
+const DocumentsSection = React.lazy(() => import('./work-order-detail/DocumentsSection').then((module) => ({ default: module.DocumentsSection })));
+const CloseoutSection = React.lazy(() => import('./work-order-detail/CloseoutSection').then((module) => ({ default: module.CloseoutSection })));
+const MaterialCompletionLink = React.lazy(() => import('./work-order-detail/MaterialCompletionLink').then((module) => ({ default: module.MaterialCompletionLink })));
+const MissingSection = React.lazy(() => import('./work-order-detail/MissingSection').then((module) => ({ default: module.MissingSection })));
+const BillingStepsSection = React.lazy(() => import('./work-order-detail/BillingStepsSection').then((module) => ({ default: module.BillingStepsSection })));
+const SurveySection = React.lazy(() => import('./work-order-detail/SurveySection').then((module) => ({ default: module.SurveySection })));
+const QuantityChangesSection = React.lazy(() => import('./work-order-detail/QuantityChangesSection').then((module) => ({ default: module.QuantityChangesSection })));
+const ConsumablePlanSection = React.lazy(() => import('./work-order-detail/ConsumablePlanSection').then((module) => ({ default: module.ConsumablePlanSection })));
+const InspectionsSection = React.lazy(() => import('./work-order-detail/InspectionsSection').then((module) => ({ default: module.InspectionsSection })));
+const ClientMaterialSection = React.lazy(() => import('./work-order-detail/ClientMaterialSection').then((module) => ({ default: module.ClientMaterialSection })));
+const IncidentsList = React.lazy(() => import('./incidents/IncidentsList').then((module) => ({ default: module.IncidentsList })));
+const WorkOrderStockBalance = React.lazy(() => import('./stock/WorkOrderStockBalance').then((module) => ({ default: module.WorkOrderStockBalance })));
+const WorkOrderCostVariations = React.lazy(() => import('./project-detail/WorkOrderCostVariations').then((module) => ({ default: module.WorkOrderCostVariations })));
+const WorkOrderUsageWarningBanner = React.lazy(() => import('./materialRequests/WorkOrderUsageWarningBanner').then((module) => ({ default: module.WorkOrderUsageWarningBanner })));
+const TasksTab = React.lazy(() => import('./project-detail/tabs/TasksTab'));
 
 /**
  * The page's areas, ordered by the question asked most (#1126, #3282): how far has it got, is it costing what we planned,
@@ -319,7 +322,7 @@ const WorkOrderDetail: React.FC = () => {
           { label: row.wo_number ?? row.title },
         ]}
         header={header}
-        beforeTabs={recordBand}
+        beforeTabs={<React.Suspense fallback={<ListState variant="loading" testId="wo-band-loading" />}>{recordBand}</React.Suspense>}
         back={{ label: backLabel, onBack: goBack }}
         items={tabItems}
         value={area}
@@ -338,6 +341,7 @@ const WorkOrderDetail: React.FC = () => {
           <AreaNotes notes={notes} />
           <AreaHelpButton subject={areaLabels[area]} entries={help} />
         </div>
+        <React.Suspense fallback={<ListState variant="loading" testId="wo-area-loading" />}>
         <RecordStack className="[&>[data-near-viewport=seen]:empty]:hidden">
           {area === 'scope' && <>
             <SiteCheckpointFlag workOrderId={row.id} />
@@ -443,6 +447,7 @@ const WorkOrderDetail: React.FC = () => {
             <TasksTab projectId={row.project_id} projectName={project?.name ?? ''} workOrderId={row.id} />
           )}
         </RecordStack>
+        </React.Suspense>
       </div>
       </RecordShell>
       </>)}</AreaHelpProvider>

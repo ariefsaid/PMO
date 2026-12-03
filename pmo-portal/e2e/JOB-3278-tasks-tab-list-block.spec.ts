@@ -35,7 +35,7 @@ const control = (page: Page, name: string) =>
 async function addFilterChip(page: Page, chip: RegExp, value: string) {
   await page.getByRole('button', { name: /add filter/i }).first().click();
   await page.getByRole('menuitem', { name: chip }).or(page.getByRole('option', { name: chip })).first().click();
-  await page.getByRole('combobox', { name: chip }).click();
+  await page.getByRole('option', { name: 'is', exact: true }).click();
   await page.getByRole('option', { name: value, exact: true }).last().click();
 }
 

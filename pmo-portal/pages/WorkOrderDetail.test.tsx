@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -64,8 +64,9 @@ vi.mock('./work-order-detail/ConsumablePlanSection', () => ({
 vi.mock('./stock/WorkOrderStockBalance', () => ({ WorkOrderStockBalance: (p: { workOrderId: string; currency: string }) => <div data-testid="wo-stock-stub">{`${p.workOrderId}|${p.currency}`}</div> }));
 vi.mock('./work-order-detail/InspectionsSection', () => ({ InspectionsSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="inspections-section">{workOrderId}</div> }));
 vi.mock('./work-order-detail/ResponsiblePersonSection', () => ({ ResponsiblePersonSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="responsible-person-stub">{workOrderId}</div> }));
-vi.mock('./project-detail/tabs/TasksTab', () => ({ default: (p: { projectId: string; workOrderId?: string }) => <div data-testid="wo-tasks-tab-stub">{`${p.projectId}|${p.workOrderId ?? ''}`}</div> }));
-vi.mock('./incidents/IncidentsList', () => ({ IncidentsList: (p: { scope?: { projectId?: string; workOrderId?: string }; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.scope?.projectId ?? ''}|${p.scope?.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }));
+const listModuleLoads = vi.hoisted(() => [] as string[]);
+vi.mock('./project-detail/tabs/TasksTab', () => { listModuleLoads.push('tasks'); return ({ default: (p: { projectId: string; workOrderId?: string }) => <div data-testid="wo-tasks-tab-stub">{`${p.projectId}|${p.workOrderId ?? ''}`}</div> }); });
+vi.mock('./incidents/IncidentsList', () => { listModuleLoads.push('issues'); return ({ IncidentsList: (p: { scope?: { projectId?: string; workOrderId?: string }; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.scope?.projectId ?? ''}|${p.scope?.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }); });
 
 vi.mock('./work-order-detail/ClientMaterialSection', () => ({
   ClientMaterialSection: (p: { workOrderId: string; allocationOptions: Array<{ value: string; label: string }> }) =>
@@ -110,7 +111,9 @@ const WO = {
 };
 const ln = (source: string, id: string, disciplineId: string | null) => ({ source, recordId: id, projectId: 'p1', workOrderId: 'w1', disciplineId, occurredOn: '2026-02-01', reference: id, quantity: null, quantityUnit: null });
 /** Opens the page at a full router entry (path, query, or legacy hash). */
-const renderEntry = (entry: string) => render(
+const waitForPanel = () => waitFor(() => expect(screen.queryAllByTestId(/^wo-(area|band)-loading$/)).toHaveLength(0), { timeout: 10_000 });
+const renderEntry = async (entry: string) => {
+  const view = render(
   <QueryClientProvider client={makeTestQueryClient()}>
     <ToastProvider>
       <MemoryRouter initialEntries={[entry]}>
@@ -121,11 +124,18 @@ const renderEntry = (entry: string) => render(
       </MemoryRouter>
     </ToastProvider>
   </QueryClientProvider>,
-);
+  );
+  await waitForPanel();
+  return view;
+};
 /** Opens the page, or one of its areas by its path segment (`/work-orders/w1/cost`). */
 const renderPage = (area?: string) => renderEntry(`/work-orders/w1${area ? `/${area}` : ''}`);
 /** A person opens an area by its tab. */
-const openArea = (name: RegExp) => userEvent.click(screen.getByRole('tab', { name }));
+const openArea = async (name: RegExp) => {
+  await act(async () => { await userEvent.click(screen.getByRole('tab', { name })); });
+  await waitFor(() => expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'), { timeout: 10_000 });
+  await waitForPanel();
+};
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -152,18 +162,23 @@ beforeEach(async () => {
 });
 
 describe('WorkOrderDetail', () => {
+  it('does not load the issue and task list modules when opening scope', async () => {
+    await renderPage();
+    expect(listModuleLoads).not.toContain('issues');
+    expect(listModuleLoads).not.toContain('tasks');
+  });
   it('retries the shared scope read once, alongside acceptances', async () => {
     const allocations = q(undefined, { isError: true });
     const boq = q(undefined, { isError: true });
     const acceptances = q(undefined, { isError: true });
     h.alloc = allocations; h.boq = boq; h.basts = acceptances;
-    renderPage();
+    await renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(allocations.refetch).toHaveBeenCalledTimes(1);
     expect(boq.refetch).not.toHaveBeenCalled();
     expect(acceptances.refetch).toHaveBeenCalledTimes(1);
   });
-  it('starts each lower section read only when its section is shown', () => {
+  it('starts each lower section read only when its section is shown', async () => {
     const observers: Array<() => void> = [];
     const margins: string[] = [];
     class Observer {
@@ -175,7 +190,7 @@ describe('WorkOrderDetail', () => {
     }
     vi.stubGlobal('IntersectionObserver', Observer);
     try {
-      renderPage();
+      await renderPage();
       expect(screen.queryByTestId('sections-stub')).not.toBeInTheDocument();
       expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
       expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
@@ -230,9 +245,9 @@ describe('WorkOrderDetail', () => {
   });
 
 
-  it('#2895 the reads that need only the route id start together with the record read, not after it', () => {
+  it('#2895 the reads that need only the route id start together with the record read, not after it', async () => {
     h.wo = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
-    renderPage();
+    await renderPage();
     // the record is still loading — the page shows its loading shell and no header yet
     expect(screen.queryByTestId('wo-order-value')).toBeNull();
     // every read keyed by the work-order id is already in flight with that id
@@ -249,7 +264,7 @@ describe('WorkOrderDetail', () => {
   });
 
   it('#3079 first load reads only what the first tab shows; the others wait for their tab', async () => {
-    renderPage();
+    await renderPage();
     // Scope tab: the record, its lines and scope figures, the open counts on the tab strip. Nothing from the other tabs.
     expect(h.on).toEqual({ steps: false, claimDocs: false, billing: false, billedMonths: false, docs: false, costLines: false, disciplines: false, pva: false });
   });
@@ -259,24 +274,24 @@ describe('WorkOrderDetail', () => {
     ['Inspections and close-out', { steps: true }],
     ['Documents and safety', { claimDocs: true, docs: true }],
   ])('#3079 opening %s starts exactly its own reads', async (name, expected) => {
-    renderPage();
+    await renderPage();
     await openArea(new RegExp(`^${name}`));
     const on = Object.entries(h.on).filter(([, v]) => v).map(([k]) => k).sort();
     expect(on).toEqual(Object.keys(expected).sort());
   });
-  it('#3079 a deep link to a tab reads only that tab, and the first tab then reads nothing extra', () => {
-    renderPage('cost');
+  it('#3079 a deep link to a tab reads only that tab, and the first tab then reads nothing extra', async () => {
+    await renderPage('cost');
     expect(Object.entries(h.on).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(['costLines', 'disciplines', 'pva']);
   });
-  it('#3249 the tab count costs the first load no list read, and the scope header figure is still drawn', () => {
-    renderPage();
+  it('#3249 the tab count costs the first load no list read, and the scope header figure is still drawn', async () => {
+    await renderPage();
     expect(h.reads.issues).toEqual([]);
     expect(h.reads.tasks).toEqual([]);
     expect(screen.getByTestId('wo-complete')).toBeTruthy();
   });
 
   it('#3249 opening the Issues tab shows its own scoped list, and the Tasks tab its own', async () => {
-    renderPage();
+    await renderPage();
     await openArea(/^Issues/);
     expect(screen.getByTestId('wo-issues-tab-stub')).toBeTruthy();
     await openArea(/^Tasks/);
@@ -296,7 +311,7 @@ describe('WorkOrderDetail', () => {
     } finally { h.orgId = undefined; }
   });
   it('#1126/#3282 one area shows at a time; a tab opens another and the path segment keeps it for Back and sharing', async () => {
-    renderPage();
+    await renderPage();
     expect(screen.getByRole('tab', { name: /Site and scope/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('scope-pct-b1')).toBeTruthy();
     expect(screen.queryByTestId('billing-invoiced')).toBeNull();
@@ -305,34 +320,35 @@ describe('WorkOrderDetail', () => {
     expect(screen.queryByTestId('scope-pct-b1')).toBeNull();
     expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/billing');
   });
-  it('#3282 redirects legacy #wo-<area> hash links and aliases to canonical path segments while keeping query params', () => {
-    const r1 = renderEntry('/work-orders/w1?section=s1#wo-material');
+  it('#3282 redirects legacy #wo-<area> hash links and aliases to canonical path segments while keeping query params', async () => {
+    const r1 = await renderEntry('/work-orders/w1?section=s1#wo-material');
     h.stock = true;
     r1.unmount();
-    const r2 = renderEntry('/work-orders/w1?section=s1#wo-material');
+    const r2 = await renderEntry('/work-orders/w1?section=s1#wo-material');
     expect(screen.getByRole('tab', { name: /^Materials/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/material?section=s1');
     r2.unmount();
 
-    const r3 = renderEntry('/work-orders/w1#wo-closeout');
+    const r3 = await renderEntry('/work-orders/w1#wo-closeout');
     expect(screen.getByRole('tab', { name: /Inspections and close-out/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('inspections-section')).toBeTruthy();
     expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/checks');
     r3.unmount();
 
-    renderEntry('/work-orders/w1/inspections');
+    await renderEntry('/work-orders/w1/inspections');
     expect(screen.getByRole('tab', { name: /Inspections and close-out/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/checks');
   });
-  it('#3282 splits Issues and Tasks into separate tabs, each with its own count', () => {
+  it('#3282 splits Issues and Tasks into separate tabs, each with its own count', async () => {
     h.wo = q({ ...WO, counts: { openTasks: 2, openIssues: 1, materialAlerts: 0 } });
-    renderPage();
+    await renderPage();
     expect(screen.getByRole('tab', { name: /^Issues 1$/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^Tasks 2$/ })).toBeTruthy();
   });
-  it('#3282 reads the record through the shared record shell: its trail, its sections and the phone back bar', () => {
-    h.project = q({ id: 'p1', name: 'Harbour', client: null, project_manager_id: null });
-    renderPage();
+  it('#3282 reads the record through the shared record shell: its trail, its sections and the phone back bar', async () => {
+    // The record query embeds projects(id, name, ...); the trail reads that project.
+    h.wo = q({ ...WO, project: { ...WO.project, name: 'Harbour' } });
+    await renderPage();
     expect(screen.getByTestId('record-shell')).toBeTruthy();
     const trail = screen.getByRole('navigation', { name: 'Record trail' });
     expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
@@ -341,14 +357,14 @@ describe('WorkOrderDetail', () => {
     expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('wo-area-select')).toBeTruthy();
   });
-  it('#3282 places ResponsiblePersonSection in the Scope tab', () => {
-    renderPage();
+  it('#3282 places ResponsiblePersonSection in the Scope tab', async () => {
+    await renderPage();
     expect(screen.getByTestId('responsible-person-stub').textContent).toBe('w1');
   });
-  it('#1126 the Issues and Tasks tabs say how many are open before they are opened, from the record read (#3249)', () => {
+  it('#1126 the Issues and Tasks tabs say how many are open before they are opened, from the record read (#3249)', async () => {
     // Neither list has been read: the count rides the record read, so each tab counts before its list lands.
     h.wo = q({ ...WO, counts: { openTasks: 3, openIssues: 1, materialAlerts: 0 } });
-    renderPage();
+    await renderPage();
     expect(screen.getByRole('tab', { name: /^Issues 1$/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^Tasks 3$/ })).toBeTruthy();
     expect(h.reads.tasks).toEqual([]);
@@ -393,30 +409,30 @@ describe('WorkOrderDetail', () => {
       client.clear();
     }
   });
-  it('AC-WOS-001 places the sections block for this work order', () => {
-    renderPage();
+  it('AC-WOS-001 places the sections block for this work order', async () => {
+    await renderPage();
     expect(screen.getByTestId('sections-stub').textContent).toBe('w1');
   });
-  it('FR-CUS-014 the consumable plan section is mounted for a stock-enabled organisation, with the work order\'s PROJECT as the permission record', () => {
+  it('FR-CUS-014 the consumable plan section is mounted for a stock-enabled organisation, with the work order\'s PROJECT as the permission record', async () => {
     h.stock = true;
-    renderPage('material');
+    await renderPage('material');
     expect(screen.getByTestId('consumable-plan-stub').textContent).toBe('w1|Issued|pm-1');
   });
-  it('#2885 the work order page shows the stock held for this work order when the stock module is on, so stock roles need no Contract area', () => {
+  it('#2885 the work order page shows the stock held for this work order when the stock module is on, so stock roles need no Contract area', async () => {
     h.stock = true;
-    renderPage('material');
+    await renderPage('material');
     expect(screen.getByTestId('wo-stock-stub').textContent).toMatch(/^w1\|/);
   });
-  it('#2885 and no stock panel when the stock module is off', () => {
-    renderPage('material');
+  it('#2885 and no stock panel when the stock module is off', async () => {
+    await renderPage('material');
     expect(screen.queryByTestId('wo-stock-stub')).toBeNull();
   });
-  it('FR-CUS-014 and is absent when the stock module is off', () => {
-    renderPage('material');
+  it('FR-CUS-014 and is absent when the stock module is off', async () => {
+    await renderPage('material');
     expect(screen.queryByTestId('consumable-plan-stub')).toBeNull();
   });
-  it('FR-TPI-017 carries the third-party inspections section for this work order', () => {
-    renderPage('checks');
+  it('FR-TPI-017 carries the third-party inspections section for this work order', async () => {
+    await renderPage('checks');
     expect(screen.getByTestId('inspections-section').textContent).toBe('w1');
   });
   it('PU16 a posted stock issue says it is not part of project cost, and a transfer that it is still on hand, never "Not yet costed"', async () => {
@@ -425,7 +441,7 @@ describe('WorkOrderDetail', () => {
     const stockLine = (recordId: string, reason: string) => ({ source: 'stock_document', recordId, projectId: 'p1', workOrderId: 'w1', disciplineId: null, occurredOn: null, reference: null, currency: null, amount: null, reason, quantity: null, quantityUnit: null, personId: null });
     h.pva = { isPending: false, isError: false, refetch: () => undefined,
       data: { workOrders: [], plans: [], split: null, rollup: rollupProject({ workOrders: [], lines: [], plans: [], split: null, restricted: false } as never), costLines: [stockLine('iss1', 'outside-basis'), stockLine('trf1', 'transfer'), stockLine('drf1', 'not-posted')] } };
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByTestId('cost-line-iss1')).toHaveTextContent('Not part of project actuals');
     expect(screen.getByTestId('cost-line-trf1')).toHaveTextContent('Moved to site, still on hand');
     expect(screen.getByTestId('cost-line-drf1')).toHaveTextContent('Not posted or approved yet');
@@ -437,163 +453,163 @@ describe('WorkOrderDetail', () => {
     const line = { source: 'vendor_bill', recordId: 'r1', projectId: 'p1', workOrderId: 'w1', disciplineId: null, occurredOn: null, reference: null, currency: 'IDR', amount: '300.00', reason: 'counted', quantity: null, quantityUnit: null, personId: null };
     h.pva = { isPending: false, isError: false, refetch: () => undefined,
       data: { workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines: [line], plans: [], split: null, restricted: false } as never) } };
-    const { unmount } = renderPage('cost');
+    const { unmount } = await renderPage('cost');
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toMatch(/300/);
     unmount();
     h.canBilling = false;
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.queryByTestId('wo-page-pva')).toBeNull();
   });
-  it('AC-WORP-001 shows number, title, status, project and order value', () => {
-    renderPage();
+  it('AC-WORP-001 shows number, title, status, project and order value', async () => {
+    await renderPage();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('WO-0007');
     expect(screen.getByText('Pump install')).toBeTruthy();
     // The project is reachable from the record: its trail crumb and the header's project stat both link it.
     expect(screen.getAllByText('Plant A').map((el) => el.closest('a')?.getAttribute('href'))).toContain('/projects/p1');
     expect(screen.getByTestId('wo-order-value').textContent).toMatch(/1\.500\.000|1,500,000/);
   });
-  it('FR-CSR-018 mounts the Client material section for this work order, with its allocation rows as options, only for a role that may view it', () => {
-    const { unmount } = renderPage('material');
+  it('FR-CSR-018 mounts the Client material section for this work order, with its allocation rows as options, only for a role that may view it', async () => {
+    const { unmount } = await renderPage('material');
     expect(screen.getByTestId('client-material-stub').getAttribute('data-wo')).toBe('w1');
     expect(screen.getByTestId('client-material-stub').textContent).toBe('A1 · Pipe');
     unmount();
     h.canBilling = false;
-    renderPage('material');
+    await renderPage('material');
     expect(screen.queryByTestId('client-material-stub')).toBeNull();
   });
-  it('AC-WOC-003 a Draft shows its checks before issue; an issued work order does not', () => {
-    const { unmount } = renderPage();
+  it('AC-WOC-003 a Draft shows its checks before issue; an issued work order does not', async () => {
+    const { unmount } = await renderPage();
     expect(screen.queryByTestId('wo-checks-stub')).toBeNull();
     unmount();
     h.wo = q({ ...WO, wo_number: null, status: 'Draft' });
-    renderPage();
+    await renderPage();
     expect(screen.getByTestId('wo-checks-stub').textContent).toBe('w1');
   });
-  it('AC-WOC-002 a cancelled work order stays readable with the reason it was cancelled', () => {
+  it('AC-WOC-002 a cancelled work order stays readable with the reason it was cancelled', async () => {
     h.wo = q({ ...WO, status: 'Cancelled', cancel_reason: 'Client withdrew the order' });
-    renderPage();
+    await renderPage();
     expect(screen.getByTestId('wo-cancel-reason').textContent).toBe('Cancelled because: Client withdrew the order');
     expect(screen.getByText('Pump install')).toBeTruthy();
   });
-  it('AC-WORP-001 a Draft shows "not yet numbered"', () => {
+  it('AC-WORP-001 a Draft shows "not yet numbered"', async () => {
     h.wo = q({ ...WO, wo_number: null, status: 'Draft' });
-    renderPage();
+    await renderPage();
     expect(screen.getByText('Not yet numbered')).toBeTruthy();
   });
-  it('AC-WORP-002 an unreadable id shows not-found, same as a random id', () => {
+  it('AC-WORP-002 an unreadable id shows not-found, same as a random id', async () => {
     h.wo = q(null);
-    renderPage();
+    await renderPage();
     expect(screen.getByText('Work order not found')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Work orders/i })).toBeVisible();
   });
-  it('AC-WORP-005 scope shows accepted quantity and percent from confirmed acceptances of THIS work order', () => {
-    renderPage();
+  it('AC-WORP-005 scope shows accepted quantity and percent from confirmed acceptances of THIS work order', async () => {
+    await renderPage();
     expect(screen.getByTestId('scope-pct-b1').textContent).toBe('50%');
   });
-  it('#1126 the header says how far the work order has got, value-weighted over its contract lines', () => {
-    renderPage();
+  it('#1126 the header says how far the work order has got, value-weighted over its contract lines', async () => {
+    await renderPage();
     expect(within(screen.getByTestId('record-header')).getByTestId('wo-complete').textContent).toBe('50%');
   });
-  it('AC-WORP-006 costs group by source and discipline with No discipline for the unlabelled record', () => {
-    renderPage('cost');
+  it('AC-WORP-006 costs group by source and discipline with No discipline for the unlabelled record', async () => {
+    await renderPage('cost');
     const po = screen.getByTestId('cost-group-purchase_order');
     expect(within(po).getByText('Mechanical')).toBeTruthy();
     expect(within(po).getByText('No discipline')).toBeTruthy();
     expect(within(po).getByTestId('cost-total-purchase_order')).toBeTruthy();
     expect(screen.queryByTestId('cost-group-vendor_bill')).toBeNull();
   });
-  it('links a purchase cost to its resolved source record', () => {
+  it('links a purchase cost to its resolved source record', async () => {
     h.links = q({ 'purchase_order:po1': '/procurement/purchase-1/timeline#cost-po1' });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByRole('link', { name: 'po1' }).getAttribute('href')).toBe('/procurement/purchase-1/timeline#cost-po1');
   });
-  it('does not link stock costs until the work-order cost build is ready', () => {
+  it('does not link stock costs until the work-order cost build is ready', async () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)] });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.queryByRole('link', { name: 'stock1' })).toBeNull();
     expect(screen.getByText('Line amount not shown')).toBeTruthy();
   });
-  it('M6 a costed stock issue and timesheet line show their amount, never "Not yet costed"', () => {
+  it('M6 a costed stock issue and timesheet line show their amount, never "Not yet costed"', async () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)], timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({ stock_document: { stock1: { amount: 1200, currency: 'USD' } }, timesheet_entry: { hour1: { amount: 495, currency: 'USD' } } });
-    renderPage('cost');
+    await renderPage('cost');
     expect(within(screen.getByTestId('cost-line-stock1')).getByText('$1,200')).toBeTruthy();
     expect(within(screen.getByTestId('cost-line-hour1')).getByText('$495')).toBeTruthy();
     expect(screen.queryByText('Not yet costed')).toBeNull();
     expect(screen.queryByText('Line amount not shown')).toBeNull();
 
   });
-  it('identifies a timesheet by person and week, and uses the standard whole-unit money display', () => {
+  it('identifies a timesheet by person and week, and uses the standard whole-unit money display', async () => {
     h.lines = q({ timesheet_entry: [{ ...ln('timesheet_entry', 'hour1', null), reference: null }], purchase_order: [ln('purchase_order', 'po1', 'd1')] });
     h.labels = q({ hour1: { person: 'Morgan Lee', weekStart: '2026-10-26' } });
     h.money = q({ purchase_order: { po1: { amount: 45000, currency: 'USD' } } });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByTestId('cost-line-hour1').textContent).toMatch(/Morgan Lee.*26 Oct/);
     expect(within(screen.getByTestId('cost-line-hour1')).queryByRole('link')).toBeNull();
     expect(screen.getByTestId('cost-total-purchase_order').textContent).toBe('$45,000');
   });
-  it('uses a readable fallback when the timesheet identity is unavailable', () => {
+  it('uses a readable fallback when the timesheet identity is unavailable', async () => {
     h.lines = q({ timesheet_entry: [{ ...ln('timesheet_entry', 'hour1', null), reference: null }] });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByTestId('cost-line-hour1').textContent).toContain('Timesheet');
     expect(screen.getByTestId('cost-line-hour1').textContent).not.toContain('hour1');
   });
-  it('names an approved no-login attendance day as attendance, never by its id, and does not call its amount unavailable', () => {
+  it('names an approved no-login attendance day as attendance, never by its id, and does not call its amount unavailable', async () => {
     h.lines = q({ attendance_day: [{ ...ln('attendance_day', 'att1', null), reference: null, quantity: 8, quantityUnit: 'hours' }] });
     h.money = q({});
-    renderPage('cost');
+    await renderPage('cost');
     const line = screen.getByTestId('cost-line-att1');
     expect(line.textContent).toContain('Attendance');
     expect(line.textContent).not.toContain('att1');
     expect(within(screen.getByTestId('cost-group-attendance_day')).queryByText('Amount unavailable')).toBeNull();
   });
-  it('explains when costs have no available amount', () => {
+  it('explains when costs have no available amount', async () => {
     h.lines = q({ timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({});
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByText('Line amount not shown')).toBeTruthy();
   });
   it('#1126 a cost record whose name is its code reads once, and its hours read in the reader\'s language', async () => {
     h.lines = q({ equipment_usage: [{ ...ln('equipment_usage', 'eq1', null), reference: 'CR-1 · CR-1', quantity: 7.5, quantityUnit: 'hours' }] });
     h.money = q({ equipment_usage: { eq1: { amount: 100, currency: 'IDR' } } });
-    renderPage('cost');
+    await renderPage('cost');
     const line = screen.getByTestId('cost-line-eq1');
     expect(line.textContent).toContain('CR-1');
     expect(line.textContent).not.toContain('CR-1 · CR-1');
     expect(within(line).getByText('7.5 hours')).toBeTruthy();
   });
-  it('AC-WORP-007 a caller who cannot read purchase money sees records with no total and a restricted note', () => {
+  it('AC-WORP-007 a caller who cannot read purchase money sees records with no total and a restricted note', async () => {
     h.money = q({ purchase_order: null });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByTestId('cost-restricted-purchase_order')).toBeTruthy();
     expect(screen.queryByTestId('cost-total-purchase_order')).toBeNull();
     expect(screen.getByTestId('cost-line-po1')).toBeTruthy();
   });
-  it('AC-WORP-008 billing figures are the shipped work_order_billing row, and the acceptance list is this work order only', () => {
-    renderPage('billing');
+  it('AC-WORP-008 billing figures are the shipped work_order_billing row, and the acceptance list is this work order only', async () => {
+    await renderPage('billing');
     expect(screen.getByTestId('billing-invoiced').textContent).toMatch(/10/);
     expect(screen.getByTestId('billing-remaining').textContent).toMatch(/40/);
     expect(screen.getByTestId('acceptance-a1')).toBeTruthy();
     expect(screen.queryByTestId('acceptance-a2')).toBeNull();
   });
-  it('does not claim that pending issue and task integrations are empty', () => {
-    renderPage('issues');
+  it('does not claim that pending issue and task integrations are empty', async () => {
+    await renderPage('issues');
     expect(screen.queryByTestId('wo-issues-empty')).toBeNull();
     expect(screen.queryByTestId('wo-tasks-empty')).toBeNull();
   });
   it('opens a linked file in the document viewer', async () => {
     h.docs = q([{ id: 'd1', title: 'BAST scan', file_path: 'file.pdf', status: 'Draft' }]);
-    renderPage('documents');
+    await renderPage('documents');
     await userEvent.click(screen.getByRole('button', { name: 'BAST scan' }));
     expect(viewerOpen).toHaveBeenCalledWith(expect.objectContaining({ name: 'BAST scan' }));
   });
-  it('includes documents attached to the work order through time and materials sign-off', () => {
+  it('includes documents attached to the work order through time and materials sign-off', async () => {
     h.claimDocs = q(['d2']);
-    renderPage('documents');
+    await renderPage('documents');
     expect(within(screen.getByTestId('wo-documents')).getByText('Unrelated')).toBeTruthy();
   });
-  it('lists only the documents this work order points to', () => {
-    renderPage('documents');
+  it('lists only the documents this work order points to', async () => {
+    await renderPage('documents');
     const docs = screen.getByTestId('wo-documents');
     expect(within(docs).getByText('BAST scan')).toBeTruthy();
     expect(within(docs).queryByText('Unrelated')).toBeNull();
@@ -601,7 +617,7 @@ describe('WorkOrderDetail', () => {
   it('does not report zero progress or no documents when acceptances fail, and retries the failed read', async () => {
     const refetch = vi.fn();
     h.basts = q(undefined, { isError: true, refetch });
-    renderPage();
+    await renderPage();
     expect(screen.queryByTestId('scope-pct-b1')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
@@ -612,7 +628,7 @@ describe('WorkOrderDetail', () => {
   it('reports and retries a failed cost money read instead of silently omitting totals', async () => {
     const refetch = vi.fn();
     h.money = q(undefined, { isError: true, refetch });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByText("Couldn't load the costs")).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
@@ -620,7 +636,7 @@ describe('WorkOrderDetail', () => {
   it('AC-WORP-009 one failing section shows its own error with retry; the rest render', async () => {
     const refetch = vi.fn();
     h.lines = q(undefined, { isError: true, refetch });
-    renderPage('cost');
+    await renderPage('cost');
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
     await openArea(/Site and scope/);
@@ -628,26 +644,26 @@ describe('WorkOrderDetail', () => {
     await openArea(/^Billing/);
     expect(screen.getByTestId('billing-invoiced')).toBeTruthy();
   });
-  it('hides billing figures for a caller who may not see billing, still listing acceptances', () => {
+  it('hides billing figures for a caller who may not see billing, still listing acceptances', async () => {
     h.canBilling = false;
-    renderPage('billing');
+    await renderPage('billing');
     expect(screen.queryByTestId('billing-invoiced')).toBeNull();
     expect(screen.getByTestId('acceptance-a1')).toBeTruthy();
   });
-  it('links an empty scope to the project work orders area', () => {
+  it('links an empty scope to the project work orders area', async () => {
     h.alloc = q([]);
-    renderPage();
+    await renderPage();
     expect(screen.getByRole('link', { name: 'Allocate lines on the project' }).getAttribute('href')).toBe('/projects/p1/orders?wo=w1');
   });
   it('keeps cost variations and usage warnings reachable from the work order detail areas', async () => {
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByTestId('wo-cost-variations-stub')).toHaveTextContent('w1');
     await openArea(/Materials/);
     expect(screen.getByTestId('wo-usage-warning-stub')).toHaveTextContent('w1');
   });
   it('FR-WORP-027 empty sections say so, never blank', async () => {
     h.alloc = q([]); h.lines = q({}); h.basts = q([]);
-    renderPage();
+    await renderPage();
     expect(screen.getByText(/No contract lines are allocated/)).toBeTruthy();
     await openArea(/Cost and plan/);
     expect(screen.getByText(/No costs are visible to you/)).toBeTruthy();
@@ -656,7 +672,7 @@ describe('WorkOrderDetail', () => {
     await openArea(/Documents and safety/);
     expect(screen.getByText(/No visible documents are linked/)).toBeTruthy();
   });
-  it('AC-WORP-011 the Bahasa Indonesia catalogue has every English key, translated', () => {
+  it('AC-WORP-011 the Bahasa Indonesia catalogue has every English key, translated', async () => {
     const read = (l: string) => JSON.parse(readFileSync(join(process.cwd(), `public/locales/${l}/workOrders.json`), 'utf8'));
     const flat = (o: Record<string, unknown>, pre = ''): Record<string, string> =>
       Object.entries(o).reduce((acc, [k, v]) => (typeof v === 'object' && v ? { ...acc, ...flat(v as Record<string, unknown>, `${pre}${k}.`) } : { ...acc, [`${pre}${k}`]: String(v) }), {});
@@ -667,74 +683,74 @@ describe('WorkOrderDetail', () => {
     expect(Object.keys(en).filter((k) => /[a-z]{4,}/i.test(en[k].replace(/\{\{.*?\}\}/g, '')) && en[k] === id[k])).toEqual([]);
   });
   // #3282: Issues and Tasks tabs render the full scoped lists (IncidentsList and TasksTab).
-  it('#3282 Issues tab renders the scoped IncidentsList and hides the tab when the incidents module is off', () => {
-    const { unmount } = renderPage('issues');
+  it('#3282 Issues tab renders the scoped IncidentsList and hides the tab when the incidents module is off', async () => {
+    const { unmount } = await renderPage('issues');
     expect(screen.getByTestId('wo-issues-tab-stub').textContent).toBe('p1|w1|true');
     unmount();
     h.issuesOn = false;
-    renderPage('issues');
+    await renderPage('issues');
     expect(screen.queryByRole('tab', { name: /^Issues/ })).toBeNull();
     expect(screen.queryByTestId('wo-issues-tab-stub')).toBeNull();
   });
 
-  it('#3282 Tasks tab renders the full TasksTab scoped to this work order', () => {
-    renderPage('tasks');
+  it('#3282 Tasks tab renders the full TasksTab scoped to this work order', async () => {
+    await renderPage('tasks');
     expect(screen.getByTestId('wo-tasks-tab-stub').textContent).toBe('p1|w1');
   });
 
   // #1122 Waiting 3: a Draft work order names the people it is assigned to for the issue step, not a static role list.
   describe('who a Draft is assigned to (AC-WAIT-070/073)', () => {
-    it('reads the issue route only while the work order is a priced Draft with a recorded author', () => {
-      renderPage();
+    it('reads the issue route only while the work order is a priced Draft with a recorded author', async () => {
+      await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
-      renderPage();
+      await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', true]);
       h.wo = q({ ...WO, status: 'Draft', order_value: 0, order_value_set_by: 'u-price' });
-      renderPage();
+      await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: null });
-      renderPage();
+      await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
     });
 
-    it('names the actual people and their actual roles', () => {
+    it('names the actual people and their actual roles', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.data = {
         approvers: [{ id: 'u-fin', name: 'Ani Finance', role: 'Finance' }, { id: 'u-pm', name: 'Budi PM', role: 'Project Manager' }],
         routeKind: 'work_order_issue',
       };
-      renderPage();
+      await renderPage();
       expect(screen.getByTestId('wo-issue-waiting').textContent).toBe('Waiting for Ani Finance or Budi PM, Finance or Project Manager');
     });
 
-    it('says nothing rather than inventing a name when the database names nobody', () => {
+    it('says nothing rather than inventing a name when the database names nobody', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.data = { approvers: [], routeKind: 'work_order_issue' };
-      renderPage();
+      await renderPage();
       expect(screen.queryByTestId('wo-issue-waiting')).toBeNull();
     });
 
     it('offers a retry when the route could not be read, and adds nothing while it is pending', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.isPending = true;
-      const view = renderPage();
+      const view = await renderPage();
       expect(screen.queryByTestId('wo-issue-waiting')).toBeNull();
       view.unmount();
       issueWaiting.isPending = false; issueWaiting.isError = true;
-      renderPage();
+      await renderPage();
       await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
       expect(issueWaiting.refetch).toHaveBeenCalled();
     });
   });
 
-  it('TC-PA-13 shows direct work-order documents and isolates the work-order folder root from the list', () => {
+  it('TC-PA-13 shows direct work-order documents and isolates the work-order folder root from the list', async () => {
     h.docs = q([
       { id: 'd-folder', title: 'WO-0007 Pump install', work_order_id: 'w1', source: 'onedrive', ms_item_kind: 'folder', ms_drive_id: 'drv', ms_item_id: 'it', ms_web_url: 'https://contoso.sharepoint.com/wo' },
       { id: 'd-direct', title: 'Site inspection', work_order_id: 'w1', source: null, file_path: null, status: 'Draft' },
       { id: 'd-other', title: 'Other work order doc', work_order_id: 'w-other', source: null, file_path: null, status: 'Draft' },
     ]);
-    renderPage('documents');
+    await renderPage('documents');
     expect(screen.getByTestId('wo-folder-stub').textContent).toBe('d-folder');
     const docs = screen.getByTestId('wo-documents');
     expect(within(docs).getByText('Site inspection')).toBeTruthy();
