@@ -15,12 +15,12 @@ export function useProjectsMoneyCollection(ids: string[]) {
     // A signed-in viewer's reading is keyed by who is looking (user, access level, built-in role), so a changed viewer
     // never meets another viewer's cached figures; without a user id (no session) the organisation key stands alone.
     queryKey: ['projects-money', orgId, ...(currentUser?.id ? ['collection', currentUser.id, currentUser.role, currentUser.built_in_role] : []), stableIds.join(',')],
-    queryFn: async ({ queryKey }): Promise<Record<string, ProjectMoneyRead>> => readCachedProjectRows(client, ['projects-money', orgId, 'row-cache', currentUser?.id, currentUser?.role, currentUser?.built_in_role], stableIds, async (missing) => {
+    queryFn: async ({ queryKey, signal }): Promise<Record<string, ProjectMoneyRead>> => readCachedProjectRows(client, ['projects-money', orgId, 'row-cache', currentUser?.id, currentUser?.role, currentUser?.built_in_role], stableIds, async (missing) => {
       const chunks: string[][] = [];
       for (let start = 0; start < missing.length; start += 500) {
         chunks.push(missing.slice(start, start + 500));
       }
-      const results = await Promise.all(chunks.map((chunk) => repositories.projectMoney.collection(chunk)));
+      const results = await Promise.all(chunks.map((chunk) => repositories.projectMoney.collection(chunk, signal)));
       return Object.assign({}, ...results);
     }, { refetch: client.getQueryData(queryKey) !== undefined }),
     enabled: Boolean(orgId) && allowed && stableIds.length > 0,

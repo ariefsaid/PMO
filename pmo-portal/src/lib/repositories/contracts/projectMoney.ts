@@ -3,9 +3,9 @@ import type { CanonicalBudgetReading, ProjectMoneyRead } from '@/src/lib/db/proj
 
 export interface ProjectMoneyRepository {
   /** Money facts for a set of visible projects, keyed by project id (one RPC; callers chunk). */
-  collection(ids: string[]): Promise<Record<string, ProjectMoneyRead>>;
+  collection(ids: string[], signal?: AbortSignal): Promise<Record<string, ProjectMoneyRead>>;
   /** Canonical all-project budget consumption facts, keyed by project id, from one set-based RPC. */
-  budgetPositions(ids: string[]): Promise<Record<string, CanonicalBudgetReading>>;
+  budgetPositions(ids: string[], signal?: AbortSignal): Promise<Record<string, CanonicalBudgetReading>>;
   /** The caller's own projects for money (2751): managed, deputy of, or standing in for the manager. */
   ownProjectIds(): Promise<string[]>;
 }

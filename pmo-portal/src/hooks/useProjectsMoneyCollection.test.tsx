@@ -83,7 +83,7 @@ describe('useProjectsMoneyCollection', () => {
     const { result } = renderHook(() => useProjectsMoneyCollection(['p2', 'p1']), { wrapper: wrapper(client()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(repo.collection).toHaveBeenCalledTimes(1);
-    expect(repo.collection).toHaveBeenCalledWith(['p1', 'p2']);
+    expect(repo.collection).toHaveBeenCalledWith(['p1', 'p2'], expect.any(AbortSignal)); // AC-S20: the query's abort signal rides along
     expect(result.current.data).toEqual(data);
   });
 
