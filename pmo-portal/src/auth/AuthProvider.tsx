@@ -50,6 +50,12 @@ async function loadProfile(userId: string): Promise<ProfileResult> {
   return { profile: data, error: null, errorKind: null };
 }
 
+/** Abort every in-flight query (the ones that consume their signal stop before sending), then empty the cache. */
+function dropIdentityCache(): void {
+  void queryClient.cancelQueries();
+  queryClient.clear();
+}
+
 /**
  * Keep identity-scoped caches honest across an ORG change for the SAME auth user.
  *
@@ -63,7 +69,7 @@ function syncOrgScope(orgIdRef: { current: string | null }, nextOrgId: string | 
   orgIdRef.current = nextOrgId;
   // Leaving a known org (to another, or to none) makes every org-scoped cached read wrong.
   if (previous !== null && previous !== nextOrgId) {
-    queryClient.clear();
+    dropIdentityCache();
     invalidateOrgReads();
   }
 }
@@ -91,7 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const roleRef = useRef<Profile['role'] | null>(null);
   const syncRole = useCallback((role: Profile['role']) => {
     if (roleRef.current !== null && roleRef.current !== role) {
-      queryClient.clear();
+      dropIdentityCache();
       invalidateOrgReads();
     }
     roleRef.current = role;
@@ -121,7 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         invalidateOrgReads();
         setCurrentUser(null);
         setLoading(true);
-        queryClient.clear();
+        dropIdentityCache();
       }
       sessionRef.current = s;
       const gen = ++profileGenRef.current;
