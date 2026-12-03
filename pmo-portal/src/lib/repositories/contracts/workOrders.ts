@@ -44,7 +44,7 @@ import type {
 export interface MilestoneRepository {
   list: (projectId: string) => Promise<MilestoneWithProgress[]>;
   deliveryForProjects: (ids: string[]) => Promise<Record<string, number>>;
-  deliverySummaryForProjects: (ids: string[]) => Promise<Record<string, ProjectDeliverySummary>>;
+  deliverySummaryForProjects: (ids: string[], signal?: AbortSignal) => Promise<Record<string, ProjectDeliverySummary>>;
   managementOverviewForProjects: (ids: string[]) => Promise<Record<string, ProjectMilestoneOverview>>;
   /** Dated milestones for a set of projects — the read-only calendar view (one batched read). */
   milestoneDatesForProjects: (ids: string[]) => Promise<MilestoneDate[]>;

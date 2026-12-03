@@ -6,7 +6,7 @@
  * (`listUnreadCount`/`listNotifications`/`markNotificationRead`) — no DB access in this test.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import React from 'react';
@@ -22,6 +22,14 @@ const openThread = vi.fn();
 vi.mock('@/src/hooks/useAssistantPanel', () => ({
   useAssistantPanel: () => ({ openPanel, openThread }),
 }));
+
+const auth = vi.hoisted(() => ({ callback: null as ((event: string) => void) | null }));
+vi.mock('@/src/lib/supabase/client', () => ({ supabase: { auth: {
+  onAuthStateChange: (callback: (event: string) => void) => {
+    auth.callback = callback;
+    return { data: { subscription: { unsubscribe: vi.fn() } } };
+  },
+} } }));
 
 const listUnreadCount = vi.fn();
 const listNotifications = vi.fn();
@@ -70,6 +78,41 @@ beforeEach(() => {
 });
 
 describe('NotificationBell', () => {
+  it('cancels a queued count on sign-out and ignores its result', async () => {
+    let release!: () => void;
+    const token = new Promise<void>((resolve) => { release = resolve; });
+    const fetchCount = vi.fn();
+    listUnreadCount.mockImplementation(async (signal: AbortSignal) => {
+      await token;
+      if (!signal.aborted) fetchCount();
+      return 7;
+    });
+    renderBell();
+    await waitFor(() => expect(listUnreadCount).toHaveBeenCalledTimes(1));
+    await act(async () => { auth.callback?.('SIGNED_OUT'); release(); await token; });
+    expect(fetchCount).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /7 unread/i })).not.toBeInTheDocument();
+    fireEvent(document, new Event('visibilitychange'));
+    expect(listUnreadCount).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-S20: the inbox page read carries a signal that aborts on sign-out and on unmount', async () => {
+    const signals: AbortSignal[] = [];
+    listNotifications.mockImplementation(async (opts?: { signal?: AbortSignal }) => { if (opts?.signal) signals.push(opts.signal); return []; });
+    const { unmount } = renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: /notifications/i }));
+    await waitFor(() => expect(signals).toHaveLength(1));
+    expect(signals[0].aborted).toBe(false);
+    act(() => { auth.callback?.('SIGNED_OUT'); });
+    expect(signals[0].aborted).toBe(true);
+    unmount();
+    const { unmount: unmount2 } = renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: /notifications/i }));
+    await waitFor(() => expect(signals).toHaveLength(2));
+    unmount2();
+    expect(signals[1].aborted).toBe(true);
+  });
+
   it('shows an overdue issue notification in the reader’s language', async () => {
     listNotifications.mockResolvedValue([row({ title: 'Issue is overdue', metadata: { entity: { type: 'incident', id: 'i1' } } })]);
     render(<BahasaProvider><MemoryRouter><NotificationBell /></MemoryRouter></BahasaProvider>);

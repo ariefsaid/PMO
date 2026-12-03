@@ -5,6 +5,6 @@ import type { NotificationRepository } from './contracts/notifications';
 
 export const notificationRepository: NotificationRepository = {
   listPage: (opts) => wrap(() => listNotificationsPage(opts)),
-  unreadCount: () => wrap(() => listUnreadCount()),
+  unreadCount: (signal) => wrap(() => listUnreadCount(signal)),
   markRead: (id) => wrap(() => markNotificationRead(id)),
 };

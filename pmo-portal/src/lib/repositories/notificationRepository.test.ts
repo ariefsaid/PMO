@@ -21,6 +21,13 @@ describe('notificationRepository', () => {
     expect(listNotificationsPage).toHaveBeenCalledWith({ cursor });
   });
 
+  it('AC-S20: passes the abort signal through to the page read', async () => {
+    listNotificationsPage.mockResolvedValue({ rows: [], nextCursor: null });
+    const { signal } = new AbortController();
+    await notificationRepository.listPage({ signal });
+    expect(listNotificationsPage).toHaveBeenCalledWith({ signal });
+  });
+
   it('returns the unread count and marks one notification read', async () => {
     listUnreadCount.mockResolvedValue(3);
     markNotificationRead.mockResolvedValue(undefined);

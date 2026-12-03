@@ -11,7 +11,7 @@ export const WORK_IN_HAND_CAPACITY_KEY = 'work-in-hand-capacity';
 
 /** Work in hand (#2575): the database inputs, with the one derivation applied. Keys carry org_id (ADR-0017). */
 export function useWorkInHand(enabled = true) {
-  const query = useOrgQuery([WORK_IN_HAND_KEY], () => repositories.workInHand.get(), { enabled, staleness: 'live' });
+  const query = useOrgQuery([WORK_IN_HAND_KEY], ({ signal }) => repositories.workInHand.get(undefined, signal), { enabled, staleness: 'live' });
   const rows: WipRow[] = useMemo(
     () => (query.data ? deriveWorkInHand(query.data.rows, query.data.asOf) : []),
     [query.data],

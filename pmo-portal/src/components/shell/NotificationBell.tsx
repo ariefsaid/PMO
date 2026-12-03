@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/src/components/ui/icons';
 import { useAssistantPanel } from '@/src/hooks/useAssistantPanel';
 import { repositories } from '@/src/lib/repositories';
+import { supabase } from '@/src/lib/supabase/client';
 import type { NotificationCursor, NotificationListItem as NotificationRow } from '@/src/lib/db/notifications';
 import { NotificationItem } from './NotificationItem';
 import { entityRoute, readMetadata } from './notificationEntity';
@@ -51,9 +52,25 @@ export const NotificationBell: React.FC = () => {
   const generation = useRef(0);
   const popoverRef = useRef<HTMLDivElement>(null);
 
+  const countController = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    countController.current = controller;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && !session)) controller.abort();
+    });
+    return () => {
+      controller.abort();
+      subscription.unsubscribe();
+      countController.current = null;
+    };
+  }, []);
+
   const refreshUnreadCount = useCallback(() => {
-    repositories.notification.unreadCount()
-      .then(setUnread)
+    const controller = countController.current;
+    if (!controller || controller.signal.aborted) return;
+    repositories.notification.unreadCount(controller.signal)
+      .then((count) => { if (!controller.signal.aborted) setUnread(count); })
       .catch(() => {
         // Fail-quiet on the count query — the badge simply doesn't update; opening
         // the inbox (which the user can still do) surfaces the real error state.
@@ -86,7 +103,7 @@ export const NotificationBell: React.FC = () => {
     setLoadMoreError(false);
     const gen = generation.current;
     setInbox({ status: 'loading' });
-    repositories.notification.listPage()
+    repositories.notification.listPage({ signal: countController.current?.signal })
       .then(({ rows, nextCursor }) => {
         if (gen !== generation.current) return;
         setInbox({ status: 'ready', rows, nextCursor });
@@ -103,7 +120,7 @@ export const NotificationBell: React.FC = () => {
     const gen = generation.current;
     setLoadingMore(true);
     setLoadMoreError(false);
-    repositories.notification.listPage({ cursor: inbox.nextCursor })
+    repositories.notification.listPage({ cursor: inbox.nextCursor, signal: countController.current?.signal })
       .then(({ rows, nextCursor }) => {
         if (gen !== generation.current) return;
         setInbox((prev) =>

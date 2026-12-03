@@ -377,6 +377,24 @@ describe('AuthProvider refreshCurrentUser (profile language settings slice)', ()
     expect(queryClient.getQueryData(['former-role'])).toBeUndefined();
   });
 
+  it('AC-S20: sign-out cancels in-flight queries before the cache is cleared', async () => {
+    const { queryClient } = await import('@/src/lib/queryClient');
+    state.session = { user: { id: 'u-cancel' } };
+    state.profile = profileFor('u-cancel', 'en');
+    render(<AuthProvider><RefreshProbe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByTestId('refresh-locale')).toHaveTextContent('en'));
+    const calls: string[] = [];
+    const cancel = vi.spyOn(queryClient, 'cancelQueries').mockImplementation(async () => { calls.push('cancel'); });
+    const clear = vi.spyOn(queryClient, 'clear').mockImplementation(() => { calls.push('clear'); });
+    try {
+      await act(async () => state.authChange?.('SIGNED_OUT', null));
+      expect(calls.slice(0, 2)).toEqual(['cancel', 'clear']);
+    } finally {
+      cancel.mockRestore();
+      clear.mockRestore();
+    }
+  });
+
   it('a same-session SIGNED_IN notification does not reload the shell on navigation or tab focus', async () => {
     state.session = { user: { id: 'u-nav' } };
     state.profile = profileFor('u-nav', 'en');

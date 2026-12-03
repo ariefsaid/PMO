@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
@@ -65,7 +65,7 @@ describe('useProjectsDelivery', () => {
     const { result } = renderHook(() => useProjectsDeliverySummary(ids), { wrapper: wrap(freshClient()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(milestone.deliverySummaryForProjects).toHaveBeenCalledTimes(1);
-    expect(milestone.deliverySummaryForProjects).toHaveBeenCalledWith(['p1']);
+    expect(milestone.deliverySummaryForProjects).toHaveBeenCalledWith(['p1'], expect.any(AbortSignal)); // AC-S20: the query's abort signal rides along
     expect(result.current.data).toEqual({
       p1: { deliveryPct: 75, committedSpend: 500000, budget: 900000 },
     });
@@ -120,6 +120,19 @@ describe('useProjectsDelivery', () => {
 
     // Both RPCs were called independently
     expect(milestone.deliveryForProjects).toHaveBeenCalledWith(['p1']);
-    expect(milestone.deliverySummaryForProjects).toHaveBeenCalledWith(['p1']);
+    expect(milestone.deliverySummaryForProjects).toHaveBeenCalledWith(['p1'], expect.any(AbortSignal)); // AC-S20: the query's abort signal rides along
+  });
+
+  it('AC-S20: a summary read that completes after the query was cancelled writes no row cache', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    milestone.deliverySummaryForProjects.mockImplementation(async () => { await gate; return { p1: { deliveryPct: 75, committedSpend: 1, budget: 2 } }; });
+    const client = freshClient();
+    renderHook(() => useProjectsDeliverySummary(['p1']), { wrapper: wrap(client) });
+    await waitFor(() => expect(milestone.deliverySummaryForProjects).toHaveBeenCalledTimes(1));
+    await client.cancelQueries();
+    release();
+    await act(async () => { await gate; });
+    expect(client.getQueryCache().findAll({ queryKey: ['projects-delivery', 'summary', 'org-1', 'row-cache'] })).toHaveLength(0);
   });
 });

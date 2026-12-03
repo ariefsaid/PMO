@@ -1214,8 +1214,9 @@ describe('delegation — methods pass args through and return the DAL result', (
     const summary = { p1: { deliveryPct: 75, committedSpend: 500000, budget: 900000 } };
     vi.mocked(milestonesDal.getProjectsDeliverySummary).mockResolvedValue(summary);
     const ids = ['p1'];
-    const result = await repositories.milestone.deliverySummaryForProjects(ids);
-    expect(milestonesDal.getProjectsDeliverySummary).toHaveBeenCalledWith(ids);
+    const { signal } = new AbortController(); // AC-S20: the query's abort signal reaches the DAL
+    const result = await repositories.milestone.deliverySummaryForProjects(ids, signal);
+    expect(milestonesDal.getProjectsDeliverySummary).toHaveBeenCalledWith(ids, signal);
     expect(result).toBe(summary);
   });
 

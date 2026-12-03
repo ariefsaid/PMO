@@ -43,8 +43,8 @@ export function useProjectsDeliverySummary(ids: string[]) {
   const stableIds = [...new Set(ids)].sort();
   return useQuery<Record<string, ProjectDeliverySummary>>({
     queryKey: ['projects-delivery', 'summary', orgId, currentUser?.id, currentUser?.role, currentUser?.built_in_role, stableIds.join(',')],
-    queryFn: ({ queryKey }) => readCachedProjectRows(client, ['projects-delivery', 'summary', orgId, 'row-cache', currentUser?.id, currentUser?.role, currentUser?.built_in_role], stableIds,
-      (missing) => repositories.milestone.deliverySummaryForProjects(missing), { refetch: client.getQueryData(queryKey) !== undefined }),
+    queryFn: ({ queryKey, signal }) => readCachedProjectRows(client, ['projects-delivery', 'summary', orgId, 'row-cache', currentUser?.id, currentUser?.role, currentUser?.built_in_role], stableIds,
+      (missing) => repositories.milestone.deliverySummaryForProjects(missing, signal), { refetch: client.getQueryData(queryKey) !== undefined, signal }),
     enabled: Boolean(orgId) && stableIds.length > 0,
     staleTime: 15_000,
   });

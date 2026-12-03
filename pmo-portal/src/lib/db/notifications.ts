@@ -46,6 +46,7 @@ export async function listNotificationsPage(opts?: {
   pageSize?: number;
   cursor?: NotificationCursor | null;
   unreadOnly?: boolean;
+  signal?: AbortSignal;
 }): Promise<NotificationPage> {
   const pageSize = opts?.pageSize ?? NOTIFICATION_PAGE_SIZE;
   let query = supabase
@@ -59,6 +60,7 @@ export async function listNotificationsPage(opts?: {
     const { createdAt, id } = opts.cursor;
     query = query.or(`created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`);
   }
+  if (opts?.signal) query = query.abortSignal(opts.signal);
   const { data, error } = await query;
   if (error) throwWrite(error);
   const fetched = (data ?? []) as NotificationListItem[];
@@ -74,11 +76,13 @@ export async function listNotificationsPage(opts?: {
  * count:'exact', head:true fast path — a single index-only scan against
  * `notifications_owner_unread_idx` (owner_id) where read_at is null, no row payload transferred.
  */
-export async function listUnreadCount(): Promise<number> {
-  const { count, error } = await supabase
+export async function listUnreadCount(signal?: AbortSignal): Promise<number> {
+  let query = supabase
     .from('notifications')
     .select('*', { count: 'exact', head: true })
     .is('read_at', null);
+  if (signal) query = query.abortSignal(signal);
+  const { count, error } = await query;
   if (error) throwWrite(error);
   return count ?? 0;
 }
