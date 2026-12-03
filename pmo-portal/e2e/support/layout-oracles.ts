@@ -1081,9 +1081,8 @@ export async function assertProcurementViewToggle(page: Page) {
   await expect(boardStage).toHaveCount(0);
 }
 
-/** AC-BWO-004 (#785): on the project Work orders tab each visible Invoice action is inside its
- *  customer-order card and the customer-orders region, with no sideways scroll on card, region or
- *  page. `names` carries the locale-specific accessible names. */
+/** AC-BWO-004 (#785): on the project Work order tab each visible Invoice action stays inside its
+ *  order row and table, with no sideways scroll on the page. `names` carries locale-specific labels. */
 export async function assertWorkOrderInvoiceContainment(
   page: Page,
   names: { invoice: string; workOrderNumber: string; workOrdersTable: string; rowActions: string },
