@@ -22,7 +22,7 @@ export function useProjectsMoneyCollection(ids: string[]) {
       }
       const results = await Promise.all(chunks.map((chunk) => repositories.projectMoney.collection(chunk, signal)));
       return Object.assign({}, ...results);
-    }, { refetch: client.getQueryData(queryKey) !== undefined }),
+    }, { refetch: client.getQueryData(queryKey) !== undefined, signal }),
     enabled: Boolean(orgId) && allowed && stableIds.length > 0,
     staleTime: 15_000,
   });
