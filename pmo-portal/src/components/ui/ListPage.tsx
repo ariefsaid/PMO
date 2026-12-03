@@ -379,7 +379,7 @@ export const ListPage: React.FC<ListPageProps> = ({
           role="group"
           aria-label={`${viewsConfig.ariaLabel} loading`}
           aria-busy="true"
-          className="flex h-8 min-w-full items-center gap-1 overflow-hidden max-sm:h-11"
+          className="flex h-8 min-w-full items-center gap-1 overflow-hidden max-sm:h-12"
         >
           {viewsConfig.options.map((_, index) => (
             <span
@@ -403,13 +403,18 @@ export const ListPage: React.FC<ListPageProps> = ({
     );
   };
 
+  // Pending: the real control, inert, so the slot already has the width (and the line wrap) the resolved one will have
+  // in either language. Only a caller with no control to show gets the bare bar.
   const renderFilterBuilder = () => filterBuilderPending ? (
     <div
       data-testid="list-page-filter-pending"
       aria-busy="true"
       aria-hidden="true"
-      className="h-8 min-w-[8rem] max-w-full rounded-md bg-muted max-sm:h-11"
-    />
+      inert
+      className={filterBuilder ? 'pointer-events-none opacity-50' : 'h-8 min-w-[8rem] max-w-full rounded-md bg-muted max-sm:h-11'}
+    >
+      {filterBuilder}
+    </div>
   ) : filterBuilder;
 
   const renderGroupControl = () =>
@@ -433,6 +438,41 @@ export const ListPage: React.FC<ListPageProps> = ({
 
     if (!isWideAssembled) {
       const hasOptions = Boolean(layoutSwitch || headerSecondaryActions || exportImport || showColumns);
+      const optionsMenu = hasOptions ? (
+        <MobileToolbarDisclosure
+          label={mobileOptionsLabel ?? t('ui:table.options', 'Options')}
+          open={optionsOpen}
+          onOpenChange={setOptionsOpen}
+          className="relative shrink-0 ml-auto [&>[role=region]]:absolute! [&>[role=region]]:right-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:h-auto! [&>[role=region]]:overflow-visible! [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]"
+          panelClassName="mt-1 shadow-md"
+        >
+          <div className="flex w-full min-w-0 flex-col gap-3">
+            {layouts && (
+              <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
+                <ViewToggle
+                  className="flex-wrap"
+                  options={layouts.options}
+                  value={layouts.value}
+                  onChange={(v) => {
+                    layouts.onChange(v);
+                    setOptionsOpen(false);
+                  }}
+                  ariaLabel={layouts.ariaLabel}
+                />
+              </div>
+            )}
+            {(headerSecondaryActions || exportImport || showColumns) && (
+              <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+                {headerSecondaryActions}
+                {exportImport?.content}
+                {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
+              </div>
+            )}
+          </div>
+        </MobileToolbarDisclosure>
+      ) : null;
+      // With no status pills Options would sit alone on a row: it joins the last control row instead.
+      const optionsBesidePills = Boolean(viewsConfig);
       return (
         <Toolbar
           standalone
@@ -440,53 +480,19 @@ export const ListPage: React.FC<ListPageProps> = ({
           className={cn('flex-col items-stretch gap-2.5 border-0! bg-transparent! px-0! py-0!', mobileToolbarClassName)}
         >
           <div data-testid={mobileToolbarTestId} className="flex w-full min-w-0 flex-col gap-2">
-            {(viewsConfig || hasOptions) && (
+            {viewsConfig && (
               <div className="flex min-w-0 items-start gap-2">
-                {viewsConfig && (
-                  <ScrollSelectedIntoView
-                    value={viewsConfig.value}
-                    className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scroll-fade-x [&_button]:whitespace-nowrap"
-                  >
-                    {renderViewPills()}
-                    {viewsConfig.savedViewsSlot}
-                  </ScrollSelectedIntoView>
-                )}
-                {hasOptions && (
-                  <MobileToolbarDisclosure
-                    label={mobileOptionsLabel ?? t('ui:table.options', 'Options')}
-                    open={optionsOpen}
-                    onOpenChange={setOptionsOpen}
-                    className="relative shrink-0 ml-auto [&>[role=region]]:absolute! [&>[role=region]]:right-0 [&>[role=region]]:top-full [&>[role=region]]:z-20 [&>[role=region]]:h-auto! [&>[role=region]]:overflow-visible! [&>[role=region]]:w-[min(20rem,calc(100vw-2rem))]"
-                    panelClassName="mt-1 shadow-md"
-                  >
-                    <div className="flex w-full min-w-0 flex-col gap-3">
-                      {layouts && (
-                        <div data-testid="list-page-mobile-view-scroll" className="min-w-0 max-w-full overflow-x-auto">
-                          <ViewToggle
-                            className="flex-wrap"
-                            options={layouts.options}
-                            value={layouts.value}
-                            onChange={(v) => {
-                              layouts.onChange(v);
-                              setOptionsOpen(false);
-                            }}
-                            ariaLabel={layouts.ariaLabel}
-                          />
-                        </div>
-                      )}
-                      {(headerSecondaryActions || exportImport || showColumns) && (
-                        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-                          {headerSecondaryActions}
-                          {exportImport?.content}
-                          {showColumns && columnsConfig && <ColumnChooser {...columnsConfig} />}
-                        </div>
-                      )}
-                    </div>
-                  </MobileToolbarDisclosure>
-                )}
+                <ScrollSelectedIntoView
+                  value={viewsConfig.value}
+                  className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scroll-fade-x [&_button]:whitespace-nowrap"
+                >
+                  {renderViewPills()}
+                  {viewsConfig.savedViewsSlot}
+                </ScrollSelectedIntoView>
+                {optionsBesidePills && optionsMenu}
               </div>
             )}
-            {(searchConfig || filterBuilder || filterBuilderPending || showGroup) && (
+            {(searchConfig || filterBuilder || filterBuilderPending || showGroup || (!optionsBesidePills && optionsMenu)) && (
               <div className="flex min-w-0 flex-wrap items-start gap-2">
                 {searchConfig && (
                   <div data-testid="list-page-mobile-search-row" className="min-w-[8rem] flex-1">
@@ -499,6 +505,7 @@ export const ListPage: React.FC<ListPageProps> = ({
                   </div>
                 )}
                 {renderGroupControl()}
+                {!optionsBesidePills && optionsMenu}
               </div>
             )}
             {showingText && (

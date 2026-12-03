@@ -70,9 +70,9 @@ interface RecordPanelShellProps extends RecordShellBaseProps {
 
 export type RecordShellProps<V extends string = string> = RecordPageShellProps<V> | RecordPanelShellProps;
 
-function RecordTrail({ parts, label }: { parts: RecordTrailPart[]; label: string }) {
+function RecordTrail({ parts, label, className }: { parts: RecordTrailPart[]; label: string; className?: string }) {
   return (
-    <nav aria-label={label} className="mb-3 min-w-0 text-control">
+    <nav aria-label={label} className={cn('mb-3 min-w-0 text-control', className)}>
       <ol className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         {parts.map((part, index) => {
           const current = index === parts.length - 1;
@@ -147,7 +147,8 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
 
   return (
     <div data-testid="record-shell" className={cn('min-w-0', props.className)}>
-      <RecordTrail parts={props.trail} label={trailLabel} />
+      {/* A phone already has the top-bar breadcrumb and the Back bar: the trail would be a third copy above the fold. */}
+      <RecordTrail parts={props.trail} label={trailLabel} className={props.back ? 'max-sm:hidden' : undefined} />
       {props.back && (
         <div data-testid={props.back.testId} className={props.back.className}>
           <BackBar label={props.back.label} onBack={props.back.onBack} phoneOnly={props.back.phoneOnly ?? true} />
@@ -156,7 +157,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       {renderHeader(props.header, 'page')}
       {props.beforeTabs}
       {hasSections && mobileNavigation === 'select' && (
-        <div data-testid={props.mobileSelectorTestId ?? 'record-shell-mobile-select'} className={cn('sticky top-0 z-10 mb-4 bg-background py-2 md:hidden', props.mobileSelectorClassName)}>
+        <div data-testid={props.mobileSelectorTestId ?? 'record-shell-mobile-select'} className={cn('sticky top-0 z-10 mb-2 bg-background py-2 md:hidden', props.mobileSelectorClassName)}>
           <SelectField
             label={props.ariaLabel}
             hideLabel
