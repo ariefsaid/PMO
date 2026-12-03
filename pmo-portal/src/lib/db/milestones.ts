@@ -108,10 +108,14 @@ export function mapMilestoneRows(rows: MilestoneRpcRow[]): MilestoneWithProgress
 
 export async function getProjectsDeliverySummary(
   ids: string[],
+  signal?: AbortSignal,
 ): Promise<Record<string, ProjectDeliverySummary>> {
   if (ids.length === 0) return {};
-  const data = await fetchAllPages((from, to) => supabase.rpc('get_projects_delivery', { p_ids: ids })
-    .order('project_id', { ascending: true }).range(from, to));
+  const data = await fetchAllPages((from, to) => {
+    const page = supabase.rpc('get_projects_delivery', { p_ids: ids })
+      .order('project_id', { ascending: true }).range(from, to);
+    return signal ? page.abortSignal(signal) : page;
+  });
   const map: Record<string, ProjectDeliverySummary> = {};
   for (const row of data ?? []) {
     if (row.project_id != null) {

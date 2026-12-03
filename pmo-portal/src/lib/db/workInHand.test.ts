@@ -65,6 +65,16 @@ describe('getWorkInHand', () => {
     expect(h.rpc).toHaveBeenNthCalledWith(2, 'get_work_in_hand', {});
   });
 
+  it('AC-S20: hands the caller\'s abort signal to the request', async () => {
+    const result = { data: PAYLOAD, error: null };
+    const call = Object.assign(Promise.resolve(result), { abortSignal: vi.fn() });
+    call.abortSignal.mockReturnValue(Promise.resolve(result));
+    h.rpc.mockReturnValue(call);
+    const { signal } = new AbortController();
+    await getWorkInHand(undefined, signal);
+    expect(call.abortSignal).toHaveBeenCalledWith(signal);
+  });
+
   it('maps contracts and work orders to input rows, with the work order under its contract', async () => {
     h.rpc.mockResolvedValue({ data: PAYLOAD, error: null });
     const r = await getWorkInHand('2026-12-10');

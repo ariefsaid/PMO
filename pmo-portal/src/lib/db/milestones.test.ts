@@ -40,12 +40,13 @@ const h = vi.hoisted(() => {
     calls.from.push(table);
     return builder;
   });
+  const aborts: unknown[] = [];
   const rpc = vi.fn((name: string, args: unknown) => {
     calls.rpc.push([name, args]);
-    const query = { order: () => query, range: () => query, then: (resolve: (value: unknown) => unknown) => resolve(rpcResult.value) };
+    const query = { order: () => query, range: () => query, abortSignal: (signal: unknown) => { aborts.push(signal); return query; }, then: (resolve: (value: unknown) => unknown) => resolve(rpcResult.value) };
     return query;
   });
-  return { from, rpc, calls, result, rpcResult };
+  return { from, rpc, calls, result, rpcResult, aborts };
 });
 
 vi.mock('@/src/lib/supabase/client', () => ({
@@ -142,6 +143,14 @@ describe('AC-DEL-017 getProjectsDelivery', () => {
     expect(map).toEqual({
       p1: { deliveryPct: 75, committedSpend: 500000, budget: 900000 },
     });
+  });
+
+  it('AC-S20: getProjectsDeliverySummary hands the caller\'s abort signal to every page request', async () => {
+    h.rpcResult.value = { data: [], error: null };
+    h.aborts.length = 0;
+    const { signal } = new AbortController();
+    await getProjectsDeliverySummary(['p1'], signal);
+    expect(h.aborts).toEqual([signal]);
   });
 
   it('AC-DEL-017: calls get_projects_delivery RPC with p_ids, maps rows to a {project_id:pct} map', async () => {

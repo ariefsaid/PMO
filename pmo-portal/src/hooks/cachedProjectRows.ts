@@ -5,7 +5,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
  * Only a first load of an id set may reuse rows (a page change shows rows already read); a refetch of the
  * same set (Refresh, invalidation, window focus) always reads, so a failed read is never answered from the cache.
  */
-export async function readCachedProjectRows<T>(client: QueryClient, prefix: QueryKey, ids: string[], read: (ids: string[]) => Promise<Record<string, T>>, options: { refetch?: boolean } = {}): Promise<Record<string, T>> {
+export async function readCachedProjectRows<T>(client: QueryClient, prefix: QueryKey, ids: string[], read: (ids: string[]) => Promise<Record<string, T>>, options: { refetch?: boolean; signal?: AbortSignal } = {}): Promise<Record<string, T>> {
   const result: Record<string, T> = {};
   const missing: string[] = [];
   for (const id of ids) {
@@ -18,7 +18,8 @@ export async function readCachedProjectRows<T>(client: QueryClient, prefix: Quer
     for (const [id, value] of Object.entries(fetched)) {
       if (missing.includes(id)) {
         result[id] = value;
-        client.setQueryData([...prefix, id], value);
+        // A read finishing after its query was aborted (sign-out, identity change) must not seed the cache.
+        if (!options.signal?.aborted) client.setQueryData([...prefix, id], value);
       }
     }
   }

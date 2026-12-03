@@ -103,7 +103,7 @@ export const NotificationBell: React.FC = () => {
     setLoadMoreError(false);
     const gen = generation.current;
     setInbox({ status: 'loading' });
-    repositories.notification.listPage()
+    repositories.notification.listPage({ signal: countController.current?.signal })
       .then(({ rows, nextCursor }) => {
         if (gen !== generation.current) return;
         setInbox({ status: 'ready', rows, nextCursor });
@@ -120,7 +120,7 @@ export const NotificationBell: React.FC = () => {
     const gen = generation.current;
     setLoadingMore(true);
     setLoadMoreError(false);
-    repositories.notification.listPage({ cursor: inbox.nextCursor })
+    repositories.notification.listPage({ cursor: inbox.nextCursor, signal: countController.current?.signal })
       .then(({ rows, nextCursor }) => {
         if (gen !== generation.current) return;
         setInbox((prev) =>

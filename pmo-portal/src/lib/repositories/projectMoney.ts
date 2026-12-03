@@ -6,16 +6,16 @@ import type { ProjectMoneyRepository } from './contracts/projectMoney';
 export const listProjectHealth = () => wrap(() => getProjectListHealth());
 
 export const projectMoneyRepository: ProjectMoneyRepository = {
-  collection: (ids) => wrap(async () => {
+  collection: (ids, signal) => wrap(async () => {
     const [collection, positions] = await Promise.all([
-      getProjectsMoneyCollection(ids),
-      getProjectBudgetPositions(ids),
+      getProjectsMoneyCollection(ids, signal),
+      getProjectBudgetPositions(ids, signal),
     ]);
     return Object.fromEntries(Object.entries(collection).map(([id, reading]) => [id, {
       ...reading,
       budgetPosition: positions[id],
     }]));
   }),
-  budgetPositions: (ids) => wrap(() => getProjectBudgetPositions(ids)),
+  budgetPositions: (ids, signal) => wrap(() => getProjectBudgetPositions(ids, signal)),
   ownProjectIds: () => wrap(() => getMoneyProjectIds()),
 };
