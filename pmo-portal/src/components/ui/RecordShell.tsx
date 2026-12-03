@@ -157,7 +157,7 @@ export function RecordShell<V extends string = string>(props: RecordShellProps<V
       {renderHeader(props.header, 'page')}
       {props.beforeTabs}
       {hasSections && mobileNavigation === 'select' && (
-        <div data-testid={props.mobileSelectorTestId ?? 'record-shell-mobile-select'} className={cn('sticky top-0 z-10 mb-2 bg-background py-2 md:hidden', props.mobileSelectorClassName)}>
+        <div data-testid={props.mobileSelectorTestId ?? 'record-shell-mobile-select'} className={cn('sticky top-0 z-10 mb-2 bg-background py-1.5 md:hidden', props.mobileSelectorClassName)}>
           <SelectField
             label={props.ariaLabel}
             hideLabel

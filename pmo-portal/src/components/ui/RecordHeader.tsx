@@ -125,7 +125,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       data-testid={dataTestId}
       className={cn(
         // The drawer host already supplies a border-bottom seam + popover surface (no double border / nested radius).
-        !isDrawer && 'mb-[var(--space-section)] rounded-lg border border-border bg-card', !isDrawer && (panelInset ? 'p-[var(--panel-inset)]' : 'p-[var(--space-content-inset)]'),
+        !isDrawer && 'mb-[var(--space-section)] rounded-lg border border-border bg-card', !isDrawer && (panelInset ? 'p-[var(--panel-inset)] max-sm:py-3' : 'p-[var(--space-content-inset)]'),
         isDrawer && '[&_h1]:text-control [&_h1]:font-semibold [&_h1]:leading-5',
         className,
       )}
