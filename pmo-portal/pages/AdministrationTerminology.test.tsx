@@ -51,7 +51,7 @@ describe('AC-TERM-004 Administration › Terminology', () => {
     fireEvent.click(saveButton);
     await waitFor(() => expect(bahasa).toHaveValue(''));
     expect(english).toHaveValue('Job sheet');
-    expect(saveButton).toBeDisabled();
+    await waitFor(() => expect(saveButton).toBeDisabled());
   });
   it('AC-TR-002 lists a card, with its default wording in both languages, for every registry term', async () => {
     wrap();

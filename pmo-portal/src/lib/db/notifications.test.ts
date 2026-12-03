@@ -14,6 +14,7 @@ const h = vi.hoisted(() => {
     range: [] as unknown[],
     or: [] as unknown[],
     limit: [] as unknown[],
+    abortSignal: [] as unknown[],
   };
   const builder: Record<string, unknown> = {};
   const chain = (name: keyof typeof calls) => (...args: unknown[]) => {
@@ -28,6 +29,7 @@ const h = vi.hoisted(() => {
   builder.range = chain('range');
   builder.or = chain('or');
   builder.limit = chain('limit');
+  builder.abortSignal = chain('abortSignal');
   builder.then = (resolve: (v: unknown) => unknown) => resolve(result.value);
   const from = vi.fn((table: string) => {
     calls.from.push(table);
@@ -58,6 +60,12 @@ describe('FR-AAN-034 listUnreadCount', () => {
     expect(h.calls.select).toContainEqual(['*', { count: 'exact', head: true }]);
     expect(h.calls.is).toContainEqual(['read_at', null]);
     expect(count).toBe(3);
+  });
+
+  it('passes the cancellation signal to the count request', async () => {
+    const controller = new AbortController();
+    await listUnreadCount(controller.signal);
+    expect(h.calls.abortSignal).toEqual([controller.signal]);
   });
 
   it('returns 0 when count is null', async () => {
