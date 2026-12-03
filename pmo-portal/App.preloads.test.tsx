@@ -102,11 +102,12 @@ describe('#2097: route preload rules load the route namespace in parallel with i
     ['/views', ['viewBuilder', 'projects']],
     ['/approvals', ['approvalInbox', 'procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages']],
     ['/timesheets/review', ['timesheets', 'projects']],
-    ['/my-tasks', ['tasks', 'projects']],
+    // #3281: a deep-linked task drawer mounts RecordHistory on entry, which uses commonPages copy.
+    ['/my-tasks', ['tasks', 'projects', 'commonPages']],
     ['/expenses', ['expenseClaims', 'projects']],
     ['/imprest', ['imprest', 'projects']],
     ['/material-requests', ['materialRequests', 'projects']],
-  ])('%s preloads its list toolbar copy', (route, expected) => {
+  ])('%s preloads its first-paint copy', (route, expected) => {
     expect(namespacesForPath(route)).toEqual(expected);
   });
 
