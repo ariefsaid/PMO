@@ -260,7 +260,8 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
     const workOrdersTab = page.getByRole('tab', { name: localized('Work order', 'Perintah kerja'), exact: true });
     await expect(workOrdersTab).toBeVisible();
     await workOrdersTab.click();
-    const order = page.getByRole('table', { name: localized('Work order', 'Perintah kerja'), exact: true })
+    const workOrdersList = page.getByRole('table', { name: /^(?:Work order|Perintah kerja)$/i });
+    const order = workOrdersList
       .getByRole('row').filter({ hasText: workOrderNumber });
     await expect(order).toBeVisible({ timeout: 20_000 });
     await order.getByRole('button', { name: localized('Row actions', 'Tindakan baris'), exact: true }).click();
