@@ -14,15 +14,14 @@ insert into work_orders (id, org_id, project_id, title, status, order_value, tax
 insert into work_order_areas (id, org_id, code, name, archived_at) values
   ('29090000-0000-0000-0000-000000000a11', '00000000-0000-0000-0000-000000000001', 'N', 'North', null),
   ('29090000-0000-0000-0000-000000000a12', '00000000-0000-0000-0000-000000000001', 'OLD', 'Old area', null),
-  ('29090000-0000-0000-0000-000000000a13', '00000000-0000-0000-0000-000000000001', 'UNUSED', 'Unused archived area', null);
+  ('29090000-0000-0000-0000-000000000a13', '00000000-0000-0000-0000-000000000001', 'UNUSED', 'Unused archived area', now());
 insert into work_order_groups (id, org_id, code, name, archived_at) values
   ('29090000-0000-0000-0000-000000000a21', '00000000-0000-0000-0000-000000000001', 'G', 'General', null),
   ('29090000-0000-0000-0000-000000000a22', '00000000-0000-0000-0000-000000000001', 'OLD', 'Old group', null),
   ('29090000-0000-0000-0000-000000000a23', '29090000-0000-0000-0000-000000000002', 'B', 'Other org group', null);
 update work_orders set area_id = '29090000-0000-0000-0000-000000000a12', group_id = '29090000-0000-0000-0000-000000000a22'
 where id = '29090000-0000-0000-0000-0000000000e1';
--- a live trigger refuses assigning an archived area/group, so archive after the order references them
-update work_order_areas set archived_at = now() where id in ('29090000-0000-0000-0000-000000000a12','29090000-0000-0000-0000-000000000a13');
+update work_order_areas set archived_at = now() where id = '29090000-0000-0000-0000-000000000a12';
 update work_order_groups set archived_at = now() where id = '29090000-0000-0000-0000-000000000a22';
 insert into tasks (id, org_id, project_id, work_order_id, name, status, archived_at, tombstoned_at) values
   ('29090000-0000-0000-0000-000000000d01', '00000000-0000-0000-0000-000000000001', '29090000-0000-0000-0000-0000000000c1', '29090000-0000-0000-0000-0000000000e1', 'Open task', 'To Do', null, null),
