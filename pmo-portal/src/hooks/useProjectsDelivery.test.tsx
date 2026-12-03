@@ -65,7 +65,7 @@ describe('useProjectsDelivery', () => {
     const { result } = renderHook(() => useProjectsDeliverySummary(ids), { wrapper: wrap(freshClient()) });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(milestone.deliverySummaryForProjects).toHaveBeenCalledTimes(1);
-    expect(milestone.deliverySummaryForProjects).toHaveBeenCalledWith(['p1']);
+    expect(milestone.deliverySummaryForProjects).toHaveBeenCalledWith(['p1'], expect.any(AbortSignal)); // AC-S20: the query's abort signal rides along
     expect(result.current.data).toEqual({
       p1: { deliveryPct: 75, committedSpend: 500000, budget: 900000 },
     });
@@ -120,6 +120,6 @@ describe('useProjectsDelivery', () => {
 
     // Both RPCs were called independently
     expect(milestone.deliveryForProjects).toHaveBeenCalledWith(['p1']);
-    expect(milestone.deliverySummaryForProjects).toHaveBeenCalledWith(['p1']);
+    expect(milestone.deliverySummaryForProjects).toHaveBeenCalledWith(['p1'], expect.any(AbortSignal)); // AC-S20: the query's abort signal rides along
   });
 });
