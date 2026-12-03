@@ -4,7 +4,7 @@
 // (finally block, retry-safe); it never touches a shared seed row.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login } from './helpers';
-import { addBuilderFilter, builderChip } from './support/filter-builder';
+import { addBuilderFilter, builderFilter } from './support/filter-builder';
 
 /**
  * AC-LRC-008 (list-working-set-return, #683): a narrowed Meetings list, opened record, and a
@@ -116,7 +116,7 @@ test('AC-LRC-008: narrowing Meetings, opening a record, and returning (mobile Ba
     await expect(page).toHaveURL(/[?&]project=[0-9a-f-]+/i, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=coordination(&|$)/);
     await waitReady(page);
-    await expect(builderChip(page, 'Filter by project')).toContainText(PROJECT_NAME);
+    await expect(builderFilter(page, 'Filter by project', PROJECT_NAME)).toBeVisible();
     await expect(search).toHaveValue('coordination');
     await expectScrollRestored(main, scrolledTop);
 

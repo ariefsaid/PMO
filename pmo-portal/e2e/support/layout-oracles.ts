@@ -1050,6 +1050,11 @@ export async function driveAdministrationSections(
 /** AC-PVT-001 (#715): at 390px the Procurement view switch has a real in-viewport box, the page
  *  does not pan, and choosing Board then Table changes what the page renders. */
 export async function assertProcurementViewToggle(page: Page) {
+  const openMobileOptions = async () => {
+    const options = page.getByTestId('procurement-mobile-toolbar').getByRole('button', { name: 'Options' });
+    if (await options.isVisible() && await options.getAttribute('aria-expanded') !== 'true') await options.click();
+  };
+  await openMobileOptions();
   const toggle = page.getByRole('tablist', { name: 'Procurement view' });
   await expect(toggle).toBeVisible({ timeout: 60_000 });
   await waitForFonts(page);
@@ -1074,10 +1079,12 @@ export async function assertProcurementViewToggle(page: Page) {
   await expect(boardStage).toHaveCount(0);
 
   await boardTab.click();
+  await openMobileOptions();
   await expect(boardTab).toHaveAttribute('aria-selected', 'true');
   await expect(boardStage).toBeVisible();
 
   await tableTab.click();
+  await openMobileOptions();
   await expect(tableTab).toHaveAttribute('aria-selected', 'true');
   await expect(boardStage).toHaveCount(0);
 }

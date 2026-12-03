@@ -122,6 +122,7 @@ async function createOwnProject(admin: Admin, label: string) {
 async function openTaskArea(page: Page) {
   if ((page.viewportSize()?.width ?? 1280) < 768) {
     await page.getByTestId('mobile-project-area-select').getByRole('combobox').selectOption('tasks');
+    await page.getByRole('button', { name: 'Options', exact: true }).click();
   } else {
     await page.getByRole('tab', { name: /tasks/i }).click();
   }

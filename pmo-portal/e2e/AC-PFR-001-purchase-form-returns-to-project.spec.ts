@@ -14,5 +14,5 @@ test('AC-PFR-001: cancelling a purchase started from a project returns to that p
   await page.getByRole('button', { name: /^cancel$/i }).click();
 
   await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}/procurement$`), { timeout: 10_000 });
-  await expect(page.getByRole('button', { name: 'New procurement' })).toBeVisible();
+  await expect(page.getByTestId('list-page-header').getByRole('button', { name: 'New procurement', exact: true })).toBeVisible();
 });

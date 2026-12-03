@@ -20,3 +20,12 @@ export async function addBuilderFilter(
 
 export const builderChip = (page: Page, field: string) =>
   page.getByRole('toolbar', { name: 'Active filters' }).getByRole('button', { name: `${field} filter options`, exact: true });
+
+/** The chip group names its field, condition, and active value; its options button is intentionally textless. */
+export const builderFilter = (page: Page, field: string, value: string) => {
+  const escapedField = field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escapedValue = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return page.getByRole('toolbar', { name: 'Active filters' }).getByRole('group', {
+    name: new RegExp(`${escapedField}.*${escapedValue}`),
+  });
+};

@@ -1,7 +1,7 @@
 // @e2e-isolation: read-only — only navigates/asserts filter+search+scroll+return state; no DB write.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login } from './helpers';
-import { addBuilderFilter, builderChip } from './support/filter-builder';
+import { addBuilderFilter, builderFilter } from './support/filter-builder';
 
 /**
  * AC-LRC-005 (list-working-set-return, #682): a narrowed Procurement list, opened record, and a
@@ -75,7 +75,7 @@ test(
     await expect(page).toHaveURL(/[?&]status=Paid/, { timeout: 10_000 });
     await expect(page).toHaveURL(/[?&]q=Meridian/);
     await waitReady(page);
-    await expect(builderChip(page, 'Status')).toContainText('Paid');
+    await expect(builderFilter(page, 'Status', 'Paid')).toBeVisible();
     await expect(search).toHaveValue('Meridian');
     // The narrowed SET came back, not just the URL: the searched-out and filtered-out rows stay
     // out. Scoped to the row's title `<link>` role so the locator can't transiently match the

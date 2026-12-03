@@ -4,7 +4,7 @@ import { managedProject } from './support/managedProject';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { login } from './helpers';
-import { addBuilderFilter, builderChip } from './support/filter-builder';
+import { addBuilderFilter, builderChip, builderFilter } from './support/filter-builder';
 
 // No shared seed row or org setting is mutated. Closed award values and row-local locations need no setup change.
 test('UIP-003: classify same-prefix records, open them, and retain classifications on return', async ({ page }) => {
@@ -35,8 +35,8 @@ test('UIP-003: classify same-prefix records, open them, and retain classificatio
       } else {
         await addBuilderFilter(page, 'Award type', { option: 'Tender' });
         await addBuilderFilter(page, 'Location', { operator: 'contains', text: location });
-        await expect(builderChip(page, 'Award type')).toContainText('Tender');
-        await expect(builderChip(page, 'Location')).toContainText(location);
+        await expect(builderFilter(page, 'Award type', 'Tender')).toBeVisible();
+        await expect(builderFilter(page, 'Location', location)).toBeVisible();
       }
       await expect.poll(() => new URL(page.url()).searchParams.get('location')).toBe(location);
       const intended = route === 'projects'
@@ -62,8 +62,8 @@ test('UIP-003: classify same-prefix records, open them, and retain classificatio
         await page.getByTestId('project-filter-builder').getByRole('button', { name: 'Clear all', exact: true }).click();
         await expect(builderChip(page, 'Location')).toHaveCount(0);
       } else {
-        await expect(builderChip(page, 'Award type')).toContainText('Tender');
-        await expect(builderChip(page, 'Location')).toContainText(location);
+        await expect(builderFilter(page, 'Award type', 'Tender')).toBeVisible();
+        await expect(builderFilter(page, 'Location', location)).toBeVisible();
         await builderChip(page, 'Award type').click();
         await page.getByRole('menuitem', { name: 'Remove filter', exact: true }).click();
         await builderChip(page, 'Location').click();
