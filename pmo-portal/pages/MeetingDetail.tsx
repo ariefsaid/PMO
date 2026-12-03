@@ -225,7 +225,7 @@ const MeetingDetail: React.FC = () => {
         data-testid={`meeting-tabpanel-${knownTab}`}
         className="pt-4 md:pt-6"
       >
-      {knownTab === 'minutes' && (
+      <div hidden={knownTab !== 'minutes'}>
         <MeetingMinutes
           ref={minutesRef}
           meeting={meeting}
@@ -235,7 +235,7 @@ const MeetingDetail: React.FC = () => {
           onBlockedLeave={(leave) => setPendingLeave(() => leave)}
           onRequestAction={setActionLine}
         />
-      )}
+      </div>
 
       {/* The tasks minuted out of this meeting, on the shared list block (#3278): search, filters,
           Group, Columns, export and the pager; a row opens its task where it has one. */}
