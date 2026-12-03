@@ -96,6 +96,23 @@ describe('NotificationBell', () => {
     expect(listUnreadCount).toHaveBeenCalledTimes(1);
   });
 
+  it('AC-S20: the inbox page read carries a signal that aborts on sign-out and on unmount', async () => {
+    const signals: AbortSignal[] = [];
+    listNotifications.mockImplementation(async (opts?: { signal?: AbortSignal }) => { if (opts?.signal) signals.push(opts.signal); return []; });
+    const { unmount } = renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: /notifications/i }));
+    await waitFor(() => expect(signals).toHaveLength(1));
+    expect(signals[0].aborted).toBe(false);
+    act(() => { auth.callback?.('SIGNED_OUT'); });
+    expect(signals[0].aborted).toBe(true);
+    unmount();
+    const { unmount: unmount2 } = renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: /notifications/i }));
+    await waitFor(() => expect(signals).toHaveLength(2));
+    unmount2();
+    expect(signals[1].aborted).toBe(true);
+  });
+
   it('shows an overdue issue notification in the reader’s language', async () => {
     listNotifications.mockResolvedValue([row({ title: 'Issue is overdue', metadata: { entity: { type: 'incident', id: 'i1' } } })]);
     render(<BahasaProvider><MemoryRouter><NotificationBell /></MemoryRouter></BahasaProvider>);

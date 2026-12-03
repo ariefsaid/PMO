@@ -46,6 +46,7 @@ export async function listNotificationsPage(opts?: {
   pageSize?: number;
   cursor?: NotificationCursor | null;
   unreadOnly?: boolean;
+  signal?: AbortSignal;
 }): Promise<NotificationPage> {
   const pageSize = opts?.pageSize ?? NOTIFICATION_PAGE_SIZE;
   let query = supabase
@@ -59,6 +60,7 @@ export async function listNotificationsPage(opts?: {
     const { createdAt, id } = opts.cursor;
     query = query.or(`created_at.lt.${createdAt},and(created_at.eq.${createdAt},id.lt.${id})`);
   }
+  if (opts?.signal) query = query.abortSignal(opts.signal);
   const { data, error } = await query;
   if (error) throwWrite(error);
   const fetched = (data ?? []) as NotificationListItem[];

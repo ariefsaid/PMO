@@ -3,7 +3,7 @@ import type { NotificationCursor, NotificationPage } from '@/src/lib/db/notifica
 
 export interface NotificationRepository {
   /** One inbox page, newest first; pass the previous page's cursor to continue. */
-  listPage(opts?: { cursor?: NotificationCursor | null }): Promise<NotificationPage>;
+  listPage(opts?: { cursor?: NotificationCursor | null; signal?: AbortSignal }): Promise<NotificationPage>;
   /** Count of the caller's unread notifications. */
   unreadCount(signal?: AbortSignal): Promise<number>;
   /** Mark one notification read. */

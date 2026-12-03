@@ -112,6 +112,13 @@ describe('#843 listNotificationsPage (keyset paging)', () => {
       created_at: `2026-07-01T00:00:${String(59 - i).padStart(2, '0')}+00:00`,
     }));
 
+  it('AC-S20: passes the cancellation signal to the page request', async () => {
+    h.result.value = { data: [], error: null, count: null };
+    const controller = new AbortController();
+    await listNotificationsPage({ signal: controller.signal });
+    expect(h.calls.abortSignal).toEqual([controller.signal]);
+  });
+
   it('AC-843-001 orders created_at desc then id desc, with an explicit column list and no org/owner', async () => {
     h.result.value = { data: [], error: null, count: null };
     await listNotificationsPage();
