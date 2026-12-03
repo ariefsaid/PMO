@@ -29,7 +29,7 @@ let open: Batch | null = null;
  */
 export const SHELL_ORG_COLUMNS = [
   'default_currency', 'default_locale', 'default_number_locale', 'default_timezone', 'lifecycle_state',
-  'leave_requests_enabled', 'leave_approver_role', 'module_people_crews', 'clearance_checklist_enabled',
+  'leave_requests_enabled', 'leave_approver_role', 'module_people_crews', 'module_site_day', 'clearance_checklist_enabled',
 ] as const;
 
 /** How long a finished read serves later readers of columns it already holds. */

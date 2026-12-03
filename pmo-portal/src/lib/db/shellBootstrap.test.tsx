@@ -63,3 +63,14 @@ it('AC-SHELL-BOOT-004 the clearance switch is served from the seeded organizatio
   await expect(orgSwitchRepository.read('clearance')).resolves.toBe(true);
   expect(h.orgFrom).not.toHaveBeenCalled();
 });
+
+it('AC-SHELL-BOOT-005 the site-day module switch is served from the seeded organization row', async () => {
+  const client = new QueryClient();
+  seedShellQueries(client, answer({ org: {
+    default_locale: 'en', default_number_locale: 'en-US', default_timezone: 'UTC', default_currency: 'USD',
+    module_site_day: true,
+  } }));
+
+  await expect(orgSwitchRepository.read('moduleSiteDay')).resolves.toBe(true);
+  expect(h.orgFrom).not.toHaveBeenCalled();
+});
