@@ -118,7 +118,7 @@ select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'-
 select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'->0->>'openTaskCount')::int,1,'open task count excludes done, archived and tombstoned rows');
 select ok(exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'areas') a where a->>'id'='29090000-0000-0000-0000-000000000a12'),'project board includes a referenced archived area');
 select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'areas') a where a->>'id'='29090000-0000-0000-0000-000000000a13'),'project board omits an unreferenced archived area');
-select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'groups') g where g->>'id'='29090000-0000-0000-0000-000000000a23'),'project board does not expose another organisation\'s group');
+select ok(not exists(select 1 from jsonb_array_elements(project_orders_table('29090000-0000-0000-0000-0000000000c1')->'groups') g where g->>'id'='29090000-0000-0000-0000-000000000a23'),'project board does not expose another organisation''s group');
 select is((project_orders_table('29090000-0000-0000-0000-0000000000c1')->'rows'->0->>'late')::int,2,'late step and closeout counted once');
 set local request.jwt.claims='{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select is(project_orders_table('29090000-0000-0000-0000-0000000000c1'),pg_temp.legacy('29090000-0000-0000-0000-0000000000c1',true,true),'PM own: complete parity');
