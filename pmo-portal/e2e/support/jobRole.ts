@@ -3,6 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { baseLevelOf } from '../../src/auth/builtInRoles';
 import { e2eDbContainer, ORG_ID, need, ok, serviceClient, sqlAsOwner } from './jobFixtures';
 import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 type JobRoleOptions = {
   jobRole: string;
@@ -53,19 +56,47 @@ export async function jobRoleUser({
     cleanup,
   };
   async function cleanup() {
-    // Approvals and other journey steps notify the user; the notification would block the profile delete.
-    ok('notification cleanup', await service.from('notifications').delete().eq('owner_id', id));
-    releaseProfileReferences(id);
-    // Another journey in the same organisation can notify this holder between the two steps (a purchase submitted for approval
-    // reaches every holder of the role): delete the notices again and retry the profile once.
-    let gone = await service.from('profiles').delete().eq('id', id);
-    if (gone.error) {
-      await service.from('notifications').delete().eq('owner_id', id);
-      gone = await service.from('profiles').delete().eq('id', id);
-    }
-    ok('profile cleanup', gone);
-    ok('login cleanup', await service.auth.admin.deleteUser(id));
+    // Never delete here: another journey's submit for approval reads every holder of a role and then inserts one notice each,
+    // so a profile deleted in between fails THAT journey (notifications_owner_id_fkey). Retire it (no longer a recipient) and
+    // leave the delete to the sweep after the whole run (global teardown), when no other worker can be reading it.
+    retireProfile(id);
   }
+}
+
+/** Take a disposable profile out of every approval/notification recipient list (one UPDATE, no wait) and record it for the
+ *  end-of-run sweep (`sweepRetiredProfiles`). The profile stays, so a journey that already read it can still notify it. */
+export function retireProfile(id: string): void {
+  const body = `set session_replication_role = replica;
+    update public.profiles set role = 'Engineer', built_in_role = null, status = 'disabled' where id = '${id}';`;
+  try {
+    execFileSync('docker', ['exec', '-i', e2eDbContainer(), 'psql', '-U', 'postgres', '-d', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1'], { input: body, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  } catch { sqlAsOwner(body); }
+  appendFileSync(retiredFile(), `${id}\n`);
+}
+
+/** One list per database, shared by every worker and lane of a run (and any run killed before its sweep). */
+function retiredFile(): string {
+  return join(tmpdir(), `pmo-e2e-retired-profiles-${(process.env.SUPABASE_URL ?? e2eDbContainer()).replace(/[^a-z0-9]+/gi, '_')}.txt`);
+}
+
+/** Delete every retired disposable profile and its login. Runs once, after all workers have finished (global setup and teardown),
+ *  so no journey can still be reading them. Returns the ids it could not delete (kept on the list for the next sweep). */
+export async function sweepRetiredProfiles(service: SupabaseClient): Promise<string[]> {
+  const file = retiredFile();
+  if (!existsSync(file)) return [];
+  const ids = [...new Set(readFileSync(file, 'utf8').split('\n').map((x) => x.trim()).filter((x) => /^[0-9a-f-]{36}$/.test(x)))];
+  const failed: string[] = [];
+  for (const id of ids) {
+    try {
+      ok('notification cleanup', await service.from('notifications').delete().eq('owner_id', id));
+      releaseProfileReferences(id);
+      ok('profile cleanup', await service.from('profiles').delete().eq('id', id));
+      const gone = await service.auth.admin.deleteUser(id);
+      if (gone.error && !/not found/i.test(gone.error.message)) throw gone.error;
+    } catch (error) { console.warn(`[e2e] retired profile ${id} not removed: ${(error as Error).message}`); failed.push(id); }
+  }
+  if (failed.length) writeFileSync(file, failed.join('\n') + '\n'); else rmSync(file);
+  return failed;
 }
 
 /** Rows the disposable user created (a project it managed, a request it raised, a warehouse it kept) still point at its profile.
