@@ -203,11 +203,14 @@ const TaskFormModal: React.FC<TaskFormModalProps> = ({
   const priorityField = form.fieldProps('priority');
 
   const roleLabel = usePersonRoleLabel();
-  const assigneeOptions: ComboboxOption[] = (profiles ?? []).map((p) => ({
-    value: p.id,
-    label: p.full_name,
-    sub: roleLabel(p),
-  }));
+  // A person who has left is not offered, but the task's current assignee stays visible, marked inactive.
+  const assigneeOptions: ComboboxOption[] = (profiles ?? [])
+    .filter((p) => p.status !== 'disabled' || p.id === assigneeField.value)
+    .map((p) => ({
+      value: p.id,
+      label: p.full_name,
+      sub: p.status === 'disabled' ? `${roleLabel(p)} · ${t('projectDetail.tasks.form.inactive', 'Inactive')}` : roleLabel(p),
+    }));
   const selectedAssignee = assigneeOptions.find((o) => o.value === assigneeField.value) ?? null;
 
   // Milestone select options
