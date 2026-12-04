@@ -33,12 +33,17 @@ test('AC-PCH-001 #2698: payment channels are on for everyone, Finance sets a cha
 
   // The Admin finds the starter channels in Administration; there is no switch to turn on.
   await login(page, 'admin@acme.test');
+  // Wait for the channel read to answer, not for a fixed first-content window: under 4 workers the page starts it late.
+  const channelsRead = page.waitForResponse((r) => r.url().includes('/org_payment_channels') && r.ok());
   await page.goto('/administration/accounting');
+  await channelsRead;
   await expect(page.getByRole('list', { name: /Channels|Kanal/ }).getByRole('listitem').first()).toBeVisible();
 
   // Finance picks a channel; it survives a reload.
   await login(page, 'finance@acme.test');
+  const requestRead = page.waitForResponse((r) => r.url().includes('/procurements') && r.url().includes(id) && r.ok());
   await page.goto(`/procurement/${id}`);
+  await requestRead;
   await page.getByRole('tab', { name: /Details|Detail/ }).click();
   const section = page.getByTestId('payment-channel-section');
   await expect(section).toBeVisible();

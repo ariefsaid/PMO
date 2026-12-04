@@ -23,7 +23,10 @@ for (const locale of ['en', 'id'] as const) test(`AC-ECX-030 Admin requests a di
     }
   });
   await signIn(page, 'admin@acme.test');
+  // Wait for the readiness read to answer, not for a fixed first-content window: under 4 workers the page starts it late.
+  const readinessRead = page.waitForResponse((r) => r.url().includes('/functions/v1/external-set-company') && r.request().postData()?.includes('"readiness"') === true);
   await page.goto('/administration/integrations');
+  await readinessRead;
   const words = locale === 'en'
     ? { missing: 'No direct-cost account for: Materials', create: 'Create accounts', dialog: 'Create direct-cost accounts', group: 'Expense group', name: 'Account name for Materials' }
     : { missing: 'Belum ada akun biaya langsung untuk: Material', create: 'Buat akun', dialog: 'Buat akun biaya langsung', group: 'Grup beban', name: 'Nama akun untuk Material' };

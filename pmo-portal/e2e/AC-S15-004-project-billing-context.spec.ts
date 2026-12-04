@@ -206,7 +206,10 @@ test('AC-S15-004 Finance starts a work-order invoice from the project, saves the
       await setDiscoverPresentation(page, 'en', 'light');
       await expect(page.getByTestId('record-header').getByText(companyName, { exact: true })).toBeVisible();
     } else {
+      // Wait for the project read to answer, not for a fixed first-content window: under 4 workers the page starts it late.
+      const projectRead = page.waitForResponse((r) => r.url().includes('/rest/v1/projects') && r.url().includes(projectId) && r.ok());
       await page.goto('/projects/' + projectId + '/overview');
+      await projectRead;
     }
     const raiseInvoice = page.getByRole('button', { name: localized('Raise invoice', 'Terbitkan invoice'), exact: true });
     await expect(raiseInvoice).toBeVisible();
