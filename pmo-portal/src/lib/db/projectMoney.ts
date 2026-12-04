@@ -1,5 +1,6 @@
 import { AppError } from '@/src/lib/appError';
 import { supabase } from '@/src/lib/supabase/client';
+import { throwIfAborted } from '@/src/lib/supabase/abortedFetch';
 import type { ExactMoney } from '@/src/lib/projectFinances';
 
 export interface ProjectListHealth { currency: string | null; budgetCurrency: string | null; atRisk: boolean; overBudget: boolean; hasBudget: boolean; hasBudgetUsed: boolean; hasActual: boolean; hasDelivery: boolean; restricted: boolean }
@@ -64,6 +65,7 @@ export interface CanonicalBudgetReading {
 /** Batched, canonical project Actual + Active-budget read for the visible collection. */
 export async function getProjectsMoneyCollection(ids: string[], signal?: AbortSignal): Promise<Record<string, ProjectMoneyRead>> {
   if (ids.length === 0) return {};
+  throwIfAborted(signal);
   const call = supabase.rpc('get_projects_money_collection', { p_project_ids: ids });
   const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw new AppError(error.message, error.code);
@@ -114,6 +116,7 @@ export async function getProjectsMoneyCollection(ids: string[], signal?: AbortSi
 /** Batched canonical consumption/risk facts; decimal fields stay strings and category coverage stays separate. */
 export async function getProjectBudgetPositions(ids: string[], signal?: AbortSignal): Promise<Record<string, CanonicalBudgetReading>> {
   if (ids.length === 0) return {};
+  throwIfAborted(signal);
   const call = supabase.rpc('project_budget_positions', { p_project_ids: ids });
   const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw new AppError(error.message, error.code);

@@ -1,5 +1,6 @@
 import { fetchAllPages } from '@/src/lib/pagedRead';
 import { supabase } from '@/src/lib/supabase/client';
+import { throwIfAborted } from '@/src/lib/supabase/abortedFetch';
 import { AppError } from '@/src/lib/appError';
 import { nullableArg } from './nullableArg';
 
@@ -29,8 +30,10 @@ export interface MyHome {
 /** A delivery addressed to the person, to confirm with count and photo. Supplied by the handover ticket; none exists yet. */
 export interface MyDelivery { id: string; number: string; description: string; lineCount: number }
 
-export async function getMyHome(): Promise<MyHome> {
-  const { data, error } = await supabase.rpc('my_home');
+export async function getMyHome(signal?: AbortSignal): Promise<MyHome> {
+  throwIfAborted(signal);
+  const call = supabase.rpc('my_home');
+  const { data, error } = await (signal ? call.abortSignal(signal) : call);
   if (error) throw new AppError(error.message, error.code);
   // `my_home` is declared `returns jsonb`, so its generated type is `Json` and carries no shape; the interface above is
   // the contract, and every field is defaulted rather than trusted.
