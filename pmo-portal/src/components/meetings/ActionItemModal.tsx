@@ -12,6 +12,7 @@ import {
   type SubmitError,
 } from '@/src/components/ui';
 import { useAssignableProfiles } from '@/src/hooks/useTasks';
+import { offerablePeople } from '@/src/lib/assignablePeople';
 import { classifyMutationError, isMeetingReadDenied } from '@/src/lib/classifyMutationError';
 import { DateField } from '@/src/components/ui/DateField';
 
@@ -49,7 +50,7 @@ const ActionItemModal: React.FC<ActionItemModalProps> = ({
   const assigneeField = form.fieldProps('assigneeId');
   const endDateField = form.fieldProps('endDate');
   const roleLabel = usePersonRoleLabel();
-  const assigneeOptions: ComboboxOption[] = (profiles ?? []).map((profile) => ({
+  const assigneeOptions: ComboboxOption[] = offerablePeople(profiles ?? []).map((profile) => ({
     value: profile.id,
     label: profile.full_name,
     sub: roleLabel(profile),

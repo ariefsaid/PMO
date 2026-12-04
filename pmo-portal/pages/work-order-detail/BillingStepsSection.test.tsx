@@ -48,7 +48,7 @@ vi.mock('@/src/hooks/useUsers', () => ({
   useUsers: () => ({ data: [
     { id: 'u1', full_name: 'Dewi Survey', status: 'active', built_in_role: 'quantity_surveyor' },
     { id: 'u2', full_name: 'Field Foreman', status: 'active', built_in_role: 'foreman' },
-    { id: 'u3', full_name: 'Gone Person', status: 'inactive', built_in_role: 'engineer' },
+    { id: 'u3', full_name: 'Gone Person', status: 'disabled', built_in_role: 'engineer' },
   ], isError: h.usersError, refetch: h.retry }),
 }));
 vi.mock('@/src/hooks/useOrgRoleNames', () => ({ useBuiltInRoleName: () => (k: string) => `role:${k}` }));
@@ -170,6 +170,16 @@ describe('BillingStepsSection', () => {
     expect(options).toContain('Dewi Survey');
     expect(options).not.toContain('Field Foreman');
     expect(options).not.toContain('Gone Person');
+  });
+
+  it('#3404 keeps a named person who has left visible on the step, marked inactive', async () => {
+    h.steps = [step({ id: 's1', position: 1, name: 'Step one', ownerRoleKey: 'billing_officer', assigneeId: 'u3', assigneeName: 'Gone Person', startedOn: '2026-03-01' })];
+    const user = renderIt();
+    await user.click(screen.getByRole('button', { name: 'Update Step one' }));
+    const options = within(screen.getByRole('combobox', { name: 'Person on this step' })).getAllByRole('option').map((o) => o.textContent ?? '');
+    expect(options.join(' | ')).toContain('Gone Person');
+    expect(options.join(' | ')).toContain('Inactive');
+    expect(options.join(' | ')).not.toContain('Field Foreman');
   });
 
   it('#1126 a row is for scanning: its controls open on the right, and Mark done closes the drawer', async () => {
