@@ -1445,7 +1445,7 @@ jobs:
         # making the following POSTs transiently return 503.
         run: |
           printf '%s\n' "$SUPABASE_SECRETS" > supabase/functions/.env.local
-          scripts/serve-functions.sh -- bash -c 'cd pmo-portal && npx playwright test served-fn-smoke --project=chromium --no-deps'
+          scripts/serve-functions.sh -- bash -c 'cd pmo-portal && E2E_NO_WEBSERVER=1 npx playwright test served-fn-smoke --project=chromium --no-deps'
 
       - name: Require served smoke outcome
         if: ${{ always() }}
