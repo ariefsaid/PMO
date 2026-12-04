@@ -5,7 +5,8 @@
 # pre-#306 DB seed, and an un-exported SUPABASE_SERVICE_ROLE_KEY each looked like an app/test bug but
 # were environment gaps. CI's integration job sets all of this up inline; locally it was undocumented.
 # This wraps it so `scripts/e2e-local.sh` reproduces CI's environment:
-#   1. (--reset only) reset the shared local DB from THIS branch's migrations + seed
+#   1. (--reset; or a no-reset run that finds the DB drifted from this head's migrations #3400,
+#      or the seed org missing #2638) reset the shared local DB from THIS branch's migrations + seed
 #   2. write pmo-portal/.env.local exactly as ci.yml does (supabase local url/anon + the VITE_FEATURES_*
 #      flags the view/agent/crm journeys need) — NOTE this OVERWRITES .env.local (regenerated each run)
 #   3. export SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY / VITE_SUPABASE_ANON_KEY for the service-role specs
@@ -23,15 +24,42 @@
 #   scripts/e2e-local.sh [--reset] AC-DEL-022     # pass-through playwright args (single spec, --repeat-each, …); without --project: chromium, then serial
 #   --reset: `supabase db reset` first. Needed when your branch adds/changes a migration or the seed
 #            (or the shared DB is in another branch's schema); implied by E2E_SECOND_ORG=1.
-#   A no-reset run that finds the seed org missing resets INSIDE its own lock hold (#2638), so the
+#   A no-reset run compares the applied migrations with supabase/migrations/ on this head (#3400)
+#   and resets INSIDE its own lock hold (net lock exclusive, exactly as --reset does) when they
+#   differ — a reused slot's DB may sit at another branch's schema, and the seed org existing
+#   proves nothing about the schema. The seed org missing resets the same way (#2638), so the
 #   run never depends on an earlier reset hold that a sibling worktree could have invalidated.
 set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+
+# --self-test (#3400): prove the drift check's wiring — the exact node invocation the no-reset
+# path makes — against fixtures, with no database, Docker or lock. Runs in CI's script-proofs
+# step beside the node --test proof (scripts/e2e-local-migration-drift.test.mjs) that covers
+# the comparison core itself; both must agree on what a match and a mismatch look like.
+if [ "${1:-}" = --self-test ]; then
+  d="$(mktemp -d "${TMPDIR:-/tmp}/e2e-local-selftest.XXXXXX")"
+  trap 'rm -rf "$d"' EXIT
+  printf 'select 1;\n' > "$d/0001_init_schema.sql"
+  printf 'select 2;\n' > "$d/2959_project_orders_read.sql"
+  printf 'select 3;\n' > "$d/2960_outbox_setup_refusal_terminal.sql"
+  mkdir "$d/rollback"; printf 'select 0;\n' > "$d/rollback/2960_down.sql"
+  printf 'notes\n' > "$d/notes.txt"
+  all='0001|init_schema
+2959|project_orders_read
+2960|outbox_setup_refusal_terminal'
+  out="$(printf '%s\n' "$all" | node "$REPO/scripts/lib/migration-drift.mjs" "$d")"
+  [ "$out" = match ] || { echo "e2e-local self-test: FAIL — expected match, got: $out" >&2; exit 1; }
+  out="$(printf '%s\n' '0001|init_schema' | node "$REPO/scripts/lib/migration-drift.mjs" "$d")"
+  printf '%s\n' "$out" | grep -q 'not applied in the DB' || { echo "e2e-local self-test: FAIL — expected drift, got: $out" >&2; exit 1; }
+  printf '%s\n' "$out" | grep -q '2960|outbox_setup_refusal_terminal' || { echo "e2e-local self-test: FAIL — drift must name the gap, got: $out" >&2; exit 1; }
+  echo "e2e-local self-test: ok"
+  exit 0
+fi
 
 reset=0
 if [ "${1:-}" = --reset ]; then reset=1; shift; fi
 [ "${E2E_SECOND_ORG:-}" = "1" ] && reset=1
-
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # Node 22 (repo convention; react-router 8 needs >=22.22.0). Pick the HIGHEST installed v22 rather
 # than a pinned patch — the old hardcoded v22.20.0 silently fell below the engines floor when
 # react-router 8 landed, and CI tracks the latest 22 anyway.
@@ -85,7 +113,26 @@ if [ "$reset" -eq 1 ]; then
   "$REPO/scripts/lib/net-lock.sh" x supabase db reset >/dev/null
   seed_org="$(seed_count)"   # #2638: a reset that reports success may still not have seeded
 else
-  echo "[e2e-local] no db reset (pass --reset if your branch adds/changes a migration or seed)"
+  # Migration drift check (#3400): a reused slot's DB can sit at an older migration list than the
+  # checked-out head — the seed org existing proves nothing about the schema (4 Dec: a no-reset
+  # browser run on an older DB sent six journeys to error boards until a seeded reset at the same
+  # head). Compare the applied version|name pairs with supabase/migrations/ on this head; drift
+  # resets INSIDE this lock hold under the net lock's exclusive mode, exactly as --reset does. A
+  # match keeps the fast path.
+  echo "[e2e-local] no db reset — comparing applied migrations with supabase/migrations on this head (#3400)"
+  applied="$(docker exec "$seed_container" psql -U postgres -d postgres -XAtc \
+    "select version||'|'||name from supabase_migrations.schema_migrations" 2>/dev/null || true)"
+  drift="$(printf '%s\n' "$applied" | node "$REPO/scripts/lib/migration-drift.mjs" "$REPO/supabase/migrations")" || {
+    echo "[e2e-local] ERROR: the migration drift check could not run — refusing to start Playwright on an unverified schema (#3400)" >&2
+    exit 1
+  }
+  if [ "$drift" != match ]; then
+    echo "[e2e-local] the local DB is NOT at this head's migrations — resetting inside this lock hold (#3400):" >&2
+    printf '%s\n' "$drift" | sed 's/^/[e2e-local]   /' >&2
+    "$REPO/scripts/lib/net-lock.sh" x supabase db reset >/dev/null
+  else
+    echo "[e2e-local] migrations match this head (fast path)"
+  fi
   seed_org="$(seed_count)"
   # A previous E2E_SECOND_ORG run leaves the seed org moved, and a sibling worktree's reset can
   # land in ANY hold between the caller's own reset hold and this one — the old "re-run with
