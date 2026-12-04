@@ -160,6 +160,20 @@ beforeEach(() => {
 });
 
 describe('AC-IXD-PROC-W5-3: Approvals inbox — role-aware sections', () => {
+  it('an approver searches across the inbox while keeping the selected queue and URL in sync', async () => {
+    const user = userEvent.setup();
+    renderAs('Project Manager');
+    const queue = screen.getByRole('region', { name: /Approvals queue/i });
+    const search = screen.getByRole('searchbox', { name: 'Search approvals' });
+
+    await user.type(search, 'Anita');
+
+    expect(within(queue).getByRole('button', { name: /Anita Rao/i })).toBeInTheDocument();
+    expect(within(queue).queryByRole('button', { name: /Steel beams/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('approval-location')).toHaveTextContent('?q=Anita');
+    expect(screen.getByRole('tab', { name: /All pending/i })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('UIP-008: desktop queue reserves two lines for request identity ahead of the metadata; no status pill repeats on every row', async () => {
     const title = 'Cable supply for extended commissioning — northern distribution boards';
     procState.data = [{ ...procRows[0], title }];

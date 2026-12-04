@@ -236,10 +236,10 @@ describe('Page-level Export button integration (AC-EXP-008)', () => {
     expect(btn).not.toBeDisabled();
   });
 
-  it('AC-EXP-008: Procurement page exposes a live (enabled) Export button in More', async () => {
+  it('AC-EXP-008: Procurement page exposes a live (enabled) Export button in Export & import', async () => {
     wrap(<ProcurementPage />);
-    await userEvent.setup().click(screen.getByRole('button', { name: /^More$/i }));
-    const btn = screen.getByRole('button', { name: /export/i });
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Export & import$/i }));
+    const btn = screen.getByRole('button', { name: /^export( list)?$/i });
     expect(btn).toBeInTheDocument();
     expect(btn).not.toBeDisabled();
   });

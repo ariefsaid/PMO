@@ -125,7 +125,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
       data-testid={dataTestId}
       className={cn(
         // The drawer host already supplies a border-bottom seam + popover surface (no double border / nested radius).
-        !isDrawer && 'mb-[var(--space-section)] rounded-lg border border-border bg-card', !isDrawer && (panelInset ? 'p-[var(--panel-inset)]' : 'p-[var(--space-content-inset)]'),
+        !isDrawer && 'mb-[var(--space-section)] rounded-lg border border-border bg-card', !isDrawer && (panelInset ? 'p-[var(--panel-inset)] max-sm:py-3' : 'p-[var(--space-content-inset)]'),
         isDrawer && '[&_h1]:text-control [&_h1]:font-semibold [&_h1]:leading-5',
         className,
       )}
@@ -156,7 +156,7 @@ export const RecordHeader: React.FC<RecordHeaderProps> = ({
               statusBelowMetaOnMobile
                 ? 'col-span-2 row-start-1 break-words sm:col-span-1 sm:row-start-auto sm:flex-[0_1_auto]'
                 : 'flex-[0_1_auto] truncate',
-              clampNameOnMobile && cn('max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words', !nameOpen && 'max-sm:line-clamp-2'),
+              clampNameOnMobile && cn('max-sm:max-w-full max-sm:whitespace-normal max-sm:break-words max-sm:text-section max-sm:leading-6', !nameOpen && 'max-sm:line-clamp-2'),
               !isDrawer && 'sm:truncate',
             )}>{name}</Heading>
             {status != null && status !== false && <span className={cn(

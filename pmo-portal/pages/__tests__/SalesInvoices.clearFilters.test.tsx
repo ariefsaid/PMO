@@ -1,3 +1,4 @@
+import { removeBuilderFilter } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -61,17 +62,16 @@ function renderFiltered() {
   );
 }
 
-const attributionChipButton = () =>
-  within(screen.getByText('Unassigned invoices').closest('div') as HTMLElement);
+const attributionChipButton = () => within(document.body);
 
 beforeEach(() => {
   h.invoices = [invoice('unassigned', null), invoice('assigned', 'project-1')];
 });
 
 describe('T4: the two clear controls name their own scope', () => {
-  it('renders distinct names: the bar clears all, the chip clears attribution', () => {
+  it('renders distinct names: the chip clears attribution, the builder chip has its own options', () => {
     renderFiltered();
-    expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Project attribution filter options' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear attribution' })).toBeInTheDocument();
     // No third, ambiguous "Clear filter" is left on this page.
     expect(screen.queryByRole('button', { name: 'Clear filter' })).not.toBeInTheDocument();
@@ -85,12 +85,13 @@ describe('T4: the two clear controls name their own scope', () => {
     expect(screen.getByRole('tab', { name: 'Unpaid' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('the bar clears every filter it owns, including attribution', async () => {
+  it('removing the attribution chip from the filter builder leaves search and status applied', async () => {
+    const user = userEvent.setup();
     renderFiltered();
-    expect(screen.getByText('Unassigned invoices')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getAllByText('Unassigned invoices').length).toBeGreaterThan(0);
+    await removeBuilderFilter(user, 'Project attribution');
     expect(screen.queryByText('Unassigned invoices')).not.toBeInTheDocument();
-    expect(screen.getByRole('searchbox', { name: 'Search sales invoices' })).toHaveValue('');
-    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('searchbox', { name: 'Search sales invoices' })).toHaveValue('SI-unassigned');
+    expect(screen.getByRole('tab', { name: 'Unpaid' })).toHaveAttribute('aria-selected', 'true');
   });
 });

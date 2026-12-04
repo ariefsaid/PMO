@@ -9,7 +9,7 @@ import { AppError } from '@/src/lib/appError';
 import { findToastAnnouncement } from '@/src/components/ui/__tests__/toastTestQueries';
 
 // ── The single-incident hook + mutations are mocked; the page is the unit. ──
-const { assigneeState, detailState, mutations, uploadEvidence, evidenceState, linkedTaskState } = vi.hoisted(() => ({
+const { assigneeState, detailState, mutations, uploadEvidence, evidenceState, linkedTaskState, addTask } = vi.hoisted(() => ({
   detailState: {
     data: undefined as Record<string, unknown> | null | undefined,
     isPending: false,
@@ -19,6 +19,7 @@ const { assigneeState, detailState, mutations, uploadEvidence, evidenceState, li
   },
   assigneeState: { data: [] as { value: string; label: string }[] },
   uploadEvidence: vi.fn().mockResolvedValue({}),
+  addTask: vi.fn().mockResolvedValue(undefined),
   evidenceState: { data: [] as Array<{ id: string; kind: string; title: string }> },
   linkedTaskState: { data: { project_id: 'p1' } as { project_id: string } | null },
   mutations: {
@@ -34,7 +35,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
   useIncidentMutations: () => mutations,
   useAssigneeOptions: () => ({ data: assigneeState.data }),
   useSupervisorMayTask: () => false,
-  useIncidentEvidenceMutations: () => ({ upload: { mutateAsync: uploadEvidence, isPending: false }, makeTask: { mutateAsync: vi.fn(), isPending: false } }),
+  useIncidentEvidenceMutations: () => ({ upload: { mutateAsync: uploadEvidence, isPending: false }, makeTask: { mutateAsync: vi.fn(), isPending: false }, addTask: { mutateAsync: addTask, isPending: false } }),
   useIncidentFiles: () => evidenceState,
 }));
 vi.mock('@/src/hooks/useIncidentLinkedTask', () => ({ useIncidentLinkedTask: () => linkedTaskState }));
@@ -80,6 +81,7 @@ const renderPage = (role: Role = 'Admin') => {
     <ToastProvider>
       <MemoryRouter initialEntries={['/incidents/i1']}>
         <Routes>
+          <Route path="/incidents/:incidentId/:tab" element={<IncidentDetail />} />
           <Route path="/incidents/:incidentId" element={<IncidentDetail />} />
           <Route path="/incidents" element={<div>Incidents index</div>} />
         </Routes>
@@ -244,9 +246,11 @@ describe('IncidentDetail', () => {
     expect(screen.getByTestId('incident-task-linked')).toHaveAttribute('href', '/projects/p1/tasks?open=t1');
   });
 
-  it('permits a raise photo when close photos bring the total to ten', () => {
+  it('permits a raise photo when close photos bring the total to ten', async () => {
     evidenceState.data = Array.from({ length: 10 }, (_, n) => ({ id: `f${n}`, title: `photo${n}.jpg`, kind: n < 5 ? 'at_raise' : 'at_close' }));
     renderPage('Admin');
+    // The evidence lives on the record's Photos section (map #3277 rule 10).
+    await userEvent.click(screen.getByRole('tab', { name: /Photos/ }));
     expect(within(screen.getByTestId('incident-evidence')).getByRole('button', { name: /add photo/i })).toBeInTheDocument();
   });
 
@@ -254,6 +258,8 @@ describe('IncidentDetail', () => {
   it('the evidence and close-proof pickers accept video beside photos', async () => {
     detailState.data = { ...incident, status: 'Investigating', severity: 'Low' };
     renderPage('Admin');
+    // The evidence picker lives on the record's Photos section (map #3277 rule 10).
+    await userEvent.click(screen.getByRole('tab', { name: /Photos/ }));
     const accept = screen.getByTestId('incident-evidence-input').getAttribute('accept') ?? '';
     expect(accept).toContain('image/*');
     expect(accept).toContain('video/mp4');
@@ -349,5 +355,29 @@ describe('IncidentDetail', () => {
     expect(screen.getByText(/no description was recorded/i)).toBeInTheDocument();
     // The empty location renders the em-dash fallback in the field list.
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+  });
+});
+
+// Role-job (owner 2026-11-24): the job — "an issue came in; give somebody a task to fix it, and open the
+// task later" — signed in as the Project Manager who assigns it, on the issue's own page.
+describe('JOB-INCIDENT-RECORD a Project Manager works an issue’s tasks', () => {
+  it('opens the issue, sees the task that fixes it, and adds the next task from the record', async () => {
+    detailState.data = {
+      ...incident,
+      project_id: 'p1',
+      incident_tasks: [
+        { created_at: '2026-03-15T01:00:00Z', tasks: { id: 't1', name: 'Fix the scaffold', status: 'To Do', assignee_id: null, end_date: null, project_id: 'p1' } },
+      ],
+    };
+    addTask.mockClear();
+    renderPage('Project Manager');
+
+    await userEvent.click(screen.getByRole('tab', { name: /Tasks/ }));
+    expect(screen.getByRole('link', { name: 'Fix the scaffold' })).toHaveAttribute('href', '/projects/p1/tasks?open=t1');
+
+    await userEvent.click(screen.getByTestId('incident-add-task'));
+    await userEvent.type(within(await screen.findByRole('dialog')).getByLabelText(/Task/), 'Order the guard rail');
+    await userEvent.click(screen.getByRole('button', { name: 'Add a task' }));
+    expect(addTask).toHaveBeenCalledWith(expect.objectContaining({ incidentId: 'i1', name: 'Order the guard rail' }));
   });
 });

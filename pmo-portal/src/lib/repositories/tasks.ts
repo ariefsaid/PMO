@@ -2,6 +2,7 @@
 import {
   listTasks,
   listOpenTasksByWorkOrder,
+  countTasksByWorkOrder,
   listTaskDueRows,
   listCalendarTasks,
   listTasksByMeeting,
@@ -29,6 +30,7 @@ export const taskRepository: TaskRepository = {
   listTab: (projectId) => wrap(() => listProjectTaskTab(projectId)),
   list: (projectId, opts) => wrap(() => (opts ? listTasks(projectId, opts) : listTasks(projectId))),
   listOpenByWorkOrder: (workOrderId) => wrap(() => listOpenTasksByWorkOrder(workOrderId)),
+  countByWorkOrder: (workOrderId) => wrap(() => countTasksByWorkOrder(workOrderId)),
   listDueRows: (projectIds) => wrap(() => listTaskDueRows(projectIds)),
   listCalendar: (opts) => wrap(() => listCalendarTasks(opts)),
   listByMeeting: (meetingId) => wrap(() => listTasksByMeeting(meetingId)),

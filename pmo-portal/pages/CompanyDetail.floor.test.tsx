@@ -88,6 +88,7 @@ function renderPage() {
     <ToastProvider>
       <MemoryRouter initialEntries={['/companies/co1']}>
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<div>Companies index</div>} />
           <Route path="/contacts/:contactId" element={<ContactDestination />} />
@@ -120,7 +121,8 @@ beforeEach(() => {
 describe('company record floor controls', () => {
   it('floor: Primary contact name opens that contact record', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('link', { name: 'Test Contact' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Contacts/ }));
+    fireEvent.click(screen.getByRole('link', { name: 'Open Test Contact' }));
     expect(screen.getByText('Contact page ct1')).toBeInTheDocument();
   });
 });

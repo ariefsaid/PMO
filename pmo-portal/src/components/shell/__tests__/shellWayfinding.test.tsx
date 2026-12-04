@@ -85,7 +85,7 @@ describe('shell wayfinding', () => {
     unmount();
     roleState.role = 'Engineer';
     renderRail();
-    expect(groups()).toEqual(['Delivery', 'My work']);
+    expect(groups()).toEqual(['Delivery', 'My work', 'HR']);
   });
 
   it('shows a project manager where an invoice lives without a doorway to the finance pages it cannot open', () => {

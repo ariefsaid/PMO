@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
@@ -111,6 +111,10 @@ vi.mock('@/src/hooks/useProgressBilling', () => ({
   useBoqItems: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useProjectBilling: () => ({ data: { contractLines: [] }, isPending: false, isError: false, refetch: vi.fn() }),
 }));
+vi.mock('@/src/hooks/useErpPurchases', () => ({
+  useErpPurchases: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useErpOrphans: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/hooks/useProcurements', () => ({
   useProcurements: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useProjectProcurements: () => ({ data: projectProcurementsState.data, isPending: false, isError: false, refetch: vi.fn() }),
@@ -152,6 +156,7 @@ vi.mock('@/src/hooks/useTasks', () => ({
     archive: { mutateAsync: vi.fn(), isPending: false },
   }),
 }));
+vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('@/pages/project-detail/ProjectErpLink', () => ({ ProjectErpLink: () => <div data-testid="project-erp-link">ERP link</div> }));
 // The Documents tab is now a real register (no longer a deferred placeholder); stub its
 // data hooks so the shell test stays a pure shell test (no network / no QueryClient needed).
@@ -220,13 +225,27 @@ const renderAt = async (path: string | { pathname: string; state?: unknown }) =>
   // load-error paths have no tabpanel — their settled views render straight from the mocked
   // record and several tests assert exactly those — so the wait is satisfied there.
   await waitFor(() => {
-    const panel = screen.queryByRole('tabpanel');
+    // The Procurement tab embeds a list with its own tabpanel, so the section's panel is the outermost one.
+    const panel = screen.queryAllByRole('tabpanel').find((candidate) => candidate.id.startsWith('project-detail-tabpanel-'));
     if (panel) expect(within(panel).queryAllByTestId('project-detail-panel-loading')).toHaveLength(0);
   }, { timeout: LAZY_TAB_TIMEOUT });
   return view;
 };
 
 describe('ProjectDetail shell (decomposition)', () => {
+  // Prime the lazy tab chunks before the first test so cold imports never eat into a test's timeout (#1905).
+  // The four chunks' first transform on a loaded box (contabo) can exceed the 15s default hookTimeout —
+  // the box run of 2026-12-02 died right here with all 35 tests skipped. A local module import cannot
+  // hang (it resolves or throws), so the larger cap only delays failure reporting; it never masks a hang.
+  beforeAll(async () => {
+    await Promise.all([
+      import('../tabs/BudgetTab'),
+      import('../tabs/ProcurementTab'),
+      import('../tabs/TasksTab'),
+      import('../tabs/DocumentsTab'),
+    ]);
+  }, 120_000);
+
   beforeEach(() => {
     statementStartup.overview.isLoading = false;
     statementStartup.catalogue.mockClear();
@@ -453,7 +472,7 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(navigate).toHaveBeenCalledWith('/projects/p1/procurement', expect.anything());
     view.unmount();
     await renderAt('/projects/p1/procurement');
-    expect(await within(screen.getByRole('tabpanel')).findByText(/No procurement on this project yet/i, undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();
+    expect(await within(document.getElementById('project-detail-tabpanel-procurement')!).findByText(/No procurements yet/i, undefined, { timeout: LAZY_TAB_TIMEOUT })).toBeInTheDocument();
   });
 
   it('AC-LRC-003: a tab switch forwards the current location.state so return context survives it', async () => {
@@ -519,13 +538,14 @@ describe('ProjectDetail shell (decomposition)', () => {
     expect(screen.getByTestId('liststate-loading')).toBeInTheDocument();
   });
 
-  it('I7: the success render drops the redundant in-page Breadcrumb (Back bar is phone-only, see C-IMP-1)', async () => {
+  it('I7: the success render carries the record shell trail, ending on the project, and no second heading', async () => {
     await renderAt('/projects/p1');
     expect(screen.getByRole('heading', { name: 'Innovate Corp HQ Fit-Out' })).toBeInTheDocument();
-    // I7: the top-bar breadcrumb owns wayfinding above 1100px — no in-page Breadcrumb nav landmark.
-    expect(screen.queryByRole('navigation', { name: /breadcrumb/i })).toBeNull();
-    // the project name appears exactly once (the header), not duplicated by a crumb
-    expect(screen.getAllByText('Innovate Corp HQ Fit-Out')).toHaveLength(1);
+    // The record shell's trail (#3279) is the one wayfinding line: it ends on this project (aria-current) and
+    // names no other project; the heading is the only heading carrying the name.
+    const current = screen.getAllByText('Innovate Corp HQ Fit-Out').filter((el) => el.getAttribute('aria-current') === 'page');
+    expect(current).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { name: 'Innovate Corp HQ Fit-Out' })).toHaveLength(1);
   });
 
   it('I7: the not-found render keeps the "Back to Projects" escape route', async () => {

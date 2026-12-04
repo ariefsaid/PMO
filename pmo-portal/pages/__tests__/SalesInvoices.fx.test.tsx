@@ -1,5 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -233,7 +234,7 @@ describe('AC-FX-012 sales invoice equivalents', () => {
     expect(h.rateArgs.some((args) => args[3] === true && args[0] !== 'USD')).toBe(false);
   });
 
-  it('AC-S05-M2 exports invoice rows in the same active overdue sort order as the table', () => {
+  it('AC-S05-M2 exports invoice rows in the same active overdue sort order as the table', async () => {
     h.invoices.data = [
       invoice({ id: 'recent', si_number: 'SI-RECENT', invoice_date: '2024-01-01', erp_due_date: '2024-01-02', status: 'Unpaid', erp_outstanding_amount: 1 }),
       invoice({ id: 'oldest', si_number: 'SI-OLDEST', invoice_date: '2020-01-01', erp_due_date: '2020-01-02', status: 'Unpaid', erp_outstanding_amount: 1 }),
@@ -241,6 +242,7 @@ describe('AC-FX-012 sales invoice equivalents', () => {
     ];
     // FIN-S1: "Overdue only" is the oldest-overdue-first view; the paid invoice is filtered out.
     renderAt('/sales-invoices?overdue=true');
+    await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
     expect(h.exportRows.map((row) => row.id)).toEqual(['oldest', 'recent']);
     const visibleRows = screen.getAllByRole('row').slice(1).map((row) => row.textContent);
     expect(visibleRows).toHaveLength(2);
@@ -248,8 +250,9 @@ describe('AC-FX-012 sales invoice equivalents', () => {
     expect(visibleRows[1]).toContain('SI-RECENT');
   });
 
-  it('keeps export columns on original invoice values and shows date-based equivalents on the routable detail preview', () => {
+  it('keeps export columns on original invoice values and shows date-based equivalents on the routable detail preview', async () => {
     renderAt('/sales-invoices');
+    await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
     const amountColumn = h.exportColumns.find((column) => column.key === 'amount');
     expect(h.exportColumns.map((column) => column.key)).not.toContain('fxEquivalent');
     expect(amountColumn?.exportValue?.(rows[0])).toBe(100);

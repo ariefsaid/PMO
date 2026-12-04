@@ -89,6 +89,7 @@
     "paid": "Lunas"
   },
   "search": {
+    "short": "Cari",
     "placeholder": "Cari judul, nomor, atau referensi…",
     "label": "Cari pengadaan"
   },
@@ -100,7 +101,9 @@
     "table": "Tabel",
     "grouped": "Dikelompokkan",
     "board": "Papan",
-    "label": "Tampilan pengadaan"
+    "label": "Tampilan pengadaan",
+    "groupBy": "Kelompokkan berdasarkan",
+    "groupNone": "Tidak ada"
   },
   "age": {
     "oneDay": "1 hari",

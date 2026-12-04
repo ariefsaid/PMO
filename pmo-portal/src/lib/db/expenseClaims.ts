@@ -1,6 +1,7 @@
 import { supabase } from '@/src/lib/supabase/client';
 import { AppError, assertWriteLanded } from '@/src/lib/appError';
 import { fetchAllRowsByKeyset } from '@/src/lib/pagedRead';
+import { likeAny } from '@/src/lib/postgrestLike';
 import type { Database, Tables } from '@/src/lib/supabase/database.types';
 import type { ApprovalRoute } from '@/src/lib/procurement/approvalRoute';
 
@@ -40,6 +41,11 @@ export interface ExpenseClaimFilters {
   projectId?: string;
   /** The claimant's own records only. */
   claimantId?: string;
+  /**
+   * The list's search (#3287): a claim's number or its title. Applied on the SERVER, before the page
+   * window, so a match on page 4 is found and the "of N" total is the searched total.
+   */
+  search?: string;
 }
 
 export interface ExpenseClaimInput {
@@ -107,13 +113,18 @@ function normalizeDecision(row: ExpenseClaimWithRefs): ExpenseClaimWithRefs {
   return { ...row, rejection_notes: row.rejection_notes ?? null, rejected_by: row.rejected_by ?? null, rejected_at: row.rejected_at ?? null };
 }
 
-function applyFilters<Q extends { eq: (column: string, value: string) => Q }>(q: Q, filters: ExpenseClaimFilters): Q {
+function applyFilters<Q extends { eq: (column: string, value: string) => Q; or: (filter: string) => Q }>(q: Q, filters: ExpenseClaimFilters): Q {
   let out = q;
   if (filters.status) out = out.eq('status', filters.status);
   if (filters.kind) out = out.eq('kind', filters.kind);
   if (filters.budgetCategory) out = out.eq('budget_category', filters.budgetCategory);
   if (filters.projectId) out = out.eq('project_id', filters.projectId);
   if (filters.claimantId) out = out.eq('claimant_id', filters.claimantId);
+  const term = filters.search?.trim();
+  if (term) {
+    const pattern = likeAny(term);
+    out = out.or(`claim_number.ilike.${pattern},title.ilike.${pattern}`);
+  }
   return out;
 }
 
@@ -154,6 +165,17 @@ export async function countExpenseClaims(filters: ExpenseClaimFilters = {}): Pro
   const { count, error } = await applyFilters(supabase.from('expense_claims').select('id', { count: 'exact', head: true }), filters);
   if (error) throwWrite(error);
   return count ?? undefined;
+}
+
+/** Complete filtered list for Export; an id keyset prevents the REST cap or a concurrent insert from trimming it. */
+export async function listAllExpenseClaimRows(filters: ExpenseClaimFilters = {}): Promise<ExpenseClaimListRow[]> {
+  const rows = await fetchAllRowsByKeyset<ExpenseClaimListRow>(async (afterId, limit) => {
+    let q = applyFilters(supabase.from('expense_claims').select(LIST_COLUMNS), filters)
+      .order('id', { ascending: true });
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.limit(limit);
+  });
+  return rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 }
 
 export async function getExpenseClaim(id: string): Promise<ExpenseClaimWithRefs | null> {

@@ -1,7 +1,7 @@
 // @e2e-isolation: serial — temporarily adds options to the org-wide project setup lists and restores them.
 import { test, expect } from '@playwright/test';
 import { login, pickComboboxOption, stubErpProjectSync, visibleToast } from '../helpers';
-import { addBuilderFilter } from '../support/filter-builder';
+import { addBuilderFilter, builderChip } from '../support/filter-builder';
 
 test.setTimeout(120_000);
 test('AC-TAG-002 classifications persist through form, detail editing, Projects and Pipeline filters', async ({ page }) => {
@@ -12,6 +12,10 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
   const internal = `Classification internal ${suffix}`;
   const openProjectDetails = async () => {
     await page.getByRole('button', { name: 'Project details', exact: true }).click();
+  };
+  const removeBuilderFilter = async (field: string) => {
+    await builderChip(page, field).click();
+    await page.getByRole('menuitem', { name: 'Remove filter', exact: true }).click();
   };
   await login(page, 'admin@acme.test');
   await stubErpProjectSync(page);
@@ -44,20 +48,23 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
       created.push(name);
     }
     await page.goto('/sales?view=table');
-    await page.getByRole('button', { name: /^Classification$/ }).click();
-    await page.getByLabel('Filter by service line').selectOption(serviceLine);
-    await page.getByLabel('Filter by sector').selectOption(sector);
-    await page.getByLabel('Filter by award type').selectOption('tender');
-    await page.getByLabel('Filter by bidding entity').selectOption('consortium');
-    await page.getByLabel('Filter by location').fill('West Java');
+    await addBuilderFilter(page, 'Service line', { option: serviceLine });
+    await addBuilderFilter(page, 'Sector', { option: sector });
+    await addBuilderFilter(page, 'Award type', { option: 'Tender' });
+    await addBuilderFilter(page, 'Bidding entity', { option: 'Consortium' });
+    await addBuilderFilter(page, 'Location', { operator: 'contains', text: 'West Java' });
     await expect.poll(() => new URL(page.url()).searchParams.get('location')).toBe('West Java');
     const pipelineTable = page.getByRole('table');
     const dealRow = pipelineTable.getByRole('button', { name: `Open ${deal}`, exact: true });
     await expect(dealRow).toHaveCount(1);
     await expect(dealRow).toBeVisible();
+    for (const field of ['Service line', 'Sector', 'Award type', 'Bidding entity', 'Location']) {
+      await removeBuilderFilter(field);
+    }
+    await expect(dealRow).toBeVisible();
     await dealRow.click();
-    // The pipeline row opens the deal preview first (#1426); the user continues with "Open deal".
-    await page.getByRole('dialog').getByRole('button', { name: 'Open deal' }).click();
+    // The pipeline row opens the deal preview first (#1426); the user continues with "Open full page".
+    await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
     await expect(page.getByTestId('record-header')).toContainText(deal);
     // SUB-I: pre-win classification lives in the current Project details menu section, with the codes.
     const rail = page.getByTestId('project-detail-rail');
@@ -76,9 +83,13 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
     await page.goto('/projects?view=table');
     await addBuilderFilter(page, 'Service line', { option: serviceLine });
     await expect(page.getByText(internal, { exact: true })).toBeVisible();
+    await removeBuilderFilter('Service line');
+    await expect(page.getByText(internal, { exact: true })).toBeVisible();
     await addBuilderFilter(page, 'Location', { operator: 'contains', text: 'Bali' });
     await expect.poll(() => new URL(page.url()).searchParams.get('location')).toBe('Bali');
     await expect(page.getByText(internal, { exact: true })).toHaveCount(0);
+    await removeBuilderFilter('Location');
+    await expect(page.getByText(internal, { exact: true })).toBeVisible();
   } finally {
     // Retiring the synthetic options preserves the rows' recorded classifications.
     await page.goto('/administration/projects');
@@ -89,7 +100,7 @@ test('AC-TAG-002 classifications persist through form, detail editing, Projects 
     for (const name of created) {
       await page.goto(name === deal ? '/sales?view=table' : '/projects?view=table');
       await page.getByText(name, { exact: true }).click();
-      if (name === deal) await page.getByRole('dialog').getByRole('button', { name: 'Open deal' }).click();
+      if (name === deal) await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
       // The record menu is "Project actions" (the list's is "Export and import"). Wait for
       // the detail record to load and scope the archive menu to its header before opening it.
       const recordHeader = page.getByTestId('record-header');

@@ -40,9 +40,9 @@ describe('the procurement list on open', () => {
     expect(names_).toContain('rest/rpc/actor_may_read_purchase_cases');
   }, 60_000);
 
-  it('opening More reads the project and supplier lists the import wizards need', async () => {
+  it('opening Export & import reads the project and supplier lists the import wizards need', async () => {
     const calls = await open('Admin');
-    fireEvent.click(screen.getByRole('button', { name: /more/i }));
+    fireEvent.click(screen.getByRole('button', { name: /export & import/i }));
     await waitFor(() => {
       expect(names(calls)).toContain('rest/projects');
       expect(calls.some((c) => c.name === 'rest/companies')).toBe(true);

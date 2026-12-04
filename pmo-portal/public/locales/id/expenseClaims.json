@@ -5,7 +5,17 @@
     "submitNeedsLine": "Tambahkan rincian dulu"
   },
   "list": {
-    "filteredEmptyTitle": "Tidak ada biaya yang cocok dengan filter ini"
+    "filteredEmptyTitle": "Tidak ada biaya yang cocok dengan filter ini",
+    "search": {
+      "label": "Cari biaya",
+      "placeholder": "Cari biaya…"
+    },
+    "views": {
+      "all": "Semua biaya",
+      "advances": "Uang muka",
+      "claims": "Klaim",
+      "label": "Tampilan biaya"
+    }
   },
   "new": {
     "validation": "Isi judul dan lengkapi setiap rincian pengeluaran yang mulai Anda isi.",

@@ -68,16 +68,18 @@ test('AC-WOMS-012 Finance invoices a work order from the project plan', async ({
     await page.route('**/api/resource/**', (route) => route.abort());
 
     await page.goto('/projects/' + projectId + '/overview');
-    // AC-PERF-003: the billing-milestones block sits at the Overview foot, below the fold — a reader
-    // scrolls down to it, and approaching the slot is exactly what mounts the block (its reads defer
-    // to the viewport approach; the app scrolls its main content region, never window). The goal
-    // assertion is unchanged: the milestone shows "Planned".
+    // AC-PERF-003: the Overview count links to the owning Orders list, whose order card carries
+    // the derived milestone status and the invoice action.
     await page.locator('[data-near-viewport]').scrollIntoViewIfNeeded();
-    const milestone = page.getByTestId('billing-milestone-' + workOrderId);
-    await expect(milestone.getByText(localized('Planned', 'Direncanakan'))).toBeVisible();
-    await milestone.getByRole('link', { name: localized('Invoice ' + workOrderNumber, 'Tagih ' + workOrderNumber) }).click();
+    await page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') }).click();
+    const order = page.getByRole('table', { name: 'Work order', exact: true })
+      .getByRole('row').filter({ hasText: workOrderNumber });
+    await expect(order.getByTestId('billing-milestone-' + workOrderId)
+      .getByText(localized('Planned', 'Direncanakan'))).toBeVisible();
+    await order.getByRole('button', { name: 'Row actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: localized('Raise invoice', 'Buat invoice'), exact: true }).click();
 
-    // The hand-off lands on Contract & billing for that work order and spends its one-shot flag.
+    // The Orders row action enters the existing contextual invoice flow for this work order.
     await expect(page).toHaveURL((url) => url.pathname === `/projects/${projectId}/contract`
       && url.searchParams.get('wo') === workOrderId && !url.searchParams.has('invoice'));
     const form = page.getByRole('dialog');
@@ -95,10 +97,12 @@ test('AC-WOMS-012 Finance invoices a work order from the project plan', async ({
     expect(Number(saved.data.amount)).toBe(amount);
 
     await page.goto('/projects/' + projectId + '/overview');
-    // Same journey as above: scroll the Overview foot's slot into view so the block mounts, then the
-    // goal assertion — the milestone now reads "In progress" — is checked unchanged.
     await page.locator('[data-near-viewport]').scrollIntoViewIfNeeded();
-    await expect(page.getByTestId('billing-milestone-' + workOrderId).getByText(localized('In progress', 'Berjalan'))).toBeVisible();
+    await page.getByRole('link', { name: localized('1 billing milestones', '1 milestone penagihan') }).click();
+    const updatedOrder = page.getByRole('table', { name: 'Work order', exact: true })
+      .getByRole('row').filter({ hasText: workOrderNumber });
+    await expect(updatedOrder.getByTestId('billing-milestone-' + workOrderId)
+      .getByText(localized('In progress', 'Berjalan'))).toBeVisible();
   } catch (error) {
     testFailed = true;
     testFailure = error;

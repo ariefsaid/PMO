@@ -1,10 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, DataTable, EntityFormModal, FormGrid, Icon, ListPage, ListState, SelectField, StatusPill, Tabs, TextField, tabId, tabPanelId, useToast,
+  Button, DataTable, EntityFormModal, FormGrid, Icon, ListPage, ListState, SelectField, Tabs, TextField, tabId, tabPanelId, useToast,
   useUrlFilters, type Column, type SubmitError,
 } from '@/src/components/ui';
+import { useColumnVisibility } from '@/src/components/ui/useColumnVisibility';
+import { ExportButton } from '@/src/components/export';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { useAuth } from '@/src/auth/useAuth';
 import { can } from '@/src/auth/policy';
@@ -17,7 +19,10 @@ import { useQuery } from '@tanstack/react-query';
 import { formatCurrencyCents, formatMonthYearShort } from '@/src/lib/format';
 import { useCertificateErrorText } from './useCertificateErrorText';
 import type { CertificateRow, CertificateStatus, RateLineRow, SubcontractPoOption } from '@/src/lib/db/subcontractCertificates';
-import { STATUSES, STATUS_DEFAULT, STATUS_VARIANT, monthStart } from './certificateUi';
+import { STATUSES, monthStart } from './certificateUi';
+import {
+  certificateColumns, certificateGroupOf, certificateGroupOptions, certificateViewOptions,
+} from './list/certificateListConfig';
 
 type View = 'certificates' | 'rates';
 
@@ -114,49 +119,75 @@ const RateModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 };
 
-const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean }> = ({ onNew, canPrepare }) => {
+export interface CertificatesSlice {
+  /** The certificates read the tab renders; owned by the page so its Export & import menu shares it. */
+  rows: CertificateRow[];
+  hasMore: boolean;
+  isPending: boolean;
+  isError: boolean;
+  refetch: () => void;
+  status: CertificateStatus | '';
+  onStatus: (next: CertificateStatus | '') => void;
+  offset: number;
+  onOffset: (next: number) => void;
+  columns: Column<CertificateRow>[];
+  vendorName: Map<string, string>;
+}
+
+const CertificateList: React.FC<{ onNew: () => void; canPrepare: boolean; slice: CertificatesSlice }> = ({ onNew, canPrepare, slice }) => {
   const navigate = useNavigate();
   const { t } = useTranslation('subcontractCertificates');
-  const { values, setFilter } = useUrlFilters(['status']);
-  const status = (STATUSES as string[]).includes(values.status ?? '') ? (values.status as CertificateStatus) : '';
-  const [offset, setOffset] = useState(0);
-  const query = useCertificates({ status, offset });
-  const vendors = useVendorOptions();
-  const vendorName = useMemo(() => new Map((vendors.data ?? []).map((v) => [v.value, v.label])), [vendors.data]);
-  const columns: Column<CertificateRow>[] = [
-    { key: 'period', header: t('subcontractCertificates:col.period', 'Period'), rowHeader: true, cell: (r) => (
-      <Link className="text-primary-text hover:underline" to={`/subcontract-certificates/${r.id}`}>{formatMonthYearShort(r.period_start)}</Link>) },
-    { key: 'vendor', header: t('subcontractCertificates:col.vendor', 'Subcontractor'), cell: (r) => vendorName.get(r.vendor_company_id) ?? '—' },
-    { key: 'status', header: t('subcontractCertificates:col.status', 'Status'), cell: (r) => (
-      <StatusPill variant={STATUS_VARIANT[r.status]}>{t(`subcontractCertificates:status.${r.status}`, STATUS_DEFAULT[r.status])}</StatusPill>) },
-    { key: 'gross', header: t('subcontractCertificates:col.gross', 'Certified'), align: 'num', kind: 'money', cell: (r) => (r.gross === null ? '—' : formatCurrencyCents(r.gross, r.currency)) },
-    { key: 'backcharge', header: t('subcontractCertificates:col.backcharge', 'Backcharges'), align: 'num', kind: 'money', cell: (r) => (r.backcharge_total === null ? '—' : formatCurrencyCents(r.backcharge_total, r.currency)) },
-    { key: 'net', header: t('subcontractCertificates:col.net', 'Payable'), align: 'num', kind: 'money', cell: (r) => (r.net === null ? '—' : formatCurrencyCents(r.net, r.currency)) },
-  ];
-  if (query.isPending) return <ListState variant="loading" rows={5} />;
-  if (query.isError) return <ListState variant="error" title={t('subcontractCertificates:error', "Couldn't load certificates")} onRetry={() => void query.refetch()} />;
-  const { rows, hasMore } = query.data;
+  const { rows, hasMore, isPending, isError, refetch, status, onStatus, offset, onOffset, columns, vendorName } = slice;
+  // The certificates tab's one description (columns, status pills, group options) — the block's toolbar and
+  // this table read the same module (#3284 phase B).
+  const userId = useAuth().currentUser?.id ?? null;
+  const columnVisibility = useColumnVisibility('subcontractCertificates', columns, userId ?? undefined);
+  const [groupMode, setGroupMode] = useState('none');
+  if (isPending) return <ListState variant="loading" rows={5} />;
+  if (isError) return <ListState variant="error" title={t('subcontractCertificates:error', "Couldn't load certificates")} onRetry={() => void refetch()} />;
+  // The read is 50 rows and `hasMore` with no exact total, so "Showing n of N" only speaks when
+  // the page in hand IS the whole list; while more pages exist the pager carries the continuation.
+  const completeOnOnePage = !hasMore;
   return (
-    <div>
-      {/* The one filter is a toolbar control above the table, not a form field. */}
-      <div className="mb-3 flex items-center">
-        <SelectField compact inline hideLabel label={t('subcontractCertificates:filter.status', 'Status')} value={status} onChange={(v) => { setOffset(0); setFilter('status', v); }}
-          options={[{ value: '', label: t('subcontractCertificates:filter.allStatuses', 'All statuses') }, ...STATUSES.map((s) => ({ value: s, label: t(`subcontractCertificates:status.${s}`, STATUS_DEFAULT[s]) }))]} />
-      </div>
+    <ListPage
+      // The tabs above already name the list; the block draws only the toolbar and the body here.
+      title={t('subcontractCertificates:tabs.certificates', 'Certificates')}
+      hideHeader
+      viewsConfig={{
+        options: certificateViewOptions(t),
+        value: status,
+        onChange: (next) => { onOffset(0); onStatus(next as CertificateStatus | ''); },
+        ariaLabel: t('subcontractCertificates:filter.status', 'Status'),
+        semantics: 'toggle',
+      }}
+      groupConfig={{
+        label: t('subcontractCertificates:groupBy', { defaultValue: 'Group by' }),
+        value: groupMode,
+        onChange: (next) => setGroupMode(next),
+        options: certificateGroupOptions(t),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={completeOnOnePage ? { shown: rows.length, total: rows.length } : undefined}
+      mobileToolbarTestId="spc-certificates-mobile-toolbar"
+      desktopToolbarTestId="spc-certificates-toolbar-row"
+      mobileCountTestId="spc-certificates-mobile-count"
+    >
       {rows.length === 0 && status ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:emptyFiltered', 'No certificates in this status')}
-          action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => { setOffset(0); setFilter('status', ''); } }} />
+          action={{ label: t('subcontractCertificates:clearFilter', 'Show all'), onClick: () => { onOffset(0); onStatus(''); } }} />
       ) : rows.length === 0 ? (
         <ListState variant="empty" icon="reports" title={t('subcontractCertificates:empty', 'No certificates yet')}
           action={canPrepare ? { label: t('subcontractCertificates:new', 'New certificate'), onClick: onNew } : { label: t('subcontractCertificates:openProcurement', 'Open subcontract purchase orders'), onClick: () => navigate('/procurement') }} sub={!canPrepare ? t('subcontractCertificates:prepareRemedy', 'Certificates are prepared from subcontract purchase orders by Finance or the project manager.') : undefined} />
       ) : (
-        <DataTable accessibleName={t('subcontractCertificates:title', 'Progress certificates')} columns={columns} rows={rows} rowKey={(r) => r.id} tableId="subcontract-certificates-table" />
+        <DataTable accessibleName={t('subcontractCertificates:title', 'Progress certificates')} columns={columns} rows={rows} rowKey={(r) => r.id} tableId="subcontract-certificates-table"
+          hiddenColumns={columnVisibility.hiddenColumns}
+          groupBy={groupMode === 'none' ? undefined : (r) => certificateGroupOf(groupMode, r, t, vendorName) ?? ''} />
       )}
       <div className="mt-3 flex gap-2">
-        {offset > 0 && <Button variant="outline" onClick={() => setOffset(Math.max(0, offset - 50))}>{t('subcontractCertificates:newer', 'Newer')}</Button>}
-        {hasMore && <Button variant="outline" onClick={() => setOffset(offset + 50)}>{t('subcontractCertificates:older', 'Older')}</Button>}
+        {offset > 0 && <Button variant="outline" onClick={() => onOffset(Math.max(0, offset - 50))}>{t('subcontractCertificates:newer', 'Newer')}</Button>}
+        {hasMore && <Button variant="outline" onClick={() => onOffset(offset + 50)}>{t('subcontractCertificates:older', 'Older')}</Button>}
       </div>
-    </div>
+    </ListPage>
   );
 };
 
@@ -239,9 +270,30 @@ const SubcontractCertificatesPage: React.FC = () => {
 
   const canManageRates = may('manage', 'subcontractRate', { record: { viewOnly } });
   const canSeeRates = may('view', 'subcontractRate');
-  const { values, setFilter } = useUrlFilters(['view']);
+  const { values, setFilter } = useUrlFilters(['view', 'status']);
   const view: View = values.view === 'rates' && canSeeRates ? 'rates' : 'certificates';
   const [dialog, setDialog] = useState<'certificate' | 'rate' | null>(null);
+  // The certificates read lives at the page so the one Export & import menu and the tab's table
+  // share it (#3284 phase B); the tab panel renders it. A status no longer offered falls back to ''.
+  const status = (STATUSES as string[]).includes(values.status ?? '') ? (values.status as CertificateStatus) : '';
+  const [offset, setOffset] = useState(0);
+  const certificatesQuery = useCertificates({ status, offset });
+  const vendors = useVendorOptions();
+  const vendorName = useMemo(() => new Map((vendors.data ?? []).map((v) => [v.value, v.label])), [vendors.data]);
+  const certificateColumnsMemo = useMemo(() => certificateColumns(t, vendorName), [t, vendorName]);
+  const certificatesSlice: CertificatesSlice = {
+    rows: certificatesQuery.data?.rows ?? [],
+    hasMore: certificatesQuery.data?.hasMore ?? false,
+    isPending: certificatesQuery.isPending,
+    isError: certificatesQuery.isError,
+    refetch: () => void certificatesQuery.refetch(),
+    status,
+    onStatus: (next) => { setOffset(0); setFilter('status', next); },
+    offset,
+    onOffset: setOffset,
+    columns: certificateColumnsMemo,
+    vendorName,
+  };
   const tabs = [
     { value: 'certificates' as View, label: t('subcontractCertificates:tabs.certificates', 'Certificates') },
     ...(canSeeRates ? [{ value: 'rates' as View, label: t('subcontractCertificates:tabs.rates', 'Rate card') }] : []),
@@ -252,14 +304,28 @@ const SubcontractCertificatesPage: React.FC = () => {
       ? <Button variant="primary" onClick={() => setDialog('rate')}><Icon name="plus" />{t('subcontractCertificates:addRate', 'Set a rate')}</Button>
       : undefined;
   return (
-    <ListPage title={t('subcontractCertificates:title', 'Progress certificates')} primaryAction={primary}>
+    <ListPage
+      title={t('subcontractCertificates:title', 'Progress certificates')}
+      primaryAction={primary}
+      // The read is 50 rows and `hasMore`: Export covers the rows loaded (the read has no
+      // export-everything variant). The rate card is a line list and takes no export.
+      exportImport={view === 'certificates' && !certificatesQuery.isPending && !certificatesQuery.isError ? {
+        content: (
+          <ExportButton
+            rows={certificatesQuery.data?.rows ?? []}
+            columns={certificateColumnsMemo}
+            entity={t('subcontractCertificates:title', 'Progress certificates')}
+          />
+        ),
+      } : undefined}
+    >
       {tabs.length > 1 && (
         <Tabs items={tabs} value={view} onChange={(v) => setFilter('view', v === 'certificates' ? '' : v)}
           ariaLabel={t('subcontractCertificates:tabsLabel', 'Certificate views')} idBase="spc" className="mb-4" />
       )}
       <div id={tabPanelId('spc', view)} role="tabpanel" aria-labelledby={tabId('spc', view)}>
         {view === 'certificates'
-          ? <CertificateList canPrepare={canPrepare} onNew={() => setDialog('certificate')} />
+          ? <CertificateList canPrepare={canPrepare} onNew={() => setDialog('certificate')} slice={certificatesSlice} />
           : <RateCard canManage={canManageRates} onNew={() => setDialog('rate')} />}
       </div>
       {dialog === 'certificate' && (

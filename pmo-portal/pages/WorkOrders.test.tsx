@@ -98,6 +98,7 @@ describe('Work orders dashboard', () => {
   it('PC20 exports the listed work orders to Excel with the columns shown', async () => {
     h.state = { ...h.state, rows: [row({}), row({ id: 'w2', wo_number: 'WO-2', title: 'Fencing' })] };
     renderPage();
+    await userEvent.click(screen.getByRole('button', { name: /^(Export (and|&) import|Options)$/i }));
     await userEvent.click(screen.getByRole('button', { name: 'Export' }));
     const [rows, columns, entity] = h.exportXlsx.mock.calls[0];
     expect(rows.map((r: DashboardRow) => r.wo_number)).toEqual(['WO-1', 'WO-2']);

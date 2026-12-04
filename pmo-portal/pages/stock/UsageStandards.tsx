@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ListPage, DataTable, StatusPill, ConfirmDialog, EntityFormModal, TextField, SelectField, FormGrid, Checkbox, Button, Icon,
-  useEntityForm, useToast, useUrlFilters, type Column, type RowMenuItem, type SubmitError,
+  ListPage, DataTable, StatusPill, ConfirmDialog, EntityFormModal, TextField, SelectField, FormGrid, Button, Icon,
+  useColumnVisibility, useEntityForm, useToast, useUrlFilters, type Column, type RowMenuItem, type SubmitError,
 } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
+import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
 import { StockTabs } from '@/src/components/stock/StockTabs';
@@ -29,6 +31,8 @@ const UsageStandards: React.FC = () => {
   const { values, setFilter, setFilters } = useUrlFilters(['item', 'unit', 'archived', 'page']);
   const page = Math.max(1, Number.parseInt(values.page || '1', 10) || 1);
   const showArchived = values.archived === 'true';
+  const [search, setSearch] = useState('');
+  const [group, setGroup] = useState<'none' | 'unit'>('none');
   const [form, setForm] = useState<{ row: UsageStandardRow | null } | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<UsageStandardRow | null>(null);
 
@@ -43,11 +47,16 @@ const UsageStandards: React.FC = () => {
 
   const itemOf = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
   const unitCode = useMemo(() => new Map((units.data ?? []).map((u) => [u.id, u.code])), [units.data]);
-  const rows = list.data?.rows ?? [];
+  const loaded = list.data?.rows ?? [];
+  const rows = useMemo(() => {
+    const text = search.trim().toLowerCase();
+    return loaded.filter((r) => !text || `${itemOf.get(r.itemId)?.code ?? ''} ${itemOf.get(r.itemId)?.name ?? ''} ${r.workUnit} ${r.boqCodePrefix ?? ''}`.toLowerCase().includes(text));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- itemOf derives from the item list
+  }, [loaded, search, items.data]);
   const lookupsFailed = items.isError || units.isError;
   const state: 'loading' | 'empty' | 'error' | undefined = list.isError || lookupsFailed ? 'error'
     : list.isPending || items.isPending || units.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
-  const filtered = Boolean(values.item || values.unit);
+  const filtered = Boolean(values.item || values.unit || values.archived || search.trim());
 
   const errorCopy = (err: unknown, operation: 'create' | 'update' | 'archive'): SubmitError => {
     const dup = (err as { code?: string } | null)?.code === '23505';
@@ -100,32 +109,53 @@ const UsageStandards: React.FC = () => {
     setArchiveTarget(null);
   }
 
+  const columnVisibility = useColumnVisibility('stock-usage-standards', columns);
+  const filterDefs = [
+    { key: 'item', label: t('filters.item', 'Item'), kind: 'select' as const, options: (items.data ?? []).map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` })) },
+    { key: 'unit', label: t('filters.workUnit', 'Work unit'), kind: 'text' as const },
+    { key: 'archived', label: t('filters.showArchived', 'Show archived'), kind: 'select' as const, options: [{ value: 'true', label: t('filters.showArchived', 'Show archived') }] },
+  ];
+
   return (
     <ListPage
       title={t('title', 'Usage standards')}
       help={<p>{t('intro', 'How much of a consumable a unit of planned work uses. Work orders turn these into a consumable plan.')}</p>}
-      count={state === undefined ? list.data?.total : undefined}
+      count={state === undefined ? rows.length : undefined}
       primaryAction={canCreate && (
         <Button variant="primary" onClick={() => setForm({ row: null })}><Icon name="plus" />{t('actions.new', 'New standard')}</Button>
       )}
+      searchConfig={{
+        value: search, onChange: setSearch,
+        placeholder: t('filters.item', 'Item'),
+        ariaLabel: t('filters.item', 'Item'),
+        module: 'stock', searchSurface: 'stock-usage-standards', resultCount: rows.length,
+      }}
+      filterBuilder={<ListFilterChips
+        defs={filterDefs}
+        values={{ item: values.item, unit: values.unit, archived: values.archived }}
+        onChange={(next) => setFilters({ item: next.item ?? '', unit: next.unit ?? '', archived: next.archived ?? '', page: '' })}
+        testId="stock-usage-standards-filters"
+      />}
+      groupConfig={{
+        label: t('stock:block.groupBy', 'Group by'),
+        options: [
+          { value: 'none', label: t('stock:block.groupNone', 'No grouping') },
+          { value: 'unit', label: t('columns.workUnit', 'Per unit of work') },
+        ],
+        value: group,
+        onChange: (next) => setGroup(next as typeof group),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('title', 'Usage standards')} /> }}
+      showing={{ shown: rows.length, total: list.data?.total ?? rows.length }}
     >
       <StockTabs />
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div className="w-full sm:w-64">
-          <SelectField label={t('filters.item', 'Item')} value={values.item} onChange={(v) => setFilters({ item: v, page: '' })}
-            options={[{ value: '', label: t('filters.anyItem', 'Any item') }, ...(items.data ?? []).map((i) => ({ value: i.id, label: `${i.code} · ${i.name}` }))]} />
-        </div>
-        <div className="w-full sm:w-48">
-          <TextField label={t('filters.workUnit', 'Work unit')} value={values.unit} onChange={(v) => setFilters({ unit: v, page: '' })} />
-        </div>
-        <div className="flex min-h-11 items-center gap-2">
-          <Checkbox checked={showArchived} onChange={(v) => setFilters({ archived: v ? 'true' : '', page: '' })} label={t('filters.showArchived', 'Show archived')} />
-          <span className="text-control">{t('filters.showArchived', 'Show archived')}</span>
-        </div>
-      </div>
       <DataTable<UsageStandardRow>
         rows={rows}
         columns={columns}
+        hiddenColumns={columnVisibility.hiddenColumns}
+        groupBy={group === 'none' ? undefined : (r) => r.workUnit}
+        groupHeaderSpan
         rowKey={(r) => r.id}
         state={state}
         total={state === undefined ? list.data?.total : undefined}

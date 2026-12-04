@@ -92,7 +92,10 @@
     "positionError": "Couldn't load the cash position",
     "positionErrorSub": "No figure is shown and actions are paused until the position loads.",
     "archived": "Archived",
-    "floatRef": "Ref. {{id}}"
+    "floatRef": "Ref. {{id}}",
+    "overview": "Overview",
+    "sections": "Site cash sections",
+    "unknownProject": "Site cash"
   },
   "establish": {
     "amount": "Limit",
@@ -130,6 +133,7 @@
   },
   "list": {
     "columns": {
+      "created": "Created",
       "custodian": "Custodian",
       "project": "Project"
     },
@@ -139,8 +143,12 @@
     "emptySub": "Finance or an Admin sets up site cash for a project and names its custodian.",
     "error": "Couldn't load site cash",
     "errorSub": "The request failed. Check your connection and try again.",
+    "custodianFilterError": "Couldn't load custodian filters",
+    "projectFilterError": "Couldn't load project filters",
     "positionUnavailable": "Unavailable",
     "rowLabel": "Open {{project}}",
+    "search": "Search site cash",
+    "searchPlaceholder": "Search site cash…",
     "title": "Site cash"
   },
   "nav": {
@@ -193,6 +201,7 @@
   "position": {
     "advancesOut": "Advances given",
     "cash": "Cash in hand",
+    "currency": "Currency",
     "float": "Limit",
     "gap": "Still needed",
     "gapFlag": "Books do not balance",
@@ -201,6 +210,7 @@
     "lastCountColumn": "Last count",
     "notFunded": "Not funded yet",
     "receiptsWaiting": "Receipts waiting",
+    "status": "Position status",
     "topUp": "Top-up due {{amount}}",
     "varianceFlag": "Count differs"
   },
@@ -217,7 +227,18 @@
     "none": "Nothing has been charged to this site cash yet.",
     "replenished": "Paid, topped up",
     "title": "Receipts",
-    "waiting": "Paid, waiting for top-up"
+    "waiting": "Paid, waiting for top-up",
+    "col": {
+      "receipt": "Receipt",
+      "what": "For",
+      "amount": "Amount",
+      "status": "Status",
+      "ref": "Top-up / ERP"
+    },
+    "group": {
+      "label": "Group by",
+      "status": "Group: Status"
+    }
   },
   "rep": {
     "actions": "Actions",
@@ -282,8 +303,14 @@
       "request": "Request",
       "workOrder": "Work order",
       "status": "Status",
-      "amount": "Amount"
+      "amount": "Amount",
+      "purpose": "Purpose"
     },
-    "source": "Project requests for planning, not float expenditure."
+    "source": "Project requests for planning, not float expenditure.",
+    "group": {
+      "label": "Group by",
+      "purpose": "Group: Purpose"
+    },
+    "emptyTitle": "No open purchase requests"
   }
 }

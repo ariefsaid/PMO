@@ -1,4 +1,3 @@
-import '@/test/stubGetAnimations';
 vi.mock('@/src/hooks/useProjectClassificationOptions', () => ({ useProjectClassificationOptions: () => ({ data: { serviceLines: [], sectors: [] }, isPending: false, isError: false }) }));
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 

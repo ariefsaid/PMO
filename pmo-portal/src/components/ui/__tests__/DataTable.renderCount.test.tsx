@@ -171,7 +171,7 @@ it('speed: an overflow-store tick leaves table row callbacks untouched', () => {
   rowLabel.mockClear();
   metrics.clientWidth = 200;
   act(() => TestResizeObserver.instances[0].trigger());
-  expect(screen.getByRole('button', { name: 'Scroll table right' })).toBeInTheDocument();
+  expect(screen.getByTestId('dt-table-branch')).toHaveAttribute('data-dt-overflowing');
   expect(rowLabel).not.toHaveBeenCalled();
 });
 
@@ -191,27 +191,26 @@ it('speed: a resize burst reads table geometry once in the next frame', () => {
   expect(width).toHaveBeenCalledTimes(1);
 });
 
-it('resizing a column wider makes sideways controls appear on a table that initially fits', () => {
+it('resizing a column wider marks the table overflowing on a table that initially fits', () => {
   const metrics = stubLayout({ scrollWidth: 300, clientWidth: 300, scrollLeft: 0 });
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: r => r.name, size: 200, maxSize: 600 }];
   render(<DataTable rows={rows} columns={columns} rowKey={r => r.id} />);
-  expect(screen.queryByRole('button', { name: 'Scroll table right' })).toBeNull();
+  expect(screen.getByTestId('dt-table-branch')).not.toHaveAttribute('data-dt-overflowing');
   metrics.scrollWidth = 600;
   fireEvent.keyDown(screen.getByRole('separator', { name: 'Resize Name column' }), { key: 'End' });
-  expect(screen.getByRole('button', { name: 'Scroll table right' })).toBeInTheDocument();
   expect(screen.getByTestId('dt-table-branch')).toHaveAttribute('data-dt-overflowing');
 });
 
-it('showing a column makes sideways controls appear without changing the rows', () => {
+it('showing a column marks the table overflowing without changing the rows', () => {
   const metrics = stubLayout({ scrollWidth: 300, clientWidth: 300, scrollLeft: 0 });
   const columns: Column<Row>[] = [{ key: 'name', header: 'Name', cell: r => r.name }];
   const page = render(<DataTable rows={rows} columns={columns} rowKey={r => r.id} />);
   metrics.scrollWidth = 600;
   page.rerender(<DataTable rows={rows} columns={[...columns, { key: 'extra', header: 'Extra', cell: r => r.id }]} rowKey={r => r.id} />);
-  expect(screen.getByRole('button', { name: 'Scroll table right' })).toBeInTheDocument();
+  expect(screen.getByTestId('dt-table-branch')).toHaveAttribute('data-dt-overflowing');
 });
 
-it('opening a side panel reveals sideways controls using one shared page observer', () => {
+it('opening a side panel marks tables overflowing using one shared page observer', () => {
   const metrics = stubLayout({ scrollWidth: 300, clientWidth: 300, scrollLeft: 0 });
   const callbacks: FrameRequestCallback[] = [];
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { callbacks.push(cb); return callbacks.length; });
@@ -230,7 +229,7 @@ it('opening a side panel reveals sideways controls using one shared page observe
   metrics.clientWidth = 200;
   act(() => observers[0].callback([{ target: screen.getByRole('main'), contentRect: { width: 200 } } as unknown as ResizeObserverEntry], {} as ResizeObserver));
   act(() => callbacks.forEach(cb => cb(0)));
-  expect(screen.getAllByRole('button', { name: 'Scroll table right' })).toHaveLength(2);
+  expect(screen.getAllByTestId('dt-table-branch').filter((el) => el.hasAttribute('data-dt-overflowing'))).toHaveLength(2);
 });
 
 it('sorting an observed table keeps its resize observer', () => {

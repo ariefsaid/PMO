@@ -148,6 +148,29 @@ beforeEach(() => {
 });
 
 describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
+  it('opens a claim from the project SPK action link', async () => {
+    h.projectBilling = { data: {
+      currency: 'USD', contractNet: 500_000, workBilled: 0, dpBilled: 0, dpRecovered: 0, notSubmitted: 0,
+      assessment: null, claimedByBoqItem: {}, assessedByBoqItem: {}, earnedValue: 0, contractLines: [],
+    }, isPending: false, isError: false, refetch: vi.fn() };
+    h.acceptances = [{ id: 'bast-c', org_id: 'org-1', project_id: 'p1', work_order_id: 'wo-1', status: 'Confirmed',
+      prepared_by: 'u-1', prepared_at: '2026-11-02T00:00:00Z', acceptance_date: '2026-11-01', is_final: false,
+      document_id: null, confirmed_by: 'u-2', confirmed_at: '2026-11-03T00:00:00Z', confirm_basis: 'standard',
+      withdrawn_at: null, note: null, lines: [] }];
+    renderTab('Finance', 'c-1', null, '/?wo=wo-1&action=claim');
+
+    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-1');
+  });
+
+  it('opens a draft BAST editor from the project SPK action link', async () => {
+    h.acceptances = [{ id: 'bast-1', org_id: 'org-1', project_id: 'p1', work_order_id: 'wo-1', status: 'Draft',
+      prepared_by: 'u-1', prepared_at: '2026-11-02T00:00:00Z', acceptance_date: '2026-11-01', is_final: false,
+      document_id: null, confirmed_by: null, confirmed_at: null, confirm_basis: null, withdrawn_at: null, note: null, lines: [], }];
+    renderTab('Finance', 'c-1', null, '/?wo=wo-1&action=editAcceptance&acceptance=bast-1');
+
+    expect(await screen.findByRole('dialog', { name: /^Edit BAST: WO-1/ })).toBeInTheDocument();
+  });
+
   it('C5 carries the existing project-document read state into claim evidence and offers its retry', async () => {
     h.projectBilling = { data: {
       currency: 'USD', contractNet: 500_000, workBilled: 0, dpBilled: 0, dpRecovered: 0, notSubmitted: 0,
@@ -263,7 +286,7 @@ describe('WorkOrdersTab — billing by work order (OD-BILL-1)', () => {
     expect(within(drawer).getByRole('heading', { name: 'Cable installation', level: 1 })).toBeInTheDocument();
     expect(within(drawer).getByRole('heading', { name: 'Per-order split', level: 2 })).toBeInTheDocument();
     expect(within(drawer).getByRole('heading', { name: 'Quantity history', level: 2 })).toBeInTheDocument();
-    expect(within(drawer).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/projects/p1/work-orders?wo=wo-1');
+    expect(within(drawer).getByRole('link', { name: 'Open full page' })).toHaveAttribute('href', '/projects/p1/orders?wo=wo-1');
   });
 
   it('AC-1402 omits aggregate payment figures until every invoice balance is known', async () => {
@@ -1121,7 +1144,7 @@ describe('WorkOrdersTab — billing actions', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('open=');
     await userEvent.click(within(screen.getByTestId('customer-order-wo-1')).getByRole('button', { name: /^Raise invoice/ }));
-    expect(screen.getByLabelText('Bills')).toHaveValue('wo-1');
+    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-1');
     expect(screen.getByLabelText(/SURVEY/)).toHaveValue('78');
   });
 
@@ -1164,7 +1187,7 @@ describe('WorkOrdersTab — billing actions', () => {
     const orderA = within(screen.getByTestId('customer-order-wo-1'));
     await user.click(orderA.getByRole('button', { name: 'Start a claim from this BAST' }));
 
-    expect(screen.getByLabelText('Bills')).toHaveValue('wo-1');
+    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-1');
     expect(screen.getByLabelText(/SURVEY/)).toHaveValue('897');
 
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
@@ -1175,7 +1198,7 @@ describe('WorkOrdersTab — billing actions', () => {
 
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await user.click(orderA.getByRole('button', { name: 'Start a claim from this BAST' }));
-    expect(screen.getByLabelText('Bills')).toHaveValue('wo-1');
+    expect(await screen.findByLabelText('Bills')).toHaveValue('wo-1');
     expect(screen.getByLabelText(/SURVEY/)).toHaveValue('897');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create claim' }));
     await waitFor(() => expect(h.m.createClaim.mutateAsync).toHaveBeenCalledWith({

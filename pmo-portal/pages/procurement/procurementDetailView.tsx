@@ -9,15 +9,16 @@ import type { DetailRow } from './ProcurementOverviewTab';
 import { erpDoctypeLabel } from './erpLinkReasons';
 import { stageForStatus } from '@/src/lib/procurement/stage';
 
-// Tabbed record shell (mirrors ProjectDetail's `/projects/:id/:tab`). An absent/unknown :tab
-// defaults to the timeline and is role-invariant (CW-7); an explicit :tab always wins.
-export type ProcTab = 'timeline' | 'items' | 'quotes' | 'files' | 'details';
-const PROC_TAB_VALUES: ProcTab[] = ['timeline', 'items', 'quotes', 'files', 'details'];
+// Tabbed record shell (mirrors ProjectDetail's `/projects/:id/:tab`). The Overview keeps the
+// existing activity timeline content; old `/timeline` and `/history` links remain accepted.
+// An absent/unknown :tab defaults to Overview and is role-invariant (CW-7).
+export type ProcTab = 'overview' | 'items' | 'quotes' | 'files' | 'details';
+const PROC_TAB_VALUES: ProcTab[] = ['overview', 'items', 'quotes', 'files', 'details'];
 export function tabFromParam(param: string | undefined): ProcTab {
   if (param === 'documents') return 'files';
-  if (param === 'overview' || param === 'history') return 'timeline';
+  if (param === 'overview' || param === 'timeline' || param === 'history') return 'overview';
   if (param && (PROC_TAB_VALUES as string[]).includes(param)) return param as ProcTab;
-  return 'timeline';
+  return 'overview';
 }
 
 /** The ledger row type -> the `procurement_documents.record_kind` it attaches as (0361). */
@@ -94,7 +95,7 @@ export function procurementAttachTargets(ledgerRows: LedgerRow[], linkedDocs: Li
 
 export function procurementTabs(p: ProcurementDetail, t: TFunction, documentsCount: number, ledgerRows: LedgerRow[]): TabItem<ProcTab>[] {
   return [
-    { value: 'timeline', label: t('procurementRecord:tabs.timeline', 'Timeline'), count: documentsCount || null },
+    { value: 'overview', label: t('procurementRecord:tabs.overview', 'Overview'), count: documentsCount || null },
     {
       value: 'items',
       label: t('procurementRecord:tabs.items', 'Line items'),

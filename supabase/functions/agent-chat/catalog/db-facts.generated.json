@@ -31830,6 +31830,73 @@
     },
     {
       "schema": "public",
+      "name": "saved_list_views",
+      "kind": "r",
+      "description": null,
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "udt_name": "uuid",
+          "ordinal": 1,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "org_id",
+          "udt_name": "uuid",
+          "ordinal": 2,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "user_id",
+          "udt_name": "uuid",
+          "ordinal": 3,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "list_key",
+          "udt_name": "text",
+          "ordinal": 4,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "name",
+          "udt_name": "text",
+          "ordinal": 5,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "config",
+          "udt_name": "jsonb",
+          "ordinal": 6,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "created_at",
+          "udt_name": "timestamptz",
+          "ordinal": 7,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "updated_at",
+          "udt_name": "timestamptz",
+          "ordinal": 8,
+          "description": null,
+          "select": true
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "name": "scheduled_report_runs",
       "kind": "r",
       "description": null,
@@ -33305,6 +33372,13 @@
           "name": "material_category_id",
           "udt_name": "uuid",
           "ordinal": 13,
+          "description": null,
+          "select": true
+        },
+        {
+          "name": "needs_heat_number",
+          "udt_name": "bool",
+          "ordinal": 14,
           "description": null,
           "select": true
         }
@@ -57495,6 +57569,13 @@
         "p_name"
       ],
       "execute": true
+    },
+    {
+      "schema": "public",
+      "name": "saved_list_views_touch_updated_at",
+      "arguments": "",
+      "argumentNames": null,
+      "execute": false
     },
     {
       "schema": "public",

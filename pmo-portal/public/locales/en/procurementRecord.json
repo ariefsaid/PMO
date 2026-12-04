@@ -8,6 +8,7 @@
     "supplierNotChosen": "Supplier not chosen yet"
   },
   "tabs": {
+    "overview": "Overview",
     "timeline": "Timeline",
     "items": "Line items",
     "quotes": "Quotations",

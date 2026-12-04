@@ -1,22 +1,25 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, Card, Combobox, DataTable, Icon, EntityFormModal, FormGrid, ListPage, ListState, TextField, parsePageParam, useClampPage, useEntityForm, useToast, useUrlFilters,
+  Button, Card, Combobox, DataTable, Icon, EntityFormModal, FormGrid, ListPage, ListState, TextField, parsePageParam, useClampPage, useColumnVisibility, useEntityForm, useToast, useUrlFilters,
   type Column, type SubmitError,
 } from '@/src/components/ui';
+import { ExportAllButton } from '@/src/components/export';
 import { CanWrite, usePermission } from '@/src/auth/usePermission';
 import { isMissingImprestLimit } from '@/src/lib/imprestRefusal';
 import { useImprestFloatPages, useImprestPosition, useEstablishFloat } from '@/src/hooks/useImprest';
 import { useProjectPickerOptions } from '@/src/hooks/useProjects';
 import { useUsers } from '@/src/hooks/useUsers';
-import { FLOAT_PAGE_SIZE, type ImprestFloatListRow } from '@/src/lib/db/imprest';
+import { FLOAT_PAGE_SIZE, getPosition, listAllFloats, type ImprestFloatListRow, type ImprestPosition } from '@/src/lib/db/imprest';
 import { booksState, toCents } from '@/src/lib/imprest/imprestRules';
 import { classifyMutationError } from '@/src/lib/classifyMutationError';
 import { formatCurrency, parseMoneyInputAtScale } from '@/src/lib/format';
 import { projectDisplayName } from '@/src/lib/projectDisplayName';
+import { ListFilterChips } from './lists/ListFilterChips';
+import { IMPREST_FLOATS_LIST_ID } from './my-work/imprestFloatsList';
 
-type FloatListRow = ImprestFloatListRow;
+type FloatListRow = ImprestFloatListRow & { position?: ImprestPosition | null };
 type Figure = 'cash_book' | 'advances_out' | 'receipts_waiting' | 'gap' | 'count';
 
 /** One figure of one float's position. A failed or pending read shows text, never a zero (money-path primer). */
@@ -127,27 +130,83 @@ const EstablishFloatModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 const ImprestFloatsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { values, setFilters } = useUrlFilters(['page']);
+  const { values, setFilters } = useUrlFilters(['page', 'q', 'project', 'custodian']);
+  const search = values.q ?? '';
+  const projectId = values.project;
+  const custodianId = values.custodian;
+  const setSearch = (value: string) => setFilters({ q: value, page: '' });
   const page = parsePageParam(values.page);
   const setPage = useCallback((next: number, options?: { replace?: boolean }) => setFilters({ page: next > 1 ? String(next) : '' }, options), [setFilters]);
-  const { data, total, isPending, isError, refetch } = useImprestFloatPages(page);
+  const projectsQuery = useProjectPickerOptions();
+  const projectOptions = useMemo(() => (projectsQuery.data ?? []).map((project) => ({ value: project.id, label: projectDisplayName(project) })), [projectsQuery.data]);
+  const custodiansQuery = useUsers();
+  const custodianOptions = useMemo(() => (custodiansQuery.data ?? [])
+    .map((person) => ({ value: person.id, label: person.full_name }))
+    .sort((a, b) => a.label.localeCompare(b.label)), [custodiansQuery.data]);
+  const filters = useMemo(() => ({
+    ...(search.trim() ? { search: search.trim() } : {}),
+    ...(projectId ? { projectId } : {}),
+    ...(custodianId ? { custodianId } : {}),
+  }), [search, projectId, custodianId]);
+  const { data, total, isPending, isError, refetch } = useImprestFloatPages(page, filters);
   useClampPage(page, total, FLOAT_PAGE_SIZE, setPage);
   const listFailed = isError || !data;
   const [establishOpen, setEstablishOpen] = useState(false);
   const may = usePermission();
   const rows = data?.rows ?? [];
-  const columns: Column<FloatListRow>[] = [
-    { key: 'project', header: t('imprest:list.columns.project', 'Project'), cell: (r) => <div className="min-w-0"><Link className="font-semibold text-primary-text hover:underline" to={`/imprest/${r.id}`}>{r.project?.name ?? '—'}</Link><span className="block text-muted-foreground">{r.custodian?.full_name ?? '—'}</span><PositionFigure floatId={r.id} currency={r.currency} figure="count" /></div>,
-      exportValue: (r) => r.project?.name ?? '' },
-    { key: 'custodian', header: t('imprest:list.columns.custodian', 'Custodian'), cell: (r) => r.custodian?.full_name ?? '—', exportOnly: true,
-      exportValue: (r) => r.custodian?.full_name ?? '' },
-    { key: 'float', header: t('imprest:position.float', 'Limit'), align: 'num',
-      cell: (r) => <span className="tabular-nums">{formatCurrency(Number(r.float_amount), r.currency)}</span>, exportValue: (r) => Number(r.float_amount) },
-    { key: 'cash', header: t('imprest:position.cash', 'Cash in hand'), align: 'num', cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="cash_book" /> },
-    { key: 'advances', header: t('imprest:position.advancesOut', 'Advances given'), align: 'num', cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="advances_out" /> },
-    { key: 'receipts', header: t('imprest:position.receiptsWaiting', 'Receipts waiting'), align: 'num', cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="receipts_waiting" /> },
-    { key: 'gap', header: t('imprest:position.gap', 'Still needed'), align: 'num', cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="gap" /> },
+  const columns = useMemo<Column<FloatListRow>[]>(() => [
+    { key: 'project', header: t('imprest:list.columns.project', 'Project'), kind: 'primary', rowHeader: true,
+      cell: (r) => <span className="font-semibold text-primary-text">{r.project?.name ?? '—'}</span>,
+      exportValue: (r) => r.project?.name ?? '', sortValue: (r) => r.project?.name },
+    { key: 'custodian', header: t('imprest:list.columns.custodian', 'Custodian'), cell: (r) => r.custodian?.full_name ?? '—',
+      exportValue: (r) => r.custodian?.full_name ?? '', sortValue: (r) => r.custodian?.full_name },
+    { key: 'count', header: t('imprest:position.lastCountColumn', 'Last count'), sortable: false,
+      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="count" />,
+      exportValue: (r) => r.position?.last_count_variance == null ? '' : Number(r.position.last_count_variance) },
+    { key: 'float', header: t('imprest:position.float', 'Limit'), align: 'num', kind: 'money',
+      cell: (r) => <span className="tabular-nums">{formatCurrency(Number(r.float_amount), r.currency)}</span>, exportValue: (r) => Number(r.float_amount), sortValue: (r) => Number(r.float_amount) },
+    { key: 'cash', header: t('imprest:position.cash', 'Cash in hand'), align: 'num', kind: 'money', sortable: false,
+      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="cash_book" />,
+      exportValue: (r) => r.position ? Number(r.position.cash_book) : '' },
+    { key: 'advances', header: t('imprest:position.advancesOut', 'Advances given'), align: 'num', kind: 'money', sortable: false,
+      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="advances_out" />,
+      exportValue: (r) => r.position ? Number(r.position.advances_out) : '' },
+    { key: 'receipts', header: t('imprest:position.receiptsWaiting', 'Receipts waiting'), align: 'num', kind: 'money', sortable: false,
+      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="receipts_waiting" />,
+      exportValue: (r) => r.position ? Number(r.position.receipts_waiting) : '' },
+    { key: 'gap', header: t('imprest:position.gap', 'Still needed'), align: 'num', kind: 'money', sortable: false,
+      cell: (r) => <PositionFigure floatId={r.id} currency={r.currency} figure="gap" />,
+      exportValue: (r) => {
+        if (!r.position) return '';
+        const state = booksState(r.position);
+        return state.kind === 'balanced' ? 0 : state.kind === 'broken' ? state.short : state.due;
+      } },
+    { key: 'currency', header: t('imprest:position.currency', 'Currency'), exportOnly: true, cell: () => null,
+      exportValue: (r) => r.currency, sortable: false },
+    { key: 'position_status', header: t('imprest:position.status', 'Position status'), exportOnly: true, cell: () => null,
+      exportValue: (r) => r.position ? booksState(r.position).kind : '', sortable: false },
+    { key: 'created_at', header: t('imprest:list.columns.created', 'Created'), exportOnly: true, cell: () => null,
+      exportValue: (r) => r.created_at, sortValue: (r) => r.created_at, sortable: false },
+  ], [t]);
+  const columnVisibility = useColumnVisibility(IMPREST_FLOATS_LIST_ID, columns);
+  const [groupBy, setGroupBy] = useState<'none' | 'project' | 'custodian'>('project');
+  const groupOptions = [
+    { value: 'none', label: t('ui.listPage.noGrouping', 'No grouping') },
+    { value: 'project', label: t('imprest:list.columns.project', 'Project') },
+    { value: 'custodian', label: t('imprest:list.columns.custodian', 'Custodian') },
   ];
+  const exportMenu = <ExportAllButton
+    fetchRows={async () => {
+      const all = await listAllFloats(filters);
+      return Promise.all(all.map(async (row) => ({
+        ...row,
+        position: await getPosition(row.id).catch(() => null),
+      })));
+    }}
+    columns={columns}
+    hasRows={(total ?? rows.length) > 0}
+    entity={t('imprest:list.title', 'Site cash')}
+  />;
   return (
     <ListPage
       title={t('imprest:list.title', 'Site cash')}
@@ -158,6 +217,38 @@ const ImprestFloatsPage: React.FC = () => {
           {t('imprest:establish.submit', 'Set up site cash')}
         </Button>
       </CanWrite>}
+      searchConfig={{
+        value: search,
+        onChange: setSearch,
+        placeholder: t('imprest:list.searchPlaceholder', 'Search site cash…'),
+        ariaLabel: t('imprest:list.search', 'Search site cash'),
+        searchSurface: 'imprest-floats-list',
+        module: 'imprest',
+        resultCount: total,
+      }}
+      filterBuilder={
+        <>
+          <ListFilterChips
+            defs={[
+              { key: 'project', label: t('imprest:list.columns.project', 'Project'), kind: 'select', options: projectOptions.map((option) => ({ ...option, disabled: projectsQuery.isPending || projectsQuery.isError })) },
+              { key: 'custodian', label: t('imprest:list.columns.custodian', 'Custodian'), kind: 'select', options: custodianOptions.map((option) => ({ ...option, disabled: custodiansQuery.isPending || custodiansQuery.isError })) },
+            ]}
+            values={{ ...(projectId ? { project: projectId } : {}), ...(custodianId ? { custodian: custodianId } : {}) }}
+            onChange={(next) => setFilters({ project: next.project ?? '', custodian: next.custodian ?? '', page: '' })}
+          />
+          {projectsQuery.isError && <ListState quiet variant="error" title={t('imprest:list.projectFilterError', "Couldn't load project filters")} onRetry={() => void projectsQuery.refetch()} />}
+          {custodiansQuery.isError && <ListState quiet variant="error" title={t('imprest:list.custodianFilterError', "Couldn't load custodian filters")} onRetry={() => void custodiansQuery.refetch()} />}
+        </>
+      }
+      groupConfig={{
+        label: t('ui:listPage.groupBy', 'Group by'),
+        value: groupBy,
+        onChange: (value) => setGroupBy(value as typeof groupBy),
+        options: groupOptions,
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={!isPending && !listFailed ? { shown: rows.length, total: total ?? rows.length } : undefined}
+      exportImport={{ label: t('ui:table.export', 'Export'), content: exportMenu }}
     >
       {isPending && <ListState variant="loading" shape="table" rows={4} />}
       {!isPending && listFailed && (
@@ -179,6 +270,10 @@ const ImprestFloatsPage: React.FC = () => {
               rowHref={(r) => `/imprest/${r.id}`}
               rowLabel={(r) => t('imprest:list.rowLabel', 'Open {{project}}', { project: r.project?.name ?? '' })}
               tableId="imprest-floats-table"
+              hiddenColumns={columnVisibility.hiddenColumns}
+              groupBy={groupBy === 'none' ? undefined : (row) => groupBy === 'project' ? row.project?.name ?? '—' : row.custodian?.full_name ?? '—'}
+              groupHeaderSpan
+              defaultSort={{ key: 'created_at', dir: 'desc' }}
               total={total}
               pagination={{ page, pageSize: FLOAT_PAGE_SIZE, onPageChange: setPage }} />
           )}

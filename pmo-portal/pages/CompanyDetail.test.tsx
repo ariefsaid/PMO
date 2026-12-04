@@ -83,12 +83,13 @@ const company = {
   created_at: '2026-01-01T00:00:00Z',
 };
 
-const renderPage = (role: Role = 'Admin') => {
+const renderPage = (role: Role = 'Admin', entry = '/companies/co1') => {
   realRole = role;
   return render(
     <ToastProvider>
-      <MemoryRouter initialEntries={['/companies/co1']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<CompaniesIndexProbe />} />
           <Route path="/contacts/:contactId" element={<div>Contact page</div>} />
@@ -113,6 +114,7 @@ const renderPageWithReturnContext = (role: Role = 'Admin') => {
         ]}
       >
         <Routes>
+          <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
           <Route path="/companies/:companyId" element={<CompanyDetail />} />
           <Route path="/companies" element={<CompaniesIndexProbe />} />
           <Route path="/contacts/:contactId" element={<div>Contact page</div>} />
@@ -149,7 +151,8 @@ describe('CompanyDetail', () => {
 
   it('requires an ERP party mapping before offering contact creation', () => {
     setTaskOwnership([{ domain: 'companies', externalTier: 'erpnext' }]);
-    renderPage();
+    // Contact creation lives in the record's Contacts section (map #3277 rule 6).
+    renderPage('Admin', '/companies/co1/contacts');
     expect(screen.queryAllByRole('button', { name: /add contact/i })).toHaveLength(0);
     expect(screen.getByText(/map this company/i)).toBeInTheDocument();
   });
@@ -212,7 +215,7 @@ describe('CompanyDetail', () => {
 
   it('CW-4b: renders the Contacts section (FR-CRM-008) — empty state when none', () => {
     contactsState.data = [];
-    renderPage();
+    renderPage('Admin', '/companies/co1/contacts');
     expect(screen.getByText(/no contacts yet/i)).toBeInTheDocument();
   });
 
@@ -221,7 +224,7 @@ describe('CompanyDetail', () => {
       { id: 'ct1', full_name: 'Jane Doe', title: 'Procurement Lead' },
       { id: 'ct2', full_name: 'John Roe', title: null },
     ];
-    renderPage();
+    renderPage('Admin', '/companies/co1/contacts');
     // T18: Jane Doe may appear twice — once as Primary Contact link and once in the
     // contacts list. Use getAllByText and assert at least one occurrence.
     expect(screen.getAllByText('Jane Doe').length).toBeGreaterThanOrEqual(1);
@@ -230,7 +233,7 @@ describe('CompanyDetail', () => {
 
   it('CW-4b: a contact in the Contacts section navigates to its routable /contacts/:id page (the master-data graph is navigable)', async () => {
     contactsState.data = [{ id: 'ct1', full_name: 'Jane Doe', title: 'Procurement Lead' }];
-    renderPage();
+    renderPage('Admin', '/companies/co1/contacts');
     await userEvent.click(screen.getByRole('link', { name: /open jane doe/i }));
     expect(screen.getByText('Contact page')).toBeInTheDocument();
   });
@@ -238,7 +241,7 @@ describe('CompanyDetail', () => {
   it('CW-4b: the Contacts section shows a loading state while contacts are fetching', () => {
     contactsState.isPending = true;
     contactsState.data = [];
-    renderPage();
+    renderPage('Admin', '/companies/co1/contacts');
     expect(screen.getByRole('status', { name: /loading contacts/i })).toBeInTheDocument();
   });
 
@@ -314,7 +317,8 @@ describe('CompanyDetail — list-return context (AC-LRC-006)', () => {
           ]}
         >
           <Routes>
-            <Route path="/companies/:companyId" element={<CompanyDetail />} />
+            <Route path="/companies/:companyId/:tab" element={<CompanyDetail />} />
+          <Route path="/companies/:companyId" element={<CompanyDetail />} />
             <Route path="/companies" element={<CompaniesIndexProbe />} />
           </Routes>
         </MemoryRouter>
@@ -377,4 +381,22 @@ it('holds a pending legal-name edit if ownership changes while editing', async (
   await userEvent.type(within(dialog).getByLabelText(/company name/i), ' Revised');
   act(() => setTaskOwnership([{ domain: 'companies', externalTier: 'erpnext' }]));
   expect(within(dialog).getByRole('button', { name: /save company/i })).toBeDisabled();
+});
+
+// Role-job (owner 2026-11-24): the job, in the customer's words — "open the client and see who there is
+// to talk to". Signed in as the Project Manager who does it, on the screen, not as an Admin proving a rule.
+describe('JOB-COMPANY-RECORD a Project Manager works the company record', () => {
+  it('opens the client, finds its person and follows that person to their contact record', async () => {
+    contactsState.data = [{ id: 'ct1', full_name: 'Rina Example', title: 'Procurement lead', email: 'rina@example.com', phone: null, company_id: 'co1', archived_at: null }];
+    renderPage('Project Manager');
+
+    // The trail names the record and the tab carries its count.
+    expect(screen.getAllByText('Cascade Port Authority').length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('tab', { name: /Contacts/ }));
+    // The name is also the header's primary-contact fact, so assert at least one.
+    expect(screen.getAllByText('Rina Example').length).toBeGreaterThan(0);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Open Rina Example' }));
+    expect(screen.getByText('Contact page')).toBeInTheDocument();
+  });
 });

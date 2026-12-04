@@ -84,7 +84,7 @@ describe('M6 — My Tasks filtered to Overdue', () => {
       expect(screen.getByRole('link', { name: new RegExp(`Task ${id}`) })).toBeInTheDocument();
     }
 
-    await userEvent.click(screen.getByRole('button', { name: /^overdue$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^overdue/i }));
 
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?queue=overdue');
     expect(screen.getByRole('link', { name: /Task late-one/ })).toBeInTheDocument();

@@ -157,7 +157,8 @@ describe('Contacts floor — empty state', () => {
 describe('Contacts floor — toolbar', () => {
   it('floor: Export reads every contact matching the active filter and names its company', async () => {
     renderPage('Admin', '/contacts?company=22222222-2222-4222-8222-222222222222');
-    await userEvent.click(screen.getByRole('button', { name: /^Export$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Export$/i }));
     await waitFor(() => expect(h.exportAll).toHaveBeenCalledWith({ companyId: '22222222-2222-4222-8222-222222222222', search: undefined }));
     // The full matching set is handed to the workbook writer, with the display columns bound.
     await waitFor(() => expect(h.exportXlsx).toHaveBeenCalled());
@@ -172,7 +173,8 @@ describe('Contacts floor — toolbar', () => {
 
   it('floor: Import opens the contact import wizard', async () => {
     renderPage('Admin');
-    await userEvent.click(screen.getByRole('button', { name: /^Import$/i }));
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Import$/i }));
     expect(await screen.findByRole('dialog', { name: /Import contacts/i })).toBeInTheDocument();
   });
 });

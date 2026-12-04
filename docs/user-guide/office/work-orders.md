@@ -47,13 +47,15 @@ by discipline. The list is the organisation's own.
 
 ## What the result looks like
 
-The work-order page shows, from top to bottom:
+The work-order page opens on its first area and carries the rest as tabs. Each tab has its own
+address, so Back and a shared link return to the area you were reading. From top to bottom:
 
 - **Header** — the order number (or *Not yet numbered*), the client PO number, the title, the
   status pill, the project, the client, and the **Order value** with its currency.
-- **Scope and progress** — each allocated contract line with its quantity, accepted-to-date
-  quantity and percent complete, plus the order's overall percent. An order with no lines
-  shows an empty note with a link to allocate lines on the project.
+- **Site and scope** — the site location, the people responsible for the order, each allocated
+  contract line with its quantity, accepted-to-date quantity and percent complete, plus the
+  order's overall percent. An order with no lines shows an empty note with a link to allocate
+  lines on the project.
 - **Costs** — the records that carry cost for this order, grouped by source (purchase
   requests, purchase orders, goods receipts, vendor bills, timesheets, stock movements,
   equipment usage) and by discipline. Records with no discipline group under *No discipline*.
@@ -64,8 +66,13 @@ The work-order page shows, from top to bottom:
   Manager.
 - **Billing and acceptances** — **Invoiced**, **Pending**, **Paid** and **Remaining** for this
   order, and the list of acceptances (Draft, Confirmed, Final).
-- **Documents** — the files linked to this order, openable in place.
-- **Issues and open tasks** — issues and not-yet-done tasks that name this order.
+- **Materials**, **Inspections and close-out**, **Documents and safety** — what was received
+  against the order, what is left to close it out, and its papers.
+- **Issues** — the issues that name this order, with their status and an **Overdue** mark. The
+  tab says how many there are before you open it; **File incident** files one against this
+  order.
+- **Tasks** — this order's tasks, with the same filters, views and grouping as the project's
+  Tasks tab. The list is already limited to this order; **New task** adds one to it.
 
 Other records link here too: a sales invoice, an acceptance, a cost record, a task or an issue
 that names the work order links to its page. Back at the list, **Work orders** takes you back
@@ -137,12 +144,15 @@ dibaca per disiplin. Daftarnya milik organisasi sendiri.
 
 ## Bagaimana hasilnya
 
-Halaman perintah kerja menampilkan, dari atas ke bawah:
+Halaman perintah kerja terbuka pada area pertamanya dan membawa sisanya sebagai tab. Tiap tab
+punya alamatnya sendiri, jadi tombol Kembali dan tautan yang dibagikan kembali ke area yang Anda
+baca. Dari atas ke bawah:
 
 - **Kepala halaman** — nomor pesanan (atau *Belum bernomor*), nomor PO klien, judul, pil status,
   proyek, klien, dan **Nilai pesanan** dengan mata uangnya.
-- **Lingkup dan kemajuan** — tiap baris kontrak yang dialokasikan dengan kuantitasnya,
-  kuantitas diterima s.d. saat ini, dan persen selesai, ditambah persen keseluruhan pesanan.
+- **Lokasi dan lingkup** — lokasi pekerjaan, orang yang bertanggung jawab atas pesanan, tiap baris
+  kontrak yang dialokasikan dengan kuantitasnya, kuantitas diterima s.d. saat ini, dan persen
+  selesai, ditambah persen keseluruhan pesanan.
 - **Biaya** — catatan yang membawa biaya untuk pesanan ini, dikelompokkan menurut sumber
   (permintaan pembelian, pesanan pembelian, penerimaan barang, tagihan vendor, lembar waktu,
   pergerakan stok, penggunaan peralatan) dan menurut disiplin. Catatan tanpa disiplin
@@ -153,9 +163,12 @@ Halaman perintah kerja menampilkan, dari atas ke bawah:
   rencana vs aktual). Tampil untuk Admin, Eksekutif, Keuangan, dan Manajer Proyek.
 - **Penagihan dan penerimaan** — **Ditagihkan**, **Menunggu**, **Dibayar**, dan **Sisa** untuk
   pesanan ini, serta daftar penerimaan (Draf, Dikonfirmasi, Akhir).
-- **Dokumen** — berkas yang terhubung ke pesanan ini, dapat dibuka langsung.
-- **Masalah dan tugas terbuka** — masalah dan tugas yang belum selesai yang menyebut pesanan
-  ini.
+- **Material**, **Inspeksi dan penutupan**, **Dokumen dan keselamatan** — apa yang diterima untuk
+  pesanan ini, apa yang tersisa untuk menutupnya, dan berkasnya.
+- **Masalah** — masalah yang menyebut pesanan ini, dengan status dan tanda **Terlambat**. Tab
+  menyebut jumlahnya sebelum dibuka; **Laporkan insiden** mencatat satu untuk pesanan ini.
+- **Tugas** — tugas pesanan ini, dengan filter, tampilan, dan pengelompokan yang sama seperti tab
+  Tugas proyek. Daftarnya sudah terbatas pada pesanan ini; **Tugas baru** menambah satu ke sini.
 
 Catatan lain juga menaut ke sini: faktur penjualan, penerimaan, catatan biaya, tugas, atau
 masalah yang menyebut perintah kerja akan menaut ke halamannya. Dari halaman, **Perintah

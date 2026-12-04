@@ -18,7 +18,7 @@ import { TermsPage, PrivacyPage, ResetPasswordPage, UpdatePasswordPage, OAuthCon
   StockDocumentDetailPage, StockLedgerPage, StockMovementFormPage, StockCountPage, StockReorderPage,
   StockTransfersPage, StockTransferSendPage, StockTransferDetailPage, WorkOrderMaterialCompletionPage,
   StockTransferPrintPage, StockWorkOrderTransferPage, StockWorkOrderTransferDetailPage, UsageStandardsPage,
-  StockAtRiskPage, StockOpeningHistoryPage, preloadForPath as preloadRouteCode, preloadRuleForPath,
+  StockAtRiskPage, StockOpeningHistoryPage, PeoplePage, ClearancePage, MaterialsPage, TaskDetailPage, preloadForPath as preloadRouteCode, preloadRuleForPath,
   normalizePath, namespacesForPath } from './routePreload';
 import { isPriceVisibilityResolved, subscribeHidePrices } from '@/src/lib/priceReadPath';
 import type { ProjectOverviewAccess } from '@/src/auth/projectOverviewAccess';
@@ -42,7 +42,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { queryClient } from '@/src/lib/queryClient';
 import type { ProjectOrdersViewer } from '@/src/hooks/useWorkOrders';
-import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadWorkOrder } from '@/src/lib/routeData';
+import { preloadProjectHeader, preloadProjectOverview, preloadClaimDrawer, preloadContractProject, preloadOrderReconciliation, preloadProjectOrders, preloadTask, preloadWorkOrder } from '@/src/lib/routeData';
 import { LoadingFallback } from './components/LoadingFallback';
 import { DEFAULT_NS } from '@/src/lib/i18n';
 import { RouteCatalogues } from '@/src/lib/i18n/RouteCatalogues';
@@ -66,7 +66,7 @@ import {
   recordStatusGroupForPath,
   deriveRailActiveOverride,
 } from '@/src/components/shell';
-import type { BreadcrumbPart } from '@/src/components/shell';
+import type { BreadcrumbPart, TaskTrailContext } from '@/src/components/shell';
 import { useCachedRecordLists } from '@/src/hooks/useCachedRecordLists';
 import { useOptionalRealRole } from '@/src/auth/impersonation';
 import { ShellSyncs, EligibleImpersonationProvider } from '@/src/components/shell/ShellSyncs';
@@ -177,9 +177,17 @@ const PRELOAD_RULES: PreloadRule[] = [
             if (projectId)
                 preloadProjectOverview(client, orgId, projectId, overviewAccess);
         } },
+    { path: '/work-orders/:id/:area', data: ({ id }, { orgId, client }) => {
+            if (id)
+                preloadWorkOrder(client, orgId, id);
+        } },
     { path: '/work-orders/:id', data: ({ id }, { orgId, client }) => {
             if (id)
                 preloadWorkOrder(client, orgId, id);
+        } },
+    { path: '/tasks/:id', data: ({ id }, { orgId, client }) => {
+            if (id)
+                preloadTask(client, orgId, id);
         } }
 ];
 
@@ -274,6 +282,12 @@ const WorkInHandAccessRoute: React.FC<{ children: React.ReactNode }> = ({ childr
   return <>{children}</>;
 };
 
+/** #3275: the old Administration clearance record address keeps its person id when it redirects to HR. */
+const ClearancePersonRedirect: React.FC = () => {
+  const { personId } = useParams();
+  return <Navigate to={personId ? `/clearance/${personId}` : '/clearance'} replace />;
+};
+
 export const FinanceLegacyRedirect: React.FC<{ to: string; paymentsView?: boolean }> = ({ to, paymentsView = false }) => {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -336,18 +350,23 @@ export const appRouteConfig: RouteObject[] = [
   // #1504 S5 (FR-ODC-111): the Odoo directories, read from PMO's mirror. Reached from the Odoo card.
   { path: '/master-data/:kind', element: <MasterDataPage /> },
   // CW-4b: /companies/:id — the routable Company record page (retires the drawer-as-record).
+  { path: '/companies/:companyId/:tab', element: gated('crm', <CompanyDetailPage />) },
   { path: '/companies/:companyId', element: gated('crm', <CompanyDetailPage />) },
   { path: '/contacts', element: gated('crm', <ContactsPage />) },
   // CW-4b: /contacts/:id — the routable Contact record page (retires the drawer-as-record).
+  { path: '/contacts/:contactId/:tab', element: gated('crm', <ContactDetailPage />) },
   { path: '/contacts/:contactId', element: gated('crm', <ContactDetailPage />) },
   // Incidents is hidden behind the interim `incidents` UI feature flag (UI-hide-first):
   //   FeatureRoute renders the page when enabled, else redirects deep-links to home instead of
   //   404. CW-4a: /incidents/:id is the routable detail page when the module is on.
   { path: '/incidents', element: <FeatureRoute feature="incidents" element={<IncidentsPage />} /> },
   { path: '/incidents/closing-time', element: <FeatureRoute feature="incidents" element={<ClosingTimeReportPage />} /> },
+  { path: '/incidents/:incidentId/:tab', element: <FeatureRoute feature="incidents" element={<IncidentDetailPage />} /> },
   { path: '/incidents/:incidentId', element: <FeatureRoute feature="incidents" element={<IncidentDetailPage />} /> },
   // B-1 (AC-W2-IXD-001/002): My Tasks — IC-scoped own-assigned cross-project task list.
   { path: '/my-tasks', element: <MyTasksPage /> },
+  // #3281: Task record page — RLS enforces read scope; absent or unreadable id renders not-found.
+  { path: '/tasks/:id', element: <TaskDetailPage /> },
   // #1982: Calendar — tasks by due date + milestones by target date across projects (RLS-scoped reads, every role).
   { path: '/calendar', element: <CalendarPage /> },
   // #526: Meetings — minuted meetings with attendees, action items and view-only shares.
@@ -355,6 +374,7 @@ export const appRouteConfig: RouteObject[] = [
   //   exist for every role; the detail renders a calm not-found for an unshared meeting.
   { path: '/meetings', element: <MeetingsPage /> },
   { path: '/meetings/new', element: <MeetingCreatePage /> },
+  { path: '/meetings/:meetingId/:tab', element: <MeetingDetailPage /> },
   { path: '/meetings/:meetingId', element: <MeetingDetailPage /> },
   // #775: expense claims and cash advances.
   { path: '/expenses', element: <ExpenseClaimsPage /> },
@@ -370,6 +390,7 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/material-requests/:requestId/delivery-note', element: <DeliveryNotePrintPage /> },
   { path: '/material-requests/:requestId', element: <MaterialRequestDetailPage /> },
   { path: '/work-orders', element: <WorkOrdersPage /> },
+  { path: '/work-orders/:id/:area', element: <WorkOrderDetailPage /> },
   { path: '/work-orders/:id', element: <WorkOrderDetailPage /> },
   // #2596: daily safety records per work order and day, and the monthly safety summary.
   { path: '/safety-days/:dayId', element: <SafetyDayFormPage /> },
@@ -379,7 +400,9 @@ export const appRouteConfig: RouteObject[] = [
   // #1519: equipment usage grid, asset reference and per-asset costing.
   { path: '/equipment', element: <EquipmentHomePage /> },
   { path: '/equipment/assets', element: <EquipmentAssetsPage /> },
-  { path: '/equipment/expiring', element: <ExpiringDocumentsPage /> },
+  // #3275: expiring documents moved under HR; the old Equipment address keeps working.
+  { path: '/expiring-documents', element: <ExpiringDocumentsPage /> },
+  { path: '/equipment/expiring', element: <Navigate to="/expiring-documents" replace /> },
   { path: '/equipment/availability', element: <EquipmentAvailabilityPage /> },
   { path: '/equipment/assets/:assetId', element: <EquipmentAssetDetailPage /> },
   // #1522: daily site reports per work order and the QS validation queue.
@@ -388,8 +411,12 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/site-reports/:reportId', element: <SiteReportDetailPage /> },
   { path: '/quantity-changes', element: <QuantityChangesPage /> },
   { path: '/quantity-changes/:requestId', element: <QuantityChangeDetailPage /> },
+  // #3275: the HR group — the people register, crews and clearance.
+  { path: '/people', element: <PeoplePage /> },
   // #2528: crews, the roster per work order and the daily attendance tick.
   { path: '/crews', element: <CrewsPage /> },
+  { path: '/clearance', element: <ClearancePage /> },
+  { path: '/clearance/:personId', element: <PersonClearancePage /> },
   // #2708: leave and sick requests; the rail entry appears only where the organisation switched them on.
   { path: '/leave', element: <LeaveRequestsPage /> },
   // #2584: subcontractor progress certificates and the subcontractor rate card (gated by the procurement plan switch).
@@ -400,8 +427,9 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/administration', element: <AdministrationEntryRedirect /> },
   { path: '/administration/users', element: <AdministrationPage /> },
   { path: '/administration/people', element: <AdministrationPage /> },
-  { path: '/administration/clearance', element: <AdministrationPage /> },
-  { path: '/administration/clearance/:personId', element: <PersonClearancePage /> },
+  // #3275: Clearance lives under HR now; the Administration address keeps working.
+  { path: '/administration/clearance', element: <Navigate to="/clearance" replace /> },
+  { path: '/administration/clearance/:personId', element: <ClearancePersonRedirect /> },
   { path: '/administration/all-settings', element: <AllSettingsPage /> },
   { path: '/administration/integrations', element: <AdministrationPage /> },
   { path: '/administration/accounting', element: <AdministrationPage /> },
@@ -452,6 +480,8 @@ export const appRouteConfig: RouteObject[] = [
   { path: '/settings/profile', element: <ProfileSettingsPage /> },
   // Stock (#1512). Every segment is static or under /documents, so none can shadow another.
   { path: '/stock', element: gated('stock', <StockOnHandPage />) },
+  // #3275: the material master list, Stock's item list (setup keeps units and locations only).
+  { path: '/stock/materials', element: gated('stock', <MaterialsPage />) },
   { path: '/stock/setup', element: gated('stock', <StockSetupPage />) },
   { path: '/stock/documents', element: gated('stock', <StockDocumentsPage />) },
   { path: '/stock/documents/:documentId', element: gated('stock', <StockDocumentDetailPage />) },
@@ -707,12 +737,33 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
     // deal is absent from both the open-pipeline cache and the active-projects cache, so it must be
     // unioned in here or its crumb resolves to "Projects > Not found".
     const recordLabel = recordLabelForPath(pathname, cachedLists);
-    const orderId = /^\/work-orders\/([^/]+)$/.exec(pathname)?.[1];
+    const orderId = /^\/work-orders\/([^/]+)(?:\/[^/]+)?$/.exec(pathname)?.[1];
     const safetyDay = /^\/safety-days\/([^/]+)$/.test(pathname) ? cachedLists.safetyDays?.[0] : undefined;
+    const taskId = /^\/tasks\/([^/]+)$/.exec(pathname)?.[1];
+    const taskRecord = taskId ? cachedLists.tasks?.find((item) => item.id === taskId) : undefined;
     const order = orderId
       ? cachedLists.workOrders?.find((item) => item.id === orderId)
-      : safetyDay ? cachedLists.workOrders?.find((item) => item.id === safetyDay.work_order_id) : undefined;
-    const parentProject = order?.project_id ? cachedLists.projects?.find((item) => item.id === order.project_id) : undefined;
+      : safetyDay
+        ? cachedLists.workOrders?.find((item) => item.id === safetyDay.work_order_id)
+        : taskRecord?.work_order_id
+          ? cachedLists.workOrders?.find((item) => item.id === taskRecord.work_order_id)
+          : undefined;
+    const resolvedProjectId = order?.project_id ?? taskRecord?.project_id ?? undefined;
+    const parentProject = resolvedProjectId
+      ? cachedLists.projects?.find((item) => item.id === resolvedProjectId)
+      : undefined;
+    const taskMeeting = taskRecord?.meeting_id
+      ? cachedLists.meetings?.find((item) => item.id === taskRecord.meeting_id)
+      : undefined;
+    const taskTrail: TaskTrailContext | undefined = taskRecord
+      ? {
+          projectId: taskRecord.project_id ?? null,
+          workOrderId: taskRecord.work_order_id ?? null,
+          workOrder: order ? { id: order.id, label: order.wo_number ?? order.title } : undefined,
+          meetingId: taskRecord.meeting_id ?? null,
+          meeting: taskMeeting ? { id: taskMeeting.id, title: taskMeeting.title } : undefined,
+        }
+      : undefined;
     const parts = breadcrumbForPath(
       pathname,
       recordLabel,
@@ -725,6 +776,7 @@ export const ShellChrome: React.FC = React.memo(function ShellChrome() {
       location.search,
       parentProject ? { id: parentProject.id, name: projectDisplayName(parentProject) } : undefined,
       safetyDay ? { id: safetyDay.work_order_id, label: order?.wo_number ?? order?.title } : undefined,
+      taskTrail,
     );
     const contractualName = recordContractualNameForPath(pathname, cachedLists);
     const stageGroup = recordStatusGroupForPath(pathname, { projects, opportunities });

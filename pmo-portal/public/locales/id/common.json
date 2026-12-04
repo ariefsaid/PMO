@@ -1061,11 +1061,7 @@
       "reference": "Referensi pembayaran"
     },
     "filters": {
-      "allCategories": "Semua kategori",
-      "allKinds": "Klaim dan uang muka",
-      "allStatuses": "Semua status",
       "category": "Kategori anggaran",
-      "kind": "Jenis",
       "status": "Status"
     },
     "form": {
@@ -1211,7 +1207,6 @@
       "deleteTitleNamed": "Hapus {{title}}?"
     },
     "filters": {
-      "allProjects": "Semua proyek",
       "projectLabel": "Filter berdasarkan proyek",
       "unavailableProject": "Proyek tidak tersedia"
     },

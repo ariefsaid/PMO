@@ -167,7 +167,9 @@ describe('AC-FIN-001 — the Finance customer cell/export/search use the company
     await userEvent.setup().clear(search);
 
     // (c) the Customer export value is the company name, not the id.
-    await userEvent.setup().click(screen.getByRole('button', { name: /export/i }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /export & import/i }));
+    await user.click(await screen.findByRole('button', { name: /^export$/i }));
     expect(await customerExportFor('SI-0001', 'Invoice #')).toBe('Acme Energy');
     expect(await customerExportFor('SI-0002', 'Invoice #')).toBe('Borealis Marine');
   });
@@ -194,7 +196,9 @@ describe('AC-FIN-001 — the Finance customer cell/export/search use the company
     expect(filtered).not.toContain('Acme Energy');
     await userEvent.setup().clear(search);
 
-    await userEvent.setup().click(screen.getByRole('button', { name: /export/i }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /export & import/i }));
+    await user.click(await screen.findByRole('button', { name: /^export$/i }));
     expect(await customerExportFor('PAY-0001', 'Payment #')).toBe('Acme Energy');
     expect(await customerExportFor('PAY-0002', 'Payment #')).toBe('Borealis Marine');
   });

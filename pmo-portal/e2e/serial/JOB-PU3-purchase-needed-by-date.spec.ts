@@ -76,6 +76,6 @@ test('JOB-PU3 an order without a needed-by date is refused; the requester sets i
   await expect(page.getByTestId('order-needed-by-value')).toHaveText(new RegExp(`^${Number(dd)} ${month}`), { timeout: 20_000 });
   await recordOrderWithConfirm(page);
   await expect(page.getByTestId('procurement-status-badge')).toHaveAttribute('data-status', 'Ordered', { timeout: 20_000 });
-  await page.getByRole('tab', { name: /^Timeline/ }).click();
+  await page.getByRole('tab', { name: /^Overview/ }).click();
   await expect(page.getByText(/^PO-\d{10}$/).first()).toBeVisible({ timeout: 10_000 });
 });

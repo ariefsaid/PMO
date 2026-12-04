@@ -5,7 +5,11 @@
  * outside the DataTable module family may import this file.
  */
 import React from 'react';
-import type { Row as TableRow } from '@tanstack/react-table';
+import type { Row as V9Row } from '@tanstack/react-table';
+import type { DataTableFeatures, GridRow } from './dataTableFeatures';
+
+export type { DataTableFeatures, GridRow } from './dataTableFeatures';
+export type TableRow<Row> = V9Row<DataTableFeatures, GridRow<Row>>;
 
 /** One entry of the branch-agnostic row list: either an aligned group heading (with its
  *  rows for header aggregates) or a TanStack model row (with its group key, if grouped). */

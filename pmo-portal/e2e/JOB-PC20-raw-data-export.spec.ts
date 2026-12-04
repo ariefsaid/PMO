@@ -24,7 +24,8 @@ test('JOB-PC20 a project control manager exports the work-order list and the fil
     for (const wo of fx.workOrders) await expect(page.getByText(wo.number)).toBeVisible({ timeout: 30_000 });
 
     const downloading = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await page.getByRole('button', { name: 'Export & import', exact: true }).click();
+    await page.getByRole('region', { name: 'Export & import' }).getByRole('button', { name: 'Export', exact: true }).click();
     const download = await downloading;
     const file = await readFile(await download.path());
     const book = new ExcelJS.Workbook();

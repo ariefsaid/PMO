@@ -291,7 +291,7 @@ describe('NotificationBell', () => {
     renderBell();
     await userEvent.click(await screen.findByRole('button', { name: /notifications/i }));
     await userEvent.click(await screen.findByRole('button', { name: /clearance item is overdue/i }));
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/administration/clearance/p-9'));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/clearance/p-9'));
   });
 
   it('AC-WFN-001 selecting a timesheet or task hand-off navigates to its queue page', async () => {

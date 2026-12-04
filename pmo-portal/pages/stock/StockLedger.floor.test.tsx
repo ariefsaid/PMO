@@ -1,5 +1,6 @@
+import { addBuilderFilter } from '@/pages/__tests__/projectFilterBuilder.helpers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -57,6 +58,15 @@ beforeEach(() => {
   reports.ledgerPage.mockResolvedValue({ rows: [entry(2)], nextBeforeSeq: null });
 });
 
+async function addDateFilter(field: string, operator: string, value: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
+  await user.click(await screen.findByRole('option', { name: field }));
+  await user.click(await screen.findByRole('option', { name: operator }));
+  await user.type(await screen.findByLabelText(field), value);
+  await user.keyboard('{Enter}');
+}
+
 describe('StockLedger floor controls', () => {
   it('floor: Documents navigation opens the stock document list', async () => {
     renderPage();
@@ -78,7 +88,7 @@ describe('StockLedger floor controls', () => {
     }));
     renderPage();
     await findActorNames();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Item' }), 'i2');
+    await addBuilderFilter(userEvent.setup(), 'Item', { value: /CAB/ });
     await vi.waitFor(() => expect(reports.ledgerPage.mock.calls.at(-1)?.[0]).toMatchObject({ itemId: 'i2' }));
     expect(screen.getByLabelText('Current URL filters')).toHaveTextContent('item=i2');
     const table = screen.getByRole('table');
@@ -99,7 +109,7 @@ describe('StockLedger floor controls', () => {
     }));
     renderPage();
     await findActorNames();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Warehouse' }), 'w2');
+    await addBuilderFilter(userEvent.setup(), 'Warehouse', { value: /SITE-B/ });
     await vi.waitFor(() => expect(reports.ledgerPage.mock.calls.at(-1)?.[0]).toMatchObject({ warehouseId: 'w2' }));
     expect(screen.getByLabelText('Current URL filters')).toHaveTextContent('warehouse=w2');
     const table = screen.getByRole('table');
@@ -117,7 +127,7 @@ describe('StockLedger floor controls', () => {
     renderPage();
     const table = await screen.findByRole('table');
     expect(within(table).getByText('ISS-1')).toBeVisible();
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-01' } });
+    await addDateFilter('From', 'is on or after', '2026-10-01');
     await vi.waitFor(() => expect(reports.ledgerPage.mock.calls.at(-1)?.[0]).toMatchObject({ from: '2026-10-01' }));
     expect(screen.getByLabelText('Current URL filters')).toHaveTextContent('from=2026-10-01');
     expect(within(table).queryByText('ISS-1')).not.toBeInTheDocument();
@@ -133,7 +143,7 @@ describe('StockLedger floor controls', () => {
     renderPage();
     const table = await screen.findByRole('table');
     expect(within(table).getByText('ISS-2')).toBeVisible();
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-10-01' } });
+    await addDateFilter('To', 'is on or before', '2026-10-01');
     await vi.waitFor(() => expect(reports.ledgerPage.mock.calls.at(-1)?.[0]).toMatchObject({ to: '2026-10-01' }));
     expect(screen.getByLabelText('Current URL filters')).toHaveTextContent('to=2026-10-01');
     expect(within(table).queryByText('ISS-2')).not.toBeInTheDocument();

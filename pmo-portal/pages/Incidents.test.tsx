@@ -12,7 +12,7 @@ import { AppError } from '@/src/lib/appError';
 // ── Repository-seam-backed hooks are mocked; the page is the unit under test. ──
 const { listState, mutations, pageCalls, exportAll } = vi.hoisted(() => ({
   exportAll: vi.fn(),
-  pageCalls: [] as Array<{ page: number; pageSize: number; status?: string; search?: string }>,
+  pageCalls: [] as Array<{ page: number; pageSize: number; status?: string; search?: string; projectId?: string; workOrderId?: string; overdue?: boolean }>,
   listState: {
     data: [] as Array<Record<string, unknown>>,
     isPending: false,
@@ -30,7 +30,7 @@ const { listState, mutations, pageCalls, exportAll } = vi.hoisted(() => ({
 // #1991: the status filter + search + paging run on the server; this stub plays the server so the
 // page journeys assert the goal (the user sees the narrowed rows) and the args the page sends.
 vi.mock('@/src/hooks/useIncidents', () => ({
-  useIncidentsPage: (args: { page: number; pageSize: number; status?: string; search?: string }) => {
+  useIncidentsPage: (args: { page: number; pageSize: number; status?: string; search?: string; projectId?: string; workOrderId?: string; overdue?: boolean }) => {
     pageCalls.push(args);
     const all = listState.data;
     const q = args.search?.toLowerCase();
@@ -39,7 +39,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
       .filter((i) => !q || String(i.type).toLowerCase().includes(q) || String(i.location ?? '').toLowerCase().includes(q));
     return {
       list: {
-        data: listState.isError ? undefined : { rows, total: rows.length },
+        data: listState.isError ? undefined : { rows: rows.slice((args.page - 1) * args.pageSize, args.page * args.pageSize), total: rows.length },
         isPending: listState.isPending,
         isError: listState.isError,
         refetch: listState.refetch,
@@ -56,7 +56,9 @@ vi.mock('@/src/hooks/useIncidents', () => ({
 vi.mock('@/src/hooks/useIncidentTypes', () => ({
   useIncidentTypes: () => ({ data: [{ id: 't1', label: 'Near Miss', archived_at: null }, { id: 't2', label: 'Spill', archived_at: null }] }),
 }));
-vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ data: [] }) }));
+vi.mock('@/src/hooks/useWorkOrders', () => ({
+  useProjectWorkOrders: () => ({ data: [{ id: 'wo-1', wo_number: 'SPK-1', title: 'Electrical fit-out' }] }),
+}));
 
 
 // The shared IncidentFormModal now reads the project FK options for its optional project link.
@@ -70,7 +72,9 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
 
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 import Incidents from './Incidents';
+import { IncidentsList } from './incidents/IncidentsList';
 import { formatDayYear } from '@/src/lib/format';
 
 const seed = [
@@ -160,6 +164,43 @@ describe('Incidents index — shared ListPage shell (CW-5)', () => {
   });
 });
 
+describe('Project Issues list (AC-3283)', () => {
+  it('AC-3283: scopes incidents to the project and groups them by SPK', async () => {
+    listState.data = [{ ...seed[0], project_id: 'p1', work_order_id: 'wo-1' }];
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/projects/p1/issues']}>
+          <IncidentsList scope={{ projectId: 'p1' }} embedded />
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+
+    expect(pageCalls.at(-1)?.projectId).toBe('p1');
+    expect(within(screen.getByTestId('list-page-header')).getByRole('heading', { name: 'Project incidents' })).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'workOrder');
+
+    const spkGroup = screen.getByRole('button', { name: /SPK-1/ });
+    expect(spkGroup.closest('tr')?.nextElementSibling).toHaveTextContent('Near Miss');
+    expect(screen.getByRole('link', { name: /open near miss/i })).toHaveAttribute('href', '/incidents/i1');
+  });
+
+  it('AC-3283: the project Issues collection filters through the block\'s view pills (the project itself is fixed by the scope)', async () => {
+    listState.data = [{ ...seed[0], project_id: 'p1', work_order_id: 'wo-1' }];
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/projects/p1/issues?due=overdue']}>
+          <IncidentsList scope={{ projectId: 'p1' }} embedded />
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Overdue' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: /^Add filter$/i })).not.toBeInTheDocument();
+    await waitFor(() => expect(pageCalls.at(-1)?.overdue).toBe(true));
+  });
+});
+
 describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
   it('AC-IN-001: renders seeded incidents with type, severity + status badges', () => {
     renderPage();
@@ -192,7 +233,8 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
 
   it('AC-IN-001: the status filter narrows the visible rows', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /^Investigating$/ }));
+    // The block's view pills are toggle buttons (no tabpanel behind them).
+    await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
     expect(screen.queryByText('Near Miss')).not.toBeInTheDocument();
     expect(screen.getByText('Equipment Damage')).toBeInTheDocument();
   });
@@ -216,7 +258,6 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Overdue$/ }));
     expect(pageCalls.at(-1)).toMatchObject({ overdue: true });
   });
-
   it('keeps all ten intermediate search terms out of the server query', async () => {
     renderPage();
     const input = screen.getByLabelText(/Search incidents/i);
@@ -238,21 +279,21 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
   it('#1991: the status and the (debounced) search go to the server, and a new filter starts at page 1', async () => {
     renderPage();
     expect(pageCalls.at(-1)).toMatchObject({ page: 1, pageSize: 50, status: undefined, search: undefined });
-    await userEvent.click(screen.getByRole('tab', { name: /^Closed$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Closed$/ }));
     expect(pageCalls.at(-1)).toMatchObject({ page: 1, status: 'Closed' });
     await userEvent.type(screen.getByLabelText(/Search incidents/i), 'spill');
     await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ page: 1, status: 'Closed', search: 'spill' }));
   });
 
-  it('#1991: the header keeps the "Showing x of y" count against the unfiltered total', async () => {
+  it('#1991: the toolbar keeps the "Showing x of y" count against the unfiltered total', async () => {
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /^Investigating$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
     expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
   });
 
-  it('FilterBar: status filter and search round-trip through the URL', async () => {
+  it('the status pills and the search round-trip through the URL, and clearing them restores the whole list', async () => {
     renderPage('Admin', '/incidents');
-    await userEvent.click(screen.getByRole('tab', { name: /^Investigating$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Investigating$/ }));
     await waitFor(() =>
       expect(screen.getByTestId('location-probe').dataset.search).toContain('status=Investigating'),
     );
@@ -262,7 +303,10 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
       expect(search).toContain('status=Investigating');
       expect(search).toContain('q=impact');
     });
-    await userEvent.click(screen.getByRole('button', { name: /Clear all/i }));
+    // The block has no separate Clear-all bar: each control clears itself — the pill back to All,
+    // the search box empty — and the address returns to the unfiltered list.
+    await userEvent.click(screen.getByRole('button', { name: /^All incidents$/ }));
+    await userEvent.clear(screen.getByLabelText(/Search incidents/i));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
   });
 
@@ -270,18 +314,20 @@ describe('Incidents index — rows + badges + filters (AC-IN-001)', () => {
     listState.data = Array.from({ length: 120 }, (_, n) => ({ ...seed[0], id: `p${n}`, type: `Row ${n}` }));
     exportAll.mockResolvedValue([]);
     renderPage();
-    await userEvent.click(screen.getByRole('tab', { name: /^Open$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Open$/ }));
     // Typing cost is covered above; this journey owns the full-set export contract.
     fireEvent.change(screen.getByLabelText(/Search incidents/i), { target: { value: 'Row 1' } });
     await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ search: 'Row 1' }));
-    await userEvent.click(screen.getByRole('button', { name: /export/i }));
+    // One Export & import menu in the header; the server-side Export lives inside it.
+    await userEvent.click(screen.getByRole('button', { name: /export & import/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Export$/ }));
     await waitFor(() => expect(exportAll).toHaveBeenCalledWith({ status: 'Open', search: 'Row 1' }));
   });
 
   it('#1991: more than one page shows a pager that asks the server for the next page', async () => {
     listState.data = Array.from({ length: 120 }, (_, n) => ({ ...seed[0], id: `p${n}`, type: `Row ${n}` }));
     renderPage();
-    expect(screen.getByText('1–50 of 120')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–50 of 120')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(pageCalls.at(-1)).toMatchObject({ page: 2 });
   });
@@ -334,8 +380,8 @@ describe('Incidents index — states', () => {
     listState.data = [];
     renderPage('Engineer');
     expect(screen.getByText(/No incidents/i)).toBeInTheDocument();
-    // even Engineer (any member) can file → the empty-state action is present
-    expect(screen.getAllByRole('button', { name: /File incident/i }).length).toBeGreaterThan(0);
+    // One header action stays available when the list is empty.
+    expect(screen.getAllByRole('button', { name: /File incident/i })).toHaveLength(1);
   });
 });
 

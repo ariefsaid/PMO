@@ -1,17 +1,19 @@
 import React, { useCallback, useDeferredValue, useMemo, useState, useEffect, useRef } from 'react';
 import {
+  ListPage,
   ListState,
-  Card,
   ConfirmDialog,
   useToast,
+  cycleSort,
+  sortTableRows,
+  useColumnVisibility,
   type RowMenuItem,
   type DataTableSelection,
+  type SortState,
 } from '@/src/components/ui';
 import { ProjectIntegrationsCard } from '@/src/components/projects/ProjectIntegrationsCard';
-import { StackedBar } from '@/src/components/projects/StackedBar';
 import { statusLabel } from '@/src/lib/status/statusMap';
-import { useLocation, useSearchParams } from 'react-router';
-import { scrollBehavior } from '@/src/lib/motion';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/src/auth/usePermission';
 import { useEffectiveRole } from '@/src/auth/impersonation';
@@ -41,10 +43,19 @@ import MilestoneGroupedList from './MilestoneGroupedList';
 import TaskGroupsPanel from './TaskGroupsPanel';
 import { useProjectTaskColumns } from './TaskList';
 import TaskRecordDrawer from './TaskRecordDrawer';
-import TasksToolbar from './TasksToolbar';
+import type { TaskTreeView } from './TaskList';
+import { TasksBulkBar, TasksCreateAction, TasksHeaderMenus } from './TasksToolbar';
+import { tasksToolbar } from './tasksBlockConfig';
 import CreateFromTemplateDialog from './CreateFromTemplateDialog';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import type { ViewMode, TaskScope, BulkAction, GroupMode } from './taskViewModel';
+import {
+  EMPTY_TASK_LIST_VIEW, TASK_SUMMARY_MIN, TASKS_LIST_ID, applyTaskListView, taskFilterDefs,
+  taskListViewFromParams, taskListViewToParams, taskSummaryConfig, type TaskListViewState,
+} from './tasksListView';
+
+/** The column factory needs a tree for its cells only: the chooser asks for the labels, not the fold state. */
+const EMPTY_TREE: TaskTreeView = { depths: new Map(), rollups: new Map(), collapsed: new Set(), onToggle: () => undefined };
 
 /** #2104: hoisted once. A fresh `{}` per render handed the memoised task tables a new prop identity
  *  on every render even when nothing was pending. */
@@ -53,6 +64,8 @@ const EMPTY_PENDING_PUSH: Record<string, PendingPushState> = {};
 export interface TasksTabProps {
   projectId: string;
   projectName?: string;
+  /** #3282: when set, scopes the task workspace to this work order (the SPK Tasks tab). */
+  workOrderId?: string;
   onCountChange?: (count: number | null) => void;
 }
 
@@ -75,7 +88,7 @@ const TasksTab: React.FC<TasksTabProps> = (props) => {
  * and the form (TaskFormModal). Shared view vocabulary lives in taskViewModel; the
  * toolbar (TasksToolbar) and the record drawer (TaskRecordDrawer) sit beside this file.
  */
-const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', onCountChange }) => {
+const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', workOrderId, onCountChange }) => {
   const { t } = useTranslation('project');
   // Load the refusal catalogue before a task write can need it.
   useTranslation('refusals');
@@ -92,8 +105,9 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const { toast } = useToast();
   const { data, isPending, isError, refetch, related } = useTasks(projectId, { tab: true });
   useEffect(() => {
-    onCountChange?.(isPending || isError || data == null ? null : data.length);
-  }, [data, isError, isPending, onCountChange]);
+    if (isPending || isError || data == null) onCountChange?.(null);
+    else onCountChange?.(workOrderId ? data.filter((task) => task.work_order_id === workOrderId).length : data.length);
+  }, [data, isError, isPending, onCountChange, workOrderId]);
   const { data: assignableProfiles } = useAssignableProfiles();
   const { create, createTree, update, updateStatus, remove, archive, addDependency, removeDependency, pendingPushByTask = EMPTY_PENDING_PUSH } =
     useTaskMutations(projectId);
@@ -115,11 +129,17 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // #2531: the work-order link and proof flag are structure edits (migration 0991 refuses any other writer).
   const canStructure = realRole === 'Admin' || realRole === 'Executive' || realRole === 'Project Manager';
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedView = searchParams.get('view');
   const view: ViewMode = requestedView === 'board' || requestedView === 'timeline' || requestedView === 'calendar' ? requestedView : 'list';
   const hashTaskId = location.hash.startsWith('#task-') ? location.hash.slice('#task-'.length) : null;
+  // #3281: legacy #task-<id> deep links redirect to the dedicated /tasks/<id> record page.
+  useEffect(() => {
+    if (!hashTaskId) return;
+    void navigate(`/tasks/${encodeURIComponent(hashTaskId)}`, { replace: true });
+  }, [hashTaskId, navigate]);
   const requestedScope = searchParams.get('scope');
   const scope: TaskScope = requestedScope === 'mine' || requestedScope === 'all'
     ? requestedScope
@@ -153,14 +173,6 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     next.set('view', view);
     setSearchParams(next, { replace: true });
   }, [clearSelection, view, searchParams, setSearchParams]);
-  // Project task links promise a scroll target. A saved view in the URL should not
-  // strand a hash deep link on a board or timeline where the list anchor is absent.
-  useEffect(() => {
-    if (!hashTaskId || view === 'list') return;
-    const next = new URLSearchParams(searchParams);
-    next.set('view', 'list');
-    setSearchParams(next, { replace: true });
-  }, [hashTaskId, searchParams, setSearchParams, view]);
   // #2905: opening the drawer writes ?open=, so `searchParams` — and with it react-router's
   // `setSearchParams` — changes identity on every drawer toggle. `onOpenTask` sits among the
   // columns' deps (#2104: stable callbacks so the memoised tables bail out), so the callback
@@ -194,53 +206,22 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const [bulkPending, setBulkPending] = useState(false);
   const [toolbarMenuOpen, setToolbarMenuOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all');
-  const [assigneeFilter, setAssigneeFilter] = useState('all');
-  const [workOrderFilter, setWorkOrderFilter] = useState('all');
+  // #3278/#3283: the three chips live in the address (?status= ?wo= ?assignee=), so a reload keeps
+  // them and an SPK's task list can arrive filtered by `?wo=`.
+  // Keyed by value: opening a task writes `?open=`, which must not look like a filter change (it
+  // would rebuild the tasks, the outline and every column, and repaint each row — #2905).
+  const parsedFilter = taskListViewFromParams(searchParams);
+  const filterState = useMemo(
+    () => parsedFilter,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the three primitives are the key
+    [parsedFilter.status, parsedFilter.workOrder, parsedFilter.assignee],
+  );
+  const setFilterState = useCallback((next: TaskListViewState) => {
+    clearSelection();
+    setSearchParams(taskListViewToParams(next, searchParams), { replace: true });
+  }, [clearSelection, searchParams, setSearchParams]);
   const [searchText, setSearchText] = useState('');
   const integrationsRef = useRef<HTMLDivElement>(null);
-
-  // T25 — hash-anchor scroll & transient highlight.
-  // When the URL contains #task-<id>, scroll that row into view and apply a
-  // brief highlight ring so the user immediately sees which task MyTasks linked to.
-  const [highlightedTaskId, setHighlightedTaskId] = useState<string | null>(null);
-  const scrolledRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    setHighlightedTaskId(null);
-  }, [location.hash]);
-
-  useEffect(() => {
-    if (!highlightedTaskId) return;
-    const timerId = setTimeout(() => setHighlightedTaskId(null), 2000);
-    return () => clearTimeout(timerId);
-  }, [highlightedTaskId]);
-
-  useEffect(() => {
-    const hash = location.hash; // e.g. "#task-abc-123"
-    if (!hash.startsWith('#task-')) {
-      scrolledRef.current = null;
-      return;
-    }
-    const taskId = hash.slice('#task-'.length);
-    // Only scroll once per hash (avoid infinite re-scroll on re-renders).
-    if (scrolledRef.current === taskId) return;
-    // Attempt to scroll — the element may not yet be rendered (data still loading).
-    // requestAnimationFrame gives the list one paint cycle.
-    const rafId = requestAnimationFrame(() => {
-      const el = document.getElementById(`task-${taskId}`);
-      if (el) {
-        scrolledRef.current = taskId;
-        el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
-        setHighlightedTaskId(taskId);
-      }
-    });
-
-    return () => {
-      cancelAnimationFrame(rafId);
-    };
-  // Re-run when data loads (in case the element wasn't mounted on initial render).
-  }, [location.hash, data, view]);
 
   // Structure write = the row's creator or a delivery manager. `canEditTask` is the per-row answer.
   // ⚑ The first wiring called
@@ -275,14 +256,19 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     externallyOwned ? classifyExternalError(err) : classifyMutationError(err), [externallyOwned]);
 
   const all = useMemo(() => data ?? [], [data]);
+  // #3282: the SPK Tasks tab is the same workspace, scoped to the work order it sits on.
+  const baseTasks = useMemo(
+    () => (workOrderId ? all.filter((task) => task.work_order_id === workOrderId) : all),
+    [all, workOrderId],
+  );
   // #2807: a parent's figures come from its leaves, over the whole project (a filter never changes them).
   const rollups = useMemo(() => buildRollups(all), [all]);
   const milestoneList = useMemo(() => milestones ?? [], [milestones]);
 
   // Archived rows stay out of the working list unless the toolbar disclosure is enabled.
   const visibleTasks = useMemo(
-    () => (showArchived ? all : all.filter((t) => t.archived_at == null)),
-    [all, showArchived],
+    () => (showArchived ? baseTasks : baseTasks.filter((t) => t.archived_at == null)),
+    [baseTasks, showArchived],
   );
   const scopedTasks = useMemo(
     () => scope === 'mine' ? visibleTasks.filter((task) => task.assignee_id === currentUserId) : visibleTasks,
@@ -291,16 +277,22 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   // #2104: the filter runs on the DEFERRED search text, so a keystroke commits the input at urgent
   // priority and the filtered set, tables and column builder recompute once in the deferred commit.
   const deferredSearchText = useDeferredValue(searchText);
-  const filteredTasks = useMemo(() => {
-    const query = deferredSearchText.trim().toLocaleLowerCase();
-    return scopedTasks.filter((task) => {
-      if (workOrderFilter === 'none' ? task.work_order_id != null : workOrderFilter !== 'all' && task.work_order_id !== workOrderFilter) return false;
-      if (statusFilter !== 'all' && task.status !== statusFilter) return false;
-      if (assigneeFilter === 'unassigned' ? task.assignee_id != null : assigneeFilter !== 'all' && task.assignee_id !== assigneeFilter) return false;
-      if (!query) return true;
-      return task.name.toLocaleLowerCase().includes(query) || task.id.toLocaleLowerCase().includes(query);
-    });
-  }, [assigneeFilter, deferredSearchText, scopedTasks, statusFilter, workOrderFilter]);
+  // #3282: inside a work order the work-order filter is the record's own context, not a choice, so
+  // the address cannot widen or narrow it away.
+  const effectiveFilterState = useMemo(
+    () => (workOrderId ? { ...filterState, workOrder: workOrderId } : filterState),
+    [filterState, workOrderId],
+  );
+  // #3278: what the three chips and the search keep is the list block's configuration
+  // (tasksListView), not a private copy of the rule inside this page.
+  const filteredTasks = useMemo(
+    () => applyTaskListView(
+      scopedTasks,
+      effectiveFilterState,
+      deferredSearchText,
+    ),
+    [deferredSearchText, effectiveFilterState, scopedTasks],
+  );
   // Each piece of work counts once: a parent is a roll-up (countedTasks), so the status mix and the board read leaves.
   const countedIds = useMemo(() => new Set(countedTasks(all).map((x) => x.id)), [all]);
   const countedScoped = useMemo(() => scopedTasks.filter((x) => countedIds.has(x.id) || x.archived_at != null), [countedIds, scopedTasks]);
@@ -341,9 +333,11 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     ? 'loading'
     : isError || !data
       ? 'error'
-      : all.length === 0 && milestoneList.length === 0 && activeTaskGroups.length === 0
-        ? 'empty'
-        : undefined;
+      : workOrderId
+        ? (baseTasks.length === 0 ? 'empty' : undefined)
+        : all.length === 0 && milestoneList.length === 0 && activeTaskGroups.length === 0
+          ? 'empty'
+          : undefined;
 
   // ── Mutations ───────────────────────────────────────────────────────────
   // Resolves true when the write landed, false when it was skipped or failed (the board drop rolls back on false).
@@ -481,14 +475,14 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
   const sourceIssueMap = useMemo(() => tabSourceIssues ?? sourceIssues.data ?? new Map<string, string>(), [tabSourceIssues, sourceIssues.data]);
   const taskColumnDeps = useMemo(() => ({
     today,
-    highlightedTaskId,
+    highlightedTaskId: null,
     sourceIssues: sourceIssueMap,
     onOpenTask: openTask,
     canSetStatus,
     statusBusy: updateStatus.isPending,
     onStatusChange: onRowStatusChange,
     pendingPushByTask,
-  }), [highlightedTaskId, sourceIssueMap, openTask, canSetStatus, onRowStatusChange, pendingPushByTask, today, updateStatus.isPending]);
+  }), [sourceIssueMap, openTask, canSetStatus, onRowStatusChange, pendingPushByTask, today, updateStatus.isPending]);
   const buildColumns = useProjectTaskColumns(taskColumnDeps);
 
   const rowMenu = useCallback((task: TaskWithRefs): RowMenuItem[] => {
@@ -575,131 +569,164 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
     setMoveTarget(null);
   }, [all, canStructure, moveRecovery, t, toast, update]);
 
+  // #3278: the list block's configuration. Everything below is data the block renders; the page
+  // keeps its reads, its permissions and its dialogs.
+  const summaryConfig = taskSummaryConfig(countedScoped, tStatus, {
+    activeStatus: filterState.status,
+    onStatus: (status) => setFilterState({ ...filterState, status }),
+  });
+  const filterDefs = useMemo(() => {
+    const defs = taskFilterDefs(t, { assignees: assignableProfiles ?? [], workOrders: workOrderLabels });
+    return workOrderId ? defs.filter((def) => def.key !== 'wo') : defs;
+  }, [assignableProfiles, t, workOrderId, workOrderLabels]);
+  const clearFilters = useCallback(() => {
+    clearSelection();
+    setSearchText('');
+    setSearchParams(taskListViewToParams(EMPTY_TASK_LIST_VIEW, searchParams), { replace: true });
+  }, [clearSelection, searchParams, setSearchParams]);
+  // The column chooser needs one stable column list; the tree changes the cells, never the four columns.
+  const chooserColumns = useMemo(() => buildColumns(EMPTY_TREE), [buildColumns]);
+  const columnVisibility = useColumnVisibility(TASKS_LIST_ID, chooserColumns, currentUserId ?? undefined);
+  const [sort, setSort] = useState<SortState | undefined>(undefined);
+  const onSort = useCallback((key: string) => setSort((current) => cycleSort(current, key)), []);
+  const sortedTasks = useMemo(
+    () => (sort && view === 'list' ? sortTableRows(filteredTasks, chooserColumns, sort) : filteredTasks),
+    [chooserColumns, filteredTasks, sort, view],
+  );
+  const toolbar = useMemo(() => {
+    const config = tasksToolbar({
+      t,
+      view,
+      onView: setTaskView,
+      scope,
+      onScope: setTaskScope,
+      filter: effectiveFilterState,
+      onFilter: setFilterState,
+      filterDefs,
+      searchText,
+      onSearchText: (value) => { setSearchText(value); clearSelection(); },
+      groupMode,
+      onGroupMode: setGroupMode,
+      columnsConfig: view === 'list' ? columnVisibility.columnsConfig : undefined,
+      shown: filteredTasks.length,
+      total: scopedTasks.length,
+    });
+    // One work order on screen: grouping by work order would produce a single section.
+    return workOrderId
+      ? { ...config, groupConfig: { ...config.groupConfig, options: config.groupConfig.options.filter((option) => option.value !== 'workOrder') } }
+      : config;
+  }, [clearSelection, columnVisibility.columnsConfig, effectiveFilterState, filterDefs, filteredTasks.length, groupMode, scopedTasks.length, scope, searchText, setFilterState, setGroupMode, setTaskScope, setTaskView, t, view, workOrderId]);
+  // #3194: the primary action is the split Create — the main part opens the task form, the menu
+  // offers Create task and (with the apply right) Create from template; hidden when neither right.
+  const canApplyTemplate = routeKnown && may('apply', 'taskTemplate');
+  const newTaskAction = (canCreate || canApplyTemplate) ? (
+    <TasksCreateAction
+      canCreate={canCreate}
+      onNewTask={() => setFormTarget({ task: null })}
+      onCreateFromTemplate={canApplyTemplate ? () => setFromTemplate(true) : undefined}
+    />
+  ) : undefined;
+
   return (
     <div className="min-w-0 space-y-[var(--space-section)]">
-      <Card variant={view === 'board' ? 'bare' : undefined} className="min-w-0 overflow-hidden">
-      <TasksToolbar
-        heading={t('projectDetail.tasks.heading', 'Tasks')}
-        toolbarMenuOpen={toolbarMenuOpen}
-        setToolbarMenuOpen={setToolbarMenuOpen}
-        showArchived={showArchived}
-        setShowArchived={setShowArchived}
-        onClearSelection={clearSelection}
-        integrationsRef={integrationsRef}
-        onManageTaskGroups={may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
-        canCreate={canCreate}
-        onNewTask={() => setFormTarget({ task: null })}
-        onCreateFromTemplate={routeKnown && may('apply', 'taskTemplate') ? () => setFromTemplate(true) : undefined}
-        onNewGroup={may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
-        onNewPhase={may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
-        scope={scope}
-        setTaskScope={setTaskScope}
-        groupMode={groupMode}
-        onGroupMode={setGroupMode}
-        workOrderFilter={workOrderFilter}
-        onWorkOrderFilter={(value) => { setWorkOrderFilter(value); clearSelection(); }}
-        workOrderOptions={[...workOrderLabels].map(([value, label]) => ({ value, label }))}
-        statusFilter={statusFilter}
-        onStatusFilter={(value) => { setStatusFilter(value); clearSelection(); }}
-        assigneeFilter={assigneeFilter}
-        onAssigneeFilter={(value) => { setAssigneeFilter(value); clearSelection(); }}
-        searchText={searchText}
-        onSearchText={(value) => { setSearchText(value); clearSelection(); }}
-        view={view}
-        setTaskView={setTaskView}
-        state={state}
-        assignableProfiles={assignableProfiles ?? []}
-        selectedCount={selectedTasks.length}
-        canBulkStatus={canBulkStatus}
-        canBulkEdit={canBulkEdit}
-        canBulkArchive={canBulkArchive}
-        bulkAction={bulkAction}
-        setBulkAction={setBulkAction}
-        canApplyBulk={canApplyBulk}
-        bulkStatus={bulkStatus}
-        setBulkStatus={setBulkStatus}
-        bulkAssignee={bulkAssignee}
-        setBulkAssignee={setBulkAssignee}
-        bulkDueDate={bulkDueDate}
-        setBulkDueDate={setBulkDueDate}
-        bulkClearDueDate={bulkClearDueDate}
-        setBulkClearDueDate={setBulkClearDueDate}
-        bulkPending={bulkPending}
-        onApplyBulk={() => void applyBulkAction()}
-        selectedActiveCount={selectedTasks.filter((task) => task.archived_at == null).length}
-      />
+      <ListPage
+        embedded
+        title={t('projectDetail.tasks.heading', 'Tasks')}
+        count={baseTasks.length}
+        primaryAction={newTaskAction}
+        headerSecondaryActions={<TasksHeaderMenus
+          toolbarMenuOpen={toolbarMenuOpen}
+          setToolbarMenuOpen={setToolbarMenuOpen}
+          showArchived={showArchived}
+          setShowArchived={setShowArchived}
+          onClearSelection={clearSelection}
+          integrationsRef={workOrderId ? undefined : integrationsRef}
+          onManageTaskGroups={!workOrderId && may('edit', 'milestone') ? () => setGroupsRequested(true) : undefined}
+          onNewGroup={!workOrderId && may('edit', 'milestone') ? () => setNewGrouping('group') : undefined}
+          onNewPhase={!workOrderId && may('create', 'milestone') ? () => setNewGrouping('phase') : undefined}
+        />}
+        summary={state !== 'loading' && state !== 'error' && countedScoped.length >= TASK_SUMMARY_MIN ? summaryConfig : undefined}
+        bulkBar={view === 'list' ? <TasksBulkBar
+          selectedCount={selectedTasks.length}
+          canBulkStatus={canBulkStatus}
+          canBulkEdit={canBulkEdit}
+          canBulkArchive={canBulkArchive}
+          bulkAction={bulkAction}
+          setBulkAction={setBulkAction}
+          canApplyBulk={canApplyBulk}
+          bulkStatus={bulkStatus}
+          setBulkStatus={setBulkStatus}
+          bulkAssignee={bulkAssignee}
+          setBulkAssignee={setBulkAssignee}
+          bulkDueDate={bulkDueDate}
+          setBulkDueDate={setBulkDueDate}
+          bulkClearDueDate={bulkClearDueDate}
+          setBulkClearDueDate={setBulkClearDueDate}
+          bulkPending={bulkPending}
+          onApplyBulk={() => void applyBulkAction()}
+          onClearSelection={clearSelection}
+          selectedActiveCount={selectedTasks.filter((task) => task.archived_at == null).length}
+          assignableProfiles={assignableProfiles ?? []}
+        /> : undefined}
+        {...toolbar}
+      >
+        {state === 'loading' && (
+          <ListState variant="loading" rows={5} />
+        )}
 
-      {/* Parts of a whole: where the work stands. Blocked is the one accent. */}
-      {state !== 'loading' && state !== 'error' && countedScoped.length >= 3 && (
-        <div className="px-[var(--panel-inset)] pb-3">
-          <StackedBar
-            ariaLabel={t('projectDetail.tasks.statusMix', 'Tasks by status')}
-            otherLabel={t('projectDetail.tasks.statusMixOther', 'Other')}
-            segments={(['To Do', 'In Progress', 'Blocked', 'Done'] as const).map((status) => ({
-              key: status,
-              label: statusLabel('task', status, tStatus),
-              value: countedScoped.filter((task) => task.status === status).length,
-              display: String(countedScoped.filter((task) => task.status === status).length),
-              accent: status === 'Blocked',
-            }))}
+        {state === 'error' && (
+          <ListState
+            variant="error"
+            title={t('projectDetail.tasks.errorTitle', "Couldn't load tasks")}
+            sub={t('projectDetail.tasks.errorSub', 'The request failed. Check your connection and try again.')}
+            onRetry={() => refetch()}
           />
-        </div>
-      )}
+        )}
 
-      {state === 'loading' && (
-        <ListState variant="loading" rows={5} className="px-[var(--panel-inset)] pb-[var(--panel-inset)]" />
-      )}
-
-      {state === 'error' && (
-        <ListState
-          variant="error"
-          title={t('projectDetail.tasks.errorTitle', "Couldn't load tasks")}
-          sub={t('projectDetail.tasks.errorSub', 'The request failed. Check your connection and try again.')}
-          onRetry={() => refetch()}
-        />
-      )}
-
-      {state === 'empty' && (
-        <ListState
-          variant="empty"
-          icon="check"
-          title={t('projectDetail.tasks.emptyTitle', 'No tasks yet')}
-          sub={t(
-            'projectDetail.tasks.emptySub',
-            'Break the project into tasks, assign them to the team, and track each through to Done.',
-          )}
-        />
-      )}
+        {state === 'empty' && (
+          <ListState
+            variant="empty"
+            icon="check"
+            title={t('projectDetail.tasks.emptyTitle', 'No tasks yet')}
+            sub={t(
+              'projectDetail.tasks.emptySub',
+              'Break the project into tasks, assign them to the team, and track each through to Done.',
+            )}
+          />
+        )}
 
         {state === undefined && all.length > 0 && filteredTasks.length === 0 && <ListState
-        variant="empty"
-        icon="search"
-        title={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}
-        sub={t('projectDetail.tasks.filteredEmptySub', 'Try another status, assignee, or search term.')}
-        action={{ label: t('projectDetail.tasks.clearFilters', 'Clear filters'), onClick: () => { setStatusFilter('all'); setAssigneeFilter('all'); setWorkOrderFilter('all'); setSearchText(''); clearSelection(); } }}
-      />}
+          variant="empty"
+          icon="search"
+          title={t('projectDetail.tasks.filteredEmptyTitle', 'No tasks match these filters')}
+          sub={t('projectDetail.tasks.filteredEmptySub', 'Try another status, assignee, or search term.')}
+          action={{ label: t('projectDetail.tasks.clearFilters', 'Clear filters'), onClick: clearFilters }}
+        />}
 
-      {state === undefined && groupsRequested && <TaskGroupsPanel projectId={projectId} tasks={all} milestones={milestoneList} requested={groupsRequested} />}
+        {state === undefined && groupsRequested && <TaskGroupsPanel projectId={projectId} tasks={all} milestones={milestoneList} requested={groupsRequested} />}
 
-      {state === undefined && (filteredTasks.length > 0 || milestoneList.length > 0 || activeTaskGroups.length > 0) && view === 'list' && (
-        <MilestoneGroupedList
-          milestones={milestoneList}
-          taskGroups={activeTaskGroups}
-          groupMode={groupMode}
-          workOrderLabels={workOrderLabels}
-          rollups={rollups}
-          tasks={filteredTasks}
-          sourceTasks={scopedTasks}
-          today={today}
-          buildColumns={buildColumns}
-          canCreate={canCreate}
-          rowMenu={rowMenu}
-          hashTaskId={hashTaskId}
-          selection={taskSelection}
-          onAddTask={onAddTaskInGroup}
-          onActivate={openTask}
-        />
-      )}
+        {state === undefined && (filteredTasks.length > 0 || milestoneList.length > 0 || activeTaskGroups.length > 0) && view === 'list' && (
+          <MilestoneGroupedList
+            milestones={milestoneList}
+            taskGroups={activeTaskGroups}
+            groupMode={groupMode}
+            workOrderLabels={workOrderLabels}
+            rollups={rollups}
+            tasks={sortedTasks}
+            sourceTasks={scopedTasks}
+            today={today}
+            buildColumns={buildColumns}
+            canCreate={canCreate}
+            rowMenu={rowMenu}
+            hashTaskId={null}
+            selection={taskSelection}
+            onAddTask={onAddTaskInGroup}
+            onActivate={openTask}
+            hiddenColumns={columnVisibility.hiddenColumns}
+            sort={sort}
+            onSort={onSort}
+          />
+        )}
 
       {state === undefined && view === 'board' && (
         <TaskBoard
@@ -747,12 +774,15 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         />
         </React.Suspense>
       )}
-      </Card>
+      </ListPage>
 
-      {/* Setup stays available after the task register so it does not block daily task work. */}
-      <div ref={integrationsRef}>
-        <ProjectIntegrationsCard projectId={projectId} projectName={projectName} />
-      </div>
+      {/* Setup stays available after the task register so it does not block daily task work; it belongs
+          to the project, so a work-order-scoped Tasks tab leaves it off (#3282). */}
+      {!workOrderId && (
+        <div ref={integrationsRef}>
+          <ProjectIntegrationsCard projectId={projectId} projectName={projectName} />
+        </div>
+      )}
 
       <TaskRecordDrawer
         task={selectedTask}
@@ -763,6 +793,7 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
         canDelete={selectedTask ? canDelete : false}
         externallyOwned={externallyOwned}
         pendingPush={selectedTask ? (pendingPushByTask[selectedTask.id] ?? IDLE_PENDING_PUSH) : IDLE_PENDING_PUSH}
+        sourceIssueId={selectedTask ? sourceIssueMap.get(selectedTask.id) ?? null : null}
         openEdit={(task) => setFormTarget({ task })}
         onArchive={(task) => void onArchive(task)}
         onDelete={(task) => setDeleteTarget(task)}
@@ -787,6 +818,8 @@ const TasksWorkspace: React.FC<TasksTabProps> = ({ projectId, projectName = '', 
           allTasks={all}
           defaultMilestoneId={formTarget.defaultMilestoneId ?? null}
           defaultTaskGroupId={formTarget.defaultTaskGroupId ?? null}
+          defaultWorkOrderId={workOrderId ?? null}
+          fixedWorkOrderId={workOrderId ?? null}
           startWithSubtask={!!formTarget.addSubtask}
           milestones={milestoneList}
           taskGroups={activeTaskGroups}

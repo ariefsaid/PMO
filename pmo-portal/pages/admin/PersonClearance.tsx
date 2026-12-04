@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Button, Checkbox, ConfirmDialog, DateField, EntityFormModal, FormGrid, ListState, RecordHeader, SelectField, StatusPill, TextField, useToast,
+  Button, Checkbox, ConfirmDialog, DateField, EntityFormModal, FormGrid, ListState, RecordHeader, RecordShell, SelectField, StatusPill, TextField, useToast,
   type StatusVariant, type SubmitError,
 } from '@/src/components/ui';
 import { FileInput } from '@/src/components/ui/FormFields';
@@ -129,6 +129,7 @@ const BulkForm: React.FC<{ personId: string; itemIds: string[]; onClose: (saved:
 /** One person's cleared-for-site checklist (#2707). The state and the cleared answer come from the database. */
 export default function PersonClearance() {
   const { t } = useTranslation('administration');
+  const navigate = useNavigate();
   const { personId = '' } = useParams();
   const { toast } = useToast();
   const enabled = useOrgSwitch('clearance');
@@ -163,14 +164,26 @@ export default function PersonClearance() {
   if (!person.data) return <ListState variant="empty" title={t('clearance.person.notFound', 'This person was not found')} sub={t('clearance.person.notFoundSub', 'They may have been archived, or you may not have access.')} />;
 
   const cleared = summary.data?.find((s) => s.person_id === personId)?.cleared === true;
+  const sectionLabel = t('clearance.person.heading', 'Cleared-for-site checklist');
   const openIds = (checklist.data ?? []).filter(isOpen).map((r) => r.item_id);
   const pickedIds = openIds.filter((id) => picked.has(id));
   const togglePick = (id: string, on: boolean) => setPicked((prev) => { const next = new Set(prev); if (on) next.add(id); else next.delete(id); return next; });
   return (
-    <div className="min-w-0">
-      <p className="mb-2"><Link to="/administration/clearance" className="text-control underline-offset-2 hover:underline">{t('clearance.person.back', 'Back to Clearance')}</Link></p>
-      <RecordHeader name={person.data.name}
-        status={summary.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void summary.refetch()} /> : summary.isPending ? <ListState variant="loading" rows={1} /> : <StatusPill variant={cleared ? 'won' : 'warn'}>{cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>} />
+    // #3279: the same record anatomy as every other record — a trail read from data, the header
+    // band, and (rule 10) no tab bar while the checklist is the record's only section.
+    <RecordShell
+      trail={[{ label: t('clearance.navLabel', 'Clearance'), href: '/clearance' }, { label: person.data.code || person.data.name }]}
+      header={(
+        <RecordHeader name={person.data.name}
+          status={summary.isError ? <ListState variant="error" title={t('administration:orgSwitch.loadError', "Couldn't load this setting")} onRetry={() => void summary.refetch()} /> : summary.isPending ? <ListState variant="loading" rows={1} /> : <StatusPill variant={cleared ? 'won' : 'warn'}>{cleared ? t('clearance.cleared', 'Cleared') : t('clearance.notCleared', 'Not cleared')}</StatusPill>} />
+      )}
+      items={[{ value: 'checklist', label: sectionLabel }]}
+      value="checklist"
+      onChange={() => undefined}
+      ariaLabel={sectionLabel}
+      idBase={`clearance-${personId}`}
+      back={{ label: t('clearance.person.back', 'Back to Clearance'), onBack: () => navigate('/clearance'), testId: 'clearance-back' }}
+    >
       <section aria-labelledby="clearance-checklist-heading" className="mt-4">
         <h2 id="clearance-checklist-heading" className="text-group font-semibold">{t('clearance.person.heading', 'Cleared-for-site checklist')}</h2>
         <div className="mt-3">
@@ -270,6 +283,6 @@ export default function PersonClearance() {
               .finally(() => setClearing(null));
           }} />
       )}
-    </div>
+    </RecordShell>
   );
 }

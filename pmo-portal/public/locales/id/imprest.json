@@ -92,7 +92,10 @@
     "positionError": "Gagal memuat posisi kas",
     "positionErrorSub": "Angka tidak ditampilkan dan tindakan dijeda sampai posisi dimuat.",
     "archived": "Diarsipkan",
-    "floatRef": "Referensi {{id}}"
+    "floatRef": "Referensi {{id}}",
+    "overview": "Ringkasan",
+    "sections": "Bagian kas lokasi",
+    "unknownProject": "Kas lokasi"
   },
   "establish": {
     "amount": "Batas kas",
@@ -130,6 +133,7 @@
   },
   "list": {
     "columns": {
+      "created": "Dibuat",
       "custodian": "Pemegang kas",
       "project": "Proyek"
     },
@@ -139,8 +143,12 @@
     "emptySub": "Keuangan atau Admin menetapkan kas lapangan untuk proyek dan menunjuk pemegang kasnya.",
     "error": "Gagal memuat kas lapangan",
     "errorSub": "Permintaan gagal. Periksa koneksi Anda dan coba lagi.",
+    "custodianFilterError": "Gagal memuat filter pemegang kas",
+    "projectFilterError": "Gagal memuat filter proyek",
     "positionUnavailable": "Tidak tersedia",
     "rowLabel": "Buka {{project}}",
+    "search": "Cari kas lapangan",
+    "searchPlaceholder": "Cari kas lapangan…",
     "title": "Kas lapangan"
   },
   "nav": {
@@ -193,6 +201,7 @@
   "position": {
     "advancesOut": "Uang muka diberikan",
     "cash": "Kas di tangan",
+    "currency": "Mata uang",
     "float": "Batas kas",
     "gap": "Masih kurang",
     "gapFlag": "Pembukuan tidak seimbang",
@@ -201,6 +210,7 @@
     "lastCountColumn": "Hitung terakhir",
     "notFunded": "Belum didanai",
     "receiptsWaiting": "Bukti menunggu",
+    "status": "Status posisi kas",
     "topUp": "Tambahan dana {{amount}}",
     "varianceFlag": "Hitungan berbeda"
   },
@@ -217,7 +227,18 @@
     "none": "Belum ada yang dibebankan ke kas lapangan ini.",
     "replenished": "Dibayar, sudah diganti",
     "title": "Bukti",
-    "waiting": "Dibayar, menunggu tambahan dana"
+    "waiting": "Dibayar, menunggu tambahan dana",
+    "col": {
+      "receipt": "Kwitansi",
+      "what": "Untuk",
+      "amount": "Jumlah",
+      "status": "Status",
+      "ref": "Isi ulang / ERP"
+    },
+    "group": {
+      "label": "Kelompokkan menurut",
+      "status": "Kelompok: Status"
+    }
   },
   "rep": {
     "actions": "Tindakan",
@@ -282,8 +303,14 @@
       "request": "Permintaan",
       "workOrder": "Perintah kerja",
       "status": "Status",
-      "amount": "Jumlah"
+      "amount": "Jumlah",
+      "purpose": "Tujuan"
     },
-    "source": "Permintaan proyek untuk direncanakan, bukan pengeluaran kas lapangan."
+    "source": "Permintaan proyek untuk direncanakan, bukan pengeluaran kas lapangan.",
+    "group": {
+      "label": "Kelompokkan menurut",
+      "purpose": "Kelompok: Tujuan"
+    },
+    "emptyTitle": "Belum ada permintaan pembelian terbuka"
   }
 }

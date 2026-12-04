@@ -52,6 +52,18 @@ describe('AC-CLR-009 the person checklist', () => {
     expect(screen.getByText('Done')).toBeInTheDocument();
     expect(screen.getByText('Not cleared')).toBeInTheDocument();
   });
+  it('#3279 reads as a record: the Clearance trail names the person, and one section shows no tab bar', async () => {
+    h.checklist.mockResolvedValue([row({})]);
+    renderAt(<PersonClearance />);
+    await screen.findByText('Item A');
+    const trail = screen.getByRole('navigation', { name: 'Record trail' });
+    expect(within(trail).getByRole('link', { name: 'Clearance' })).toHaveAttribute('href', '/clearance');
+    // The trail names the record by its code so the header's name is not repeated beside it.
+    expect(within(trail).getByText('P-0001')).toHaveAttribute('aria-current', 'page');
+    // Rule 10: tabs only where a record has two or more things people work in.
+    expect(screen.queryByRole('tablist')).toBeNull();
+  });
+
   it('shows the Cleared badge when the database says cleared', async () => {
     h.checklist.mockResolvedValue([row({ state: 'done', done_on: '2026-11-01' })]);
     h.summary.mockResolvedValue([{ person_id: 'p1', required_count: 1, satisfied_count: 1, cleared: true }]);

@@ -10,6 +10,8 @@ import type { MedicalReleaseRow } from '@/src/lib/repositories/medicalRelease';
 import { formatDay } from '@/src/lib/format';
 import { useOrgToday } from '@/src/hooks/useOrgToday';
 import { useReleaseErrorText } from '../crews/crewErrors';
+import { useApprovalSearch } from './ApprovalSearchContext';
+import { matchesApprovalSearch } from './approvalSearch';
 
 const PILL: Record<MedicalReleaseRow['status'], 'warn' | 'won' | 'lost'> = { Pending: 'warn', Approved: 'won', Deferred: 'lost' };
 
@@ -61,6 +63,7 @@ export const MedicalReleaseSection: React.FC = () => {
   const { toast } = useToast();
   const may = usePermission();
   const { realRole, effectiveRole } = useEffectiveRole();
+  const search = useApprovalSearch();
   const record = { viewOnly: realRole !== effectiveRole };
   const canEnter = useCanEnterRelease() && may('create', 'medicalRelease', { record });
   const canDecide = may('decide', 'medicalRelease', { record });
@@ -73,7 +76,9 @@ export const MedicalReleaseSection: React.FC = () => {
   const isEmptyReleases = (all: MedicalReleaseRow[]) => all.filter((r) => r.status !== 'Approved').length === 0;
   const phase = resolveReadState(releases, { isEmpty: isEmptyReleases });
   if (phase.status === 'empty' && !canEnter) return null;
-  const count = phase.status === 'ready' ? phase.data.filter((r) => r.status !== 'Approved').length : 0;
+  const visibleReleases = (rows: MedicalReleaseRow[]) => rows.filter((row) => row.status !== 'Approved'
+    && matchesApprovalSearch(search, row.person_name, row.release_date, row.note, row.decision_note, row.status));
+  const count = phase.status === 'ready' ? visibleReleases(phase.data).length : 0;
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setProblem(null);
     try { await fn(); toast(done, undefined, 'success'); } catch (err) { setProblem(writeError(err)); }
@@ -98,7 +103,7 @@ export const MedicalReleaseSection: React.FC = () => {
           empty={<p className="px-4 py-3 text-sm text-muted-foreground">{t('crews:release.none', 'No release is waiting. The people team opens one when a worker is ready to return.')}</p>}
         >
           {(all) => {
-            const rows = all.filter((r) => r.status !== 'Approved');
+            const rows = visibleReleases(all);
             return (
               <ul className="divide-y divide-border">
                 {rows.map((r) => (

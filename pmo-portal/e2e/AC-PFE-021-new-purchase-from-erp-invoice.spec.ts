@@ -40,7 +40,7 @@ test('AC-PFE-021: New purchase from an ERPNext invoice', async ({ page }) => {
     await expect(linked).toContainText(/(4[.,]321[.,]000|3[.,]900[.,]000)/);
 
     await page.goto(`/projects/${projectId}/procurement`);
-    const projectPurchases = page.getByRole('table', { name: 'Project procurement' });
+    const projectPurchases = page.getByRole('table', { name: /^(Project procurement|Pengadaan proyek)$/ });
     await expect(projectPurchases.getByRole('row', { name: new RegExp(invoice) })).toHaveCount(1);
     const remainingOrphans = page.getByRole('table', { name: 'ERPNext documents not in a purchase' });
     await expect(remainingOrphans.getByRole('row', { name: new RegExp(invoice) })).toHaveCount(0);

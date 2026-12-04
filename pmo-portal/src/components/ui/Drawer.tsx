@@ -64,6 +64,11 @@ export interface DrawerProps {
   status?: React.ReactNode;
   /** Top-right record action zone (Edit/Archive/Delete by permission). */
   headerActions?: React.ReactNode;
+  /** Full shared record header for shells that need the page header to match in the panel. */
+  headerContent?: React.ReactNode;
+  /** Override the icon-only close control for a route-backed panel (e.g. Back). */
+  closeLabel?: string;
+  closeIcon?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -80,6 +85,9 @@ export const Drawer: React.FC<DrawerProps> = ({
   icon,
   status,
   headerActions,
+  headerContent,
+  closeLabel,
+  closeIcon,
   children,
 }) => {
   const { t } = useTranslation();
@@ -124,6 +132,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   // plain title/subtitle row. The dialog's accessible name/description stay wired via
   // visually-hidden id anchors (RecordHeader's own h1/status carry no stable ids).
   const useRecordHeader = icon != null || status != null || headerActions != null;
+  const useCustomHeader = headerContent != null;
 
   return (
     <BaseDrawer.Root open={open} onOpenChange={handleOpenChange} swipeDirection="right">
@@ -158,7 +167,13 @@ export const Drawer: React.FC<DrawerProps> = ({
           >
             {/* Header */}
             <div data-drawer-header className="flex items-start gap-2 border-b border-border bg-secondary px-[var(--space-content-inset)] py-3">
-              {useRecordHeader ? (
+              {useCustomHeader ? (
+                <div className="flex min-w-0 flex-1 items-start gap-2">
+                  <span id={titleId} className="sr-only">{title}</span>
+                  {subtitle && <span id={subId} className="sr-only">{subtitle}</span>}
+                  {headerContent}
+                </div>
+              ) : useRecordHeader ? (
                 <div className="min-w-0 flex-1">
                   {/* Visually-hidden a11y anchor: RecordHeader's own h1 carries no stable
                       id, so the dialog's accessible name (aria-labelledby) points here. */}
@@ -192,9 +207,10 @@ export const Drawer: React.FC<DrawerProps> = ({
               )}
               <BaseDrawer.Close
                 disabled={loading}
-                render={<Button variant="ghost" iconOnly aria-label={t('entityForm.close', 'Close')} />}
+                render={<Button variant="ghost" size={closeLabel ? 'sm' : undefined} iconOnly={!closeLabel} aria-label={closeLabel ?? t('entityForm.close', 'Close')} />}
               >
-                <Icon name="x" />
+                {closeIcon ?? <Icon name="x" />}
+                {closeLabel && <span>{closeLabel}</span>}
               </BaseDrawer.Close>
             </div>
 

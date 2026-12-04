@@ -16,7 +16,7 @@ import ts from 'typescript';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ENTRIES = ['index.tsx'];
-export const BASE_EXCLUDE = ["coverage", "dist", "dist-consent", "node_modules"];
+export const BASE_EXCLUDE = ["coverage", "dist", "dist-consent", "node_modules", "playwright-report", "test-results"];
 /** Tests, fixtures and tooling: kept out of both composite projects; tsconfig.test.json and tsconfig.tooling.json check them. */
 export const TEST_SIDE = [
   "**/*.test.ts",

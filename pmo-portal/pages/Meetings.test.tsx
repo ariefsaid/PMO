@@ -101,8 +101,10 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
 
+import { addBuilderFilter, removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import Meetings from './Meetings';
 import MeetingCreate from './MeetingCreate';
+import { projectDisplayName, sortProjectOptions } from '@/src/lib/projectDisplayName';
 
 // The toast library's store replays still-active toasts into the next provider — clear them.
 afterEach(() => {
@@ -191,9 +193,10 @@ const sizeMainScroll = (): HTMLElement => {
   return main;
 };
 
-const chooseProject = async (label: string) => {
-  await userEvent.click(screen.getByRole('combobox', { name: /Filter by project/i }));
-  await userEvent.click(await screen.findByRole('option', { name: label }));
+/** The project chip is the block's URL-backed field: its value rides ?project=, its Clear all removes it. */
+const projectChip = () => screen.getByTestId('meetings-filter-chips');
+const clearProjectChip = async () => {
+  await removeBuilderFilter(userEvent.setup(), 'Filter by project');
 };
 
 beforeEach(() => {
@@ -241,13 +244,13 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     expect(within(screen.getByTestId('list-page-header')).getByText('Showing 2 of 2')).toBeInTheDocument();
   });
 
-  it('#2446: the toolbar is the shared one row — search in the search slot, no count inside it', async () => {
-    renderPage('Admin', '/meetings?archived=1');
-    const toolbar = screen.getByTestId('list-page-toolbar');
+  it('#2446: the block toolbar holds the search and the chip builder; the count stays out of it', async () => {
+    renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
+    const toolbar = screen.getByTestId('meetings-toolbar-row');
     expect(within(toolbar).queryByText(/^Showing /)).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('list-page-search-group')).getByRole('searchbox', { name: 'Search meetings' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('list-page-filter-group')).getByRole('combobox', { name: /Filter by project/ })).toBeInTheDocument();
-    expect(within(screen.getByTestId('list-page-filter-group')).getByRole('button', { name: /Clear all|Clear filters/i })).toBeInTheDocument();
+    expect(within(toolbar).getByRole('searchbox', { name: 'Search meetings' })).toBeInTheDocument();
+    expect(within(toolbar).getByTestId('meetings-filter-chips')).toBeInTheDocument();
+    expect(within(toolbar).getByRole('button', { name: /filter by project filter options/i })).toBeInTheDocument();
   });
 
   it('renders the seeded meetings with title, project, and location', () => {
@@ -320,19 +323,14 @@ describe('Meetings index — list (FR-MTG-028/029)', () => {
     expect(screen.getByTestId('location-probe').dataset.pathname).toBe('/meetings/m1');
   });
 
-  it('C18 the project filter lists projects by the name a person reads, not the UUID order of the picker read', async () => {
-    projectsState.data = [
+  it('C18 the project chip options are ordered by the name a person reads, not the UUID order of the picker read', () => {
+    // The chip builder receives the page's sorted options; the order is pinned at the builder seam
+    // (the popover itself is the e2e layer's surface).
+    const sorted = sortProjectOptions([
       { id: '90000000-0000-4000-8000-000000000001', name: 'Zulu Refinery Upgrade', short_name: null },
       { id: '10000000-0000-4000-8000-000000000002', name: 'Legal Title', short_name: 'Arun Terminal' },
-    ];
-    renderPage();
-    await userEvent.click(screen.getByRole('combobox', { name: /Filter by project/i }));
-    expect(await screen.findByRole('listbox')).toBeInTheDocument();
-    const options = await screen.findAllByRole('option');
-    expect(options.map((option) => option.textContent).filter((label) => label !== 'All projects')).toEqual([
-      'Arun Terminal',
-      'Zulu Refinery Upgrade',
-    ]);
+    ] as never[]).map((project) => projectDisplayName(project));
+    expect(sorted).toEqual(['Arun Terminal', 'Zulu Refinery Upgrade']);
   });
 
   it('keeps all ten intermediate search terms out of the server query', async () => {
@@ -394,10 +392,13 @@ describe('Meetings — row menu gating', () => {
     expect(screen.queryByText('Archived planning session')).not.toBeInTheDocument();
   });
 
-  it('Show archived is URL-backed, includes live rows, and an author can restore into the active list', async () => {
+  it('Show archived is a pill, URL-backed, includes live rows, and an author can restore into the active list', async () => {
     listState.data = [...seed, archivedSeed];
     renderPage('Engineer');
-    await userEvent.click(screen.getByRole('switch', { name: 'Show archived' }));
+    // The archived dataset switch rides the block's view strip (aria-pressed toggle).
+    const archivedPill = screen.getByRole('button', { name: 'Archived' });
+    expect(archivedPill).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(archivedPill);
 
     expect(useMeetingsSpy).toHaveBeenNthCalledWith(useMeetingsSpy.mock.calls.length - 1, expect.objectContaining({ includeArchived: true }));
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?archived=1');
@@ -414,7 +415,7 @@ describe('Meetings — row menu gating', () => {
       const row = item as { id: string; archived_at?: string | null };
       return row.id === archivedSeed.id ? { ...row, archived_at: null } : item;
     });
-    await userEvent.click(screen.getByRole('switch', { name: 'Show archived' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Archived' }));
     const restoredTitle = (await screen.findAllByText('Archived planning session')).find((element) => element.closest('tr'))!;
     expect(restoredTitle).toBeInTheDocument();
     expect(within(restoredTitle.closest('tr')!).queryByText('Archived')).not.toBeInTheDocument();
@@ -423,7 +424,7 @@ describe('Meetings — row menu gating', () => {
   it('does not offer restore for an archived meeting owned by someone else', async () => {
     listState.data = [{ ...archivedSeed, created_by_id: 'u9' }];
     renderPage('Engineer');
-    await userEvent.click(screen.getByRole('switch', { name: 'Show archived' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Archived' }));
     const row = screen.getByText('Archived planning session').closest('tr')!;
     await userEvent.click(within(row).getByRole('button', { name: 'Row actions' }));
     expect(screen.queryByRole('menuitem', { name: 'Restore' })).not.toBeInTheDocument();
@@ -534,13 +535,14 @@ describe('AC-PLC-005/006 (#684): New-meeting "When" prefill and submit follow th
 describe('Meetings index — list working set + return context (AC-LRC-008)', () => {
   it('AC-002 #1325: project filter offers the short name only (no contractual suffix) on the stable UUID', async () => {
     renderPage('Admin');
-    await userEvent.click(screen.getByRole('combobox', { name: /Filter by project/i }));
-    expect(await screen.findByRole('option', { name: 'North Terminal' })).toBeInTheDocument();
+    await addBuilderFilter(userEvent.setup(), 'Filter by project', { value: 'North Terminal' });
+    // Picking the short name writes its stable id to the address.
+    await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toContain('project=33333333-3333-4333-8333-333333333333'));
   });
 
   it('AC-LRC-001: a direct URL with ?project= restores the selected filter and queries the server for it', () => {
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
-    expect(screen.getByRole('combobox', { name: /Filter by project/i })).toHaveTextContent('North Terminal');
+    expect(projectChip()).toHaveTextContent('North Terminal');
     expect(useMeetingsSpy).toHaveBeenNthCalledWith(useMeetingsSpy.mock.calls.length - 1,
       expect.objectContaining({ projectId: '33333333-3333-4333-8333-333333333333' }),
     );
@@ -555,15 +557,12 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     expect(within(screen.getByTestId('list-page-header')).getByText('Showing 0 of …')).toBeInTheDocument();
   });
 
-  it('AC-LRC-001: choosing a project filter writes ?project= to the URL', async () => {
-    renderPage('Admin');
-    await chooseProject('North Terminal');
-    expect(trackFilterApplied).toHaveBeenCalledWith('project', 2, 'meetings');
-    await waitFor(() =>
-      expect(screen.getByTestId('location-probe').dataset.search).toBe(
-        '?project=33333333-3333-4333-8333-333333333333',
-      ),
-    );
+  it('AC-LRC-001: the project chip reads its choice from ?project= and its Clear all writes the removal', async () => {
+    renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
+    // The chip agrees with the address: it names the chosen project.
+    expect(projectChip()).toHaveTextContent('North Terminal');
+    await clearProjectChip();
+    await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
   });
 
   it('AC-LRC-008: opening a row stamps a validated Meetings return context onto the navigation state', async () => {
@@ -579,8 +578,7 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
 
   // Supporting case; AC-LRC-012's owning proof is pages/__tests__/listWorkingSet.emptyStates.test.tsx.
   it('a zero-match server filter offers Clear filters, which restores the rows', async () => {
-    renderPage('Admin');
-    await chooseProject('North Terminal');
+    renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
     expect(await screen.findByText(/No meetings match/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
     expect(await screen.findByText('Kickoff with Acme')).toBeInTheDocument();
@@ -596,7 +594,6 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
   it('FR-LRC-007: after Clear filters, the kept-previous empty result reads as loading — never "No meetings yet"', async () => {
     renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
     expect(await screen.findByText(/No meetings match/i)).toBeInTheDocument();
-
     // The unfiltered refetch is still in flight: react-query keeps the previous `[]` as placeholder.
     listState.unfilteredPlaceholder = true;
     await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
@@ -608,9 +605,8 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
     expect(screen.getByLabelText(/Search meetings/i)).toBeInTheDocument();
   });
 
-  it('FilterBar: project filter and search round-trip through the URL', async () => {
-    renderPage('Admin', '/meetings');
-    await chooseProject('North Terminal');
+  it('the project chip and the search round-trip through the URL, and each control clears itself', async () => {
+    renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
     await waitFor(() =>
       expect(screen.getByTestId('location-probe').dataset.search).toContain(
         'project=33333333-3333-4333-8333-333333333333',
@@ -622,49 +618,42 @@ describe('Meetings index — list working set + return context (AC-LRC-008)', ()
       expect(search).toContain('project=33333333-3333-4333-8333-333333333333');
       expect(search).toContain('q=kickoff');
     });
-    await userEvent.click(screen.getByRole('button', { name: /Clear all|Clear filters/i }));
+    // The block has no separate Clear-all bar: the chip's Clear all and the emptied search box
+    // each clear themselves, and the address returns to the unfiltered list.
+    await clearProjectChip();
+    await userEvent.clear(screen.getByLabelText(/Search meetings/i));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
   });
 
   it('AC-LRC-001: an unavailable ?project= stays the active, clearable choice (control agrees with the URL)', async () => {
     const GONE = '99999999-9999-4999-8999-999999999999';
     renderPage('Admin', `/meetings?project=${GONE}`);
-    const projectPicker = screen.getByRole('combobox', { name: /Filter by project/i });
-    expect(projectPicker).toHaveTextContent('Unavailable project');
+    expect(projectChip()).toHaveTextContent('Unavailable project');
     expect(useMeetingsSpy).toHaveBeenNthCalledWith(useMeetingsSpy.mock.calls.length - 1, expect.objectContaining({ projectId: GONE }));
     expect(screen.getByText(/No meetings match/i)).toBeInTheDocument();
 
-    await userEvent.click(projectPicker);
-    expect(await screen.findByRole('option', { name: 'Unavailable project' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
+    await clearProjectChip();
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
-    expect(screen.getByRole('combobox', { name: /Filter by project/i })).toHaveTextContent('All projects');
-    expect(screen.queryByRole('option', { name: 'Unavailable project' })).not.toBeInTheDocument();
+    expect(projectChip().textContent).not.toContain('Unavailable project');
   });
 
-  it('shows Clear all only while a project, search, or archived filter is active', async () => {
-    renderPage('Admin');
-    expect(screen.queryByRole('button', { name: /Clear all|Clear filters/i })).not.toBeInTheDocument();
-
-    await chooseProject('North Terminal');
-    expect(screen.getByRole('button', { name: /Clear all|Clear filters/i })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear all|Clear filters/i }));
+  it('the chip Clear all appears exactly while the chip holds a value; the pill and search clear in place', async () => {
+    renderPage('Admin', '/meetings?project=33333333-3333-4333-8333-333333333333');
+    expect(within(projectChip()).getByRole('button', { name: /filter by project filter options/i })).toBeInTheDocument();
+    await clearProjectChip();
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
-    expect(screen.queryByRole('button', { name: /Clear all|Clear filters/i })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /filter by project filter options/i })).not.toBeInTheDocument();
 
+    // Search and the archived pill have no chip: they clear directly, with no Clear-all button.
     await userEvent.type(screen.getByLabelText(/Search meetings/i), 'pipeline');
-    expect(screen.getByRole('button', { name: /Clear all|Clear filters/i })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear all|Clear filters/i }));
+    expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /filter by project filter options/i })).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText(/Search meetings/i));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
-    expect(screen.getByLabelText(/Search meetings/i)).toHaveValue('');
-    expect(screen.queryByRole('button', { name: /Clear all|Clear filters/i })).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('switch', { name: 'Show archived' }));
-    expect(screen.getByRole('button', { name: /Clear all|Clear filters/i })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Clear all|Clear filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Archived' }));
+    expect(screen.getByTestId('location-probe').dataset.search).toBe('?archived=1');
+    await userEvent.click(screen.getByRole('button', { name: /^All meetings$/ }));
     await waitFor(() => expect(screen.getByTestId('location-probe').dataset.search).toBe(''));
-    expect(screen.getByRole('switch', { name: 'Show archived' })).not.toBeChecked();
-    expect(screen.queryByRole('button', { name: /Clear all|Clear filters/i })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('meetings-toolbar-row')).queryByRole('button', { name: /filter by project filter options/i })).not.toBeInTheDocument();
   });
 
   it('AC-LRC-008: a meeting created from a filtered list opens with that list as its return context', async () => {

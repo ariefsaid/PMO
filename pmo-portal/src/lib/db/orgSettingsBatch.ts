@@ -25,11 +25,11 @@ let open: Batch | null = null;
 
 /**
  * The columns every signed-in screen needs in its first second (currency and locale, lifecycle, leave, people-and-crews
- * module). Every shared read fetches them with whatever else was asked, so one request serves the shell's readers.
+ * module, and the clearance switch the rail's HR group reads on every page, #3275). Every shared read fetches them with whatever else was asked, so one request serves the shell's readers.
  */
 export const SHELL_ORG_COLUMNS = [
   'default_currency', 'default_locale', 'default_number_locale', 'default_timezone', 'lifecycle_state',
-  'leave_requests_enabled', 'leave_approver_role', 'module_people_crews',
+  'leave_requests_enabled', 'leave_approver_role', 'module_people_crews', 'module_site_day', 'clearance_checklist_enabled',
 ] as const;
 
 /** How long a finished read serves later readers of columns it already holds. */
@@ -42,7 +42,9 @@ let watchingAuth = false;
 /** Seed caller-visible shell columns; existing auth and mutation boundaries expire them. */
 export function seedOrgReads(row: Record<string, unknown>): void {
   watchAuth();
-  recent = [{ at: Date.now(), columns: new Set(Object.keys(row)), result: Promise.resolve({ rows: [row], error: null, readers: 1 }) }];
+  const columns = new Set(Object.keys(row));
+  const uncovered = recent.filter((entry) => [...entry.columns].some((column) => !columns.has(column)));
+  recent = [{ at: Date.now(), columns, result: Promise.resolve({ rows: [row], error: null, readers: 1 }) }, ...uncovered];
 }
 
 /** Forget every kept read; a read already in flight is not kept when it lands. */

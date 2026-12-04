@@ -1,11 +1,15 @@
 import { WithheldPrice } from '@/src/components/ui/WithheldPrice';
 import { useMaySeePrices } from '@/src/hooks/useHidePrices';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { DataTable, ListPage, ListState, SelectField, StatusPill, type Column } from '@/src/components/ui';
-import { StockFilters, StockTabs } from '@/src/components/stock/StockTabs';
+import {
+  DataTable, ListPage, ListState, StatusPill, useColumnVisibility, type Column,
+} from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
+import { StockTabs } from '@/src/components/stock/StockTabs';
+import { ListFilterChips } from '@/pages/lists/ListFilterChips';
 import { StockItemTag } from '@/src/components/stock/StockItemTag';
 import { useStockItems, useStockLedger, useStockWarehouses } from '@/src/hooks/useStock';
 import { useStockCurrency } from '@/src/hooks/useStockCurrency';
@@ -13,7 +17,6 @@ import { formatQuantity, formatStockValue } from '@/src/lib/stockFormat';
 import { getNumberLocale } from '@/src/lib/locale/activeLocale';
 import { formatDay } from '@/src/lib/format';
 import type { StockLedgerRow } from '@/src/lib/db/stockReports';
-import { DateField } from '@/src/components/ui/DateField';
 
 /** Desktop code columns reserve their full width and the table scrolls inside its own viewport. The
  * phone card may wrap a long code to keep it within the card. */
@@ -132,7 +135,6 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   const to = params.get('to') ?? '';
   const projectId = fixedProject ?? (params.get('project') ?? '');
   const documentId = params.get('document') ?? '';
-  const set = (k: string, v: string) => setParams((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
 
   const items = useStockItems(true);
   const warehouses = useStockWarehouses(true);
@@ -140,7 +142,13 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     ...(itemId ? { itemId } : {}), ...(warehouseId ? { warehouseId } : {}), ...(projectId ? { projectId } : {}),
     ...(documentId ? { documentId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}),
   });
-  const rows = useMemo(() => (ledger.data?.pages ?? []).flatMap((p) => p.rows), [ledger.data]);
+  const loaded = useMemo(() => (ledger.data?.pages ?? []).flatMap((p) => p.rows), [ledger.data]);
+  const [search, setSearch] = useState('');
+  const [group, setGroup] = useState<'none' | 'kind' | 'warehouse'>('none');
+  const rows = useMemo(() => {
+    const text = search.trim().toLowerCase();
+    return loaded.filter((r) => !text || `${r.documentNumber} ${r.itemCode} ${r.itemName} ${r.warehouseCode} ${r.projectName ?? ''} ${r.actorName ?? ''}`.toLowerCase().includes(text));
+  }, [loaded, search]);
   const total = ledger.data && !ledger.hasNextPage ? rows.length : undefined;
   const showCost = maySeePrices && rows.some((r) => r.valueDelta !== undefined);
 
@@ -148,6 +156,7 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
     () => buildLedgerColumns({ t, loc, currency, showCost }),
     [t, loc, currency, showCost],
   );
+  const columnVisibility = useColumnVisibility(embedded ? 'stock-ledger-embedded' : 'stock-ledger', columns);
 
   // A failed next page keeps the trace already read: that failure is reported under the table, not by
   // replacing the whole trace with a page-level error.
@@ -159,7 +168,6 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
 
   const body = (
     <>
-      {!maySeePrices && ledger.isSuccess && <WithheldPrice />}
       {state === 'loading' && <div className="rounded-lg border border-border bg-card"><ListState variant="loading" rows={6} /></div>}
       {state === 'error' && (
         <ListState variant="error" title={t('states.errorTitle')} sub={t('states.errorSub')} retryLabel={t('actions.retry')}
@@ -168,7 +176,9 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
       {state === 'empty' && <ListState variant="empty" icon="folder" title={t(filtered ? 'ledger.states.noMatch' : 'ledger.states.empty')} sub={t(filtered ? 'ledger.states.noMatchSub' : 'ledger.states.emptySub')} />}
       {state === undefined && (
         <>
-          <DataTable<StockLedgerRow> rows={rows} columns={columns} rowKey={(r) => String(r.seq)} tableId={embedded ? 'stock-ledger-embedded' : 'stock-ledger'} accessibleName={t('ledger.title')} embedded={embedded}
+          <DataTable<StockLedgerRow> rows={rows} columns={columns} hiddenColumns={columnVisibility.hiddenColumns} rowKey={(r) => String(r.seq)} tableId={embedded ? 'stock-ledger-embedded' : 'stock-ledger'} accessibleName={t('ledger.title')} embedded={embedded}
+            groupBy={group === 'none' ? undefined : (r) => (group === 'kind' ? t(`kinds.${r.kind}`, r.kind) : r.warehouseCode)}
+            groupHeaderSpan
             total={total}
             hasMore={Boolean(ledger.hasNextPage)}
             isLoadingMore={ledger.isFetchingNextPage}
@@ -193,22 +203,50 @@ const StockLedger: React.FC<{ projectId?: string; embedded?: boolean }> = ({ pro
   );
 
   if (embedded) return body;
+  const filterValues = { item: itemId, warehouse: warehouseId, from, to, document: documentId };
+  const filterDefs = [
+    { key: 'item', label: t('ledger.filters.item'), kind: 'select' as const, options: (items.data ?? []).map((i) => ({ value: i.id, label: `${i.code} - ${i.name}` })) },
+    { key: 'warehouse', label: t('ledger.filters.warehouse'), kind: 'select' as const, options: (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` })) },
+    { key: 'from', label: t('ledger.filters.from'), kind: 'date' as const },
+    { key: 'to', label: t('ledger.filters.to'), kind: 'date' as const },
+    { key: 'document', label: t('ledger.filters.oneDocument'), kind: 'text' as const },
+  ];
   return (
     <ListPage
       title={t('ledger.title')}
       count={total}
+      searchConfig={{
+        value: search, onChange: setSearch,
+        placeholder: t('ledger.columns.document'),
+        ariaLabel: t('ledger.columns.document'),
+        module: 'stock', searchSurface: 'stock-ledger', resultCount: rows.length,
+      }}
+      filterBuilder={<ListFilterChips defs={filterDefs} values={filterValues} onChange={(next) => setParams((p) => {
+        const n = new URLSearchParams(p);
+        for (const key of ['item', 'warehouse', 'from', 'to', 'document'] as const) {
+          const value = next[key] ?? '';
+          if (value) n.set(key, value); else n.delete(key);
+        }
+        return n;
+      }, { replace: true })} testId="stock-ledger-filters" />}
+      groupConfig={{
+        label: t('stock:block.groupBy', 'Group by'),
+        options: [
+          { value: 'none', label: t('stock:block.groupNone', 'No grouping') },
+          { value: 'kind', label: t('documents.filters.kind') },
+          { value: 'warehouse', label: t('ledger.columns.warehouse') },
+        ],
+        value: group,
+        onChange: (next) => setGroup(next as typeof group),
+      }}
+      columnsConfig={columnVisibility.columnsConfig}
+      exportImport={{ content: <ExportButton rows={rows} columns={columns} entity={t('ledger.title')} /> }}
+      showing={{ shown: rows.length, total: total ?? rows.length }}
     >
       <StockTabs />
-      <StockFilters>
-          <SelectField label={t('ledger.filters.item')} hideLabel value={itemId} onChange={(v) => set('item', v)}
-            options={(items.data ?? []).map((i) => ({ value: i.id, label: `${i.code} - ${i.name}` }))} placeholder={t('ledger.filters.allItems')} />
-          <SelectField label={t('ledger.filters.warehouse')} hideLabel value={warehouseId} onChange={(v) => set('warehouse', v)}
-            options={(warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.code} - ${w.name}` }))} placeholder={t('ledger.filters.allWarehouses')} />
-          <DateField label={t('ledger.filters.from')} value={from} onChange={(v) => set('from', v)} />
-          <DateField label={t('ledger.filters.to')} value={to} onChange={(v) => set('to', v)} />
-          {documentId && <StatusPill variant="neutral">{t('ledger.filters.oneDocument')}</StatusPill>}
-      </StockFilters>
+      {!maySeePrices && ledger.isSuccess && <WithheldPrice />}
       {body}
+      {documentId && <StatusPill variant="neutral">{t('ledger.filters.oneDocument')}</StatusPill>}
     </ListPage>
   );
 };

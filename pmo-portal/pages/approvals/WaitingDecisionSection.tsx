@@ -6,6 +6,8 @@ import { formatDay } from '@/src/lib/format';
 import { WAITING_KIND_META, scopeLabelText, waitingHeadingText, type DatabaseListedKind } from '@/src/lib/approvals/waitingKinds';
 import type { ApprovalPopulationEntry } from '@/src/lib/selectors/approvals';
 import type { WaitingDecisionRow } from '@/src/lib/db/waitingDecisions';
+import { useApprovalSearch } from './ApprovalSearchContext';
+import { matchesApprovalSearch } from './approvalSearch';
 
 /**
  * One inbox section for a kind the database lists (`my_waiting_decisions`): daily reports to validate, work orders to issue,
@@ -14,7 +16,9 @@ import type { WaitingDecisionRow } from '@/src/lib/db/waitingDecisions';
  */
 export const WaitingDecisionSection: React.FC<{ kind: DatabaseListedKind; entries: readonly ApprovalPopulationEntry[] }> = ({ kind, entries }) => {
   const { t } = useTranslation();
-  const rows = entries.filter((entry) => entry.kind === kind).map((entry) => entry.row as WaitingDecisionRow);
+  const search = useApprovalSearch();
+  const rows = entries.filter((entry) => entry.kind === kind).map((entry) => entry.row as WaitingDecisionRow)
+    .filter((row) => matchesApprovalSearch(search, row.title, row.createdAt));
   if (rows.length === 0) return null;
   const meta = WAITING_KIND_META[kind];
   const heading = waitingHeadingText(kind, rows.length, (key, fallback, options) => t(key, { defaultValue: fallback, ...(options ?? {}) }));

@@ -15,5 +15,95 @@
   "activityShownAll": "Menampilkan semua {{shown}}",
   "activityShownRecent": "Menampilkan {{shown}} terbaru",
   "companyInUseToast": "{{name}} dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja agar jejak audit tetap terjaga.",
-  "companyInUseGate": "dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja untuk menyembunyikannya dari data baru dan tetap menjaga jejak audit."
+  "companyInUseGate": "dirujuk oleh data lain sehingga tidak dapat dihapus. Arsipkan saja untuk menyembunyikannya dari data baru dan tetap menjaga jejak audit.",
+  "companyRecord": {
+    "tabs": {
+      "label": "Bagian perusahaan",
+      "overview": "Ringkasan"
+    },
+    "col": {
+      "name": "Nama",
+      "status": "Status",
+      "client": "Klien",
+      "project": "Proyek",
+      "total": "Total"
+    },
+    "contacts": {
+      "col": {
+        "name": "Kontak",
+        "title": "Jabatan"
+      },
+      "filter": {
+        "state": "Status"
+      },
+      "state": {
+        "active": "Aktif",
+        "archived": "Diarsipkan"
+      },
+      "openRow": "Buka",
+      "emptySub": "Tambahkan orang-orang yang Anda hubungi di perusahaan ini.",
+      "error": "Kontak tidak dapat dimuat"
+    },
+    "projects": {
+      "group": {
+        "label": "Kelompokkan menurut",
+        "status": "Kelompok: Status"
+      }
+    },
+    "procurement": {
+      "group": {
+        "label": "Kelompokkan menurut",
+        "status": "Kelompok: Status",
+        "project": "Kelompok: Proyek"
+      }
+    }
+  },
+  "contactRecord": {
+    "tabs": {
+      "label": "Bagian kontak",
+      "overview": "Ringkasan"
+    },
+    "meetings": {
+      "title": "Rapat",
+      "allMeetings": "Semua rapat",
+      "col": {
+        "title": "Rapat",
+        "date": "Tanggal"
+      },
+      "group": {
+        "label": "Kelompokkan menurut",
+        "month": "Kelompok: Bulan"
+      },
+      "emptyTitle": "Belum ada rapat berminut yang dapat Anda lihat",
+      "empty": "Rapat muncul di sini bila orang ini menjadi peserta.",
+      "error": "Rapat berminut tidak dapat dimuat."
+    }
+  },
+  "companies": {
+    "filters": {
+      "riskActive": "Aktif / kosongkan",
+      "supplyRisk": "Risiko pasokan"
+    },
+    "group": {
+      "label": "Kelompokkan",
+      "none": "Kelompok: Tanpa",
+      "risk": "Kelompok: Risiko pasokan",
+      "type": "Kelompok: Jenis"
+    }
+  },
+  "contacts": {
+    "filters": {
+      "hasEmail": "Punya email",
+      "noEmail": "Tanpa email",
+      "title": "Jabatan"
+    },
+    "group": {
+      "company": "Kelompok: Perusahaan",
+      "label": "Kelompokkan",
+      "noCompany": "Tanpa perusahaan",
+      "noTitle": "Tanpa jabatan",
+      "none": "Kelompok: Tanpa",
+      "title": "Kelompok: Jabatan"
+    }
+  }
 }

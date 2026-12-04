@@ -1,10 +1,28 @@
 {
   "dueThisWeek": "Jatuh tempo minggu ini",
+  "thisWeek": "Minggu ini",
   "clearDueWeek": "Hapus filter jatuh tempo minggu ini",
   "myTasks": {
     "openTasksShort": "Aktif",
     "overdueShort": "Terlambat",
-    "nothingOverdue": "Tidak ada yang terlambat"
+    "nothingOverdue": "Tidak ada yang terlambat",
+    "actions": "Tindakan",
+    "clearFilters": "Hapus filter",
+    "columns": {
+      "due": "Tenggat",
+      "priority": "Prioritas",
+      "project": "Proyek",
+      "status": "Status",
+      "task": "Tugas",
+      "workOrder": "Perintah kerja"
+    },
+    "filters": {
+      "allPriorities": "Semua prioritas",
+      "allProjects": "Semua proyek",
+      "allStatuses": "Semua status",
+      "noPriority": "Belum diatur",
+      "project": "Proyek"
+    }
   },
   "push": {
     "pushing": "Mengirim…",
@@ -39,11 +57,12 @@
     "refused": {
       "count": "Satu tugas memuat paling banyak 10 lampiran bukti.",
       "size": "Berkas itu lebih besar dari 15 MB.",
-      "type": "Jenis berkas tidak diizinkan. Gunakan foto, PDF, dokumen Office, atau berkas email."
+      "type": "Jenis berkas tidak diizinkan. Gunakan foto, PDF, atau dokumen Office."
     }
   },
   "workOrderTasks": {
     "title": "Tugas terbuka",
+    "count": "Tugas terbuka · {{count}}",
     "empty": "Tidak ada tugas terbuka pada $t(common:terms.clientWorkOrder) ini.",
     "loading": "Memuat tugas…",
     "loadFailed": "Tugas tidak dapat dimuat.",
@@ -93,7 +112,8 @@
     "unlinked": "Berhenti mengikuti catatan."
   },
   "sourceIssue": {
-    "from": "Dari isu"
+    "from": "Dari isu",
+    "label": "Isu sumber"
   },
   "templates": {
     "about": {
@@ -194,5 +214,18 @@
     "noDate": "Tanpa tanggal",
     "saveRefused": "Templat tidak disimpan",
     "applyRefused": "Tidak ada tugas yang dibuat"
+  },
+  "detail": {
+    "notFoundTitle": "Tugas tidak ditemukan",
+    "notFoundHint": "Tugas ini tidak ada atau Anda tidak memiliki izin untuk melihatnya.",
+    "backToTasks": "Kembali ke tugas",
+    "loadFailed": "Tugas ini tidak dapat dimuat.",
+    "relatedLoadFailed": "Sebagian tugas terkait tidak dapat dimuat.",
+    "dependenciesCount_one": "{{count}} ketergantungan",
+    "dependenciesCount_other": "{{count}} ketergantungan",
+    "subtasksCount_one": "{{count}} subtugas",
+    "subtasksCount_other": "{{count}} subtugas",
+    "overview": "Ringkasan",
+    "sectionsLabel": "Bagian tugas"
   }
 }

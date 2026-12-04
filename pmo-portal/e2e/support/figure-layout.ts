@@ -96,7 +96,14 @@ const financeReady: Route['ready'] = async (page, _width, language) => {
 };
 const reportReady: Route['ready'] = async (page, _width, language) => {
   const figures = page.getByRole('region', { name: language === 'id' ? 'Angka laporan' : 'Report figures' });
+  // The region itself must exist first: zero skeletons inside a region that has not rendered yet is true
+  // while every tile is still to come. Then neither the tiles nor the report's table may be loading, and
+  // the source reads (get_management_pack, management_pack_earned, the rest) must have answered, so the
+  // figure check below waits on a render, not on how late a loaded runner starts those reads.
+  await expect(figures).toBeVisible({ timeout: 20_000 });
   await expect(figures.getByTestId('kpi-skeleton')).toHaveCount(0);
+  await expect(page.locator('main').getByTestId('liststate-loading')).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
   // ux/1110 flattened the per-currency figure groups into one tile row: "Earned to date" carries the
   // contract total (the fixture recognises 100% of it) with the exact amount as the figure's title.
   const earned = figures

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { ToastProvider } from '@/src/components/ui';
+import { removeBuilderFilter } from './projectFilterBuilder.helpers';
 
 /**
  * #1461 — the dashboard "Tasks due" figure counts open tasks due by the end of the current
@@ -101,9 +102,9 @@ describe('#1461 — My Tasks ?due=week drill filter', () => {
   it('names the active window and clears it back to the full list', async () => {
     const user = userEvent.setup();
     renderMyTasks('/my-tasks?due=week');
-    expect(screen.getByText('Due this week')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Clear the due-this-week filter/i }));
-    expect(screen.queryByText('Due this week')).not.toBeInTheDocument();
+    expect(screen.getByText('This week')).toBeInTheDocument();
+    await removeBuilderFilter(user, 'Due');
+    expect(screen.queryByText('This week')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Task due-next-week/ })).toBeInTheDocument();
   });
 });

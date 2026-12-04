@@ -5,7 +5,17 @@
     "submitNeedsLine": "Add a line first"
   },
   "list": {
-    "filteredEmptyTitle": "No expenses match these filters"
+    "filteredEmptyTitle": "No expenses match these filters",
+    "search": {
+      "label": "Search expenses",
+      "placeholder": "Search expenses…"
+    },
+    "views": {
+      "all": "All expenses",
+      "advances": "Advances",
+      "claims": "Claims",
+      "label": "Expense views"
+    }
   },
   "new": {
     "validation": "Enter a title and complete any expense line you start.",

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, within, waitFor, act } from '@testing-library/react';
+import { screen, fireEvent, within, waitFor } from '@testing-library/react';
 // Harness: the board now mounts DraggableSalesBoard (useQueryClient), so the page renders under a QueryClientProvider (#1637).
 import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +8,7 @@ import React from 'react';
 import SalesPipeline from './SalesPipeline';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
 import { ToastProvider } from '@/src/components/ui';
+import { addBuilderFilter, builderChips, removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import { findPageAnnouncement } from '@/src/components/ui/__tests__/announcementTestQueries';
 import { formatCurrency, formatTileMoney } from '@/src/lib/format';
 import i18next from 'i18next';
@@ -124,7 +125,7 @@ beforeEach(() => {
 async function chooseScope(scope: 'Won' | 'Lost') {
   const select = screen.queryByRole('combobox', { name: /Project scope|Cakupan proyek/i });
   if (select) await userEvent.selectOptions(select, scope);
-  else await userEvent.click(screen.getByRole('tab', { name: scope === 'Won' ? /^Won$|^Menang$/i : /^Lost$|^Kalah$/i }));
+  else await userEvent.click(screen.getByRole('tab', { name: scope === 'Won' ? /^Won$|^Menang$/i : /^Lost\b|^Kalah\b/i }));
 }
 
 describe('SalesPipeline header + funnel (AC-SP-202)', () => {
@@ -145,23 +146,19 @@ describe('SalesPipeline header + funnel (AC-SP-202)', () => {
     expect(screen.getAllByRole('button', { name: 'About Sales Pipeline' })).toHaveLength(1);
     await userEvent.click(help);
     expect(screen.getByText('Value × chance of winning')).toBeInTheDocument();
-    // the view-switcher is right-aligned (Board / Table)
-    expect(screen.getByTestId('list-page-view')).toBeInTheDocument();
+    // the view-switcher sits in the header (Board / Table)
+    expect(screen.getByRole('tablist', { name: 'Pipeline view' })).toBeInTheDocument();
   });
 
-  // Wave A W6: the board toolbar's left slot holds the chance caption; with no classification the slot
-  // carries only that caption (no empty classification control).
+  // With no classification on any deal there is no filter builder; search and actions stay.
   it('keeps search and actions without an empty filter group when no deal has classifications', () => {
     renderPage('/sales?view=kanban');
 
     const toolbar = screen.getByTestId('list-page-toolbar');
-    const filterGroup = within(toolbar).getByTestId('list-page-filter-group');
-    expect(filterGroup.children).toHaveLength(1);
-    expect(filterGroup.firstElementChild?.tagName).toBe('P');
-    expect(filterGroup.textContent).not.toBe('');
     expect(within(toolbar).getByRole('searchbox', { name: 'Search projects' })).toBeInTheDocument();
-    expect(within(toolbar).getByRole('tablist', { name: 'Pipeline view' })).toBeInTheDocument();
-    expect(within(toolbar).getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    expect(within(toolbar).queryByRole('button', { name: /^add filter$/i })).toBeNull();
+    expect(screen.getByRole('tablist', { name: 'Pipeline view' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /export & import/i })).toBeInTheDocument();
   });
 
   it('AC-SP-202 / C3: renders the page title "Pipeline", the live Export action, and the live "New project" CTA for PM', () => {
@@ -368,7 +365,7 @@ describe.each(['en', 'id'] as const)('SalesPipeline AC-S24-004 synthetic pipelin
     expect(screen.getByTestId('stage-Leads')).toBeInTheDocument();
     expect(screen.getByTestId('stage-Tender Submitted')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: word.stage })).toBeNull();
-    expect(within(screen.getByTestId('list-page-toolbar')).getByText(word.caption)).toBeInTheDocument();
+    expect(screen.getByText(word.caption)).toBeInTheDocument();
     expect(screen.getByLabelText(word.chance)).toBeInTheDocument();
   });
 });
@@ -412,7 +409,7 @@ describe('SalesPipeline view toggle (AC-SP-206) + kanban default (AC-SP-204)', (
     expect(card).not.toBeNull();
     expect(within(wonColumn).getByText(formatCurrency(400_000, 'USD'))).toBeVisible();
     await userEvent.click(card!);
-    await userEvent.click(await screen.findByRole('button', { name: 'Open deal' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Open full page' }));
     await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveAttribute('data-pathname', '/projects/won-route-1'));
   });
 
@@ -531,7 +528,7 @@ describe('SalesPipeline drill-down (Model B canonical route)', () => {
   it('AC-IXD-PROJ-001 / AC-LRC-004: clicking a card navigates to the canonical /projects/:id detail route, carrying Sales return context', async () => {
     renderPage();
     fireEvent.click(screen.getByText('Northwind ERP Rollout').closest('[role="button"]')!);
-    await userEvent.click(await screen.findByRole('button', { name: 'Open deal' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Open full page' }));
     const probe = screen.getByTestId('location-probe');
     await waitFor(() => expect(probe.dataset.pathname).toBe('/projects/p2'));
     const state = JSON.parse(probe.dataset.state ?? 'null') as Record<string, unknown>;
@@ -542,7 +539,7 @@ describe('SalesPipeline drill-down (Model B canonical route)', () => {
     renderPage();
     await userEvent.click(screen.getByRole('tab', { name: /Table/i }));
     fireEvent.click(screen.getByText('Northwind ERP Rollout').closest('tr')!);
-    await userEvent.click(await screen.findByRole('button', { name: 'Open deal' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Open full page' }));
     const probe = screen.getByTestId('location-probe');
     await waitFor(() => expect(probe.dataset.pathname).toBe('/projects/p2'));
     const state = JSON.parse(probe.dataset.state ?? 'null') as Record<string, unknown>;
@@ -749,90 +746,35 @@ describe('SalesPipeline Board stage selection (#697)', () => {
 it.each(['table', 'kanban'])('AC-TAG-002 Sales %s filters the actual visible deals by classification', async (view) => {
   pipelineState.data = { stages: seedStages, projects: seedProjects.map((p, i) => ({ ...p, service_line: i === 0 ? 'Engineering' : 'Advisory', sector: 'Energy', location: 'West Java', award_type: 'tender', bidding_entity: 'alone' })) };
   const user = userEvent.setup(); renderPage(`/sales?view=${view}`);
-  await user.click(screen.getByRole('button', { name: /^Classification$/ }));
-  await user.selectOptions(screen.getByLabelText('Filter by service line'), 'Engineering');
+  await addBuilderFilter(user, 'Service line', { value: 'Engineering' });
   expect(screen.getByText('Northwind ERP Rollout')).toBeVisible();
   expect(screen.queryByText('Regional Services')).toBeNull();
-  await user.type(screen.getByLabelText('Filter by location'), 'Bali');
-  // #830: the location filter writes the URL after a short pause, not on every keystroke.
-  await waitFor(() => expect(screen.getByTestId('location-probe').getAttribute('data-search')).toContain('location=Bali'));
-  expect(screen.queryByText('Northwind ERP Rollout')).toBeNull();
-  if (view === 'kanban') expect(screen.getByText('No projects match these classifications')).toBeVisible();
+  expect(screen.getByTestId('location-probe').getAttribute('data-search')).toContain('serviceLine=Engineering');
 });
 
-describe('#830 location filter debounce', () => {
-  const rowsWithClassification = () => seedProjects.map((p, i) => ({ ...p, service_line: i === 0 ? 'Engineering' : 'Advisory', sector: 'Energy', location: 'West Java', award_type: 'tender', bidding_entity: 'alone' }));
+describe('classification chips in the filter builder (AC-TAG-002)', () => {
+  const rowsWithClassification = () => seedProjects.map((p, i) => ({ ...p, service_line: i === 0 ? 'Engineering' : 'Advisory', sector: 'Energy', location: i === 0 ? 'Bali' : 'West Java', award_type: 'tender', bidding_entity: 'alone' }));
   const probeSearch = () => screen.getByTestId('location-probe').getAttribute('data-search') ?? '';
 
-  it('AC-TAG-002 typing a location writes the URL only after the 300ms pause', async () => {
+  it('AC-TAG-002 a location in the URL narrows the deals and shows as a chip; removing it restores them', async () => {
     pipelineState.data = { stages: seedStages, projects: rowsWithClassification() };
-    vi.useFakeTimers();
-    try {
-      renderPage('/sales?view=table');
-      fireEvent.click(screen.getByRole('button', { name: /^Classification$/ }));
-      fireEvent.change(screen.getByLabelText('Filter by location'), { target: { value: 'Bali' } });
-      expect(probeSearch()).not.toContain('location=');
-      await act(async () => { await vi.advanceTimersByTimeAsync(299); });
-      expect(probeSearch()).not.toContain('location=');
-      await act(async () => { await vi.advanceTimersByTimeAsync(2); });
-      expect(probeSearch()).toContain('location=Bali');
-    } finally { vi.useRealTimers(); }
-  });
-
-  it('AC-TAG-002 changing award type during the location pause preserves both URL filters', async () => {
-    pipelineState.data = { stages: seedStages, projects: rowsWithClassification() };
-    vi.useFakeTimers();
-    try {
-      renderPage('/sales?view=table');
-      fireEvent.click(screen.getByRole('button', { name: /^Classification$/ }));
-      fireEvent.change(screen.getByLabelText('Filter by location'), { target: { value: 'Bali' } });
-      fireEvent.change(screen.getByLabelText('Filter by award type'), { target: { value: 'tender' } });
-      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-      expect(screen.getByLabelText('Filter by location')).toHaveValue('Bali');
-      expect(probeSearch()).toContain('location=Bali');
-      expect(probeSearch()).toContain('awardType=tender');
-    } finally { vi.useRealTimers(); }
-  });
-
-  it('AC-TAG-002 changing award type before typing location preserves both URL filters', async () => {
-    pipelineState.data = { stages: seedStages, projects: rowsWithClassification() };
-    vi.useFakeTimers();
-    try {
-      renderPage('/sales?view=table');
-      fireEvent.click(screen.getByRole('button', { name: /^Classification$/ }));
-      fireEvent.change(screen.getByLabelText('Filter by award type'), { target: { value: 'tender' } });
-      fireEvent.change(screen.getByLabelText('Filter by location'), { target: { value: 'Bali' } });
-      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-      expect(screen.getByLabelText('Filter by location')).toHaveValue('Bali');
-      expect(probeSearch()).toContain('location=Bali');
-      expect(probeSearch()).toContain('awardType=tender');
-    } finally { vi.useRealTimers(); }
-  });
-
-  it('AC-TAG-002 removing the location chip empties the location box', async () => {
-    pipelineState.data = { stages: seedStages, projects: rowsWithClassification() };
+    const user = userEvent.setup();
     renderPage('/sales?view=table&location=Bali');
-    fireEvent.click(screen.getByRole('button', { name: /^Classification\s*1/ }));
-    expect(screen.getByLabelText('Filter by location')).toHaveValue('Bali');
-    fireEvent.click(screen.getByRole('button', { name: /Remove classification: Location: Bali/ }));
+    expect(screen.getByText('Northwind ERP Rollout')).toBeVisible();
+    expect(screen.queryByText('Regional Services')).toBeNull();
+    expect(builderChips().getByText('Bali')).toBeInTheDocument();
+    await removeBuilderFilter(user, 'Location');
     expect(probeSearch()).not.toContain('location=');
-    expect(screen.getByLabelText('Filter by location')).toHaveValue('');
+    expect(screen.getByText('Regional Services')).toBeVisible();
   });
 
-  it('AC-TAG-002 Clear filters within the pause cancels the pending location', async () => {
+  it('AC-TAG-002 two classification chips together keep both URL filters', async () => {
     pipelineState.data = { stages: seedStages, projects: rowsWithClassification() };
-    vi.useFakeTimers();
-    try {
-      renderPage('/sales?view=table&serviceLine=Engineering');
-      fireEvent.click(screen.getByRole('button', { name: /^Classification\s*1/ }));
-      fireEvent.change(screen.getByLabelText(/Search projects/i), { target: { value: 'no-such-deal' } });
-      await act(async () => { await vi.advanceTimersByTimeAsync(400); });
-      fireEvent.change(screen.getByLabelText('Filter by location'), { target: { value: 'Bali' } });
-      fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
-      await act(async () => { await vi.advanceTimersByTimeAsync(500); });
-      expect(probeSearch()).not.toContain('location=');
-      expect((screen.getByLabelText('Filter by location') as HTMLInputElement).value).toBe('');
-    } finally { vi.useRealTimers(); }
+    const user = userEvent.setup();
+    renderPage('/sales?view=table&location=Bali');
+    await addBuilderFilter(user, 'Award type', { value: 'Tender' });
+    expect(probeSearch()).toContain('location=Bali');
+    expect(probeSearch()).toContain('awardType=tender');
   });
 });
 
@@ -847,20 +789,20 @@ describe('SalesPipeline subtraction (SUB-H)', () => {
     expect(screen.queryByText('Track projects in the sales pipeline and forecast revenue.')).toBeNull();
   });
 
-  it('SUB-H shows the Classification disclosure only when a row carries a tag or a filter is active', () => {
-    renderPage();
-    expect(screen.queryByRole('button', { name: /^Classification/ })).toBeNull();
+  it('SUB-H shows the classification filters only when a row carries a tag or a filter is active', () => {
+    renderPage('/sales?view=table');
+    expect(screen.queryByRole('button', { name: /^add filter$/i })).toBeNull();
   });
 
   it('SUB-H shows the Classification disclosure when some row has a tag', () => {
     pipelineState.data = { stages: seedStages, projects: seedProjects.map((p, i) => ({ ...p, sector: i === 0 ? 'Energy' : null })) } as never;
-    renderPage();
-    expect(screen.getByRole('button', { name: /^Classification/ })).toBeInTheDocument();
+    renderPage('/sales?view=table');
+    expect(screen.getByRole('button', { name: /^add filter$/i })).toBeInTheDocument();
   });
 
   it('SUB-H shows the Classification disclosure when a filter is active even if no row has a tag', () => {
-    renderPage('/sales?sector=Energy');
-    expect(screen.getByRole('button', { name: /^Classification/ })).toBeInTheDocument();
+    renderPage('/sales?view=table&sector=Energy');
+    expect(screen.getByRole('button', { name: /^add filter$/i })).toBeInTheDocument();
   });
 
   it('SUB-H open board columns show the count only, and cards carry no weighted figure', () => {
@@ -1044,8 +986,7 @@ describe('SalesPipeline board caption', () => {
     pipelineState.data = { stages: seedStages, projects: exclusive } as never;
     renderPage('/sales?view=kanban');
 
-    const toolbar = screen.getByTestId('list-page-toolbar');
-    expect(within(toolbar).getByText('Amounts excl. PPN · % = chance to win')).toBeInTheDocument();
+    expect(screen.getAllByText('Amounts excl. PPN · % = chance to win')).toHaveLength(1);
     expect(within(screen.getByLabelText('Pipeline summary')).queryByTestId('pipeline-funnel-caption')).toBeNull();
     expect(screen.queryByText('Chance', { exact: true })).toBeNull();
     // The cards are still qualified — the one shared word covers them, so none repeats it.
@@ -1137,9 +1078,35 @@ describe('SalesPipeline floor: phone figures, the attention rows, the won-deal r
     expect(within(attention).getByText('Untouched for 40 days')).toBeInTheDocument();
 
     await user.click(within(attention).getByRole('button', { name: /Stale Harbour Deal/ }));
-    expect(await screen.findByRole('button', { name: 'Open deal' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open full page' })).toBeInTheDocument();
     const drawer = screen.getByRole('dialog');
     expect(drawer).toHaveTextContent('Stale Harbour Deal');
     expect(within(drawer).getByRole('status')).toHaveTextContent('Untouched for 40 days');
+  });
+});
+
+// JOB-SALES-OPEN: the deal quick view is a side panel over the same record (map #3277 rule 8), so the
+// address carries it: `?open=<deal id>` opens it, a card click writes it, and closing returns the list.
+describe('SalesPipeline deal panel is addressable (?open=)', () => {
+  it('JOB-SALES-OPEN ?open=<deal id> opens that deal’s panel, and closing it returns the list', async () => {
+    renderPage('/sales?open=p2');
+    const drawer = within(await screen.findByRole('dialog'));
+    // The panel's header names the record (the trail names it too).
+    expect(drawer.getByRole('heading', { name: 'Northwind ERP Rollout' })).toBeInTheDocument();
+
+    await userEvent.click(drawer.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByTestId('location-probe').getAttribute('data-search')).not.toContain('open=');
+  });
+
+  it('JOB-SALES-OPEN opening a deal from the board writes it into the address, so a reload shows the same panel', async () => {
+    const user = userEvent.setup();
+    renderPage('/sales');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // The card itself (its actions menu is a second button whose name starts with "Actions for").
+    await user.click(screen.getAllByRole('button', { name: /^Northwind ERP Rollout/ })[0]);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('location-probe').getAttribute('data-search')).toContain('open=p2');
   });
 });

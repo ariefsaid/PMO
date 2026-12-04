@@ -56,11 +56,12 @@ describe('StockAtRisk (#2694)', () => {
   it('AC-SAR-301 the summary leads with the total at risk, then the total held, and counts the locations above cover', async () => {
     renderPage();
     await screen.findByText('SITE-A');
-    const figures = screen.getAllByRole('figure');
-    expect(figures[0]).toHaveTextContent('Value at risk');
-    expect(figures[0]).toHaveTextContent(/1,250/);   // 500 + 750, summed on decimal strings
-    expect(figures[1]).toHaveTextContent('Stock value held');
-    expect(figures[1]).toHaveTextContent(/3,750/);   // 3,000 + 750
+    // #3285: the figures are the list block's summary strip (no page-built <figure> elements).
+    const summary = screen.getByTestId('list-page-summary');
+    expect(summary).toHaveTextContent('Value at risk');
+    expect(summary).toHaveTextContent(/1,250/);   // 500 + 750, summed on decimal strings
+    expect(summary).toHaveTextContent('Stock value held');
+    expect(summary).toHaveTextContent(/3,750/);   // 3,000 + 750
     expect(screen.getByText('2 above cover')).toBeInTheDocument();
     expect(screen.getByText('2 locations')).toBeInTheDocument();
   });
@@ -72,7 +73,7 @@ describe('StockAtRisk (#2694)', () => {
     expect(screen.queryByRole('columnheader', { name: 'Stock value' })).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Cover' })).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'At risk' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('figure')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('list-page-summary')).not.toBeInTheDocument();
   });
 
   it('AC-SAR-305 the coordinator sees guard cover on a phone without money', async () => {

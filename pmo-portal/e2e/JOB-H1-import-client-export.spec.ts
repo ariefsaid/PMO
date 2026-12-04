@@ -34,7 +34,8 @@ test('JOB-H1 a five-row equipment export with one invalid row adds four assets a
 
   await signIn(page, 'admin@acme.test');
   await page.goto('/equipment/assets');
-  await page.getByRole('button', { name: /^import$/i }).click();
+  await page.getByRole('button', { name: 'Export & import', exact: true }).click();
+  await page.getByRole('region', { name: 'Export & import' }).getByRole('button', { name: /^import$/i }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/choose an \.xlsx file/i).setInputFiles({ name: 'equipment.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer });
   await dialog.getByRole('button', { name: /^next$/i }).click();

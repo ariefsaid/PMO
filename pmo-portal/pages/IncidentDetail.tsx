@@ -4,6 +4,9 @@ import { useParams, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   RecordHeader,
+  RecordShell,
+  tabId,
+  tabPanelId,
   Card,
   CardHead,
   CardPad,
@@ -49,7 +52,7 @@ import { IncidentRootCause } from '@/components/IncidentRootCause';
  * enforcement authority; `can()` (via `usePermission`) gates the affordances for clarity only.
  */
 const IncidentDetail: React.FC = () => {
-  const { incidentId } = useParams<{ incidentId: string }>();
+  const { incidentId, tab: tabParam } = useParams<{ incidentId: string; tab?: string }>();
   const navigate = useNavigate();
   const { t: tStatus } = useTranslation('status');
   const { t } = useTranslation('incidents');
@@ -195,17 +198,22 @@ const IncidentDetail: React.FC = () => {
     }
   };
 
-  return (
-    <div>
-      {/* Mobile escape route — the top-bar breadcrumb owns desktop wayfinding, the rail
-          collapses ≤920px so the BackBar is the only in-content escape there. */}
-      <div data-testid="mobile-back-bar" className="hidden max-[920px]:block">
-        <BackBar label={t('title', 'Incidents')} onBack={goBack} />
-      </div>
+  // Three things people work on an issue: the case itself, its tasks and the photo evidence (rule 10).
+  type IncidentTab = 'overview' | 'tasks' | 'photos';
+  const tabs: { value: IncidentTab; label: string; count?: number }[] = [
+    { value: 'overview', label: t('detail.tabs.overview', 'Overview') },
+    // Offered exactly when the page offered the card before: there are tasks, or this person can add one.
+    ...(showTaskList || canAddTask ? [{ value: 'tasks' as const, label: t('tasks.heading', 'Tasks'), count: taskLines.length }] : []),
+    { value: 'photos', label: t('detail.photos', 'Photos'), count: (files.data ?? []).length },
+  ];
+  const knownTab: IncidentTab = tabs.some((item) => item.value === tabParam) ? (tabParam as IncidentTab) : 'overview';
+  const goTab = (next: string) => navigate(`/incidents/${incident.id}${next === 'overview' ? '' : `/${next}`}`);
 
-      {/* The ONE RecordHeader anatomy — icon + type + severity/status pills (CW-2 registry) +
-          the role-allowed header actions (Edit only; advance verbs go to RecordActionZone). */}
-      <RecordHeader
+  return (
+    <RecordShell
+      trail={[{ label: t('title', 'Incidents'), href: '/incidents' }, { label: incident.type }]}
+      back={{ label: t('title', 'Incidents'), onBack: goBack, testId: 'mobile-back-bar', className: 'hidden max-[920px]:block' }}
+      header={<RecordHeader
         name={incident.type}
         iconColor="hsl(var(--primary))"
         icon={<Icon name="alert" />}
@@ -233,8 +241,14 @@ const IncidentDetail: React.FC = () => {
             </span>
           ) : undefined
         }
-      />
-
+      />}
+      items={tabs}
+      value={knownTab}
+      onChange={goTab}
+      ariaLabel={t('detail.tabs.label', 'Issue sections')}
+      idBase="incident-detail"
+      beforeTabs={(
+        <>
       {/* RecordActionZone — advance/decide verb (DESIGN.md §7: advance verbs live here, not in the header).
           Sticky on desktop so the action is never below the fold. Only rendered when the user can transition
           AND a next state exists for this incident. */}
@@ -277,7 +291,18 @@ const IncidentDetail: React.FC = () => {
         </div>
       )}
 
-      {incident.escalated_at && incident.status !== 'Closed' && (
+        </>
+      )}
+    >
+      <div
+        role="tabpanel"
+        id={tabPanelId('incident-detail', knownTab)}
+        aria-labelledby={tabId('incident-detail', knownTab)}
+        data-testid={`incident-tabpanel-${knownTab}`}
+        className="pt-4 md:pt-6"
+      >
+
+      {knownTab === 'overview' && incident.escalated_at && incident.status !== 'Closed' && (
         <div role="status" data-testid="incident-escalated" className="mb-4 rounded-lg border border-border bg-card p-3 text-control">
           <span className="font-semibold">{t('detail.escalated', 'Escalated')}</span>{' '}
           {t('detail.escalatedBody', 'This issue passed its due time on {{date}}; the person in charge and the project manager were told.', { date: formatDay(incident.due_at ?? incident.escalated_at) })}
@@ -286,7 +311,7 @@ const IncidentDetail: React.FC = () => {
 
       {/* Body — the incident's fields (read-only; edit-in-modal). Shared Card primitives,
           DESIGN.md tokens (no raw hex). */}
-      <Card variant="bare" className="mb-4">
+      {knownTab === 'overview' && <Card variant="bare" className="mb-4">
         <CardHead>{t('detail.section', 'Incident detail')}</CardHead>
         <CardPad>
           <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -331,27 +356,23 @@ const IncidentDetail: React.FC = () => {
             )}
           </dl>
         </CardPad>
-      </Card>
+      </Card>}
 
-      {(showTaskList || canAddTask) && (
-        <Card variant="bare" className="mb-4">
-          <CardHead>{t('tasks.heading', 'Tasks')}</CardHead>
-          <CardPad>
-            <IncidentTasks
-              lines={taskLines}
-              assigneeOptions={assigneeOptions ?? []}
-              canAdd={canAddTask}
-              onAdd={async (input) => {
-                await addTask.mutateAsync({ incidentId: incident.id, ...input });
-                toast(t('toast.taskMade', 'Task created'), incident.type, 'success');
-              }}
-              onError={onMutationError}
-            />
-          </CardPad>
-        </Card>
+      {/* The issue's tasks are a collection on the shared list block (#3278): the block is the section. */}
+      {knownTab === 'tasks' && (showTaskList || canAddTask) && (
+        <IncidentTasks
+          lines={taskLines}
+          assigneeOptions={assigneeOptions ?? []}
+          canAdd={canAddTask}
+          onAdd={async (input) => {
+            await addTask.mutateAsync({ incidentId: incident.id, ...input });
+            toast(t('toast.taskMade', 'Task created'), incident.type, 'success');
+          }}
+          onError={onMutationError}
+        />
       )}
 
-      {(incident.root_cause || rootCauseOpen) && (
+      {knownTab === 'overview' && (incident.root_cause || rootCauseOpen) && (
         <Card variant="bare" className="mb-4">
           <CardHead>{t('rootCause.heading', 'Root cause')}</CardHead>
           <CardPad>
@@ -370,14 +391,14 @@ const IncidentDetail: React.FC = () => {
         </Card>
       )}
 
-      <Card variant="bare" className="mb-4">
+      {knownTab === 'photos' && <Card variant="bare" className="mb-4">
         <CardHead>{t('detail.photos', 'Photos')}</CardHead>
         <CardPad>
           <IncidentEvidence incident={incident} files={files.data ?? []} canAdd={canAddEvidence && incident.status !== 'Closed'} />
         </CardPad>
-      </Card>
+      </Card>}
 
-      <Card variant="bare">
+      {knownTab === 'overview' && <Card variant="bare">
         <CardHead>{t('detail.description', 'Description')}</CardHead>
         <CardPad>
           {incident.description ? (
@@ -386,7 +407,8 @@ const IncidentDetail: React.FC = () => {
             <p className="text-control text-muted-foreground">{t('detail.noDescription', 'No description was recorded.')}</p>
           )}
         </CardPad>
-      </Card>
+      </Card>}
+      </div>
 
       {/* Edit modal (managers only) — reuses the shared File/Edit form. */}
       {editOpen && (
@@ -419,7 +441,7 @@ const IncidentDetail: React.FC = () => {
         onConfirm={onTransitionConfirm}
         onCancel={() => setTransitionTo(null)}
       />
-    </div>
+    </RecordShell>
   );
 };
 

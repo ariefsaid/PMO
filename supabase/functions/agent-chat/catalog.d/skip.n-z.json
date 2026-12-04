@@ -181,6 +181,10 @@
       "reason": "internal"
     },
     {
+      "table": "saved_list_views",
+      "reason": "internal"
+    },
+    {
       "table": "scheduled_reports",
       "reason": "settings"
     },
@@ -207,6 +211,10 @@
     {
       "table": "stock_issue_cost_settings",
       "reason": "settings"
+    },
+    {
+      "table": "stock_material_categories",
+      "reason": "config"
     },
     {
       "table": "stock_tags",

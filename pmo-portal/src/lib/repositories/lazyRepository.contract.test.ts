@@ -66,6 +66,7 @@ const contracts = [
   { domain: 'odooLedger', module: './odooLedger', exported: 'odooLedgerRepository' },
   { domain: 'contact', module: './companies', exported: 'contactRepository' },
   { domain: 'meeting', module: './meetings', exported: 'meetingRepository' },
+  { domain: 'savedListView', module: './savedViews', exported: 'savedListViewRepository' },
   { domain: 'userView', module: './admin', exported: 'userViewRepository' },
   { domain: 'operator', module: './admin', exported: 'operatorRepository' },
   { domain: 'usage', module: './admin', exported: 'usageRepository' },

@@ -56,6 +56,7 @@ vi.mock('./RaiseQuantityChangeDialog', () => ({
   },
 }));
 
+import { removeBuilderFilter } from '../__tests__/projectFilterBuilder.helpers';
 import QuantityChanges from './QuantityChanges';
 
 const overRow = (o: Partial<OverContractRow> = {}): OverContractRow => ({
@@ -240,18 +241,20 @@ describe('QuantityChanges hub', () => {
     expect(screen.getByRole('button', { name: 'Previous' })).toBeEnabled();
   });
 
-  it('the status filter narrows the list query', async () => {
+  it('the status pills narrow the list query', async () => {
     const user = userEvent.setup();
     view();
-    await user.selectOptions(screen.getByLabelText('Status'), 'approved');
+    // The block's view pills are toggle buttons (no tabpanel behind them).
+    await user.click(screen.getByRole('button', { name: 'Approved' }));
     await waitFor(() => expect(h.listArgs.filter).toEqual({ status: 'approved' }));
   });
 
-  it('the project filter scopes both the list and the over-contract query', async () => {
+  it('the project chip scopes both the list and the over-contract query, and Clear all releases it', async () => {
     const user = userEvent.setup();
-    view();
-    await user.selectOptions(screen.getByLabelText('Project'), 'p1');
+    view('/quantity-changes?project=p1');
     await waitFor(() => expect(h.listArgs.filter).toEqual({ projectId: 'p1' }));
+    await removeBuilderFilter(user, 'Project');
+    await waitFor(() => expect(h.listArgs.filter).toEqual({}));
   });
 
   it('the Admin limit refuses a non-positive number in place and saves a valid one', async () => {

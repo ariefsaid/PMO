@@ -36,6 +36,7 @@ vi.mock('@/src/hooks/useWorkOrders', () => ({ useProjectWorkOrders: () => ({ dat
 vi.mock('@/src/hooks/useFkOptions', () => ({ useProjectOptions: () => ({ data: [] }) }));
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: 'Admin', effectiveRole: 'Admin' }) }));
 
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
 import Incidents from './Incidents';
 
 const renderPage = () => render(

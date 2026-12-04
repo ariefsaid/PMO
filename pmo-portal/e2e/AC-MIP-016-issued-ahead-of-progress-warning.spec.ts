@@ -7,6 +7,7 @@ import { requireServiceRoleKey, signIn } from './helpers';
 import { requireMatchingLocalSupabaseUrls } from '../src/lib/testing/localSupabaseUrl';
 import { makeItem, makeWarehouse, makeWorkItem, postReceive, runSuffix, SEED_PROJECT_ID, userClient } from './support/stockFixture';
 import { orgToday } from './support/jobJourney';
+import { openWorkOrderArea } from './support/workOrderArea';
 
 test.setTimeout(180_000);
 
@@ -52,12 +53,12 @@ test('AC-MIP-016 an Admin sets the threshold and the work order that is issued a
     await signIn(page, 'admin@acme.test');
     await page.setViewportSize({ width: 1440, height: 900 });
     // Off by default: the stock balance shows no warning.
-    await page.goto(`/projects/${SEED_PROJECT_ID}/contract?wo=${workOrderId}`);
-    let card = page.getByTestId(`customer-order-${workOrderId}`);
-    await card.getByRole('button', { name: 'Stock for this work order' }).click();
+    await page.goto(`/work-orders/${workOrderId}`);
+    await openWorkOrderArea(page, 'material');
+    let stock = page.getByRole('region', { name: 'Stock for this work order' });
     // The table's item column shows the item's name (the location column shows the warehouse code), so the row is found by name.
-    await expect(card.getByRole('table', { name: 'Stock for this work order' }).getByRole('row').filter({ hasText: item.name })).toBeVisible();
-    await expect(card.getByText(/issued ahead of progress/i)).toHaveCount(0);
+    await expect(stock.getByRole('table', { name: 'Stock for this work order' }).getByRole('row').filter({ hasText: item.name })).toBeVisible();
+    await expect(stock.getByText(/issued ahead of progress/i)).toHaveCount(0);
 
     // The Admin sets the threshold in stock setup.
     await page.goto('/stock/setup');
@@ -67,15 +68,15 @@ test('AC-MIP-016 an Admin sets the threshold and the work order that is issued a
     await expect(page.getByText('Saved.')).toBeVisible();
 
     // Issued 60% against progress 10%: the warning shows with the figures, and the work order is still usable.
-    await page.goto(`/projects/${SEED_PROJECT_ID}/contract?wo=${workOrderId}`);
-    card = page.getByTestId(`customer-order-${workOrderId}`);
-    await card.getByRole('button', { name: 'Stock for this work order' }).click();
-    await expect(card.getByText('Items issued ahead of progress: 1')).toBeVisible();
+    await page.goto(`/work-orders/${workOrderId}`);
+    await openWorkOrderArea(page, 'material');
+    stock = page.getByRole('region', { name: 'Stock for this work order' });
+    await expect(stock.getByRole('status').filter({ hasText: 'Items issued ahead of progress: 1' })).toBeVisible();
     // The warning names the item with its issued share and its lead over progress (10%, stated once above the rows).
-    const warned = card.getByRole('row').filter({ hasText: item.name }).filter({ hasText: '50 points' });
+    const warned = stock.getByRole('status').getByRole('row').filter({ hasText: item.name }).filter({ hasText: '50 points' });
     await expect(warned).toContainText('60%');
-    await expect(card.getByText(/progress \(10%\)/)).toBeVisible();
-    await expect(card.getByRole('table', { name: 'Stock for this work order' }).getByRole('row').filter({ hasText: item.name })).toBeVisible();
+    await expect(stock.getByRole('status').getByText(/progress \(10%\)/)).toBeVisible();
+    await expect(stock.getByRole('table', { name: 'Stock for this work order' }).getByRole('row').filter({ hasText: item.name })).toBeVisible();
     const another = await admin.rpc('create_stock_document', { p_header: { kind: 'issue', warehouse_id: central.id, project_id: SEED_PROJECT_ID },
       p_lines: [{ item_id: item.id, quantity: '1', boq_item_id: work.id }], p_post: true });
     expect(another.error).toBeNull();

@@ -24,6 +24,9 @@
     "clear": "Hapus semua",
     "showArchived": "Tampilkan yang diarsipkan"
   },
+  "group": {
+    "label": "Kelompokkan menurut"
+  },
   "list": {
     "loadMore": "Muat lebih banyak",
     "mayBeMissing": "Sebagian hasil mungkin tidak tampil. Cari lagi untuk mencoba ulang."
@@ -43,5 +46,23 @@
   "toast": {
     "restored": "Rapat dipulihkan"
   },
-  "addActionItem": "Tambah action item"
+  "addActionItem": "Tambah action item",
+  "record": {
+    "tabs": {
+      "label": "Bagian rapat",
+      "minutes": "Notulen"
+    },
+    "actionItems": {
+      "emptyTitle": "Belum ada butir tindakan",
+      "filter": {
+        "open": "Masih terbuka",
+        "done": "Selesai"
+      },
+      "group": {
+        "label": "Kelompokkan menurut",
+        "owner": "Kelompok: Pemilik",
+        "status": "Kelompok: Status"
+      }
+    }
+  }
 }

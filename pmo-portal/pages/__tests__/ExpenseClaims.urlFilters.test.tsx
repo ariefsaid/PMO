@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
 import { ToastProvider } from '@/src/components/ui';
 import { ImpersonationProvider } from '@/src/auth/impersonation';
+import { addBuilderFilter, builderChips } from './projectFilterBuilder.helpers';
 
 /**
  * R2 (ux/1110): status/kind/category all live in the URL on the expenses list (status was
@@ -77,23 +78,23 @@ beforeEach(() => {
 describe('R2 — expense filters live in the URL', () => {
   it('a refresh of ?kind=advance reopens the advances-only view and asks the server for it', () => {
     renderExpenses('/expenses?kind=advance');
-    expect(screen.getByRole('combobox', { name: 'Type' })).toHaveValue('advance');
+    expect(screen.getByRole('tab', { name: /Advances/ })).toHaveAttribute('aria-selected', 'true');
     expect(filtersSeen.at(-1)).toMatchObject({ kind: 'advance' });
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?kind=advance');
   });
 
-  it('choosing a budget category writes it into the URL and the server filters', async () => {
+  it('adding a budget category filter writes it into the URL and the server filters', async () => {
     const user = userEvent.setup();
     renderExpenses('/expenses');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Budget category' }), 'Equipment');
+    await addBuilderFilter(user, 'Budget category', { value: 'Equipment' });
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?category=Equipment');
     expect(filtersSeen.at(-1)).toMatchObject({ budgetCategory: 'Equipment' });
   });
 
-  it('choosing a status writes it into the URL and the server filters', async () => {
+  it('adding a status filter writes it into the URL and the server filters', async () => {
     const user = userEvent.setup();
     renderExpenses('/expenses');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'Submitted');
+    await addBuilderFilter(user, 'Status', { value: 'Submitted' });
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?status=Submitted');
     expect(filtersSeen.at(-1)).toMatchObject({ status: 'Submitted' });
   });
@@ -101,15 +102,15 @@ describe('R2 — expense filters live in the URL', () => {
   it('choosing a type writes it into the URL and the server filters', async () => {
     const user = userEvent.setup();
     renderExpenses('/expenses');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'advance');
+    await user.click(screen.getByRole('tab', { name: /Advances/ }));
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?kind=advance');
     expect(filtersSeen.at(-1)).toMatchObject({ kind: 'advance' });
   });
 
   it('status and category restore together from a shared link', () => {
     renderExpenses('/expenses?status=Rejected&category=Labor');
-    expect(screen.getByRole('combobox', { name: /status/i })).toHaveValue('Rejected');
-    expect(screen.getByRole('combobox', { name: 'Budget category' })).toHaveValue('Labor');
+    expect(builderChips().getByText(/Returned/)).toBeInTheDocument();
+    expect(builderChips().getByText(/Labor/)).toBeInTheDocument();
     expect(filtersSeen.at(-1)).toMatchObject({ status: 'Rejected', budgetCategory: 'Labor' });
   });
 
@@ -153,9 +154,9 @@ describe('R2 — expense filters live in the URL', () => {
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
 
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?source=report');
-    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'Type' })).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'Budget category' })).toHaveValue('');
+    expect(screen.getByRole('tab', { name: /All expenses/ })).toHaveAttribute('aria-selected', 'true');
+    expect(builderChips().queryByText(/Submitted/)).not.toBeInTheDocument();
+    expect(builderChips().queryByText(/Labor/)).not.toBeInTheDocument();
     expect(filtersSeen.at(-1)).toEqual({});
     expect(screen.getByText('No expenses here yet')).toBeInTheDocument();
   });

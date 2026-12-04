@@ -97,7 +97,8 @@ const renderAs = (role: 'Project Manager' | 'Finance') =>
 describe('SalesPipeline — live Export (AC-EXP-008)', () => {
   it('AC-EXP-008: shows a live (enabled) Export and the "arrives with Reports" stub is gone', () => {
     renderAs('Project Manager');
-    const btn = screen.getByRole('button', { name: /export/i });
+    fireEvent.click(screen.getByRole('button', { name: /^Export & import$/i }));
+    const btn = screen.getByRole('button', { name: /^Export$/i });
     expect(btn).toBeEnabled();
     // The dishonest dead-affordance copy must be PROVABLY absent.
     expect(screen.queryByText(/arrives with the reports module/i)).not.toBeInTheDocument();
@@ -106,13 +107,15 @@ describe('SalesPipeline — live Export (AC-EXP-008)', () => {
 
   it('AC-EXP-008: Export remains reachable for the Finance role', () => {
     renderAs('Finance');
-    expect(screen.getByRole('button', { name: /export/i })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: /^Export & import$/i }));
+    expect(screen.getByRole('button', { name: /^Export$/i })).toBeEnabled();
   });
 
   it('AC-L10N-052: mixed-currency pipeline export carries each ISO code and bare numeric amounts', () => {
     exportXlsx.mockClear();
     renderAs('Project Manager');
-    fireEvent.click(screen.getByRole('button', { name: /export/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Export & import$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Export$/i }));
 
     // The real useExport path calls buildExportRows(rows, columns, entity) internally; assert
     // on the same projection so the exported workbook cells are what we verify.

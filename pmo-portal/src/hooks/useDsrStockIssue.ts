@@ -11,10 +11,10 @@ const useClient = () => useContext(QueryClientContext) ?? IDLE;
 const useOrg = () => useContext(AuthContext)?.currentUser?.org_id;
 const key = (orgId: string | undefined, ...rest: unknown[]) => ['dsr-stock-issue', orgId, ...rest] as const;
 
-export function useDsrStockSettings() {
+export function useDsrStockSettings(enabled = true) {
   const orgId = useOrg();
   const qc = useClient();
-  return useQuery({ queryKey: key(orgId, 'settings'), queryFn: dal.getDsrStockSettings, enabled: Boolean(orgId), staleTime: 60_000, retry: false }, qc);
+  return useQuery({ queryKey: key(orgId, 'settings'), queryFn: dal.getDsrStockSettings, enabled: Boolean(orgId) && enabled, staleTime: 60_000, retry: false }, qc);
 }
 export function useDsrStockStatus(reportId: string, enabled: boolean) {
   const orgId = useOrg();

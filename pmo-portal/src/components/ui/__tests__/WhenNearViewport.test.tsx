@@ -101,4 +101,18 @@ describe('WhenNearViewport (AC-PERF-003)', () => {
     expect(screen.getByLabelText('draft')).toBeInTheDocument();
   });
 
+  it('uses the enclosing .main-scroll container as IntersectionObserver root so rootMargin reaches below its fold', () => {
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    const { container } = render(
+      <div className="main-scroll" data-testid="scroll-root">
+        <WhenNearViewport>
+          <p>Plan vs actual</p>
+        </WhenNearViewport>
+      </div>,
+    );
+    const observer = FakeIntersectionObserver.instances[0];
+    expect(observer.options?.root).toBe(container.querySelector('.main-scroll'));
+    expect(observer.options?.rootMargin).toBe('300px');
+  });
+
 });

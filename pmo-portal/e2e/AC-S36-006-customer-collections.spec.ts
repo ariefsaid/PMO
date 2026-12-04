@@ -554,7 +554,7 @@ test('AC-S36-006: Finance follows one customer’s source aging position to its 
     await overdueLink.click();
     await expect(page).toHaveURL(`/finance/receivables?customer=${fixture.companyId}&overdue=true`);
     await expect(page.getByTestId('customer-filter')).toContainText(fixture.companyName);
-    await expect(page.getByRole('button', { name: /overdue only/i })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /overdue only/i, pressed: true })).toHaveAttribute('aria-pressed', 'true');
     const overdueInvoice = page.getByRole('row').filter({ hasText: fixture.invoiceNumber });
     await expect(overdueInvoice).toBeVisible();
     await waitForFonts(page);

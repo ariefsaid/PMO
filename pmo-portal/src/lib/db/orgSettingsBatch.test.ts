@@ -55,6 +55,23 @@ describe('organisation setting reads in the same moment share one request', () =
     expect([life, leave, mod]).toEqual(['demo', { enabled: true, approver_role: 'Admin' }, true]);
   });
 
+  it('the rail takes the clearance switch from the shell read already made: no request of its own (#3275)', async () => {
+    h.state.rows = [{ default_currency: 'IDR', default_locale: 'id', default_number_locale: 'id-ID', default_timezone: 'Asia/Jakarta', lifecycle_state: 'demo', leave_requests_enabled: true, leave_approver_role: 'Admin', module_people_crews: true, clearance_checklist_enabled: true }];
+    await getOrgDefaultCurrency();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await orgSwitchRepository.read('clearance')).toBe(true);
+    expect(h.from).toHaveBeenCalledTimes(1);
+  });
+
+  it('a shell bootstrap seed preserves a newer column from the shared shell read', async () => {
+    h.state.rows = [{ default_currency: 'IDR', default_locale: 'id', default_number_locale: 'id-ID', default_timezone: 'Asia/Jakarta', lifecycle_state: 'demo', leave_requests_enabled: true, leave_approver_role: 'Admin', module_people_crews: true, clearance_checklist_enabled: true }];
+    await getOrgDefaultCurrency();
+    seedOrgReads({ default_currency: 'IDR', default_locale: 'id', default_number_locale: 'id-ID', default_timezone: 'Asia/Jakarta', lifecycle_state: 'demo', leave_requests_enabled: true, leave_approver_role: 'Admin', module_people_crews: true });
+
+    await expect(orgSwitchRepository.read('clearance')).resolves.toBe(true);
+    expect(h.from).toHaveBeenCalledTimes(1);
+  });
+
   it('the shell columns are kept for a later reader; any other setting is always read fresh; a mutation or sign-in change drops the share', async () => {
     h.state.rows = [{ leave_requests_enabled: true, leave_approver_role: 'Admin' }];
     await getLeaveSettings();

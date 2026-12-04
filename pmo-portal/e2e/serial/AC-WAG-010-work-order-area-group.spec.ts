@@ -52,14 +52,14 @@ test('AC-WAG-010 grouping the work-order list by area shows each work order unde
 
     await signIn(page, 'finance@acme.test');
     await page.route('**/api/resource/**', (route) => route.abort());
-    await page.goto('/projects/' + projectId + '/contract');
+    await page.goto('/projects/' + projectId + '/orders');
     await page.getByRole('combobox', { name: 'Group by' }).selectOption('area');
 
-    const grouped = page.getByTestId('wo-group-' + areaId);
-    await expect(page.locator('#wo-group-h-' + areaId)).toContainText(areaName);
-    await expect(grouped.getByTestId('customer-order-' + woIds[0])).toBeVisible();
-    await expect(page.getByTestId('wo-group-none').getByTestId('customer-order-' + woIds[1])).toBeVisible();
-    await expect(page.locator('#wo-group-h-none')).toContainText('No area');
+    const areaGroup = page.getByRole('button', { name: new RegExp(areaName) });
+    const unassignedGroup = page.getByRole('button', { name: /No area/ });
+    await expect(areaGroup).toBeVisible();
+    await expect(areaGroup.locator('xpath=ancestor::tr').locator('xpath=following-sibling::tr[1]')).toContainText('WO-One-' + suffix);
+    await expect(unassignedGroup.locator('xpath=ancestor::tr').locator('xpath=following-sibling::tr[1]')).toContainText('WO-Two-' + suffix);
   } catch (e) {
     failure = e;
   } finally {

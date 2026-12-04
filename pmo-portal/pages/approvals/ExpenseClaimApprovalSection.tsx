@@ -10,6 +10,8 @@ import { formatCurrency } from '@/src/lib/format';
 import { ReceiptPreviewButton } from '@/src/components/documents/targets/ReceiptPreviewButton';
 import { useExpenseReceipts } from '@/src/hooks/useExpenseReceipts';
 import type { ExpenseReceiptRow } from '@/src/lib/db/expenseReceipts';
+import { useApprovalSearch } from './ApprovalSearchContext';
+import { matchesApprovalSearch } from './approvalSearch';
 
 const receiptName = (path: string) => path.split('/').pop() || path;
 
@@ -53,7 +55,10 @@ export const ExpenseClaimApprovalSection: React.FC = () => {
   const userId = useAuth().currentUser?.id;
   const { realRole } = useEffectiveRole();
   const { data, isPending, isError, refetch } = useExpenseClaimsAwaitingDecision();
-  const rows = useMemo(() => claimsAwaitingViewer(data ?? [], userId, realRole), [data, userId, realRole]);
+  const search = useApprovalSearch();
+  const rows = useMemo(() => claimsAwaitingViewer(data ?? [], userId, realRole).filter(({ claim }) => matchesApprovalSearch(
+    search, claim.claim_number, claim.title, claim.claimant?.full_name, claim.project?.name,
+  )), [data, userId, realRole, search]);
   const [evidenceClaimId, setEvidenceClaimId] = useState<string | null>(null);
   if (isPending) return <div className="mb-4"><ListState variant="loading" rows={3} /></div>;
   if (isError) {

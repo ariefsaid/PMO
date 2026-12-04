@@ -8,7 +8,8 @@ import { keyedAlready, labelOf, makeField, requiredText } from './importShared';
 type Cells = Record<string, string>;
 
 /**
- * Stock items import (#2530): code, name, optional description, unit (by the unit's code) and optional lead time in days.
+ * Stock items import (#2530): code, name, optional description, unit (by the unit's code), optional lead time in days
+ * and, since #3292, whether a receipt needs a heat number (yes/no).
  * `create` is the stock module's own `createItem`, so its code-uniqueness and role rules apply unchanged.
  */
 export function makeStockItemImportDescriptor(
@@ -18,18 +19,21 @@ export function makeStockItemImportDescriptor(
   const unit = makeRefLookup(units.map((u) => ({ id: u.id, name: u.code })), L('import:stockItem.unit', 'Unit'));
   const F = <K extends string>(key: K, en: string, id: string, required: boolean, validate: (r: string) => string | null, extra = {}) =>
     makeField<StockItemInput>(key, L(`import:stockItem.${key}`, en), required, validate, { aliases: [en, id], ...extra });
+  const YES = ['yes', 'y', 'true'];
+  const NO = ['no', 'n', 'false'];
   return {
     entity: 'Stock items',
     entityDisplay: L('import:entity.stockItems', 'stock items'),
     entityDisplayOne: L('import:entity.stockItem', 'stock item'),
     rowTitle: (c) => [c.code, c.name].map((v) => (v ?? '').trim()).filter(Boolean).join(' · '),
-    template: { version: 1, example: { code: 'CEM-50', name: L('import:stockItem.exampleName', 'Cement 50 kg bag'), description: L('import:stockItem.exampleDescription', ''), unit: units[0]?.code ?? 'EA', leadTimeDays: '7' }, lists: { unit: units.map((u) => u.code) } },
+    template: { version: 1, example: { code: 'CEM-50', name: L('import:stockItem.exampleName', 'Cement 50 kg bag'), description: L('import:stockItem.exampleDescription', ''), unit: units[0]?.code ?? 'EA', leadTimeDays: '7', needsHeatNumber: 'No' }, lists: { unit: units.map((u) => u.code), needsHeatNumber: ['Yes', 'No'] } },
     fields: [
       F('code', 'Item code', 'Kode item', true, requiredText(L('import:stockItem.error.code', 'Item code is required.'), 40, L('import:stockItem.error.codeLong', 'Item code is too long.')), { inRowTitle: true, hint: L('import:stockItem.codeHint', 'Your own code for the item. Each code is used once.') }),
       F('name', 'Name', 'Nama', true, requiredText(L('import:stockItem.error.name', 'Name is required.'), 200, L('import:stockItem.error.nameLong', 'Name is too long.')), { inRowTitle: true }),
       F('description', 'Description', 'Deskripsi', false, () => null),
       F('unit', 'Unit', 'Satuan', true, refValidate(unit, true), { hint: L('import:stockItem.unitHint', 'The code of an existing unit of measure.') }),
       F('leadTimeDays', 'Lead time (days)', 'Waktu tunggu (hari)', false, (raw) => (raw.trim() === '' || /^\d{1,4}$/.test(raw.trim()) ? null : L('import:stockItem.error.lead', 'Lead time must be a whole number of days.')), { numeric: true }),
+      F('needsHeatNumber', 'Needs heat number', 'Perlu nomor heat', false, (raw) => (raw.trim() === '' || [...YES, ...NO].includes(raw.trim().toLowerCase()) ? null : L('import:stockItem.error.needsHeatNumber', 'Needs heat number must be yes or no.')), { hint: L('import:stockItem.needsHeatNumberHint', 'Yes when a receipt of the item must record its heat number.') }),
     ],
     existingKeys: keyedAlready(existingCodes, 'code', {
       alreadyThere: L('import:stockItem.alreadyThere', 'This item code already exists.'),
@@ -39,6 +43,8 @@ export function makeStockItemImportDescriptor(
     toInput: (c: Cells) => ({
       code: c.code.trim(), name: c.name.trim(), description: c.description?.trim() || null,
       unitId: refId(unit, c.unit ?? '') ?? '', leadTimeDays: c.leadTimeDays?.trim() ? Number(c.leadTimeDays.trim()) : null,
+      // A blank cell is a sheet written before the column existed: leave the item as it is today (no heat number).
+      ...(c.needsHeatNumber?.trim() ? { needsHeatNumber: YES.includes(c.needsHeatNumber.trim().toLowerCase()) } : {}),
     }),
     create: (input) => repositories.stock.master.createItem(input),
   };

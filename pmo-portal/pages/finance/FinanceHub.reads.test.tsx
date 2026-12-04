@@ -1,9 +1,10 @@
 /** Read count (#3014 overnight round): what waits for the viewer comes from the ONE home snapshot read, never ten list reads. */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
+import { renderWithQueryClient as render } from '@/test/renderWithQueryClient';
 
 let role = 'Finance';
 vi.mock('@/src/lib/supabase/client', async () => ({ supabase: (await import('@/src/test/readCounter')).countingSupabase }));

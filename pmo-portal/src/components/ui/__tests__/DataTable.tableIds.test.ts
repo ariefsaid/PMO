@@ -25,7 +25,12 @@ describe('DataTable saved-width identities', () => {
         if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(source) === 'DataTable') {
           const prop = node.attributes.properties.find((attribute): attribute is ts.JsxAttribute =>
             ts.isJsxAttribute(attribute) && attribute.name.getText(source) === 'tableId');
-          if (!prop?.initializer) {
+          // `useEmbeddedList` puts its unique `id` on `tableProps.tableId`; a spread of it carries the identity.
+          const spreadsEmbeddedTableProps = node.attributes.properties.some((attribute) =>
+            ts.isJsxSpreadAttribute(attribute) && /tableProps$/.test(attribute.expression.getText(source)));
+          if (!prop?.initializer && spreadsEmbeddedTableProps) {
+            // identity declared by the hook's `id`
+          } else if (!prop?.initializer) {
             missing.push(path.relative(process.cwd(), file));
           } else {
             const identity = prop.initializer.getText(source).replace(/\s+/g, '');

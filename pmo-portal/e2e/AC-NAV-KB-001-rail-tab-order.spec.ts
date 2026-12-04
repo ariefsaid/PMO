@@ -2,9 +2,9 @@
 import { test, expect } from '@playwright/test';
 import { signIn, waitForFonts } from './helpers';
 
-// Multi-step journey: 33 rail stops x 5 browser calls each. 20.6s on a green release run (30 Nov); on 1 Dec a
-// runner that ran its whole shard 1.34x slower hit the 30s default on the LAST stop with every check passing.
-test.setTimeout(60_000);
+// Multi-step journey: 37 rail stops x 5 browser calls each; built-box measurement (one worker):
+// 1,157 ms/stop, unchanged from dev (32 stops). 37 x 1,157 x 1.5 = 64.2s; round up to 65s.
+test.setTimeout(65_000);
 
 test('AC-NAV-KB-001: Tab through a short rail reaches every link in document order and scrolls each focused item fully into view', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 700 });

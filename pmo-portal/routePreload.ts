@@ -60,6 +60,10 @@ export const ClosingTimeReportPage = lazyWithPreload(() => import('./pages/incid
 export const IncidentDetailPage = lazyWithPreload(() => import('./pages/IncidentDetail'));
 export const AdministrationPage = lazyWithPreload(() => import('./pages/Administration'));
 export const PersonClearancePage = lazyWithPreload(() => import('./pages/admin/PersonClearance'));
+export const PeoplePage = lazyWithPreload(() => import('./pages/people/People'));
+export const ClearancePage = lazyWithPreload(() => import('./pages/people/Clearance'));
+export const MaterialsPage = lazyWithPreload(() => import('./pages/stock/Materials'));
+export const TaskDetailPage = lazyWithPreload(() => import('./pages/TaskDetail'));
 export const AllSettingsPage = lazyWithPreload(() => import('./pages/admin/AllSettings'));
 export const IntegrationsPage = lazyWithPreload(() => import('./pages/Integrations'));
 export const MyTasksPage = lazyWithPreload(() => import('./pages/MyTasks'));
@@ -169,24 +173,29 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/purchase-types/settings', chunks: [PurchaseTypeSettingsPage], namespaces: ['purchaseTypes'] },
     { path: '/equipment-plans', chunks: [EquipmentPlansPage], namespaces: ['equipmentPlans'] },
     { path: '/equipment-plans/settings', chunks: [EquipmentPlanSettingsPage], namespaces: ['equipmentPlans'] },
-    { path: '/timesheets/review', chunks: [TimesheetReviewPage], namespaces: ['timesheets'] },
+    { path: '/timesheets/review', chunks: [TimesheetReviewPage], namespaces: ['timesheets', 'projects'] },
     { path: '/timesheets', chunks: [TimesheetsPage], namespaces: ['timesheets'] },
     // The triage queue renders one section per approval domain; all four are static imports.
-    { path: '/approvals', chunks: [ApprovalsPage], namespaces: ['procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages'] },
+    { path: '/approvals', chunks: [ApprovalsPage], namespaces: ['approvalInbox', 'procurement', 'imprest', 'timesheets', 'finance', 'materialRequests', 'waitingList', 'commonPages'] },
     { path: '/companies', chunks: [CompaniesPage], namespaces: ['crm'] },
     { path: '/master-data/:kind', chunks: [MasterDataPage], namespaces: ['administration'] },
+    { path: '/companies/:companyId/:tab', chunks: [CompanyDetailPage], namespaces: ['crm', 'supplyRisk', 'commonPages'] },
     { path: '/companies/:companyId', chunks: [CompanyDetailPage], namespaces: ['crm', 'supplyRisk', 'commonPages'] },
     { path: '/contacts', chunks: [ContactsPage], namespaces: ['crm', 'commonPages'] },
+    { path: '/contacts/:contactId/:tab', chunks: [ContactDetailPage], namespaces: ['crm', 'commonPages'] },
     { path: '/contacts/:contactId', chunks: [ContactDetailPage], namespaces: ['crm', 'commonPages'] },
     { path: '/incidents', chunks: [IncidentsPage], namespaces: ['incidents'] },
     { path: '/incidents/closing-time', chunks: [ClosingTimeReportPage], namespaces: ['incidents'] },
+    { path: '/incidents/:incidentId/:tab', chunks: [IncidentDetailPage], namespaces: ['incidents'] },
     { path: '/incidents/:incidentId', chunks: [IncidentDetailPage], namespaces: ['incidents'] },
-    { path: '/my-tasks', chunks: [MyTasksPage], namespaces: ['tasks'] },
+    { path: '/my-tasks', chunks: [MyTasksPage], namespaces: ['tasks', 'projects', 'commonPages'] },
+    { path: '/tasks/:id', chunks: [TaskDetailPage], namespaces: ['project', 'tasks', 'status', 'commonPages', 'refusals'] },
     { path: '/calendar', chunks: [CalendarPage], namespaces: ['calendar'] },
     { path: '/meetings', chunks: [MeetingsPage], namespaces: ['meetings'] },
     { path: '/meetings/new', chunks: [MeetingCreatePage, { preload: preloadMinutesEditor }], namespaces: ['meetingCreate', 'meetings', 'commonPages'] },
+    { path: '/meetings/:meetingId/:tab', chunks: [MeetingDetailPage, { preload: preloadMinutesEditor }], namespaces: ['meetings', 'commonPages'] },
     { path: '/meetings/:meetingId', chunks: [MeetingDetailPage, { preload: preloadMinutesEditor }], namespaces: ['meetings', 'commonPages'] },
-    { path: '/expenses', chunks: [ExpenseClaimsPage], namespaces: ['expenseClaims'] },
+    { path: '/expenses', chunks: [ExpenseClaimsPage], namespaces: ['expenseClaims', 'projects'] },
     { path: '/expenses/new', chunks: [ExpenseClaimNewPage], namespaces: ['expenseClaims', 'imprest'] },
     { path: '/expenses/:claimId', chunks: [ExpenseClaimDetailPage], namespaces: ['imprest', 'procurement'] },
     { path: '/material-requests/settings', chunks: [MaterialRequestSettingsPage], namespaces: ['materialRequests'] },
@@ -194,16 +203,22 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/material-requests/:requestId/edit', chunks: [MaterialRequestNewPage], namespaces: ['materialRequests'] },
     { path: '/material-requests/:requestId/delivery-note', chunks: [DeliveryNotePrintPage], namespaces: ['materialRequests', 'stock'] },
     { path: '/material-requests/:requestId', chunks: [MaterialRequestDetailPage], namespaces: ['materialRequests', 'stock'] },
-    { path: '/material-requests', chunks: [MaterialRequestsPage], namespaces: ['materialRequests'] },
+    { path: '/material-requests', chunks: [MaterialRequestsPage], namespaces: ['materialRequests', 'projects'] },
     { path: '/work-orders', chunks: [WorkOrdersPage], namespaces: ['workOrders', 'status'] },
-    { path: '/work-orders/:id', chunks: [WorkOrderDetailPage], namespaces: ['workOrders', 'stock', 'workOrderCost', 'workOrderPva', 'workOrderSections', 'status', 'usageStandards', 'supplyRisk', 'safety', 'billingSteps', 'refusals'] },
+    { path: '/work-orders/:id/material-completion', chunks: [WorkOrderMaterialCompletionPage], namespaces: ['stock', 'workOrders'] },
+    { path: '/work-orders/:id/:area', chunks: [WorkOrderDetailPage], namespaces: ['workOrders', 'stock', 'workOrderCost', 'workOrderPva', 'workOrderSections', 'status', 'usageStandards', 'supplyRisk', 'safety', 'billingSteps', 'refusals', 'commonPages'] },
+    { path: '/work-orders/:id', chunks: [WorkOrderDetailPage], namespaces: ['workOrders', 'stock', 'workOrderCost', 'workOrderPva', 'workOrderSections', 'status', 'usageStandards', 'supplyRisk', 'safety', 'billingSteps', 'refusals', 'commonPages'] },
     { path: '/safety-days/:dayId', chunks: [SafetyDayFormPage], namespaces: ['safety', 'status'] },
     { path: '/safety', chunks: [SafetySummaryPage], namespaces: ['safety'] },
-    { path: '/imprest', chunks: [ImprestFloatsPage], namespaces: ['imprest'] },
+    { path: '/imprest', chunks: [ImprestFloatsPage], namespaces: ['imprest', 'projects'] },
     { path: '/imprest/:floatId', chunks: [ImprestFloatDetailPage], namespaces: ['imprest'] },
     { path: '/equipment', chunks: [EquipmentHomePage], namespaces: ['equipment'] },
     { path: '/equipment/assets', chunks: [EquipmentAssetsPage], namespaces: ['equipment'] },
     { path: '/equipment/expiring', chunks: [ExpiringDocumentsPage], namespaces: ['equipment'] },
+    { path: '/expiring-documents', chunks: [ExpiringDocumentsPage], namespaces: ['equipment'] },
+    { path: '/people', chunks: [PeoplePage], namespaces: ['administration'] },
+    { path: '/clearance', chunks: [ClearancePage], namespaces: ['administration'] },
+    { path: '/stock/materials', chunks: [MaterialsPage], namespaces: ['stock'] },
     { path: '/equipment/availability', chunks: [EquipmentAvailabilityPage], namespaces: ['equipment'] },
     { path: '/equipment/assets/:assetId', chunks: [EquipmentAssetDetailPage], namespaces: ['equipment'] },
     { path: '/site-reports', chunks: [SiteReportsPage], namespaces: ['siteReport'] },
@@ -217,7 +232,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/leave', chunks: [LeaveRequestsPage], namespaces: ['crews'] },
     { path: '/equipment/people/:personId', chunks: [PersonDetailPage], namespaces: ['equipment', 'administration'] },
     { path: '/reports', chunks: [ManagementPackPage], namespaces: ['finance', 'financeHub'] },
-    { path: '/administration/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration'] },
+    { path: '/clearance/:personId', chunks: [PersonClearancePage], namespaces: ['administration'] },
     { path: '/administration/all-settings', chunks: [AllSettingsPage] },
     { path: '/administration/scheduled-reports', chunks: [AdministrationPage], namespaces: ['administration', 'emailNotifications', 'commonPages'] },
     { path: '/administration/:section', chunks: [AdministrationPage], namespaces: ['administration', 'costAttribution', 'plans', 'procurement', 'safety', 'commonPages', 'tasks'] },
@@ -243,7 +258,7 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/integrations', chunks: [IntegrationsPage], namespaces: ['administration'] },
     // A view is user-composed from arbitrary panels: there is no fixed catalogue set to preload, and
     // each panel's own hook/deep key fetches its catalogue on mount.
-    { path: '/views', chunks: [MyViewsPage] },
+    { path: '/views', chunks: [MyViewsPage], namespaces: ['viewBuilder', 'projects'] },
     { path: '/views/new', chunks: [ViewBuilderPage], namespaces: ['viewBuilder'] },
     { path: '/views/:viewId/edit', chunks: [ViewBuilderPage], namespaces: ['viewBuilder'] },
     { path: '/views/:viewId', chunks: [UserViewRenderer] },
@@ -256,7 +271,6 @@ const PRELOAD_RULES: PreloadRule[] = [
     { path: '/stock/reorder', chunks: [StockReorderPage], namespaces: ['stock'] },
     { path: '/stock/transfers/new', chunks: [StockTransferSendPage], namespaces: ['stock'] },
     { path: '/stock/transfers/:transferId/print', chunks: [StockTransferPrintPage], namespaces: ['stock'] },
-    { path: '/work-orders/:id/material-completion', chunks: [WorkOrderMaterialCompletionPage], namespaces: ['stock', 'workOrders'] },
     { path: '/stock/transfers/:transferId', chunks: [StockTransferDetailPage], namespaces: ['stock'] },
     { path: '/stock/transfers', chunks: [StockTransfersPage], namespaces: ['stock'] },
     { path: '/stock/work-order-transfer/:transferId', chunks: [StockWorkOrderTransferDetailPage], namespaces: ['stock', 'workOrders'] },

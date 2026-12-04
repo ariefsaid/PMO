@@ -24,12 +24,12 @@ const ORGANIZATION_SECTIONS: AdministrationSection[] = ['users', 'people', 'docu
 const OPERATOR_SECTIONS: AdministrationSection[] = ['usage', 'features'];
 /** #1271: Finance's second destination, beside Exchange rates. Admin/Executive reach cost attribution inside Accounting setup, so it is not in their nav. */
 const FINANCE_SECTIONS: AdministrationSection[] = ['people', 'document-types', 'exchange-rates', 'cost-attribution'];
-const ALL_SECTIONS: AdministrationSection[] = [...ORGANIZATION_SECTIONS, 'clearance', 'cost-attribution', 'scheduled-reports', ...OPERATOR_SECTIONS];
+const ALL_SECTIONS: AdministrationSection[] = [...ORGANIZATION_SECTIONS, 'cost-attribution', 'scheduled-reports', ...OPERATOR_SECTIONS];
 
 /** The sections grouped by the job they serve, in the order the side navigation lists them (#1126). */
 type NavGroup = 'access' | 'setup' | 'connections' | 'plan';
 const NAV_GROUPS: ReadonlyArray<{ id: NavGroup; sections: ReadonlyArray<AdministrationSection> }> = [
-  { id: 'access', sections: ['users', 'people', 'document-types', 'clearance'] },
+  { id: 'access', sections: ['users', 'people', 'document-types'] },
   { id: 'setup', sections: ['modules', 'accounting', 'projects', 'task-templates', 'terminology', 'document-categories', 'exchange-rates', 'cost-attribution'] },
   { id: 'connections', sections: ['integrations', 'scheduled-reports'] },
   { id: 'plan', sections: ['plan', 'credits'] },
@@ -76,7 +76,7 @@ const AdministrationNavigation: React.FC<{
   showAllSettings?: boolean;
 }> = ({ section, sections, isOperator, label, showAllSettings }) => {
   const { t } = useTranslation();
-  const listed = [...ORGANIZATION_SECTIONS, 'clearance' as const, 'cost-attribution' as const, 'scheduled-reports' as const].filter((id) => sections.includes(id));
+  const listed = [...ORGANIZATION_SECTIONS, 'cost-attribution' as const, 'scheduled-reports' as const].filter((id) => sections.includes(id));
   const operatorListed = isOperator ? OPERATOR_SECTIONS : [];
   // Below the side-navigation width (768px) every section sits in one picker.
   const narrow = !useIsDesktop();
@@ -247,10 +247,6 @@ const Administration: React.FC = () => {
   const costAttributionRoute = section === 'cost-attribution';
   const canViewPeople = may('view', 'person');
   const peopleRoute = (section === 'people' || section === 'document-types') && canViewPeople;
-  // #2707: the Clearance section exists only while the organisation setting is on (default off: Administration is unchanged).
-  const clearanceEnabled = useOrgSwitch('clearance').data === true;
-  const clearanceRoute = section === 'clearance' && may('view', 'personClearance');
-  const showClearance = clearanceEnabled && may('view', 'personClearance');
   const authCtx = useContext(AuthContext);
   const builtInRoleKey = currentUser?.built_in_role ?? authCtx?.currentUser?.built_in_role ?? null;
   const viewOnly = realRole !== effectiveRole;
@@ -265,12 +261,12 @@ const Administration: React.FC = () => {
     },
   });
   const scheduledReportsRoute = section === 'scheduled-reports' && canManageScheduledReports;
-  const canEnterAdministration = isAdminViewer || isOperator || peopleRoute || clearanceRoute || scheduledReportsRoute || (fxRoute && isFinance && canFx) || (costAttributionRoute && isFinance && canManageCostAttribution);
-  const needsOperatorCheck = operatorRoute || (!isAdminViewer && !isFinance && !peopleRoute && !clearanceRoute && !scheduledReportsRoute);
+  const canEnterAdministration = isAdminViewer || isOperator || peopleRoute || scheduledReportsRoute || (fxRoute && isFinance && canFx) || (costAttributionRoute && isFinance && canManageCostAttribution);
+  const needsOperatorCheck = operatorRoute || (!isAdminViewer && !isFinance && !peopleRoute && !scheduledReportsRoute);
   const navigationSections: AdministrationSection[] = !isAdminViewer && !isFinance && !isOperator
-    ? ['people', 'document-types', ...(showClearance ? ['clearance' as const] : []), ...(canManageScheduledReports ? ['scheduled-reports' as const] : [])]
+    ? ['people', 'document-types', ...(canManageScheduledReports ? ['scheduled-reports' as const] : [])]
     : isFinance
-    ? [...FINANCE_SECTIONS.filter((id) => (id !== 'cost-attribution' || canManageCostAttribution) && (id !== 'document-types' || canViewPeople)), ...(showClearance ? ['clearance' as const] : [])]
+    ? FINANCE_SECTIONS.filter((id) => (id !== 'cost-attribution' || canManageCostAttribution) && (id !== 'document-types' || canViewPeople))
     : [
       ...ORGANIZATION_SECTIONS.filter((id) => id !== 'exchange-rates' || canFx)
         // "Your plan" is the org Admin's read-only page (FR-PLN-014); an Operator reaches it too.
@@ -279,7 +275,6 @@ const Administration: React.FC = () => {
         .filter((id) => id !== 'document-categories' || canManageDocumentCategories)
         // #3194: task templates are an Admin-only page.
         .filter((id) => id !== 'task-templates' || canManageTaskTemplates),
-      ...(showClearance ? ['clearance' as const] : []),
       ...(canViewCostAttribution ? ['cost-attribution' as const] : []),
       ...(canManageScheduledReports ? ['scheduled-reports' as const] : []),
     ];

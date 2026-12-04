@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -14,6 +14,7 @@ import { makeTestQueryClient } from '@/test/testQueryClient';
 
 const q = (data: unknown, over: Record<string, unknown> = {}) => ({ data, isPending: false, isError: false, refetch: vi.fn(), ...over });
 const issueWaiting = vi.hoisted(() => ({ data: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), calls: [] as unknown[][] }));
+const siteDaySettings = vi.hoisted(() => ({ modules: [] as boolean[], dsr: [] as boolean[] }));
 vi.mock('@/src/hooks/useOperationalWaitingRoute', async (orig) => {
   const actual = (await orig()) as Record<string, unknown>;
   return {
@@ -31,7 +32,7 @@ const h = vi.hoisted(() => ({ orgId: undefined as string | undefined, wo: null a
   on: {} as Record<string, boolean>,
   reads: { alloc: [] as unknown[], boq: [] as unknown[], claimDocs: [] as unknown[], issues: [] as unknown[], tasks: [] as unknown[], steps: [] as unknown[], costLines: [] as unknown[], billedMonths: [] as unknown[], disciplines: [] as unknown[] } }));
 vi.mock('@/src/hooks/useWorkOrderRecord', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderOpenTasks: (id: string | undefined, enabled = true) => { h.reads.tasks.push([id, enabled]); return h.tasks; } }));
+  ...await importOriginal<typeof import('@/src/hooks/useWorkOrderRecord')>(), useWorkOrder: vi.fn(() => h.wo), useWorkOrderAllocations: vi.fn((id: string | undefined) => { h.reads.alloc.push(id); return h.alloc; }), useWorkOrderBoq: vi.fn((id: string | undefined) => { h.reads.boq.push(id); return h.boq; }), useWorkOrderClaimDocuments: (id: string | undefined, enabled = true) => { h.reads.claimDocs.push(id); h.on.claimDocs = enabled; return h.claimDocs; }, useWorkOrderIssues: (id: string | undefined, enabled: boolean) => { h.reads.issues.push([id, enabled]); return h.issues; }, useWorkOrderTaskCount: (id: string | undefined) => { h.reads.tasks.push(id); return h.tasks; } }));
 vi.mock('@/src/auth/useFeature', () => ({ useFeature: (f: string) => f === 'stock' ? h.stock : f === 'incidents' ? h.issuesOn : false }));
 vi.mock('@/src/hooks/useWorkOrderAcceptances', () => ({ useWorkOrderAcceptancesFor: () => h.basts, useWorkOrderAcceptanceMutations: () => ({ confirm: { isPending: false, mutateAsync: vi.fn().mockResolvedValue({ closingValue: null, dpHeld: 0 }) } }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u-finance', org_id: h.orgId } }) }));
@@ -40,6 +41,14 @@ vi.mock('@/src/hooks/useDocuments', () => ({ useWorkOrderDocuments: (_p: string,
 vi.mock('@/src/hooks/useWorkOrderCosts', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/src/hooks/useWorkOrderCosts')>(),
   useWorkOrderCostLines: vi.fn((id: string | null, enabled = true) => { h.reads.costLines.push(id); h.on.costLines = enabled; return h.lines; }), useWorkOrderCostMoney: () => h.money, useWorkOrderCostLinks: () => h.links, useCostDisciplines: (enabled: boolean = true) => { h.reads.disciplines.push(enabled); h.on.disciplines = enabled; return h.discs; }, useWorkOrderTimesheetLabels: () => h.labels,
+}));
+vi.mock('@/src/hooks/useOrgSwitch', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/hooks/useOrgSwitch')>(),
+  useModuleOn: (_module: string, enabled = true) => { siteDaySettings.modules.push(enabled); return true; },
+}));
+vi.mock('@/src/hooks/useDsrStockIssue', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/src/hooks/useDsrStockIssue')>(),
+  useDsrStockSettings: (enabled = true) => { siteDaySettings.dsr.push(enabled); return { data: undefined, isPending: false, isError: false, refetch: vi.fn() }; },
 }));
 vi.mock('@/src/hooks/useWorkOrderPlanVsActual', () => ({ useProjectPlanVsActual: (_p: string, enabled = true) => { h.on.pva = enabled; return h.pva; } }));
 vi.mock('@/src/auth/usePermission', () => ({ usePermission: () => () => h.canBilling }));
@@ -63,10 +72,20 @@ vi.mock('./work-order-detail/ConsumablePlanSection', () => ({
 // #2885: the stock panel has its own test (WorkOrderStockBalance.test.tsx); here only that the page carries it for THIS work order
 vi.mock('./stock/WorkOrderStockBalance', () => ({ WorkOrderStockBalance: (p: { workOrderId: string; currency: string }) => <div data-testid="wo-stock-stub">{`${p.workOrderId}|${p.currency}`}</div> }));
 vi.mock('./work-order-detail/InspectionsSection', () => ({ InspectionsSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="inspections-section">{workOrderId}</div> }));
+vi.mock('./work-order-detail/ResponsiblePersonSection', () => ({ ResponsiblePersonSection: ({ workOrderId }: { workOrderId: string }) => <div data-testid="responsible-person-stub">{workOrderId}</div> }));
+const listModuleLoads = vi.hoisted(() => [] as string[]);
+vi.mock('./project-detail/tabs/TasksTab', () => { listModuleLoads.push('tasks'); return ({ default: (p: { projectId: string; workOrderId?: string }) => <div data-testid="wo-tasks-tab-stub">{`${p.projectId}|${p.workOrderId ?? ''}`}</div> }); });
+vi.mock('./incidents/IncidentsList', () => { listModuleLoads.push('issues'); return ({ IncidentsList: (p: { scope?: { projectId?: string; workOrderId?: string }; embedded?: boolean }) => <div data-testid="wo-issues-tab-stub">{`${p.scope?.projectId ?? ''}|${p.scope?.workOrderId ?? ''}|${String(Boolean(p.embedded))}`}</div> }); });
 
 vi.mock('./work-order-detail/ClientMaterialSection', () => ({
   ClientMaterialSection: (p: { workOrderId: string; allocationOptions: Array<{ value: string; label: string }> }) =>
     <div data-testid="client-material-stub" data-wo={p.workOrderId}>{p.allocationOptions.map((o) => o.label).join('|')}</div>,
+}));
+vi.mock('./project-detail/WorkOrderCostVariations', () => ({
+  WorkOrderCostVariations: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-cost-variations-stub">{workOrderId}</div>,
+}));
+vi.mock('./materialRequests/WorkOrderUsageWarningBanner', () => ({
+  WorkOrderUsageWarningBanner: ({ workOrderId }: { workOrderId: string }) => <div data-testid="wo-usage-warning-stub">{workOrderId}</div>,
 }));
 vi.mock('./work-order-detail/WorkOrderDocumentActions', () => ({
   WorkOrderDocumentActions: (p: {
@@ -100,10 +119,32 @@ const WO = {
   counts: { openTasks: 0, openIssues: 0, materialAlerts: 0 },
 };
 const ln = (source: string, id: string, disciplineId: string | null) => ({ source, recordId: id, projectId: 'p1', workOrderId: 'w1', disciplineId, occurredOn: '2026-02-01', reference: id, quantity: null, quantityUnit: null });
-/** Opens the page, or one of its areas by its address (`#wo-cost`), as a shared link or Back does. */
-const renderPage = (area?: string) => render(<QueryClientProvider client={makeTestQueryClient()}><ToastProvider><MemoryRouter initialEntries={[`/work-orders/w1${area ? `#wo-${area}` : ''}`]}><Routes><Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /></>} /></Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
+/** Opens the page at a full router entry (path, query, or legacy hash). */
+const waitForPanel = () => waitFor(() => expect(screen.queryAllByTestId(/^wo-(area|band)-loading$/)).toHaveLength(0), { timeout: 10_000 });
+const renderEntry = async (entry: string) => {
+  const view = render(
+  <QueryClientProvider client={makeTestQueryClient()}>
+    <ToastProvider>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/work-orders/:id/:area" element={<><WorkOrderDetail /><CurrentLocation /></>} />
+          <Route path="/work-orders/:id" element={<><WorkOrderDetail /><CurrentLocation /></>} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>
+  </QueryClientProvider>,
+  );
+  await waitForPanel();
+  return view;
+};
+/** Opens the page, or one of its areas by its path segment (`/work-orders/w1/cost`). */
+const renderPage = (area?: string) => renderEntry(`/work-orders/w1${area ? `/${area}` : ''}`);
 /** A person opens an area by its tab. */
-const openArea = (name: RegExp) => userEvent.click(screen.getByRole('tab', { name }));
+const openArea = async (name: RegExp) => {
+  await act(async () => { await userEvent.click(screen.getByRole('tab', { name })); });
+  await waitFor(() => expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'), { timeout: 10_000 });
+  await waitForPanel();
+};
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -118,7 +159,7 @@ beforeEach(async () => {
     { id: 'a2', work_order_id: 'other', status: 'Confirmed', is_final: false, acceptance_date: '2026-03-02', document_id: null, lines: [{ boq_item_id: 'b1', quantity: 9 }] }]);
   h.billing = q([{ workOrderId: 'w1', currency: 'IDR', invoiced: 10, pending: 20, paid: 30, remaining: 40, figuresComplete: true }]);
   h.claimDocs = q([]);
-  h.issues = q([]); h.tasks = q([]); h.issuesOn = true;
+  h.issues = q([]); h.tasks = q(0); h.issuesOn = true;
   h.docs = q([{ id: 'd1', title: 'BAST scan' }, { id: 'd2', title: 'Unrelated' }]);
   h.lines = q({ purchase_order: [ln('purchase_order', 'po1', 'd1'), ln('purchase_order', 'po2', null)], vendor_bill: [], timesheet_entry: [] });
   h.money = q({ purchase_order: { po1: { amount: 100, currency: 'IDR' }, po2: { amount: 50, currency: 'IDR' } } });
@@ -126,22 +167,48 @@ beforeEach(async () => {
   h.labels = q({});
   h.discs = q([{ id: 'd1', code: 'MECH', name: 'Mechanical' }]);
   h.on = {};
+  siteDaySettings.modules.length = 0;
+  siteDaySettings.dsr.length = 0;
   for (const key of Object.keys(h.reads) as Array<keyof typeof h.reads>) h.reads[key].length = 0;
 });
 
 describe('WorkOrderDetail', () => {
+  it('joins lazy site-day settings to the record batch and skips them on Documents', async () => {
+    const scope = await renderPage();
+    expect(siteDaySettings.modules[0]).toBe(true);
+    expect(siteDaySettings.dsr[0]).toBe(true);
+    scope.unmount();
+
+    siteDaySettings.modules.length = 0;
+    siteDaySettings.dsr.length = 0;
+    await renderPage('documents');
+    expect(siteDaySettings.modules).toEqual([false]);
+    expect(siteDaySettings.dsr).toEqual([false]);
+  });
+
+  it('loads the DSR settings only for the scope panel while sharing module settings with other panels', async () => {
+    await renderPage('material');
+    expect(siteDaySettings.modules[0]).toBe(true);
+    expect(siteDaySettings.dsr[0]).toBe(false);
+  });
+
+  it('does not load the issue and task list modules when opening scope', async () => {
+    await renderPage();
+    expect(listModuleLoads).not.toContain('issues');
+    expect(listModuleLoads).not.toContain('tasks');
+  });
   it('retries the shared scope read once, alongside acceptances', async () => {
     const allocations = q(undefined, { isError: true });
     const boq = q(undefined, { isError: true });
     const acceptances = q(undefined, { isError: true });
     h.alloc = allocations; h.boq = boq; h.basts = acceptances;
-    renderPage();
+    await renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(allocations.refetch).toHaveBeenCalledTimes(1);
     expect(boq.refetch).not.toHaveBeenCalled();
     expect(acceptances.refetch).toHaveBeenCalledTimes(1);
   });
-  it('starts each lower section read only when its section is shown', () => {
+  it('starts each lower section read only when its section is shown', async () => {
     const observers: Array<() => void> = [];
     const margins: string[] = [];
     class Observer {
@@ -153,7 +220,7 @@ describe('WorkOrderDetail', () => {
     }
     vi.stubGlobal('IntersectionObserver', Observer);
     try {
-      renderPage();
+      await renderPage();
       expect(screen.queryByTestId('sections-stub')).not.toBeInTheDocument();
       expect(screen.queryByTestId('crew-stub')).not.toBeInTheDocument();
       expect(screen.queryByTestId('site-reports-stub')).not.toBeInTheDocument();
@@ -208,18 +275,18 @@ describe('WorkOrderDetail', () => {
   });
 
 
-  it('#2895 the reads that need only the route id start together with the record read, not after it', () => {
+  it('#2895 the reads that need only the route id start together with the record read, not after it', async () => {
     h.wo = { data: undefined, isPending: true, isError: false, refetch: vi.fn() };
-    renderPage();
+    await renderPage();
     // the record is still loading — the page shows its loading shell and no header yet
     expect(screen.queryByTestId('wo-order-value')).toBeNull();
     // every read keyed by the work-order id is already in flight with that id
     expect(h.reads.steps).toEqual(['w1']);
     expect(h.reads.alloc).toEqual(['w1']);
     expect(h.reads.claimDocs).toEqual(['w1']);
-    // #3249: the tab count rides the record read, so its two lists stay off until the Issues tab shows
-    expect(h.reads.tasks).toEqual([['w1', false]]);
-    expect(h.reads.issues).toEqual([['w1', false]]);
+    // #3249: the tab counts ride the record read, so the page reads no list at all; each tab's list reads when it shows
+    expect(h.reads.tasks).toEqual([]);
+    expect(h.reads.issues).toEqual([]);
     expect(h.reads.costLines).toEqual(['w1']);
     // the other tabs' reads carry the same id and no record dependency; #3079 keeps them off until their tab shows
     expect(h.reads.billedMonths).toEqual([['w1', false]]);
@@ -227,7 +294,7 @@ describe('WorkOrderDetail', () => {
   });
 
   it('#3079 first load reads only what the first tab shows; the others wait for their tab', async () => {
-    renderPage();
+    await renderPage();
     // Scope tab: the record, its lines and scope figures, the open counts on the tab strip. Nothing from the other tabs.
     expect(h.on).toEqual({ steps: false, claimDocs: false, billing: false, billedMonths: false, docs: false, costLines: false, disciplines: false, pva: false });
   });
@@ -237,27 +304,28 @@ describe('WorkOrderDetail', () => {
     ['Inspections and close-out', { steps: true }],
     ['Documents and safety', { claimDocs: true, docs: true }],
   ])('#3079 opening %s starts exactly its own reads', async (name, expected) => {
-    renderPage();
+    await renderPage();
     await openArea(new RegExp(`^${name}`));
     const on = Object.entries(h.on).filter(([, v]) => v).map(([k]) => k).sort();
     expect(on).toEqual(Object.keys(expected).sort());
   });
-  it('#3079 a deep link to a tab reads only that tab, and the first tab then reads nothing extra', () => {
-    renderPage('cost');
+  it('#3079 a deep link to a tab reads only that tab, and the first tab then reads nothing extra', async () => {
+    await renderPage('cost');
     expect(Object.entries(h.on).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(['costLines', 'disciplines', 'pva']);
   });
-  it('#3249 the tab count costs the first load no list read, and the scope header figure is still drawn', () => {
-    renderPage();
-    expect(h.reads.issues).toEqual([['w1', false]]);
-    expect(h.reads.tasks).toEqual([['w1', false]]);
+  it('#3249 the tab count costs the first load no list read, and the scope header figure is still drawn', async () => {
+    await renderPage();
+    expect(h.reads.issues).toEqual([]);
+    expect(h.reads.tasks).toEqual([]);
     expect(screen.getByTestId('wo-complete')).toBeTruthy();
   });
 
-  it('#3249 opening the Issues tab reads exactly its two lists, once', async () => {
-    renderPage();
-    await openArea(/Issues and tasks/);
-    expect(h.reads.issues).toContainEqual(['w1', true]);
-    expect(h.reads.tasks).toContainEqual(['w1', true]);
+  it('#3249 opening the Issues tab shows its own scoped list, and the Tasks tab its own', async () => {
+    await renderPage();
+    await openArea(/^Issues/);
+    expect(screen.getByTestId('wo-issues-tab-stub')).toBeTruthy();
+    await openArea(/^Tasks/);
+    expect(screen.getByTestId('wo-tasks-tab-stub')).toBeTruthy();
   });
 
   it('#3079 pointing at a tab starts its reads before it opens, and the tab already open prefetches nothing', async () => {
@@ -272,28 +340,65 @@ describe('WorkOrderDetail', () => {
       expect(prefetch.mock.calls.map(([o]) => o.queryKey[0]).sort()).toEqual(['cost-disciplines', 'work-order-cost-lines', 'work-order-plan-vs-actual']);
     } finally { h.orgId = undefined; }
   });
-  it('#1126 one area shows at a time; a tab opens another and the address keeps it for Back and sharing', async () => {
-    renderPage();
+  it('#1126/#3282 one area shows at a time; a tab opens another and the path segment keeps it for Back and sharing', async () => {
+    await renderPage();
     expect(screen.getByRole('tab', { name: /Site and scope/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('scope-pct-b1')).toBeTruthy();
     expect(screen.queryByTestId('billing-invoiced')).toBeNull();
     await openArea(/^Billing/);
     expect(screen.getByTestId('billing-invoiced')).toBeTruthy();
     expect(screen.queryByTestId('scope-pct-b1')).toBeNull();
-    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1#wo-billing');
+    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/billing');
   });
-  it('#1126 an earlier link to inspections or close-out lands on the area that now holds both', () => {
-    renderPage('closeout');
+  it('#3282 redirects legacy #wo-<area> hash links and aliases to canonical path segments while keeping query params', async () => {
+    const r1 = await renderEntry('/work-orders/w1?section=s1#wo-material');
+    h.stock = true;
+    r1.unmount();
+    const r2 = await renderEntry('/work-orders/w1?section=s1#wo-material');
+    expect(screen.getByRole('tab', { name: /^Materials/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/material?section=s1');
+    r2.unmount();
+
+    const r3 = await renderEntry('/work-orders/w1#wo-closeout');
     expect(screen.getByRole('tab', { name: /Inspections and close-out/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('inspections-section')).toBeTruthy();
+    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/checks');
+    r3.unmount();
+
+    await renderEntry('/work-orders/w1/inspections');
+    expect(screen.getByRole('tab', { name: /Inspections and close-out/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('current-location').textContent).toBe('/work-orders/w1/checks');
   });
-  it('#1126 the issues and tasks tab says how many are open before it is opened, from the record read (#3249)', () => {
-    // Neither list has been read: the count rides the record read, so the tab counts before they land.
-    h.wo = q({ ...WO, counts: { openTasks: 1, openIssues: 1, materialAlerts: 0 } });
-    renderPage();
-    expect(screen.getByRole('tab', { name: /Issues and tasks 2/ })).toBeTruthy();
-    expect(h.reads.tasks).toEqual([['w1', false]]);
-    expect(h.reads.issues).toEqual([['w1', false]]);
+  it('#3282 splits Issues and Tasks into separate tabs, each with its own count', async () => {
+    h.wo = q({ ...WO, counts: { openTasks: 2, openIssues: 1, materialAlerts: 0 } });
+    await renderPage();
+    expect(screen.getByRole('tab', { name: /^Issues 1$/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Tasks 2$/ })).toBeTruthy();
+  });
+  it('#3282 reads the record through the shared record shell: its trail, its sections and the phone back bar', async () => {
+    // The record query embeds projects(id, name, ...); the trail reads that project.
+    h.wo = q({ ...WO, project: { ...WO.project, name: 'Harbour' } });
+    await renderPage();
+    expect(screen.getByTestId('record-shell')).toBeTruthy();
+    const trail = screen.getByRole('navigation', { name: 'Record trail' });
+    expect(within(trail).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+    expect(within(trail).getByRole('link', { name: 'Harbour' })).toHaveAttribute('href', '/projects/p1');
+    expect(within(trail).getByText('WO-0007')).toBeInTheDocument();
+    expect(screen.getByTestId('wo-area-tabs')).toBeTruthy();
+    expect(screen.getByTestId('wo-area-select')).toBeTruthy();
+  });
+  it('#3282 places ResponsiblePersonSection in the Scope tab', async () => {
+    await renderPage();
+    expect(screen.getByTestId('responsible-person-stub').textContent).toBe('w1');
+  });
+  it('#1126 the Issues and Tasks tabs say how many are open before they are opened, from the record read (#3249)', async () => {
+    // Neither list has been read: the count rides the record read, so each tab counts before its list lands.
+    h.wo = q({ ...WO, counts: { openTasks: 3, openIssues: 1, materialAlerts: 0 } });
+    await renderPage();
+    expect(screen.getByRole('tab', { name: /^Issues 1$/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Tasks 3$/ })).toBeTruthy();
+    expect(h.reads.tasks).toEqual([]);
+    expect(h.reads.issues).toEqual([]);
   });
   it('#3249 closing an issue updates the count the tab shows: the edit refreshes the record read the badge rides', async () => {
     // The page runs its REAL record hook and the REAL incident mutations over a spied repository, so the
@@ -322,9 +427,9 @@ describe('WorkOrderDetail', () => {
       </QueryClientProvider>,
     );
     try {
-      expect(await screen.findByRole('tab', { name: /Issues and tasks 2/ })).toBeTruthy();
+      expect(await screen.findByRole('tab', { name: /^Issues 1$/ })).toBeTruthy();
       await userEvent.click(screen.getByRole('button', { name: 'close issue' }));
-      expect(await screen.findByRole('tab', { name: /Issues and tasks 1/ })).toBeTruthy();
+      expect(await screen.findByRole('tab', { name: /^Issues$/ })).toBeTruthy();
     } finally {
       page.unmount();
       vi.mocked(useWorkOrder).mockImplementation(() => h.wo as ReturnType<typeof useWorkOrder>);
@@ -334,30 +439,30 @@ describe('WorkOrderDetail', () => {
       client.clear();
     }
   });
-  it('AC-WOS-001 places the sections block for this work order', () => {
-    renderPage();
+  it('AC-WOS-001 places the sections block for this work order', async () => {
+    await renderPage();
     expect(screen.getByTestId('sections-stub').textContent).toBe('w1');
   });
-  it('FR-CUS-014 the consumable plan section is mounted for a stock-enabled organisation, with the work order\'s PROJECT as the permission record', () => {
+  it('FR-CUS-014 the consumable plan section is mounted for a stock-enabled organisation, with the work order\'s PROJECT as the permission record', async () => {
     h.stock = true;
-    renderPage('material');
+    await renderPage('material');
     expect(screen.getByTestId('consumable-plan-stub').textContent).toBe('w1|Issued|pm-1');
   });
-  it('#2885 the work order page shows the stock held for this work order when the stock module is on, so stock roles need no Contract area', () => {
+  it('#2885 the work order page shows the stock held for this work order when the stock module is on, so stock roles need no Contract area', async () => {
     h.stock = true;
-    renderPage('material');
+    await renderPage('material');
     expect(screen.getByTestId('wo-stock-stub').textContent).toMatch(/^w1\|/);
   });
-  it('#2885 and no stock panel when the stock module is off', () => {
-    renderPage('material');
+  it('#2885 and no stock panel when the stock module is off', async () => {
+    await renderPage('material');
     expect(screen.queryByTestId('wo-stock-stub')).toBeNull();
   });
-  it('FR-CUS-014 and is absent when the stock module is off', () => {
-    renderPage('material');
+  it('FR-CUS-014 and is absent when the stock module is off', async () => {
+    await renderPage('material');
     expect(screen.queryByTestId('consumable-plan-stub')).toBeNull();
   });
-  it('FR-TPI-017 carries the third-party inspections section for this work order', () => {
-    renderPage('checks');
+  it('FR-TPI-017 carries the third-party inspections section for this work order', async () => {
+    await renderPage('checks');
     expect(screen.getByTestId('inspections-section').textContent).toBe('w1');
   });
   it('PU16 a posted stock issue says it is not part of project cost, and a transfer that it is still on hand, never "Not yet costed"', async () => {
@@ -366,7 +471,7 @@ describe('WorkOrderDetail', () => {
     const stockLine = (recordId: string, reason: string) => ({ source: 'stock_document', recordId, projectId: 'p1', workOrderId: 'w1', disciplineId: null, occurredOn: null, reference: null, currency: null, amount: null, reason, quantity: null, quantityUnit: null, personId: null });
     h.pva = { isPending: false, isError: false, refetch: () => undefined,
       data: { workOrders: [], plans: [], split: null, rollup: rollupProject({ workOrders: [], lines: [], plans: [], split: null, restricted: false } as never), costLines: [stockLine('iss1', 'outside-basis'), stockLine('trf1', 'transfer'), stockLine('drf1', 'not-posted')] } };
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByTestId('cost-line-iss1')).toHaveTextContent('Not part of project actuals');
     expect(screen.getByTestId('cost-line-trf1')).toHaveTextContent('Moved to site, still on hand');
     expect(screen.getByTestId('cost-line-drf1')).toHaveTextContent('Not posted or approved yet');
@@ -378,162 +483,163 @@ describe('WorkOrderDetail', () => {
     const line = { source: 'vendor_bill', recordId: 'r1', projectId: 'p1', workOrderId: 'w1', disciplineId: null, occurredOn: null, reference: null, currency: 'IDR', amount: '300.00', reason: 'counted', quantity: null, quantityUnit: null, personId: null };
     h.pva = { isPending: false, isError: false, refetch: () => undefined,
       data: { workOrders, plans: [], split: null, rollup: rollupProject({ workOrders, lines: [line], plans: [], split: null, restricted: false } as never) } };
-    const { unmount } = renderPage('cost');
+    const { unmount } = await renderPage('cost');
     expect(screen.getByTestId('wo-page-pva-direct').textContent).toMatch(/300/);
     unmount();
     h.canBilling = false;
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.queryByTestId('wo-page-pva')).toBeNull();
   });
-  it('AC-WORP-001 shows number, title, status, project and order value', () => {
-    renderPage();
+  it('AC-WORP-001 shows number, title, status, project and order value', async () => {
+    await renderPage();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('WO-0007');
     expect(screen.getByText('Pump install')).toBeTruthy();
-    expect(screen.getByText('Plant A').closest('a')?.getAttribute('href')).toBe('/projects/p1');
+    // The project is reachable from the record: its trail crumb and the header's project stat both link it.
+    expect(screen.getAllByText('Plant A').map((el) => el.closest('a')?.getAttribute('href'))).toContain('/projects/p1');
     expect(screen.getByTestId('wo-order-value').textContent).toMatch(/1\.500\.000|1,500,000/);
   });
-  it('FR-CSR-018 mounts the Client material section for this work order, with its allocation rows as options, only for a role that may view it', () => {
-    const { unmount } = renderPage('material');
+  it('FR-CSR-018 mounts the Client material section for this work order, with its allocation rows as options, only for a role that may view it', async () => {
+    const { unmount } = await renderPage('material');
     expect(screen.getByTestId('client-material-stub').getAttribute('data-wo')).toBe('w1');
     expect(screen.getByTestId('client-material-stub').textContent).toBe('A1 · Pipe');
     unmount();
     h.canBilling = false;
-    renderPage('material');
+    await renderPage('material');
     expect(screen.queryByTestId('client-material-stub')).toBeNull();
   });
-  it('AC-WOC-003 a Draft shows its checks before issue; an issued work order does not', () => {
-    const { unmount } = renderPage();
+  it('AC-WOC-003 a Draft shows its checks before issue; an issued work order does not', async () => {
+    const { unmount } = await renderPage();
     expect(screen.queryByTestId('wo-checks-stub')).toBeNull();
     unmount();
     h.wo = q({ ...WO, wo_number: null, status: 'Draft' });
-    renderPage();
+    await renderPage();
     expect(screen.getByTestId('wo-checks-stub').textContent).toBe('w1');
   });
-  it('AC-WOC-002 a cancelled work order stays readable with the reason it was cancelled', () => {
+  it('AC-WOC-002 a cancelled work order stays readable with the reason it was cancelled', async () => {
     h.wo = q({ ...WO, status: 'Cancelled', cancel_reason: 'Client withdrew the order' });
-    renderPage();
+    await renderPage();
     expect(screen.getByTestId('wo-cancel-reason').textContent).toBe('Cancelled because: Client withdrew the order');
     expect(screen.getByText('Pump install')).toBeTruthy();
   });
-  it('AC-WORP-001 a Draft shows "not yet numbered"', () => {
+  it('AC-WORP-001 a Draft shows "not yet numbered"', async () => {
     h.wo = q({ ...WO, wo_number: null, status: 'Draft' });
-    renderPage();
+    await renderPage();
     expect(screen.getByText('Not yet numbered')).toBeTruthy();
   });
-  it('AC-WORP-002 an unreadable id shows not-found, same as a random id', () => {
+  it('AC-WORP-002 an unreadable id shows not-found, same as a random id', async () => {
     h.wo = q(null);
-    renderPage();
+    await renderPage();
     expect(screen.getByText('Work order not found')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Work orders/i })).toBeVisible();
   });
-  it('AC-WORP-005 scope shows accepted quantity and percent from confirmed acceptances of THIS work order', () => {
-    renderPage();
+  it('AC-WORP-005 scope shows accepted quantity and percent from confirmed acceptances of THIS work order', async () => {
+    await renderPage();
     expect(screen.getByTestId('scope-pct-b1').textContent).toBe('50%');
   });
-  it('#1126 the header says how far the work order has got, value-weighted over its contract lines', () => {
-    renderPage();
+  it('#1126 the header says how far the work order has got, value-weighted over its contract lines', async () => {
+    await renderPage();
     expect(within(screen.getByTestId('record-header')).getByTestId('wo-complete').textContent).toBe('50%');
   });
-  it('AC-WORP-006 costs group by source and discipline with No discipline for the unlabelled record', () => {
-    renderPage('cost');
+  it('AC-WORP-006 costs group by source and discipline with No discipline for the unlabelled record', async () => {
+    await renderPage('cost');
     const po = screen.getByTestId('cost-group-purchase_order');
     expect(within(po).getByText('Mechanical')).toBeTruthy();
     expect(within(po).getByText('No discipline')).toBeTruthy();
     expect(within(po).getByTestId('cost-total-purchase_order')).toBeTruthy();
     expect(screen.queryByTestId('cost-group-vendor_bill')).toBeNull();
   });
-  it('links a purchase cost to its resolved source record', () => {
+  it('links a purchase cost to its resolved source record', async () => {
     h.links = q({ 'purchase_order:po1': '/procurement/purchase-1/timeline#cost-po1' });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByRole('link', { name: 'po1' }).getAttribute('href')).toBe('/procurement/purchase-1/timeline#cost-po1');
   });
-  it('does not link stock costs until the work-order cost build is ready', () => {
+  it('does not link stock costs until the work-order cost build is ready', async () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)] });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.queryByRole('link', { name: 'stock1' })).toBeNull();
     expect(screen.getByText('Line amount not shown')).toBeTruthy();
   });
-  it('M6 a costed stock issue and timesheet line show their amount, never "Not yet costed"', () => {
+  it('M6 a costed stock issue and timesheet line show their amount, never "Not yet costed"', async () => {
     h.lines = q({ stock_document: [ln('stock_document', 'stock1', null)], timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({ stock_document: { stock1: { amount: 1200, currency: 'USD' } }, timesheet_entry: { hour1: { amount: 495, currency: 'USD' } } });
-    renderPage('cost');
+    await renderPage('cost');
     expect(within(screen.getByTestId('cost-line-stock1')).getByText('$1,200')).toBeTruthy();
     expect(within(screen.getByTestId('cost-line-hour1')).getByText('$495')).toBeTruthy();
     expect(screen.queryByText('Not yet costed')).toBeNull();
     expect(screen.queryByText('Line amount not shown')).toBeNull();
 
   });
-  it('identifies a timesheet by person and week, and uses the standard whole-unit money display', () => {
+  it('identifies a timesheet by person and week, and uses the standard whole-unit money display', async () => {
     h.lines = q({ timesheet_entry: [{ ...ln('timesheet_entry', 'hour1', null), reference: null }], purchase_order: [ln('purchase_order', 'po1', 'd1')] });
     h.labels = q({ hour1: { person: 'Morgan Lee', weekStart: '2026-10-26' } });
     h.money = q({ purchase_order: { po1: { amount: 45000, currency: 'USD' } } });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByTestId('cost-line-hour1').textContent).toMatch(/Morgan Lee.*26 Oct/);
     expect(within(screen.getByTestId('cost-line-hour1')).queryByRole('link')).toBeNull();
     expect(screen.getByTestId('cost-total-purchase_order').textContent).toBe('$45,000');
   });
-  it('uses a readable fallback when the timesheet identity is unavailable', () => {
+  it('uses a readable fallback when the timesheet identity is unavailable', async () => {
     h.lines = q({ timesheet_entry: [{ ...ln('timesheet_entry', 'hour1', null), reference: null }] });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByTestId('cost-line-hour1').textContent).toContain('Timesheet');
     expect(screen.getByTestId('cost-line-hour1').textContent).not.toContain('hour1');
   });
-  it('names an approved no-login attendance day as attendance, never by its id, and does not call its amount unavailable', () => {
+  it('names an approved no-login attendance day as attendance, never by its id, and does not call its amount unavailable', async () => {
     h.lines = q({ attendance_day: [{ ...ln('attendance_day', 'att1', null), reference: null, quantity: 8, quantityUnit: 'hours' }] });
     h.money = q({});
-    renderPage('cost');
+    await renderPage('cost');
     const line = screen.getByTestId('cost-line-att1');
     expect(line.textContent).toContain('Attendance');
     expect(line.textContent).not.toContain('att1');
     expect(within(screen.getByTestId('cost-group-attendance_day')).queryByText('Amount unavailable')).toBeNull();
   });
-  it('explains when costs have no available amount', () => {
+  it('explains when costs have no available amount', async () => {
     h.lines = q({ timesheet_entry: [ln('timesheet_entry', 'hour1', null)] });
     h.money = q({});
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByText('Line amount not shown')).toBeTruthy();
   });
   it('#1126 a cost record whose name is its code reads once, and its hours read in the reader\'s language', async () => {
     h.lines = q({ equipment_usage: [{ ...ln('equipment_usage', 'eq1', null), reference: 'CR-1 · CR-1', quantity: 7.5, quantityUnit: 'hours' }] });
     h.money = q({ equipment_usage: { eq1: { amount: 100, currency: 'IDR' } } });
-    renderPage('cost');
+    await renderPage('cost');
     const line = screen.getByTestId('cost-line-eq1');
     expect(line.textContent).toContain('CR-1');
     expect(line.textContent).not.toContain('CR-1 · CR-1');
     expect(within(line).getByText('7.5 hours')).toBeTruthy();
   });
-  it('AC-WORP-007 a caller who cannot read purchase money sees records with no total and a restricted note', () => {
+  it('AC-WORP-007 a caller who cannot read purchase money sees records with no total and a restricted note', async () => {
     h.money = q({ purchase_order: null });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByTestId('cost-restricted-purchase_order')).toBeTruthy();
     expect(screen.queryByTestId('cost-total-purchase_order')).toBeNull();
     expect(screen.getByTestId('cost-line-po1')).toBeTruthy();
   });
-  it('AC-WORP-008 billing figures are the shipped work_order_billing row, and the acceptance list is this work order only', () => {
-    renderPage('billing');
+  it('AC-WORP-008 billing figures are the shipped work_order_billing row, and the acceptance list is this work order only', async () => {
+    await renderPage('billing');
     expect(screen.getByTestId('billing-invoiced').textContent).toMatch(/10/);
     expect(screen.getByTestId('billing-remaining').textContent).toMatch(/40/);
     expect(screen.getByTestId('acceptance-a1')).toBeTruthy();
     expect(screen.queryByTestId('acceptance-a2')).toBeNull();
   });
-  it('does not claim that pending issue and task integrations are empty', () => {
-    renderPage('issues');
+  it('does not claim that pending issue and task integrations are empty', async () => {
+    await renderPage('issues');
     expect(screen.queryByTestId('wo-issues-empty')).toBeNull();
     expect(screen.queryByTestId('wo-tasks-empty')).toBeNull();
   });
   it('opens a linked file in the document viewer', async () => {
     h.docs = q([{ id: 'd1', title: 'BAST scan', file_path: 'file.pdf', status: 'Draft' }]);
-    renderPage('documents');
+    await renderPage('documents');
     await userEvent.click(screen.getByRole('button', { name: 'BAST scan' }));
     expect(viewerOpen).toHaveBeenCalledWith(expect.objectContaining({ name: 'BAST scan' }));
   });
-  it('includes documents attached to the work order through time and materials sign-off', () => {
+  it('includes documents attached to the work order through time and materials sign-off', async () => {
     h.claimDocs = q(['d2']);
-    renderPage('documents');
+    await renderPage('documents');
     expect(within(screen.getByTestId('wo-documents')).getByText('Unrelated')).toBeTruthy();
   });
-  it('lists only the documents this work order points to', () => {
-    renderPage('documents');
+  it('lists only the documents this work order points to', async () => {
+    await renderPage('documents');
     const docs = screen.getByTestId('wo-documents');
     expect(within(docs).getByText('BAST scan')).toBeTruthy();
     expect(within(docs).queryByText('Unrelated')).toBeNull();
@@ -541,7 +647,7 @@ describe('WorkOrderDetail', () => {
   it('does not report zero progress or no documents when acceptances fail, and retries the failed read', async () => {
     const refetch = vi.fn();
     h.basts = q(undefined, { isError: true, refetch });
-    renderPage();
+    await renderPage();
     expect(screen.queryByTestId('scope-pct-b1')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
@@ -552,7 +658,7 @@ describe('WorkOrderDetail', () => {
   it('reports and retries a failed cost money read instead of silently omitting totals', async () => {
     const refetch = vi.fn();
     h.money = q(undefined, { isError: true, refetch });
-    renderPage('cost');
+    await renderPage('cost');
     expect(screen.getByText("Couldn't load the costs")).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
@@ -560,7 +666,7 @@ describe('WorkOrderDetail', () => {
   it('AC-WORP-009 one failing section shows its own error with retry; the rest render', async () => {
     const refetch = vi.fn();
     h.lines = q(undefined, { isError: true, refetch });
-    renderPage('cost');
+    await renderPage('cost');
     await userEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
     expect(refetch).toHaveBeenCalled();
     await openArea(/Site and scope/);
@@ -568,20 +674,26 @@ describe('WorkOrderDetail', () => {
     await openArea(/^Billing/);
     expect(screen.getByTestId('billing-invoiced')).toBeTruthy();
   });
-  it('hides billing figures for a caller who may not see billing, still listing acceptances', () => {
+  it('hides billing figures for a caller who may not see billing, still listing acceptances', async () => {
     h.canBilling = false;
-    renderPage('billing');
+    await renderPage('billing');
     expect(screen.queryByTestId('billing-invoiced')).toBeNull();
     expect(screen.getByTestId('acceptance-a1')).toBeTruthy();
   });
-  it('links an empty scope to the project work orders area', () => {
+  it('links an empty scope to the project work orders area', async () => {
     h.alloc = q([]);
-    renderPage();
-    expect(screen.getByRole('link', { name: 'Allocate lines on the project' }).getAttribute('href')).toBe('/projects/p1/work-orders');
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Allocate lines on the project' }).getAttribute('href')).toBe('/projects/p1/orders?wo=w1');
+  });
+  it('keeps cost variations and usage warnings reachable from the work order detail areas', async () => {
+    await renderPage('cost');
+    expect(screen.getByTestId('wo-cost-variations-stub')).toHaveTextContent('w1');
+    await openArea(/Materials/);
+    expect(screen.getByTestId('wo-usage-warning-stub')).toHaveTextContent('w1');
   });
   it('FR-WORP-027 empty sections say so, never blank', async () => {
     h.alloc = q([]); h.lines = q({}); h.basts = q([]);
-    renderPage();
+    await renderPage();
     expect(screen.getByText(/No contract lines are allocated/)).toBeTruthy();
     await openArea(/Cost and plan/);
     expect(screen.getByText(/No costs are visible to you/)).toBeTruthy();
@@ -590,7 +702,7 @@ describe('WorkOrderDetail', () => {
     await openArea(/Documents and safety/);
     expect(screen.getByText(/No visible documents are linked/)).toBeTruthy();
   });
-  it('AC-WORP-011 the Bahasa Indonesia catalogue has every English key, translated', () => {
+  it('AC-WORP-011 the Bahasa Indonesia catalogue has every English key, translated', async () => {
     const read = (l: string) => JSON.parse(readFileSync(join(process.cwd(), `public/locales/${l}/workOrders.json`), 'utf8'));
     const flat = (o: Record<string, unknown>, pre = ''): Record<string, string> =>
       Object.entries(o).reduce((acc, [k, v]) => (typeof v === 'object' && v ? { ...acc, ...flat(v as Record<string, unknown>, `${pre}${k}.`) } : { ...acc, [`${pre}${k}`]: String(v) }), {});
@@ -600,126 +712,75 @@ describe('WorkOrderDetail', () => {
     // Every page string is translated: no key whose Bahasa text is still the English sentence (placeholders-only strings excepted).
     expect(Object.keys(en).filter((k) => /[a-z]{4,}/i.test(en[k].replace(/\{\{.*?\}\}/g, '')) && en[k] === id[k])).toEqual([]);
   });
-  // #2615 FR-WORP-025: issues and open tasks that name the work order.
-  it('lists the issues naming the work order with status and due time, each linking to the issue', () => {
-    h.issues = q([{ id: 'i1', type: 'Leaking flange', status: 'Open', due_at: '2999-01-01T00:00:00Z' }]);
-    renderPage('issues');
-    const list = within(screen.getByTestId('wo-issues'));
-    expect(list.getByRole('link', { name: 'Leaking flange' })).toHaveAttribute('href', '/incidents/i1');
-    expect(list.getByText(/Fix by/)).toBeInTheDocument();
-  });
-
-  it('lists the open tasks with assignee and due date', () => {
-    h.tasks = q([{ id: 't1', name: 'Torque the bolts', assignee: { full_name: 'Sari Dewi' }, end_date: '2999-01-01' }, { id: 't2', name: 'Paint', assignee: null, end_date: null }]);
-    renderPage('issues');
-    const list = within(screen.getByTestId('wo-open-tasks'));
-    expect(list.getByText('Torque the bolts')).toBeInTheDocument();
-    expect(list.getByText('Sari Dewi')).toBeInTheDocument();
-    expect(list.getByText('Unassigned')).toBeInTheDocument();
-    expect(list.getByText('No due date')).toBeInTheDocument();
-  });
-
-  it('FR-WORP-025 lets the user open a task from the work order', async () => {
-    h.tasks = q([{ id: 't1', project_id: 'p1', name: 'Torque the bolts', assignee: null, end_date: null }]);
-    render(<QueryClientProvider client={makeTestQueryClient()}><ToastProvider><MemoryRouter initialEntries={['/work-orders/w1']}><Routes>
-      <Route path="/work-orders/:id" element={<WorkOrderDetail />} />
-      <Route path="/projects/:projectId/tasks" element={<><p>Project tasks route</p><CurrentLocation /></>} />
-    </Routes></MemoryRouter></ToastProvider></QueryClientProvider>);
-
-    await openArea(/Issues and tasks/);
-    await userEvent.setup().click(screen.getByRole('link', { name: 'Torque the bolts' }));
-
-    expect(await screen.findByText('Project tasks route')).toBeInTheDocument();
-    expect(screen.getByTestId('current-location')).toHaveTextContent('/projects/p1/tasks?open=t1');
-  });
-
-  it('shows an empty state for each section', () => {
-    renderPage('issues');
-    expect(screen.getByText('No issues name this work order.')).toBeInTheDocument();
-    expect(screen.getByText('No open tasks name this work order.')).toBeInTheDocument();
-  });
-
-  it('a failing issues read shows its own error with retry; the tasks section still renders', async () => {
-    const refetch = vi.fn();
-    h.issues = q(undefined, { isError: true, refetch });
-    h.tasks = q([{ id: 't1', name: 'Torque the bolts', assignee: null, end_date: null }]);
-    renderPage('issues');
-    await userEvent.setup().click(within(screen.getByText("Couldn't load the issues").closest('section') as HTMLElement).getByRole('button', { name: /retry/i }));
-    expect(refetch).toHaveBeenCalled();
-    expect(screen.getByText('Torque the bolts')).toBeInTheDocument();
-  });
-
-  it('a failing open-tasks read shows its own error with retry', async () => {
-    const refetch = vi.fn();
-    h.tasks = q(undefined, { isError: true, refetch });
-    renderPage('issues');
-    await userEvent.setup().click(within(screen.getByText("Couldn't load the open tasks").closest('section') as HTMLElement).getByRole('button', { name: /retry/i }));
-    expect(refetch).toHaveBeenCalled();
-  });
-
-  it('both sections show loading, and the issues section is absent while the incidents module is off', () => {
-    h.issues = q(undefined, { isPending: true }); h.tasks = q(undefined, { isPending: true });
-    const { unmount } = renderPage('issues');
-    expect(screen.queryByTestId('wo-issues')).toBeNull();
+  // #3282: Issues and Tasks tabs render the full scoped lists (IncidentsList and TasksTab).
+  it('#3282 Issues tab renders the scoped IncidentsList and hides the tab when the incidents module is off', async () => {
+    const { unmount } = await renderPage('issues');
+    expect(screen.getByTestId('wo-issues-tab-stub').textContent).toBe('p1|w1|true');
     unmount();
     h.issuesOn = false;
-    renderPage('issues');
-    expect(screen.queryByText('Issues')).toBeNull();
+    await renderPage('issues');
+    expect(screen.queryByRole('tab', { name: /^Issues/ })).toBeNull();
+    expect(screen.queryByTestId('wo-issues-tab-stub')).toBeNull();
+  });
+
+  it('#3282 Tasks tab renders the full TasksTab scoped to this work order', async () => {
+    await renderPage('tasks');
+    expect(screen.getByTestId('wo-tasks-tab-stub').textContent).toBe('p1|w1');
   });
 
   // #1122 Waiting 3: a Draft work order names the people it is assigned to for the issue step, not a static role list.
   describe('who a Draft is assigned to (AC-WAIT-070/073)', () => {
-    it('reads the issue route only while the work order is a priced Draft with a recorded author', () => {
-      renderPage();
+    it('reads the issue route only while the work order is a priced Draft with a recorded author', async () => {
+      await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
-      renderPage();
+      await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', true]);
       h.wo = q({ ...WO, status: 'Draft', order_value: 0, order_value_set_by: 'u-price' });
-      renderPage();
+      await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: null });
-      renderPage();
+      await renderPage();
       expect(issueWaiting.calls.at(-1)).toEqual(['work_order_issue', 'w1', false]);
     });
 
-    it('names the actual people and their actual roles', () => {
+    it('names the actual people and their actual roles', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.data = {
         approvers: [{ id: 'u-fin', name: 'Ani Finance', role: 'Finance' }, { id: 'u-pm', name: 'Budi PM', role: 'Project Manager' }],
         routeKind: 'work_order_issue',
       };
-      renderPage();
+      await renderPage();
       expect(screen.getByTestId('wo-issue-waiting').textContent).toBe('Waiting for Ani Finance or Budi PM, Finance or Project Manager');
     });
 
-    it('says nothing rather than inventing a name when the database names nobody', () => {
+    it('says nothing rather than inventing a name when the database names nobody', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.data = { approvers: [], routeKind: 'work_order_issue' };
-      renderPage();
+      await renderPage();
       expect(screen.queryByTestId('wo-issue-waiting')).toBeNull();
     });
 
     it('offers a retry when the route could not be read, and adds nothing while it is pending', async () => {
       h.wo = q({ ...WO, status: 'Draft', order_value_set_by: 'u-price' });
       issueWaiting.isPending = true;
-      const view = renderPage();
+      const view = await renderPage();
       expect(screen.queryByTestId('wo-issue-waiting')).toBeNull();
       view.unmount();
       issueWaiting.isPending = false; issueWaiting.isError = true;
-      renderPage();
+      await renderPage();
       await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
       expect(issueWaiting.refetch).toHaveBeenCalled();
     });
   });
 
-  it('TC-PA-13 shows direct work-order documents and isolates the work-order folder root from the list', () => {
+  it('TC-PA-13 shows direct work-order documents and isolates the work-order folder root from the list', async () => {
     h.docs = q([
       { id: 'd-folder', title: 'WO-0007 Pump install', work_order_id: 'w1', source: 'onedrive', ms_item_kind: 'folder', ms_drive_id: 'drv', ms_item_id: 'it', ms_web_url: 'https://contoso.sharepoint.com/wo' },
       { id: 'd-direct', title: 'Site inspection', work_order_id: 'w1', source: null, file_path: null, status: 'Draft' },
       { id: 'd-other', title: 'Other work order doc', work_order_id: 'w-other', source: null, file_path: null, status: 'Draft' },
     ]);
-    renderPage('documents');
+    await renderPage('documents');
     expect(screen.getByTestId('wo-folder-stub').textContent).toBe('d-folder');
     const docs = screen.getByTestId('wo-documents');
     expect(within(docs).getByText('Site inspection')).toBeTruthy();

@@ -1,9 +1,9 @@
 import React from 'react';
 import { vi } from 'vitest';
-import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ToastProvider } from '@/src/components/ui/Toast';
 import { BahasaProvider } from './bahasa';
+import { renderWithQueryClient } from './renderWithQueryClient';
 
 const dashboardHarness = vi.hoisted(() => ({
   role: 'Executive',
@@ -107,7 +107,7 @@ export function resetCompanyDashboardHarness() {
 }
 
 export function renderCompanyDashboard(locale: 'en' | 'id' = 'en') {
-  return render(
+  return renderWithQueryClient(
     <BahasaProvider locale={locale}>
       <MemoryRouter><ToastProvider><CompanyDashboard role="Executive" /></ToastProvider></MemoryRouter>
     </BahasaProvider>,

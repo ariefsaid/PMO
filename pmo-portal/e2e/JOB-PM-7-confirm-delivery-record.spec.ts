@@ -63,9 +63,11 @@ test('JOB-PM-7 the delivery record names who confirms it, Finance confirms it fr
   await expect(page.locator(`a[href="/work-orders/${fx.workOrderId}"]`)).toHaveCount(0);
 
   // Starting from the confirmed BAST carries its work order and accepted quantity into the claim.
-  await page.goto(`/projects/${fx.projectId}/work-orders`);
-  const order = page.getByTestId(`customer-order-${fx.workOrderId}`);
-  await order.getByRole('button', { name: /Start a claim from this BAST|Mulai klaim dari BAST ini/ }).click();
+  await page.goto(`/projects/${fx.projectId}/orders?wo=${fx.workOrderId}`);
+  const order = page.getByRole('row', { name: new RegExp(`^Open ${fx.workOrderNumber}`) });
+  await expect(order).toBeVisible();
+  await order.getByRole('button', { name: 'Row actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: /Start a claim from this BAST|Mulai klaim dari BAST ini/ }).click();
   const claim = page.getByRole('dialog');
   await expect(claim.getByLabel(/^(Bills|Menagih)$/i)).toHaveValue(fx.workOrderId);
   await expect(claim.getByLabel(/SURVEY/)).toHaveValue('4');

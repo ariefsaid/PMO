@@ -14,10 +14,14 @@ import {
   DataTable,
   ConfirmDialog,
   Button,
+  Icon,
   useToast,
+  useColumnVisibility,
+  useUrlFilters,
   type Column,
   type RowMenuItem,
 } from '@/src/components/ui';
+import { ExportButton } from '@/src/components/export';
 import { useUserViews, useUserViewMutations } from '@/src/hooks/useUserViews';
 import { useAuth } from '@/src/auth/useAuth';
 import { usePermission } from '@/src/auth/usePermission';
@@ -26,6 +30,8 @@ import type { UserViewListRow } from '@/src/lib/db/userViews';
 import { isFeatureEnabled } from '@/src/lib/features';
 import AIComposerModal from '@/src/components/builder/AIComposerModal';
 import type { CompositionSpec } from '@/src/lib/viewspec/types';
+import { MY_VIEWS_LIST_ID, myViewOwnerLabel, myViewSearchMatches } from './my-work/myViewsList';
+import { ListFilterChips } from './lists/ListFilterChips';
 
 const MyViewsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -35,6 +41,13 @@ const MyViewsPage: React.FC = () => {
   const { toast } = useToast();
   const { data, isPending, isError, refetch } = useUserViews();
   const { archive } = useUserViewMutations();
+  const rows = React.useMemo(() => data ?? [], [data]);
+  const { values, setFilters } = useUrlFilters(['q', 'view', 'scope']);
+  const search = values.q ?? '';
+  const view = values.view === 'mine' || values.view === 'shared' ? values.view : 'all';
+  const scope = values.scope === 'private' || values.scope === 'shared_org' ? values.scope : '';
+  const setSearch = (next: string) => setFilters({ q: next });
+  const [groupBy, setGroupBy] = useState<'none' | 'owner' | 'scope'>('none');
 
   const [archiveTarget, setArchiveTarget] = useState<UserViewListRow | null>(null);
   const [aiComposerOpen, setAIComposerOpen] = useState(false);
@@ -45,15 +58,18 @@ const MyViewsPage: React.FC = () => {
   const canChange = (row: UserViewListRow, action: 'edit' | 'archive') =>
     may(action, 'userView', { currentUserId: currentUser?.id, record: { user_id: row.user_id } });
 
-  const columns: Column<UserViewListRow>[] = [
+  const columns = React.useMemo<Column<UserViewListRow>[]>(() => [
     {
       key: 'name',
       header: t('financeCopy.name', "Name"),
+      kind: 'primary',
       cell: (row) => (
         <Link to={`/views/${row.id}`} className="font-medium text-foreground hover:underline">
           {row.name}
         </Link>
       ),
+      sortValue: (row) => row.name,
+      exportValue: (row) => row.name,
     },
     {
       key: 'description',
@@ -61,6 +77,8 @@ const MyViewsPage: React.FC = () => {
       cell: (row) => (
         <span className="text-muted-foreground">{row.description ?? '—'}</span>
       ),
+      sortValue: (row) => row.description,
+      exportValue: (row) => row.description ?? '',
     },
     {
       key: 'updated_at',
@@ -68,6 +86,9 @@ const MyViewsPage: React.FC = () => {
       cell: (row) => (
           <span className="text-muted-foreground">{formatRelativeTime(row.updated_at)}</span>
       ),
+      sortValue: (row) => row.updated_at,
+      exportValue: (row) => row.updated_at,
+      exportType: 'date',
     },
     {
       // C13 (GLM my-views #3): a shared view must say whose it is, so a teammate knows whom to ask
@@ -76,15 +97,28 @@ const MyViewsPage: React.FC = () => {
       header: t('financeCopy.owner', 'Owner'),
       cell: (row) => (
         <span className="text-muted-foreground">
-          {row.user_id === currentUser?.id
-            ? t('financeCopy.ownerYou', 'You')
-            : t('financeCopy.ownerTeammate', 'A teammate')}
+          {myViewOwnerLabel(row, currentUser?.id, t)}
           {row.scope === 'shared_org' && (
             <span> · {t('financeCopy.sharedWithOrg', 'shared with the organisation')}</span>
           )}
         </span>
       ),
+      sortValue: (row) => myViewOwnerLabel(row, currentUser?.id, t),
+      exportValue: (row) => `${myViewOwnerLabel(row, currentUser?.id, t)}${row.scope === 'shared_org' ? ` · ${t('financeCopy.sharedWithOrg', 'shared with the organisation')}` : ''}`,
     },
+  ], [t, currentUser?.id]);
+
+  const filteredRows = React.useMemo(() => rows.filter((row) => {
+    if (view === 'mine' && row.user_id !== currentUser?.id) return false;
+    if (view === 'shared' && row.scope !== 'shared_org') return false;
+    if (scope && row.scope !== scope) return false;
+    return myViewSearchMatches(row, search, currentUser?.id, t);
+  }), [rows, view, scope, search, currentUser?.id, t]);
+  const columnVisibility = useColumnVisibility(MY_VIEWS_LIST_ID, columns);
+  const groupOptions = [
+    { value: 'none', label: t('ui:listPage.noGrouping', 'No grouping') },
+    { value: 'owner', label: t('financeCopy.owner', 'Owner') },
+    { value: 'scope', label: t('viewBuilder:list.filters.scope', 'Sharing') },
   ];
 
   const rowMenu = (row: UserViewListRow): RowMenuItem[] => [
@@ -116,26 +150,37 @@ const MyViewsPage: React.FC = () => {
     navigate('/views/new', { state: { composedSpec: spec } });
   };
 
-  const rows = data ?? [];
-
   return (
     <ListPage
       title={t('financeCopy.myViews', "My Views")}
-      count={data ? rows.length : undefined}
-      primaryAction={
-        <div className="flex gap-2">
-          {showAIComposer && (
-            <Button
-              variant="outline"
-              onClick={() => setAIComposerOpen(true)}
-              aria-label={t('financeCopy.composeViewWithAI', "Compose view with AI")}
-            >
-              {t('financeCopy.composeWithAI', "Compose with AI")}</Button>
-          )}
-          <Button variant="primary" onClick={() => navigate('/views/new')}>
-            {t('financeCopy.newView', "New View")}</Button>
-        </div>
-      }
+      count={data ? filteredRows.length : undefined}
+      primaryAction={<Button variant="primary" onClick={() => navigate('/views/new')}>
+        <Icon name="plus" />{t('financeCopy.newView', "New View")}</Button>}
+      headerSecondaryActions={showAIComposer && <Button variant="outline" onClick={() => setAIComposerOpen(true)} aria-label={t('financeCopy.composeViewWithAI', "Compose view with AI")}>
+        <Icon name="views" />{t('financeCopy.composeWithAI', "Compose with AI")}</Button>}
+      searchConfig={{ value: search, onChange: setSearch, placeholder: t('viewBuilder:list.search.placeholder', 'Search views…'),
+        ariaLabel: t('viewBuilder:list.search.label', 'Search views'), searchSurface: 'my-views-list', module: 'views', resultCount: filteredRows.length }}
+      viewsConfig={{
+        options: [
+          { value: 'all', label: t('viewBuilder:list.views.all', 'All views') },
+          { value: 'mine', label: t('viewBuilder:list.views.mine', 'Mine') },
+          { value: 'shared', label: t('viewBuilder:list.views.shared', 'Shared') },
+        ], value: view, onChange: (next) => setFilters({ view: next === 'all' ? '' : next }),
+        ariaLabel: t('viewBuilder:list.views.label', 'View scope'), semantics: 'tabs',
+      }}
+      filterBuilder={<ListFilterChips
+        defs={[{ key: 'scope', label: t('viewBuilder:list.filters.scope', 'Sharing'), kind: 'select', options: [
+          { value: 'private', label: t('viewBuilder:list.filters.private', 'Private') },
+          { value: 'shared_org', label: t('financeCopy.sharedWithOrg', 'shared with the organisation') },
+        ] }]}
+        values={scope ? { scope } : {}}
+        onChange={(next) => setFilters({ scope: next.scope ?? '' })}
+      />}
+      groupConfig={{ label: t('ui:listPage.groupBy', 'Group by'), value: groupBy,
+        onChange: (next) => setGroupBy(next as typeof groupBy), options: groupOptions }}
+      columnsConfig={columnVisibility.columnsConfig}
+      showing={!isPending && !isError ? { shown: filteredRows.length, total: rows.length } : undefined}
+      exportImport={{ label: t('ui:table.export', 'Export'), content: <ExportButton rows={filteredRows} columns={columns} entity={t('financeCopy.myViews', 'My Views')} /> }}
     >
       {isError ? (
         <ListState
@@ -150,6 +195,7 @@ const MyViewsPage: React.FC = () => {
           rows={[]}
           rowKey={(r) => r.id}
           state="loading"
+          onRetry={refetch}
         tableId="myviewspage-1-table" />
       ) : rows.length === 0 ? (
         <ListState
@@ -160,12 +206,20 @@ const MyViewsPage: React.FC = () => {
               {t('financeCopy.createYourFirstView', "Create your first view")}</Link>
           }
         />
+      ) : filteredRows.length === 0 ? (
+        <ListState variant="empty" title={t('viewBuilder:list.noViewsMatch', 'No views match these filters')}
+          action={{ label: t('viewBuilder:list.clearFilters', 'Clear filters'), onClick: () => setFilters({ q: '', view: '', scope: '' }) }} actionVariant="outline" />
       ) : (
         <DataTable
           columns={columns}
-          rows={rows}
+          rows={filteredRows}
           rowKey={(r) => r.id}
           rowMenu={rowMenu}
+          hiddenColumns={columnVisibility.hiddenColumns}
+          defaultSort={{ key: 'updated_at', dir: 'desc' }}
+          groupBy={groupBy === 'none' ? undefined : (row) => groupBy === 'scope'
+            ? row.scope === 'shared_org' ? t('financeCopy.sharedWithOrg', 'shared with the organisation') : t('viewBuilder:list.filters.private', 'Private')
+            : myViewOwnerLabel(row, currentUser?.id, t)}
         tableId="myviewspage-2-table" />
       )}
 

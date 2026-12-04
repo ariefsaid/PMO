@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -72,9 +72,17 @@ const renderAs = (realRole: Role, path = '/') => {
 };
 
 const statusOptionNames = async () => {
-  await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
-  const names = (await screen.findAllByRole('option')).map((option) => option.textContent);
-  await userEvent.keyboard('{Escape}');
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: /^add filter$/i }));
+  const nonSelectOptions = async (name?: string | RegExp) =>
+    (await screen.findAllByRole('option', name ? { name } : undefined)).filter((el) => !el.closest('select'));
+  await user.click((await nonSelectOptions(/^Status$/))[0]);
+  const op = (await nonSelectOptions(/^is$/i).catch(() => []))[0];
+  if (op) await user.click(op);
+  else await user.click(await screen.findByRole('button', { name: /^select…$/i }));
+  if (op) await waitFor(() => expect(screen.queryByRole('option', { name: /^is$/i })).not.toBeInTheDocument());
+  const names = (await nonSelectOptions()).map((option) => option.textContent);
+  await user.keyboard('{Escape}');
   return names;
 };
 

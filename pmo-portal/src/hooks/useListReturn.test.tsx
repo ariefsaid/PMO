@@ -115,6 +115,7 @@ function SalesPipelinePage() {
 
 function ProjectDetailFromSales() {
   const { returnToList } = useListReturn({ list: 'projects' });
+  const navigate = useNavigate();
   return (
     <div>
       <button type="button" onClick={() => returnToList('projects')}>
@@ -122,6 +123,9 @@ function ProjectDetailFromSales() {
       </button>
       <button type="button" onClick={() => returnToList('sales')}>
         Sales Pipeline link
+      </button>
+      <button type="button" onClick={() => navigate(-1)}>
+        Browser Back from project
       </button>
     </div>
   );
@@ -162,6 +166,16 @@ function renderAt(path: string, shell = true, state?: unknown) {
   );
 }
 
+function renderSalesAt(path: string) {
+  const parsed = new URL(path, 'https://local.test');
+  return render(
+    <MemoryRouter initialEntries={[{ pathname: parsed.pathname, search: parsed.search }]}>
+      <SalesRoutes />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+}
+
 function sizeMainScroll({ scrollHeight = 1000, clientHeight = 200 } = {}) {
   const main = document.querySelector<HTMLElement>('.main-scroll');
   if (!main) return undefined;
@@ -185,6 +199,23 @@ describe('useReturnNavigate', () => {
 });
 
 describe('useListReturn', () => {
+  it('AC-LRC-004: explicit Sales return removes the open panel while native Back restores the source entry', () => {
+    const sourcePath = '/sales?view=table&status=Tender+Submitted&q=Riverside&open=project-1&campaign=source';
+    const cleanReturnPath = '/sales?view=table&status=Tender+Submitted&q=Riverside&campaign=source';
+    renderSalesAt(sourcePath);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open project' }));
+    const captured = JSON.parse(screen.getByTestId('location').getAttribute('data-state') ?? '{}');
+    expect(captured.pmoListReturn).toMatchObject({ list: 'sales', path: cleanReturnPath });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Browser Back from project' }));
+    expect(screen.getByTestId('location')).toHaveAttribute('data-path', sourcePath);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sales Pipeline link' }));
+    expect(screen.getByTestId('location')).toHaveAttribute('data-path', cleanReturnPath);
+  });
+
   it('SH-2: restores focus to the originating row activation control after the list is ready', async () => {
     renderAt('/companies');
     const trigger = screen.getByRole('button', { name: 'Open company' });
@@ -417,6 +448,42 @@ describe('useListReturn', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/companies/company-1'));
   });
 
+  it('AC-LRC-003: prefers fresh per-entry scroll over stale explicit restore on a second open→Back cycle', async () => {
+    window.history.replaceState(null, '', '/companies?type=Client&q=harbor');
+    render(
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>,
+    );
+    const main = sizeMainScroll();
+    expect(main).not.toBeUndefined();
+    main!.scrollTop = 69;
+
+    // 1. Open record and return via explicit breadcrumb (pushes a new list entry carrying scrollTop=69).
+    fireEvent.click(screen.getByRole('button', { name: 'Open company' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/companies/company-1'));
+    main!.scrollTop = 0;
+    fireEvent.click(screen.getByRole('button', { name: 'Return to companies' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/companies'));
+    fireEvent.click(screen.getByRole('button', { name: 'List ready' }));
+    await waitFor(() => expect(main!.scrollTop).toBe(69));
+
+    // 2. Scroll that same returned list entry to a new offset (173), open a record again, and pop Back.
+    main!.scrollTop = 173;
+    fireEvent.click(screen.getByRole('button', { name: 'Open company' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/companies/company-1'));
+    main!.scrollTop = 0;
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    await waitFor(() => expect(window.location.pathname).toBe('/companies'));
+    fireEvent.click(screen.getByRole('button', { name: 'List ready' }));
+    // Must restore the fresh 173, NOT the stale 69 left on location.state.pmoListScrollRestore.
+    await waitFor(() => expect(main!.scrollTop).toBe(173));
+  });
+
   it('AC-LRC-010: falls back to the owning index for a direct record URL without context', () => {
     renderAt('/companies/company-1');
     fireEvent.click(screen.getByRole('button', { name: 'Return to companies' }));
@@ -442,15 +509,6 @@ describe('useListReturn', () => {
     expect(document.querySelector('.main-scroll')).toBeNull();
   });
 
-  function renderSalesAt(path: string) {
-    const parsed = new URL(path, 'https://local.test');
-    return render(
-      <MemoryRouter initialEntries={[{ pathname: parsed.pathname, search: parsed.search }]}>
-        <SalesRoutes />
-        <LocationProbe />
-      </MemoryRouter>,
-    );
-  }
 
   it('AC-LRC-010: a project opened from Sales keeps its structural return under Projects', () => {
     renderSalesAt('/sales?scope=Open&status=Leads&view=table');

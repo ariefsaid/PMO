@@ -1,12 +1,12 @@
 /**
  * Proof of completion for one task (#2531, FR-TWOP-011/012/015/016). Lists the attachments, lets the assignee or a
- * manager add a photo (phone camera input) or a document, and owns the one "Mark done" control for a proof-required
- * task: disabled, with the reason, until a proof exists. The database refuses Done without proof regardless
- * (migration 0991), so this is the explanation, not the enforcement.
+ * manager add a photo (phone camera input) or a document, and owns the "Mark done" control when the viewer may
+ * set status. For proof-required tasks it stays disabled, with the reason, until a proof exists. The database
+ * refuses Done without proof regardless (migration 0991), so this is the explanation, not the enforcement.
  */
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/src/components/ui';
+import { Button, RecordSection } from '@/src/components/ui';
 import { useTaskProofs, useTaskProofMutations } from '@/src/hooks/useTaskProofs';
 import { proofRefusal, PROOF_ALLOWED_MIME, PROOF_MAX_COUNT } from '@/src/lib/db/taskProofs';
 import { repositories } from '@/src/lib/repositories';
@@ -22,10 +22,12 @@ interface TaskProofPanelProps {
   /** May the viewer set this task's status. */
   canSetStatus: boolean;
   onMarkDone: () => Promise<void> | void;
+  /** Render inside a RecordSection card when used on the dedicated task record page. */
+  asRecordSection?: boolean;
 }
 
 export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
-  taskId, status, proofRequired, canAttach, canSetStatus, onMarkDone,
+  taskId, status, proofRequired, canAttach, canSetStatus, onMarkDone, asRecordSection = false,
 }) => {
   const { t } = useTranslation('tasks');
   const { data: proofs = [], isPending, isError } = useTaskProofs(taskId);
@@ -36,7 +38,7 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
   const done = status === 'Done';
   const locked = done && proofRequired; // append-only once Done (FR-TWOP-013)
 
-  if (!proofRequired && proofs.length === 0 && !canAttach) return null;
+  if (!proofRequired && proofs.length === 0 && !canAttach && !canSetStatus) return null;
 
   // #3123: the document picker takes several files at once; each is checked against the count so far, then added in turn.
   const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -54,9 +56,9 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
 
   const missing = proofRequired && !done && proofs.length === 0;
 
-  return (
-    <section aria-label={t('proof.title')} className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{t('proof.title')}</h3>
+  const body = (
+    <>
+      {!asRecordSection && <h3 className="text-sm font-semibold">{t('proof.title')}</h3>}
       <p className="text-sm text-muted-foreground">
         {proofRequired
           ? proofs.length > 0 ? t('proof.attached', { count: proofs.length }) : t('proof.missing')
@@ -101,15 +103,29 @@ export const TaskProofPanel: React.FC<TaskProofPanelProps> = ({
         </div>
       )}
       {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
-      {proofRequired && !done && canSetStatus && (
+      {!done && canSetStatus && (
         <div className="flex flex-col gap-1">
-          <Button type="button" size="sm" disabled={missing || add.isPending} aria-describedby={missing ? 'proof-why' : undefined}
+          <Button type="button" size="sm" disabled={(proofRequired && missing) || add.isPending} aria-describedby={missing ? 'proof-why' : undefined}
             onClick={() => void onMarkDone()}>
             {t('proof.markDone')}
           </Button>
           {missing && <p id="proof-why" className="text-sm text-muted-foreground">{t('proof.doneBlocked')}</p>}
         </div>
       )}
+    </>
+  );
+
+  if (asRecordSection) {
+    return (
+      <RecordSection headingId="task-page-proof" title={t('proof.title')}>
+        <div className="flex flex-col gap-2">{body}</div>
+      </RecordSection>
+    );
+  }
+
+  return (
+    <section aria-label={t('proof.title')} className="flex flex-col gap-2">
+      {body}
     </section>
   );
 };

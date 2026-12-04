@@ -37,6 +37,13 @@
     "noMatchTitle": "No incidents match your filters",
     "noMatchSub": "Try a different status or clear the search."
   },
+  "groupBy": {
+    "label": "Group by",
+    "none": "None",
+    "workOrder": "Work order",
+    "noWorkOrder": "No SPK",
+    "unavailable": "SPK unavailable"
+  },
   "pager": {
     "label": "Pages",
     "range": "{{from}}–{{to}} of {{total}}",
@@ -89,7 +96,11 @@
     "makeTask": "Make a task",
     "needsProject": "Choose a project for this issue before you make a task.",
     "photos": "Photos",
-    "openTask": "Open task"
+    "openTask": "Open task",
+    "tabs": {
+      "label": "Issue sections",
+      "overview": "Overview"
+    }
   },
   "form": {
     "section": "What happened",
@@ -224,7 +235,22 @@
     "namePlaceholder": "e.g. Order the replacement part",
     "due": "Due",
     "dueOn": "Due {{date}}",
-    "nameRequired": "Give the task a name."
+    "nameRequired": "Give the task a name.",
+    "col": {
+      "status": "Status",
+      "assignee": "Person in charge",
+      "due": "Fix by"
+    },
+    "unassigned": "Unassigned: assign an owner",
+    "noneSub": "Add the first task for this issue.",
+    "filter": {
+      "open": "Still open",
+      "done": "Done"
+    },
+    "group": {
+      "label": "Group by",
+      "status": "Group: Status"
+    }
   },
   "rootCause": {
     "heading": "Root cause",

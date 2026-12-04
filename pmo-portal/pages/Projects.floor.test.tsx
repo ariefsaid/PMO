@@ -1,4 +1,3 @@
-import '@/test/stubGetAnimations';
 /**
  * floor tests for the Projects list rows the existing suites leave open: classification filter
  * fields (#6), an unavailable restored chip (#7), option-load Retry (#8), Export of the filtered

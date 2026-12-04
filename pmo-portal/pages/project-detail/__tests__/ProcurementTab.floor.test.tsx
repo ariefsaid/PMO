@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
 import ProcurementTab from '../tabs/ProcurementTab';
 
@@ -20,16 +20,27 @@ const makeRow = (over: Record<string, unknown> = {}) => ({
 });
 
 const procState = vi.hoisted(() => ({ data: [] as unknown[], isPending: false, isError: false, refetch: vi.fn() }));
+const procurementReadCalls = vi.hoisted(() => ({ company: [] as Array<{ enabled?: boolean }>, projects: [] as Array<string | undefined> }));
 const authState = vi.hoisted(() => ({ userId: 'u-finance', role: 'Finance' }));
+vi.mock('@/src/hooks/useFkOptions', () => ({
+  useProjectOptions: () => ({ data: [{ value: 'p1', label: 'Site' }], isPending: false, isError: false, refetch: vi.fn() }),
+  useVendorOptions: () => ({ data: [{ value: 'v-1', label: 'Acme Supply' }], isPending: false, isError: false, refetch: vi.fn() }),
+}));
 
-vi.mock('@/src/hooks/useProcurements', () => ({ useProcurements: () => procState, useProjectProcurements: () => procState }));
+vi.mock('@/src/hooks/useProcurements', () => ({
+  useProcurements: (options?: { enabled?: boolean }) => { procurementReadCalls.company.push(options ?? {}); return procState; },
+  useProjectProcurements: (projectId?: string) => { procurementReadCalls.projects.push(projectId); return procState; },
+}));
 vi.mock('@/src/hooks/useErpPurchases', () => ({
   useErpPurchases: () => ({ data: [], isError: false, isPending: false, refetch: vi.fn() }),
   useErpOrphans: () => ({ data: [], isError: false, refetch: vi.fn() }),
 }));
 vi.mock('../ErpPurchasesSection', () => ({ ErpPurchasesSection: () => <section aria-label="erp purchases" /> }));
 vi.mock('../ErpJournalLinesSection', () => ({ ErpJournalLinesSection: () => <section aria-label="erp journal" /> }));
-vi.mock('@/src/hooks/useProjects', () => ({ useProject: () => ({ data: null }) }));
+vi.mock('@/src/hooks/useProjects', () => ({
+  useProject: () => ({ data: null }),
+  useProjects: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+}));
 vi.mock('@/src/hooks/useProcurementDetail', () => ({
   useProcurementDetail: (id?: string) => {
     const found = (procState.data as Array<ReturnType<typeof makeRow>>).find((candidate) => candidate.id === id);
@@ -42,13 +53,20 @@ vi.mock('@/src/hooks/useErpPurchaseLinks', () => ({ useLinkErpDocuments: () => (
 vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole: authState.role, effectiveRole: authState.role }) }));
 vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: authState.userId, org_id: 'org-1' }, role: authState.role }) }));
 
-const renderTab = () => render(
+const renderTab = (url = '/') => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
-    <MemoryRouter><ToastProvider><ProcurementTab projectId="p1" /></ToastProvider></MemoryRouter>
+    <MemoryRouter initialEntries={[url]}><ToastProvider><ProcurementTab projectId="p1" /><RouteProbe /></ToastProvider></MemoryRouter>
   </QueryClientProvider>,
 );
 
+const RouteProbe: React.FC = () => {
+  const location = useLocation();
+  return <output data-testid="route">{`${location.pathname}${location.search}`}</output>;
+};
+
 beforeEach(() => {
+  procurementReadCalls.company.length = 0;
+  procurementReadCalls.projects.length = 0;
   procState.data = [
     makeRow({ id: 'p-1', code: 'PR-1', title: 'Inverters', budget_category: 'Materials', requested_by_id: 'u-requester', requested_by: { full_name: 'Rina Requester' } }),
     makeRow({ id: 'p-2', code: 'PR-2', title: 'Cable trays', budget_category: 'Labor', requested_by_id: 'u-other', requested_by: { full_name: 'Budi Owner' } }),
@@ -62,26 +80,83 @@ describe('ProcurementTab floor', () => {
     renderTab();
     expect(screen.getByText('Cable trays')).toBeInTheDocument();
 
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search procurement' }), 'Inverters');
+    await userEvent.type(screen.getByRole('searchbox', { name: /Search procurements?/i }), 'Inverters');
     expect(screen.getByText('Inverters')).toBeInTheDocument();
     expect(screen.queryByText('Cable trays')).not.toBeInTheDocument();
   });
 
   it('floor: Category filter narrows rows to the chosen category', async () => {
-    renderTab();
+    renderTab('/?category=Labor');
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Category' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Labor' }));
     expect(screen.getByText('Cable trays')).toBeInTheDocument();
     expect(screen.queryByText('Inverters')).not.toBeInTheDocument();
   });
 
   it('floor: Owner filter narrows rows to the chosen requester', async () => {
-    renderTab();
+    renderTab('/?raisedBy=u-other');
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Raised by' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Budi Owner' }));
     expect(screen.getByText('Cable trays')).toBeInTheDocument();
     expect(screen.queryByText('Inverters')).not.toBeInTheDocument();
+  });
+
+  it('AC-3283: project procurement exposes the shared filter chip builder', async () => {
+    const user = userEvent.setup();
+    renderTab();
+
+    expect(screen.queryByRole('combobox', { name: 'Category' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Add filter$/i }));
+    expect(await screen.findByRole('option', { name: 'Supplier' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option', { name: 'Category' }).some((option) => !option.closest('select'))).toBe(true);
+  });
+
+  it('AC-3283: groups project procurements by category and keeps the group in the address', async () => {
+    renderTab();
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), 'category');
+
+    expect(screen.getByTestId('route')).toHaveTextContent('groupBy=category');
+    expect(screen.getByRole('button', { name: /Materials\s*1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Labor\s*1/ })).toBeInTheDocument();
+  });
+
+  it("PERF-1203: the project's nested Procurement table uses its project-scoped reads", () => {
+    renderTab('/?tab=all&view=table');
+
+    expect(screen.getByText('Inverters')).toBeInTheDocument();
+    expect(procurementReadCalls.company.some(({ enabled }) => enabled === true)).toBe(false);
+    expect(procurementReadCalls.projects).not.toContain(undefined);
+    expect(procurementReadCalls.projects.every((projectId) => projectId === 'p1')).toBe(true);
+  });
+
+  it('AC-3283 reuses the procurement views and pins every view to the project', async () => {
+    procState.data = [
+      makeRow({ id: 'p-1', project_id: 'p1', title: 'Inverters' }),
+      makeRow({ id: 'p-2', project_id: 'p1', title: 'Cable trays' }),
+      makeRow({ id: 'p-3', project_id: 'p2', title: 'Other project request', project: { name: 'Other project', code: 'P2' } }),
+    ];
+    renderTab();
+
+    expect(screen.getByRole('tab', { name: /Needs you/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^All/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Not in a procurement/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('tablist', { name: 'Procurement view' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search procurements' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument();
+    expect(screen.getByText('Inverters')).toBeInTheDocument();
+    expect(screen.queryByText('Other project request')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Export & import' }));
+    expect(screen.getByRole('button', { name: 'Export list' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import procurements' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Import cycle data' })).toBeInTheDocument();
+  });
+
+  it('AC-3283 keeps the project on the empty-state create action', async () => {
+    procState.data = [];
+    renderTab();
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'New procurement' })[0]);
+
+    expect(screen.getByTestId('route')).toHaveTextContent('/procurement/new?project=p1');
   });
 });

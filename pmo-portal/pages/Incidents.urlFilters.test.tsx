@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import React from 'react';
@@ -33,7 +33,7 @@ vi.mock('@/src/hooks/useIncidents', () => ({
     const all = listState.data;
     return {
       list: {
-        data: { rows: all, total: all.length },
+        data: { rows: all.slice((args.page - 1) * args.pageSize, args.page * args.pageSize), total: all.length },
         isPending: listState.isPending,
         isError: listState.isError,
         refetch: listState.refetch,
@@ -58,6 +58,8 @@ vi.mock('@/src/auth/impersonation', () => ({
   useEffectiveRole: () => ({ realRole, effectiveRole: realRole }),
 }));
 
+vi.mock('@/src/auth/useAuth', () => ({ useAuth: () => ({ currentUser: { id: 'u1', org_id: 'org-1' } }) }));
+import { removeBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 import Incidents from './Incidents';
 
 // 120 rows across three pages at INCIDENTS_PAGE_SIZE = 50: page 2 holds 51–100 and page 3 exists.
@@ -99,17 +101,18 @@ beforeEach(() => {
 });
 
 describe('R2 — incidents pagination lives in the URL', () => {
-  it('opens a project-scoped register and lets the user return to all issues', async () => {
+  it('opens a project-scoped register and lets the user clear the project chip back to all issues', async () => {
     renderPage('/incidents?project=p1');
     expect(pageCalls.at(-1)).toMatchObject({ projectId: 'p1' });
-    await userEvent.click(screen.getByRole('button', { name: /all incidents/i }));
-    expect(pageCalls.at(-1)).toMatchObject({ projectId: undefined });
+    // The project scope is the chips builder's field now; its Clear all returns the whole list.
+    await removeBuilderFilter(userEvent.setup(), 'Filter by project');
+    await waitFor(() => expect(pageCalls.at(-1)).toMatchObject({ projectId: undefined }));
   });
 
   it('a refresh of ?page=2 reopens page 2 and asks the server for it', () => {
     renderPage('/incidents?page=2');
     // The visible window is rows 51–100 of 120, and the server read asked for page 2.
-    expect(screen.getByText('51–100 of 120')).toBeInTheDocument();
+    expect(screen.getByText('Showing 51–100 of 120')).toBeInTheDocument();
     expect(pageCalls.at(-1)).toMatchObject({ page: 2 });
     expect(screen.getByTestId('location-probe')).toHaveAttribute('data-search', '?page=2');
   });

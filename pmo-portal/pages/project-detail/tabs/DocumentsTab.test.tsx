@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import React from 'react';
@@ -281,8 +281,7 @@ describe('DocumentsTab — register rows (AC-DOC-001)', () => {
       ['rejected', 'Cover Note', 'Steel Spec'],
       ['Rev B', 'Steel Spec', 'Site Plan'],
     ] as const) {
-      await userEvent.clear(search);
-      await userEvent.type(search, query);
+      fireEvent.change(search, { target: { value: query } });
       expect(screen.getAllByText(found).length, query).toBeGreaterThan(0);
       expect(screen.queryByText(absent), query).not.toBeInTheDocument();
     }
@@ -1501,15 +1500,17 @@ describe('DocumentsTab — the register floor (care-10c)', () => {
 
 
   it('care-10e F2: 120 documents page 50 a page with the shared pager; the page is kept in the address', async () => {
+    const user = userEvent.setup();
     listState.data = withDocumentCount(120);
     renderTab();
     const assembly = screen.getByTestId('documents-register-assembly');
+    const pager = within(assembly).getByRole('navigation', { name: 'Pagination' });
     expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 1–50 of 120');
     expect(screen.queryByText('Additional Document 100')).not.toBeInTheDocument();
-    await userEvent.click(within(assembly).getByRole('button', { name: 'Next page' }));
+    await user.click(within(pager).getByRole('button', { name: 'Next page' }));
     expect(screen.getByTestId('route-search')).toHaveTextContent('page=2');
     expect(within(assembly).getByRole('status')).toHaveTextContent('Showing 51–100 of 120');
-    await userEvent.click(within(assembly).getByRole('button', { name: 'Previous page' }));
+    await user.click(within(pager).getByRole('button', { name: 'Previous page' }));
     expect(screen.getByTestId('route-search')).not.toHaveTextContent('page=');
   });
 

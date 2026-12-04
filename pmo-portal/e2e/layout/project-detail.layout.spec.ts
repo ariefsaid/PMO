@@ -71,12 +71,12 @@ registerLayoutSweep({
 
 // ── UIP-005: tab work above the fold. ────────────────────────────────────────────────────────
 
-const projectTabs = ['budget', 'procurement', 'work-orders', 'billing', 'documents', 'history', 'tasks'] as const;
+const projectTabs = ['budget', 'procurement', 'orders', 'billing', 'documents', 'history', 'tasks'] as const;
 type ProjectTab = (typeof projectTabs)[number];
 const projectTabLabels: Record<ProjectTab, string> = {
   budget: 'Budget',
   procurement: 'Procurement',
-  'work-orders': 'Work orders',
+  orders: 'SPK',
   billing: 'Billing',
   documents: 'Documents',
   history: 'History',
@@ -103,17 +103,20 @@ async function aboveFold(page: Page, target: Locator) {
 // their area through the control the width actually renders. The switch is the app's own md
 // breakpoint, not a visibility probe (right after goto the sections are still mounting).
 const NARROW_AREA_NAV = 768;
+/** The project and list reads have answered: no request in flight, so the first record is a render away
+ *  and the 5 s check below measures geometry, not how long a loaded runner takes to boot and read. */
+const readsSettled = (page: Page) => page.waitForLoadState('networkidle');
 const narrowAreaNav = (page: Page) => (page.viewportSize()?.width ?? 1440) < NARROW_AREA_NAV;
 const areaPicker = (page: Page) =>
   page.getByTestId('mobile-project-area-select').getByRole('combobox', { name: 'Project sections' });
 const areaTabs = (page: Page) => page.getByRole('tablist', { name: 'Project sections' });
 const areaNav = async (page: Page) => (narrowAreaNav(page) ? areaPicker(page) : areaTabs(page));
 
-/** Area id per test tab; /work-orders and /billing both open the merged Contract area (#1402). */
+/** Area id per project tab; the old work-orders and billing routes remain Contract aliases. */
 const AREA_BY_TAB: Record<ProjectTab, string> = {
   budget: 'budget',
   procurement: 'procurement',
-  'work-orders': 'contract',
+  orders: 'orders',
   billing: 'contract',
   documents: 'documents',
   history: 'overview',
@@ -121,6 +124,7 @@ const AREA_BY_TAB: Record<ProjectTab, string> = {
 };
 const AREA_LABELS: Record<string, string> = {
   overview: 'Overview',
+  orders: 'Customer orders',
   budget: 'Budget',
   procurement: 'Procurement',
   tasks: 'Tasks',
@@ -150,16 +154,8 @@ async function expectAreaShown(page: Page, area: string) {
   }
 }
 
-/** UIP-005's fold goal is a desktop-composition pin. It holds at md+ (the 1440 cases pass); at 390
- *  the ux/1110 page shows the header, Project facts, the area control and the tab's own first block
- *  before a named detail target (a forecast total, the Contract region), so the target can start
- *  past the first screen while its area is on screen. Phone density is the design pass's call, so at
- *  phone width the oracle is "the control and the work are rendered on arrival"; the full fold
- *  containment stays asserted at md+. */
-const foldApplies = (page: Page) => !narrowAreaNav(page);
 async function arrivesOnScreen(page: Page, target: Locator) {
-  if (foldApplies(page)) await aboveFold(page, target);
-  else await expect(target).toBeVisible();
+  await aboveFold(page, target);
 }
 
 async function checkTabWork(
@@ -170,7 +166,11 @@ async function checkTabWork(
   options: { skipGoto?: boolean; withAxe?: boolean } = {},
 ) {
   await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.classList.toggle('dark', value === 'dark'); }, theme);
+  // The seed project has no work order: the SPK fold goal needs a real first record, so the list read
+  // answers the bounded current-contract fixture (nothing is written).
+  if (tab === 'orders') await stubProjectOrdersTable(page, MERIDIAN);
   if (!options.skipGoto) await page.goto(`${projectPath}/${tab}`);
+  await readsSettled(page);
   let work: Locator;
   if (tab === 'budget') {
     await panel.getByRole('tab', { name: 'Forecast', exact: true }).click();
@@ -198,9 +198,12 @@ async function checkTabWork(
   } else if (tab === 'procurement') {
     // Current compact entry point for the old Procurement heading.
     work = panel.getByRole('region', { name: 'Procurement stages', exact: true });
-  } else if (tab === 'work-orders') {
-    // #1402 recomposition: keep the exact Customer orders target reachable in the merged Contract & billing area.
-    work = panel.getByRole('heading', { name: 'Customer orders', exact: true });
+  } else if (tab === 'orders') {
+    // Keep the same above-fold geometry oracle on the first actual SPK record as the list replaces
+    // the former per-order selector.
+    work = (page.viewportSize()?.width ?? 1440) < 768
+      ? panel.getByRole('list', { name: 'Work order', exact: true }).locator('[data-record-row]').first()
+      : panel.getByRole('table', { name: 'Work order', exact: true }).getByRole('row').nth(1);
   } else if (tab === 'billing') {
     // #1402 recomposition: keep the exact Claims & down payment target reachable in the merged Contract & billing area.
     work = panel.getByRole('heading', { name: 'Claims & down payment', exact: true });
@@ -250,8 +253,8 @@ async function checkTabWork(
   }
   await page.locator('main').evaluate((el) => { el.scrollTop = 0; });
   await arrivesOnScreen(page, await areaNav(page));
-  if (tab === 'work-orders' || tab === 'billing') {
-    // Both old URLs now open the approved Contract & billing tab (#1402); its exact Contract summary is the shared first-glance target.
+  if (tab === 'billing') {
+    // Billing's legacy deep link opens the Contract area; its Contract summary remains the first-glance target.
     const contractHeading = panel.getByRole('heading', { name: 'Contract', exact: true });
     const contractSummary = panel.getByRole('region', { name: 'Contract', exact: true });
     await arrivesOnScreen(page, contractHeading);
@@ -279,6 +282,7 @@ async function tasksArrivalJourney(page: Page, viewport: { width: number; height
   await page.setViewportSize(viewport);
   await login(page, 'pm@acme.test');
   await page.goto(`${projectPath}/tasks`);
+  await readsSettled(page);
   const initialPanel = page.getByRole('tabpanel');
   await expect(initialPanel.getByRole('button', { name: 'Engineering Design', exact: true })).toBeVisible();
   const primaryTask = initialPanel.getByRole('button', { name: 'Open task PROC — Panel & Inverter Procurement', exact: true });
@@ -492,9 +496,29 @@ const woBilling = (r: (typeof WO_ROWS)[number], invoiced: number, pending: numbe
 const WO_BILL = [woBilling(WO_ROWS[0], 60_000, 0, 0), woBilling(WO_ROWS[1], 0, 0, 0), woBilling(WO_ROWS[2], 0, 0, 0), woBilling(WO_ROWS[3], 0, 300_000, 0),
   woBilling(WO_ROWS[4], 300_000, 50_000, 100_000)];
 
+/** The current project_orders_table payload (rows with openTaskCount, areas, groups) for one project. */
+async function stubProjectOrdersTable(page: Page, projectId: string) {
+  await page.route('**/rest/v1/rpc/project_orders_table', async (r) => {
+    const args = r.request().postDataJSON() as { p_billing?: boolean; p_cost?: boolean };
+    const rows = WO_ROWS.map((order) => {
+      const billing = WO_BILL.find((entry) => entry.work_order_id === order.id)!;
+      const orderNet = order.tax_treatment === 'inclusive' ? order.order_value - Number(order.tax_amount) : order.order_value;
+      return {
+        id: order.id, wo_number: order.wo_number, title: order.title, status: order.status, project_id: projectId,
+        project_name: 'Layout project', end_date: order.end_date, disciplineIds: [], progress: null,
+        billing: args.p_billing ? { currency: 'USD', invoiced: billing.invoiced, orderNet, complete: true } : null,
+        cost: args.p_cost ? { currency: 'USD', direct: null, plan: null } : null,
+        openSteps: 0, late: 0, openTaskCount: 0,
+      };
+    });
+    await r.fulfill({ json: { rows, disciplines: [], areas: [], groups: [], costError: false } });
+  });
+}
+
 async function stubWorkOrders(page: Page, bahasa: boolean) {
   await page.route('**/rest/v1/work_orders?**', (r) => (r.request().method() === 'GET' ? r.fulfill({ json: WO_ROWS }) : r.fallback()));
   await page.route('**/rest/v1/work_order_billing?**', (r) => r.fulfill({ json: WO_BILL }));
+  await stubProjectOrdersTable(page, WO_PID);
   await page.route('**/rest/v1/external_domain_ownership?**', (r) =>
     r.fulfill({ json: [{ id: 'own-1', org_id: WO_ORG, external_tier: 'erpnext', domain: 'revenue' }] }));
   // The Invoice action needs a project client; the seed project has one, this only guarantees it on READ.
@@ -515,9 +539,9 @@ test('@layout AC-BWO-004: English at 1024px, 1280px and 1440px — Invoice is in
   await stubWorkOrders(page, false);
   await page.setViewportSize({ width: 1024, height: 900 });
   await signIn(page, 'finance@acme.test');
-  await page.goto(`/projects/${WO_PID}/work-orders`);
-  // #1402 copy: English invoice action ships as "Raise invoice"; same action/geometry oracle.
-  const names = { invoice: 'Raise invoice', region: 'Customer orders', billableDetail: 'View details for WO-2610070002' };
+  await page.goto(`/projects/${WO_PID}/orders`);
+  // #3283 moves the invoice action into the selected SPK's row menu on the Orders board.
+  const names = { invoice: 'Raise invoice', workOrderNumber: 'WO-2610070001', workOrdersTable: 'Work order', rowActions: 'Row actions' };
   await assertWorkOrderInvoiceContainment(page, names);
   for (const width of [1280, 1440] as const) {
     await page.setViewportSize({ width, height: 900 });
@@ -530,9 +554,9 @@ test('@layout AC-BWO-004: Bahasa Indonesia at 1024px and 1440px — Invoice is i
   await stubWorkOrders(page, true);
   await page.setViewportSize({ width: 1024, height: 900 });
   await signIn(page, 'finance@acme.test');
-  await page.goto(`/projects/${WO_PID}/work-orders`);
+  await page.goto(`/projects/${WO_PID}/orders`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'id', { timeout: 60_000 });
-  const names = { invoice: 'Tagih', region: 'Pesanan pelanggan', billableDetail: 'Lihat detail WO-2610070002' };
+  const names = { invoice: 'Buat invoice', workOrderNumber: 'WO-2610070001', workOrdersTable: 'Perintah kerja', rowActions: 'Tindakan baris' };
   await assertWorkOrderInvoiceContainment(page, names);
   await page.setViewportSize({ width: 1440, height: 900 });
   await waitForFonts(page);
@@ -702,8 +726,8 @@ for (const width of [390, 1440] as const) {
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         if (theme === 'dark') await expect(page.locator('html')).toHaveClass(/dark/);
         else await expect(page.locator('html')).not.toHaveClass(/dark/);
+        await expect(page.getByTestId('snapshot-provenance')).toBeVisible({ timeout: 20_000 });
         await expect(page.getByLabel(locale === 'id' ? 'Periode' : 'Period', { exact: true })).toBeVisible();
-        await expect(page.getByTestId('snapshot-provenance')).toBeVisible();
         await expect(page.getByRole('heading', { level: 2, name: locale === 'id' ? 'Laba rugi proyek' : 'Project profit and loss' })).toBeVisible();
         const currentIncome = locale === 'id' ? '12.345.678.901.234.567.890,01' : '12,345,678,901,234,567,890.01';
         const priorIncome = locale === 'id' ? '76.543.210.987.654.321.098,76' : '76,543,210,987,654,321,098.76';

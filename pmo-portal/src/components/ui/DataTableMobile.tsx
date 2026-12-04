@@ -2,7 +2,7 @@ import React, { memo } from 'react';
 import { rowContentKey, useLiveRowProps } from './useLiveRowProps';
 import { RowOpenControl } from './RowOpenControl';
 import { useTranslation } from 'react-i18next';
-import type { Row as TableRow } from '@tanstack/react-table';
+import type { TableRow } from './DataTableShared';
 import { cn } from './cn';
 import { Checkbox } from './Checkbox';
 import { RowMenu, type RowMenuItem } from './RowMenu';
@@ -48,6 +48,7 @@ interface DataTableMobileCardProps<Row> {
   rowHref?: string;
   canActivate: boolean;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
   selection?: DataTableSelection<Row>;
   selectionLabel: (row: Row, primaryColumn?: Column<Row>) => string;
   mobileCardTitle?: (row: Row) => React.ReactNode;
@@ -79,6 +80,7 @@ function mobileCardPropsEqual<Row>(a: Readonly<DataTableMobileCardProps<Row>>, b
     && a.canActivate === b.canActivate
     && Boolean(a.onActivate) === Boolean(b.onActivate)
     && Boolean(a.rowMenu) === Boolean(b.rowMenu)
+    && a.onRowMenuOpenChange === b.onRowMenuOpenChange
     && Boolean(a.selection) === Boolean(b.selection);
 }
 
@@ -95,6 +97,7 @@ function DataTableMobileCardInner<Row>({
   rowHref,
   canActivate,
   rowMenu,
+  onRowMenuOpenChange,
   selection,
   selectionLabel,
   mobileCardTitle,
@@ -154,7 +157,7 @@ function DataTableMobileCardInner<Row>({
         {/* rowMenu ⋯ — top-right of the card, .touch-target for ≥44px on coarse pointer */}
         {hasMenu && menuItems.length > 0 && (
           <div className="shrink-0">
-            <RowMenu items={menuItems} />
+            <RowMenu items={menuItems} onOpenChange={onRowMenuOpenChange} />
           </div>
         )}
         {actionCols.map((col) => {
@@ -221,6 +224,7 @@ export interface DataTableMobileProps<Row> {
   rowTarget?: (row: Row) => string | undefined;
   selectedKey?: string;
   rowMenu?: (row: Row) => RowMenuItem[] | undefined;
+  onRowMenuOpenChange?: (open: boolean) => void;
   selection?: DataTableSelection<Row>;
   selectAllChecked: boolean | 'mixed';
   toggleAllRows: (checked: boolean) => void;
@@ -249,6 +253,7 @@ export function DataTableMobile<Row>({
   rowTarget,
   selectedKey,
   rowMenu,
+  onRowMenuOpenChange,
   selection,
   selectAllChecked,
   toggleAllRows,
@@ -301,7 +306,7 @@ export function DataTableMobile<Row>({
         <li className="p-0">{listStateNode}</li>
       ) : (
         groupedRows.map((entry, entryIndex) => {
-          if (entry.type === 'heading') return <li key={`group-${entry.label}-${entryIndex}`} className="flex min-h-[var(--table-row-min-height)] flex-wrap items-center justify-between gap-x-4 bg-secondary/40 px-[var(--table-cell-inset)] py-3 text-control font-semibold text-foreground">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</li>;
+          if (entry.type === 'heading') return <li key={`group-${entry.label}-${entryIndex}`} className="flex min-h-[var(--table-row-min-height)] flex-wrap items-center justify-between gap-x-4 bg-secondary/40 px-[var(--table-cell-inset)] py-3 max-sm:py-2 text-control font-semibold text-foreground">{groupToggle(entry.label, entry.count)}{groupHeader?.(entry.label, entry.rows.map((modelRow) => modelRow.original))}</li>;
           if (entry.group && collapsedGroups.has(entry.group)) return null;
           const modelRow = entry.modelRow;
           return (
@@ -319,6 +324,7 @@ export function DataTableMobile<Row>({
               rowHref={rowHref?.(modelRow.original)}
               canActivate={Boolean(onActivate && rowLabel)}
               rowMenu={rowMenu ? live.rowMenu : undefined}
+              onRowMenuOpenChange={onRowMenuOpenChange}
               selection={selection}
               selectionLabel={live.selectionLabel}
               contentKey={rowContentKey(modelRow.original, { onActivate, rowHref, rowMenu, accessibleRowLabel, selectionLabel, rowTarget }, columns[0])}

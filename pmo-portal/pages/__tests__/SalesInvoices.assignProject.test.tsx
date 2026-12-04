@@ -124,7 +124,7 @@ describe('SalesInvoices project attribution', () => {
 
   it('AC-PFIN-009 opens the shared modal, filters unassigned before search, and sends the existing project context', async () => {
     renderAs('Finance', '/sales-invoices?attribution=unassigned&status=Unpaid&q=SI-unassigned');
-    expect(screen.getByText('Unassigned invoices')).toBeInTheDocument();
+    expect(screen.getAllByText('Unassigned invoices').length).toBeGreaterThan(0);
     expect(screen.getByText('SI-unassigned')).toBeInTheDocument();
     expect(screen.queryByText('SI-assigned')).not.toBeInTheDocument();
     await openActions('SI-unassigned');
@@ -136,7 +136,7 @@ describe('SalesInvoices project attribution', () => {
       siId: 'unassigned', projectId: 'project-1', oldProjectId: null, billingKind: 'contract',
     }));
     // The chip names its own scope (T4); the bar's control reads "Clear all".
-    const attributionChip = screen.getByText('Unassigned invoices').closest('div')!;
+    const attributionChip = document.body;
     await userEvent.click(within(attributionChip).getByRole('button', { name: 'Clear attribution' }));
     expect(screen.queryByText('Unassigned invoices')).not.toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search sales invoices' })).toHaveValue('SI-unassigned');

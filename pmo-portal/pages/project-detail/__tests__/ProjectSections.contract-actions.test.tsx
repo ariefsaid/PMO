@@ -63,7 +63,7 @@ vi.mock('../ProjectActivity', () => ({
 vi.mock('../ProjectProfitLossSection', () => ({ default: () => null }));
 vi.mock('../ProjectSCurve', () => ({ default: () => null }));
 vi.mock('../tabs/BillingTab', () => ({ default: ({ mode }: { mode: string }) => mode === 'contract-time-materials' ? <h2>Time and materials</h2> : null }));
-vi.mock('../tabs/WorkOrdersTab', () => ({ default: () => <button>New claim</button> }));
+vi.mock('../tabs/WorkOrdersTab', () => ({ default: ({ showOrderList }: { showOrderList?: boolean }) => <button data-testid="contract-order-list" data-visible={showOrderList}>New claim</button> }));
 vi.mock('../tabs/ProcurementTab', () => ({ default: ({ onCountChange }: { onCountChange?: (count: number | null) => void }) => <button type="button" onClick={() => onCountChange?.(4)}>Resolve procurement count</button> }));
 vi.mock('../tabs/TasksTab', () => ({ default: ({ onCountChange }: { onCountChange?: (count: number | null) => void }) => <button type="button" onClick={() => onCountChange?.(5)}>Resolve task count</button> }));
 vi.mock('../tabs/DocumentsTab', () => ({ default: ({ onCountChange }: { onCountChange?: (count: number | null) => void }) => <button type="button" onClick={() => onCountChange?.(6)}>Resolve document count</button> }));
@@ -89,5 +89,6 @@ beforeEach(() => {
  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
  render(<FinanceI18nTestProvider><MemoryRouter><ProjectSections project={project} area='contract' setArea={vi.fn()} isPipeline={false} header={<h1>Alpha</h1>} /></MemoryRouter></FinanceI18nTestProvider>);
  expect(await screen.findByRole('button', { name: 'New claim' })).toBeVisible();
+ expect(screen.getByTestId('contract-order-list')).toHaveAttribute('data-visible', 'false');
  expect(screen.getByRole('heading', { name: 'Time and materials' })).toBeVisible();
  });
