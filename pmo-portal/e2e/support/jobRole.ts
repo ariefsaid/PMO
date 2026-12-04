@@ -56,10 +56,19 @@ export async function jobRoleUser({
     cleanup,
   };
   async function cleanup() {
-    // Never delete here: another journey's submit for approval reads every holder of a role and then inserts one notice each,
-    // so a profile deleted in between fails THAT journey (notifications_owner_id_fkey). Retire it (no longer a recipient) and
-    // leave the delete to the sweep after the whole run (global teardown), when no other worker can be reading it.
+    // A user in a disposable organisation of its own can be deleted at once: nobody else notifies that organisation's holders,
+    // and the journey deletes the organisation next, which needs its profiles gone.
+    if (org !== ORG_ID) { await deleteNow(); return; }
+    // In the shared seed organisation another journey's submit for approval reads every holder of a role and then inserts one
+    // notice each, so a profile deleted in between fails THAT journey (notifications_owner_id_fkey). Retire it (no longer a
+    // recipient) and leave the delete to the sweep after the whole run (global teardown), when no other worker can read it.
     retireProfile(id);
+  }
+  async function deleteNow() {
+    ok('notification cleanup', await service.from('notifications').delete().eq('owner_id', id));
+    releaseProfileReferences(id);
+    ok('profile cleanup', await service.from('profiles').delete().eq('id', id));
+    ok('login cleanup', await service.auth.admin.deleteUser(id));
   }
 }
 
