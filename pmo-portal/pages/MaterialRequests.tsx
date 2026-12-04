@@ -94,7 +94,7 @@ const MaterialRequestsPage: React.FC = () => {
         {row.actingFor && <span className="ml-2 text-muted-foreground">{t('list.standingIn', 'standing in')}</span>}</>,
       sortValue: (row) => row.stepPosition, exportValue: (row) => t('list.stepOf', 'Step {{n}}: {{label}}', { n: row.stepPosition, label: row.label }) },
     { key: 'workOrder', header: t('list.columns.workOrder', 'Work order'),
-      cell: (row) => row.header ? <RequestWorkOrder workOrderId={row.header.workOrderId} projectId={row.header.projectId} workOrder={row.header.workOrder} /> : '…',
+      cell: (row) => row.header ? <RequestWorkOrder workOrderId={row.header.workOrderId} projectId={row.header.projectId} workOrder={row.header.workOrder} compact /> : '…',
       sortValue: (row) => row.header?.workOrder?.wo_number ?? row.header?.workOrder?.title,
       exportValue: (row) => row.header?.workOrder ? [row.header.workOrder.wo_number, row.header.workOrder.title].filter(Boolean).join(' · ') : '' },
     { key: 'needed', header: t('list.columns.neededBy', 'Needed by'), cell: (row) => formatDay(row.header?.neededBy ?? null),
@@ -106,7 +106,7 @@ const MaterialRequestsPage: React.FC = () => {
     { key: 'number', header: t('list.columns.number', 'Request'), kind: 'primary', rowHeader: true,
       cell: (row) => <span className="font-semibold">{row.number}</span>, sortValue: (row) => row.number, exportValue: (row) => row.number },
     { key: 'workOrder', header: t('list.columns.workOrder', 'Work order'),
-      cell: (row) => <RequestWorkOrder workOrderId={row.workOrderId} projectId={row.projectId} workOrder={row.workOrder} />,
+      cell: (row) => <RequestWorkOrder workOrderId={row.workOrderId} projectId={row.projectId} workOrder={row.workOrder} compact />,
       sortValue: (row) => row.workOrder?.wo_number ?? row.workOrder?.title,
       exportValue: (row) => row.workOrder ? [row.workOrder.wo_number, row.workOrder.title].filter(Boolean).join(' · ') : '' },
     { key: 'status', header: t('list.columns.status', 'Status'), cell: (row) => <span className="flex flex-wrap items-center gap-2">
