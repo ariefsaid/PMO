@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { ToastProvider } from '@/src/components/ui';
 import { addBuilderFilter } from './__tests__/projectFilterBuilder.helpers';
 
@@ -30,7 +30,8 @@ vi.mock('@/src/auth/impersonation', () => ({ useEffectiveRole: () => ({ realRole
 
 import MaterialRequestsPage from './MaterialRequests';
 
-const renderPage = (url = '/material-requests') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><MaterialRequestsPage /></ToastProvider></MemoryRouter>);
+const Loc = () => <span data-testid="loc">{useLocation().pathname}</span>;
+const renderPage = (url = '/material-requests') => render(<MemoryRouter initialEntries={[url]}><ToastProvider><MaterialRequestsPage /><Loc /></ToastProvider></MemoryRouter>);
 
 describe('material requests list', () => {
   it('batches 60 waiting headers without request detail reads', () => {
@@ -58,8 +59,21 @@ describe('material requests list', () => {
   it('#2609 shows the work order, linked, and the project on each waiting row', () => {
     h.waiting = [{ requestId: 'r2', stepPosition: 2, role: 'Finance', label: 'Billable change', actingFor: null, submittedAt: '2026-11-19T08:00:00Z' }];
     renderPage();
-    expect(screen.getByRole('link', { name: 'WO-0042 · Slab pour' })).toHaveAttribute('href', '/work-orders/w');
+    expect(screen.getByRole('link', { name: 'WO-0042' })).toHaveAttribute('href', '/work-orders/w');
+    expect(screen.getByRole('table')).toHaveTextContent('WO-0042 · Slab pour');
     expect(screen.getByRole('table')).toHaveTextContent('Harbour Road');
+  });
+
+  it('JOB-W3 clicking a row opens the request; only the work-order number opens the work order', async () => {
+    renderPage('/material-requests?view=all');
+    const user = userEvent.setup();
+    const link = screen.getAllByRole('link', { name: 'WO-0042' })[0];
+    expect(link).toHaveTextContent(/^WO-0042$/); // the title is plain text, so the link never spans the cell
+    const rowEl = link.closest('tr') as HTMLElement;
+    await user.click(within(rowEl).getByText(/· Slab pour/));
+    expect(screen.getByTestId('loc')).toHaveTextContent('/material-requests/r1');
+    await user.click(screen.getAllByRole('link', { name: 'WO-0042' })[0]);
+    expect(screen.getByTestId('loc')).toHaveTextContent('/work-orders/w');
   });
 
   it('empty queue says nothing is waiting', () => {
@@ -75,7 +89,7 @@ describe('material requests list', () => {
 
   it('AC-1128-002 the All view shows each work order from the list read and reads no work order per row', async () => {
     renderPage('/material-requests?view=all');
-    expect(screen.getAllByText('WO-0042 · Slab pour')).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: 'WO-0042' })).toHaveLength(2);
     expect(h.workOrderRead.mock.calls.filter(([id]) => id !== undefined)).toEqual([]);
   });
 
