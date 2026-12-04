@@ -1,5 +1,4 @@
 import { createClient } from '@supabase/supabase-js';
-import { sweepRetiredProfiles } from './support/jobRole';
 
 /**
  * #1869 — the org-wide project-number pattern is a shared singleton that AC-CODE-002 temporarily
@@ -39,5 +38,7 @@ export default async function resetProjectNumberPattern(): Promise<void> {
   const admin = createClient(url, key, { auth: { persistSession: false } });
   await resetPatternForOrg(admin as unknown as OrgUpdateClient, process.env.E2E_ORG_ID ?? SEED_ORG_ID);
   // Disposable job-role users are retired during the run and deleted here, when no worker is left to read them (also heals a killed run).
+  // Loaded here, not at the top: it pulls Playwright and extensionless imports that plain node --test cannot resolve.
+  const { sweepRetiredProfiles } = await import('./support/jobRole');
   await sweepRetiredProfiles(admin);
 }
