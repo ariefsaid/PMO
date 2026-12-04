@@ -69,3 +69,21 @@ describe('TaskFormModal assignee picker names people by job role (#3193)', () =>
     expect(screen.queryByRole('option', { name: /Budi Boss/ })).not.toBeInTheDocument();
   });
 });
+
+describe('TaskFormModal assignee picker leaves out people who have left', () => {
+  const people = [
+    { id: 'p1', full_name: 'Sari Active', role: 'Engineer', built_in_role: null, status: 'active' },
+    { id: 'p2', full_name: 'Budi Gone', role: 'Engineer', built_in_role: null, status: 'disabled' },
+    { id: 'p3', full_name: 'Dewi Gone Assignee', role: 'Engineer', built_in_role: null, status: 'disabled' },
+  ];
+  it('does not offer disabled people, but a disabled current assignee still shows, marked inactive', async () => {
+    h.profiles = { data: people, isPending: false, isError: false };
+    const user = userEvent.setup();
+    render(<TaskFormModal task={{ id: 't1', name: 'Pour', assignee_id: 'p3' } as never} projectId="project-1" allTasks={[]}
+      onClose={vi.fn()} onCreate={vi.fn()} onUpdate={vi.fn()} onError={vi.fn()} />);
+    await user.click(screen.getByRole('combobox', { name: 'Assignee' }));
+    expect(await screen.findByRole('option', { name: /Sari Active/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Budi Gone/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Dewi Gone Assignee/ })).toHaveTextContent('Inactive');
+  });
+});

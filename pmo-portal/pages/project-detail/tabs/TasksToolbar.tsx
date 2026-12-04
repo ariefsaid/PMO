@@ -135,7 +135,7 @@ export const TasksBulkBar: React.FC<{
         label={t('projectDetail.tasks.bulk.assigneeLabel', 'Assignee for selected tasks')}
         value={bulkAssignee}
         onChange={setBulkAssignee}
-        options={[{ value: '', label: t('projectDetail.tasks.bulk.chooseAssignee', 'Choose an assignee') }, { value: '__unassigned__', label: t('projectDetail.tasks.unassigned', 'Unassigned') }, ...assignableProfiles.map((profile) => ({ value: profile.id, label: profile.full_name }))]}
+        options={[{ value: '', label: t('projectDetail.tasks.bulk.chooseAssignee', 'Choose an assignee') }, { value: '__unassigned__', label: t('projectDetail.tasks.unassigned', 'Unassigned') }, ...assignableProfiles.filter((profile) => profile.status !== 'disabled').map((profile) => ({ value: profile.id, label: profile.full_name }))]}
       />}
       {bulkAction === 'due' && <>
         <DateField

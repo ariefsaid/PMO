@@ -1190,6 +1190,7 @@
     "tasks": {
       "selectTask": "Pilih tugas {{name}}",
       "form": {
+        "inactive": "Nonaktif",
         "noAssignees": "Belum ada orang yang dapat ditugaskan. Tambahkan atau aktifkan pengguna di Administrasi.",
         "taskGroup": "Grup tugas",
         "noTaskGroup": "Tanpa grup",
